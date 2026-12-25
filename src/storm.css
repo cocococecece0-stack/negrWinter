@@ -1,0 +1,48 @@
+#winter-ui .w2-hero .arena8{margin:12px 0 0 9px;background:#102035de;border:1px solid #b7c8d559;border-radius:7px;font-size:14px;font-weight:650;min-height:49px;padding:0 16px}
+#winter-ui .arena8 span{margin-left:10px;color:#ffc087}
+#winter-ui .arena8:hover{background:#29425d}
+#winter-ui[data-sandbox=yes] :is(.w2-walkhint,.w2-mission,.w4-reticle){display:none!important}
+#combat8{position:fixed;inset:0;pointer-events:none;z-index:4;font:13px/1.2 system-ui,sans-serif;color:#ebf5ff;user-select:none;touch-action:none}
+#combat8[hidden],#combat8.air8 :is(#rack8,#mark8,#target8){display:none}
+#damage8{position:absolute;inset:0;box-shadow:inset 0 0 90px #f64b31;opacity:0}
+.rank8{position:absolute;top:max(15px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));background:linear-gradient(112deg,#07131eef,#0d1a29c9);border-left:2px solid #ffb675;padding:11px 13px;border-radius:2px 8px 8px 2px;width:202px;backdrop-filter:blur(9px)}
+.rank8 div{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:11px;letter-spacing:.06em}
+.rank8 span{color:#ffc080;font:11px monospace}
+#xp8{width:100%;height:6px;display:block;margin:5px 0 9px}
+#xp8::-webkit-meter-optimum-value{background:#ffb46d}
+.health8 i{flex:1;height:5px;background:#ffffff30}
+.health8 em{background:#69e5e2;height:100%;display:block;width:100%;transition:width .2s}
+#mark8,#target8{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-shadow:0 1px 4px #020407}
+#mark8{width:27px;height:27px;border:1.5px solid #f5fbfd;border-radius:50%;box-shadow:0 0 4px #0007}
+#mark8 i{position:absolute;background:#fff;width:4px;height:4px;border-radius:50%;inset:0;margin:auto}
+#mark8.locked{border-color:#ffb779}
+#mark8:before,#mark8:after{content:'';position:absolute;top:12px;left:-6px;width:10px;height:2px;background:#fff}
+#mark8:after{left:auto;right:-6px}
+#target8{margin-top:32px;white-space:nowrap;font:600 11px monospace;letter-spacing:.04em;padding:4px 7px;border-radius:4px;background:#07131ec9}
+#target8:empty{display:none}
+#rack8,#keys8{position:absolute;bottom:max(21px,env(safe-area-inset-bottom));left:22px;display:flex;align-items:center;gap:10px}
+#keys8{bottom:86px;font-size:11px;text-shadow:0 1px 6px #000,0 1px 2px black}
+#combat8 button{display:flex;align-items:center;gap:10px;color:#f6eadd;background:#07131ee8;border:1px solid #d3daea55;padding:10px 14px;border-radius:10px;pointer-events:auto;touch-action:none;cursor:pointer}
+#combat8 button:active{background:#81422d}
+#combat8 button small{display:block;margin-top:3px;color:#a4c6df}
+#combat8 #fire8{width:60px;height:60px;border-radius:50%;justify-content:center;padding:0;background:#963e27ce;border:1px solid #ffc496}
+#combat8 #fire8:active{background:#ff8149}
+#select8 svg{color:#ffc085}
+@media(pointer:coarse),(max-width:720px){
+ #keys8{display:none}
+ #rack8{left:auto;right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 155px)}
+ #select8 svg{display:none}
+ #combat8 #select8{padding:9px}
+ #winter-ui[data-stick-side=right]~#combat8 #rack8{left:14px;right:auto}
+ .rank8{width:155px;padding:8px}
+ .rank8 div{font-size:9px;gap:4px}
+ #winter-ui[data-sandbox=yes] .w2-compass{display:none}
+}
+@media(max-width:680px) and (min-height:481px){
+ #winter-ui .w2-hero .w2-mainbtn,#winter-ui .w2-hero .arena8{display:flex;justify-content:space-between;align-items:center;width:100%;margin-left:0}
+}
+@media(max-height:480px){
+ #winter-ui .w2-hero .arena8{font-size:12px;min-height:39px;padding:0 10px}
+ #rack8{bottom:42%;right:185px;gap:4px}
+ #combat8 #fire8{width:49px;height:49px}
+}
