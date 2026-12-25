@@ -46950,6 +46950,14 @@ for(const [mat,a] of buffers){
             (P[ve][1].rotation.x = -Math.max(0,-v)*(.81+.35*run)-.055*stride),
             (P[ve][2].rotation.x = -v * 0.14));
         }
+        if(n.userData.channel>0){
+          const phase=Math.sin(n.userData.channel*Math.PI);
+          K[1][0].rotation.set(-2.0+phase*.83,0,-.36);
+          K[1][1].rotation.set(.45+phase*.63,0,.13);
+          K[0][0].rotation.set(-2.6+phase*.54,0,.42);
+          K[0][1].rotation.set(.56,0,0);
+          chest.rotation.y+=.27*phase;
+        }
         if(n.userData.armed){
           const aiming=n.userData.pitch||0;
           K[1][0].rotation.set(-2.17+aiming*.65,0,-.18);
@@ -47217,6 +47225,39 @@ for(const [mat,a] of buffers){
         return Number.isFinite(Ve) ? Ve : null;
       },
       xe = (pe, ye, Ve, Ye) => !!n?.collides?.(pe, ye, Ve, Ye);
+    // Independent powered flight in the rift world.
+    function soar9(seconds,input){
+      const dt=Li(seconds,.001,.12),yaw=input.cameraYaw, pitch9=input.tilt;
+      H+=dt;ct();J=true;ae=null;me=false;m=true;M=0;V=0;Ee=false;
+      const boost=input.handbrake, speed=boost?57:28;
+      const fwd=input.forward,side=input.steer;
+      const magnitude=Math.max(1,Math.hypot(fwd,side));
+      const flying=Math.abs(fwd)+Math.abs(side)>.04;
+      const cx=Math.cos(yaw),sx=Math.sin(yaw);
+      const aimX=(-sx*Math.cos(pitch9)*fwd+cx*side)*speed/magnitude;
+      const aimZ=(-cx*Math.cos(pitch9)*fwd-sx*side)*speed/magnitude;
+      const rise=input.jump?1:input.sink?-1:Math.sin(pitch9)*fwd;
+      const aimY=rise*speed*.85+(flying?0:Math.sin(H*2.15)*.21);
+      const steps=Math.ceil(dt/.009),step=dt/steps;
+      for(let count=0;count<steps;count++){
+        const k=1-Math.exp(-step*(flying?5.2:8.4));
+        o.x+=(aimX-o.x)*k;o.z+=(aimZ-o.z)*k;o.y+=(aimY-o.y)*k;
+        let nx=i.x+o.x*step,nz=i.z+o.z*step;
+        if(!ot(nx,i.z,i.y))i.x=nx;else o.x=0;
+        if(!ot(i.x,nz,i.y))i.z=nz;else o.z=0;
+        q=v(i.x,i.z);
+        const surface=z(i.x,i.z);
+        const lowest=Math.max(q,surface!=null&&i.y>=surface+Wi-.24?surface:q)+Wi+.23;
+        const ny=Li(i.y+step*o.y,lowest,224);
+        if(!xe(i.x,ny-.21,i.z,.29)&&!xe(i.x,ny-Wi+.35,i.z,.24))i.y=ny;
+        else o.y=0;
+        if(ny<=lowest+.001&&o.y<0)o.y=0;
+      }
+      p+=(1-p)*(1-Math.exp(-dt*8));
+      f.draw(i,null);A.copy(i);d.copy(i);Me=yaw;airborneTime+=dt;ce="soar";
+      u.pose(A,Me,null,o,le,H,null,ge,p,dt);
+      return {handled:true};
+    }
     let pump=0,reel=false, incoming=0, airborneTime=0, chain=0;
     function De(pe, ye = !1) {
       let Ve = -Math.sin(pe),
@@ -47603,6 +47644,7 @@ for(const [mat,a] of buffers){
       }
     }
     function X(pe, ye = {}, Ve = Me) {
+      if (ye.aether) return soar9(pe,ye);
       let Ye = Li(wi(pe), 0, 0.125);
       ((H += Ye), (Ve = wi(ye.cameraYaw, wi(Ve, Me))));
       reel=!!ye.jump;
@@ -49947,6 +49989,7 @@ for(const [mat,a] of buffers){
       f
     );
   }
+  const veil9={value:1};
   var Tb = `
 varying vec3 ray;
 void main(){
@@ -49955,6 +49998,7 @@ void main(){
  gl_Position=p.xyww;
 }`,
     Db = `
+uniform float veil9;
 uniform sampler2D nmap;
 uniform vec3 topCol,midCol,horizonCol,cloudCol,sunCol,sunDir;
 uniform float clock,cover,night,daylight,auroral,flash,strikeAz,strikeSeed;
@@ -50100,6 +50144,7 @@ float distSun=length(d-sunDir);
   float behind=1.-.68*mass*smoothstep(.39,.68,q);
   sky+=vec3(.70,.80,1.)*flash*(sheet*(.105+.48*mass)+behind*(core*2.7+halo+forks*.96));
  }
+ /*@eclipse*/
  sky=mix(horizonCol*.80,sky,smoothstep(-.16,-.025,y));
  gl_FragColor=vec4(max(sky,vec3(0.)),1.);
  #include <tonemapping_fragment>
@@ -50691,7 +50736,7 @@ void main(){
         fogColor: f.fog.clone(),
       },
       ee = {
-        nmap: { value: Cb(s) },
+        veil9,nmap: { value: Cb(s) },
         topCol: { value: f.top.clone() },
         midCol: { value: f.mid.clone() },
         horizonCol: { value: f.horizon.clone() },
@@ -51229,7 +51274,7 @@ void main(){
       (t.dataset.mode = "title"),
       (t.innerHTML = `
  <div class="w2-film"></div>
- <main class="w2-cover" data-screen="title"><section class="w2-hero"><div class="w2-eyebrow">NEGRWINTER <b>/ VIII</b></div><h1>Los<br><em>Angeles</em></h1><p>Пролетай между башнями на паутине, охоться за дронами или раскрой тайну ночного эфира.</p><button class="w2-mainbtn" data-act="start">История <span>\u203A</span></button><button class="arena8" data-act="arena">Свободный бой <span><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M2 12L12 2M3 2H12V11"/></svg></span></button><div class="w2-genre">LOS ANGELES \xB7 AFTER THE STORM</div></section><button class="v7-preset" data-act="quality" aria-label="Сменить качество графики">${Rn("view")}<b id="v7-label"></b><small id="v7-size"></small></button><span class="w2-covercode">34\xB0 N / 118\xB0 W</span></main>
+ <main class="w2-cover" data-screen="title"><section class="w2-hero"><div class="w2-eyebrow">NEGRWINTER <b>/ IX</b></div><h1>Los<br><em>Angeles</em></h1><p>Шесть островов над городом. Найди древние врата, призови метеор и поверни время вспять.</p><button class="w2-mainbtn" data-act="rift">Мир разломов <span>›</span></button><button class="arena8" data-act="start">История <span>\u203A</span></button><button class="arena8" data-act="arena">Свободный бой <span><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M2 12L12 2M3 2H12V11"/></svg></span></button><div class="w2-genre">LOS ANGELES \xB7 ECLIPSE</div></section><button class="v7-preset" data-act="quality" aria-label="Сменить качество графики">${Rn("view")}<b id="v7-label"></b><small id="v7-size"></small></button><span class="w2-covercode">34\xB0 N / 118\xB0 W</span></main>
  <section class="w2-play">
  <div class="w2-compass"><span id="w2-heading">С \xB7 000\xB0</span><i></i></div>
  <div class="w2-mission"><div class="w2-eyebrow"><i></i><span id="w2-chapter">ГЛАВА 01 / 05</span></div><strong id="w2-quest"></strong><small id="w2-target"></small></div>
@@ -51254,7 +51299,7 @@ void main(){
  <div class="w2-touch w2-look" aria-label="Смахните для обзора"></div>
  <div class="w2-touch w2-stick" aria-label="Джойстик движения"><i></i></div>
  </section>
- <section class="w2-scrim w2-pause" data-screen="pause"><div class="w2-sheet"><div class="w2-eyebrow"><i></i> LOS ANGELES</div><h2>Пауза</h2><p>Дорога подождёт. Здесь можно сменить погоду и настроить игру.</p><button class="w2-mainbtn" data-act="pause">Продолжить <span>\u219D</span></button><div class="w2-list"><button data-act="sky">Погода <b id="sky8">Авто</b></button><button data-act="rebuild" id="reset8" hidden>Восстановить город <b>↺</b></button><button data-act="sandbox" aria-pressed="false">${Rn("sandbox")} Свободный режим <b id="w4-sandbox">Выкл.</b></button><p class="w4-sandboxnote">В бою доступен РПГ и импульсный карабин. ЛКМ или F — огонь, 1/2 — оружие. Сбивай дроны, чтобы повысить уровень. При выходе здания восстановятся, опыт сохранится.</p><button data-act="season">${Rn("season")} Сезон <b id="w2-pseason"></b></button><button data-act="weather">${Rn("wind")} Погода <b id="w2-pweather"></b></button><button class="w5-handlayout" data-act="handlayout">${Rn("hand")} Расположение джойстика <b>Слева</b></button><button class="w5-sens" data-act="sensitivity">${Rn("view")} Чувствительность обзора <b>Средняя</b></button><button data-act="quality">${Rn("view")} Графика <b id="w2-quality"></b></button><p class="v7-desc" id="v7-info"></p><button data-act="follow">${Rn("camera")} Автокамера <b id="v7-follow">Вкл.</b></button><button data-act="mute">${Rn("sound")} Звук <b id="w2-muted"></b></button><button data-act="camera">${Rn("camera")} Сменить камеру (вид героя / салон)</button><button data-act="map">${Rn("map")} Карта и радиожурнал</button></div><button class="w2-link" data-act="reset">Начать историю заново</button><p class="w2-khelp"><b>Телефон.</b> Джойстик двигает героя; свободной областью экрана можно вращать камеру. Удерживай \xABПаутину\xBB для полёта, отпусти для отцепления. Цель меняется автоматически. \xABСтена\xBB включается касанием. Можно одновременно двигаться, смотреть и пользоваться кнопками. Крылья раскрываются автоматически при падении с высоты. На карте есть зеркало, баня и (в свободном режиме) крыша для планирования. Маркер работает только у цветных дисков.<br><b>Клавиатура.</b> Q — графика, WASD / стрелки \u2014 движение, Shift \u2014 бег, пробел \u2014 прыжок / ручник. удерживай R для полёта, G \u2014 стена, E \u2014 действие, M \u2014 карта, C \u2014 камера. B \u2014 свободный режим, X \u2014 цветной маркер на площадке. T / P \u2014 сезон / погода.</p></div></section>
+ <section class="w2-scrim w2-pause" data-screen="pause"><div class="w2-sheet"><div class="w2-eyebrow"><i></i> LOS ANGELES</div><h2>Пауза</h2><p>Дорога подождёт. Здесь можно сменить погоду и настроить игру.</p><button class="w2-mainbtn" data-act="pause">Продолжить <span>\u219D</span></button><div class="w2-list"><button data-act="return-rift" id="enter9">Войти в Мир разломов <b>IX</b></button><button data-act="sky">Погода <b id="sky8">Авто</b></button><button data-act="rebuild" id="reset8" hidden>Восстановить город <b>↺</b></button><button data-act="sandbox" aria-pressed="false">${Rn("sandbox")} Свободный режим <b id="w4-sandbox">Выкл.</b></button><p class="w4-sandboxnote">ЛКМ или F — выстрел или заклинание. 1 и 2 — оружие. В Мире разломов 3 вызывает метеор, 4 возвращает здания, 5 бьёт молнией. V раскрывает крылья. На телефоне коснись названия способности, чтобы сменить её.</p><button data-act="season">${Rn("season")} Сезон <b id="w2-pseason"></b></button><button data-act="weather">${Rn("wind")} Погода <b id="w2-pweather"></b></button><button class="w5-handlayout" data-act="handlayout">${Rn("hand")} Расположение джойстика <b>Слева</b></button><button class="w5-sens" data-act="sensitivity">${Rn("view")} Чувствительность обзора <b>Средняя</b></button><button data-act="quality">${Rn("view")} Графика <b id="w2-quality"></b></button><p class="v7-desc" id="v7-info"></p><button data-act="follow">${Rn("camera")} Автокамера <b id="v7-follow">Вкл.</b></button><button data-act="mute">${Rn("sound")} Звук <b id="w2-muted"></b></button><button data-act="camera">${Rn("camera")} Сменить камеру (вид героя / салон)</button><button data-act="map">${Rn("map")} Карта и радиожурнал</button></div><button class="w2-link" data-act="reset">Начать историю заново</button><p class="w2-khelp"><b>Телефон.</b> Джойстик двигает героя; свободной областью экрана можно вращать камеру. Удерживай \xABПаутину\xBB для полёта, отпусти для отцепления. Цель меняется автоматически. \xABСтена\xBB включается касанием. Можно одновременно двигаться, смотреть и пользоваться кнопками. Крылья раскрываются автоматически при падении с высоты. На карте есть зеркало, баня и (в свободном режиме) крыша для планирования. Маркер работает только у цветных дисков.<br><b>Клавиатура.</b> Q — графика, WASD / стрелки \u2014 движение, Shift \u2014 бег, пробел \u2014 прыжок / ручник. удерживай R для полёта, G \u2014 стена, E \u2014 действие, M \u2014 карта, C \u2014 камера. B \u2014 свободный режим, X \u2014 цветной маркер на площадке. T / P \u2014 сезон / погода.</p></div></section>
  <section class="w2-scrim w2-end" data-screen="done"><div class="w2-sheet"><div class="w2-eyebrow"><i></i> СИГНАЛ ПРИНЯТ</div><h2>На связи</h2><p>Когда-то отец записал голос на случай, если кто-нибудь потеряется в ночном городе. Сегодня он привёл тебя к Ане и её маме.</p><blockquote>\xABПост седьмой, я здесь\xBB.</blockquote><div class="w2-endstats" id="w2-endstats"></div><button class="w2-mainbtn" data-act="start">Остаться в городе <span>\u219D</span></button><button class="w2-link" data-act="reset">Пройти заново</button></div></section>
  <section class="w2-mapview" hidden role="dialog" aria-modal="true" aria-labelledby="w2-map-title"><div class="w2-mapcard"><header><div><div class="w2-eyebrow"><i></i> ПОЛЕВОЙ АТЛАС / 07</div><h2 id="w2-map-title">Лос-Анджелес</h2></div>${$m("map", "close", "Закрыть карту")}</header><div class="w2-paper">${Z1(!1)}</div><div class="w2-maplegend"><span>\u25B2 Вы</span><b>\u25C7 Цель</b><span>\u25A0 Пункт</span><small id="w2-loc"></small></div><div class="w2-mapmission"><strong id="w2-mapquest"></strong><p id="w2-mapdesc"></p><small class="w4-signal-line" hidden></small></div><div class="w3-dest"><span>Быстрый переход</span><div><button data-act="travel-city">${Rn("city")} В Downtown</button><button data-act="travel-garage">${Rn("garage")} К гаражу</button><button class="w4-dest" data-act="travel-radio">К холмам</button><button class="w4-dest" data-act="travel-lodge">К дому</button><button class="w4-dest" data-act="travel-coast">Скалы у пирса</button><button class="w4-dest" data-act="travel-supply">К причалу</button><button data-act="travel-mirror">К зеркалу</button><button data-act="travel-sauna">В баню</button><button class="w4-dest" data-act="travel-gallery">Аркадная площадка</button><button class="w4-dest" data-act="travel-roof">Крыша / крылья</button></div></div><details class="w2-log"><summary>Радиожурнал</summary><ol id="w2-logrows"></ol></details></div></section>
  `),
@@ -51501,6 +51546,9 @@ void main(){
           case "interact":
             s.onInteract?.();
             break;
+          case "return-rift": s.onRift();break;
+          case "waypoint": s.onWaypoint(+X.dataset.zone);break;
+          case "rift": s.onRift();break;
           case "arena": s.onArena();break;
           case "rebuild": s.onRestore();break;
           case "sky": s.onSky();break;
@@ -51765,7 +51813,7 @@ void main(){
           N &&
             V(
               "free",
-              "Свободное исследование \xB7 карта \xB7 шесть сигналов на крышах",
+              "Удерживай паутину для полёта между башнями",
             ));
       }
       let Le = X.exploration;
@@ -52206,7 +52254,7 @@ function followCamera(dt,input){
     facing=O.getState().yaw;
   }else if(Me||J.state.inside||!follow||H)facing=Ee;
   else if(speed>.28)facing=Nb(facing+Nb(Math.atan2(-V,-oe)-facing)*$a(13,dt));
-  if(!follow||Me||J.state.inside||O.onWall||lookHold||bo||(H&&!air))return;
+  if(!follow||Me||J.state.inside||O.onWall||lookHold||bo||(H&&!air)||realm.flying)return;
   if(air&&O.getState().speed<1.6)return;
   const diff=Nb(facing-Ee);
   Ee=Nb(Ee+Eo(diff*$a(air?3.1:4.5,dt),-3.45*dt,3.45*dt));
@@ -52222,6 +52270,7 @@ function followCamera(dt,input){
         : d === "pause" && Xe();
     }
     function I(W, be, Be, tt = -0.05) {
+      realm.land();
       (G.set(W, Re(W, be) + 1.68, be),
         O.reset(),
         h.reset(),
@@ -52267,8 +52316,8 @@ function followCamera(dt,input){
       return H
         ? {
             ...W,
-            title: "Свободный Лос-Анджелес",
-            description:
+            title: realm.active?"Мир разломов":"Свободный Лос-Анджелес",
+            description: realm.active?"Посети шесть островов, чтобы удвоить силу заклинаний. Врата ведут на следующий остров. К открытым печатям можно вернуться с карты.":
               "Летай над городом, исследуй побережье и шесть крыш. Вернись к истории через B или меню.",
             name: "Downtown",
             location: null,
@@ -52313,7 +52362,7 @@ function followCamera(dt,input){
         X.update(Jt()),
         X.toast(
           H
-            ? "Свободное исследование \xB7 жители остаются в городе"
+            ? "Свободный режим"
             : "История продолжена",
         ));
     }
@@ -52576,8 +52625,14 @@ function followCamera(dt,input){
           X.toast(x ? "Вид из кабины" : "Камера за автомобилем"));
       },
       X = j1({
-        onArena(){Xe();ct(true);combat.start();},
-        onRestore(){combat.restore();if(d==="pause")Xe();},
+        onWaypoint(n){realm.travel(n)},onRift(){
+          if(l.occupied&&(Math.abs(l.speed)>1.5||l.exit()===false)){
+            X.toast("Останови автомобиль, чтобы войти во врата");return;
+          }
+          Xe();ct(true);combat.start(true);
+        },
+        onArena(){Xe();ct(true);combat.start(false);},
+        onRestore(){combat.rebuild(false);if(d==="pause")Xe();},
         onSky(){combat.weather();},
         onSandbox: ct,
         onMarker: st,
@@ -52596,6 +52651,7 @@ function followCamera(dt,input){
         onQuality: gt,
         onFollow(){follow=!follow;walking=false;document.getElementById("v7-follow").textContent=follow?"Вкл.":"Выкл.";},
       });
+    /*@realm*/
     /*@combat*/
     (X.setMode("title"),
       U(f),
@@ -52770,9 +52826,9 @@ function followCamera(dt,input){
           it = 183 - Be * 0.4;
         (t.position.set(tt, Re(tt, it) + (be ? 105 : 111), it),
           t.lookAt(
-            be ? 230 : 251,
-            Re(235, 273) + (be ? 39 : 37),
-            be ? 298 : 305,
+            be ? 214 : 251,
+            Re(235, 273) + (be ? 106 : 90),
+            be ? 318 : 305,
           ),
           (ut = !1));
         return;
@@ -52958,7 +53014,7 @@ function followCamera(dt,input){
         canInteract: ne,
         interactLabel: ae,
         elapsed: A,
-        quality: f, combat:combat.stats(),heroBones:O.boneCount,heroYaw:facing,autoCamera:follow,
+        quality: f, realm:realm.stats(),combat:combat.stats(),heroBones:O.boneCount,heroYaw:facing,autoCamera:follow,
         muted: p,
         vehicleState: l.getState(),
       };
@@ -52986,13 +53042,13 @@ function followCamera(dt,input){
         if (tt)
           if (((g += Be), H || (A += Be), l.occupied)) l.update(Be, yt, it);
           else {
-            let wt = O.update(Be, yt, Ee);
+            realm.controls(yt); let wt = O.update(Be, yt, Ee);
             (wt.notice && X.toast(wt.notice),
               wt.handled ? (V = oe = 0) : ht(Be, yt),
               l.update(Be, { forward: 0, steer: 0 }, it));
           }
         tt&&followCamera(Be,yt);
-        combat.prepare(tt,Be);
+        realm.update(tt,Be,m);combat.prepare(tt,Be);
         (J.update(Be, m, G, { playing: tt, vehicle: l.occupied, muted: p }),
           me.update(tt ? Be : 0, m, H, l.occupied, O.airborne || O.onWall));
         let at = z(),
