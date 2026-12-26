@@ -1,0 +1,128 @@
+extends Node3D
+## Structural grid with finite, pooled rigid debris and persistent damage.
+## Visual-only toy structural solver: not an engineering/FEM simulation.
+signal section_collapsed(section_id: String)
+
+@export var floors := 5
+@export var columns := 3
+@export var debris_lifetime := 8.0
+@export var max_active_debris := 64
+
+var world: Node
+var sections: Array[String] = []
+var nodes: Dictionary = {}
+var bodies: Array[RigidBody3D] = []
+var supports: Dictionary = {}
+var rng := RandomNumberGenerator.new()
+var base_material := StandardMaterial3D.new()
+var damaged_material := StandardMaterial3D.new()
+
+func build(state_manager: Node) -> void:
+	world = state_manager
+	rng.seed = 2237
+	base_material.albedo_color = Color(0.63, 0.66, 0.69)
+	damaged_material.albedo_color = Color(0.42, 0.38, 0.36)
+	world.state_changed.connect(_on_state_changed)
+	for floor_index in floors:
+		for column in columns:
+			var id := "morozov/north/demo/floor_%02d/section_%02d" % [floor_index, column]
+			var section := StaticBody3D.new()
+			section.name = "Section_%d_%d" % [floor_index, column]
+			section.position = Vector3((column - 1) * 3.8, 1.5 + floor_index * 2.9, 0)
+			var visual := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(3.6, 2.7, 2.2)
+			visual.mesh = mesh
+			visual.material_override = base_material
+			section.add_child(visual)
+			var collider := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = mesh.size
+			collider.shape = shape
+			section.add_child(collider)
+			add_child(section)
+			sections.append(id)
+			nodes[id] = section
+			supports[id] = "" if floor_index == 0 else "morozov/north/demo/floor_%02d/section_%02d" % [floor_index - 1, column]
+			world.register_object(id, section)
+	world.load_world()
+	# Registering loaded states can emit signals before all sections exist.
+	for id in sections:
+		_on_state_changed(id, world.states[id])
+
+func damage_section(id: String, amount: float = 100.0) -> void:
+	if not world.states.has(id):
+		return
+	var was_destroyed: bool = world.states[id].get("destroyed", false)
+	if world.damage(id, amount) and not was_destroyed and world.states[id].get("destroyed", false):
+		_spawn_debris(nodes[id].global_position)
+		_cascade_from(id)
+
+func _cascade_from(id: String) -> void:
+	# Collapse only directly unsupported elements above, bottom-up.
+	var queue: Array[String] = [id]
+	while not queue.is_empty():
+		var fallen: String = queue.pop_front()
+		for candidate in sections:
+			if supports[candidate] != fallen or world.states[candidate].get("destroyed", false):
+				continue
+			if world.damage(candidate, 100.0):
+				_spawn_debris(nodes[candidate].global_position)
+				queue.append(candidate)
+
+func _on_state_changed(id: String, state: Dictionary) -> void:
+	if not nodes.has(id):
+		return
+	var section: StaticBody3D = nodes[id]
+	var destroyed: bool = state.get("destroyed", false)
+	section.visible = not destroyed
+	section.set_collision_layer_value(1, not destroyed)
+	section.set_collision_mask_value(1, not destroyed)
+	if destroyed:
+		section_collapsed.emit(id)
+	else:
+		# Rewind can restore a section while fragments are still flying.
+		_clear_near(section.global_position, 2.8)
+
+func _spawn_debris(center: Vector3) -> void:
+	for i in 6:
+		if bodies.size() >= max_active_debris:
+			var oldest: RigidBody3D = bodies.pop_front()
+			if is_instance_valid(oldest):
+				oldest.queue_free()
+		var body := RigidBody3D.new()
+		body.mass = 4.0
+		body.position = center + Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.5, 0.5))
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.7, 0.55, 0.55)
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		body.add_child(collision)
+		var visual := MeshInstance3D.new()
+		var cube := BoxMesh.new()
+		cube.size = shape.size
+		visual.mesh = cube
+		visual.material_override = damaged_material
+		body.add_child(visual)
+		add_child(body)
+		body.apply_central_impulse(Vector3(rng.randf_range(-4, 4), rng.randf_range(2, 8), rng.randf_range(-4, 4)))
+		bodies.append(body)
+		get_tree().create_timer(debris_lifetime).timeout.connect(_expire_debris.bind(body))
+
+func _expire_debris(body: RigidBody3D) -> void:
+	bodies.erase(body)
+	if is_instance_valid(body):
+		body.queue_free()
+
+func _clear_near(center: Vector3, radius: float) -> void:
+	for body in bodies.duplicate():
+		if is_instance_valid(body) and body.global_position.distance_to(center) < radius:
+			_expire_debris(body)
+
+func rewind_section(id: String) -> bool:
+	return world.rewind_object(id)
+
+func rewind_all() -> void:
+	world.rewind_sector()
+	for body in bodies.duplicate():
+		_expire_debris(body)
