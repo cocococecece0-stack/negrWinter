@@ -71,7 +71,11 @@ func _run_tests() -> void:
 	fourth.register_object("test/door", recovered_door, 1.0)
 	assert(fourth.load_world())
 	assert(fourth.states["test/door"]["active"])
+	var backup := FileAccess.get_file_as_string(save_path + ".bak")
+	assert(fourth.save_world())
+	assert(FileAccess.get_file_as_string(save_path + ".bak") == backup)
 	DirAccess.remove_absolute(save_path)
 	DirAccess.remove_absolute(save_path + ".bak")
 	print("PASS: persistence, local rewind, sector rewind, checkpoint, interactive state and backup recovery")
 	quit(0)
+

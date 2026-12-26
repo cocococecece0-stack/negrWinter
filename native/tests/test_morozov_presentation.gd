@@ -14,6 +14,7 @@ func _press(index: int, pos: Vector2, down: bool) -> InputEventScreenTouch:
 
 func _run() -> void:
 	var demo = Demo.instantiate()
+	demo.sandbox_run = true
 	root.add_child(demo)
 	var street = demo.get_node("WinterStreet")
 	var cars = street.get_node("ParkedCars")

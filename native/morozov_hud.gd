@@ -1,6 +1,10 @@
 extends CanvasLayer
 ## Readable mission HUD in landscape, with debug information on F7 instead
 ## of obscuring the level. All widgets ignore player look/touch input.
+var finish: PanelContainer
+var replay_label: Label
+var city_label: Label
+var summary: Label
 var objective_label: Label
 var target_label: Label
 var crosshair: Label
@@ -59,11 +63,55 @@ func _build() -> void:
 	crosshair.add_theme_constant_override("outline_size", 3)
 	crosshair.add_theme_color_override("font_outline_color", Color(.05, .08, .10, .80))
 	root.add_child(crosshair)
+	_build_finish()
 	root.resized.connect(_layout)
 	_layout()
 
+func _build_finish() -> void:
+	finish = PanelContainer.new()
+	root.add_child(finish)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("0e202bf5")
+	style.border_width_top = 3
+	style.border_color = Color("87cac2")
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(22)
+	finish.add_theme_stylebox_override("panel", style)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 14)
+	finish.add_child(rows)
+	var title := Label.new()
+	title.text = "Морозов  /  Сигнал передан"
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("a1ded3"))
+	rows.add_child(title)
+	summary = Label.new()
+	summary.add_theme_font_size_override("font_size", 17)
+	rows.add_child(summary)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	rows.add_child(actions)
+	var mobile: bool = get_parent().get_node("TouchControls").enabled
+	city_label = _choice(actions, "В город" if mobile else "F8   В город", Color("275f62"))
+	replay_label = _choice(actions, "Повторить" if mobile else "Enter   Повторить", Color("304352"))
+	finish.hide()
+
+func _choice(row: HBoxContainer, caption: String, color: Color) -> Label:
+	var label := Label.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(6)
+	label.add_theme_stylebox_override("normal", style)
+	label.custom_minimum_size = Vector2(206, 64)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.text = caption
+	row.add_child(label)
+	return label
+
 func _layout() -> void:
 	var screen := get_viewport().get_visible_rect().size
+	finish.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	panel.position = Vector2(maxf(24, screen.x * .045), maxf(18, screen.y * .042))
 	panel.size = Vector2(minf(520, screen.x * .56), 0)
 	crosshair.size = Vector2(28, 28)
@@ -74,6 +122,20 @@ func _layout() -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(player) or mission == null:
 		return
+	var failed: bool = player.world.save_failed
+	if mission.completed:
+		if not finish.visible:
+			finish.show()
+			crosshair.hide()
+			target_label.hide()
+			panel.hide()
+			get_parent().get_node("TouchControls").finished = true
+			get_parent().get_node("TouchControls").reset_touches()
+			player.set_physics_process(false)
+			player.set_process_unhandled_input(false)
+			_layout()
+		summary.text = "Ошибка сохранения. Повтори выход в город." if failed else "Все четыре цели выполнены.\nПри повторе исходный результат сохранится."
+		return
 	var destination := Vector3(0, 1, -7)
 	match mission.stage:
 		1: destination = Vector3(-5, 1, 12)
@@ -81,9 +143,10 @@ func _process(_delta: float) -> void:
 		3: destination = Vector3(0, 1, 19)
 	var distance := player.global_position.distance_to(destination)
 	objective_label.text = "%s\nДо цели: %.1f м" % [mission.objective, distance]
-	if mission.completed:
-		target_label.text = "СИГНАЛ ПЕРЕДАН — МИССИЯ ЗАВЕРШЕНА"
-		return
+	if failed:
+		objective_label.text += "\nНе удалось сохранить прогресс"
+	elif get_parent().replay:
+		objective_label.text += "\nПовтор · без записи прогресса"
 	var id: String = player.aimed_id()
 	var touch := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 	if player.rewind_target() == player.last_breach and not player.last_breach.is_empty():

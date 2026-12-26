@@ -13,6 +13,20 @@ var states: Dictionary = {}
 var events: Array[Dictionary] = []
 var next_event_id := 1
 var baseline: Dictionary = {}
+var progress: Dictionary = {}
+var transient := false
+var recovered_backup := false
+var batch_depth := 0
+var save_failed := false
+
+func begin_batch() -> void:
+	batch_depth += 1
+
+func end_batch() -> void:
+	assert(batch_depth > 0)
+	batch_depth -= 1
+	if batch_depth == 0:
+		save_world()
 
 func _save_path() -> String:
 	return "user://worlds/%s/%s.json" % [save_slot, sector_id]
@@ -101,12 +115,18 @@ func rewind_sector() -> void:
 	save_world()
 
 func save_world() -> bool:
+	if transient or batch_depth > 0:
+		return true
+	save_failed = not _write_world()
+	return not save_failed
+
+func _write_world() -> bool:
 	var path := _save_path()
 	var err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if err != OK:
 		push_error("Cannot create world save directory: %s" % err)
 		return false
-	var payload := {"version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
+	var payload := {"progress": progress, "version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
 	var tmp := path + ".tmp"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
@@ -114,9 +134,12 @@ func save_world() -> bool:
 		return false
 	file.store_string(JSON.stringify(payload))
 	file.flush()
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK:
+		return false
 	# Preserve last complete save before replacing it.
-	if FileAccess.file_exists(path):
+	if not recovered_backup and FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path + ".bak")
 		var backup_error := DirAccess.copy_absolute(path, path + ".bak")
 		if backup_error != OK:
@@ -126,6 +149,7 @@ func save_world() -> bool:
 	if move_error != OK:
 		push_error("Cannot replace world save: %s" % move_error)
 		return false
+	recovered_backup = false
 	return true
 
 func _read_valid_save(path: String) -> Dictionary:
@@ -147,12 +171,17 @@ func _read_valid_save(path: String) -> Dictionary:
 	return parsed
 
 func load_world() -> bool:
+	if transient:
+		return false
 	var path := _save_path()
 	var parsed = _read_valid_save(path)
+	recovered_backup = false
 	if parsed.is_empty():
 		parsed = _read_valid_save(path + ".bak")
+		recovered_backup = not parsed.is_empty()
 	if parsed.is_empty():
 		return false
+	progress = parsed.get("progress", {}) if parsed.get("progress") is Dictionary else {}
 	var loaded_states = parsed["states"]
 	var loaded_events = parsed["events"]
 	states = loaded_states

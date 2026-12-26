@@ -80,6 +80,7 @@ func _run():
 	await walk(-7,3)
 	await walk(-4.95,3)
 	await aim(Vector3(-5.1,1.4,1))
+	demo.structure.debris_lifetime = 2.2
 	tap("BREAK")
 	await process_frame
 	await process_frame
@@ -97,7 +98,7 @@ func _run():
 		assert(not demo.world.states[id].destroyed)
 	await walk(-7,3)
 	await walk(-7,19)
-	await walk(0,19)
+	await walk(-3.8,19)
 	await process_frame
 	assert(demo.mission.completed)
 	for suffix in ["", ".bak"]:

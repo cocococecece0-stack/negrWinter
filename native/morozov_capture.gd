@@ -13,7 +13,7 @@ func _capture() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
 	var demo = Demo.instantiate()
-	demo.save_slot = "capture_test"
+	demo.sandbox_run = true
 	root.add_child(demo)
 	demo.player.set_physics_process(false)
 	demo.player.global_position = Vector3(0, 1.10, 19)
@@ -53,5 +53,15 @@ func _capture() -> void:
 			quit(1)
 			return
 	demo.structure.rewind_all()
-	print("MOROZOV_CAPTURE PASS: seven Godot viewport frames, ", RenderingServer.get_current_rendering_method())
+	demo.get_node("MissionHUD").show()
+	demo.mission._set_stage(3)
+	demo.player.global_position = Vector3(0, 1, 19)
+	demo.player.camera.look_at(Vector3(-1.5, 1.70, 6.0))
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	if not demo.mission.completed or root.get_texture().get_image().save_png(OUTPUT + "/extraction.png") != OK:
+		quit(1)
+		return
+	print("MOROZOV_CAPTURE PASS: eight Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)

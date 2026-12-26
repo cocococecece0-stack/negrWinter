@@ -42,6 +42,16 @@ func build(state_manager: Node) -> void:
 			supports[id] = "" if floor_index == 0 else "morozov/north/demo/floor_%02d/section_%02d" % [floor_index - 1, column]
 			world.register_object(id, section)
 	world.load_world()
+	var saved = world.progress.get("cascades", {})
+	if saved is Dictionary:
+		for key in saved:
+			if not nodes.has(key) or not (saved[key] is Array):
+				continue
+			var chain := [key]
+			for member in saved[key]:
+				if supports.get(member, "") == chain.back():
+					chain.append(member)
+			cascades[key] = chain
 	# Registering loaded states can emit signals before all sections exist.
 	for id in sections:
 		_on_state_changed(id, world.states[id])
@@ -49,11 +59,14 @@ func build(state_manager: Node) -> void:
 func damage_section(id: String, amount: float = 100.0) -> void:
 	if not world.states.has(id):
 		return
+	world.begin_batch()
 	var was_destroyed: bool = world.states[id].get("destroyed", false)
 	if world.damage(id, amount) and not was_destroyed and world.states[id].get("destroyed", false):
 		cascades[id] = [id]
 		_spawn_debris(id)
 		_cascade_from(id)
+	world.progress["cascades"] = cascades.duplicate(true)
+	world.end_batch()
 
 func _cascade_from(id: String) -> void:
 	# Collapse only directly unsupported elements above, bottom-up.
@@ -115,7 +128,7 @@ func _spawn_debris(id: String) -> void:
 		add_child(body)
 		body.apply_central_impulse(Vector3(rng.randf_range(-4, 4), rng.randf_range(2, 8), rng.randf_range(-4, 4)))
 		bodies.append(body)
-		get_tree().create_timer(debris_lifetime).timeout.connect(_expire_debris.bind(body))
+		body.create_tween().tween_callback(_expire_debris.bind(body)).set_delay(debris_lifetime)
 
 func _expire_debris(body: RigidBody3D) -> void:
 	bodies.erase(body)
@@ -128,15 +141,19 @@ func _clear_owned(id: String) -> void:
 			_expire_debris(body)
 
 func rewind_section(id: String) -> bool:
+	world.begin_batch()
 	var changed := false
 	for member in cascades.get(id, [id]):
 		if world.states[member].get("destroyed", false) and world.rewind_object(member):
 			changed = true
 	cascades.erase(id)
+	world.progress["cascades"] = cascades.duplicate(true)
+	world.end_batch()
 	return changed
 
 func rewind_all() -> void:
 	cascades.clear()
+	world.progress.erase("cascades")
 	world.rewind_sector()
 	for body in bodies.duplicate():
 		_expire_debris(body)

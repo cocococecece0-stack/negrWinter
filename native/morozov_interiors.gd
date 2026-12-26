@@ -25,7 +25,6 @@ func build(state_manager: Node) -> void:
 	_register_device("morozov/north/demo/flat01/light", "light", Vector3(-15, 2.7, -4), true)
 	_register_device("morozov/north/demo/flat02/light", "light", Vector3(-15, 2.7, 5), true)
 	_register_device("morozov/north/demo/workshop/light", "light", Vector3(15, 2.7, 5), true)
-	world.load_world()
 	_update_power()
 
 func _box(parent: Node3D, position: Vector3, size: Vector3, color: Color, solid := true) -> Node3D:

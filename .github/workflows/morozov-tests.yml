@@ -24,14 +24,16 @@ jobs:
           sudo mv Godot_v4.5-stable_linux.x86_64 /usr/local/bin/godot
       - name: Import project
         run: godot --headless --editor --path . --quit
-      - name: Test world state
-        run: timeout 90 godot --headless --path . --script res://native/tests/test_world_state.gd
-      - name: Test Morozov scene integration
-        run: timeout 90 godot --headless --path . --script res://native/tests/test_morozov_scene.gd
-      - name: Test Morozov assets, viewmodel and multitouch
-        run: timeout 90 godot --headless --path . --script res://native/tests/test_morozov_presentation.gd
-      - name: Walk mission and restore collapse
-        run: timeout 90 godot --headless --fixed-fps 60 --path . --script res://native/tests/test_morozov_route.gd
+      - name: Verify save recovery, mission, touch route and replay
+        shell: bash
+        run: |
+          set -eo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          for spec in world_state morozov_scene morozov_presentation morozov_route morozov_resume; do
+            timeout 90 godot --headless --fixed-fps 60 --path . --script "res://native/tests/test_${spec}.gd" -- --touch 2>&1 | tee "$spec.log"
+            grep -q "PASS:" "$spec.log"
+            if grep -qE '(^| )ERROR:|SCRIPT ERROR:' "$spec.log"; then exit 1; fi
+          done
       - name: Verify mobile atlas round trip
         run: XDG_DATA_HOME="$(mktemp -d)" timeout 150 godot --headless --path . --script res://native/tests/test_morozov_atlas.gd -- --touch --atlas-test
       - name: Render actual Morozov frames (desktop compatibility renderer)

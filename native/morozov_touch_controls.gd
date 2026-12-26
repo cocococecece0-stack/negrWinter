@@ -3,6 +3,7 @@ extends CanvasLayer
 ## actions. No reliance on mouse emulation (disabled in project.godot).
 var player: CharacterBody3D
 var enabled := false
+var finished := false
 var touches: Dictionary = {}
 var stick_index := -1
 var look_index := -1
@@ -20,6 +21,8 @@ class TouchOverlay extends Control:
 	var controller: CanvasLayer
 	func _draw() -> void:
 		if not is_instance_valid(controller):
+			return
+		if controller.finished:
 			return
 		var screen := size
 		var r: float = controller.stick_radius(screen)
@@ -96,6 +99,15 @@ func handle_touch(event: InputEvent) -> bool:
 	return true
 
 func _press(index: int, pos: Vector2, screen: Vector2) -> void:
+	var scene = get_parent()
+	if scene.mission != null and scene.mission.completed:
+		var hud = scene.get_node("MissionHUD")
+		if hud.replay_label.get_global_rect().has_point(pos):
+			scene.call_deferred("start_replay")
+			return
+		if hud.city_label.get_global_rect().has_point(pos):
+			scene.call_deferred("return_to_city")
+		return
 	if stick_index == -1 and pos.distance_to(stick_center(screen)) < stick_radius(screen) * 1.6:
 		stick_index = index
 		touches[index] = "stick"

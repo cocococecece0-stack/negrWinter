@@ -1,6 +1,9 @@
 extends Node3D
 ## Standalone Morozov destruction prototype.
 ## TAB selects a structural section, D damages, R rewinds, G restores sector.
+var replay := false
+var sandbox_run := false
+var leaving := false
 var save_slot := "slot_01"
 var world: Node
 var structure: Node3D
@@ -18,6 +21,10 @@ var weather_sun: DirectionalLight3D
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
+	if get_tree().has_meta("morozov_replay"):
+		replay = true
+		get_tree().remove_meta("morozov_replay")
+	world.transient = replay or sandbox_run
 	world.save_slot = save_slot
 	world.name = "WorldState"
 	add_child(world)
@@ -52,6 +59,8 @@ func _ready() -> void:
 	player.position = Vector3(0, 2, 19)
 	add_child(player)
 	player.configure(structure, interiors, world)
+	if not structure.cascades.is_empty():
+		player.last_breach = structure.cascades.keys().back()
 	var touch_controls := preload("res://native/morozov_touch_controls.gd").new()
 	touch_controls.name = "TouchControls"
 	add_child(touch_controls)
@@ -68,7 +77,10 @@ func _ready() -> void:
 	add_child(weather)
 	weather.configure(weather_environment.environment, weather_sun, snowfall)
 	weather.weather_changed.connect(streets.lighting.set_weather)
-	streets.lighting.set_weather(weather.mode)
+	var saved_weather = world.progress.get("weather", 0)
+	if saved_weather is float or saved_weather is int:
+		weather.set_weather(int(saved_weather))
+	weather.weather_changed.connect(_save_weather)
 	mission = preload("res://native/morozov_mission.gd").new()
 	mission.name = "Mission"
 	add_child(mission)
@@ -129,8 +141,16 @@ func _make_ui() -> void:
 	status.custom_minimum_size = Vector2(620, 0)
 	debug_panel.add_child(status)
 
-func _on_mission_completed() -> void:
+func _save_weather(mode: int) -> void:
+	world.progress["weather"] = mode
 	world.save_world()
+
+func _physics_process(_delta: float) -> void:
+	if player.position.y < -4:
+		player.position = mission.checkpoint()
+		player.velocity = Vector3.ZERO
+
+func _on_mission_completed() -> void:
 	_refresh_status()
 
 func _on_objective_changed(_stage: int, _objective: String) -> void:
@@ -151,7 +171,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_F8:
-			return_to_city()
+			call_deferred("return_to_city")
+		KEY_ENTER:
+			call_deferred("start_replay")
 		KEY_F7:
 			debug_panel.visible = not debug_panel.visible
 		KEY_TAB:
@@ -170,11 +192,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	_refresh_status()
 
 
+func start_replay() -> void:
+	if leaving or not mission.completed or not world.save_world():
+		return
+	leaving = true
+	var tree := get_tree()
+	tree.set_meta("morozov_replay", true)
+	var result := tree.change_scene_to_file("res://native/morozov_destructible_demo.tscn")
+	if result != OK:
+		tree.remove_meta("morozov_replay")
+		leaving = false
+		push_error(error_string(result))
+
 func return_to_city() -> void:
+	if leaving:
+		return
 	if not world.save_world():
 		push_error("Не удалось сохранить квартал")
 		return
+	leaving = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var result := get_tree().change_scene_to_file("res://native/main.tscn")
 	if result != OK:
+		leaving = false
 		push_error(error_string(result))
