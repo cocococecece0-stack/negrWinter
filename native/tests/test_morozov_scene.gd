@@ -15,6 +15,15 @@ func _run() -> void:
 	assert(demo.get_node("Stairwell").ramp_count == 8)
 	assert(demo.structure.effects.size() == 15)
 	assert(demo.facades.modules.size() == 15)
+	assert(demo.mission.stage == 0)
+	demo.player.global_position = Vector3(0, 1, -7)
+	demo.mission._process(0.016)
+	assert(demo.mission.stage == 1)
+	var power_id := "morozov/north/demo/power/main"
+	if demo.world.states[power_id].get("active", true):
+		assert(demo.interiors.interact(power_id))
+	demo.mission._process(0.016)
+	assert(demo.mission.stage == 2)
 	# Real openings: a structural bay now has multiple colliders rather
 	# than one filled 3.6 x 2.7 x 2.2 m box.
 	var entrance_section: StaticBody3D = demo.structure.nodes[demo.structure.sections[1]]
@@ -27,6 +36,11 @@ func _run() -> void:
 	var section: String = demo.structure.sections[0]
 	demo.structure.damage_section(section, 100.0)
 	assert(demo.world.states[section]["destroyed"])
+	demo.mission._process(0.016)
+	assert(demo.mission.stage == 3)
+	demo.player.global_position = Vector3(0, 1, 19)
+	demo.mission._process(0.016)
+	assert(demo.mission.completed)
 	assert(not demo.facades.modules[section].visible)
 	assert(demo.structure.effects[section].fragments.size() == 12)
 	var above: String = demo.structure.sections[3]
