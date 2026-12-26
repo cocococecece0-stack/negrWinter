@@ -1,0 +1,67 @@
+name: Morozov cinematic weather tours
+on:
+  workflow_dispatch:
+  push:
+    branches: ['qa/morozov-weather-city-*']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { take: blue-hour }
+          - { take: night }
+          - { take: blizzard }
+          - { take: river-port }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and software GPU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers python3-pil ffmpeg
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl --fail --location --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Import actual game resources
+        run: |
+          godot --headless --import 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/import.log; then exit 1; fi
+      - name: Render actual Morozov cinematic camera
+        env:
+          TAKE: ${{ matrix.take }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/video
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$vulkan_icd"
+          export VK_ICD_FILENAMES="$vulkan_icd"
+          export XDG_DATA_HOME="$(mktemp -d)"
+          capture=/tmp/morozov-tour
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1218x562 --rendering-method mobile --audio-driver Dummy --fixed-fps 15 --script res://tools/capture_morozov_city_weather.gd -- --touch --take="$TAKE" --out="$capture" 2>&1 | tee /tmp/record.log
+          grep -q "MOROZOV_TOUR PASS" /tmp/record.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/record.log; then exit 1; fi
+          test -s "$capture/0089.png"
+          ffmpeg -y -hide_banner -loglevel warning -framerate 15 -i "$capture/%04d.png" -an -c:v libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart "build/video/morozov-$TAKE.mp4"
+          cp "$capture/0045.png" "build/video/morozov-$TAKE.png"
+          cp "$capture/capture.json" "build/video/morozov-$TAKE.json"
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames:format=duration -of json "build/video/morozov-$TAKE.mp4" | tee "build/video/morozov-$TAKE-info.json"
+          python3 - "$TAKE" <<'VERIFY'
+          import json,sys
+          r=json.load(open("build/video/morozov-"+sys.argv[1]+"-info.json"))
+          s=r["streams"][0]
+          assert (s["width"],s["height"])==(1218,562) and int(s["nb_frames"])==90,r
+          assert abs(float(r["format"]["duration"])-6)<0.05,r
+          VERIFY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morozov-weather-${{ matrix.take }}
+          path: build/video/
+          if-no-files-found: error
