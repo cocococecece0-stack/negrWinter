@@ -8,12 +8,16 @@ func _ready() -> void:
 	_make_material("concrete", Color(0.44, 0.47, 0.49))
 	_make_material("metal", Color(0.23, 0.28, 0.31))
 	_make_material("car", Color(0.34, 0.40, 0.44))
+	_make_material("ice", Color(0.53, 0.63, 0.70))
+	materials["ice"].roughness = 0.16
+	materials["ice"].metallic = 0.22
 	_build()
 
 func _make_material(key: String, tint: Color) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.roughness = 0.85
+	mat.roughness = 0.26 if key == "asphalt" else 0.85
+	mat.metallic = 0.18 if key == "asphalt" else 0.0
 	materials[key] = mat
 
 func _block(pos: Vector3, size: Vector3, material: String, collision := false) -> Node3D:
@@ -53,5 +57,9 @@ func _build() -> void:
 		var x := -3.0 if index % 2 == 0 else 3.0
 		_block(Vector3(x, 0.45, z), Vector3(1.8, 0.8, 3.5), "car", true)
 		_block(Vector3(x, 1.05, z), Vector3(1.5, 0.6, 1.9), "metal")
+	for index in 8:
+		var z_ice := -17.0 + index * 4.7
+		var x_ice := -1.8 if index % 2 == 0 else 1.5
+		_block(Vector3(x_ice, -0.083, z_ice), Vector3(1.35, 0.015, 2.2), "ice")
 	for index in 12:
 		_block(Vector3(0, -0.075, -19 + index * 3.5), Vector3(0.15, 0.01, 1.6), "snow")
