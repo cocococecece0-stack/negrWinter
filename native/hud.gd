@@ -1,0 +1,121 @@
+extends CanvasLayer
+var game
+var quest
+var info
+var aim
+var pin
+var bar
+var body
+var panel
+var menu = ""
+var gold = Color("ffcd83")
+var blue = Color("74efde")
+
+
+func plaque(pos, size):
+	var p = Panel.new()
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color("091423df")
+	style.border_color = gold
+	style.border_width_left = 2
+	style.set_corner_radius_all(5)
+	p.add_theme_stylebox_override("panel", style)
+	add_child(p)
+	p.position = pos
+	p.size = size
+	return p
+
+
+func label(parent, pos, size, font, color = Color.WHITE):
+	var l = Label.new()
+	parent.add_child(l)
+	l.position = pos
+	l.size = size
+	l.add_theme_font_size_override("font_size", font)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_shadow_color", Color.BLACK)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	return l
+
+
+func _ready():
+	game = get_parent()
+	var p = plaque(Vector2(26, 24), Vector2(360, 77))
+	info = label(p, Vector2(16, 10), Vector2(320, 21), 13, gold)
+	quest = label(p, Vector2(16, 34), Vector2(334, 35), 17)
+	aim = label(self, Vector2(630, 342), Vector2(20, 30), 20)
+	aim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aim.text = "·"
+	pin = label(self, Vector2.ZERO, Vector2(130, 35), 15, gold)
+	pin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var footer = plaque(Vector2(26, 638), Vector2(405, 58))
+	bar = label(footer, Vector2(14, 6), Vector2(382, 48), 15)
+	label(self, Vector2(905, 662), Vector2(350, 40), 15).text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
+	panel = plaque(Vector2(214, 68), Vector2(852, 580))
+	body = label(panel, Vector2(38, 28), Vector2(776, 524), 20)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.hide()
+
+
+func toggle(which):
+	menu = which if menu == "" else ""
+	panel.visible = menu != ""
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
+	if not panel.visible:
+		return
+	if menu == "map":
+		body.text = "АТЛАС    /    2,16 × 2,16 км                       Цифра для перехода\n\n"
+		for i in game.locations.size():
+			body.text += (
+				str(i + 1)
+				+ "     "
+				+ game.locations[i]
+				+ "    ·    "
+				+ str(roundi(game.hero.position.distance_to(game.points[i])))
+				+ " м\n"
+			)
+		body.text += (
+			"\n6     Небесные врата   ·   "
+			+ str(game.seals.size())
+			+ " / 6\n\nКольца связывают острова. Пройди сквозь каждые врата, чтобы открыть третий финал.\n\nM    Вернуться"
+		)
+	elif menu == "log":
+		body.text = (
+			(
+				"ПИСЬМО   %02d     /     ЛИКА                               22:37\n\n"
+				% min(7, game.stage + 1)
+			)
+			+ game.letter()
+			+ "\n\n"
+			+ game.objective()
+			+ "\n\nJ    Закрыть"
+		)
+	else:
+		body.text = "NEGRWINTER    /    ЧАС ПРИЛИВА\n\nWASD    Движение         Shift    Ускорение         Пробел    Прыжок / вверх\nV    Крылья        Z    Вниз        R    Держать нить        Q    Рывок\n1    РПГ        2    Карабин        3    Метеор        4    Откат        5    Молния\nЛКМ или F    Огонь          Колесо мыши    Смена оружия\nM    Атлас и переходы          J    Письмо        H    Скрыть интерфейс\nP    Погода           T    Время суток           K    Музыка\nB    Качество графики           F11    Полный экран\n\nПрогресс сохраняется автоматически.\n\nEsc    Продолжить                      End    Выйти"
+		if game.stage == 7:
+			body.text += "\nEnter    Начать историю заново"
+
+
+func paint():
+	info.text = "ПИСЬМО  %02d / 07    •    " % min(7, game.stage + 1) + game.chapters[game.stage]
+	quest.text = game.objective()
+	bar.text = (
+		(
+			"ЩИТ  %d     •     УР. %d     •     %d XP      •     ПЕЧАТИ  %d/6\n"
+			% [game.hp, game.level(), game.xp, game.seals.size()]
+		)
+		+ str(game.weapon)
+		+ "   "
+		+ game.names[game.weapon - 1]
+		+ ("   %.1f с" % game.cool if game.cool > 0 else "    ◆")
+		+ "       J   Письмо"
+	)
+	var dest = game.goal()
+	pin.visible = dest != null and menu == ""
+	if pin.visible:
+		var d = game.hero.position.distance_to(dest)
+		pin.text = "◇   " + str(roundi(d)) + " м"
+		var pt = game.cam.unproject_position(dest)
+		if game.cam.is_position_behind(dest):
+			pt = Vector2(85 if (game.cam.to_local(dest)).x < 0 else 1195, 350)
+		pin.position = pt.clamp(Vector2(80, 50), Vector2(1200, 605)) - Vector2(65, 42)

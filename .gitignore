@@ -3,3 +3,7 @@ __pycache__/
 tests/*.jpg
 *.log
 .DS_Store
+.godot/
+build/
+docs/*.import
+tests/*.import
