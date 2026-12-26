@@ -12,8 +12,18 @@ func _run() -> void:
 	assert(demo.interiors.devices.size() == 9)
 	assert(demo.player is CharacterBody3D)
 	assert(demo.get_node("Stairwell").step_count == 72)
+	assert(demo.get_node("Stairwell").ramp_count == 8)
 	assert(demo.structure.effects.size() == 15)
 	assert(demo.facades.modules.size() == 15)
+	# Real openings: a structural bay now has multiple colliders rather
+	# than one filled 3.6 x 2.7 x 2.2 m box.
+	var entrance_section: StaticBody3D = demo.structure.nodes[demo.structure.sections[1]]
+	var collision_count := 0
+	for child in entrance_section.get_children():
+		if child is CollisionShape3D:
+			collision_count += 1
+	assert(collision_count >= 8)
+	assert(demo.get_node("Entrance") != null)
 	var section: String = demo.structure.sections[0]
 	demo.structure.damage_section(section, 100.0)
 	assert(demo.world.states[section]["destroyed"])
