@@ -1,7 +1,7 @@
 extends Node3D
 ## Horizontal coordinates are metres. A separate island hosts the Aurelia pilot.
-const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал","Синьхай"]
-const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(80,0),Vector2i(120,0)]
+const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал","Синьхай","Ноктис"]
+const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(80,0),Vector2i(120,0),Vector2i(160,0)]
 const NOTES := [
 	"Диспетчерская замолчала в 22:37. На ленте остался голос Лики.",
 	"В журнале прибытия один и тот же поезд записан семь раз.",
@@ -15,7 +15,7 @@ const NOTES := [
 ]
 const COLORS := ["88919b","a57961","805f53","557583","acaca0","6e8196","75756e","879996","4f7892"]
 const HEIGHTS := [5,3,2,3,6,10,4,2,24]
-const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18)]
+const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
 var tiles := {}
 var center := Vector2i(-999,-999)
@@ -38,6 +38,12 @@ const Line = preload("res://native/xinhai_line.gd")
 var line: Line
 var canal := Xinhai.new()
 var xinhai := false
+const Noctis = preload("res://native/noctis.gd")
+var night_city: Noctis
+
+func noctis_open() -> bool:
+	var data = scene.world.progress
+	return canal_open() and data.get("xinhai_canal",0)==3 and data.get("xinhai_grid",0)==7
 
 func canal_open() -> bool:
 	var data = scene.world.progress
@@ -107,6 +113,7 @@ func _solid(body: StaticBody3D, pos: Vector3, size: Vector3):
 	body.add_child(col)
 
 func region(p: Vector3) -> int:
+	if p.x > 14000: return 10
 	if p.x > 10500: return 9
 	if p.x > 6500: return 8
 	var col := clampi(floori((p.x+3000)/2000),0,3)
@@ -148,6 +155,7 @@ func _build(key: Vector2i):
 	var id := region(body.position)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8831 + key.x*997 + key.y*7919
+	if id==10: return
 	if id==9:
 		canal.build(self,body,rng)
 		return
@@ -260,13 +268,17 @@ func stream(p: Vector3):
 
 func travel(i: int) -> bool:
 	if canal.riding: return false
-	if i < 0 or i > 9 or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
+	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
 		if chapter.direction != 0: return false
 		tower_material.set_shader_parameter("echo_radius",-1.0)
 		remove_child(chapter)
 		chapter.queue_free()
 		chapter = null
+	if is_instance_valid(night_city):
+		remove_child(night_city)
+		night_city.queue_free()
+		night_city = null
 	if is_instance_valid(line):
 		remove_child(line)
 		line.queue_free()
@@ -297,10 +309,16 @@ func travel(i: int) -> bool:
 	if aurelia and chapter.stage > 0:
 		scene.player.look_at(Aurelia.HUB+chapter.goal(),Vector3.UP)
 	scene.player.camera.rotation = Vector3.ZERO
-	scene.get_node("Snowfall").visible = not aurelia and not xinhai
+	if i==10:
+		night_city = Noctis.new()
+		add_child(night_city)
+		night_city.setup(self)
+	scene.get_node("Snowfall").visible = not aurelia and not xinhai and i!=10
 	scene.get_node("Snowfall").particles.restart()
-	scene.get_node("Weather").set_weather(0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
-	if xinhai:
+	scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
+	if night_city:
+		scene.weather_sun.light_color = Color("d5c1ff")
+	elif xinhai:
 		tower_material.set_shader_parameter("after_dark",false)
 		var sky = scene.weather_environment.environment.sky.sky_material
 		tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
@@ -317,6 +335,9 @@ func travel(i: int) -> bool:
 
 func _physics_process(dt: float):
 	if not is_instance_valid(scene): return
+	if night_city:
+		night_city.update(scene.player)
+		return
 	var p: Vector3 = scene.player.position
 	if xinhai:
 		p.x = clampf(p.x,11751.,12249.)
@@ -349,6 +370,7 @@ func _physics_process(dt: float):
 		seconds = 6
 
 func status() -> String:
+	if night_city: return night_city.status(scene.player)
 	if xinhai: return canal.status(scene.player,self)
 	var title := str(NAMES[district])
 	if seconds > 0: return title+"\n"+message
