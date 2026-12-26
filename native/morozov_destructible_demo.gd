@@ -10,6 +10,7 @@ var target_index := 0
 var status: Label
 var player: CharacterBody3D
 var facades: Node3D
+var mission: Node
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
@@ -47,6 +48,12 @@ func _ready() -> void:
 	snowfall.name = "Snowfall"
 	add_child(snowfall)
 	snowfall.follow_target = player
+	mission = preload("res://native/morozov_mission.gd").new()
+	mission.name = "Mission"
+	add_child(mission)
+	mission.configure(player, world, structure.sections)
+	mission.objective_changed.connect(_on_objective_changed)
+	world.state_changed.connect(_on_world_state_changed)
 	_make_ui()
 	_refresh_status()
 
@@ -88,10 +95,18 @@ func _make_ui() -> void:
 	status.custom_minimum_size = Vector2(620, 0)
 	panel.add_child(status)
 
+func _on_objective_changed(_stage: int, _objective: String) -> void:
+	if status != null:
+		_refresh_status()
+
+func _on_world_state_changed(_id: String, _state: Dictionary) -> void:
+	if status != null:
+		_refresh_status()
+
 func _refresh_status() -> void:
 	var id: String = structure.sections[target_index]
 	var state: Dictionary = world.states[id]
-	status.text = "MOROZOV — FIRST PERSON QUARTER\nWASD move | Shift sprint | Space jump | Mouse look | Esc mouse\nAim: E interact | F damage | R rewind | G rewind sector\nTAB select debug section | C checkpoint | V restore | F5 save\nSelected: %s | Health: %.0f | Destroyed: %s\nDebris: %d | Events: %d" % [id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
+	status.text = "MOROZOV — FIRST PERSON QUARTER\nMISSION: %s\nWASD move | Shift sprint | Space jump | Mouse look | Esc mouse\nAim: E interact | F damage | R rewind | G rewind sector\nTAB select debug section | C checkpoint | V restore | F5 save\nSelected: %s | Health: %.0f | Destroyed: %s\nDebris: %d | Events: %d" % [mission.objective, id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
