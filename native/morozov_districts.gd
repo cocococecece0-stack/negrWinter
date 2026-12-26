@@ -257,6 +257,7 @@ func stream(p: Vector3):
 			if not tiles.has(key): _build(key)
 
 func travel(i: int) -> bool:
+	if canal.riding: return false
 	if i < 0 or i > 9 or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
 		if chapter.direction != 0: return false
@@ -336,7 +337,7 @@ func _physics_process(dt: float):
 		seconds = 6
 
 func status() -> String:
-	if xinhai: return canal.status(scene.player)
+	if xinhai: return canal.status(scene.player,self)
 	var title := str(NAMES[district])
 	if seconds > 0: return title+"\n"+message
 	if district == 8: return chapter.status()

@@ -109,6 +109,11 @@ func aimed_id() -> String:
 
 func _city_action(rewind: bool) -> bool:
 	var city = get_parent().get_node_or_null("Districts")
+	if city != null and city.xinhai and not rewind:
+		var room = city.canal.port(city)
+		if room and room.use(self):
+			if not room.aboard: viewmodel.play_action("interact")
+			return true
 	if city != null and city.aurelia and city.chapter.use(rewind):
 		viewmodel.play_action("rewind" if rewind else "interact")
 		return true
@@ -155,4 +160,3 @@ func rewind_aimed() -> bool:
 	if changed:
 		viewmodel.play_action("rewind")
 	return changed
-

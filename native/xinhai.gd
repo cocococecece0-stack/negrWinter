@@ -7,16 +7,57 @@ const KEY := "xinhai_canal"
 const JADE := Color("327b80")
 const RED := Color("ae4236")
 const GOLD := Color("d9a352")
+const Port = preload("res://native/xinhai_port.gd")
+var riding := false
+var mask := 0
+var shape := SphereMesh.new()
+var cloth := StandardMaterial3D.new()
+
+func enabled(id: int) -> bool:
+	return mask & (1<<id) != 0
+
+func toggle(world, id: int) -> bool:
+	var old = world.progress.get("xinhai_ports")
+	var existed: bool = world.progress.has("xinhai_ports")
+	var changed := mask ^ (1<<id)
+	world.progress["xinhai_ports"] = changed
+	if not world.save_world():
+		if existed: world.progress["xinhai_ports"] = old
+		else: world.progress.erase("xinhai_ports")
+		return false
+	mask = changed
+	return true
+
+func port(city) -> Port:
+	var tile = city.tiles.get(city.center)
+	return tile.get_node_or_null("Port") as Port if tile else null
+
+func visit(city, id: int):
+	if riding or id<0 or id>3: return
+	var side := 1. if id%2==1 else -1.
+	var dest := HUB+Vector3((id-1)*100+26,1.,side*20.)
+	city.stream(dest)
+	var player = city.scene.player
+	player.position = dest
+	player.velocity = Vector3.ZERO
+	player.camera.rotation = Vector3.ZERO
+	player.look_at(dest+Vector3(0,0,side),Vector3.UP)
+
 var step := 0
 var failed := false
 var water := StandardMaterial3D.new()
 
 func _init():
+	shape.radial_segments = 10
+	shape.rings = 5
+	cloth.vertex_color_use_as_albedo = true
 	water.albedo_color = Color("185667")
 	water.roughness = .13
 	water.metallic = .35
 
 func restore(world):
+	var bits = world.progress.get("xinhai_ports",0)
+	mask = int(bits)&15 if bits is int or bits is float else 0
 	var value = world.progress.get(KEY,0)
 	step = clampi(int(value),0,ROUTE.size()) if value is int or value is float else 0
 	failed = false
@@ -45,9 +86,15 @@ func update(city, p: Vector3):
 	city.pin.visible = step<ROUTE.size()
 	city.pin.position = target()
 
-func status(player) -> String:
+func status(player, city) -> String:
+	var room := port(city)
+	if room:
+		var action := room.prompt(player)
+		if action!="":
+			var key := "Действие" if city.scene.get_node("TouchControls").enabled else "E"
+			return "Синьхай · "+Port.NAMES[room.index]+"\n"+(action if room.moving or room.last_error>0. else key+" · "+action)
 	if failed: return "Синьхай · Ошибка записи\nОтойди и вернись к маяку"
-	if step==ROUTE.size(): return "Синьхай · Канал пройден\n3 из 3 · Свободная прогулка"
+	if step==ROUTE.size(): return "Синьхай · Канал пройден\nПавильоны · %d/4" % String.num_uint64(mask,2).count("1")
 	var delta: Vector3 = target()-player.position
 	var local: Vector3 = player.global_basis.inverse()*delta
 	var arrow := ("↑" if local.z<0 else "↓") if absf(local.z)>absf(local.x) else ("←" if local.x<0 else "→")
@@ -93,9 +140,21 @@ func build(city, body, rng):
 			var center := Vector3(edge*26.,0,side*(35. if canal else 26.))
 			var height: float = rng.randi_range(8,26)*3.15
 			var tint := JADE if side==edge else Color("506687")
-			var size := Vector3(26,height,20)
-			towers.append([center+Vector3.UP*(height*.5-.09),size,tint])
-			city._solid(body,center+Vector3.UP*(height*.5-.09),size)
+			var id := roundi((body.position.x-HUB.x)/100.)+1
+			if canal and edge==1 and id>=0 and id<4 and side==(1 if id%2==1 else -1):
+				var room := Port.new()
+				room.name = "Port"
+				body.add_child(room)
+				room.position.x = 26.
+				room.setup(city,id)
+				var upper := Vector3(26,height-6.,20)
+				var pos := center+Vector3.UP*(height*.5+2.91)
+				towers.append([pos,upper,tint])
+				city._solid(body,pos,upper)
+			else:
+				var size := Vector3(26,height,20)
+				towers.append([center+Vector3.UP*(height*.5-.09),size,tint])
+				city._solid(body,center+Vector3.UP*(height*.5-.09),size)
 			for k in 3:
 				var y := height+k*3.15
 				var w := 24.-k*5.
