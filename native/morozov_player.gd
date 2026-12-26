@@ -9,6 +9,9 @@ var ray: RayCast3D
 var structure: Node3D
 var interiors: Node3D
 var world: Node
+var touch_move := Vector2.ZERO
+var touch_sprint := false
+var touch_jump := false
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(stair_floor_angle)
@@ -43,6 +46,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		camera.rotate_x(-event.relative.y * mouse_sensitivity)
 		camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
+	elif event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.46:
+		rotate_y(-event.relative.x * mouse_sensitivity * 1.35)
+		camera.rotate_x(-event.relative.y * mouse_sensitivity * 1.35)
+		camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
@@ -57,7 +64,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= 18.0 * delta
-	elif Input.is_key_pressed(KEY_SPACE):
+	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
 		velocity.y = 5.0
 	var movement := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W):
@@ -68,8 +75,9 @@ func _physics_process(delta: float) -> void:
 		movement.x -= 1
 	if Input.is_key_pressed(KEY_D):
 		movement.x += 1
+	movement += touch_move
 	var direction := global_transform.basis * Vector3(movement.normalized().x, 0, movement.normalized().y)
-	var current_speed := sprint_speed if Input.is_key_pressed(KEY_SHIFT) else speed
+	var current_speed := sprint_speed if Input.is_key_pressed(KEY_SHIFT) or touch_sprint else speed
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
 	move_and_slide()
