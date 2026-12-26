@@ -53,8 +53,13 @@ func _ready() -> void:
 	add_child(mission)
 	mission.configure(player, world, structure.sections)
 	mission.objective_changed.connect(_on_objective_changed)
+	mission.mission_completed.connect(_on_mission_completed)
 	world.state_changed.connect(_on_world_state_changed)
 	_make_ui()
+	var hud := preload("res://native/morozov_hud.gd").new()
+	hud.name = "MissionHUD"
+	add_child(hud)
+	hud.configure(player, mission, structure, interiors)
 	_refresh_status()
 
 func _make_environment() -> void:
@@ -94,6 +99,10 @@ func _make_ui() -> void:
 	status = Label.new()
 	status.custom_minimum_size = Vector2(620, 0)
 	panel.add_child(status)
+
+func _on_mission_completed() -> void:
+	world.save_world()
+	_refresh_status()
 
 func _on_objective_changed(_stage: int, _objective: String) -> void:
 	if status != null:
