@@ -29,6 +29,7 @@ var axles := {}
 var tails := {}
 var walkers := {}
 var tunes := {}
+var venue_meshes := {}
 var pose_frame := 0
 const Venue = preload("res://native/aurelia_venue.gd")
 const Gallery = preload("res://native/aurelia_gallery.gd")

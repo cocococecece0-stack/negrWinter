@@ -18,6 +18,7 @@ var key: String
 var mode := 0
 var lit := true
 var parts := []
+var placements: Array[Transform3D] = []
 var fixtures := []
 var glass := StandardMaterial3D.new()
 var glow := StandardMaterial3D.new()
@@ -202,15 +203,11 @@ func _library():
 			_box(Vector3(side*3.12,.27,z),Vector3(.79,.68,1.2),COLORS[0],0,true)
 
 func _cafe():
-	var set_scene: PackedScene = load("res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf")
 	for side in [-1,1]:
 		for z in [-2.8,.45,3.7]:
-			var table := set_scene.instantiate() as Node3D
-			table.position = Vector3(side*4.45,-.067,z)
-			add_child(table)
-			for obj in table.find_children("*","MeshInstance3D",true,false):
-				obj.visibility_range_end = 46.
-			city._solid(get_parent(),position+table.position+Vector3.UP*.4,Vector3(1.,.82,1.92))
+			var pos := Vector3(side*4.45,-.067,z)
+			placements.append(Transform3D(Basis.IDENTITY,pos))
+			city._solid(get_parent(),position+pos+Vector3.UP*.4,Vector3(1.,.82,1.92))
 		var counter := Vector3(side*(half_width-1.34),.5,.45)
 		_box(counter,Vector3(1.7,1.12,8.4),COLORS[1],3,true)
 		_box(counter+Vector3.UP*.61,Vector3(1.9,.12,8.6),STONE,4,true)
@@ -235,30 +232,13 @@ func _cafe():
 			_box(CONSOLE+Vector3(side*.81,.19+j*.09,.05),Vector3(.41,.025,.025),BRASS)
 
 func _garden():
-	var bark := StandardMaterial3D.new()
-	bark.albedo_texture = load("res://assets/environment/bark.jpg")
-	bark.normal_enabled = true
-	bark.normal_texture = load("res://assets/environment/bark_normal.jpg")
-	var leaves := StandardMaterial3D.new()
-	leaves.albedo_texture = load("res://assets/environment/broadleaf_foliage.png")
-	leaves.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	leaves.alpha_scissor_threshold = .4
-	leaves.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaves.vertex_color_use_as_albedo = true
 	for side in [-1,1]:
 		var planter := Vector3(side*5.25,.22,.36)
 		_box(planter,Vector3(3.4,.59,10.),STONE,4,true)
 		_box(planter+Vector3.UP*.32,Vector3(3.1,.09,9.68),Color("385340"),0)
 		for j in 3:
-			var tree := load("res://assets/environment/broadleaf_0_far.glb").instantiate() as Node3D
-			tree.position = planter+Vector3(0,.36,j*3.25-3.25)
-			tree.rotation.y = j*1.7+side
-			tree.scale = Vector3.ONE*(.31 if j!=1 else .389)
-			add_child(tree)
-			var mesh := tree.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
-			mesh.set_surface_override_material(0,bark)
-			mesh.set_surface_override_material(1,leaves)
-			mesh.visibility_range_end = 54.
+			var basis := Basis(Vector3.UP,j*1.7+side).scaled(Vector3.ONE*(.31 if j!=1 else .389))
+			placements.append(Transform3D(basis,planter+Vector3(0,.36,j*3.25-3.25)))
 	var water := StandardMaterial3D.new()
 	water.albedo_color = Color("4c9eac")
 	water.roughness = .09
@@ -288,6 +268,51 @@ func _garden():
 	jets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(jets)
 	feature = jets
+
+# Keep the shared imported meshes alive only for this city visit. Collision
+# proxies exist immediately, but a streamed tile 200 m away needs no glTF.
+func _furnish():
+	var cache: Dictionary = city.chapter.venue_meshes
+	if not cache.has(district):
+		var path := "res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf" if district==1 else "res://assets/environment/broadleaf_0_far.glb"
+		var source := load(path).instantiate() as Node3D
+		var groups := []
+		for node in source.find_children("*","MeshInstance3D",true,false):
+			var mesh: Mesh = node.mesh
+			if district==2:
+				# Preserve material bindings in the main campaign.
+				mesh = mesh.duplicate()
+				_tree_materials(mesh)
+			var batch := MultiMesh.new()
+			batch.transform_format = MultiMesh.TRANSFORM_3D
+			batch.mesh = mesh
+			batch.instance_count = placements.size()
+			for i in placements.size():
+				batch.set_instance_transform(i,placements[i]*node.transform)
+			groups.append(batch)
+		source.free()
+		cache[district] = groups
+	for group in cache[district]:
+		var item := MultiMeshInstance3D.new()
+		item.multimesh = group
+		item.visibility_range_end = 54.
+		item.visibility_range_end_margin = 5.
+		add_child(item)
+	placements.clear()
+
+func _tree_materials(mesh: Mesh):
+	var bark := StandardMaterial3D.new()
+	bark.albedo_texture = load("res://assets/environment/bark.jpg")
+	bark.normal_enabled = true
+	bark.normal_texture = load("res://assets/environment/bark_normal.jpg")
+	var leaves := StandardMaterial3D.new()
+	leaves.albedo_texture = load("res://assets/environment/broadleaf_foliage.png")
+	leaves.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	leaves.alpha_scissor_threshold = .4
+	leaves.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaves.vertex_color_use_as_albedo = true
+	mesh.surface_set_material(0,bark)
+	mesh.surface_set_material(1,leaves)
 
 func _observatory():
 	# Layered chart wall and a physical needle that follows the weather map.
@@ -336,6 +361,7 @@ func _refresh():
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
 	var p := to_local(city.scene.player.global_position)
+	if not placements.is_empty() and p.length_squared()<8100.: _furnish()
 	if district==3 and last_weather!=int(city.chapter.raining)+2*int(city.chapter.night): _refresh()
 	if district==2:
 		var spray := feature as GPUParticles3D

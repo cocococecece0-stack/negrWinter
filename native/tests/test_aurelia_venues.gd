@@ -33,6 +33,11 @@ func _run():
 		await walk(x,z-29.)
 		await walk(x,z+room.front)
 		assert(room.aperture>.99)
+		if i in [1,2]:
+			assert(room.placements.is_empty())
+			var batches: Array = chapter.venue_meshes[i]
+			assert(batches.size()==(3 if i==1 else 1))
+			for group in batches: assert(group.instance_count==6)
 		for tick in 30: await physics_frame
 		assert(room.aperture==1.)
 		await walk(x,z+room.front+1.55)
