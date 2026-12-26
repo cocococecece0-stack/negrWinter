@@ -38,6 +38,7 @@ class TouchOverlay extends Control:
 			draw_circle(pos, radius, Color(.23, .43, .48, .78) if active else Color(.06, .12, .17, .63))
 			draw_arc(pos, radius, 0., TAU, 40, Color(.61, .78, .83, .7), 2., true)
 			var text: String = controller.LABELS[action]
+			if action == "SKY" and controller.get_parent().districts.active: text = "КАРТА"
 			var font_size := maxi(12, roundi(radius * .40))
 			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			draw_string(font, pos + Vector2(-width * .5, font_size * .32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(.90, .95, .97))
@@ -79,6 +80,11 @@ func _input(event: InputEvent) -> void:
 func handle_touch(event: InputEvent) -> bool:
 	if not enabled or not is_instance_valid(player):
 		return false
+	var transit = get_parent().transit
+	if transit != null and transit.opened:
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			transit.handle(event.position)
+		return true
 	var screen := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		var index: int = event.index
@@ -100,8 +106,11 @@ func handle_touch(event: InputEvent) -> bool:
 
 func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 	var scene = get_parent()
-	if scene.mission != null and scene.mission.completed:
+	if scene.mission != null and scene.mission.completed and not scene.districts.active:
 		var hud = scene.get_node("MissionHUD")
+		if hud.explore_label.get_global_rect().has_point(pos):
+			scene.transit.toggle()
+			return
 		if hud.replay_label.get_global_rect().has_point(pos):
 			scene.call_deferred("start_replay")
 			return
@@ -119,6 +128,9 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 			match key:
 				"CITY": get_parent().call_deferred("return_to_city")
 				"SKY":
+					if scene.districts.active:
+						scene.transit.toggle()
+						return
 					var weather = get_parent().get_node("Weather")
 					weather.set_weather(weather.mode + 1)
 				"JUMP": player.touch_jump = true

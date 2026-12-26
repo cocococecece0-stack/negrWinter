@@ -29,7 +29,7 @@ jobs:
         run: |
           set -eo pipefail
           export XDG_DATA_HOME="$(mktemp -d)"
-          for spec in world_state morozov_scene morozov_presentation morozov_route morozov_resume; do
+          for spec in world_state morozov_scene morozov_presentation morozov_route morozov_resume morozov_districts; do
             timeout 90 godot --headless --fixed-fps 60 --path . --script "res://native/tests/test_${spec}.gd" -- --touch 2>&1 | tee "$spec.log"
             grep -q "PASS:" "$spec.log"
             if grep -qE '(^| )ERROR:|SCRIPT ERROR:' "$spec.log"; then exit 1; fi
@@ -39,7 +39,9 @@ jobs:
       - name: Render actual Morozov frames (desktop compatibility renderer)
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
-          timeout 210 xvfb-run -a godot --audio-driver Dummy --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch
+          set -eo pipefail
+          timeout 360 xvfb-run -a godot --audio-driver Dummy --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch 2>&1 | tee frames.log
+          if grep -Ei "shader error|shader compilation failed|script error" frames.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: morozov-viewport-frames

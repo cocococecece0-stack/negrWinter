@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Readable mission HUD in landscape, with debug information on F7 instead
 ## of obscuring the level. All widgets ignore player look/touch input.
 var finish: PanelContainer
+var explore_label: Label
 var replay_label: Label
 var city_label: Label
 var summary: Label
@@ -94,9 +95,10 @@ func _build_finish() -> void:
 	var mobile: bool = get_parent().get_node("TouchControls").enabled
 	city_label = _choice(actions, "В город" if mobile else "F8   В город", Color("275f62"))
 	replay_label = _choice(actions, "Повторить" if mobile else "Enter   Повторить", Color("304352"))
+	explore_label = _choice(rows, "Исследовать районы" if mobile else "M   Исследовать районы", Color("275f62"))
 	finish.hide()
 
-func _choice(row: HBoxContainer, caption: String, color: Color) -> Label:
+func _choice(row: Container, caption: String, color: Color) -> Label:
 	var label := Label.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
@@ -123,6 +125,12 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(player) or mission == null:
 		return
 	var failed: bool = player.world.save_failed
+	var city = get_parent().districts
+	if city.active:
+		objective_label.text = city.status()
+		if failed: objective_label.text += "\nОшибка записи"
+		target_label.text = "" if get_parent().get_node("TouchControls").enabled else "M   Карта маршрутов     F8   В город"
+		return
 	if mission.completed:
 		if not finish.visible:
 			finish.show()
@@ -159,3 +167,10 @@ func _process(_delta: float) -> void:
 		target_label.text = "Разрушить / Откат" if touch else "[F] Разрушить  [R] Откат"
 	else:
 		target_label.text = ""
+
+func explore() -> void:
+	finish.hide()
+	panel.show()
+	target_label.show()
+	crosshair.show()
+	_layout()

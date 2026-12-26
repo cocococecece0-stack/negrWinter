@@ -1,6 +1,8 @@
 extends Node3D
 ## Standalone Morozov destruction prototype.
 ## TAB selects a structural section, D damages, R rewinds, G restores sector.
+var districts
+var transit
 var replay := false
 var sandbox_run := false
 var leaving := false
@@ -96,6 +98,14 @@ func _ready() -> void:
 	var hud := preload("res://native/morozov_hud.gd").new()
 	hud.name = "MissionHUD"
 	add_child(hud)
+	districts = preload("res://native/morozov_districts.gd").new()
+	districts.name = "Districts"
+	add_child(districts)
+	districts.configure(self)
+	transit = preload("res://native/morozov_transit.gd").new()
+	transit.name = "Transit"
+	add_child(transit)
+	transit.configure(self)
 	hud.configure(player, mission, structure, interiors)
 	_refresh_status()
 
@@ -105,6 +115,7 @@ func _make_environment() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(42, 0.5, 42)
 	ground_mesh.mesh = box
+	ground_mesh.visible = false
 	ground.add_child(ground_mesh)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -142,12 +153,17 @@ func _make_ui() -> void:
 	debug_panel.add_child(status)
 
 func _save_weather(mode: int) -> void:
+	if districts != null and districts.aurelia:
+		return
 	world.progress["weather"] = mode
 	world.save_world()
 
 func _physics_process(_delta: float) -> void:
 	if player.position.y < -4:
-		player.position = mission.checkpoint()
+		if districts != null and districts.active:
+			districts.travel(districts.district)
+		else:
+			player.position = mission.checkpoint()
 		player.velocity = Vector3.ZERO
 
 func _on_mission_completed() -> void:

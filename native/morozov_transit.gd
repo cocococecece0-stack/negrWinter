@@ -1,0 +1,93 @@
+extends CanvasLayer
+var scene
+var panel := PanelContainer.new()
+var entries: Array[Label] = []
+var opened := false
+var resume: Label
+
+func configure(game):
+	scene = game
+	layer = 12
+	add_child(panel)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("0d1c28fa")
+	style.set_corner_radius_all(16)
+	style.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel",style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",14)
+	panel.add_child(column)
+	var title := Label.new()
+	title.text = "Морозов   /   Записи Лики"
+	title.add_theme_font_size_override("font_size",25)
+	column.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	column.add_child(grid)
+	entries.resize(9)
+	for i in [1,0,2,3,4,5,6,7]:
+		entries[i] = _choice(grid,Vector2(204,99))
+	entries[8] = _choice(column,Vector2(820,66))
+	resume = _choice(column,Vector2(820,64))
+	resume.text = "Вернуться"
+	panel.hide()
+
+func _choice(parent: Control, minimum: Vector2) -> Label:
+	var label := Label.new()
+	label.custom_minimum_size = minimum
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("253947")
+	style.set_corner_radius_all(8)
+	label.add_theme_stylebox_override("normal",style)
+	parent.add_child(label)
+	return label
+
+func toggle():
+	opened = not opened
+	panel.visible = opened
+	var touch = scene.get_node("TouchControls")
+	touch.reset_touches()
+	var frozen: bool = opened or (scene.mission.completed and not scene.districts.active)
+	scene.player.set_physics_process(not frozen)
+	scene.player.set_process_unhandled_input(not frozen)
+	touch.finished = frozen
+	if touch.overlay: touch.overlay.queue_redraw()
+	if not opened: return
+	var city = scene.districts
+	for i in 8:
+		var collected: bool = (city.signals & (1<<i)) != 0
+		entries[i].text = "%d   %s\n%s" % [i+1,city.NAMES[i],"Получено" if collected else "Найти запись"]
+		entries[i].modulate = Color("8fe8cf") if collected else Color.WHITE
+	entries[8].text = "9   Аурелия · Перейти в пилотный квартал" if city.signals == 255 else "Аурелия · Собрано %d из 8 записей" % String.num_uint64(city.signals,2).count("1")
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_MINSIZE)
+
+func choose(i: int):
+	if not scene.districts.travel(i): return
+	scene.get_node("MissionHUD").explore()
+	toggle()
+
+func handle(pos: Vector2):
+	if resume.get_global_rect().has_point(pos):
+		toggle()
+		return
+	for i in entries.size():
+		if entries[i].get_global_rect().has_point(pos):
+			choose(i)
+			return
+
+func _input(event: InputEvent):
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M and scene.mission.completed:
+			toggle()
+		elif opened:
+			if event.keycode == KEY_ESCAPE: toggle()
+			elif event.keycode >= KEY_1 and event.keycode <= KEY_9: choose(event.keycode-KEY_1)
+		else: return
+		get_viewport().set_input_as_handled()
+	elif opened and event is InputEventMouseButton and event.pressed:
+		handle(event.position)
+		get_viewport().set_input_as_handled()

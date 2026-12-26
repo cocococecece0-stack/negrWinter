@@ -1,0 +1,307 @@
+extends Node3D
+## Horizontal coordinates are metres. A separate island hosts the Aurelia pilot.
+const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал"]
+const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(60,0)]
+const NOTES := [
+	"Диспетчерская замолчала в 22:37. На ленте остался голос Лики.",
+	"В журнале прибытия один и тот же поезд записан семь раз.",
+	"В литейном цехе нашли жетон Лики. Металл ещё тёплый.",
+	"Лёд треснул под причалом. Из глубины ответила Орра.",
+	"Самописец уцелел. Каждый откат сдвигает сигнал к западу.",
+	"В эфире слышно объявление рейса. В Морозове таких рейсов нет.",
+	"Резервное питание держит коридор открытым до следующего прилива.",
+	"На посадочном талоне Лики проступает название города. Аурелия.",
+	"На табло снова 22:37. След Лики ведёт к стеклянной башне."
+]
+const COLORS := ["88919b","a57961","805f53","557583","acaca0","6e8196","75756e","879996","4f7892"]
+const HEIGHTS := [5,3,2,3,6,10,4,2,24]
+const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26)]
+const STEP := 100.0
+var tiles := {}
+var center := Vector2i(-999,-999)
+var district := 0
+var signals := 0
+var message := ""
+var seconds := 0.0
+var scene
+var tower_material := ShaderMaterial.new()
+var basic := StandardMaterial3D.new()
+var cube := BoxMesh.new()
+var pin: Node3D
+var aurelia := false
+var active := false
+var found_aurelia := false
+
+func configure(owner_scene):
+	scene = owner_scene
+	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
+	basic.vertex_color_use_as_albedo = true
+	basic.roughness = .84
+	signals = int(scene.world.progress.get("relays",0)) & 255
+	_ground(Vector3(1000,-.34,2000),8000)
+	_ground(Vector3(6000,-.34,0),500)
+	pin = Node3D.new()
+	add_child(pin)
+	var beacon := MeshInstance3D.new()
+	var pole := CylinderMesh.new()
+	pole.top_radius = .12
+	pole.bottom_radius = .26
+	pole.height = 1.4
+	beacon.mesh = pole
+	beacon.position.y = 1.12
+	var glow := StandardMaterial3D.new()
+	glow.emission_enabled = true
+	glow.emission = Color("6cebd7")
+	glow.emission_energy_multiplier = 2.4
+	beacon.material_override = glow
+	pin.add_child(beacon)
+	pin.hide()
+	scene.player.camera.far = 235
+	stream(Vector3.ZERO)
+
+func _ground(pos: Vector3, width: float):
+	var body := StaticBody3D.new()
+	add_child(body)
+	body.position = pos
+	_solid(body, Vector3.ZERO, Vector3(width,.5,width))
+
+func _solid(body: StaticBody3D, pos: Vector3, size: Vector3):
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	col.shape = box
+	col.position = pos
+	body.add_child(col)
+
+func region(p: Vector3) -> int:
+	if p.x > 5400: return 8
+	var col := clampi(floori((p.x+3000)/2000),0,3)
+	return [1,0,2,3,4,5,6,7][col + (4 if p.z >= 2000 else 0)]
+
+func point(i: int) -> Vector3:
+	var cell: Vector2i = CENTERS[i]
+	return Vector3(cell.x*STEP,0,cell.y*STEP)
+
+func relay(i: int) -> Vector3:
+	return point(i) + STOPS[i]
+
+func _batch(parent: Node3D, items: Array, mat: Material):
+	if items.is_empty(): return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = cube
+	mm.instance_count = items.size()
+	for i in items.size():
+		var item: Array = items[i]
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(item[1]),item[0]))
+		mm.set_instance_color(i,item[2])
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = mm
+	batch.material_override = mat
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(batch)
+
+func _build(key: Vector2i):
+	var body := StaticBody3D.new()
+	add_child(body)
+	body.position = Vector3(key.x*STEP,0,key.y*STEP)
+	tiles[key] = body
+	var id := region(body.position)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8831 + key.x*997 + key.y*7919
+	var ground := []
+	var buildings := []
+	var asphalt := Color("39424b")
+	var snow := Color("c7d4de") if id != 8 else Color("8f8c84")
+	ground.append([Vector3(0,-.14,0),Vector3(100,.098,100),snow])
+	if key == Vector2i.ZERO:
+		for side in [-1,1]:
+			ground.append([Vector3(0,-.12,35.5*side),Vector3(14,.069,29),asphalt])
+			ground.append([Vector3(35.5*side,-.12,0),Vector3(29,.073,14),asphalt])
+	else:
+		ground.append([Vector3(0,-.12,0),Vector3(14,.069,100),asphalt])
+		ground.append([Vector3(0,-.12,0),Vector3(100,.073,14),asphalt])
+	for side in [-1,1]:
+		for offset in [-39,-19,19,39]:
+			if key == Vector2i.ZERO and absi(offset) < 22: continue
+			ground.append([Vector3(side*7.5,2.95,offset),Vector3(.14,6,.14),Color("465159")])
+			ground.append([Vector3(side*6.8,5.88,offset),Vector3(1.6,.16,.38),Color("cfac73")])
+		for offset in [-29,29]:
+			ground.append([Vector3(side*7.12,-.045,offset),Vector3(.22,.12,41),snow])
+	for i in 10:
+		var offset := i*10.0-45
+		if key == Vector2i.ZERO and absf(offset)<22: continue
+		ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),snow])
+		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),snow])
+	for x in [-1,1]:
+		for z in [-1,1]:
+			var base := Vector3(x*29,0,z*29)
+			if key == Vector2i.ZERO: base = Vector3(x*35,0,z*35)
+			var width := rng.randf_range(17,24)
+			var depth := rng.randf_range(15,24)
+			var height := 3.15 * (int(HEIGHTS[id])+rng.randi_range(0,3))
+			var colour := Color(COLORS[id]).lightened(rng.randf_range(.0,.23))
+			if id == 7 and x > 0: continue
+			if id == 3 and z < 0:
+				for n in 4:
+					var pos := base + Vector3(n*4-6,1.45,0)
+					ground.append([pos,Vector3(3,3,12),Color("985342") if n%2 else colour])
+					_solid(body,pos,Vector3(3,3,12))
+				continue
+			var size := Vector3(width,height,depth)
+			var pos := base + Vector3.UP*(height*.5-.09)
+			buildings.append([pos,size,colour])
+			_solid(body,pos,size)
+			ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow])
+			ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
+			if id == 8 or id == 5:
+				buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
+	if key == CENTERS[id]:
+		_landmark(id,ground)
+		_station(body,id,ground)
+	_batch(body,ground,basic)
+	_batch(body,buildings,tower_material)
+
+func _landmark(id: int, items: Array):
+	var steel := Color("495963")
+	var rust := Color("bf5436")
+	var ice := Color("dce6e8")
+	var yellow := Color("e4ae53")
+	match id:
+		0,1,7:
+			for i in 6:
+				var x := 9.0+i*5
+				items.append([Vector3(x,3,10),Vector3(.34,6,.34),steel])
+				items.append([Vector3(x,6,9),Vector3(5.1,.46,5),ice])
+			if id == 7:
+				items.append([Vector3(23,12,21),Vector3(4,24,4),ice])
+				items.append([Vector3(23,24,21),Vector3(12,4,10),steel])
+				items.append([Vector3(23,27,21),Vector3(13,1,11),rust])
+		2,6:
+			for j in 3:
+				for k in 9+j:
+					items.append([Vector3(15+j*9,2+k*4,12),Vector3(3.2,4,3.2),rust if k%2 else ice])
+		3:
+			for x in [-18,18]:
+				items.append([Vector3(x,13,-12),Vector3(2,26,2),yellow])
+				items.append([Vector3(x,25,-19),Vector3(2,2,32),yellow])
+				items.append([Vector3(x,19,-32),Vector3(.16,12,.16),steel])
+		4:
+			for i in 8:
+				items.append([Vector3(11+i*3,5,12),Vector3(1,10,1),ice])
+			items.append([Vector3(21.5,10,12),Vector3(26,1.4,5),ice])
+		5,8:
+			for j in 15:
+				var w := 6.0-j*.34
+				items.append([Vector3(12,2+j*4,12),Vector3(w,4,w),steel if j%2 else ice])
+			items.append([Vector3(12,45,12),Vector3(12,4,12),rust if id==5 else yellow])
+
+func stream(p: Vector3):
+	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
+	if next == center: return
+	center = next
+	for key in tiles.keys():
+		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
+			tiles[key].queue_free()
+			tiles.erase(key)
+	for x in range(-2,3):
+		for y in range(-2,3):
+			var key := center+Vector2i(x,y)
+			if not tiles.has(key): _build(key)
+
+func travel(i: int) -> bool:
+	if i < 0 or i > 8 or (i == 8 and signals != 255): return false
+	active = true
+	district = i
+	aurelia = i == 8
+	var p := point(i)+Vector3(0,1,43)
+	stream(p)
+	scene.player.position = p
+	scene.player.velocity = Vector3.ZERO
+	scene.player.rotation = Vector3.ZERO
+	scene.player.look_at(relay(i)+Vector3.UP,Vector3.UP)
+	scene.player.camera.rotation = Vector3.ZERO
+	scene.get_node("Snowfall").visible = not aurelia
+	scene.get_node("Snowfall").particles.restart()
+	scene.get_node("Weather").set_weather(0 if aurelia else int(scene.world.progress.get("weather",0)))
+	if aurelia:
+		scene.weather_sun.light_color = Color("ffdaac")
+		scene.weather_sun.light_energy = 2.1
+		scene.weather_environment.environment.fog_density = .005
+	else:
+		scene.weather_sun.light_color = Color(.77,.85,1)
+	seconds = 0
+	return true
+
+func _physics_process(dt: float):
+	if not is_instance_valid(scene): return
+	var p: Vector3 = scene.player.position
+	p.x = clampf(p.x,5751 if aurelia else -2999,6249 if aurelia else 4999)
+	p.z = clampf(p.z,-249 if aurelia else -1999,249 if aurelia else 5999)
+	scene.player.position = p
+	stream(p)
+	if not active: return
+	seconds = maxf(0,seconds-dt)
+	district = region(p)
+	pin.position = relay(district)
+	pin.visible = not found_aurelia if aurelia else (signals & (1<<district)) == 0
+	if p.distance_to(pin.position)<2.0 and pin.visible and seconds <= 0:
+		if district < 8:
+			signals |= 1<<district
+			scene.world.progress["relays"] = signals
+			scene.world.save_world()
+		if aurelia: found_aurelia = true
+		message = NOTES[district]
+		seconds = 6
+
+func status() -> String:
+	var title := str(NAMES[district])
+	if seconds > 0: return title+"\n"+message
+	if district == 8 and found_aurelia: return title+"\nЗапись получена · Вернись через карту"
+	if not aurelia and signals == 255: return title+"\nСигнал собран · Аурелия открыта на карте"
+	if signals & (1<<district): return title+"\nЗапись получена · Выбери следующий район на карте"
+	var offset: Vector3 = relay(district)-scene.player.position
+	var local: Vector3 = scene.player.global_basis.inverse()*offset
+	var arrow := "↑" if -local.z > absf(local.x) else ("↓" if local.z > absf(local.x) else ("←" if local.x < 0 else "→"))
+	return title+"\n%s  Ретранслятор · %d м" % [arrow,offset.length()]
+
+func _station(body: StaticBody3D, id: int, items: Array):
+	# Each open-front shelter faces the road. Local X points away from it.
+	var origin: Vector3 = STOPS[id]
+	var side := signf(origin.x)
+	var accent := Color(COLORS[id]).lightened(.22)
+	var dark := Color("263c45")
+	var trim := Color("c6c4b4")
+	for part in [
+		[Vector3(2.7,1.65,0),Vector3(.18,3.5,6),accent],
+		[Vector3(0,3.4,0),Vector3(6.6,.25,6.6),trim],
+		[Vector3(0,1.6,-3),Vector3(5.4,3.4,.16),accent],
+		[Vector3(1.75,1.6,3),Vector3(1.9,3.4,.16),accent],
+		[Vector3(1.84,.62,0),Vector3(1.4,1.35,2.7),dark],
+		[Vector3(1.84,1.35,0),Vector3(1.47,.09,2.8),trim],
+		[Vector3(2.2,1.87,0),Vector3(.4,1,2.5),dark]]:
+		var at: Vector3 = origin + Vector3(side,1,1)*part[0]
+		items.append([at,part[1],part[2]])
+		_solid(body,at,part[1])
+	for i in 6:
+		items.append([origin+Vector3(side*1.98,1.91,-1+i*.4),Vector3(.08,.33,.21),Color("88bfae") if i%2 else Color("d59056")])
+	for i in 3:
+		items.append([origin+Vector3(side*1.07,.33+i*.34,0),Vector3(.13,.05,2.2),trim])
+	items.append([origin+Vector3(0,3.19,0),Vector3(.42,.12,2.5),Color("fff2ab")])
+	var light := OmniLight3D.new()
+	light.position = origin+Vector3.UP*2.8
+	light.light_color = Color("ffce87")
+	light.light_energy = 2.4
+	light.omni_range = 6
+	light.shadow_enabled = false
+	body.add_child(light)
+	var sign_text := Label3D.new()
+	sign_text.text = NAMES[id].to_upper()
+	sign_text.position = origin+Vector3(0,3.92,0)
+	sign_text.pixel_size = .006
+	sign_text.font_size = 49
+	sign_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign_text.modulate = Color("ffdfa0")
+	sign_text.visibility_range_end = 85
+	body.add_child(sign_text)

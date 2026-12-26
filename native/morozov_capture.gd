@@ -63,5 +63,25 @@ func _capture() -> void:
 	if not demo.mission.completed or root.get_texture().get_image().save_png(OUTPUT + "/extraction.png") != OK:
 		quit(1)
 		return
-	print("MOROZOV_CAPTURE PASS: eight Godot viewport frames, ", RenderingServer.get_current_rendering_method())
+	demo.transit.toggle()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png(OUTPUT + "/district-map.png") != OK:
+		quit(1)
+		return
+	# Camera-only tour. Unlock is transient and never writes the campaign.
+	demo.districts.signals = 255
+	for index in [3,8]:
+		if not demo.transit.opened: demo.transit.toggle()
+		demo.transit.choose(index)
+		demo.player.set_physics_process(false)
+		demo.player.camera.look_at(demo.districts.relay(index)+Vector3.UP*4)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var filename := "river-port" if index == 3 else "aurelia"
+		if root.get_texture().get_image().save_png(OUTPUT + "/" + filename + ".png") != OK:
+			quit(1)
+			return
+	print("MOROZOV_CAPTURE PASS: eleven Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)
