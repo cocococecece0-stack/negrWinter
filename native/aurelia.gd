@@ -52,6 +52,10 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					road.append([planter+Vector3.UP*.85,Vector3(17,.86,1.8),Color("456955"),0])
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
+			# Public indoor galleries occupy selected podiums, with an open entrance.
+			if sx == 1 and sz == 1 and posmod(key.x+key.y,3)==0:
+				_gallery(body,manager,road,buildings,base,w,d,height,color,area)
+				continue
 			# Open ground-floor arcade: upper mass supported by columns.
 			var arcade: bool = area == 1 or (area == 0 and sx == sz)
 			if arcade:
@@ -439,3 +443,41 @@ func set_rain(enabled: bool, persist := true):
 func _exit_tree():
 	if is_instance_valid(city):
 		city.basic.set_shader_parameter("rain_wetness",0.0)
+
+static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3, w: float, d: float, height: float, color: Color, area: int):
+	var upper := Vector3(w,height-5.0,d)
+	var upper_pos := base+Vector3.UP*(height*.5+2.41)
+	buildings.append([upper_pos,upper,color])
+	manager._solid(body,upper_pos,upper)
+	var fixtures := [
+		[Vector3(0,.04,0),Vector3(w,.18,d),STONE,4],
+		[Vector3(0,2.45,d*.5),Vector3(w,5,.28),color,4],
+		[Vector3(w*.5,2.45,0),Vector3(.28,5,d),color,4],
+		[Vector3(-w*.5,2.45,0),Vector3(.28,5,d),color,4],
+		[Vector3(0,4.45,-d*.5),Vector3(w,1,.3),GOLD,3]]
+	for side in [-1,1]:
+		var width := (w-5.)*.5
+		fixtures.append([Vector3(side*(2.5+width*.5),1.95,-d*.5),Vector3(width,4,.3),color,4])
+		fixtures.append([Vector3(side*2.55,2,-d*.5),Vector3(.18,4,.4),GOLD,3])
+		var counter := Vector3(side*(w*.5-2.1),.6,1)
+		fixtures.append([counter,Vector3(1.6,1.2,5),STEEL,3])
+		fixtures.append([counter+Vector3.UP*.65,Vector3(1.8,.14,5.2),STONE,4])
+		for j in 3:
+			var seat := Vector3(side*3,.48,j*2.5-2.5)
+			fixtures.append([seat,Vector3(1.4,.8,.85),TONES[area],0])
+			fixtures.append([seat+Vector3(0,.52,.32),Vector3(1.4,.45,.2),TONES[area],0])
+	for item in fixtures:
+		var p: Vector3 = base+item[0]
+		road.append([p,item[1],item[2],item[3]])
+		manager._solid(body,p,item[1])
+	for j in 5:
+		road.append([base+Vector3(0,4.82,j*2.6-5.2),Vector3(w*.7,.08,.18),LIGHT,0])
+		road.append([base+Vector3(j*2-4,.15,0),Vector3(.08,.02,d*.85),GOLD,3])
+	var sign := Label3D.new()
+	sign.text = ["EXCHANGE","COPPER GALLERY","WINTER GARDEN","GLASS LOUNGE"][area]
+	sign.position = base+Vector3(0,4.45,-d*.5-.19)
+	sign.font_size = 48
+	sign.pixel_size = .009
+	sign.modulate = LIGHT
+	sign.visibility_range_end = 65
+	body.add_child(sign)
