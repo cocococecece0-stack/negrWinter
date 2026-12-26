@@ -19,3 +19,7 @@
 Существующие README, docs/AURELIA.md, MOROZOV_CITY.md, MOROZOV_STAGE_1.md, NATIVE_PORT_STATUS.md, GODOT_CITY_ART.md, ANIMATION_PIPELINE.md, MESH_INVENTORY.md, LOCAL_TEST_RESULTS.txt и native/MOROZOV_DEVELOPMENT.md сохраняются. При расхождении проверять актуальный код, не стирать историю.
 ## Стартовый промпт
 Продолжай существующий cocococecece0-stack/negrWinter. Прочитай AGENTS.md и все docs/handoff в указанном порядке, затем проверь свежий main и CI. Текущий этап Аурелия. Работай в отдельной ветке, не меняй концепцию, не удаляй механики, проверяй Godot, предоставляй реальные кадры и обновляй handoff. Не утверждай неподтверждённое. Начни с NEXT_TASK.md, не переходи к третьему городу без завершения текущего.
+
+## 26.12.2026 — переход к Синьхаю
+
+[U] Этап 2 принят как игровой прототип. Текущий этап 3 — Синьхай. Новые записи в конце документов имеют приоритет над начальными снимками. См. NEXT_TASK и CURRENT_STATE. Визуальная оценка у Dots.
