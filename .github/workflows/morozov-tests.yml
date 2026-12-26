@@ -23,5 +23,5 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Test world state
         run: godot --headless --path . --script res://native/tests/test_world_state.gd
-      - name: Parse standalone scene
-        run: godot --headless --path . --editor --quit-after 60
+      - name: Test Morozov scene integration
+        run: godot --headless --path . --script res://native/tests/test_morozov_scene.gd
