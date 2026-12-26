@@ -44,6 +44,10 @@ func _ready() -> void:
 	player.position = Vector3(0, 2, 19)
 	add_child(player)
 	player.configure(structure, interiors, world)
+	var touch_controls := preload("res://native/morozov_touch_controls.gd").new()
+	touch_controls.name = "TouchControls"
+	add_child(touch_controls)
+	touch_controls.configure(player)
 	var extraction := preload("res://native/morozov_extraction.gd").new()
 	extraction.name = "ExtractionBeacon"
 	add_child(extraction)
