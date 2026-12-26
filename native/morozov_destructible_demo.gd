@@ -96,6 +96,7 @@ func _make_environment() -> void:
 	environment.environment.background_mode = Environment.BG_COLOR
 	environment.environment.background_color = Color(0.33, 0.42, 0.51)
 	add_child(environment)
+	preload("res://native/morozov_visual_profile.gd").apply(self, environment, light)
 
 func _make_ui() -> void:
 	var layer := CanvasLayer.new()
