@@ -399,6 +399,8 @@ func _ready():
 			var a = j * PI / 4
 			stamp(p + Vector3(sin(a) * 8, 2, cos(a) * 8), Vector3(.5, 4, .5), relic, a)
 	wilderness()
+	# Street microgeometry joins existing spatial MultiMesh batches.
+	preload("res://native/city_detail.gd").new().populate(self)
 	woodlands.finish()
 	flush()
 
