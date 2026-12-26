@@ -35,11 +35,11 @@ jobs:
             if grep -qE '(^| )ERROR:|SCRIPT ERROR:' "$spec.log"; then exit 1; fi
           done
       - name: Verify mobile atlas round trip
-        run: XDG_DATA_HOME="$(mktemp -d)" timeout 150 godot --headless --path . --script res://native/tests/test_morozov_atlas.gd -- --touch --atlas-test
+        run: XDG_DATA_HOME="$(mktemp -d)" timeout 150 godot --verbose --headless --path . --script res://native/tests/test_morozov_atlas.gd -- --touch --atlas-test
       - name: Render actual Morozov frames (desktop compatibility renderer)
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
-          timeout 210 xvfb-run -a godot --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch
+          timeout 210 xvfb-run -a godot --audio-driver Dummy --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch
       - uses: actions/upload-artifact@v4
         with:
           name: morozov-viewport-frames

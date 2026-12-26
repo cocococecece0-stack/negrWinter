@@ -23,5 +23,10 @@ func _run():
 	await process_frame
 	await process_frame
 	assert(current_scene.has_method("enter_morozov"))
+	current_scene.music.stop()
+	current_scene.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(.15).timeout
 	print("PASS: touch atlas to Morozov and back")
 	quit(0)
