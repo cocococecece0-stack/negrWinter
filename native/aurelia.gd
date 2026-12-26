@@ -22,6 +22,7 @@ var marker: MeshInstance3D
 var platform: Node3D
 var traffic: Node3D
 var actors: Array[Node3D] = []
+var limbs := {}
 var street_cell := Vector2i(-999,-999)
 
 
@@ -51,6 +52,26 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					road.append([planter+Vector3.UP*.85,Vector3(17,.86,1.8),Color("456955"),0])
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
+			# Open ground-floor arcade: upper mass supported by columns.
+			var arcade := area == 1 or (area == 0 and sx == sz)
+			if arcade:
+				var upper := Vector3(w,height-5.0,d)
+				var upper_pos := base+Vector3.UP*(height*.5+2.41)
+				buildings.append([upper_pos,upper,color])
+				manager._solid(body,upper_pos,upper)
+				for ax in [-1,1]:
+					for az in [-1,1]:
+						var pillar := base+Vector3(ax*(w*.5-1),2.45,az*(d*.5-1))
+						road.append([pillar,Vector3(.85,5,.85),STONE,4])
+						manager._solid(body,pillar,Vector3(.85,5,.85))
+				for j in 3:
+					var bench := base+Vector3(j*4-4,.48,0)
+					road.append([bench,Vector3(2.8,.25,.8),GOLD,3])
+					road.append([bench-Vector3.UP*.27,Vector3(2,.3,.6),STEEL,3])
+					manager._solid(body,bench,Vector3(2.8,.5,.8))
+				road.append([base+Vector3.UP*.025,Vector3(w,.12,d),STONE,4])
+				road.append([base+Vector3.UP*4.9,Vector3(w+1,.18,d+1),GOLD,3])
+				continue
 			var size := Vector3(w,height,d)
 			var pos := base+Vector3.UP*(height*.5-.09)
 			buildings.append([pos,size,color])
@@ -66,6 +87,18 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				road.append([base+Vector3.UP*(height+6.3+tier*6.3),Vector3(w*factor+.4,.38,d*factor+.4),GOLD,3])
 			if height>82:
 				road.append([base+Vector3.UP*(height+tiers*6.3+6),Vector3(.35,12,.35),STEEL,3])
+	# Street furniture and planting stay in the existing material batch.
+	for side in [-1,1]:
+		for z in [-36,36]:
+			var p := Vector3(side*11,.38,z)
+			road.append([p,Vector3(2.8,.9,2.8),STONE,4])
+			road.append([p+Vector3.UP*.72,Vector3(2.5,.65,2.5),Color("47694e"),0])
+			manager._solid(body,p,Vector3(2.8,.9,2.8))
+		for z in [-22,22]:
+			var p := Vector3(side*10,.55,z)
+			road.append([p,Vector3(2.6,.18,.65),GOLD,3])
+			for x in [-1,1]:
+				road.append([p+Vector3(x,-.28,0),Vector3(.16,.55,.5),STEEL,3])
 	# Zebra crossings at intersections. Keep the road and markings in one batch.
 	for side in [-1,1]:
 		for stripe in 9:
@@ -322,8 +355,17 @@ func _build_life():
 			parts = [[Vector3(0,1.12,0),Vector3(.48,.65,.29),TONES[i%4],0],
 				[Vector3(0,1.62,0),Vector3(.24,.29,.24),Color("c9a68e"),0]]
 			for side in [-1,1]:
-				parts.append([Vector3(side*.15,.43,0),Vector3(.19,.76,.22),STEEL,0])
-				parts.append([Vector3(side*.32,1.05,0),Vector3(.14,.58,.18),TONES[i%4],0])
+				var leg := Node3D.new()
+				actor.add_child(leg)
+				leg.position = Vector3(side*.15,.82,0)
+				city._batch(leg,[[Vector3(0,-.38,0),Vector3(.19,.76,.22),STEEL,0]],city.basic)
+				var arm := Node3D.new()
+				actor.add_child(arm)
+				arm.position = Vector3(side*.32,1.34,0)
+				city._batch(arm,[[Vector3(0,-.29,0),Vector3(.14,.58,.18),TONES[i%4],0]],city.basic)
+				if not limbs.has(i): limbs[i] = []
+				limbs[i].append(leg)
+				limbs[i].append(arm)
 		city._batch(actor,parts,city.basic)
 
 func _update_life(_dt: float):
@@ -339,4 +381,8 @@ func _update_life(_dt: float):
 		var base := Vector3(cell.x*100.,0,cell.y*100.)
 		actor.position = base+Vector3(offset,0,along) if i%4<2 else base+Vector3(along,0,offset)
 		actor.rotation.y = (0.0 if lane<0 else PI) if i%4<2 else (PI*.5 if lane<0 else -PI*.5)
+		if limbs.has(i):
+			var swing := sin(clock*5.5+i)*.48
+			for j in 4:
+				limbs[i][j].rotation.x = swing * (1.0 if j in [0,3] else -1.0)
 		actor.visible = actor.position.distance_to(p)<120. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
