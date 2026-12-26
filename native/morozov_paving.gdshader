@@ -44,6 +44,25 @@ void fragment(){
 		rough = mix(rough,.075,puddle);
 		colour *= mix(1.,.56,puddle);
 		strength *= 1.-.85*puddle;
+		// Ripples are anchored in street metres. Suppress at grazing angles
+		// and in the distance so the rings never become a flickering grid.
+		if (puddle>.02 && length(VERTEX)<22.) {
+			vec2 patch_uv = metres*1.8;
+			vec2 cell = floor(patch_uv);
+			vec2 noise = fract(cell*vec2(.1031,.11369));
+			noise += dot(noise,noise.yx+19.19);
+			vec2 seed = fract(vec2(noise.x*noise.y,noise.x+noise.y));
+			vec2 delta = fract(patch_uv)-(.36+.28*seed);
+			float r = length(delta);
+			float age = fract(TIME*1.25+seed.x);
+			float ring = (r-.31*age)*22.;
+			float wave = ring*max(0.,1.-abs(ring))*(1.-age);
+			float visibility = (1.-smoothstep(8.,22.,length(VERTEX)))*smoothstep(.08,.36,dot(NORMAL,VIEW));
+			float ripple = wave*puddle*visibility;
+			bump.xy += delta/max(r,.001)*ripple*.86;
+			strength += abs(ripple);
+			rough += .19*abs(ripple);
+		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;
 		colour *= .63 + .56*texture(snow,st).rgb;

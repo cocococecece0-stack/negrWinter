@@ -25,6 +25,10 @@ var actors: Array[Node3D] = []
 const Flow = preload("res://native/aurelia_flow.gd")
 const Walker = preload("res://native/aurelia_walker.gd")
 var flow: Flow
+var contact := {}
+var beams := {}
+var active_room: Venue
+var beam_limit := 2
 var axles := {}
 var tails := {}
 var walkers := {}
@@ -423,6 +427,10 @@ func _build_life():
 	cloth.vertex_color_use_as_albedo = true
 	cloth.roughness = .86
 	flow = Flow.new(12 if mobile else 24)
+	flow.enable_visits()
+	beam_limit = 1 if mobile else 2
+	var chassis := BoxShape3D.new()
+	chassis.size = Vector3(1.82,1.24,4.36)
 	for i in flow.state.size():
 		var actor := Node3D.new()
 		traffic.add_child(actor)
@@ -437,6 +445,27 @@ func _build_life():
 			coupe.set_surface_override_material(builder.paint_surface,finish)
 			actor.add_child(coupe)
 			cars[i] = coupe
+			var hull := AnimatableBody3D.new()
+			hull.sync_to_physics = false
+			hull.collision_layer = 0
+			hull.collision_mask = 0
+			var collider := CollisionShape3D.new()
+			collider.shape = chassis
+			collider.position.y = .75
+			hull.add_child(collider)
+			actor.add_child(hull)
+			contact[i] = hull
+			var beam := SpotLight3D.new()
+			beam.position = Vector3(0,.74,-2.19)
+			beam.rotation.x = -.14
+			beam.spot_range = 17.
+			beam.spot_angle = 24.
+			beam.spot_attenuation = 1.8
+			beam.light_color = Color("ffeacb")
+			beam.shadow_enabled = false
+			beam.visible = false
+			actor.add_child(beam)
+			beams[i] = beam
 			tails[i] = builder.tail_material.duplicate()
 			coupe.set_surface_override_material(tail,tails[i])
 			axles[i] = []
@@ -467,16 +496,48 @@ func _build_life():
 func _update_life(dt: float):
 	var p: Vector3 = city.scene.player.position-HUB
 	pose_frame += 1
-	flow.advance(dt,clock,p,raining,pulse>0. and ending=="rewind")
+	var district := zone(p)
+	var plaza: Vector3 = PLAZAS[district]
+	var tile = city.tiles.get(Vector2i(roundi((plaza.x+HUB.x)/100.),roundi(plaza.z/100.)))
+	var room := tile.get_node_or_null("Venue") as Venue if tile else null
+	if is_instance_valid(active_room) and active_room!=room:
+		active_room.visitor_near = false
+	active_room = room
+	var route := flow.visit
+	route.district = district
+	route.origin = Vector2(plaza.x-29.,plaza.z+29.)
+	route.threshold = room.front if room else -8.
+	route.aperture = room.aperture if room else 1.
+	var reversing := pulse>0. and ending=="rewind"
+	flow.advance(dt,clock,p,raining,reversing)
+	if room: room.visitor_near = route.needs_door(flow.state[Flow.Visit.SLOT].x)
+	var first := -1
+	var second := -1
+	var nearest := 42.
+	var runner_up := 42.
 	for i in actors.size():
 		var actor := actors[i]
 		var pos := flow.positions[i]
 		actor.position = Vector3(pos.x,-.085,pos.y)
 		var distance := actor.position.distance_to(p)
 		actor.visible = distance<94. and absf(pos.x)<990. and absf(pos.y)<990.
+		if i%3==0:
+			# Disable before a lane wraps or the city is left. Never shove
+			# the player during the archive's four-second reverse playback.
+			var solid := actor.visible and distance<28. and not reversing
+			contact[i].collision_layer = 1 if solid else 0
+			if (night or raining) and actor.visible and distance<runner_up:
+				if distance<nearest:
+					second = first
+					runner_up = nearest
+					first = i
+					nearest = distance
+				else:
+					second = i
+					runner_up = distance
 		if not actor.visible: continue
 		var heading := (0.0 if i%2==0 else PI) if i%4<2 else (PI*.5 if i%2==0 else -PI*.5)
-		actor.rotation.y = heading+flow.turns[i]
+		actor.rotation.y = flow.turns[i] if i==Flow.Visit.SLOT else heading+flow.turns[i]
 		var motion := flow.state[i]
 		if i%3==0:
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
@@ -487,6 +548,11 @@ func _update_life(dt: float):
 				tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
+	for id in beams:
+		var beam: SpotLight3D = beams[id]
+		beam.visible = id==first or (beam_limit>1 and id==second)
+		if beam.visible:
+			beam.light_energy = (4.2 if night else 1.8)*(1.-smoothstep(30.,42.,actors[id].position.distance_to(p)))
 
 func _update_roofs(player: Vector3):
 	# Quantise the emitter centre to 10 m. A 24 m margin covers half a bin,
