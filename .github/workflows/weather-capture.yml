@@ -1,0 +1,103 @@
+name: Native weather and reflection recording
+on:
+  workflow_dispatch:
+  push:
+    branches: ['qa/gameplay-capture-*']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: phone-clear-day, take: clear-day, category: weather, renderer: mobile, size: 1218x562, fps: 15, frames: 90 }
+          - { mode: phone-clear-night, take: clear-night, category: weather, renderer: mobile, size: 1218x562, fps: 15, frames: 90 }
+          - { mode: phone-rain, take: rain, category: weather, renderer: mobile, size: 1218x562, fps: 15, frames: 90 }
+          - { mode: phone-storm, take: storm, category: weather, renderer: mobile, size: 1218x562, fps: 15, frames: 90 }
+          - { mode: phone-ice, take: ice, category: reflection, renderer: mobile, size: 1218x562, fps: 12, frames: 72 }
+          - { mode: phone-mirror, take: mirror, category: reflection, renderer: mobile, size: 1218x562, fps: 12, frames: 72 }
+          - { mode: desktop-mirror, take: mirror, category: reflection, renderer: forward_plus, size: 1920x1080, fps: 12, frames: 72 }
+          - { mode: desktop-night, take: clear-night, category: weather, renderer: forward_plus, size: 1920x1080, fps: 15, frames: 90 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and software GPU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers python3-pil ffmpeg
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl --fail --location --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Import actual game resources
+        run: |
+          godot --headless --import 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/import.log; then exit 1; fi
+      - name: Record actual Godot scenes
+        env:
+          STYLE: ${{ matrix.mode }}
+          TAKE: ${{ matrix.take }}
+          CATEGORY: ${{ matrix.category }}
+          SIZE: ${{ matrix.size }}
+          RENDERER: ${{ matrix.renderer }}
+          FPS: ${{ matrix.fps }}
+          FRAMES: ${{ matrix.frames }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/video
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$vulkan_icd"
+          export VK_ICD_FILENAMES="$vulkan_icd"
+          export XDG_DATA_HOME="$(mktemp -d)"
+          capture=/tmp/negrwinter-weather
+          mkdir -p "$capture"
+          args=(--take="$TAKE" --out="$capture")
+          screen='1280x720x24'
+          if [ "$RENDERER" = forward_plus ]; then screen='2048x1152x24'; fi
+          if [ "$CATEGORY" = weather ]; then
+            script=res://tools/capture_weather_showcase.gd
+            if [ "$RENDERER" = forward_plus ]; then args+=(--desktop); fi
+            actual="$capture/$TAKE"
+          else
+            script=res://tools/capture_reflection_showcase.gd
+            actual="$capture"
+          fi
+          timeout 1200 xvfb-run -a -s "-screen 0 $screen" godot --path . --resolution "$SIZE" --rendering-method "$RENDERER" --audio-driver Dummy --fixed-fps "$FPS" --script "$script" -- "${args[@]}" 2>&1 | tee /tmp/record.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/record.log; then exit 1; fi
+          test -s "$actual/0000.png"
+          last="$(printf '%04d' "$((FRAMES-1))")"
+          middle="$(printf '%04d' "$((FRAMES/2))")"
+          test -s "$actual/$last.png"
+          ffmpeg -y -hide_banner -loglevel warning -framerate "$FPS" -i "$actual/%04d.png" -an -c:v libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart "build/video/$STYLE.mp4"
+          cp "$actual/$middle.png" "build/video/$STYLE.png"
+          if [ "$STYLE" = phone-storm ]; then
+            python3 - "$actual" <<'FLASH'
+          import json,sys,shutil,pathlib
+          actual=pathlib.Path(sys.argv[1]); report=json.load(open(actual/"capture.json"))
+          indices=report.get("lightning_frame_indices",[])
+          if indices: shutil.copy(actual/f"{indices[0]:04d}.png","build/video/phone-storm-lightning.png")
+          FLASH
+          fi
+          if [ "$RENDERER" = forward_plus ]; then cp "$actual/$last.png" "build/video/$STYLE-alt.png"; fi
+          cp "$actual/capture.json" "build/video/$STYLE-capture.json"
+          cp /tmp/record.log "build/video/$STYLE.log"
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames:format=duration -of json "build/video/$STYLE.mp4" | tee "build/video/$STYLE-info.json"
+          python3 - <<'VERIFY'
+          import json, os
+          d=json.load(open("build/video/"+os.environ["STYLE"]+"-info.json"))
+          s=d["streams"][0]; w,h=map(int,os.environ["SIZE"].split("x")); n=int(os.environ["FRAMES"]); fps=int(os.environ["FPS"])
+          assert (s["width"],s["height"])==(w,h),d
+          assert int(s["nb_frames"])==n,d
+          assert abs(float(d["format"]["duration"])-n/fps)<0.05,d
+          VERIFY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenery-${{ matrix.mode }}
+          path: build/video/
+          if-no-files-found: error
