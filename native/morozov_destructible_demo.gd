@@ -1,19 +1,36 @@
 extends Node3D
-## Standalone vertical-slice test. Open res://native/morozov_destructible_demo.tscn.
-## D damages selected section; R rewinds it; G rewinds the sector; F5 saves.
-var world
+## Standalone Morozov destruction prototype.
+## TAB selects a structural section, D damages, R rewinds, G restores sector.
+var world: Node
+var structure: Node3D
 var target_index := 0
-var sections: Array[String] = []
+var status: Label
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
 	world.name = "WorldState"
 	add_child(world)
-	var ground := MeshInstance3D.new()
-	var ground_mesh := BoxMesh.new()
-	ground_mesh.size = Vector3(34, 0.3, 34)
-	ground.mesh = ground_mesh
-	ground.position.y = -0.2
+	_make_environment()
+	structure = preload("res://native/morozov_structure.gd").new()
+	structure.name = "StructuralBuilding"
+	add_child(structure)
+	structure.build(world)
+	_make_ui()
+	_refresh_status()
+
+func _make_environment() -> void:
+	var ground := StaticBody3D.new()
+	var ground_mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(42, 0.5, 42)
+	ground_mesh.mesh = box
+	ground.add_child(ground_mesh)
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box.size
+	collider.shape = shape
+	ground.add_child(collider)
+	ground.position.y = -0.5
 	add_child(ground)
 	var camera := Camera3D.new()
 	camera.position = Vector3(19, 16, 25)
@@ -28,35 +45,34 @@ func _ready() -> void:
 	environment.environment.background_mode = Environment.BG_COLOR
 	environment.environment.background_color = Color(0.33, 0.42, 0.51)
 	add_child(environment)
-	for floor_index in 5:
-		for column in 3:
-			var id := "morozov/north/demo/floor_%02d/section_%02d" % [floor_index, column]
-			var mesh := MeshInstance3D.new()
-			var cube := BoxMesh.new()
-			cube.size = Vector3(3.6, 2.7, 2.2)
-			mesh.mesh = cube
-			mesh.position = Vector3((column - 1) * 3.8, 1.5 + floor_index * 2.9, 0)
-			var material := StandardMaterial3D.new()
-			material.albedo_color = Color(0.53, 0.57, 0.61) if (floor_index + column) % 2 == 0 else Color(0.69, 0.66, 0.58)
-			mesh.material_override = material
-			add_child(mesh)
-			world.register_object(id, mesh)
-			sections.append(id)
-	world.load_world()
-	print("Morozov demo: D damage, R rewind selected, G rewind sector, Tab select section, F5 save")
+
+func _make_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 18)
+	layer.add_child(panel)
+	status = Label.new()
+	status.custom_minimum_size = Vector2(440, 0)
+	panel.add_child(status)
+
+func _refresh_status() -> void:
+	var id: String = structure.sections[target_index]
+	var state: Dictionary = world.states[id]
+	status.text = "MOROZOV — DESTRUCTION PROTOTYPE\nTAB: select | D: damage | R: rewind | G: rewind sector | F5: save\nSelected: %s\nHealth: %.0f | Destroyed: %s\nActive debris: %d | Recorded events: %d" % [id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	match event.keycode:
 		KEY_TAB:
-			target_index = (target_index + 1) % sections.size()
-			print("Selected: ", sections[target_index])
+			target_index = (target_index + 1) % structure.sections.size()
 		KEY_D:
-			world.damage(sections[target_index], 100.0)
+			structure.damage_section(structure.sections[target_index], 100.0)
 		KEY_R:
-			world.rewind_object(sections[target_index])
+			structure.rewind_section(structure.sections[target_index])
 		KEY_G:
-			world.rewind_sector()
+			structure.rewind_all()
 		KEY_F5:
 			world.save_world()
+	_refresh_status()
