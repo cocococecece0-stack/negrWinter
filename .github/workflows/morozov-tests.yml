@@ -1,0 +1,27 @@
+name: Morozov Godot smoke tests
+on:
+  push:
+    paths:
+      - 'native/world_state.gd'
+      - 'native/morozov_*.gd'
+      - 'native/morozov_*.tscn'
+      - 'native/tests/**'
+      - '.github/workflows/morozov-tests.yml'
+  workflow_dispatch:
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5
+        run: |
+          wget -q https://github.com/godotengine/godot-builds/releases/download/4.5-stable/Godot_v4.5-stable_linux.x86_64.zip
+          unzip -q Godot_v4.5-stable_linux.x86_64.zip
+          chmod +x Godot_v4.5-stable_linux.x86_64
+          sudo mv Godot_v4.5-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+      - name: Test world state
+        run: godot --headless --path . --script res://native/tests/test_world_state.gd
+      - name: Parse standalone scene
+        run: godot --headless --path . --editor --quit-after 60
