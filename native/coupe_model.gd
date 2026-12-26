@@ -345,3 +345,62 @@ func build(vehicle:Node3D)->void:
 	letters.rotation.y=0.
 	car.add_child(letters)
 	batch_materials(car,[car.glass])
+
+
+# Static winter street variant. Reuses the exact original body curves, omits
+# cabin interior behind opaque glass, and reduces tessellation for five props.
+func build_parked(vehicle: Node3D) -> void:
+	car = vehicle
+	car.material(trim, Color("202b31"), .66, .15)
+	surface(body_point, 42, 28, car.paint, car, true)
+	for side in [0, 1]:
+		var endpoint := float(side)
+		var center := Vector3(0, .61, STATIONS[0].x if side == 0 else STATIONS[-1].x)
+		var cap := func(u: float, v: float): return center.lerp(body_point(endpoint, v), u)
+		surface(cap, 3, 28, car.paint, car, side == 0)
+	for patch in [[0., .325, 0., 1., car.glass], [.325, .70, 0., .24, car.glass],
+			[.325, .70, .24, .76, car.paint], [.325, .70, .76, 1., car.glass],
+			[.70, 1., 0., 1., car.glass]]:
+		var sample := func(u: float, v: float):
+			return canopy_point(lerpf(patch[0], patch[1], u), lerpf(patch[2], patch[3], v))
+		surface(sample, 10, 10, patch[4], car, true)
+	# Thin rounded snow cap lies above the roof; it does not cover the glazing.
+	var roof_snow := func(u: float, v: float):
+		var p := canopy_point(lerpf(.35, .67, u), lerpf(.26, .74, v))
+		p.y += .013 + .038 * sin(u * PI) * sin(v * PI)
+		return p
+	surface(roof_snow, 14, 12, car.snow, car, true)
+	var hood_snow := func(u: float, v: float):
+		var p := body_point(lerpf(.08, .23, u), fposmod(lerpf(-.095, .095, v), 1.0))
+		p.y += .012 + .024 * sin(u * PI) * sin(v * PI)
+		return p
+	surface(hood_snow, 12, 10, car.snow, car, true)
+	for s in [-1, 1]:
+		for z in WHEEL_Z:
+			var tyre := CylinderMesh.new()
+			tyre.top_radius = .438
+			tyre.bottom_radius = .438
+			tyre.height = .30
+			tyre.radial_segments = 24
+			tyre.rings = 1
+			var wheel: MeshInstance3D = car.mesh_piece(tyre, car.rubber, Vector3(s * .904, .442, z), car)
+			wheel.rotation.z = PI * .5
+			var rim := CylinderMesh.new()
+			rim.top_radius = .29
+			rim.bottom_radius = .29
+			rim.height = .04
+			rim.radial_segments = 24
+			rim.rings = 1
+			var hub: MeshInstance3D = car.mesh_piece(rim, car.metal, Vector3(s * 1.061, .442, z), car)
+			hub.rotation.z = PI * .5
+			for k in 5:
+				var angle := k * TAU / 5.
+				var spoke := box(Vector3(s * 1.086, .442 + .14 * cos(angle), z + .14 * sin(angle)), Vector3(.016, .22, .046), trim, car)
+				spoke.rotation.x = angle
+		# Mirrors and two pairs of inset lamp lenses.
+		oval(Vector3(s * .99, 1.08, -.68), Vector3(.23, .12, .18), car.paint, car)
+		box(Vector3(s * .63, .79, -2.12), Vector3(.43, .085, .075), car.light_material, car)
+		box(Vector3(s * .62, .78, 2.10), Vector3(.42, .10, .085), car.tail_material, car)
+		box(Vector3(s * .97, .80, .22), Vector3(.035, .036, .15), trim, car)
+	box(Vector3(0, .53, -2.205), Vector3(.9, .15, .025), trim, car)
+	box(Vector3(0, .65, 2.19), Vector3(.46, .09, .025), car.metal, car)

@@ -1,5 +1,6 @@
 extends Node
 ## Three authored atmosphere presets; no expensive volumetric fog on mobile.
+signal weather_changed(mode: int)
 var environment: Environment
 var sun: DirectionalLight3D
 var snowfall: Node3D
@@ -22,8 +23,17 @@ func set_weather(index: int) -> void:
 		2:
 			_apply(Color(0.43, 0.49, 0.56), Color(0.60, 0.65, 0.72), Color(0.65, 0.70, 0.77), 0.065, 0.42, 0.85, 1.0)
 
+	weather_changed.emit(mode)
+
 func _apply(sky: Color, ambient: Color, fog: Color, density: float, energy: float, ambient_energy: float, snow_ratio: float) -> void:
 	environment.background_color = sky
+	if environment.sky != null and environment.sky.sky_material is ProceduralSkyMaterial:
+		var material := environment.sky.sky_material as ProceduralSkyMaterial
+		material.sky_top_color = sky
+		material.sky_horizon_color = fog
+		material.ground_horizon_color = fog
+		material.ground_bottom_color = sky.darkened(.38)
+		material.sun_angle_max = 2.0 if mode == 1 else (8.0 if mode == 0 else 22.0)
 	environment.ambient_light_color = ambient
 	environment.ambient_light_energy = ambient_energy
 	environment.fog_light_color = fog
@@ -35,3 +45,4 @@ func _apply(sky: Color, ambient: Color, fog: Color, density: float, energy: floa
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6:
 		set_weather(mode + 1)
+

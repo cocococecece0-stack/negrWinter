@@ -1,0 +1,44 @@
+extends SceneTree
+## CI-only actual viewport images. No mockups or headless render claims.
+const Demo = preload("res://native/morozov_destructible_demo.tscn")
+const OUTPUT := "/tmp/morozov-frames"
+
+func _initialize() -> void:
+	call_deferred("_capture")
+
+func _capture() -> void:
+	if DisplayServer.get_name() == "headless":
+		push_error("Morozov capture requires a real display renderer.")
+		quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(OUTPUT)
+	var demo = Demo.instantiate()
+	root.add_child(demo)
+	demo.player.set_physics_process(false)
+	demo.player.global_position = Vector3(0, 1.10, 19)
+	demo.player.camera.look_at(Vector3(-1.5, 1.70, 6.0))
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var weather = demo.get_node("Weather")
+	for index in 3:
+		weather.set_weather(index)
+		await create_timer(.4).timeout
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var name: String = ["blue-hour", "night", "blizzard"][index]
+		if root.get_texture().get_image().save_png(OUTPUT + "/" + name + ".png") != OK:
+			push_error("Could not capture Morozov " + name)
+			quit(1)
+			return
+	weather.set_weather(0)
+	demo.get_node("MissionHUD").hide()
+	demo.get_node("TouchControls").hide()
+	demo.player.viewmodel.hide()
+	demo.player.global_position = Vector3(-.85, 1.0, 18.5)
+	demo.player.camera.look_at(Vector3(-3.0, .72, 16.0))
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png(OUTPUT + "/parked-car.png") != OK:
+		quit(1)
+		return
+	print("MOROZOV_CAPTURE PASS: four actual Godot viewport frames, ", RenderingServer.get_current_rendering_method())
+	quit(0)

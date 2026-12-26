@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Minimal mission HUD: crosshair, contextual target and objective distance.
+## Readable mission HUD in landscape, with debug information on F7 instead
+## of obscuring the level. All widgets ignore player look/touch input.
 var objective_label: Label
 var target_label: Label
 var crosshair: Label
@@ -7,6 +8,8 @@ var player: CharacterBody3D
 var mission: Node
 var structure: Node3D
 var interiors: Node3D
+var root: Control
+var panel: PanelContainer
 
 func configure(p: CharacterBody3D, m: Node, s: Node3D, i: Node3D) -> void:
 	player = p
@@ -16,45 +19,78 @@ func configure(p: CharacterBody3D, m: Node, s: Node3D, i: Node3D) -> void:
 	_build()
 
 func _build() -> void:
+	root = Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel = PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(.035, .065, .09, .66)
+	style.border_color = Color(.43, .62, .68, .50)
+	style.border_width_left = 3
+	style.corner_radius_top_right = 8
+	style.corner_radius_bottom_right = 8
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", style)
+	root.add_child(panel)
 	objective_label = Label.new()
-	objective_label.position = Vector2(20, 190)
-	objective_label.add_theme_font_size_override("font_size", 19)
-	add_child(objective_label)
+	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective_label.add_theme_font_size_override("font_size", 18)
+	objective_label.add_theme_color_override("font_color", Color("e3edf1"))
+	panel.add_child(objective_label)
 	target_label = Label.new()
-	target_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	target_label.position = Vector2(-170, -100)
-	target_label.custom_minimum_size = Vector2(340, 30)
+	target_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(target_label)
+	target_label.add_theme_font_size_override("font_size", 16)
+	target_label.add_theme_constant_override("outline_size", 5)
+	target_label.add_theme_color_override("font_outline_color", Color(.03, .06, .09, .95))
+	root.add_child(target_label)
 	crosshair = Label.new()
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.text = "+"
-	crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair.position = Vector2(-6, -12)
-	crosshair.add_theme_font_size_override("font_size", 26)
-	add_child(crosshair)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.add_theme_font_size_override("font_size", 23)
+	crosshair.add_theme_constant_override("outline_size", 3)
+	crosshair.add_theme_color_override("font_outline_color", Color(.05, .08, .10, .80))
+	root.add_child(crosshair)
+	root.resized.connect(_layout)
+	_layout()
+
+func _layout() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	panel.position = Vector2(maxf(24, screen.x * .045), maxf(18, screen.y * .042))
+	panel.size = Vector2(minf(520, screen.x * .56), 0)
+	crosshair.size = Vector2(28, 28)
+	crosshair.position = (screen - crosshair.size) * .5
+	target_label.size = Vector2(screen.x * .64, 30)
+	target_label.position = Vector2(screen.x * .18, screen.y * .5 + 31)
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(player) or mission == null:
 		return
 	var destination := Vector3(0, 1, -7)
 	match mission.stage:
-		1:
-			destination = Vector3(-5, 1, 12)
-		2:
-			destination = Vector3(0, 1, 0)
-		3:
-			destination = Vector3(0, 1, 19)
+		1: destination = Vector3(-5, 1, 12)
+		2: destination = Vector3(0, 1, 0)
+		3: destination = Vector3(0, 1, 19)
 	var distance := player.global_position.distance_to(destination)
 	objective_label.text = "%s\nДо цели: %.1f м" % [mission.objective, distance]
 	if mission.completed:
 		target_label.text = "СИГНАЛ ПЕРЕДАН — МИССИЯ ЗАВЕРШЕНА"
 		return
 	var id: String = player.aimed_id()
+	var touch := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 	if id.is_empty():
 		target_label.text = ""
 	elif interiors.devices.has(id):
-		target_label.text = "[E] Использовать   [R] Откат — %s" % id.get_file()
+		target_label.text = "Использовать / Откат" if touch else "[E] Использовать  [R] Откат"
 	elif structure.nodes.has(id):
-		target_label.text = "[F] Разрушить   [R] Откат — %s" % id.get_file()
+		target_label.text = "Разрушить / Откат" if touch else "[F] Разрушить  [R] Откат"
 	else:
 		target_label.text = ""

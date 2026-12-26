@@ -1,6 +1,7 @@
 extends Node3D
-## Lightweight winter street blockout: sidewalks, parked cars, lamps, snowbanks.
+## Winter street with shared sculpted vehicle meshes and PBR road surfaces.
 var materials: Dictionary = {}
+var lighting: Node3D
 
 func _ready() -> void:
 	_make_material("asphalt", Color(0.17, 0.20, 0.23))
@@ -47,21 +48,16 @@ func _build() -> void:
 		for index in 7:
 			var z := -18.0 + index * 6.0
 			_block(Vector3(side * 9.0, 0.15, z), Vector3(1.5, 0.45, 1.6), "snow")
-			_block(Vector3(side * 8.8, 2.2, z), Vector3(0.13, 4.4, 0.13), "metal")
-			var lamp := OmniLight3D.new()
-			lamp.position = Vector3(side * 8.8, 4.2, z)
-			lamp.light_energy = 0.45
-			lamp.omni_range = 6
-			lamp.light_color = Color(1.0, 0.84, 0.63)
-			add_child(lamp)
-	for index in 5:
-		var z := -16.0 + index * 8.0
-		var x := -3.0 if index % 2 == 0 else 3.0
-		_block(Vector3(x, 0.45, z), Vector3(1.8, 0.8, 3.5), "car", true)
-		_block(Vector3(x, 1.05, z), Vector3(1.5, 0.6, 1.9), "metal")
+	lighting = preload("res://native/morozov_lighting.gd").new()
+	lighting.name = "Lighting"
+	add_child(lighting)
+	var cars := preload("res://native/morozov_parked_cars.gd").new()
+	cars.name = "ParkedCars"
+	add_child(cars)
 	for index in 8:
 		var z_ice := -17.0 + index * 4.7
 		var x_ice := -1.8 if index % 2 == 0 else 1.5
 		_block(Vector3(x_ice, -0.083, z_ice), Vector3(1.35, 0.015, 2.2), "ice")
 	for index in 12:
 		_block(Vector3(0, -0.075, -19 + index * 3.5), Vector3(0.15, 0.01, 1.6), "snow")
+

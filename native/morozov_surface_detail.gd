@@ -1,8 +1,25 @@
 extends RefCounted
-## Shared, deterministic procedural surface textures. No network or asset dependencies.
+## Reuse existing CC0 photographic PBR inputs where available.
+## Shared deterministic procedural maps remain the snow/fallback material.
 static var cache: Dictionary = {}
+const PHOTO_IDS := {"asphalt": "asphalt_02", "concrete": "grey_plaster"}
 
 static func apply(mat: StandardMaterial3D, kind: String) -> void:
+	if PHOTO_IDS.has(kind):
+		var stem := "res://assets/" + str(PHOTO_IDS[kind])
+		var albedo_path := stem + "_diff_1k.jpg"
+		var normal_path := stem + "_nor_gl_1k.jpg"
+		if ResourceLoader.exists(albedo_path) and ResourceLoader.exists(normal_path):
+			mat.albedo_texture = load(albedo_path)
+			mat.normal_texture = load(normal_path)
+			mat.normal_enabled = true
+			mat.normal_scale = .62
+			mat.albedo_color = mat.albedo_color.lightened(.40)
+			mat.uv1_triplanar = true
+			mat.uv1_world_triplanar = true
+			mat.uv1_scale = Vector3.ONE * (.82 if kind == "asphalt" else .62)
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			return
 	if not cache.has(kind):
 		var noise := FastNoiseLite.new()
 		noise.seed = 2237 + kind.hash() % 1000
@@ -27,3 +44,4 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 	mat.uv1_triplanar = true
 	mat.uv1_world_triplanar = true
 	mat.uv1_scale = Vector3(0.65, 0.65, 0.65)
+

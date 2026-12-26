@@ -1,75 +1,150 @@
 extends CanvasLayer
-## iPhone-first touch controls; shown only on mobile platforms.
+## Native multi-finger touch: independent analog movement, free look and
+## actions. No reliance on mouse emulation (disabled in project.godot).
 var player: CharacterBody3D
-var held: Dictionary = {}
-var buttons: Dictionary = {}
+var enabled := false
+var touches: Dictionary = {}
+var stick_index := -1
+var look_index := -1
+var stick := Vector2.ZERO
+var overlay: Control
+const ACTIONS := {
+	"JUMP": Vector2(.88, .61), "RUN": Vector2(.73, .81),
+	"USE": Vector2(.88, .82), "BREAK": Vector2(.66, .61),
+	"REWIND": Vector2(.57, .82)
+}
+const LABELS := {"JUMP": "↑", "RUN": "БЕГ", "USE": "ВЗЯТЬ", "BREAK": "УДАР", "REWIND": "ОТКАТ"}
 
-func configure(target: CharacterBody3D) -> void:
+class TouchOverlay extends Control:
+	var controller: CanvasLayer
+	func _draw() -> void:
+		if not is_instance_valid(controller):
+			return
+		var screen := size
+		var r: float = controller.stick_radius(screen)
+		var center: Vector2 = controller.stick_center(screen)
+		draw_circle(center, r, Color(.06, .11, .16, .46))
+		draw_arc(center, r, 0., TAU, 48, Color(.62, .78, .86, .58), 2., true)
+		draw_circle(center + controller.stick * r, r * .42, Color(.75, .87, .92, .65))
+		var font := ThemeDB.fallback_font
+		for action in controller.ACTIONS:
+			var pos: Vector2 = screen * controller.ACTIONS[action]
+			var radius: float = controller.button_radius(screen)
+			var active: bool = controller.touches.values().has(action)
+			draw_circle(pos, radius, Color(.23, .43, .48, .78) if active else Color(.06, .12, .17, .63))
+			draw_arc(pos, radius, 0., TAU, 40, Color(.61, .78, .83, .7), 2., true)
+			var text: String = controller.LABELS[action]
+			var font_size := maxi(12, roundi(radius * .40))
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			draw_string(font, pos + Vector2(-width * .5, font_size * .32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(.90, .95, .97))
+
+func configure(target: CharacterBody3D, force_touch := false) -> void:
 	player = target
+	set_enabled(force_touch or OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch"))
 
-func _ready() -> void:
-	if not OS.has_feature("mobile"):
-		visible = false
-		set_process(false)
+func set_enabled(value: bool) -> void:
+	enabled = value
+	visible = value
+	set_process_input(value)
+	if not value:
+		reset_touches()
+	if value and not is_instance_valid(overlay):
+		overlay = TouchOverlay.new()
+		overlay.controller = self
+		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(overlay)
+		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		overlay.resized.connect(overlay.queue_redraw)
+
+func stick_center(screen: Vector2) -> Vector2:
+	return screen * Vector2(.15, .78)
+
+func stick_radius(screen: Vector2) -> float:
+	return minf(screen.x, screen.y) * .105
+
+func button_radius(screen: Vector2) -> float:
+	return minf(screen.x, screen.y) * .058
+
+func _input(event: InputEvent) -> void:
+	if not enabled:
 		return
-	var actions := {"W": Vector2(0, -1), "A": Vector2(-1, 0), "S": Vector2(0, 1), "D": Vector2(1, 0)}
-	for key in actions:
-		held[key] = false
-	var layout := {
-		"W": Vector2(0.13, 0.67), "A": Vector2(0.05, 0.78),
-		"S": Vector2(0.13, 0.85), "D": Vector2(0.21, 0.78),
-		"JUMP": Vector2(0.85, 0.70), "RUN": Vector2(0.74, 0.82),
-		"USE": Vector2(0.88, 0.84), "BREAK": Vector2(0.66, 0.69),
-		"REWIND": Vector2(0.54, 0.83)
-	}
-	for key in layout:
-		var button := Button.new()
-		button.text = key
-		button.custom_minimum_size = Vector2(76, 66)
-		button.position = get_viewport().get_visible_rect().size * layout[key]
-		button.modulate.a = 0.72
-		button.focus_mode = Control.FOCUS_NONE
-		button.button_down.connect(_pressed.bind(key))
-		button.button_up.connect(_released.bind(key))
-		add_child(button)
-		buttons[key] = button
-	get_viewport().size_changed.connect(_layout_buttons.bind(layout))
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if handle_touch(event):
+			get_viewport().set_input_as_handled()
 
-func _layout_buttons(layout: Dictionary) -> void:
+func handle_touch(event: InputEvent) -> bool:
+	if not enabled or not is_instance_valid(player):
+		return false
 	var screen := get_viewport().get_visible_rect().size
-	for key in buttons:
-		buttons[key].position = screen * layout[key]
+	if event is InputEventScreenTouch:
+		var index: int = event.index
+		if not event.pressed or event.canceled:
+			_release(index)
+		elif not touches.has(index):
+			_press(index, event.position, screen)
+	elif event is InputEventScreenDrag and touches.has(event.index):
+		var role: String = touches[event.index]
+		if role == "stick":
+			_move_stick(event.position, screen)
+		elif role == "look":
+			player.apply_look(event.relative * 1.35)
+	else:
+		return false
+	if is_instance_valid(overlay):
+		overlay.queue_redraw()
+	return true
 
-func _pressed(key: String) -> void:
-	if not is_instance_valid(player):
+func _press(index: int, pos: Vector2, screen: Vector2) -> void:
+	if stick_index == -1 and pos.distance_to(stick_center(screen)) < stick_radius(screen) * 1.6:
+		stick_index = index
+		touches[index] = "stick"
+		_move_stick(pos, screen)
 		return
-	match key:
-		"W", "A", "S", "D":
-			held[key] = true
-			_update_move()
-		"JUMP": player.touch_jump = true
-		"RUN": player.touch_sprint = true
-		"USE": player.interact_aimed()
-		"BREAK": player.damage_aimed()
-		"REWIND": player.rewind_aimed()
-
-func _released(key: String) -> void:
-	if not is_instance_valid(player):
-		return
-	match key:
-		"W", "A", "S", "D":
-			held[key] = false
-			_update_move()
-		"JUMP": player.touch_jump = false
-		"RUN": player.touch_sprint = false
-
-func _update_move() -> void:
-	var direction := Vector2.ZERO
-	for key in held:
-		if held[key]:
+	for key in ACTIONS:
+		if pos.distance_to(screen * ACTIONS[key]) <= button_radius(screen) * 1.25:
+			touches[index] = key
 			match key:
-				"W": direction.y -= 1.0
-				"S": direction.y += 1.0
-				"A": direction.x -= 1.0
-				"D": direction.x += 1.0
-	player.touch_move = direction.normalized()
+				"JUMP": player.touch_jump = true
+				"RUN": player.touch_sprint = true
+				"USE": player.interact_aimed()
+				"BREAK": player.damage_aimed()
+				"REWIND": player.rewind_aimed()
+			return
+	if look_index == -1 and pos.x > screen.x * .40:
+		look_index = index
+		touches[index] = "look"
+
+func _release(index: int) -> void:
+	if not touches.has(index):
+		return
+	var role: String = touches[index]
+	touches.erase(index)
+	match role:
+		"stick":
+			stick_index = -1
+			stick = Vector2.ZERO
+			player.touch_move = Vector2.ZERO
+		"look": look_index = -1
+		"RUN": player.touch_sprint = touches.values().has("RUN")
+		"JUMP": player.touch_jump = touches.values().has("JUMP")
+
+func _move_stick(pos: Vector2, screen: Vector2) -> void:
+	stick = ((pos - stick_center(screen)) / maxf(1.0, stick_radius(screen))).limit_length(1.0)
+	var magnitude := stick.length()
+	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
+
+func reset_touches() -> void:
+	touches.clear()
+	stick_index = -1
+	look_index = -1
+	stick = Vector2.ZERO
+	if is_instance_valid(player):
+		player.touch_move = Vector2.ZERO
+		player.touch_sprint = false
+		player.touch_jump = false
+	if is_instance_valid(overlay):
+		overlay.queue_redraw()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		reset_touches()

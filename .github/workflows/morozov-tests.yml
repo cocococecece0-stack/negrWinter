@@ -4,13 +4,16 @@ on:
     paths:
       - 'native/world_state.gd'
       - 'native/morozov_*.gd'
+      - 'native/morozov_*.gdshader'
       - 'native/morozov_*.tscn'
+      - 'native/coupe_model.gd'
       - 'native/tests/**'
       - '.github/workflows/morozov-tests.yml'
   workflow_dispatch:
 jobs:
   headless:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot 4.5
@@ -22,6 +25,17 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Test world state
-        run: godot --headless --path . --script res://native/tests/test_world_state.gd
+        run: timeout 90 godot --headless --path . --script res://native/tests/test_world_state.gd
       - name: Test Morozov scene integration
-        run: godot --headless --path . --script res://native/tests/test_morozov_scene.gd
+        run: timeout 90 godot --headless --path . --script res://native/tests/test_morozov_scene.gd
+      - name: Test Morozov assets, viewmodel and multitouch
+        run: timeout 90 godot --headless --path . --script res://native/tests/test_morozov_presentation.gd
+      - name: Render actual Morozov frames (desktop compatibility renderer)
+        run: |
+          command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
+          timeout 120 xvfb-run -a godot --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morozov-viewport-frames
+          path: /tmp/morozov-frames/*.png
+          if-no-files-found: error

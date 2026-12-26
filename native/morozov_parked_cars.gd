@@ -1,0 +1,97 @@
+extends Node3D
+## Five parked cars sharing one baked model, with color variants and simple
+## collision proxies. No runtime vehicle simulation or local car lights.
+var paint := StandardMaterial3D.new()
+var glass := StandardMaterial3D.new()
+var rubber := StandardMaterial3D.new()
+var metal := StandardMaterial3D.new()
+var light_material := StandardMaterial3D.new()
+var tail_material := StandardMaterial3D.new()
+var snow := StandardMaterial3D.new()
+var shared_mesh: ArrayMesh
+var paint_surface := -1
+var cars: Array[StaticBody3D] = []
+var triangles_per_car := 0
+
+func material(m: StandardMaterial3D, tint: Color, roughness: float, metallic: float) -> void:
+	m.albedo_color = tint
+	m.roughness = roughness
+	m.metallic = metallic
+
+func mesh_piece(mesh: Mesh, mat: Material, pos: Vector3, parent: Node3D = self) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = mat
+	parent.add_child(instance)
+	instance.position = pos
+	return instance
+
+func box_piece(pos: Vector3, size: Vector3, mat: Material, parent: Node3D = self) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh_piece(mesh, mat, pos, parent)
+
+func _ready() -> void:
+	material(paint, Color("52616c"), .42, .48)
+	material(glass, Color("293a47"), .18, .05)
+	material(rubber, Color("1d2328"), .9, .0)
+	material(metal, Color("929da7"), .4, .65)
+	material(light_material, Color("c0cbd0"), .32, .16)
+	material(tail_material, Color("762c33"), .36, .1)
+	material(snow, Color("cbd9e0"), .88, .0)
+	preload("res://native/coupe_model.gd").new().build_parked(self)
+	_bake()
+	var colors := [Color("52616c"), Color("3e4544"), Color("63534f"), Color("77808a"), Color("353e50")]
+	for i in 5:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var pos := Vector3(side * 3.0, -.08, -16.0 + i * 8.0)
+		# Face each curb's traffic direction, without changing road clearance.
+		_spawn(pos, PI if side == 1.0 else 0.0, colors[i])
+
+func _bake() -> void:
+	var groups := {}
+	for child in get_children():
+		if child is MeshInstance3D:
+			var mat: Material = child.material_override
+			if not groups.has(mat):
+				groups[mat] = []
+			groups[mat].append(child)
+	shared_mesh = ArrayMesh.new()
+	for mat in groups:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for child in groups[mat]:
+			for index in child.mesh.get_surface_count():
+				surface.append_from(child.mesh, index, child.transform)
+		surface.set_material(mat)
+		if mat == paint:
+			paint_surface = shared_mesh.get_surface_count()
+		surface.commit(shared_mesh)
+		for child in groups[mat]:
+			remove_child(child)
+			child.free()
+	for i in shared_mesh.get_surface_count():
+		var indices := shared_mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array
+		triangles_per_car += indices.size() / 3 if not indices.is_empty() else shared_mesh.surface_get_array_len(i) / 3
+
+func _spawn(pos: Vector3, yaw: float, tint: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = "ParkedCar_%02d" % (cars.size() + 1)
+	body.position = pos
+	body.rotation.y = yaw
+	add_child(body)
+	var instance := MeshInstance3D.new()
+	instance.name = "SculptedCar"
+	instance.mesh = shared_mesh
+	instance.scale = Vector3.ONE * .88
+	var color_variant := paint.duplicate() as StandardMaterial3D
+	color_variant.albedo_color = tint
+	instance.set_surface_override_material(paint_surface, color_variant)
+	body.add_child(instance)
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.92, 1.32, 3.91)
+	collision.shape = box
+	collision.position.y = .66
+	body.add_child(collision)
+	cars.append(body)

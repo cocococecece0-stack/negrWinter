@@ -8,6 +8,7 @@ var device_ids: Array[String] = []
 var device_index := 0
 var target_index := 0
 var status: Label
+var debug_panel: PanelContainer
 var player: CharacterBody3D
 var facades: Node3D
 var mission: Node
@@ -64,6 +65,8 @@ func _ready() -> void:
 	weather.name = "Weather"
 	add_child(weather)
 	weather.configure(weather_environment.environment, weather_sun, snowfall)
+	weather.weather_changed.connect(streets.lighting.set_weather)
+	streets.lighting.set_weather(weather.mode)
 	mission = preload("res://native/morozov_mission.gd").new()
 	mission.name = "Mission"
 	add_child(mission)
@@ -98,7 +101,7 @@ func _make_environment() -> void:
 	add_child(ground)
 	var camera := Camera3D.new()
 	camera.position = Vector3(19, 16, 25)
-	camera.look_at(Vector3(0, 7, 0))
+	camera.look_at_from_position(camera.position, Vector3(0, 7, 0))
 	camera.current = false
 	add_child(camera)
 	var light := DirectionalLight3D.new()
@@ -116,12 +119,13 @@ func _make_environment() -> void:
 func _make_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 18)
-	layer.add_child(panel)
+	debug_panel = PanelContainer.new()
+	debug_panel.position = Vector2(18, 18)
+	debug_panel.visible = false
+	layer.add_child(debug_panel)
 	status = Label.new()
 	status.custom_minimum_size = Vector2(620, 0)
-	panel.add_child(status)
+	debug_panel.add_child(status)
 
 func _on_mission_completed() -> void:
 	world.save_world()
@@ -144,6 +148,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	match event.keycode:
+		KEY_F7:
+			debug_panel.visible = not debug_panel.visible
 		KEY_TAB:
 			target_index = (target_index + 1) % structure.sections.size()
 		KEY_G:
@@ -158,3 +164,4 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F5:
 			world.save_world()
 	_refresh_status()
+

@@ -12,6 +12,7 @@ var world: Node
 var touch_move := Vector2.ZERO
 var touch_sprint := false
 var touch_jump := false
+var viewmodel: Node3D
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(stair_floor_angle)
@@ -26,14 +27,19 @@ func _ready() -> void:
 	add_child(collider)
 	camera = Camera3D.new()
 	camera.position.y = 0.65
+	camera.near = 0.07
+	camera.fov = 72.0
 	camera.current = true
 	add_child(camera)
+	viewmodel = preload("res://native/morozov_viewmodel.gd").new()
+	viewmodel.name = "ExpeditionHands"
+	camera.add_child(viewmodel)
 	ray = RayCast3D.new()
 	ray.target_position = Vector3(0, 0, -4.5)
 	ray.collision_mask = 1
 	ray.enabled = true
 	camera.add_child(ray)
-	if not OS.has_feature("headless"):
+	if not OS.has_feature("headless") and not OS.has_feature("mobile") and not OS.get_cmdline_user_args().has("--touch"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func configure(s: Node3D, i: Node3D, w: Node) -> void:
@@ -41,15 +47,15 @@ func configure(s: Node3D, i: Node3D, w: Node) -> void:
 	interiors = i
 	world = w
 
+func apply_look(relative: Vector2) -> void:
+	viewmodel.look_impulse(relative)
+	rotate_y(-relative.x * mouse_sensitivity)
+	camera.rotate_x(-relative.y * mouse_sensitivity)
+	camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		camera.rotate_x(-event.relative.y * mouse_sensitivity)
-		camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
-	elif event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.46:
-		rotate_y(-event.relative.x * mouse_sensitivity * 1.35)
-		camera.rotate_x(-event.relative.y * mouse_sensitivity * 1.35)
-		camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
+		apply_look(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
@@ -76,11 +82,13 @@ func _physics_process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D):
 		movement.x += 1
 	movement += touch_move
-	var direction := global_transform.basis * Vector3(movement.normalized().x, 0, movement.normalized().y)
-	var current_speed := sprint_speed if Input.is_key_pressed(KEY_SHIFT) or touch_sprint else speed
+	var direction := global_transform.basis * Vector3(movement.limit_length(1.0).x, 0, movement.limit_length(1.0).y)
+	var sprinting := Input.is_key_pressed(KEY_SHIFT) or touch_sprint
+	var current_speed := sprint_speed if sprinting else speed
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
 	move_and_slide()
+	viewmodel.update_pose(delta, get_real_velocity(), is_on_floor(), sprinting)
 
 func aimed_id() -> String:
 	if ray == null or structure == null or interiors == null:
@@ -101,13 +109,17 @@ func aimed_id() -> String:
 func interact_aimed() -> bool:
 	var id := aimed_id()
 	if interiors.devices.has(id):
-		return interiors.interact(id)
+		var changed: bool = interiors.interact(id)
+		if changed:
+			viewmodel.play_action("interact")
+		return changed
 	return false
 
 func damage_aimed() -> bool:
 	var id := aimed_id()
 	if structure.nodes.has(id):
 		structure.damage_section(id, 100.0)
+		viewmodel.play_action("break")
 		return true
 	return false
 
@@ -115,4 +127,8 @@ func rewind_aimed() -> bool:
 	var id := aimed_id()
 	if id.is_empty():
 		return false
-	return world.rewind_object(id)
+	var changed: bool = world.rewind_object(id)
+	if changed:
+		viewmodel.play_action("rewind")
+	return changed
+

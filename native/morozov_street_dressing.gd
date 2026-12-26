@@ -1,6 +1,9 @@
 extends Node3D
 ## Repeatable street dressing with batched meshes: mobile-friendly visual density.
 var batch_count := 0
+var real_tree_assets := false
+var tree_count := 0
+const TREE_PATH := "res://assets/environment/"
 
 func _ready() -> void:
 	var snow := _mat(Color(0.78, 0.86, 0.93), 0.94)
@@ -10,13 +13,20 @@ func _ready() -> void:
 	var concrete := _mat(Color(0.39, 0.42, 0.45), 0.92)
 	var ice := _mat(Color(0.56, 0.69, 0.76), 0.19)
 	# One MultiMesh draw per material and primitive type, no per-prop scripts.
-	_batch_boxes(_snow_drifts(), snow, Vector3.ONE)
+	var drift := SphereMesh.new()
+	drift.radius = .5
+	drift.height = 1.0
+	drift.radial_segments = 12
+	drift.rings = 6
+	_add_batch(drift, snow, _snow_drifts())
 	_batch_boxes(_curbs(), concrete, Vector3.ONE)
 	_batch_boxes(_bollards(), metal, Vector3.ONE)
 	_batch_boxes(_icy_edges(), ice, Vector3.ONE)
-	_batch_cylinders(_tree_trunks(), bark, 0.13, 2.3)
-	_batch_cones(_tree_canopies(), needles, 1.2, 3.1)
-	_batch_cones(_snowy_tree_tips(), snow, 0.63, 1.0)
+	if not _real_firs():
+		_batch_cylinders(_tree_trunks(), bark, 0.13, 2.3)
+		_batch_cones(_tree_canopies(), needles, 1.2, 3.1)
+		_batch_cones(_snowy_tree_tips(), snow, 0.63, 1.0)
+		tree_count = 16
 
 func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -113,3 +123,65 @@ func _snowy_tree_tips() -> Array[Transform3D]:
 		for i in 8:
 			items.append(_transform(Vector3(side * 12.4, 4.65, -17.5 + i * 5.0), Vector3.ONE))
 	return items
+
+
+# Use the existing game's two original fir models, photographic twig cards,
+# and bark materials. Unlike the old cones, the silhouette has actual branches.
+func _real_firs() -> bool:
+	var bark_path := TREE_PATH + "bark.jpg"
+	var normal_path := TREE_PATH + "bark_normal.jpg"
+	var foliage_path := TREE_PATH + "fir_foliage.png"
+	if not ResourceLoader.exists(bark_path) or not ResourceLoader.exists(normal_path) or not ResourceLoader.exists(foliage_path):
+		return false
+	var bark := _mat(Color(0.82, 0.87, 0.9), 0.94)
+	bark.albedo_texture = load(bark_path)
+	bark.normal_enabled = true
+	bark.normal_texture = load(normal_path)
+	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var foliage := ShaderMaterial.new()
+	foliage.shader = preload("res://native/morozov_fir.gdshader")
+	foliage.set_shader_parameter("needles", load(foliage_path))
+	var meshes := {}
+	for variant in 2:
+		for level in ["near", "far"]:
+			var key := "%d_%s" % [variant, level]
+			var path := TREE_PATH + "silver_fir_" + key + ".glb"
+			if not ResourceLoader.exists(path):
+				return false
+			var scene := load(path) as PackedScene
+			var tree := scene.instantiate()
+			var part := tree as MeshInstance3D
+			if part == null:
+				var children := tree.find_children("*", "MeshInstance3D", true, false)
+				if not children.is_empty():
+					part = children[0] as MeshInstance3D
+			if part == null or part.mesh == null or part.mesh.get_surface_count() < 2:
+				tree.free()
+				return false
+			var mesh := part.mesh.duplicate() as Mesh
+			mesh.surface_set_material(0, bark)
+			mesh.surface_set_material(1, foliage)
+			meshes[key] = mesh
+			tree.free()
+	# Batch each side and variant separately. Near/far ranges are evaluated
+	# at the batch center; four small cells keep the transition predictable.
+	for side in [-1, 1]:
+		for cell in 2:
+			for variant in 2:
+				var transforms: Array[Transform3D] = []
+				for j in 2:
+					var i := cell * 4 + j * 2 + variant
+					var scale_value := .47 + float((i * 7 + side + 4) % 5) * .035
+					var yaw := float(i * 3 + side) * .89
+					var pos := Vector3(side * 12.4, -.12, -17.5 + i * 5.0)
+					transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * scale_value), pos))
+					tree_count += 1
+				for level in ["near", "far"]:
+					var key := "%d_%s" % [variant, level]
+					_add_batch(meshes[key], null, transforms)
+					var batch := get_child(get_child_count() - 1) as MultiMeshInstance3D
+					batch.name = "Fir_%d_%d_%s" % [side, cell, key]
+					batch.visibility_range_begin = 0.0 if level == "near" else 27.0
+					batch.visibility_range_end = 27.0 if level == "near" else 95.0
+	real_tree_assets = true
+	return true
