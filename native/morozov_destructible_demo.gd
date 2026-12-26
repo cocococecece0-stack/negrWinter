@@ -20,6 +20,9 @@ func _ready() -> void:
 	var streets := preload("res://native/morozov_streets.gd").new()
 	streets.name = "WinterStreet"
 	add_child(streets)
+	var dressing := preload("res://native/morozov_street_dressing.gd").new()
+	dressing.name = "StreetDressing"
+	add_child(dressing)
 	var stairwell := preload("res://native/morozov_stairwell.gd").new()
 	stairwell.name = "Stairwell"
 	add_child(stairwell)
