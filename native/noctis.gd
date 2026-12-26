@@ -28,6 +28,7 @@ func _ensure_tower():
 		tower = Belfry.new()
 		add_child(tower)
 		tower.setup(self)
+	tower.sync_roof()
 	tower.visible = true
 
 func setup(manager):

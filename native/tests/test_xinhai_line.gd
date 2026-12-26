@@ -107,7 +107,18 @@ func belfry_route():
 	tap("USE")
 	assert(tower.bits==7 and tower.swing>0.)
 	await walk(NX+158,28)
-	await walk(NX+146,28)
+	await walk(NX+142,28)
+	await walk(NX+142,21.5)
+	assert(tower.roof_open() and p.interact_aimed() and p.position.y>64.)
+	var angle: float = tower.skyline.rotation.y
+	await walk(NX+150,15.5)
+	assert(p.is_on_floor() and not is_equal_approx(angle,tower.skyline.rotation.y))
+	tap("USE")
+	assert(tower.bits==15)
+	await walk(NX+150,30.5)
+	assert(is_zero_approx(tower.skyline.rotation.y))
+	assert(p.interact_aimed() and p.position.y<34.)
+	await walk(NX+146,25.5)
 	await walk(NX+146,21.5)
 	assert(p.interact_aimed() and tower.riding)
 	for tick in 380: await physics_frame
@@ -116,8 +127,8 @@ func belfry_route():
 	enter()
 	assert(city.travel(10) and city.night_city.progress==4)
 	city.night_city.visit(1)
-	assert(city.night_city.tower.bits==7)
-	print("PASS: Noctis belfry, both decks, mirrored gates, bell and independent save")
+	assert(city.night_city.tower.bits==15)
+	print("PASS: Noctis belfry, three decks, mirrored gates, bell, crown and independent save")
 
 func noctis_route():
 	var weather = demo.world.progress.get("weather")

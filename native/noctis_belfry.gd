@@ -26,6 +26,7 @@ var clock := 0.
 var swing := 0.
 var lift := Node3D.new()
 var stacks := Node3D.new()
+var inversion := 0.
 var orbits := Node3D.new()
 var bell := Node3D.new()
 var clapper := Node3D.new()
@@ -42,13 +43,14 @@ func setup(host):
 	position = Vector3(150,0,21.5)
 	var data = city.scene.world.progress.get(KEY,0)
 	if data is int or data is float:
-		if data>=0 and data<=7 and int(data)==data and int(data) in [0,1,2,3,7]:
+		if data>=0 and data<=15 and int(data)==data and int(data) in [0,1,2,3,7,15]:
 			bits = int(data)
 	if bits & 2: dial = 2
 	_tower()
 	_hall(-1)
 	_hall(1)
 	_bell()
+	_roof()
 	_refresh()
 
 func _body(at: Vector3) -> StaticBody3D:
@@ -154,7 +156,7 @@ func _library(body):
 	var books := []
 	for side in [-1,1]:
 		for z in [-7,0,7]:
-			var base := Vector3(8*side,-6,z)
+			var base := Vector3(8*side,0,z)
 			for edge in [-1,1]:
 				books.append([base+Vector3(0,2,2.7*edge),Vector3(1.4,4,.16),INK,4])
 			for shelf in 5:
@@ -276,7 +278,14 @@ func _strike():
 func _exit_tree():
 	sound.stop()
 
+# Collapse through a thin plane halfway up, then unfold on the ceiling.
+func _fold():
+	stacks.position.y = 12.*smoothstep(0.,1.,inversion)
+	var stretch := 1.-2.*inversion
+	stacks.scale.y = maxf(.01,stretch) if stretch>=0. else minf(-.01,stretch)
+
 func _refresh():
+	sync_roof()
 	for i in 3:
 		var on := (bits & (1<<i))!=0
 		lights[i].emission = BLUE if on else ROSE
@@ -284,7 +293,8 @@ func _refresh():
 		markers[i].text = ["Свод архива","Орбита %d/3" % (dial+1),"Колокол"][i]
 		if on: markers[i].text += " · ✓"
 	stacks.get_parent().get_node("Racks").collision_layer = 0 if bits & 1 else 1
-	stacks.rotation.z = PI if bits & 1 else 0.
+	inversion = 1. if bits & 1 else 0.
+	_fold()
 	orbits.rotation.z = (dial-2)*.31
 
 func _save(flag: int) -> bool:
@@ -306,6 +316,9 @@ func _near(p: Vector3, at: Vector3) -> bool:
 	return d.y>=0. and d.y<2.7 and d.x*d.x+d.z*d.z<4.
 
 func _id(p: Vector3) -> int:
+	if _near(p,WEST): return 7
+	if _near(p,ROOF+Vector3(0,0,9)): return 8
+	if _near(p,ROOF-Vector3(0,0,6)): return 9
 	if _near(p,LAND): return 3
 	if _near(p,LAND+Vector3.UP*UP): return 4
 	if _near(p,ARCHIVE-Vector3(0,0,10)): return 5
@@ -320,11 +333,12 @@ func use(player) -> bool:
 	failed = -1
 	match id:
 		0:
-			if not bits & 1 and _save(1):
+			if (bits & 1)==0 and _save(1):
 				_refresh()
-				stacks.rotation.z = 0.
+				inversion = 0.
+				_fold()
 		1:
-			if not bits & 2:
+			if (bits & 2)==0:
 				if dial==0: dial = 1
 				elif _save(2): dial = 2
 				_refresh()
@@ -345,6 +359,11 @@ func use(player) -> bool:
 				player.velocity = Vector3.ZERO
 				player.rotation.y = 0. if id==5 else PI
 				player.camera.rotation = Vector3.ZERO
+		7:
+			if roof_open(): _warp(player,ROOF+Vector3(0,0,5),0.)
+		8: _warp(player,WEST+Vector3(0,0,4),-PI*.5)
+		9:
+			if roof_open() and bits==7 and _save(8): sync_roof()
 		_: return false
 	return true
 
@@ -365,8 +384,13 @@ func _physics_process(dt: float):
 			player.set_physics_process(true)
 			player.rotation.y = 0. if high else PI*.5
 			player.camera.rotation = Vector3.ZERO
-	if bits & 1 and stacks.rotation.z<PI-.001:
-		stacks.rotation.z = move_toward(stacks.rotation.z,PI,dt*1.8)
+	if bits & 1 and inversion<1.:
+		inversion = minf(1.,inversion+dt*.5)
+		_fold()
+	if bits==7 and roof_open():
+		orbit_phase = fmod(orbit_phase+dt*.06,TAU)
+		skyline.rotation.y = orbit_phase
+		skyline.position.y = 64.+sin(orbit_phase*4.)*2.
 	if player.position.y>20.:
 		clock += dt
 		orbits.rotation.y = clock*(.5 if bits & 2 else .12)
@@ -393,18 +417,30 @@ func status(player, key: String) -> String:
 		5,6:
 			if (bits & 3)!=3: return "Арка спит · Настрой оба зала"
 			return action+("В обсерваторию" if id==5 else "В архив")
+		7: return action+"На Венец · 64 м" if roof_open() else "Закрой разлом и ударь в колокол"
+		8: return action+"Назад в Звонницу"
+		9:
+			if failed==8: return "Ошибка записи · "+action+"Повторить"
+			return "Венец неподвижен" if bits==15 else action+"Остановить вращение башен"
+	if p.y>60.: return "Венец · Спуск у южного края" if bits==15 else "Венец · Пульт у северного края"
 	if p.y<20.:
 		var offset: Vector3 = player.global_basis.inverse()*(LAND-p)
 		return "Подъёмник · %d м · Выход на западе" % roundi(offset.length())
-	var target := ARCHIVE if not bits & 1 else DOME if not bits & 2 else BELL
-	var name_text := "Архив" if not bits & 1 else "Обсерватория" if not bits & 2 else "Колокол"
-	if bits==7:
+	var target := ARCHIVE if (bits & 1)==0 else DOME if (bits & 2)==0 else BELL
+	var name_text := "Архив" if (bits & 1)==0 else "Обсерватория" if (bits & 2)==0 else "Колокол"
+	if bits==7 and roof_open():
+		target = WEST
+		name_text = "Венец"
+	elif bits>=7:
 		target = LAND+Vector3.UP*UP
 		name_text = "Звон прозвучал · Спуск"
 	# Follow the walking lanes around the shaft, through the two narrow doorways.
 	var waypoint: Vector3 = target
-	if absf(p.z)>13. and absf(p.z-target.z)>40.:
+	if absf(p.z)>65. and absf(p.x)<3.:
+		waypoint = Vector3(4,UP,p.z)
+	elif absf(p.z)>13. and absf(p.z-target.z)>40.:
 		waypoint = Vector3(0,UP,signf(p.z)*8.)
+		if absf(p.x)>2. and absf(p.z)>54.: waypoint = Vector3(4.*signf(p.x),UP,signf(p.z)*56.) if absf(p.z)>57. else Vector3(0,UP,signf(p.z)*56.)
 	elif absf(p.z)>13. and absf(p.z-target.z)<40. and absf(p.z)>68.:
 		waypoint = Vector3(4,UP,target.z)
 	elif absf(p.z)<=13.:
@@ -421,3 +457,72 @@ func status(player, key: String) -> String:
 	var d: Vector3 = player.global_basis.inverse()*(waypoint-p)
 	var arrow := ("↑" if d.z<0 else "↓") if absf(d.z)>absf(d.x) else ("←" if d.x<0 else "→")
 	return "%s %s · %d м" % [arrow,name_text,roundi(d.length())]
+
+const ROOF := Vector3(0,64,0)
+const WEST := Vector3(-8,UP,0)
+var skyline := Node3D.new()
+var roof_light := StandardMaterial3D.new()
+var roof_board: Label3D
+var orbit_phase := 0.
+
+func _roof():
+	var body := _body(ROOF)
+	var a := []
+	_stone(body,a,Vector3(0,-1,0),Vector3(26,1.8,26),STONE)
+	for side in [-1,1]:
+		_stone(body,a,Vector3(12.8*side,.71,0),Vector3(.4,1.62,26),BRASS)
+		_stone(body,a,Vector3(0,.71,12.8*side),Vector3(26,1.62,.4),BRASS)
+		for edge in [-1,1]:
+			var foot := Vector3(11*edge,0,11*side)
+			_stone(body,a,foot+Vector3.UP*3.,Vector3(1.,6.,1.),INK)
+			for k in 4:
+				var w := 2.-.45*k
+				a.append([foot+Vector3.UP*(6.+k),Vector3(w,1.,w),BRASS,3])
+	_stone(body,a,Vector3(0,.45,-8),Vector3(2.6,1.1,1),INK)
+	city._batch(body,a,city.basic)
+	var threshold := _body(WEST)
+	var frame := []
+	for side in [-1,1]:
+		_stone(threshold,frame,Vector3(-1,2.4,side*2.),Vector3(.6,4.8,.6),BRASS)
+	frame.append([Vector3(-1,4.8,0),Vector3(.9,.7,4.7),INK,4])
+	city._batch(threshold,frame,city.basic)
+	roof_board = _sign(WEST+Vector3(-1,3,0),"")
+	_sign(ROOF+Vector3(0,2,9),"Спуск в Звонницу")
+	roof_light.emission_enabled = true
+	city._batch(self,[[WEST+Vector3(-1,4,0),Vector3(.3,.22,4),Color.WHITE],
+		[ROOF+Vector3(0,1.3,-8),Vector3(2.4,.38,.8),Color.WHITE],
+		[ROOF+Vector3(0,-.09,9),Vector3(4.,.05,3.),Color.WHITE]],roof_light)
+	add_child(skyline)
+	skyline.position = ROOF
+	var district := []
+	for i in 24:
+		var phi := TAU*i/24.
+		var axis := Vector3(sin(phi),0,cos(phi))
+		var anchor := axis*(44.+(i%3)*8.)
+		var h := 6.+float((7*i)%11)
+		var sign_y := 1. if i%2 else -1.
+		district.append([anchor+Vector3.UP*sign_y*(h*.5+4.),Vector3(5,h,5),INK,4])
+		for tier in 4:
+			var w := 6.-tier*1.35
+			district.append([anchor+Vector3.UP*sign_y*(4.+h+tier*1.65),Vector3(w,1.7,w),STONE if tier%2 else BRASS,3])
+		for floor_id in 3:
+			district.append([anchor-axis*2.5+Vector3.UP*sign_y*(5.+floor_id*1.9),Vector3(1.8,.4,1.8),BLUE,0])
+	city._batch(skyline,district,city.basic)
+
+func roof_open() -> bool:
+	return night.progress==4 and (bits & 7)==7
+
+func sync_roof():
+	roof_board.text = "Венец · 64 м" if roof_open() else "Закрой разлом и ударь в колокол"
+	roof_light.emission = BLUE if roof_open() else ROSE
+	roof_light.albedo_color = roof_light.emission
+	skyline.visible = roof_open()
+	if bits==15:
+		skyline.rotation.y = 0.
+		skyline.position.y = 64.
+
+func _warp(player, at: Vector3, angle: float):
+	player.global_position = global_position+at+Vector3.UP
+	player.velocity = Vector3.ZERO
+	player.rotation.y = angle
+	player.camera.rotation = Vector3.ZERO
