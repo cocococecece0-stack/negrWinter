@@ -15,6 +15,7 @@ func _run() -> void:
 	assert(demo.structure.sections.size() == 15)
 	assert(demo.interiors.devices.size() == 9)
 	assert(demo.player is CharacterBody3D)
+	assert(demo.get_node("StreetDressing").batch_count >= 7)
 	assert(demo.get_node("TouchControls").player == demo.player)
 	demo.player.touch_move = Vector2(0, -1)
 	assert(demo.player.touch_move.y == -1.0)
