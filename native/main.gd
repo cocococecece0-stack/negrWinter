@@ -8,6 +8,7 @@ var env = Environment.new()
 var sun = DirectionalLight3D.new()
 var rain = GPUParticles3D.new()
 var args = OS.get_cmdline_user_args()
+var mobile = OS.get_name() == "iOS" or args.has("--touch")
 var music = AudioStreamPlayer.new()
 var start = Vector3(0, 0, 20)
 
@@ -38,7 +39,7 @@ func _ready():
 	sun.light_color = Color("ffd69d")
 	sun.light_energy = .99
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 124.
+	sun.directional_shadow_max_distance = 72. if mobile else 124.
 	add_child(city)
 	add_child(hero)
 	hero.position = start
@@ -55,10 +56,15 @@ func _ready():
 		flying = true
 		hero.position.y = 7.
 		pitch = .19
+	if args.has("--show-map"):
+		ui.toggle("map")
 	if args.has("--photo"):
 		await get_tree().create_timer(.2).timeout
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/tmp/winter.png")
+		var frame = (
+			"atlas" if args.has("--show-map") else ("flight" if args.has("--garden") else "avenue")
+		)
+		get_viewport().get_texture().get_image().save_png("/tmp/" + frame + ".png")
 		get_tree().quit()
 
 
@@ -194,7 +200,7 @@ func setup():
 	rainmat.initial_velocity_max = 25
 	rainmat.gravity = Vector3(0, -10, 0)
 	rain.process_material = rainmat
-	rain.amount = 2300
+	rain.amount = 950 if mobile else 2300
 	rain.lifetime = 1.28
 	rain.visibility_aabb = AABB(Vector3(-24, -44, -24), Vector3(48, 50, 48))
 	var drop = BoxMesh.new()
@@ -228,7 +234,8 @@ func setup():
 		if k not in seals:
 			next_gate = k
 			break
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not mobile:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if stage in [2, 3, 4, 5]:
 		travel(stage - 1)
 	if stage == 3:
@@ -325,6 +332,9 @@ func atmosphere():
 func _input(e):
 	if not ready_to_play or smoke:
 		return
+	if mobile and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		ui.touch.handle(e)
+		return
 	if e is InputEventMouseMotion and ui.menu == "":
 		yaw -= e.relative.x * .0026
 		pitch = clampf(pitch - e.relative.y * .0026, -1.27, 1.39)
@@ -337,7 +347,10 @@ func _input(e):
 			weapon = (weapon + 3) % 5 + 1
 	if not e is InputEventKey or not e.pressed or e.echo:
 		return
-	var key = e.physical_keycode
+	command(e.physical_keycode)
+
+
+func command(key):
 	if key == KEY_H:
 		ui.visible = not ui.visible
 	if key in [KEY_ESCAPE, KEY_M, KEY_J]:
@@ -453,11 +466,13 @@ func move(dt):
 		)
 		. limit_length()
 	)
-	var boost = Input.is_key_pressed(KEY_SHIFT)
-	var leap = Input.is_key_pressed(KEY_SPACE)
+	if mobile:
+		dir = (dir + Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)).limit_length()
+	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and ui.touch.pad.length() > .96)
+	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and ui.touch.held(KEY_SPACE))
 	var forward = Basis.from_euler(Vector3(pitch, yaw, 0))
 	var p = hero.position
-	if not Input.is_key_pressed(KEY_R):
+	if not (Input.is_key_pressed(KEY_R) or (mobile and ui.touch.held(KEY_R))):
 		anchor = null
 	elif not anchor or not anchor[1].visible or (anchor[0] - p).dot(-forward.z) < -3:
 		tether()
@@ -478,7 +493,18 @@ func move(dt):
 		if flying:
 			var goal_vel = (
 				(
-					(forward * dir + Vector3.UP * (int(leap) - int(Input.is_key_pressed(KEY_Z))))
+					(
+						forward * dir
+						+ (
+							Vector3.UP
+							* (
+								int(leap)
+								- int(
+									Input.is_key_pressed(KEY_Z) or (mobile and ui.touch.held(KEY_Z))
+								)
+							)
+						)
+					)
 					. limit_length()
 				)
 				* (64 if boost else 26)
@@ -815,7 +841,11 @@ func _physics_process(dt):
 	cool = maxf(0, cool - dt)
 	surge = maxf(0, surge - dt)
 	move(dt)
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F):
+	if (
+		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		or Input.is_key_pressed(KEY_F)
+		or (mobile and ui.touch.held(KEY_F))
+	):
 		fire()
 	tasks(dt)
 	encounter(dt)
@@ -824,6 +854,8 @@ func _physics_process(dt):
 
 func checks():
 	var failures = []
+	if mobile:
+		ui.touch.verify(failures)
 	move(.016)
 	tether()
 	if not anchor:
@@ -835,13 +867,19 @@ func checks():
 	ui.toggle("log")
 	ui.toggle("")
 
-	fire()
+	if mobile:
+		ui.touch.press(KEY_F)
+	else:
+		fire()
 	await get_tree().create_timer(1.).timeout
 	if stage != 1 or city.clock.visible:
 		failures.append("meteor")
 	weapon = 4
 	cool = 0
-	fire()
+	if mobile:
+		ui.touch.press(KEY_F)
+	else:
+		fire()
 	city._process(4.)
 	tasks(.016)
 	if stage != 2:
@@ -869,7 +907,10 @@ func checks():
 	travel(0)
 	weapon = 5
 	cool = 0
-	fire()
+	if mobile:
+		ui.touch.press(KEY_F)
+	else:
+		fire()
 	if ending != 2 or stage != 7:
 		failures.append("gates")
 	for index in [1, 0]:

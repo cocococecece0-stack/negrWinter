@@ -1,9 +1,6 @@
 name: Build negrWinter Godot
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg']
 permissions:
   contents: read
 jobs:
