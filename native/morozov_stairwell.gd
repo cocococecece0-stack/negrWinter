@@ -4,6 +4,7 @@ extends Node3D
 @export var floors := 5
 @export var floor_height := 2.9
 var step_count := 0
+var ramp_count := 0
 var concrete := StandardMaterial3D.new()
 var metal := StandardMaterial3D.new()
 
@@ -29,6 +30,19 @@ func _solid(position: Vector3, size: Vector3, material: Material) -> void:
 	body.add_child(collider)
 	add_child(body)
 
+func _ramp(start: Vector3, finish: Vector3, width: float) -> void:
+	var delta := finish - start
+	var body := StaticBody3D.new()
+	body.position = (start + finish) * 0.5
+	body.rotation.x = -atan2(delta.y, delta.z)
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(width, 0.22, delta.length())
+	collider.shape = shape
+	body.add_child(collider)
+	add_child(body)
+	ramp_count += 1
+
 func _build() -> void:
 	# The test building sits at z=0; place stairwell behind its rear face.
 	_solid(Vector3(0, -0.15, 5.1), Vector3(4.8, 0.3, 7.4), concrete)
@@ -39,6 +53,9 @@ func _build() -> void:
 			break
 		var half := floor_height * 0.5
 		_solid(Vector3(0, base_y + half, 7.2), Vector3(4.8, 0.16, 1.4), concrete)
+		# Continuous slope colliders permit walking; visible steps dress the ramps.
+		_ramp(Vector3(-1.1, base_y + 0.10, 3.3), Vector3(-1.1, base_y + half + 0.10, 6.8), 1.9)
+		_ramp(Vector3(1.1, base_y + half + 0.10, 6.8), Vector3(1.1, base_y + floor_height + 0.10, 3.3), 1.9)
 		# First flight goes toward +Z, second goes back toward -Z.
 		for i in 9:
 			var fraction := (float(i) + 0.5) / 9.0
