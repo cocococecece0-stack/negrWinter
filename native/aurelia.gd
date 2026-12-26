@@ -20,6 +20,9 @@ var clock := 0.0
 var pulse := 0.0
 var marker: MeshInstance3D
 var platform: Node3D
+var traffic: Node3D
+var actors: Array[Node3D] = []
+var street_cell := Vector2i(-999,-999)
 
 
 
@@ -118,6 +121,7 @@ func setup(manager):
 	platform.position = LIFT-Vector3.UP*.9
 	city._batch(platform,[[Vector3.ZERO,Vector3(4,.1,4),GOLD,3],[Vector3(0,.06,0),Vector3(3.5,.04,3.5),STEEL,3]],city.basic)
 	_build_line()
+	_build_life()
 	for pos in [Vector3(0,4,-94),Vector3(0,51,-94),Vector3(100,51,-100),Vector3(-11,3,26)]:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color("ffbe74")
@@ -207,11 +211,12 @@ func use(rewind: bool) -> bool:
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
 	visible = city.scene.player.position.distance_to(HUB) < 360
+	clock += -dt if pulse > 0 and ending=="rewind" else dt
+	_update_life(dt)
 	if not visible: return
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
 		city.tower_material.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
-	clock += -dt if pulse > 0 and ending=="rewind" else dt
 	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
 	marker.visible = stage > 0 and direction == 0
 	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
@@ -292,3 +297,46 @@ func lighting(dark: bool, persist := true):
 	if persist:
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
+
+func _build_life():
+	traffic = Node3D.new()
+	traffic.name = "StreetLife"
+	add_child(traffic)
+	var mobile := OS.has_feature("mobile") or OS.has_feature("ios")
+	for i in (12 if mobile else 24):
+		var actor := Node3D.new()
+		traffic.add_child(actor)
+		actors.append(actor)
+		var parts := []
+		if i % 3 == 0:
+			var paint: Color = TONES[i % 4]
+			parts = [[Vector3(0,.65,0),Vector3(1.8,.65,4.2),paint,3],
+				[Vector3(0,1.15,-.25),Vector3(1.55,.65,2.1),STEEL,3],
+				[Vector3(0,1.49,-.25),Vector3(1.5,.12,1.9),paint,3]]
+			for side in [-1,1]:
+				for end in [-1,1]:
+					parts.append([Vector3(side*.89,.35,end*1.35),Vector3(.32,.65,.68),Color("171c22"),0])
+				parts.append([Vector3(side*.64,.68,-2.12),Vector3(.42,.18,.05),Color("fff2ce"),0])
+				parts.append([Vector3(side*.64,.68,2.12),Vector3(.42,.18,.05),Color("b82d39"),0])
+		else:
+			parts = [[Vector3(0,1.12,0),Vector3(.48,.65,.29),TONES[i%4],0],
+				[Vector3(0,1.62,0),Vector3(.24,.29,.24),Color("c9a68e"),0]]
+			for side in [-1,1]:
+				parts.append([Vector3(side*.15,.43,0),Vector3(.19,.76,.22),STEEL,0])
+				parts.append([Vector3(side*.32,1.05,0),Vector3(.14,.58,.18),TONES[i%4],0])
+		city._batch(actor,parts,city.basic)
+
+func _update_life(_dt: float):
+	var p: Vector3 = city.scene.player.position-HUB
+	var cell := Vector2i(roundi(p.x/100.),roundi(p.z/100.))
+	street_cell = cell
+	for i in actors.size():
+		var actor := actors[i]
+		var car := i%3==0
+		var lane := -1.0 if i%2==0 else 1.0
+		var along := fposmod(clock*(8.0 if car else 1.35)*lane+i*23.,180.)-90.
+		var offset := lane*(3.1 if car else 8.8)
+		var base := Vector3(cell.x*100.,0,cell.y*100.)
+		actor.position = base+Vector3(offset,0,along) if i%4<2 else base+Vector3(along,0,offset)
+		actor.rotation.y = (0.0 if lane<0 else PI) if i%4<2 else (PI*.5 if lane<0 else -PI*.5)
+		actor.visible = actor.position.distance_to(p)<120. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
