@@ -33,14 +33,29 @@ jobs:
       - name: Check gameplay with iPhone controls
         run: |
           set -eo pipefail
+          # 4.7.2 on macos-15 also reported one dummy shader at shutdown
+          # in the pre-handoff main-scene checks (run 51987456421).
+          # Keep that exact diagnostic visible and reject any increase.
+          check_log() {
+            local log="$1" spec="$2" limit=0
+            local known="ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit."
+            case "$spec" in
+              art_checks.gd|flight_integration.gd|mesh_inventory.gd|retreat_quality.gd|touch) limit=1 ;;
+            esac
+            if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' "$log" | grep -Fvx "$known"; then exit 1; fi
+            local count
+            count=$(grep -Fxc "$known" "$log" || true)
+            if (( count > limit )); then exit 1; fi
+            if (( count )); then echo "::warning::$spec — $known"; fi
+          }
           Godot --headless --import
           for spec in native/tests/*.gd; do
             Godot --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
-            if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log; then exit 1; fi
+            check_log /tmp/spec.log "${spec##*/}"
           done
           Godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/check.log
           grep 'WINTER PASS' /tmp/check.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Shader error' /tmp/check.log; then exit 1; fi
+          check_log /tmp/check.log touch
       - name: Export iOS project
         run: |
           mkdir -p build/ios
