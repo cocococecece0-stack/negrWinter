@@ -6,6 +6,10 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	# Ensure the test cannot pass or fail due to a previous run's saved world.
+	var save_path := "user://worlds/slot_01/morozov_north_004.json"
+	DirAccess.remove_absolute(save_path)
+	DirAccess.remove_absolute(save_path + ".bak")
 	var demo = Demo.instantiate()
 	root.add_child(demo)
 	assert(demo.structure.sections.size() == 15)
@@ -26,9 +30,15 @@ func _run() -> void:
 	demo.player.global_position = Vector3(0, 1, -7)
 	demo.mission._process(0.016)
 	assert(demo.mission.stage == 1)
+	# Leaving the entry zone alone must not skip the power objective.
+	demo.player.global_position = Vector3(0, 1, 19)
+	demo.mission._process(0.016)
+	assert(demo.mission.stage == 1)
 	var power_id := "morozov/north/demo/power/main"
 	if demo.world.states[power_id].get("active", true):
 		assert(demo.interiors.interact(power_id))
+	demo.mission._process(0.016)
+	assert(demo.mission.stage == 2)
 	demo.mission._process(0.016)
 	assert(demo.mission.stage == 2)
 	# Real openings: a structural bay now has multiple colliders rather
@@ -48,6 +58,7 @@ func _run() -> void:
 	demo.player.global_position = Vector3(0, 1, 19)
 	demo.mission._process(0.016)
 	assert(demo.mission.completed)
+	assert(demo.mission.objective.contains("ЗАДАНИЕ ВЫПОЛНЕНО"))
 	assert(not demo.facades.modules[section].visible)
 	assert(demo.structure.effects[section].fragments.size() == 12)
 	var above: String = demo.structure.sections[3]
