@@ -15,6 +15,11 @@ const GOLD := Color("c79255")
 const POST := Vector3(0,0,88)
 var night
 var city
+const ORDER := "noctis_imprint"
+const TASKS := ["Забрать оттиск","Поставить время","Передать оттиск"]
+const DIRECTIONS := ["Печатный двор · Забери оттиск","Часовая · Поставь время","Фонарная · Доставь оттиск","Оттиск доставлен · Огни зажжены"]
+var delivery := 0
+var lanterns := Node3D.new()
 var bits := 0
 var failed := -1
 var bridges: Array[StaticBody3D] = []
@@ -44,6 +49,19 @@ func setup(owner_city):
 	if value is int or value is float:
 		if value>=0 and value<=7 and int(value)==value:
 			bits = int(value) & ((1<<mini(night.progress+1,3))-1)
+	var stage = city.scene.world.progress.get(ORDER,0)
+	if bits==7 and (stage is int or stage is float):
+		if stage>=0 and stage<=3 and int(stage)==stage: delivery = int(stage)
+	add_child(lanterns)
+	var flames := []
+	for j in 41:
+		for side in [-1,1]:
+			var y := 4.8+.85*cos(j*PI*.25)
+			flames.append([Vector3(j*5.,y,70.+side*2.65),Vector3(.42,.9,.42),Color.WHITE])
+	var amber := StandardMaterial3D.new()
+	amber.emission_enabled = true
+	amber.emission = Color("ff9144")*2.
+	city._batch(lanterns,flames,amber)
 	for i in 3:
 		_terrace(i)
 		if i<2: _crossing(i)
@@ -173,6 +191,7 @@ func _crossing(i: int):
 	city._batch(deck,a,city.basic)
 
 func refresh():
+	lanterns.visible = delivery==3
 	for i in 3:
 		var color: Color = COLORS[i]
 		indicators[i].emission = color*(1.7 if bits & (1<<i) else .12)
@@ -204,23 +223,32 @@ func _resident(p: Vector3) -> int:
 			best = j
 	return best
 
+func _save(key: String, value: int, index: int) -> bool:
+	var world = city.scene.world
+	var existed: bool = world.progress.has(key)
+	var before = world.progress.get(key)
+	world.progress[key] = value
+	if world.save_world(): return true
+	if existed: world.progress[key] = before
+	else: world.progress.erase(key)
+	failed = index
+	return false
+
 func use(player) -> bool:
 	var p := to_local(player.global_position)
 	if p.z<45. or p.y>3.: return false
 	var i := _counter(p)
 	if i>=0:
-		if bits & (1<<i): return true
-		var world = city.scene.world
-		var existed: bool = world.progress.has(KEY)
-		var before = world.progress.get(KEY)
-		var next := bits | (1<<i)
-		world.progress[KEY] = next
-		if not world.save_world():
-			if existed: world.progress[KEY] = before
-			else: world.progress.erase(KEY)
-			failed = i
-			return true
-		bits = next
+		if bits==7:
+			if delivery==3 or i!=2-delivery: return true
+			if not _save(ORDER,delivery+1,i): return true
+			delivery += 1
+		else:
+			if bits & (1<<i): return true
+			var next := bits | (1<<i)
+			if not _save(KEY,next,i): return true
+			bits = next
+		remaining = 0.
 		failed = -1
 		refresh()
 		return true
@@ -230,7 +258,7 @@ func use(player) -> bool:
 	remaining = 5.
 	var home := j>>1
 	if bits==7:
-		speech = "Оба моста открыты. До Разлома иди на восток."
+		speech = DIRECTIONS[delivery]
 	elif j%2:
 		speech = "Вход в цех напротив фонарей. К площади ведёт узкий мост."
 	else:
@@ -243,6 +271,9 @@ func status(player, key: String) -> String:
 	var i := _counter(p)
 	if i>=0:
 		if failed==i: return "Ошибка записи · "+key+" · Повторить"
+		if bits==7:
+			if delivery<3 and i==2-delivery: return key+" · "+TASKS[delivery]
+			return DIRECTIONS[delivery]
 		if bits & (1<<i): return ROOMS[i]+" · Работает"
 		return key+" · "+JOBS[i]
 	var j := _resident(p)
@@ -250,9 +281,23 @@ func status(player, key: String) -> String:
 		var title: String = "Курьер" if j%2 else STAFF[j>>1]
 		if j==speaker and remaining>0.: return title+"\n"+speech
 		return key+" · Поговорить · "+title
+	if bits==7:
+		if delivery==3: return DIRECTIONS[3]
+		var target := POST+Vector3.RIGHT*100.*(2-delivery)
+		var waypoint := target
+		var lane := roundf(p.x/100.)*100.
+		if p.z<62.:
+			waypoint = Vector3(lane+9.,0,70)
+		elif absf(p.x-target.x)>3.:
+			if p.z>77.: waypoint = Vector3(lane,0,71)
+			elif absf(p.z-70.)>2.: waypoint = Vector3(p.x,0,70)
+			else: waypoint = Vector3(target.x,0,70)
+		var delta: Vector3 = player.global_basis.inverse()*(waypoint-p)
+		var arrow := ("↑" if delta.z<0 else "↓") if absf(delta.z)>absf(delta.x) else ("←" if delta.x<0 else "→")
+		return DIRECTIONS[delivery]+"\n%s %d м · Улица мостов" % [arrow,roundi(p.distance_to(target))]
 	var id := clampi(roundi(p.x/100.),0,2)
 	var name_text: String = ROOMS[id]
-	if absf(p.x-100.*id)>28.:
+	if p.x>0. and p.x<200. and absf(p.x-100.*id)>28.:
 		return "Нижний город · Мост\n"+ROOMS[floori(p.x/100.)]+" ↔ "+ROOMS[ceili(p.x/100.)]
 	if bits & (1<<id): return name_text+" · Работает\nМосты открыты · %d/2" % (int(bridges[0].visible)+int(bridges[1].visible))
 	return name_text+" · Пульт в цехе\n"+JOBS[id]+" · %d м" % roundi(p.distance_to(POST+Vector3.RIGHT*100.*id))
@@ -283,6 +328,7 @@ func _physics_process(dt: float):
 	if city.scene.transit.opened: return
 	var p := to_local(city.scene.player.global_position)
 	remaining = maxf(0.,remaining-dt)
+	if lanterns.visible: lanterns.position.y = sin(clock*1.3)*.26
 	clock = fmod(clock+dt,TAU*10.)
 	for i in 3:
 		if (bits & (1<<i))==0 or absf(p.x-100.*i)>90.: continue

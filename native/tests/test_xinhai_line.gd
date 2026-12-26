@@ -163,18 +163,28 @@ func lower_route():
 			var start: Vector3 = keeper.position
 			for tick in 25: await physics_frame
 			assert(keeper.position==start)
+		if i==2:
+			assert(p.interact_aimed() and streets.delivery==1)
+			assert(p.interact_aimed() and streets.delivery==1)
 		await walk(x,70)
 	for i in [1,0,1,2]:
 		await walk(NX+100.*i,70)
 		assert(p.is_on_floor() and night.court==i)
+		if streets.delivery<3:
+			await walk(NX+100.*i,88)
+			tap("USE")
+			assert(streets.delivery==3-i)
+			await walk(NX+100.*i,70)
+	assert(streets.lanterns.visible)
 	await walk(NX+209,70)
 	await walk(NX+209,33)
 	assert(night.progress==4 and night.tower.bits==15)
 	enter()
 	assert(city.travel(10))
 	var restored = city.night_city.streets
+	assert(restored.delivery==3 and restored.lanterns.visible)
 	assert(restored.bits==7 and restored.bridges[0].visible and restored.bridges[1].visible)
-	print("PASS: Noctis lower workshops, conversation, cross-court bridges and resume")
+	print("PASS: Noctis lower workshops, conversation, delivery, cross-court bridges and resume")
 
 func noctis_route():
 	var weather = demo.world.progress.get("weather")
