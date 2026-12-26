@@ -14,7 +14,7 @@ func _ready() -> void:
 	metal.albedo_color = Color(0.24, 0.27, 0.29)
 	_build()
 
-func _solid(position: Vector3, size: Vector3, material: Material) -> void:
+func _solid(position: Vector3, size: Vector3, material: Material, collidable := true) -> void:
 	var body := StaticBody3D.new()
 	body.position = position
 	var visual := MeshInstance3D.new()
@@ -23,11 +23,12 @@ func _solid(position: Vector3, size: Vector3, material: Material) -> void:
 	visual.mesh = mesh
 	visual.material_override = material
 	body.add_child(visual)
-	var collider := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collider.shape = shape
-	body.add_child(collider)
+	if collidable:
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collider.shape = shape
+		body.add_child(collider)
 	add_child(body)
 
 func _ramp(start: Vector3, finish: Vector3, width: float) -> void:
@@ -60,7 +61,7 @@ func _build() -> void:
 		for i in 9:
 			var fraction := (float(i) + 0.5) / 9.0
 			var y := base_y + fraction * half
-			_solid(Vector3(-1.1, y, 3.3 + fraction * 3.5), Vector3(1.9, 0.17, 0.43), concrete)
+			_solid(Vector3(-1.1, y, 3.3 + fraction * 3.5), Vector3(1.9, 0.17, 0.43), concrete, false)
 			step_count += 1
 			var y2 := base_y + half + fraction * half
 			_solid(Vector3(1.1, y2, 6.8 - fraction * 3.5), Vector3(1.9, 0.17, 0.43), concrete)
