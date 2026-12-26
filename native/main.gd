@@ -38,17 +38,18 @@ func _ready():
 	env.ambient_light_sky_contribution = .95
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = .88
 	env.fog_enabled = true
 	env.fog_light_color = Color("707b86")
 	env.fog_density = .0024
 	env.fog_sky_affect = .14
 	env.fog_height = 7.
 	env.fog_height_density = .012
-	env.fog_aerial_perspective = .45
+	env.fog_aerial_perspective = .12
 	env.glow_enabled = true
-	env.glow_intensity = .44
-	env.glow_bloom = .025
+	env.glow_intensity = .25
+	env.glow_bloom = .015
+	env.glow_hdr_threshold = 1.65
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-25, -14, 0)
 	sun.light_angular_distance = .65
@@ -90,10 +91,14 @@ func _ready():
 		pitch = .19
 	if args.has("--show-map"):
 		ui.toggle("map")
+	if args.has("--motion-demo"):
+		await capture_motion_demo()
+		return
 	if args.has("--photo"):
 		if args.has("--photo-clean"):
 			ui.hide()
 		await get_tree().create_timer(.6).timeout
+		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var frame = (
 			"atlas" if args.has("--show-map") else ("flight" if args.has("--garden") else "avenue")
@@ -101,8 +106,71 @@ func _ready():
 		if args.has("--photo-day"): frame += "-day"
 		if args.has("--photo-storm"): frame += "-storm"
 		if args.has("--photo-clean"): frame += "-clean"
-		get_viewport().get_texture().get_image().save_png("/tmp/" + frame + ".png")
+		if args.has("--photo-4k"): frame += "-4k"
+		var vp=get_viewport()
+		var statistics={
+			"renderer":RenderingServer.get_current_rendering_method(),
+			"mode":quality_name(),
+			"resolution":str(vp.get_texture().get_size()),
+			"visible_primitives_counter":vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+			"shadow_primitives_counter":vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+			"visible_draw_calls":vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			"visible_objects":vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_OBJECTS_IN_FRAME),
+			"global_total_primitives":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			"snapshot":frame,
+			"note":"Single actual viewport render; primitive counters are backend-specific, not world mesh totals or physical-device FPS."
+		}
+		var log=FileAccess.open("/tmp/"+frame+".json",FileAccess.WRITE)
+		if log:
+			log.store_string(JSON.stringify(statistics,"  "))
+			log.close()
+		print("FRAME METRICS ",JSON.stringify(statistics))
+		vp.get_texture().get_image().save_png("/tmp/" + frame + ".png")
 		get_tree().quit()
+
+
+
+# Render-only QA capture. The normal move() and real animation controller are
+# driven by the same touch pad and jump action used by actual gameplay. No
+# player account save is written; the movie is encoded silently by CI.
+func capture_motion_demo():
+	if not mobile:
+		push_error("Motion capture requires --touch.")
+		get_tree().quit(1)
+		return
+	travel(0)
+	day = true
+	weather = 1
+	atmosphere()
+	ui.hide()
+	var folder="/tmp/negrwinter-motion"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var samples: Array = []
+	var move_start=hero.position
+	for frame in range(48):
+		# Four seconds: idle, moderate walk, fast run, ordinary jump / recovery.
+		var magnitude=0.0 if frame<6 or frame>=43 else (.50 if frame<19 else 1.0)
+		ui.touch.pad=Vector2(0,-magnitude)
+		if frame==32:
+			command(KEY_SPACE)
+		for tick in range(5):
+			move(1.0/60.0)
+		await RenderingServer.frame_post_draw
+		var im=get_viewport().get_texture().get_image()
+		if im.save_png(folder+"/%04d.png"%frame)!=OK:
+			push_error("Could not save motion demo frame")
+			get_tree().quit(1)
+			return
+		samples.append({"frame":frame,"position":str(hero.position),"velocity":str(vel),"grounded":grounded})
+	ui.touch.pad=Vector2.ZERO
+	var report=FileAccess.open(folder+"/motion.json",FileAccess.WRITE)
+	if report:
+		report.store_string(JSON.stringify({"fps":12,"frames":48,"travel_m":hero.position.distance_to(move_start),"samples":samples},"  "))
+		report.close()
+	print("MOTION_DEMO PASS frames=48 travel=",hero.position.distance_to(move_start))
+	get_tree().quit(0)
+
+
 
 
 var ui = preload("res://native/hud.gd").new()
@@ -204,7 +272,7 @@ func save_game():
 
 
 func setup():
-	smoke = args.has("--smoke")
+	smoke = args.has("--smoke") or args.has("--motion-demo")
 	if not smoke and profile.load("user://tide.cfg") == OK:
 		quality = clampi(int(profile.get_value("graphics", "quality", quality)), 0, 2)
 		for key in ["stage", "xp", "seals", "ending", "best"]:
@@ -285,7 +353,7 @@ func setup():
 	if stage == 7:
 		final_sky()
 	ready_to_play = true
-	if smoke:
+	if smoke and not args.has("--motion-demo"):
 		call_deferred("checks")
 
 
@@ -334,6 +402,7 @@ func travel(n):
 	auto_glide = false
 	chase.reset()
 	wallwalk.reset()
+	if hero.motion and not hero.motion.joints.is_empty(): hero.motion.reset()
 	camera_ready = false
 	vel = Vector3.ZERO
 	anchor = null
@@ -374,13 +443,15 @@ func atmosphere():
 	sky.set_shader_parameter("dawn", 1. if day else 0.)
 	city.pavement.set_shader_parameter("wet", [.89, .08, 1.][weather])
 	env.fog_density = [.00235, .00073, .0043][weather]
-	env.fog_light_color = Color("a9abac") if day else Color("697481")
-	env.fog_height_density = .006 if weather==1 else .011
-	sun.light_energy = 1.46 if day else (.49 if weather==2 else .82)
-	sun.light_color = Color("ffdfb6") if day else Color("d3c7b8")
-	env.ambient_light_energy = .66 if day else .55
-	weather_fill.light_energy = .16 if day else .13
-	env.volumetric_fog_density = [.005, .0018, .011][weather]
+	env.fog_light_color = Color("9fa5aa") if day else Color("52616d")
+	env.fog_height_density = .0025 if weather==1 else .007
+	sun.light_energy = 1.12 if day else (.43 if weather==2 else .72)
+	sun.light_color = Color("ffe6cc") if day else Color("c9c4b8")
+	env.ambient_light_energy = .32 if day else .34
+	env.tonemap_exposure = .86 if day else (.84 if weather==2 else .96)
+	weather_fill.light_energy = .095 if day else .08
+	if city.has_method("set_daylight"): city.set_daylight(day)
+	env.volumetric_fog_density = [.0038, .001, .0078][weather]
 
 
 func quality_name() -> String:
@@ -589,7 +660,7 @@ func climb(dt: float, direction: Vector3, leap: bool):
 	vel=(hero.position-before)/maxf(.001,dt)
 	hero.rotation.y=atan2(n.x,n.z)
 	yaw=hero.rotation.y
-	hero.animate(dt,Vector3(direction.x*4.,0,direction.z*5.),false,false,0.)
+	hero.animate(dt,Vector3(direction.x*4.,-direction.z*5.7,0),false,false,0.,false,true)
 	cord.hide()
 	var base: Vector3=hero.position+Vector3.UP*1.35
 	var end: Vector3=base+n*4.2+Vector3.UP*.6
@@ -804,7 +875,7 @@ func move(dt):
 	var view: Vector2 = chase.view_angles(angles, dt, tracking)
 	forward = Basis.from_euler(Vector3(view.y, view.x, 0))
 	hero.rotation.y = lerp_angle(hero.rotation.y, atan2(-vel.x, -vel.z), 1.0 - exp(-12 * dt)) if tracking else yaw
-	hero.animate(dt, vel, flying, anchor != null, clampf(cool * 1.9, 0, 1))
+	hero.animate(dt, vel, flying, anchor != null, clampf(cool * 1.9, 0, 1),grounded,false)
 	cord.visible = anchor != null
 	if anchor:
 		line(cord, hero.position + Vector3.UP * 1.45, anchor[0], .041)

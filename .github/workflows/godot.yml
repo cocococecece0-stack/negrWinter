@@ -61,7 +61,7 @@ jobs:
       - name: Native visual inspection (software OpenGL)
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers python3-pil
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers python3-pil ffmpeg
           mkdir -p build/screenshots
           for view in avenue flight atlas; do
             args=()
@@ -72,7 +72,7 @@ jobs:
             timeout 120 xvfb-run -a -s '-screen 0 1600x900x24' env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1560x720 -- --touch --photo "${args[@]}" 2>&1 | tee "/tmp/visual-$view.log"
             ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' "/tmp/visual-$view.log"
             test -s "/tmp/$view.png"
-            cp "/tmp/$view.png" build/screenshots/
+            cp "/tmp/$view.png" "/tmp/$view.json" build/screenshots/
           done
           python3 - <<'VERIFY'
           from PIL import Image
@@ -105,15 +105,16 @@ jobs:
             ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' "/tmp/rd-$view.log"
             grep -q "renderer=mobile" "/tmp/rd-$view.log"
             test -s "/tmp/$view.png"
-            cp "/tmp/$view.png" build/rd-screenshots/
+            cp "/tmp/$view.png" "/tmp/$view.json" build/rd-screenshots/
           done
           # Full Forward+ quality, desktop-specific screen-space and fog effects.
-          rm -f /tmp/avenue-day-clean.png
+          rm -f /tmp/avenue-day-clean.png /tmp/avenue-day-clean.json
           timeout 240 xvfb-run -a -s '-screen 0 1600x900x24' godot --audio-driver Dummy --rendering-method forward_plus --resolution 1560x720 -- --photo --photo-clean --photo-day 2>&1 | tee /tmp/rd-ultra.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/rd-ultra.log
           grep -q "renderer=forward_plus" /tmp/rd-ultra.log
           test -s /tmp/avenue-day-clean.png
           cp /tmp/avenue-day-clean.png build/rd-screenshots/forward-plus-day.png
+          cp /tmp/avenue-day-clean.json build/rd-screenshots/forward-plus-day.json
           python3 - <<'VERIFY'
           from PIL import Image
           from pathlib import Path
@@ -129,4 +130,46 @@ jobs:
         with:
           name: negrWinter-rendering-device-screenshots
           path: build/rd-screenshots/
+          if-no-files-found: warn
+
+      - name: Capture actual native locomotion demo (silent)
+        run: |
+          mkdir -p build/motion
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$vulkan_icd"
+          export VK_ICD_FILENAMES="$vulkan_icd"
+          timeout 420 xvfb-run -a -s '-screen 0 1280x720x24' godot --audio-driver Dummy --rendering-method mobile --resolution 960x540 -- --touch --motion-demo 2>&1 | tee /tmp/motion-demo.log
+          grep -q 'MOTION_DEMO PASS' /tmp/motion-demo.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/motion-demo.log
+          test -s /tmp/negrwinter-motion/0047.png
+          ffmpeg -y -hide_banner -loglevel warning -framerate 12 -i /tmp/negrwinter-motion/%04d.png -an -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart build/motion/negrWinter-locomotion.mp4
+          cp /tmp/negrwinter-motion/motion.json build/motion/
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames -of json build/motion/negrWinter-locomotion.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: negrWinter-locomotion-demo
+          path: build/motion/
+          if-no-files-found: warn
+
+      - name: Native desktop Ultra 4K frame
+        run: |
+          mkdir -p build/ultra-4k
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$vulkan_icd"
+          export VK_ICD_FILENAMES="$vulkan_icd"
+          timeout 420 xvfb-run -a -s '-screen 0 3900x2240x24' godot --audio-driver Dummy --rendering-method forward_plus --resolution 3840x2160 -- --photo --photo-clean --photo-day --photo-4k 2>&1 | tee /tmp/ultra-4k.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/ultra-4k.log
+          grep -q 'renderer=forward_plus' /tmp/ultra-4k.log
+          python3 - <<'VERIFY'
+          from PIL import Image
+          im=Image.open("/tmp/avenue-day-clean-4k.png")
+          assert im.size==(3840,2160),im.size
+          VERIFY
+          cp /tmp/avenue-day-clean-4k.png /tmp/avenue-day-clean-4k.json build/ultra-4k/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: negrWinter-Ultra-4K
+          path: build/ultra-4k/
           if-no-files-found: warn

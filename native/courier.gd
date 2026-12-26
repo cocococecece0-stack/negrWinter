@@ -1,9 +1,9 @@
 extends Node3D
 ## Articulated sun courier. All fittings on a moving part share one surface.
 # Pigment alpha is a packed material ID, not transparency.
-const INK = Color(.19,.23,.255,.04)
-const LEATHER = Color(.21,.185,.149,.14)
-const SILK = Color(.39,.202,.147,.04)
+const INK = Color(.16,.226,.256,.04)
+const LEATHER = Color(.25,.185,.134,.14)
+const SILK = Color(.40,.155,.12,.04)
 const BRASS = Color(.42,.38,.29,.42)
 const GOLD = Color(.58,.53,.415,.42)
 const STEEL = Color(.25,.285,.296,.42)
@@ -11,13 +11,14 @@ const ONYX = Color(.10,.135,.146,.31)
 const LIGHT = Color(.37,.67,.60,.82)
 const JADE = Color(.25,.39,.39,.14)
 const VISOR = Color(.115,.19,.213,.61)
-const HELMET = Color(.26,.285,.286,.26)
+const HELMET = Color(.19,.245,.27,.26)
 const SAIL = Color(.345,.40,.408,.04)
 const STRAP = Color(.105,.121,.127,.14)
 var skin := ShaderMaterial.new()
 var batches := {}
 var cache := {}
 var rig := preload("res://native/courier_rig.gd").new()
+var motion = preload("res://native/courier_motion.gd").new()
 var running_phase := 0.0
 var bank := 0.0
 var heading_prev := 0.0
@@ -191,7 +192,7 @@ func sash(n: Node3D, s: int, length: float, width: float):
 					var col := (
 						Color(.45,.39,.31,.98)
 						if j == 23 or (j == 21 and k % 2)
-						else Color(.34,.19,.14,.98)
+						else Color(.41,.16,.115,.98)
 					)
 					var uv := Vector2(
 						(k + int(f == 1 or f == 2)) / 8., t - (1. / 26. if f < 2 else 0.)
@@ -317,11 +318,12 @@ func _ready():
 	cache.clear()
 	add_child(rig)
 	rig.build(self,skin)
+	motion.bind(self)
 	heading_prev = rotation.y
 	animate(0., Vector3.ZERO, false, false, 0.)
 
 
-func animate(dt: float, velocity: Vector3, flight: bool, web: bool, cast: float):
+func animate(dt: float, velocity: Vector3, flight: bool, web: bool, cast: float, grounded: bool = true, climbing: bool = false):
 	if not is_instance_valid(hips):
 		return
 	clock += dt
@@ -372,4 +374,5 @@ func animate(dt: float, velocity: Vector3, flight: bool, web: bool, cast: float)
 		tips[i].rotation.z = s * lerpf(-1.38+sin(clock*2.0)*.025, -.13+sin(clock*2.55-.82)*.11,open)
 	skin.set_shader_parameter("wind", clampf((speed+absf(velocity.y)*.55) * .054, 0., 1.))
 	skin.set_shader_parameter("flare", power)
+	motion.apply(dt,velocity,grounded,flight,web,climbing)
 	rig.sync_pose()

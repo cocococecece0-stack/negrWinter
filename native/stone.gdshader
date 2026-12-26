@@ -12,7 +12,7 @@ float hash21(vec2 p) {
 }
 void fragment() {
 	vec2 p=world.xz;
-	vec2 uv=p*.36;
+	vec2 uv=p*.67;
 	vec3 pigment=texture(rock,uv).rgb;
 	vec3 normal=texture(relief,uv).rgb;
 	vec3 arm=texture(grain,uv).rgb;
@@ -41,5 +41,5 @@ void fragment() {
 	SPECULAR=mix(.40,.54,water);
 	METALLIC=0.;
 	NORMAL_MAP=vec3(mix(normal.xy,vec2(.5),water*.91)+ripples*water*visible,normal.z);
-	NORMAL_MAP_DEPTH=mix(1.,.72,water);
+	NORMAL_MAP_DEPTH=mix(.72,.41,water);
 }

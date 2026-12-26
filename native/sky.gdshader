@@ -22,12 +22,13 @@ void sky(){
  vec2 uv=SKY_COORDS;
  uv.x=fract(uv.x+.26);
  vec3 hdr=texture(pano,uv).rgb;
+ hdr=hdr/(1.+hdr*.24);
  float lum=dot(hdr,vec3(.2126,.7152,.0722));
  float elev=max(d.y,0.);
- vec3 horizon=mix(vec3(.31,.29,.29),vec3(.64,.58,.48),dawn);
- vec3 zenith=mix(vec3(.063,.104,.17),vec3(.21,.37,.56),dawn);
+ vec3 horizon=mix(vec3(.31,.29,.29),vec3(.48,.47,.41),dawn);
+ vec3 zenith=mix(vec3(.063,.104,.17),vec3(.13,.28,.46),dawn);
  vec3 base=mix(horizon,zenith,pow(elev,.40));
- base=mix(base, mix(hdr,vec3(lum),.37)*mix(.35,.85,dawn),.34);
+ base=mix(base, mix(hdr,vec3(lum),.37)*mix(.30,.65,dawn),.23);
  // Two unanimated cloud strata are sampled in the directional sky, not as a
  // camera-facing screen texture. Recompute radiance only on weather changes.
  vec2 plane=d.xz/max(.075,elev+.13);
@@ -41,7 +42,7 @@ void sky(){
  float phase=pow(max(dot(d,axis),0.),5.);
  float light_edge=clamp((cumulus-fbm(domain+vec2(-.10,.12)))*4.+.52,0.,1.);
  vec3 shaded=mix(vec3(.15,.18,.23),vec3(.39,.42,.43),dawn);
- vec3 lit=mix(vec3(.38,.35,.32),vec3(.84,.77,.65),dawn);
+ vec3 lit=mix(vec3(.38,.35,.32),vec3(.64,.62,.57),dawn);
  vec3 cloud=mix(shaded,lit,light_edge*.56+phase*.38)*(1.-storm*.23);
  base=mix(base,cloud,clamp(deck+whisp,0.,.97)*smoothstep(-.02,.13,d.y));
  // Preserve the central story eclipse at a more plausible apparent radius.

@@ -10,7 +10,7 @@ func populate(city: Node3D) -> void:
 	for side in [-1.0, 1.0]:
 		for block in range(-7, 8):
 			var z := float(block) * 28.0
-			var x := side * 16.8
+			var x: float = side * 16.8
 			# Facade-side utility cabinets and layered concrete plinths.
 			city.stamp(Vector3(x, 0.46, z + 4.0), Vector3(1.35, .92, .68), concrete)
 			city.stamp(Vector3(x, 1.0, z + 4.0), Vector3(1.48, .09, .76), trim)
@@ -22,7 +22,7 @@ func populate(city: Node3D) -> void:
 				for slat in range(5):
 					city.stamp(Vector3(side * 8.68, .121, dz - .42 + slat * .21), Vector3(.49, .012, .045), trim)
 			# Small illuminated shop-front frames, signs, and door reveals.
-			var front_x := side * 15.98
+			var front_x: float = side * 15.98
 			var sign_z := z - 4.0
 			city.stamp(Vector3(front_x, 3.1, sign_z), Vector3(.18, .76, 4.6), concrete)
 			city.stamp(Vector3(front_x - side * .13, 3.1, sign_z), Vector3(.065, .09, 4.2), amber)

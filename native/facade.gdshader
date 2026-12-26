@@ -8,6 +8,7 @@ uniform sampler2D brick_rough : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brick_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plaster : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plaster_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float daylight = 0.;
 varying vec3 w;
 varying vec3 n;
 varying vec3 block;
@@ -83,5 +84,5 @@ void fragment() {
 	AO = mix(arm.r, .88, opening);
 	NORMAL_MAP = mix(norm,vec3(.5,.5,1.),opening);
 	NORMAL_MAP_DEPTH = .68;
-	EMISSION = mix(light_color*lamp*pane,vec3(.089,.052,.031)*vertical,distant)*.88;
+	EMISSION = mix(light_color*lamp*pane,vec3(.089,.052,.031)*vertical,distant)*.60*mix(1.,.06,daylight);
 }

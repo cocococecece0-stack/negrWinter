@@ -38,3 +38,28 @@ photo provenance and `tools/build_woodlands.py` for original offline mesh genera
 The game never requires the authoring tool. Material imports are mipmapped and
 VRAM-compressed, with alpha coverage in foliage mips. Completed end-to-end
 rendering still requires the GPU screenshot/physical device acceptance checks.
+
+## Streetscape art revision
+
+After inspecting the Vulkan screenshots, the city gains 34 original cast-iron
+Poly Haven street lamps with glass and distinct bulb materials, eight real
+outdoor table/chair sets, and 259 real architectural module instances on
+five heritage facades. Geometry and PBR images are sourced from three original
+CC0 glTF assets (street_lamp_01 by Josh Dean; outdoor_table_chair_set_01 and
+modular_urban_apartments_facade by James Ray Cock), credited with download
+provenance in assets/streetscape/SOURCES.json. The apartment source was
+losslessly subset to six chosen mesh modules, with the original vertex buffers,
+UVs and materials. The existing road-facing building dimensions/collisions
+and 14 parented shopfronts remain unchanged. Left and right streets now have
+distinct architectural styles. The cobblestone UV frequency is increased
+from .36 to .67 cycles/m, yielding smaller, physically more plausible setts.
+
+Street bulbs, their local lights, and façade interior illumination have
+independent day/night controls rather than borrowing the story's emissive
+effects. city.set_daylight(true) disables local street lights and dims visible
+bulbs, shop fixtures and procedural windows.
+
+Native scene acceptance check: STREETSCAPE: 34 real lamps · 8 real cafe sets ·
+259 facade modules, and daylight toggles verify that the imported bulb
+material is affected and story emission is untouched. See MESH_INVENTORY.md
+for actual triangle counts and their limitations.

@@ -56,6 +56,23 @@ func run() -> void:
 			var twin = city.woodlands.tree_meshes[key.replace("_far","_near")]
 			verify(near_count * 3 < twin.surface_get_array_index_len(0)+twin.surface_get_array_index_len(1), key + " distant foliage too expensive")
 	print("WOODLANDS: %d trees · %d grass patches · 8 native near/far meshes" % [city.woodlands.tree_count,city.woodlands.grass_count])
+	verify(city.streetscape.lamp_count == 34, "missing real street fixtures")
+	verify(city.streetscape.cafe_count >= 8, "terrace props missing")
+	verify(city.streetscape.facade_parts.size() == 6 and city.streetscape.facade_sections > 140, "authentic windows and mouldings missing")
+	var bulb_matched := false
+	for j in city.streetscape.lamp_mesh.get_surface_count():
+		if city.streetscape.lamp_mesh.surface_get_material(j) == city.streetscape.lamp_glow:
+			bulb_matched = true
+	verify(bulb_matched, "imported lamp bulb is not bound to light controls")
+	var flame_energy: float = city.flame.emission_energy_multiplier
+	city.set_daylight(true)
+	verify(city.streetscape.lamp_glow.emission_energy_multiplier < .1, "day bulb is too bright")
+	for light in city.streetscape.light_sources:
+		verify(not light.visible, "day street light still on")
+	verify(city.flame.emission_energy_multiplier == flame_energy, "daylight modified story effects")
+	city.set_daylight(false)
+	verify(city.streetscape.lamp_glow.emission_energy_multiplier > 1., "night bulb does not emit")
+	print("STREETSCAPE: %d real lamps · %d real cafe sets · %d facade modules" % [city.streetscape.lamp_count,city.streetscape.cafe_count,city.streetscape.facade_sections])
 	verify(city.portals.size() == 6, "traversal gates changed")
 	print("CITY ART: %d frontage mesh instances · %d fronts · %d GLBs · 6 two-K maps" % [transforms, fronts, city.scans.size()])
 	city.free()

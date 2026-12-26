@@ -1,0 +1,22 @@
+Quaternius — Universal Animation Library & Universal Animation Library 2 (Standard)
+Animation work credited to Quaternius, with assistance by Gonzalo Furnier.
+Creative Commons Zero 1.0 Universal Public Domain Dedication (CC0).
+https://creativecommons.org/publicdomain/zero/1.0/
+https://quaternius.com/packs/universalanimationlibrary.html
+https://quaternius.com/packs/universalanimationlibrary2.html
+https://quaternius.itch.io/universal-animation-library
+Support the artists: https://www.patreon.com/quaternius
+
+The source GLBs were obtained from the CC0 mirror release at
+https://github.com/WaviestSun/atelier-packs/releases/tag/characters-1
+https://github.com/WaviestSun/atelier-packs/releases/tag/packs-2
+Original full UAL1_Standard.glb verified against mirror published SHA-256.
+Original UAL2 Standard zip SHA-256: 4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68.
+The original archive's LICENSE.txt declares CC0 1.0.
+
+This repository retains the exact channels of eight selected non-combat
+movement clips, omitting unrelated animations and their buffers.
+The derived runtime native AnimationLibrary contains retargeted quaternion
+and position keys at 30 Hz on negrWinter's proportions. See manifest.json
+for hashes and clip names; regenerate with tools/retarget_quaternius.py.
+No claim that these hand-authored animations are motion capture.

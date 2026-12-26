@@ -1,0 +1,23 @@
+{
+  "ual1": {
+    "original_glb_sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+    "selected_glb_sha256": "4b0f36132791739bd60a0cef9b2a85b3d5d3496df1895dcca164cf949b877ea3",
+    "selected_clips": {
+      "Idle_Loop": "idle",
+      "Walk_Loop": "walk",
+      "Jog_Fwd_Loop": "jog",
+      "Sprint_Loop": "sprint",
+      "Jump_Start": "jump_takeoff",
+      "Jump_Loop": "jump_air",
+      "Jump_Land": "jump_land"
+    }
+  },
+  "ual2": {
+    "original_glb_sha256": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+    "selected_glb_sha256": "810ece86163ff13f60bbb66dd1c08048050f4c9f410caee981e9e0bb3d0ef0ae",
+    "selected_clips": {
+      "ClimbUp_1m": "climb"
+    }
+  },
+  "retargeted_library_sha256": "9164987ea35fe2cd63647b67af873c9d4d4c9e8d8d77f01af72b2c64529ea762"
+}

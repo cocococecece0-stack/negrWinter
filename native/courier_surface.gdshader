@@ -19,18 +19,20 @@ void fragment(){
 	vec2 uv=UV*vec2(1.40,2.10);
 	float id=COLOR.a;
 	// Cloth, leather/nylon, coated helmet, anodized metal, smoked visor, LEDs.
-	ALBEDO=COLOR.rgb;
-	SPECULAR=.36;
+	// Palette authored in perceptual sRGB; RenderingDevice uses linear light.
+	vec3 pigment=OUTPUT_IS_SRGB ? COLOR.rgb : pow(max(COLOR.rgb,vec3(0.)),vec3(2.2));
+	ALBEDO=pigment;
+	SPECULAR=.26;
 	METALLIC=0.0;
 	ROUGHNESS=.82;
 	if(id>.56 && id<.69){
 		METALLIC=.34; ROUGHNESS=.11; SPECULAR=.63;
 	} else if(id>.72 && id<.90){
-		EMISSION=COLOR.rgb*(.35+flare*.7);
+		EMISSION=pigment*(.35+flare*.7);
 		ROUGHNESS=.30;
 	} else if(id>.34 && id<.56){
 		float r=texture(patina,uv).r;
-		METALLIC=.58; ROUGHNESS=.35+.29*r;
+		METALLIC=.46; ROUGHNESS=.38+.27*r;
 		NORMAL_MAP=texture(alloy,uv).rgb;
 		NORMAL_MAP_DEPTH=.075;
 	} else if(id>.22 && id<.34){

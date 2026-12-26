@@ -77,7 +77,7 @@ func build(hero, material: Material) -> void:
 		Vector4(.098, .174, .123, .002), Vector4(.038, .191, .140, .006),
 		Vector4(-.027, .207, .152, .008), Vector4(-.082, .184, .132, .004),
 		Vector4(-.131, .101, .084, -.005)],
-		hip, chest, PackedFloat32Array([1,1,1,1,1,1,.97,.81,.54,.21,.04,0,0]), Color(.21,.245,.253), .19)
+		hip, chest, PackedFloat32Array([1,1,1,1,1,1,.97,.81,.54,.21,.04,0,0]), Color(.175,.26,.292), .19)
 	for i in 2:
 		var side := "L" if i == 0 else "R"
 		var leg: Node3D = hero.legs[i][0]
@@ -92,7 +92,7 @@ func build(hero, material: Material) -> void:
 			Vector4(-.461,.073,.082,-.017),Vector4(-.519,.079,.094,.000),
 			Vector4(-.609,.076,.088,.005),Vector4(-.702,.057,.063,.004),
 			Vector4(-.797,.049,.056,.001)],
-			thigh_bone, shin_bone, PackedFloat32Array([0,0,0,0,.04,.15,.38,.58,.82,.96,1,1,1]), Color(.16,.195,.211))
+			thigh_bone, shin_bone, PackedFloat32Array([0,0,0,0,.04,.15,.38,.58,.82,.96,1,1,1]), Color(.12,.185,.226))
 		var arm: Node3D = hero.arms[i][0]
 		var forearm: Node3D = hero.arms[i][1]
 		var upper_bone := _bind(arm, "UpperArm" + side, chest)
@@ -104,7 +104,7 @@ func build(hero, material: Material) -> void:
 			Vector4(-.290,.056,.063,.016),Vector4(-.318,.058,.066,.014),
 			Vector4(-.378,.067,.072,.005),Vector4(-.435,.061,.073,-.001),
 			Vector4(-.526,.043,.050,-.003)],
-			upper_bone, fore_bone, PackedFloat32Array([0,0,0,0,.025,.22,.52,.78,.99,1,1]), Color(.194,.23,.245))
+			upper_bone, fore_bone, PackedFloat32Array([0,0,0,0,.025,.22,.52,.78,.99,1,1]), Color(.158,.238,.27))
 	reset_bone_poses()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

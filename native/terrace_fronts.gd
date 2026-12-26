@@ -39,7 +39,11 @@ func _part(parts: Array, material: int, p: Vector3, size: Vector3) -> void:
 	parts[material].append(Transform3D(Basis.from_scale(size), p))
 
 
-func dress(parent: Node3D, w: float, d: float, h: float, facing: float, serial: int) -> void:
+func set_daylight(day: bool) -> void:
+	(finishes[4] as StandardMaterial3D).emission_energy_multiplier = .035 if day else .42
+
+
+func dress(parent: Node3D, w: float, d: float, h: float, facing: float, serial: int, heritage := false) -> void:
 	var parts := [[], [], [], [], [], [], [], [], [], [], [], []]
 	var wall := facing * w * .5
 	var bays := 7
@@ -107,7 +111,7 @@ func dress(parent: Node3D, w: float, d: float, h: float, facing: float, serial: 
 	# Stepped corner piers, limestone stringcourses, handrails and bay brackets
 	# have a silhouette and cast contact shadows when passing at street level.
 	var floors := maxi(1, int(floor((h-sill)/3.65)))
-	for level in floors:
+	for level in (0 if heritage else floors):
 		var y := sill + level * 3.65
 		_part(parts, 0, Vector3(wall + facing * .13, y, 0), Vector3(.39, .19, d-.3))
 		for j in 3:

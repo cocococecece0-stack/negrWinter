@@ -1,15 +1,27 @@
-Godot 4.8.stable.official: native visual pass (headless)
-Import: success; real GPU frames not yet checked.
---- negrwinter-art-actor_checks.log ---
+Godot 4.8.stable.official — native animation and streetscape pass
+Fresh headless import: PASS
+--- winter-final-motion-actor_checks.log ---
 NATIVE ACTOR PASS: 1525 suit vertices; 625 blended; 10 bones; gait / glide / web / chase / leviathan
---- negrwinter-art-art_checks.log ---
+--- winter-final-motion-art_checks.log ---
+ACTOR ART geometry: courier vertices/triangles=(29569, 39628) coupe=(48140, 85164)
 NATIVE ART PASS
---- negrwinter-art-flight_integration.log ---
+--- winter-final-motion-flight_integration.log ---
 NATIVE FLIGHT PASS: falling / auto-glide / actual chase / look and move / hold-to-web / independent release / coupe controls
---- negrwinter-art-retreat_quality.log ---
+--- winter-final-motion-mesh_inventory.log ---
+MESH_INVENTORY {"city_static":{"instances":8012,"triangles":7568034,"visible_tree_triangles":7568022},"coupe":{"instances":30,"triangles":85164,"visible_tree_triangles":85164},"courier":{"instances":18,"triangles":39628,"visible_tree_triangles":29724},"grass":{"instances":4624,"triangles":263568,"visible_tree_triangles":263568},"leviathan":{"instances":1,"triangles":39808,"visible_tree_triangles":39808},"other":{"instances":26,"triangles":11608,"visible_tree_triangles":11608},"particle_capacity":{"instances":3648,"triangles":7296,"visible_tree_triangles":0},"retreat":{"instances":71,"triangles":2186,"visible_tree_triangles":2186},"trees_far":{"instances":1234,"triangles":1420852,"visible_tree_triangles":1420852},"trees_near":{"instances":1234,"triangles":7059268,"visible_tree_triangles":7059268}}
+UNIQUE_GEOMETRY 445 mesh resources including particle draw meshes; 337778 triangles
+--- winter-final-motion-motion_checks.log ---
+NATIVE QUATERNIUS MOTION PASS: source imports / eight native clips / idle walk jog sprint / jump land / climb / overlays
+--- winter-final-motion-retreat_quality.log ---
 NATIVE RETREAT QUALITY PASS: native buffer presets / bath map and doorway state / local steam / real shared-world mirror request / wall climb and detach / optional local loop
---- negrwinter-art-test_city_art.log ---
+--- winter-final-motion-test_city_art.log ---
 WOODLANDS: 1234 trees · 4624 grass patches · 8 native near/far meshes
-CITY ART: 2794 frontage mesh instances · 14 fronts · 5 GLBs · 6 two-K maps
---- negrwinter-art-smoke2.log ---
+STREETSCAPE: 34 real lamps · 8 real cafe sets · 259 facade modules
+CITY ART: 2656 frontage mesh instances · 14 fronts · 5 GLBs · 6 two-K maps
+--- winter-final-motion-story.log ---
 WINTER PASS
+
+After merging concurrent main street detail commit d6277178 and fixing two
+explicit float annotations: fresh Godot import, all seven native scripts and
+touch campaign smoke PASS. Final geometry 16,501,636 triangles before LOD
+selection/culling (both tree tiers).

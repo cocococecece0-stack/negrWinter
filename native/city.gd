@@ -5,6 +5,7 @@ var solids = []
 var scans = {}
 var facades = ShaderMaterial.new()
 var pavement = ShaderMaterial.new()
+var streetscape = preload("res://native/streetscape.gd").new()
 var woodlands = preload("res://native/woodlands.gd").new()
 var frontage = preload("res://native/terrace_fronts.gd").new()
 const SCAN_NAMES = ["fire_hydrant", "painted_wooden_bench", "metal_trash_can", "coast_rocks_03", "concrete_road_barrier"]
@@ -147,28 +148,13 @@ func prop(id, p, s, yaw):
 
 
 func lantern(x, z):
-	var p = Vector3(x, 0, z)
-	for a in [
-		[.16, .32, .57],
-		[.62, .65, .25],
-		[2.15, 3., .104],
-		[3.5, .22, .36],
-		[3.94, .71, .32],
-		[4.36, .17, .53],
-		[4.55, .23, .14]
-	]:
-		stamp(p + UP * a[0], Vector3(a[2], a[1], a[2]), flame if a[0] == 3.94 else metal, PI * .25)
-	for i in [-1, 1]:
-		for j in [-1, 1]:
-			stamp(p + Vector3(i * .16, 3.95, j * .16), Vector3(.036, .76, .036), dark)
-	if abs(z - 16) < 29:
-		var light = OmniLight3D.new()
-		add_child(light)
-		light.position = p + UP * 3.85
-		light.light_color = Color("ffac51")
-		light.light_energy = 5.3
-		light.omni_range = 9.
-		light.omni_attenuation = 1.1
+	streetscape.lamp(self,Vector3(x,.04,z),0. if x < 0 else PI)
+
+
+func set_daylight(day: bool) -> void:
+	streetscape.set_daylight(day)
+	facades.set_shader_parameter("daylight",1. if day else 0.)
+	frontage.set_daylight(day)
 
 
 func building(x, z, h, w, d, breakable):
@@ -184,7 +170,10 @@ func building(x, z, h, w, d, breakable):
 	var b = Vector3(w, h, d)
 	if breakable:
 		box(UP * h * .5, b, facades, root)
-		frontage.dress(root, w, d, h, -signf(x), int(round(z/31.)) + (3 if x < 0 else 7))
+		var heritage: bool = x < 0 and absf(z) <= 62.
+		frontage.dress(root, w, d, h, -signf(x), int(round(z/31.)) + (3 if x < 0 else 7),heritage)
+		if heritage:
+			streetscape.apartment(root,w,d,h,-signf(x),int(round(z/31.)))
 	else:
 		# Static blocks share spatially culled instancing; collision proxies and
 		# traversal anchors retain their original positions, sizes and owners.
@@ -291,6 +280,7 @@ func _ready():
 	relic = mat("be843f", .78)
 	frontage.setup(pale, dark, relic)
 	woodlands.setup(self)
+	streetscape.setup()
 	load_scans()
 	var road = masonry("asphalt_02", "87939d", .27)
 	road.roughness_texture = texture("asphalt_02", "rough")
@@ -327,6 +317,10 @@ func _ready():
 				prop("metal_trash_can", Vector3(9.3 * side, 0, 14 * j + 5), Vector3.ONE, 0)
 			else:
 				prop("fire_hydrant", Vector3(7.6 * side, 0, 14 * j + 5), Vector3.ONE, 0)
+		for j in range(-2, 3):
+			if posmod(j + int(side),2) == 0:
+				streetscape.cafe(self,Vector3(side*13.65,.074,31.*j+6.),PI*.5)
+				streetscape.cafe(self,Vector3(side*13.65,.074,31.*j+8.4),PI*.60)
 		for j in range(-3, 4):
 			building(
 				side * 25,

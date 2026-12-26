@@ -10,3 +10,9 @@
 - More varied facades, brickwork, glass storefronts and actual interior geometry. Curved coupe with transparent glass and detailed interior, reworked pilot suit and folding wings, smaller mobile HUD with unchanged touch hit regions.
 - Atmospheric sky, separate weather cloud layers, rain quads with feathered transparency, revised lights and haze; Desktop Ultra enables SSR and volumetric fog, Mobile remains lightweight.
 - Five native test scripts and mobile campaign smoke passed locally. New OpenGL, Mobile and Forward+ screenshots in CI are needed to judge the actual appearance. No physical device FPS claim.
+
+## Authentic animation and street art pass
+- Eight licensed Quaternius CC0 movement clips retargeted to the courier by a reproducible conversion pipeline; source GLB subsets and SHA-256 manifests retained in repository. Export uses the native compact AnimationLibrary, no source GLB needed at runtime. These are hand-authored clips, not claimed motion capture. See ANIMATION_PIPELINE.md.
+- Imported CC0 Poly Haven street lamps, cafe furniture and architectural facade modules. Day/night lamp state separate from story glow. Corrected Vulkan skin material color and overall image exposure.
+- Mesh inventory: 16,490,116 instanced triangles counting both tree tiers, excluding particle capacity. 7 native test scripts and mobile campaign smoke PASS. 9,430,848–15,069,264 triangles theoretical single tier per tree before frustum/mesh LOD. See MESH_INVENTORY.md.
+- CI saves actual renderer counter JSON per captured frame, optional silent native locomotion MP4 and desktop Forward+ 3840×2160 PNG. These are render QA, not a physical iPhone benchmark.
