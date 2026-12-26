@@ -8,6 +8,7 @@ var device_ids: Array[String] = []
 var device_index := 0
 var target_index := 0
 var status: Label
+var player: CharacterBody3D
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
@@ -23,6 +24,11 @@ func _ready() -> void:
 	add_child(interiors)
 	interiors.build(world)
 	device_ids = interiors.get_device_ids()
+	player = preload("res://native/morozov_player.gd").new()
+	player.name = "Player"
+	player.position = Vector3(0, 2, 19)
+	add_child(player)
+	player.configure(structure, interiors, world)
 	_make_ui()
 	_refresh_status()
 
@@ -43,7 +49,7 @@ func _make_environment() -> void:
 	var camera := Camera3D.new()
 	camera.position = Vector3(19, 16, 25)
 	camera.look_at(Vector3(0, 7, 0))
-	camera.current = true
+	camera.current = false
 	add_child(camera)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-48, -32, 0)
@@ -67,7 +73,7 @@ func _make_ui() -> void:
 func _refresh_status() -> void:
 	var id: String = structure.sections[target_index]
 	var state: Dictionary = world.states[id]
-	status.text = "MOROZOV — DESTRUCTION PROTOTYPE\nTAB: select | D: damage | R: rewind | G: rewind sector | F5: save\nSelected: %s\nHealth: %.0f | Destroyed: %s\nActive debris: %d | Recorded events: %d" % [id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
+	status.text = "MOROZOV — FIRST PERSON QUARTER\nWASD move | Shift sprint | Space jump | Mouse look | Esc mouse\nAim: E interact | F damage | R rewind | G rewind sector\nTAB select debug section | C checkpoint | V restore | F5 save\nSelected: %s | Health: %.0f | Destroyed: %s\nDebris: %d | Events: %d" % [id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
@@ -75,18 +81,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_TAB:
 			target_index = (target_index + 1) % structure.sections.size()
-		KEY_D:
-			structure.damage_section(structure.sections[target_index], 100.0)
-		KEY_R:
-			structure.rewind_section(structure.sections[target_index])
 		KEY_G:
 			structure.rewind_all()
 		KEY_Q:
 			if not device_ids.is_empty():
 				device_index = (device_index + 1) % device_ids.size()
-		KEY_E:
-			if not device_ids.is_empty():
-				interiors.interact(device_ids[device_index])
 		KEY_C:
 			world.create_checkpoint()
 		KEY_V:
