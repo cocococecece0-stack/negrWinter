@@ -78,6 +78,15 @@ func _run():
 		await walk(x,z+room.front-5.)
 		assert(p.is_on_floor())
 		print("Venue round trip ",i)
+	# The weather station is four tiles away, outside the garden stream window.
+	var spray = chapter.fountain_spray
+	var drop = chapter.fountain_drop
+	assert(spray and drop)
+	chapter.visit(2)
+	await physics_frame
+	var fountain = chapter.nearby_venue().feature
+	assert(fountain.process_material == spray and fountain.draw_pass_1 == drop)
+	assert(not fountain.emitting)
 	assert(city.travel(0))
 	assert(demo.get_node("Snowfall").visible)
 	enter()

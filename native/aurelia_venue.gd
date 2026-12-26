@@ -249,22 +249,26 @@ func _garden():
 	jets.amount = 160
 	jets.lifetime = 1.
 	jets.visibility_aabb = AABB(Vector3(-1.4,-.4,-.7),Vector3(2.8,2.5,1.4))
-	var spray := ParticleProcessMaterial.new()
-	spray.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	spray.emission_box_extents = Vector3(.84,.01,.04)
-	spray.direction = Vector3.UP
-	spray.spread = 3.
-	spray.initial_velocity_min = 4.7
-	spray.initial_velocity_max = 5.3
-	spray.gravity = Vector3(0,-10,0)
-	jets.process_material = spray
-	var drop := SphereMesh.new()
-	drop.radius = .022
-	drop.height = .098
-	drop.radial_segments = 6
-	drop.rings = 3
-	drop.material = water
-	jets.draw_pass_1 = drop
+	# Keep the immutable particle material and droplet mesh across tile reloads.
+	if not city.chapter.fountain_spray:
+		var spray := ParticleProcessMaterial.new()
+		spray.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		spray.emission_box_extents = Vector3(.84,.01,.04)
+		spray.direction = Vector3.UP
+		spray.spread = 3.
+		spray.initial_velocity_min = 4.7
+		spray.initial_velocity_max = 5.3
+		spray.gravity = Vector3(0,-10,0)
+		var drop := SphereMesh.new()
+		drop.radius = .022
+		drop.height = .098
+		drop.radial_segments = 6
+		drop.rings = 3
+		drop.material = water
+		city.chapter.fountain_spray = spray
+		city.chapter.fountain_drop = drop
+	jets.process_material = city.chapter.fountain_spray
+	jets.draw_pass_1 = city.chapter.fountain_drop
 	jets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(jets)
 	feature = jets

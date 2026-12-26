@@ -30,6 +30,8 @@ var tails := {}
 var walkers := {}
 var tunes := {}
 var venue_meshes := {}
+var fountain_spray: ParticleProcessMaterial
+var fountain_drop: SphereMesh
 var pose_frame := 0
 const Venue = preload("res://native/aurelia_venue.gd")
 const Gallery = preload("res://native/aurelia_gallery.gd")
