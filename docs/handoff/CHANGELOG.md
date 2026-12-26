@@ -16,3 +16,7 @@
 ## 27.12.2026 — набережные Синьхая
 
 Синьхай, [PR #12](https://github.com/cocococece0-stack/negrWinter/pull/12), игровой SHA 2d57bc0bde61cece6e86d75d3363f462f7d6acd5. Четыре павильона и паромные линии, локальные переходы, пешеходы и сохранение. Инструкция docs/XINHAI.md.
+
+## 27.12.2026 — экспресс Синьхая
+
+Синьхай, [PR #14](https://github.com/cocococece0-stack/negrWinter/pull/14), игровой SHA 8582287de9dd5b55b58322d49c4fc893a20251f7. Экспресс, кварталы Сады и Верфь, подстанции и передача сигнала. Инструкция docs/XINHAI.md.
