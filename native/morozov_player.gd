@@ -3,6 +3,7 @@ extends CharacterBody3D
 @export var speed := 5.0
 @export var sprint_speed := 8.0
 @export var mouse_sensitivity := 0.0025
+@export var stair_floor_angle := 48.0
 var camera: Camera3D
 var ray: RayCast3D
 var structure: Node3D
@@ -10,6 +11,8 @@ var interiors: Node3D
 var world: Node
 
 func _ready() -> void:
+	floor_max_angle = deg_to_rad(stair_floor_angle)
+	floor_snap_length = 0.35
 	collision_layer = 2
 	collision_mask = 1
 	var capsule := CapsuleShape3D.new()
@@ -72,6 +75,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func aimed_id() -> String:
+	if ray == null or structure == null or interiors == null:
+		return ""
 	ray.force_raycast_update()
 	if not ray.is_colliding():
 		return ""
