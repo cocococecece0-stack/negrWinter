@@ -34,6 +34,8 @@ const Aurelia = preload("res://native/aurelia.gd")
 var chapter
 var aurelia := false
 const Xinhai = preload("res://native/xinhai.gd")
+const Line = preload("res://native/xinhai_line.gd")
+var line: Line
 var canal := Xinhai.new()
 var xinhai := false
 
@@ -265,11 +267,21 @@ func travel(i: int) -> bool:
 		remove_child(chapter)
 		chapter.queue_free()
 		chapter = null
+	if is_instance_valid(line):
+		remove_child(line)
+		line.queue_free()
+		line = null
 	active = true
 	district = i
 	aurelia = i == 8
 	xinhai = i == 9
-	if xinhai: canal.restore(scene.world)
+	if xinhai:
+		canal.restore(scene.world)
+		line = Line.new()
+		line.name = "CanalExpress"
+		add_child(line)
+		line.position = Xinhai.HUB
+		line.setup(self)
 	var p := point(i)+Vector3(0,1,43)
 	if aurelia:
 		chapter = Aurelia.new()
@@ -308,7 +320,7 @@ func _physics_process(dt: float):
 	var p: Vector3 = scene.player.position
 	if xinhai:
 		p.x = clampf(p.x,11751.,12249.)
-		p.z = clampf(p.z,-149.,149.)
+		p.z = clampf(p.z,-349.,349.)
 		if p.y < -3.:
 			p = Xinhai.HUB+Vector3(0,1,43)
 			scene.player.velocity = Vector3.ZERO

@@ -73,7 +73,8 @@ func toggle():
 	var city = scene.districts
 	local_row.visible = city.aurelia or city.xinhai
 	for i in local_stops.size():
-		local_stops[i].visible = not city.xinhai or i<4
+		local_stops[i].visible = not city.xinhai or i<4 or i==5
+		if city.xinhai and i==5: local_stops[i].text = "Экспресс\nКанал"
 		if city.xinhai and i<4:
 			local_stops[i].text = city.canal.Port.NAMES[i]+"\n"+("Работает" if city.canal.enabled(i) else "Ожидание")
 	title.text = "Аурелия   /   Районы и маршруты в Морозов" if city.aurelia else "Морозов   /   Записи Лики"
@@ -102,7 +103,7 @@ func handle(pos: Vector2):
 		for i in local_stops.size():
 			if local_stops[i].visible and local_stops[i].get_global_rect().has_point(pos):
 				if scene.districts.xinhai:
-					scene.districts.canal.visit(scene.districts,i)
+					_local(i)
 					toggle()
 					return
 				var chapter = scene.districts.chapter
@@ -124,8 +125,11 @@ func _input(event: InputEvent):
 		if event.keycode == KEY_M and scene.mission.completed:
 			toggle()
 		elif opened:
-			if scene.districts.xinhai and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
-				scene.districts.canal.visit(scene.districts,event.keycode-KEY_F1)
+			if scene.districts.xinhai and event.keycode==KEY_T:
+				_local(5)
+				toggle()
+			elif scene.districts.xinhai and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
+				_local(event.keycode-KEY_F1)
 				toggle()
 			elif scene.districts.aurelia and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
 				scene.districts.chapter.visit(event.keycode-KEY_F1)
@@ -138,3 +142,15 @@ func _input(event: InputEvent):
 	elif opened and event is InputEventMouseButton and event.pressed:
 		handle(event.position)
 		get_viewport().set_input_as_handled()
+
+func _local(i: int):
+	var city = scene.districts
+	if i!=5:
+		city.canal.visit(city,i)
+		return
+	var dest: Vector3 = city.line.global_position+Vector3(8,1,35)
+	city.stream(dest)
+	scene.player.position = dest
+	scene.player.velocity = Vector3.ZERO
+	scene.player.rotation = Vector3.ZERO
+	scene.player.camera.rotation = Vector3.ZERO
