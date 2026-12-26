@@ -13,6 +13,8 @@ func _run() -> void:
 	assert(demo.player is CharacterBody3D)
 	assert(demo.player.floor_snap_length > 0.0)
 	assert(demo.get_node("MissionHUD") != null)
+	assert(demo.get_node("ExtractionBeacon") != null)
+	assert(demo.get_node("ExtractionBeacon").position.distance_to(Vector3(0, 0.12, 19)) < 0.01)
 	assert(demo.get_node("ObjectiveMarker") != null)
 	assert(demo.get_node("ObjectiveMarker").mission == demo.mission)
 	assert(demo.get_node("MissionHUD").crosshair.text == "+")
