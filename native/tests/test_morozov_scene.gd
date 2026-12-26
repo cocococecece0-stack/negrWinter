@@ -13,6 +13,8 @@ func _run() -> void:
 	assert(demo.player is CharacterBody3D)
 	assert(demo.player.floor_snap_length > 0.0)
 	assert(demo.get_node("MissionHUD") != null)
+	assert(demo.get_node("ObjectiveMarker") != null)
+	assert(demo.get_node("ObjectiveMarker").mission == demo.mission)
 	assert(demo.get_node("MissionHUD").crosshair.text == "+")
 	assert(demo.get_node("Stairwell").step_count == 72)
 	assert(demo.get_node("Stairwell").ramp_count == 8)
