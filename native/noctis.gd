@@ -15,6 +15,21 @@ var progress := 0
 var bridges: Array[StaticBody3D] = []
 var lights: Array[StandardMaterial3D] = []
 var failed := false
+const Belfry = preload("res://native/noctis_belfry.gd")
+var tower: Belfry
+
+func visit(index: int):
+	if tower and tower.riding: return
+	if index<0 or index>mini(progress,2): return
+	_arrive(index,false)
+
+func _ensure_tower():
+	if not tower:
+		tower = Belfry.new()
+		add_child(tower)
+		tower.setup(self)
+	tower.sync_roof()
+	tower.visible = true
 
 func setup(manager):
 	city = manager
@@ -93,6 +108,8 @@ func _refresh():
 
 func _arrive(index: int, reverse: bool):
 	court = index
+	if court==1: _ensure_tower()
+	elif tower: tower.hide()
 	var p = city.scene.player
 	p.position = HUB+Vector3(100.*court,1.,-27. if reverse else 33.)
 	p.velocity = Vector3.ZERO
@@ -112,10 +129,14 @@ func update(player):
 	if player.position.y < -2.5:
 		_arrive(court,false)
 		return
+	if court==1 and player.position.x>HUB.x+118.:
+		city.pin.visible = false
+		return
 	city.pin.visible = progress!=4 or court<2
 	city.pin.position = HUB+Vector3.RIGHT*100.*court+_goal()
 
 func use(player) -> bool:
+	if court==1 and tower.use(player): return true
 	failed = false
 	if court>0 and _near(player,BACK):
 		_arrive(court-1,true)
@@ -142,8 +163,10 @@ func use(player) -> bool:
 func status(player) -> String:
 	var title := "Ноктис · "+str(TITLES[court])+"\n"
 	var key := "Действие" if city.scene.get_node("TouchControls").enabled else "E"
+	if court==1 and (tower.riding or player.position.x>HUB.x+112.): return tower.status(player,key)
 	if court>0 and _near(player,BACK): return title+key+" · Назад через врата"
-	if progress==4 and court==2: return title+"Разлом закрыт · Карта для возвращения"
+	if progress==4 and court==2: return title+"Разлом закрыт · Карта → Звонница"
+	if court==1 and player.position.z>19. and player.position.z<24.: title = "Звонница · Колокольня на востоке\n"
 	var action := "Активировать печать" if progress==court else ("Пройти через врата" if court<2 else "Закрыть разлом")
 	if _near(player,_goal()):
 		if failed: return title+"Ошибка записи · "+key+" · Повторить"
