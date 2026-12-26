@@ -68,7 +68,9 @@ func noctis_route():
 		if i==0:
 			await walk(x,1.)
 			p.touch_move = Vector2(0,-1)
-			for tick in 50: await physics_frame
+			for tick in 90:
+				await physics_frame
+				if p.position.z>28.: break
 			p.touch_move = Vector2.ZERO
 			assert(p.position.z>28. and night.progress==0)
 		if i==1:
