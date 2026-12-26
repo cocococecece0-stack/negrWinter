@@ -18,6 +18,8 @@ func _make_material(key: String, tint: Color) -> void:
 	mat.albedo_color = tint
 	mat.roughness = 0.26 if key == "asphalt" else 0.85
 	mat.metallic = 0.18 if key == "asphalt" else 0.0
+	if key in ["asphalt", "snow", "concrete"]:
+		preload("res://native/morozov_surface_detail.gd").apply(mat, key)
 	materials[key] = mat
 
 func _block(pos: Vector3, size: Vector3, material: String, collision := false) -> Node3D:
