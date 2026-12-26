@@ -153,7 +153,7 @@ func _make_ui() -> void:
 	debug_panel.add_child(status)
 
 func _save_weather(mode: int) -> void:
-	if districts != null and districts.aurelia:
+	if districts != null and (districts.aurelia or districts.xinhai):
 		return
 	world.progress["weather"] = mode
 	world.save_world()
