@@ -50,6 +50,11 @@ func _ready():
 	cam.look_at(Vector3(0, 12, -60))
 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
 	setup()
+	if args.has("--garden"):
+		travel(3)
+		flying = true
+		hero.position.y = 7.
+		pitch = .19
 	if args.has("--photo"):
 		await get_tree().create_timer(.2).timeout
 		await RenderingServer.frame_post_draw
@@ -352,7 +357,7 @@ func _input(e):
 			day = false
 			weather = 0
 			city.clock.rewind = false
-			if city.ruins.is_empty():
+			if not city.clock.visible:
 				city.clock.show()
 			city.restore()
 			atmosphere()
@@ -754,6 +759,10 @@ func tasks(dt):
 			seals.append(k)
 			xp += 50
 			next_gate = (k + 1) % 6
+			for offset in range(1, 7):
+				if (k + offset) % 6 not in seals:
+					next_gate = (k + offset) % 6
+					break
 			burst(p, city.aqua)
 			travel(5)
 			save_game()
@@ -815,6 +824,17 @@ func _physics_process(dt):
 
 func checks():
 	var failures = []
+	move(.016)
+	tether()
+	if not anchor:
+		failures.append("anchor")
+	anchor = null
+	travel(0)
+	ui.toggle("map")
+	ui.toggle("")
+	ui.toggle("log")
+	ui.toggle("")
+
 	fire()
 	await get_tree().create_timer(1.).timeout
 	if stage != 1 or city.clock.visible:
@@ -852,6 +872,14 @@ func checks():
 	fire()
 	if ending != 2 or stage != 7:
 		failures.append("gates")
+	for index in [1, 0]:
+		stage = 6
+		ui.toggle("")
+		weapon = 3 + index
+		cool = 0
+		fire()
+		if ending != index or stage != 7:
+			failures.append("ending " + str(index))
 	ui.paint()
 	print("WINTER PASS" if failures.is_empty() else str(failures))
 	get_tree().quit(0 if failures.is_empty() else 1)

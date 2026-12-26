@@ -7,6 +7,7 @@ var pin
 var bar
 var body
 var panel
+var atlas = preload("res://native/atlas.gd").new()
 var menu = ""
 var gold = Color("ffcd83")
 var blue = Color("74efde")
@@ -54,6 +55,10 @@ func _ready():
 	panel = plaque(Vector2(214, 68), Vector2(852, 580))
 	body = label(panel, Vector2(38, 28), Vector2(776, 524), 20)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(atlas)
+	atlas.game = game
+	atlas.position = Vector2(476, 86)
+	atlas.hide()
 	panel.hide()
 
 
@@ -63,8 +68,11 @@ func toggle(which):
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
 	if not panel.visible:
 		return
+	atlas.visible = menu == "map"
+	body.size.x = 420 if atlas.visible else 776
 	if menu == "map":
-		body.text = "АТЛАС    /    2,16 × 2,16 км                       Цифра для перехода\n\n"
+		atlas.queue_redraw()
+		body.text = "АТЛАС    /    2,16 × 2,16 км\n\n"
 		for i in game.locations.size():
 			body.text += (
 				str(i + 1)
@@ -77,12 +85,12 @@ func toggle(which):
 		body.text += (
 			"\n6     Небесные врата   ·   "
 			+ str(game.seals.size())
-			+ " / 6\n\nКольца связывают острова. Пройди сквозь каждые врата, чтобы открыть третий финал.\n\nM    Вернуться"
+			+ " / 6\n\nНажми цифру для перехода. Пройди сквозь каждые врата, чтобы открыть третий финал.\n\nM    Вернуться"
 		)
 	elif menu == "log":
 		body.text = (
 			(
-				"ПИСЬМО   %02d     /     ЛИКА                               22:37\n\n"
+				"ПИСЬМО   %02d     /     ПРИЁМНИК                         22:37\n\n"
 				% min(7, game.stage + 1)
 			)
 			+ game.letter()

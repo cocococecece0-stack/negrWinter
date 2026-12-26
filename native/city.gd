@@ -13,7 +13,6 @@ var aqua
 var relic
 var clock
 var rng = RandomNumberGenerator.new()
-var fragments = []
 var towers = []
 var sites = [
 	Vector3(-84, 0, -810), Vector3(806, 0, -120), Vector3(-818, 0, 178), Vector3(102, 0, 826)
@@ -84,7 +83,7 @@ func flush():
 	for m in batches:
 		var multi = MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = BoxMesh.new()
+		multi.mesh = m.get_meta("shape") if m.has_meta("shape") else BoxMesh.new()
 		multi.instance_count = batches[m].size()
 		for j in multi.instance_count:
 			multi.set_instance_transform(j, batches[m][j])
@@ -176,6 +175,15 @@ func building(x, z, h, w, d, breakable):
 	root.set_meta("bounds", bounds)
 	var b = Vector3(w, h, d)
 	box(UP * h * .5, b, facades, root)
+	if not breakable:
+		var crown = Vector3(w * .83, 2.5, d * .86)
+		stamp(p + UP * (h + 1.2), crown, dark)
+		stamp(p + UP * (h + 2.6), Vector3(crown.x, .17, crown.z), relic)
+		for j in 3:
+			stamp(p + UP * (h + 3.5) + Vector3((j - 1) * 4., 0, 0), Vector3(2.4, 2, 3), metal)
+		if h > 63:
+			stamp(p + UP * (h + 8), Vector3(.25, 12, .25), metal)
+			stamp(p + UP * (h + 14), Vector3(.39, .59, .39), flame)
 	if not breakable:
 		return
 	for y in [1., 5., h - .7, h]:
@@ -297,6 +305,9 @@ func _ready():
 			if abs(x) <= 1 and abs(z) < 5:
 				continue
 			var h = rng.randf_range(16, 85)
+			for gate in gates:
+				if abs(x * 49 - gate.x) < 35 and abs(z * 49 - gate.z) < 35:
+					h = minf(h, gate.y - 22)
 			if abs(x) <= 1 and z < 0:
 				h *= .42
 			building(x * 49, z * 49, h, rng.randf_range(22, 36), rng.randf_range(21, 35), false)
@@ -328,6 +339,7 @@ func _ready():
 	for j in sites.size():
 		var p = sites[j]
 		var stone = [pale, metal, dark, relic][j]
+		var band = mat(["4580bb", "bf4414", "15867d", "c07621"][j], .35, .76)
 		for k in 24:
 			var angle = k * TAU / 24
 			var h = 7. + abs(sin(angle * (j + 2))) * 24
@@ -338,7 +350,7 @@ func _ready():
 			stamp(pos + UP * h, Vector3(3.2, .46, 3.2), aqua if j % 2 == 0 else flame, angle)
 			solids.append([AABB(pos - Vector3(1.5, 0, 1.5), Vector3(3, h, 3)), self])
 		for k in 4:
-			var ring = hoop(p + UP * 20, 10 + k * 2, flame if k % 2 else aqua, self, .25)
+			var ring = hoop(p + UP * 20, 10 + k * 2, band if k % 2 else relic, self, .17)
 			ring.rotation.z = k * .73
 			rotors.append(ring)
 	for p in gates:
@@ -350,4 +362,113 @@ func _ready():
 		for j in 8:
 			var a = j * PI / 4
 			stamp(p + Vector3(sin(a) * 8, 2, cos(a) * 8), Vector3(.5, 4, .5), relic, a)
+	wilderness()
 	flush()
+
+
+# Draw the outlying groves in a handful of instanced batches.
+func wilderness():
+	var shore = ShaderMaterial.new()
+	shore.shader = load("res://native/shore.gdshader")
+	shore.set_shader_parameter("rock", texture("coast_rocks_03", "diff"))
+	shore.set_shader_parameter("sand", texture("grey_plaster", "diff"))
+	shore.set_shader_parameter("normals", texture("coast_rocks_03", "nor_gl"))
+	for side in [-1, 1]:
+		box(Vector3(0, -.514, 750 * side), Vector3(2160, 1, 660), shore)
+		box(Vector3(750 * side, -.514, 0), Vector3(660, 1, 840), shore)
+	var pine = masonry("grey_plaster", "22726c", .68)
+	var canopy = SphereMesh.new()
+	canopy.radial_segments = 12
+	canopy.rings = 7
+	canopy.height = 1.1
+	canopy.radius = .64
+	pine.set_meta("shape", canopy)
+	var needles = masonry("grey_plaster", "205650", .77)
+	var cone = CylinderMesh.new()
+	cone.top_radius = .013
+	cone.bottom_radius = .7
+	cone.height = 1.25
+	cone.radial_segments = 10
+	needles.set_meta("shape", cone)
+	var frost = mat("a9c9d9")
+	frost.set_meta("shape", cone)
+	var bark = masonry("cracked_concrete_wall", "725240", .4)
+	var trunk = CylinderMesh.new()
+	trunk.height = 1.19
+	trunk.radial_segments = 9
+	bark.set_meta("shape", trunk)
+	var gold = mat("ee8c36", .3, .65)
+	var forest = RandomNumberGenerator.new()
+	forest.seed = 812
+	for j in 1160:
+		var center = Vector3(forest.randf_range(-1060, 1060), 0, forest.randf_range(-1060, 1060))
+		if maxf(abs(center.x), abs(center.z)) < 455:
+			continue
+		var avoid = false
+		for site in sites:
+			if site.distance_to(center) < 92:
+				avoid = true
+		if avoid:
+			continue
+		var h = forest.randf_range(3.5, 17.)
+		if center.x > 430 or center.z > 540:
+			for k in 3:
+				var tilt = forest.randf_range(-.55, .55)
+				var v = Vector3(0, h * forest.randf_range(.42, 1.), 0).rotated(
+					Vector3.FORWARD, tilt
+				)
+				stamp(center + v * .5, Vector3(.62, v.length(), .62), metal, tilt, Vector3.FORWARD)
+				stamp(
+					center + v,
+					Vector3(.69, 1.6, .69),
+					gold if center.z > 540 else flame,
+					tilt,
+					Vector3.FORWARD
+				)
+		else:
+			stamp(center + UP * h * .4, Vector3(.42, h * .8, .42), bark)
+			for k in 5:
+				var r = (.22 - .035 * k) * h
+				stamp(
+					center + UP * h * (.37 + k * .136),
+					Vector3(r, h * .26, r),
+					frost if center.z < -540 else needles,
+					k * 2.4
+				)
+	for j in 4:
+		var p = sites[j]
+		var tint = [aqua, flame, pine, gold][j]
+		for k in 20:
+			var a = k * TAU / 20
+			var v = Vector3(sin(a), 0, cos(a))
+			var side = v.cross(UP)
+			var pos = p + v * 48
+			if j == 0:
+				for f in [-1, 1]:
+					stamp(pos + UP * 18 + side * f * 2, Vector3(.8, 36, .8), pale, a)
+					stamp(pos + UP * 36 + side * f * 1.1, Vector3(.42, 5, .42), aqua, .48 * f, v)
+			elif j == 1:
+				for f in range(5):
+					stamp(pos + UP * (5 + 8 * f), Vector3(8, 5, 6), dark, a)
+					stamp(pos + UP * (8 + 8 * f), Vector3(8, .5, 6), flame, a)
+			elif j == 2:
+				for f in range(14):
+					var branch = (
+						pos + UP * (f * 2) + side * sin(f * .4 + a) * 5 - v * pow(f * .21, 2)
+					)
+					stamp(branch, Vector3(2, 3, 2), bark, a)
+					if f > 7:
+						for leaf in 4:
+							var offset = Vector3(
+								forest.randf_range(-4, 4),
+								forest.randf_range(-1, 4),
+								forest.randf_range(-4, 4)
+							)
+							stamp(branch + offset, Vector3(6, 4, 4), pine, a + f + leaf)
+						stamp(branch + side * 2, Vector3(.23, 4., .23), aqua)
+			else:
+				stamp(pos + UP * 14, Vector3(1, 28, 1), relic, a)
+				stamp(pos + UP * 30, Vector3(3., 3., 3.), tint, .76, v)
+		for n in 3:
+			var h = hoop(p + UP * .064, 24 + n * 2, tint, self, .13)
+			h.rotation.x = 0
