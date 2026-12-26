@@ -4,14 +4,17 @@ var rng := RandomNumberGenerator.new()
 var fragments: Array[Node3D] = []
 var dust: GPUParticles3D
 var material := StandardMaterial3D.new()
+var exposed_concrete := StandardMaterial3D.new()
 
 func _ready() -> void:
 	rng.seed = 2237
 	material.albedo_color = Color(0.38, 0.39, 0.40)
 	material.roughness = 1.0
+	exposed_concrete.albedo_color = Color(0.60, 0.57, 0.52)
+	exposed_concrete.roughness = 0.96
 	dust = GPUParticles3D.new()
 	dust.one_shot = true
-	dust.amount = 80
+	dust.amount = 42 if OS.has_feature("mobile") or OS.has_feature("ios") else 80
 	dust.lifetime = 1.3
 	dust.explosiveness = 1.0
 	var process := ParticleProcessMaterial.new()
@@ -34,7 +37,7 @@ func show_collapse() -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(rng.randf_range(0.2, 0.7), rng.randf_range(0.15, 0.55), rng.randf_range(0.2, 0.7))
 		piece.mesh = box
-		piece.material_override = material
+		piece.material_override = exposed_concrete if i % 4 == 0 else material
 		piece.position = Vector3(rng.randf_range(-1.5, 1.5), -1.0 + rng.randf_range(-0.2, 0.3), rng.randf_range(-0.8, 0.8))
 		piece.rotation = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 		add_child(piece)
