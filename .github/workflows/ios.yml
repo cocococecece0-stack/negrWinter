@@ -55,7 +55,7 @@ jobs:
           xcodebuild -project build/ios/negrWinter.xcodeproj -scheme negrWinter -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
           app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/negrWinter.app"
           test -s "$app/negrWinter.pck"
-          lipo -verify_arch arm64 "$app/negrWinter"
+          lipo "$app/negrWinter" -verify_arch arm64
           mkdir Payload
           ditto "$app" Payload/negrWinter.app
           ditto -c -k --keepParent Payload negrWinter-unsigned.ipa
