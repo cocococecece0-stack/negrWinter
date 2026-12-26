@@ -20,6 +20,29 @@ void vertex(){
 	BINORMAL = axis;
 	metres = vec2(dot(world,TANGENT),dot(world,axis));
 }
+// Project the sight line through a recessed window onto the first wall,
+// floor or ceiling of a 1.6 x 3.15 m bay. No extra geometry or screen reads.
+vec3 office(vec2 uv, vec3 sight, vec3 face, float seed) {
+	vec2 slope = vec2(abs(face.x) > .5 ? sight.z : sight.x, sight.y);
+	slope /= vec2(1.6,3.15) * max(.035,abs(dot(sight,face)));
+	vec2 boundary = mix(uv,1.0-uv,step(vec2(0.),slope));
+	vec2 dist = boundary / max(abs(slope),vec2(.0001));
+	float depth = 2.6 + seed*1.3;
+	float advance = min(depth,min(dist.x,dist.y));
+	vec2 hit = uv + advance*slope;
+	float ceiling = step(dist.y,min(depth,dist.x))*step(.99,hit.y);
+	float sidewall = step(dist.x,min(depth,dist.y));
+	float back = step(depth,min(dist.x,dist.y));
+	float strip = 1.-smoothstep(.065,.105,abs(hit.x-.5));
+	float cabinet = back*step(hit.y,.40)*step(abs(hit.x-.47),.34);
+	float partition = sidewall*step(.48,fract(advance*.85))*step(hit.y,.65);
+	float curtain = step(uv.x,.04+.32*fract(seed*13.));
+	float cloth = .36+.09*cos(uv.x*60.);
+	float value = .28+.21*sidewall+.46*back+.42*ceiling;
+	value += .95*ceiling*strip*step(.6,advance)*step(advance,2.35);
+	value *= 1.-.71*cabinet-.46*partition;
+	return mix(vec3(1.,.57,.29),vec3(.61,.83,1.),smoothstep(.56,.76,fract(seed*7.))) * mix(value,cloth,curtain);
+}
 void fragment(){
 	bool tower = world.x > 6500.0;
 	float x = abs(facing.x) > .5 ? world.z : world.x;
@@ -53,6 +76,16 @@ void fragment(){
 	NORMAL_MAP = texture(wall_n,st).rgb;
 	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*(1.-aperture)*(1.-roof)*fade;
 	EMISSION = vec3(.96,.53,.22)*step(after_dark ? .56 : .81,light)*aperture*(after_dark ? 1.35 : .75);
+	if(tower && aperture>0. && length(VERTEX)<72.){
+		vec3 sight = mat3(INV_VIEW_MATRIX)*(-VIEW);
+		float detail = 1.-smoothstep(38.,72.,length(VERTEX));
+		float facing_view = clamp(dot(VIEW,NORMAL),0.,1.);
+		float clear = detail*smoothstep(.05,.55,facing_view);
+		vec3 room = office(uv,sight,facing,light);
+		float lit = step(after_dark ? .56 : .81,light);
+		EMISSION = mix(EMISSION,room*lit*(after_dark ? 1.35 : .75),clear);
+		ALBEDO = mix(ALBEDO,room*.27,clear*.32);
+	}
 	if(tower && echo_radius >= 0.){
 		float radius = reverse_echo ? 224.-echo_radius : echo_radius;
 		float band = 1.-smoothstep(1.,14.,abs(distance(world,vec3(8100.,49.,-100.))-radius));

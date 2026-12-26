@@ -71,6 +71,14 @@ func _run():
 	chapter._update_life(0.)
 	assert(chapter.contact[0].collision_layer==1)
 	assert(chapter.beams[0].visible)
+	# A cast through the side of the stopped coupe must hit its actual hull.
+	# Freeze simulated motion for one sync, keeping the player on the centreline.
+	chapter.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	var hit = p.move_and_collide(Vector3(3.1,0.,0.),true)
+	assert(hit and hit.get_collider()==chapter.contact[0])
+	chapter.set_physics_process(true)
 	var n := 0
 	for beam in chapter.beams.values():
 		if beam.visible: n += 1
