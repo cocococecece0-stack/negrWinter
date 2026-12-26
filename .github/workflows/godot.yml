@@ -69,7 +69,7 @@ jobs:
               flight) args+=(--garden);;
               atlas) args+=(--show-map);;
             esac
-            timeout 120 xvfb-run -a -s '-screen 0 1600x900x24' env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --resolution 1560x720 -- --touch --photo "${args[@]}" 2>&1 | tee "/tmp/visual-$view.log"
+            timeout 120 xvfb-run -a -s '-screen 0 1600x900x24' env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1560x720 -- --touch --photo "${args[@]}" 2>&1 | tee "/tmp/visual-$view.log"
             ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' "/tmp/visual-$view.log"
             test -s "/tmp/$view.png"
             cp "/tmp/$view.png" build/screenshots/
@@ -101,14 +101,18 @@ jobs:
               flight-clean) args+=(--garden);;
               avenue-storm-clean) args+=(--photo-storm);;
             esac
-            timeout 180 xvfb-run -a -s '-screen 0 1600x900x24' godot --rendering-method mobile --resolution 1560x720 -- "${args[@]}" 2>&1 | tee "/tmp/rd-$view.log"
+            timeout 180 xvfb-run -a -s '-screen 0 1600x900x24' godot --audio-driver Dummy --rendering-method mobile --resolution 1560x720 -- "${args[@]}" 2>&1 | tee "/tmp/rd-$view.log"
             ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' "/tmp/rd-$view.log"
+            grep -q "renderer=mobile" "/tmp/rd-$view.log"
             test -s "/tmp/$view.png"
-            cp "/tmp/$view.png" build/rd-screenshots/"
+            cp "/tmp/$view.png" build/rd-screenshots/
           done
           # Full Forward+ quality, desktop-specific screen-space and fog effects.
-          timeout 240 xvfb-run -a -s '-screen 0 1600x900x24' godot --rendering-method forward_plus --resolution 1560x720 -- --photo --photo-clean --photo-day 2>&1 | tee /tmp/rd-ultra.log
+          rm -f /tmp/avenue-day-clean.png
+          timeout 240 xvfb-run -a -s '-screen 0 1600x900x24' godot --audio-driver Dummy --rendering-method forward_plus --resolution 1560x720 -- --photo --photo-clean --photo-day 2>&1 | tee /tmp/rd-ultra.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/rd-ultra.log
+          grep -q "renderer=forward_plus" /tmp/rd-ultra.log
+          test -s /tmp/avenue-day-clean.png
           cp /tmp/avenue-day-clean.png build/rd-screenshots/forward-plus-day.png
           python3 - <<'VERIFY'
           from PIL import Image
