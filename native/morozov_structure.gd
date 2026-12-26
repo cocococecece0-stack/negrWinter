@@ -13,6 +13,7 @@ var sections: Array[String] = []
 var nodes: Dictionary = {}
 var bodies: Array[RigidBody3D] = []
 var supports: Dictionary = {}
+var effects: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var base_material := StandardMaterial3D.new()
 var damaged_material := StandardMaterial3D.new()
@@ -40,6 +41,10 @@ func build(state_manager: Node) -> void:
 			shape.size = mesh.size
 			collider.shape = shape
 			section.add_child(collider)
+			var fx := preload("res://native/morozov_damage_fx.gd").new()
+			fx.name = "DamageFX"
+			section.add_child(fx)
+			effects[id] = fx
 			add_child(section)
 			sections.append(id)
 			nodes[id] = section
@@ -75,12 +80,15 @@ func _on_state_changed(id: String, state: Dictionary) -> void:
 		return
 	var section: StaticBody3D = nodes[id]
 	var destroyed: bool = state.get("destroyed", false)
-	section.visible = not destroyed
+	section.visible = true
+	section.get_child(0).visible = not destroyed
 	section.set_collision_layer_value(1, not destroyed)
 	section.set_collision_mask_value(1, not destroyed)
 	if destroyed:
+		effects[id].show_collapse()
 		section_collapsed.emit(id)
 	else:
+		effects[id].show_restored()
 		# Rewind can restore a section while fragments are still flying.
 		_clear_near(section.global_position, 2.8)
 
