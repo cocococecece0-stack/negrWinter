@@ -3,6 +3,9 @@ extends Node3D
 ## TAB selects a structural section, D damages, R rewinds, G restores sector.
 var world: Node
 var structure: Node3D
+var interiors: Node3D
+var device_ids: Array[String] = []
+var device_index := 0
 var target_index := 0
 var status: Label
 
@@ -15,6 +18,11 @@ func _ready() -> void:
 	structure.name = "StructuralBuilding"
 	add_child(structure)
 	structure.build(world)
+	interiors = preload("res://native/morozov_interiors.gd").new()
+	interiors.name = "Interiors"
+	add_child(interiors)
+	interiors.build(world)
+	device_ids = interiors.get_device_ids()
 	_make_ui()
 	_refresh_status()
 
@@ -53,7 +61,7 @@ func _make_ui() -> void:
 	panel.position = Vector2(18, 18)
 	layer.add_child(panel)
 	status = Label.new()
-	status.custom_minimum_size = Vector2(440, 0)
+	status.custom_minimum_size = Vector2(620, 0)
 	panel.add_child(status)
 
 func _refresh_status() -> void:
@@ -73,6 +81,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			structure.rewind_section(structure.sections[target_index])
 		KEY_G:
 			structure.rewind_all()
+		KEY_Q:
+			if not device_ids.is_empty():
+				device_index = (device_index + 1) % device_ids.size()
+		KEY_E:
+			if not device_ids.is_empty():
+				interiors.interact(device_ids[device_index])
+		KEY_C:
+			world.create_checkpoint()
+		KEY_V:
+			world.restore_checkpoint()
 		KEY_F5:
 			world.save_world()
 	_refresh_status()
