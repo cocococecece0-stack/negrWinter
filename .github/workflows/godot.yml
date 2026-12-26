@@ -1,6 +1,9 @@
 name: Build negrWinter Godot
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/godot.yml']
   push:
     branches: [main]
     paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/godot.yml']
@@ -28,10 +31,11 @@ jobs:
           unzip -jo /tmp/templates.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$templates"
       - name: Import and test
         run: |
+          set -eo pipefail
           godot --headless --import
           for spec in native/tests/*.gd; do
             godot --headless --path . --script "$spec" 2>&1 | tee /tmp/spec.log
-            ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log
+            if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log; then exit 1; fi
           done
           godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/touch.log
           grep -q 'WINTER PASS' /tmp/touch.log
@@ -59,6 +63,7 @@ jobs:
           path: build/linux/
           if-no-files-found: error
       - name: Native visual inspection (software OpenGL)
+        if: github.event_name != 'pull_request'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers python3-pil ffmpeg
@@ -83,12 +88,14 @@ jobs:
               assert len(im.resize((100, 100)).getcolors(10001)) > 100, path
           VERIFY
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: negrWinter-native-screenshots
           path: build/screenshots/
           if-no-files-found: error
 
       - name: Native RenderingDevice high-quality frames (software Vulkan)
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p build/rd-screenshots
           vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
@@ -126,13 +133,14 @@ jobs:
               assert len(im.resize((100,100)).getcolors(10001))>100,path
           VERIFY
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         with:
           name: negrWinter-rendering-device-screenshots
           path: build/rd-screenshots/
           if-no-files-found: warn
 
       - name: Capture actual native locomotion demo (silent)
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p build/motion
           vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
@@ -146,13 +154,14 @@ jobs:
           cp /tmp/negrwinter-motion/motion.json build/motion/
           ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames -of json build/motion/negrWinter-locomotion.mp4
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         with:
           name: negrWinter-locomotion-demo
           path: build/motion/
           if-no-files-found: warn
 
       - name: Native desktop Ultra 4K frame
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p build/ultra-4k
           vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
@@ -168,7 +177,7 @@ jobs:
           VERIFY
           cp /tmp/avenue-day-clean-4k.png /tmp/avenue-day-clean-4k.json build/ultra-4k/
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         with:
           name: negrWinter-Ultra-4K
           path: build/ultra-4k/

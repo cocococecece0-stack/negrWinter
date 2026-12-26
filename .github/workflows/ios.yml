@@ -1,6 +1,9 @@
 name: negrWinter iOS
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
   push:
     branches: [main]
     paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
