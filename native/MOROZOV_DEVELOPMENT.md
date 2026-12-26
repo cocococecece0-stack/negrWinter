@@ -43,3 +43,11 @@ godot --headless --path . --script res://native/tests/test_morozov_scene.gd
 4. Add fractured mesh assets, reverse-assembly animation, sound and particles.
 5. Persist multi-sector checkpoint manifests with safe save recovery.
 6. Profile performance and memory on target desktop and mobile devices.
+
+## Four-stage structural pass (December 2026)
+1. `morozov_structural_kit.gd` replaces filled cubes with beams, slabs, and collidable wall strips. The ground-floor central bay has front and rear openings.
+2. `morozov_facades.gd` uses an open frame rather than covering the doorway with an opaque wall.
+3. `morozov_stairwell.gd` includes eight inclined collision ramps underneath 72 visual steps. **Traversal still requires an in-game walkthrough**; this test checks generated geometry, not a pathfinding proof.
+4. `world_state.gd` validates primary save JSON and falls back to the existing `.bak` file when corrupt; regression tests exercise the fallback.
+
+**Not finished:** wall-by-wall persistent destruction, proper load-bearing redistribution, realistic meshes/textures, player animations, and verified end-to-end apartment access. The demo remains a separate scene. The four-stage pass is an engineering blockout, not a production-ready level.
