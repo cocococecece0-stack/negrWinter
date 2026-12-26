@@ -12,6 +12,7 @@ uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform float rain_wetness : hint_range(0.,1.) = 0.;
 varying flat float kind;
 varying vec2 metres;
 varying vec3 tint;
@@ -39,6 +40,10 @@ void fragment(){
 		colour *= 1.-.23*damp;
 		bump = texture(asphalt_n,st).rgb;
 		strength = .67;
+		float puddle = smoothstep(.35,.68,texture(asphalt_r,metres*.035).r)*rain_wetness;
+		rough = mix(rough,.075,puddle);
+		colour *= mix(1.,.56,puddle);
+		strength *= 1.-.85*puddle;
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;
 		colour *= .63 + .56*texture(snow,st).rgb;
