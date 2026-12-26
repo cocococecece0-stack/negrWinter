@@ -1,0 +1,105 @@
+extends CharacterBody3D
+## First-person controller for Morozov. WASD, Shift, Space, E, F, R.
+@export var speed := 5.0
+@export var sprint_speed := 8.0
+@export var mouse_sensitivity := 0.0025
+var camera: Camera3D
+var ray: RayCast3D
+var structure: Node3D
+var interiors: Node3D
+var world: Node
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.38
+	capsule.height = 1.8
+	var collider := CollisionShape3D.new()
+	collider.shape = capsule
+	add_child(collider)
+	camera = Camera3D.new()
+	camera.position.y = 0.65
+	camera.current = true
+	add_child(camera)
+	ray = RayCast3D.new()
+	ray.target_position = Vector3(0, 0, -4.5)
+	ray.collision_mask = 1
+	ray.enabled = true
+	camera.add_child(ray)
+	if not OS.has_feature("headless"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func configure(s: Node3D, i: Node3D, w: Node) -> void:
+	structure = s
+	interiors = i
+	world = w
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * mouse_sensitivity)
+		camera.rotate_x(-event.relative.y * mouse_sensitivity)
+		camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+			KEY_E:
+				interact_aimed()
+			KEY_F:
+				damage_aimed()
+			KEY_R:
+				rewind_aimed()
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= 18.0 * delta
+	elif Input.is_key_pressed(KEY_SPACE):
+		velocity.y = 5.0
+	var movement := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W):
+		movement.y -= 1
+	if Input.is_key_pressed(KEY_S):
+		movement.y += 1
+	if Input.is_key_pressed(KEY_A):
+		movement.x -= 1
+	if Input.is_key_pressed(KEY_D):
+		movement.x += 1
+	var direction := global_transform.basis * Vector3(movement.normalized().x, 0, movement.normalized().y)
+	var current_speed := sprint_speed if Input.is_key_pressed(KEY_SHIFT) else speed
+	velocity.x = direction.x * current_speed
+	velocity.z = direction.z * current_speed
+	move_and_slide()
+
+func aimed_id() -> String:
+	ray.force_raycast_update()
+	if not ray.is_colliding():
+		return ""
+	var hit: Object = ray.get_collider()
+	for id in structure.nodes:
+		if structure.nodes[id] == hit:
+			return id
+	for id in interiors.devices:
+		var node: Node = interiors.devices[id]["node"]
+		if hit == node or node.is_ancestor_of(hit):
+			return id
+	return ""
+
+func interact_aimed() -> bool:
+	var id := aimed_id()
+	if interiors.devices.has(id):
+		return interiors.interact(id)
+	return false
+
+func damage_aimed() -> bool:
+	var id := aimed_id()
+	if structure.nodes.has(id):
+		structure.damage_section(id, 100.0)
+		return true
+	return false
+
+func rewind_aimed() -> bool:
+	var id := aimed_id()
+	if id.is_empty():
+		return false
+	return world.rewind_object(id)
