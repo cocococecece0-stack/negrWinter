@@ -349,7 +349,7 @@ func build(vehicle:Node3D)->void:
 
 # Static winter street variant. Reuses the exact original body curves, omits
 # cabin interior behind opaque glass, and reduces tessellation for five props.
-func build_parked(vehicle: Node3D) -> void:
+func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
 	car = vehicle
 	car.material(trim, Color("202b31"), .66, .15)
 	surface(body_point, 42, 28, car.paint, car, true)
@@ -376,14 +376,16 @@ func build_parked(vehicle: Node3D) -> void:
 		return p
 	surface(hood_snow, 12, 10, car.snow, car, true)
 	for s in [-1, 1]:
-		for z in WHEEL_Z:
+		var wheel_parent := axle if axle else vehicle
+		var y := 0. if axle else .442
+		for z in ([0.] if axle else WHEEL_Z):
 			var tyre := CylinderMesh.new()
 			tyre.top_radius = .438
 			tyre.bottom_radius = .438
 			tyre.height = .30
 			tyre.radial_segments = 24
 			tyre.rings = 1
-			var wheel: MeshInstance3D = car.mesh_piece(tyre, car.rubber, Vector3(s * .904, .442, z), car)
+			var wheel: MeshInstance3D = car.mesh_piece(tyre, car.rubber, Vector3(s * .904, y, z), wheel_parent)
 			wheel.rotation.z = PI * .5
 			var rim := CylinderMesh.new()
 			rim.top_radius = .29
@@ -391,11 +393,11 @@ func build_parked(vehicle: Node3D) -> void:
 			rim.height = .04
 			rim.radial_segments = 24
 			rim.rings = 1
-			var hub: MeshInstance3D = car.mesh_piece(rim, car.metal, Vector3(s * 1.061, .442, z), car)
+			var hub: MeshInstance3D = car.mesh_piece(rim, car.metal, Vector3(s * 1.061, y, z), wheel_parent)
 			hub.rotation.z = PI * .5
 			for k in 5:
 				var angle := k * TAU / 5.
-				var spoke := box(Vector3(s * 1.086, .442 + .14 * cos(angle), z + .14 * sin(angle)), Vector3(.016, .22, .046), trim, car)
+				var spoke := box(Vector3(s * 1.086, y + .14 * cos(angle), z + .14 * sin(angle)), Vector3(.016, .22, .046), trim, wheel_parent)
 				spoke.rotation.x = angle
 		# Mirrors and two pairs of inset lamp lenses.
 		oval(Vector3(s * .99, 1.08, -.68), Vector3(.23, .12, .18), car.paint, car)
