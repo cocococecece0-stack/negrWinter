@@ -25,6 +25,7 @@ var glow := StandardMaterial3D.new()
 var lamps: Array[OmniLight3D] = []
 var doors: Array[AnimatableBody3D] = []
 var aperture := 0.
+var visitor_near := false
 var display := Label3D.new()
 var feature: Node3D
 var switch_position: Vector3
@@ -377,7 +378,7 @@ func _physics_process(dt: float):
 		if near and not player.playing: player.play()
 		elif not near and player.playing: player.stop()
 	failure = maxf(0.,failure-dt)
-	var open := absf(p.x)<2.3 and absf(p.z-front)<4.5 and p.y<3.6
+	var open := visitor_near or (absf(p.x)<2.3 and absf(p.z-front)<4.5 and p.y<3.6)
 	var next := move_toward(aperture,1. if open else 0.,dt*3.)
 	if aperture==next: return
 	aperture = next

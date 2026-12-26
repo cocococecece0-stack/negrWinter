@@ -10,6 +10,15 @@ const CAR_STOP := 13.5
 const WALK_STOP := 10.5
 const RADIUS := .438
 const HISTORY := 256
+const Visit = preload("res://native/aurelia_visit.gd")
+var visit: Visit
+
+func enable_visits():
+	assert(state.size()>Visit.SLOT)
+	visit = Visit.new()
+	state[Visit.SLOT] = Vector4.ZERO
+	turns[Visit.SLOT] = PI*.5
+
 var state := PackedVector4Array()
 var positions := PackedVector2Array()
 var turns := PackedFloat64Array()
@@ -60,6 +69,9 @@ func advance(dt: float, time: float, player: Vector3, wet: bool, reverse: bool):
 			state[i] = previous[cursor*count+i]
 			turns[i] = old_turns[cursor*count+i]
 	for i in count:
+		if visit and i==Visit.SLOT:
+			positions[i] = visit.origin+visit.point(state[i].x)
+			continue
 		var vertical := i%4<2
 		var direction := -1. if i%2==0 else 1.
 		var along := player.z if vertical else player.x
@@ -94,11 +106,16 @@ func advance(dt: float, time: float, player: Vector3, wet: bool, reverse: bool):
 	for i in count:
 		old_turns[cursor*count+i] = turns[i]
 		previous[cursor*count+i] = state[i]
-		_step(i,dt,time,player,wet)
+		if visit and i==Visit.SLOT:
+			visit.step(self,dt,player,wet)
+		else:
+			_step(i,dt,time,player,wet)
 	cursor = (cursor+1)%HISTORY
 	available = mini(available+1,HISTORY)
 	for i in count:
-		if i%4<2: positions[i].y = state[i].x
+		if visit and i==Visit.SLOT:
+			positions[i] = visit.origin+visit.point(state[i].x)
+		elif i%4<2: positions[i].y = state[i].x
 		else: positions[i].x = state[i].x
 
 func _step(i: int, dt: float, time: float, player: Vector3, wet: bool):
