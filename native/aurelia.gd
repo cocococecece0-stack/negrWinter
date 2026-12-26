@@ -353,7 +353,6 @@ func lighting(dark: bool, persist := true):
 	env.fog_density = .007 if night else .005
 	env.fog_light_color = Color("192740") if night else Color("e3b998")
 	env.sky.sky_material.sky_horizon_color = Color("213259") if night else Color("feb77e")
-	env.sky.sky_material.ground_horizon_color = env.sky.sky_material.sky_horizon_color
 	env.sky.sky_material.sky_top_color = Color("080e22") if night else Color("406784")
 	env.ambient_light_color = Color("657da7") if night else Color("95adc2")
 	env.ambient_light_energy = .62 if night else .82
@@ -361,6 +360,10 @@ func lighting(dark: bool, persist := true):
 	for lamp in get_children():
 		if lamp is OmniLight3D: lamp.visible = night
 	if raining: _rain_atmosphere()
+	var sky = env.sky.sky_material
+	sky.ground_horizon_color = sky.sky_horizon_color
+	city.tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
+	city.tower_material.set_shader_parameter("zenith",sky.sky_top_color)
 	if persist:
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
@@ -375,6 +378,7 @@ func _build_life():
 	for i in (12 if mobile else 24):
 		var actor := Node3D.new()
 		traffic.add_child(actor)
+		actor.rotation.y = (0.0 if i%2==0 else PI) if i%4<2 else (PI*.5 if i%2==0 else -PI*.5)
 		actors.append(actor)
 		var parts := []
 		if i % 3 == 0:
@@ -413,7 +417,6 @@ func _build_life():
 
 		if i%3 == 0: proxies[i] = actor.get_child(-1)
 	builder.free()
-	_update_life(0.)
 
 func _update_life(_dt: float):
 	var p: Vector3 = city.scene.player.position-HUB
@@ -433,7 +436,6 @@ func _update_life(_dt: float):
 		var along := phase+roundf((forward-phase)/240.)*240.
 		var offset := road+lane*(3.1 if car else 8.8)
 		actor.position = Vector3(offset,-.085,along) if vertical else Vector3(along,-.085,offset)
-		actor.rotation.y = (0.0 if lane<0 else PI) if vertical else (PI*.5 if lane<0 else -PI*.5)
 		var distance := actor.position.distance_to(p)
 		actor.visible = distance<94. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
 		if not actor.visible: continue
@@ -441,7 +443,7 @@ func _update_life(_dt: float):
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
 			cars[i].visible = close
 			proxies[i].visible = not close
-		elif distance<54.:
+		else:
 			var swing := sin(clock*5.5+i)*.48
 			for j in 4:
 				limbs[i][j].rotation.x = swing * (1.0 if j in [0,3] else -1.0)
@@ -500,6 +502,8 @@ func set_rain(enabled: bool, persist := true):
 	raining = enabled
 	rain.emitting = enabled
 	rain.visible = enabled
+	if enabled:
+		rain.position = city.scene.player.position-HUB+Vector3.UP*7.
 	city.basic.set_shader_parameter("rain_wetness",1.0 if enabled else 0.0)
 	lighting(night,false)
 	if persist:

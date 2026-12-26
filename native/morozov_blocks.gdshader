@@ -4,6 +4,8 @@ uniform sampler2D wall_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform float echo_radius = -1.0;
 uniform bool reverse_echo = false;
 uniform bool after_dark = false;
+uniform vec3 horizon : source_color = vec3(0.996, 0.467, 0.494);
+uniform vec3 zenith : source_color = vec3(0.251, 0.404, 0.518);
 uniform bool brick = false;
 varying vec2 metres;
 varying vec3 world;
@@ -36,13 +38,14 @@ void fragment(){
 	if(tower){
 		vec3 ray = reflect(-VIEW,NORMAL);
 		float elevation = (INV_VIEW_MATRIX*vec4(ray,0.)).y;
-		vec3 reflected = mix(vec3(.85,.45,.22),vec3(.08,.23,.38),smoothstep(-.08,.54,elevation));
+		vec3 reflected = mix(horizon,zenith,smoothstep(-.08,.54,elevation));
+		reflected = mix(vec3(.035,.048,.066),reflected,smoothstep(-.36,.02,elevation));
 		glass = mix(glass,reflected,.38+.24*pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.));
 		glass *= .77+.23*light;
-		if(after_dark){glass *= vec3(.08,.14,.29);}
+		if(after_dark){glass = mix(glass*vec3(.08,.14,.29),reflected,.55);}
 	}
 	glass *= .76+.24*pane;
-	float roof = step(.6,facing.y);
+	float roof = step(.6,tower ? abs(facing.y) : facing.y);
 	float fade = 1.-smoothstep(100.,235.,length(VERTEX));
 	aperture *= (1.-roof)*fade;
 	ALBEDO = mix(mix(stone,glass,aperture),tower ? vec3(.16,.21,.24) : vec3(.67,.76,.83),roof);

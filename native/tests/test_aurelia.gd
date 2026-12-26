@@ -62,8 +62,13 @@ func verify_districts():
 	clear_slot()
 	enter()
 	var chapter = city.chapter
+	var sky = demo.weather_environment.environment.sky.sky_material
+	var clear_horizon = city.tower_material.get_shader_parameter("horizon")
 	chapter.set_rain(true)
+	assert(city.tower_material.get_shader_parameter("horizon") != clear_horizon)
 	chapter.lighting(true)
+	assert(city.tower_material.get_shader_parameter("horizon") == sky.sky_horizon_color)
+	assert(city.tower_material.get_shader_parameter("zenith") == sky.sky_top_color)
 	for i in 4:
 		chapter.visit(i)
 		for tick in 3: await physics_frame
@@ -94,13 +99,19 @@ func verify_districts():
 	var gallery = chapter.nearby_gallery()
 	assert(gallery and gallery.exhibit==1)
 	assert(chapter.status().contains("Макет"))
-	assert(chapter.roofs.has(Vector4(gallery.global_position.x,gallery.global_position.z,
-		chapter.roofs[0].z,chapter.roofs[0].w)))
+	var sheltered := false
+	for roof in chapter.roofs:
+		if absf(p.position.x-roof.x)<roof.z and absf(p.position.z-roof.y)<roof.w:
+			sheltered = true
+	assert(sheltered)
 	tap("USE")
 	assert(gallery.exhibit==2 and chapter.stage==0)
 	touch.set_enabled(false)
 	assert(chapter.status().contains("E ·"))
-	assert(p.interact_aimed())
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	p._unhandled_input(key)
 	assert(gallery.exhibit==3)
 	await walk(429,10)
 	assert(chapter.nearby_gallery()==null)
@@ -123,6 +134,9 @@ func verify_districts():
 	p.position.z = 50.1
 	chapter._update_life(0.)
 	assert(car.position.is_equal_approx(before))
+	p.position.z = -20
+	chapter._update_life(0.)
+	assert(car.visible and not chapter.cars[0].visible and chapter.proxies[0].visible)
 	assert(city.travel(0))
 	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
 	assert(demo.get_node("Snowfall").visible)

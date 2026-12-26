@@ -34,7 +34,7 @@ jobs:
           set -eo pipefail
           godot --headless --import
           for spec in native/tests/*.gd; do
-            godot --headless --path . --script "$spec" 2>&1 | tee /tmp/spec.log
+            godot --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
             if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log; then exit 1; fi
           done
           godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/touch.log
