@@ -22,7 +22,13 @@ var marker: MeshInstance3D
 var platform: Node3D
 var traffic: Node3D
 var actors: Array[Node3D] = []
-var limbs := {}
+const Flow = preload("res://native/aurelia_flow.gd")
+const Walker = preload("res://native/aurelia_walker.gd")
+var flow: Flow
+var axles := {}
+var tails := {}
+var walkers := {}
+var pose_frame := 0
 const Gallery = preload("res://native/aurelia_gallery.gd")
 var street := preload("res://native/aurelia_street.gd").new()
 var rain_grid := Vector2i(-999,-999)
@@ -108,10 +114,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			road.append([p+Vector3.UP*.72,Vector3(2.5,.65,2.5),Color("47694e"),0])
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
-	# Zebra crossings at intersections. Keep the road and markings in one batch.
-	for side in [-1,1]:
-		for stripe in 9:
-			road.append([Vector3(stripe*1.4-5.6,-.068,side*9),Vector3(.7,.01,3.2),STONE,0])
+	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)
 
 static func _roof(body, base: Vector3, width: float, depth: float):
 	var pos: Vector3 = body.position+base
@@ -374,11 +377,22 @@ func _build_life():
 	add_child(traffic)
 	var mobile := OS.has_feature("mobile") or OS.has_feature("ios")
 	var builder := preload("res://native/morozov_parked_cars.gd").new()
-	builder.bake_model(false)
-	for i in (12 if mobile else 24):
+	var axle := preload("res://native/morozov_parked_cars.gd").new()
+	builder.bake_model(false,axle)
+	axle._bake()
+	var tail := -1
+	for surface in builder.shared_mesh.get_surface_count():
+		if builder.shared_mesh.surface_get_material(surface)==builder.tail_material: tail = surface
+	var shape := SphereMesh.new()
+	shape.radial_segments = 10
+	shape.rings = 5
+	var cloth := StandardMaterial3D.new()
+	cloth.vertex_color_use_as_albedo = true
+	cloth.roughness = .86
+	flow = Flow.new(12 if mobile else 24)
+	for i in flow.state.size():
 		var actor := Node3D.new()
 		traffic.add_child(actor)
-		actor.rotation.y = (0.0 if i%2==0 else PI) if i%4<2 else (PI*.5 if i%2==0 else -PI*.5)
 		actors.append(actor)
 		var parts := []
 		if i % 3 == 0:
@@ -390,6 +404,15 @@ func _build_life():
 			coupe.set_surface_override_material(builder.paint_surface,finish)
 			actor.add_child(coupe)
 			cars[i] = coupe
+			tails[i] = builder.tail_material.duplicate()
+			coupe.set_surface_override_material(tail,tails[i])
+			axles[i] = []
+			for z in preload("res://native/coupe_model.gd").WHEEL_Z:
+				var pair := MeshInstance3D.new()
+				pair.mesh = axle.shared_mesh
+				pair.position = Vector3(0,.442,z)
+				coupe.add_child(pair)
+				axles[i].append(pair)
 			parts = [[Vector3(0,.65,0),Vector3(1.8,.65,4.2),paint,3],
 				[Vector3(0,1.15,-.25),Vector3(1.55,.65,2.1),STEEL,3],
 				[Vector3(0,1.49,-.25),Vector3(1.5,.12,1.9),paint,3]]
@@ -398,55 +421,39 @@ func _build_life():
 					parts.append([Vector3(side*.89,.35,end*1.35),Vector3(.32,.65,.68),Color("171c22"),0])
 				parts.append([Vector3(side*.64,.68,-2.12),Vector3(.42,.18,.05),Color("fff2ce"),0])
 				parts.append([Vector3(side*.64,.68,2.12),Vector3(.42,.18,.05),Color("b82d39"),0])
+			city._batch(actor,parts,city.basic)
+			proxies[i] = actor.get_child(-1)
 		else:
-			parts = [[Vector3(0,1.12,0),Vector3(.48,.65,.29),TONES[i%4],0],
-				[Vector3(0,1.62,0),Vector3(.24,.29,.24),Color("c9a68e"),0]]
-			for side in [-1,1]:
-				var leg := Node3D.new()
-				actor.add_child(leg)
-				leg.position = Vector3(side*.15,.82,0)
-				city._batch(leg,[[Vector3(0,-.38,0),Vector3(.19,.76,.22),STEEL,0]],city.basic)
-				var arm := Node3D.new()
-				actor.add_child(arm)
-				arm.position = Vector3(side*.32,1.34,0)
-				city._batch(arm,[[Vector3(0,-.29,0),Vector3(.14,.58,.18),TONES[i%4],0]],city.basic)
-				if not limbs.has(i): limbs[i] = []
-				limbs[i].append(leg)
-				limbs[i].append(arm)
-		city._batch(actor,parts,city.basic)
-
-		if i%3 == 0: proxies[i] = actor.get_child(-1)
+			var walker := Walker.new()
+			actor.add_child(walker)
+			walker.setup(shape,cloth,TONES[i%4],i)
+			walkers[i] = walker
 	builder.free()
+	axle.free()
 
-func _update_life(_dt: float):
+func _update_life(dt: float):
 	var p: Vector3 = city.scene.player.position-HUB
+	pose_frame += 1
+	flow.advance(dt,clock,p,raining,pulse>0. and ending=="rewind")
 	for i in actors.size():
 		var actor := actors[i]
-		var car := i%3==0
-		var vertical := i%4<2
-		var lane := -1.0 if i%2==0 else 1.0
-		# Alternate even and odd streets. Recycle only beyond the visible
-		# corridor, never translate a nearby actor at a streaming boundary.
-		var across := p.x if vertical else p.z
-		var forward := p.z if vertical else p.x
-		var parity := floori(i/4.)%2
-		var origin := parity*100.0
-		var road := origin+roundf((across-origin)/200.)*200.
-		var phase := clock*(8.0 if car else 1.35)*lane+i*23.
-		var along := phase+roundf((forward-phase)/240.)*240.
-		var offset := road+lane*(3.1 if car else 8.8)
-		actor.position = Vector3(offset,-.085,along) if vertical else Vector3(along,-.085,offset)
+		var pos := flow.positions[i]
+		actor.position = Vector3(pos.x,-.085,pos.y)
 		var distance := actor.position.distance_to(p)
-		actor.visible = distance<94. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
+		actor.visible = distance<94. and absf(pos.x)<990. and absf(pos.y)<990.
 		if not actor.visible: continue
-		if car:
+		var heading := (0.0 if i%2==0 else PI) if i%4<2 else (PI*.5 if i%2==0 else -PI*.5)
+		actor.rotation.y = heading+flow.turns[i]
+		var motion := flow.state[i]
+		if i%3==0:
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
 			cars[i].visible = close
 			proxies[i].visible = not close
-		else:
-			var swing := sin(clock*5.5+i)*.48
-			for j in 4:
-				limbs[i][j].rotation.x = swing * (1.0 if j in [0,3] else -1.0)
+			if close:
+				for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
+				tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
+		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
+			walkers[i].pose(motion.z,motion.y)
 
 func _update_roofs(player: Vector3):
 	# Quantise the emitter centre to 10 m. A 24 m margin covers half a bin,

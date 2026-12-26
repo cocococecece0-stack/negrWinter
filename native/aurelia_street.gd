@@ -3,8 +3,13 @@ extends RefCounted
 const PROPS := ["painted_wooden_bench", "metal_trash_can", "fire_hydrant"]
 var meshes := {}
 var finishes := {}
+var lens_mesh := CylinderMesh.new()
 
 func _init():
+	lens_mesh.top_radius = .136
+	lens_mesh.bottom_radius = .136
+	lens_mesh.height = .072
+	lens_mesh.radial_segments = 12
 	for id in PROPS:
 		var source: Node = load("res://assets/scans/%s.glb" % id).instantiate()
 		var model: MeshInstance3D = source.find_children("*","MeshInstance3D",true,false)[0]
@@ -50,3 +55,52 @@ func furnish(body: StaticBody3D, manager, station: bool):
 		batch.visibility_range_end = 115
 		batch.visibility_range_end_margin = 8
 		body.add_child(batch)
+
+
+func crossing(body: StaticBody3D, road: Array, local: Vector3, flow, manager):
+	var dark := Color("23353c")
+	var paint := Color("e2dfcd")
+	var closed: bool = flow.closed(local.x,local.z)
+	var lenses := MultiMesh.new()
+	if not closed:
+		lenses.mesh = lens_mesh
+		lenses.transform_format = MultiMesh.TRANSFORM_3D
+		lenses.use_custom_data = true
+		lenses.instance_count = 16
+	for i in 4:
+		var axis := Basis(Vector3.UP,i*PI*.5)
+		if closed:
+			# Keep the approach to the panoramic lift open on foot.
+			for side in [-1,1]:
+				manager._solid(body,axis*Vector3(side*3.6,.44,16),axis_scale(i,5.6,1.05,.2))
+				for y in [.42,.83]:
+					road.append([axis*Vector3(side*3.6,y,16),axis_scale(i,5.6,.25,.18),paint,0])
+					for j in 4:
+						road.append([axis*Vector3(side*(1.5+j*1.4),y,16.1),axis_scale(i,.64,.25,.04),Color("e8662a"),0])
+				for x in [1.4,5.8]:
+					road.append([axis*Vector3(side*x,.42,16),axis_scale(i,.15,1.,.15),dark,3])
+			continue
+		for stripe in 9:
+			road.append([axis*Vector3(stripe*1.4-5.6,-.064,8.8),axis_scale(i,.7,.01,3.),paint,0])
+		road.append([axis*Vector3(3.5,-.06,11.),axis_scale(i,6.6,.015,.32),paint,0])
+		road.append([axis*Vector3(7.52,2.4,11.4),Vector3(.17,5,.17),dark,3])
+		road.append([axis*Vector3(5.4,4.86,11.4),axis_scale(i,4.4,.16,.16),dark,3])
+		road.append([axis*Vector3(3.35,4.24,11.4),axis_scale(i,.52,1.27,.32),dark,3])
+		road.append([axis*Vector3(7.52,2.25,11.4),axis_scale(i,.45,.48,.35),dark,3])
+		for j in 4:
+			var point := Vector3(7.52,2.25,11.6) if j==3 else Vector3(3.35,3.86+j*.38,11.58)
+			lenses.set_instance_transform(i*4+j,Transform3D(axis*Basis(Vector3.RIGHT,PI*.5),axis*point))
+			lenses.set_instance_custom_data(i*4+j,Color(float(i%2),float(j)/3.,0,1))
+	if closed: return
+	var mount := Node3D.new()
+	mount.name = "Crossing"
+	body.add_child(mount)
+	var lights := MultiMeshInstance3D.new()
+	lights.multimesh = lenses
+	lights.material_override = flow.lights
+	lights.visibility_range_end = 135.
+	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mount.add_child(lights)
+
+static func axis_scale(i: int, x: float,y: float,z: float) -> Vector3:
+	return Vector3(x,y,z) if i%2==0 else Vector3(z,y,x)

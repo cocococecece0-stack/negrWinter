@@ -58,6 +58,65 @@ func walk(x: float,z: float):
 	print("Aurelia ",p.position-Chapter.HUB)
 	assert(Vector2(p.position.x-dest.x,p.position.z-dest.z).length()<.4)
 
+const Flow = preload("res://native/aurelia_flow.gd")
+
+func verify_flow():
+	var high := Vector3(0,48,0)
+	for tick in 400:
+		var t := tick*.1
+		assert(Flow.phase(t,true)==Flow.RED or Flow.phase(t,false)==Flow.RED)
+		for axis in [true,false]:
+			if Flow.walk_allowed(t,axis): assert(Flow.phase(t,axis)==Flow.GREEN)
+	var traffic := Flow.new(1)
+	traffic.state[0] = Vector4(34,8.,0.,0.)
+	for tick in 300: traffic.advance(1./60.,22.+tick/60.,high,false,false)
+	assert(absf(traffic.state[0].x-Flow.CAR_STOP)<.02)
+	assert(traffic.state[0].w==1.)
+	for tick in 60: traffic.advance(1./60.,tick/60.,high,false,false)
+	assert(traffic.state[0].x<Flow.CAR_STOP and traffic.state[0].y>2.)
+	var player := Vector3(3.1,1,30)
+	for wet in [false,true]:
+		traffic.state[0] = Vector4(50.,0.,0.,0.)
+		for tick in 300:
+			traffic.advance(1./60.,tick/60.,player,wet,false)
+			assert(traffic.state[0].x>=33.34)
+		assert(traffic.state[0].y==0. and traffic.state[0].w==1.)
+		var saved := traffic.state[0]
+		for tick in 240: traffic.advance(1./60.,5.+tick/60.,high,wet,false)
+		assert(traffic.state[0].x<saved.x-10.)
+		for tick in 240: traffic.advance(1./60.,9.-tick/60.,high,wet,true)
+		assert(traffic.state[0]==saved)
+	# A pedestrian stranded on the zebra has priority even on vehicle green.
+	var group := Flow.new(3)
+	group.state[0] = Vector4(22.,7.,0.,0.)
+	group.state[2] = Vector4(3.1,0.,0.,0.)
+	for tick in 360:
+		group.state[2] = Vector4(3.1,0.,0.,0.)
+		group.advance(1./60.,tick/60.,high,false,false)
+	assert(group.state[0].x<-5.4 and group.state[0].x> -5.6 and group.state[0].y==0.)
+	group.state[2] = Vector4(15.,1.55,0.,0.)
+	for tick in 240: group.advance(1./60.,8.+tick/60.,high,false,false)
+	assert(absf(group.state[2].x-Flow.WALK_STOP)<.02)
+	for tick in 120: group.advance(1./60.,20.+tick/60.,high,false,false)
+	assert(group.state[2].x<Flow.WALK_STOP-1.)
+	var turn := Flow.new(1)
+	turn.state[0] = Vector4(-65.,7.,0.,0.)
+	for tick in 480:
+		turn.advance(1./60.,tick/60.,Vector3(0,4,-70),false,false)
+		assert(turn.positions[0].y > -81.)
+	assert(turn.turns[0]==PI and turn.positions[0].x<0. and turn.positions[0].y> -70.)
+	for count in [12,24]:
+		var pool := Flow.new(count)
+		for tick in 2700:
+			pool.advance(1./60.,tick/60.,Vector3(400,4,400),false,false)
+			if tick%6: continue
+			for i in range(0,count,3):
+				if pool.positions[i].distance_to(Vector2(400,400))>90.: continue
+				for j in range(i+3,count,3):
+					assert(pool.positions[i].distance_to(pool.positions[j])>3.)
+		for i in range(0,count,3): assert(pool.state[i].z>60.)
+	print("PASS: signal phases, dry/wet braking, pedestrian priority, replay, archive turn and 12/24 actor pools")
+
 func verify_districts():
 	clear_slot()
 	enter()
@@ -126,7 +185,8 @@ func verify_districts():
 	assert(city.tiles[city.center].get_node("Gallery").exhibit==3)
 	# A streamed cell change must not move a nearby car by a block.
 	p.position = Chapter.HUB+Vector3(0,1,49.9)
-	chapter.clock = -6.25
+	chapter.flow.state[0] = Vector4(50.,0.,0.,1.)
+	chapter.clock = 0.
 	chapter._update_life(0.)
 	var car = chapter.actors[0]
 	var before: Vector3 = car.position
@@ -134,6 +194,16 @@ func verify_districts():
 	p.position.z = 50.1
 	chapter._update_life(0.)
 	assert(car.position.is_equal_approx(before))
+	assert(chapter.axles[0].size()==2 and chapter.tails[0].emission_energy_multiplier>4.)
+	var rig = chapter.walkers[1]
+	assert(rig.multimesh.instance_count==14)
+	rig.pose(.76,1.55)
+	assert(rig.knee_flex>.7)
+	rig.pose(.76,0.)
+	assert(is_zero_approx(rig.knee_flex))
+	assert(city.tiles[city.center].get_node("Crossing").get_child(0).multimesh.instance_count==16)
+	for tick in 24: chapter._update_life(1./60.)
+	assert(chapter.axles[0][0].rotation.x<0. and chapter.tails[0].emission_energy_multiplier<1.)
 	p.position.z = -20
 	chapter._update_life(0.)
 	assert(car.visible and not chapter.cars[0].visible and chapter.proxies[0].visible)
@@ -143,6 +213,7 @@ func verify_districts():
 	print("PASS: four districts, street continuity, gallery walk, touch and keyboard exhibits, weather persistence")
 
 func _run():
+	verify_flow()
 	await verify_districts()
 	for choice in ["send","rewind"]:
 		clear_slot()

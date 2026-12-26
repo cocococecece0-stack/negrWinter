@@ -31,7 +31,7 @@ func box_piece(pos: Vector3, size: Vector3, mat: Material, parent: Node3D = self
 	mesh.size = size
 	return mesh_piece(mesh, mat, pos, parent)
 
-func bake_model(with_snow := true) -> void:
+func bake_model(with_snow := true, axle: Node3D = null) -> void:
 	material(paint, Color("52616c"), .42, .48)
 	material(glass, Color("293a47"), .18, .05)
 	material(rubber, Color("1d2328"), .9, .0)
@@ -39,7 +39,7 @@ func bake_model(with_snow := true) -> void:
 	material(light_material, Color("c0cbd0"), .32, .16)
 	material(tail_material, Color("762c33"), .36, .1)
 	material(snow, Color("cbd9e0"), .88, .0)
-	preload("res://native/coupe_model.gd").new().build_parked(self)
+	preload("res://native/coupe_model.gd").new().build_parked(self,axle)
 	if not with_snow:
 		for child in get_children():
 			if child is MeshInstance3D and child.material_override == snow:
