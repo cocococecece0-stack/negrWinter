@@ -73,7 +73,7 @@ func toggle():
 	title.text = "Аурелия   /   Районы и маршруты в Морозов" if city.aurelia else "Морозов   /   Записи Лики"
 	if city.aurelia:
 		for i in 4:
-			local_stops[i].text = city.chapter.NAMES[i]
+			local_stops[i].text = city.chapter.NAMES[i]+"\n"+city.chapter.Venue.NAMES[i]
 		local_stops[4].text = "Закат" if city.chapter.night else "Ночь"
 		local_stops[5].text = "Без дождя" if city.chapter.raining else "Дождь"
 	for i in 8:
@@ -90,7 +90,7 @@ func choose(i: int):
 
 func handle(pos: Vector2):
 	if local_row.visible:
-		for i in 5:
+		for i in local_stops.size():
 			if local_stops[i].get_global_rect().has_point(pos):
 				var chapter = scene.districts.chapter
 				if i == 4: chapter.lighting(not chapter.night)
