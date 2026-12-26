@@ -22,6 +22,9 @@ func _ready() -> void:
 	var stairwell := preload("res://native/morozov_stairwell.gd").new()
 	stairwell.name = "Stairwell"
 	add_child(stairwell)
+	var entrance := preload("res://native/morozov_entrance.gd").new()
+	entrance.name = "Entrance"
+	add_child(entrance)
 	structure = preload("res://native/morozov_structure.gd").new()
 	structure.name = "StructuralBuilding"
 	add_child(structure)
