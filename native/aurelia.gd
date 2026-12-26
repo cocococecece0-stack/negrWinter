@@ -155,6 +155,8 @@ func setup(manager):
 	city._batch(platform,[[Vector3.ZERO,Vector3(4,.1,4),GOLD,3],[Vector3(0,.06,0),Vector3(3.5,.04,3.5),STEEL,3]],city.basic)
 	_build_line()
 	_build_life()
+	_build_rain()
+	set_rain(city.scene.world.progress.get("aurelia_rain",false)==true,false)
 	for pos in [Vector3(0,4,-94),Vector3(0,51,-94),Vector3(100,51,-100),Vector3(-11,3,26)]:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color("ffbe74")
@@ -246,6 +248,7 @@ func _physics_process(dt: float):
 	visible = city.scene.player.position.distance_to(HUB) < 360
 	clock += -dt if pulse > 0 and ending=="rewind" else dt
 	_update_life(dt)
+	if raining: rain.position = city.scene.player.position-HUB+Vector3.UP*7.
 	if not visible: return
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
@@ -299,6 +302,8 @@ func status() -> String:
 
 const STOPS := [Vector3(0,1,43),Vector3(400,1,0),Vector3(0,1,400),Vector3(400,1,400)]
 var night := false
+var raining := false
+var rain: GPUParticles3D
 
 func visit(i: int):
 	if direction != 0 or i < 0 or i>=4: return
@@ -327,6 +332,7 @@ func lighting(dark: bool, persist := true):
 	city.tower_material.set_shader_parameter("after_dark",night)
 	for lamp in get_children():
 		if lamp is OmniLight3D: lamp.visible = night
+	if raining: _rain_atmosphere()
 	if persist:
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
@@ -386,3 +392,50 @@ func _update_life(_dt: float):
 			for j in 4:
 				limbs[i][j].rotation.x = swing * (1.0 if j in [0,3] else -1.0)
 		actor.visible = actor.position.distance_to(p)<120. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
+
+func _build_rain():
+	rain = GPUParticles3D.new()
+	rain.amount = 420 if OS.has_feature("mobile") or OS.has_feature("ios") else 900
+	rain.lifetime = 1.1
+	rain.local_coords = false
+	rain.visibility_aabb = AABB(Vector3(-20,-22,-20),Vector3(40,40,40))
+	var motion := ParticleProcessMaterial.new()
+	motion.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	motion.emission_box_extents = Vector3(14,2,14)
+	motion.direction = Vector3(.16,-1,.06)
+	motion.spread = 4
+	motion.initial_velocity_min = 12
+	motion.initial_velocity_max = 18
+	motion.gravity = Vector3(0,-4,0)
+	rain.process_material = motion
+	var streak := BoxMesh.new()
+	streak.size = Vector3(.018,.55,.018)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("849fb9")
+	streak.material = mat
+	rain.draw_pass_1 = streak
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rain.emitting = false
+	add_child(rain)
+
+func _rain_atmosphere():
+	var env: Environment = city.scene.weather_environment.environment
+	env.fog_density = .014
+	env.fog_light_color = Color("28394e") if night else Color("7d8c9c")
+	city.scene.weather_sun.light_energy = .22 if night else .68
+	env.sky.sky_material.sky_top_color = Color("111b2d") if night else Color("657687")
+	env.sky.sky_material.sky_horizon_color = env.fog_light_color
+
+func set_rain(enabled: bool, persist := true):
+	raining = enabled
+	rain.emitting = enabled
+	city.basic.set_shader_parameter("rain_wetness",1.0 if enabled else 0.0)
+	lighting(night,false)
+	if persist:
+		city.scene.world.progress["aurelia_rain"] = enabled
+		city.scene.world.save_world()
+
+func _exit_tree():
+	if is_instance_valid(city):
+		city.basic.set_shader_parameter("rain_wetness",0.0)
