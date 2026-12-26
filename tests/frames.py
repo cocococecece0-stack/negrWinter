@@ -8,8 +8,9 @@ from serve_game import game_page
 name = sys.argv[1]
 mobile = "mob" in sys.argv
 effects = "effects" in sys.argv
+lands = "lands" in sys.argv
 doc = Path(name + ".html").read_bytes()
-if effects:
+if effects or lands:
     marker = b"updateScans(t.position,f),a.update(Be, it, effects(f), at),"
     assert doc.count(marker) == 1
     doc = doc.replace(marker, b"0); if(window.skipping)return; (" + marker)
@@ -77,16 +78,35 @@ with sync_playwright() as w:
     def act(a):
         p.evaluate("""a=>document.querySelector('[data-act="'+a+'"]').click()""", a)
 
-    if "only" not in sys.argv and not effects:
+    if "only" not in sys.argv and not effects and not lands:
         shot("title")
     act(
         "rift"
-        if effects or "rift" in sys.argv
+        if effects or lands or "rift" in sys.argv
         else "arena"
         if "arena" in sys.argv
         else "start"
     )
-    if effects:
+    if lands:
+        p.evaluate("go(8,true)")
+        p.keyboard.press("f")
+        p.evaluate("go(100,true)")
+        p.keyboard.press("4")
+        p.evaluate("go(3,true)")
+        p.keyboard.press("f")
+        p.evaluate("go(110,true)")
+        for index in range(4):
+            act("map")
+            p.evaluate("go(4,true)")
+            if index == 0:
+                p.screenshot(path="tests/world.jpg", quality=94)
+            p.evaluate(
+                'id=>document.querySelector(".a10-landmarks [data-far=\\""+id+"\\"]").click()',
+                index,
+            )
+            p.evaluate("go(12,true)")
+            shot("land" + str(index))
+    elif effects:
         p.evaluate("go(8,true)")
         p.keyboard.press("f")
         p.evaluate("go(42,true)")

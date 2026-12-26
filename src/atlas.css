@@ -1,0 +1,373 @@
+#winter-ui .w2-mapcard.atlas-open {
+  --a10-gold: #f9ca87;
+  --a10-line: #8ec7d72e;
+  display: grid;
+  width: min(100%, 1040px);
+  grid-template-columns: minmax(0, 1fr) minmax(256px, 31%);
+  grid-template-rows: auto auto minmax(130px, 1fr) auto;
+  column-gap: 22px;
+  row-gap: 12px;
+  padding: 20px;
+  max-height: 100%;
+  height: min(100%, 758px);
+  background: radial-gradient(ellipse at 20% 0, #193946 0, #0d202f 50%, #0b1726 95%);
+  color: #e6eff2;
+  border: 1px solid #93bcb95c;
+  border-radius: 15px;
+  scrollbar-width: thin;
+  scrollbar-color: #50858a70 transparent;
+}
+#winter-ui .atlas-open > header {
+  grid-column: 1 / -1;
+}
+#winter-ui .atlas-open .w2-eyebrow {
+  color: var(--a10-gold);
+  letter-spacing: 0.22em;
+  font: 600 10px/1.45 system-ui;
+}
+#winter-ui .atlas-open h2 {
+  margin: 2px 0 0 !important;
+  font: 650 clamp(21px, 3vw, 30px) / 1.16 system-ui;
+  letter-spacing: -0.04em;
+}
+#winter-ui .atlas-open .w2-paper {
+  min-width: 0;
+  margin: 0;
+  grid-column: 1;
+  grid-row: 2 / 5;
+  background: #0a1b2a;
+  border-radius: 10px;
+}
+#winter-ui .atlas-open .w2-paper > svg,
+#winter-ui .atlas-open .w2-maplegend,
+#winter-ui .atlas-open .w2-mapmission {
+  display: none;
+}
+#winter-ui .atlas-open .atlas10 {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: #0c1e2b;
+}
+#winter-ui .atlas10 canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  grid-column: 1/-1;
+  cursor: grab;
+  touch-action: none;
+  border-bottom: 1px solid var(--a10-line);
+}
+.a10-legend,
+.a10-legend span,
+.a10-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.a10-legend {
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 4px;
+  padding: 6px;
+  font-size: 11px;
+  color: #c0d4d8;
+}
+.a10-legend span {
+  gap: 6px;
+}
+.a10-legend i,
+.a10-landmarks i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: 1.6px solid #ccc;
+}
+.a10-legend span:nth-child(1) i {
+  background: #8cffec;
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+  border: none;
+}
+.a10-legend span:nth-child(2) i {
+  border-radius: 50%;
+  border-color: #ffcc78;
+  box-shadow: 0 0 0 2px #ffcc7833;
+}
+.a10-legend span:nth-child(3) i {
+  border-radius: 50%;
+  border-color: #9ec0cf;
+  background: #9ec0cf44;
+}
+.a10-legend span:nth-child(4) i {
+  transform: rotate(45deg);
+  border-color: #8fdbec;
+  background: #8fdbec88;
+}
+.a10-actions {
+  gap: 3px;
+  padding: 4px;
+}
+#winter-ui .a10-actions button {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid var(--a10-line);
+  font: 400 22px/1 system-ui;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: #d3e9e8;
+  background: #172f40;
+}
+#winter-ui .a10-actions button:hover {
+  background: #255067;
+}
+#winter-ui .a10-actions button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+#winter-ui .atlas10 .a10-actions svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.a10-status {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #fff4e0;
+  background: #091829f0;
+  box-shadow: 0 2px 9px #06142360;
+  text-align: center;
+  pointer-events: none;
+  width: max-content;
+  max-width: 78%;
+}
+.a10-status:empty {
+  display: none;
+}
+.a10-sidebar {
+  min-width: 0;
+  grid-column: 2;
+}
+.a10-quest {
+  border-left: 2px solid var(--a10-gold);
+  background: linear-gradient(90deg, #efc98712, #efc98703);
+  padding: 10px 12px;
+}
+.a10-quest span,
+.a10-quest strong,
+.a10-quest small {
+  display: block;
+}
+.a10-quest span {
+  font: 650 10px/1.35 system-ui;
+  color: var(--a10-gold);
+  letter-spacing: 0.14em;
+}
+.a10-quest strong {
+  font: 600 18px/1.3 system-ui;
+  color: #fff5e3;
+  letter-spacing: -0.025em;
+  margin: 4px 0;
+}
+.a10-quest small {
+  font-size: 12px;
+  white-space: pre-wrap;
+  color: #afcfd4;
+}
+.a10-landmarks {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+}
+#winter-ui .a10-landmarks button {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 40px;
+  background: #5ab5cc0c;
+  border: 1px solid var(--a10-line);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+#winter-ui .a10-landmarks button:hover {
+  background: #5ab5cc21;
+  border-color: var(--pin);
+}
+.a10-landmarks button i {
+  border-color: var(--pin);
+  transform: rotate(45deg);
+  flex: none;
+  box-shadow: 0 0 8px -1px var(--pin);
+}
+.a10-landmarks button small {
+  margin-left: auto;
+  color: #9db8c9;
+  white-space: nowrap;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+#winter-ui .atlas-open .w3-dest {
+  grid-column: 2;
+  margin: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #50858a70 transparent;
+  border-top: 1px solid var(--a10-line);
+  padding-right: 4px;
+}
+#winter-ui .atlas-open .w3-dest > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#winter-ui .atlas-open .w3-dest button {
+  padding: 7px 8px !important;
+  justify-content: center;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  min-height: 40px;
+  border-color: var(--a10-line) !important;
+}
+#winter-ui .atlas-open .w3-dest button:not(:disabled):hover {
+  background: #72bbca28 !important;
+}
+#winter-ui .atlas-open .w2-log {
+  grid-column: 2;
+  margin: 0;
+  max-height: 150px;
+  overflow: auto;
+  padding: 6px 0 0;
+}
+@media (max-width: 779px), (max-height: 570px) {
+  #winter-ui .w2-mapcard.atlas-open {
+    display: block;
+    padding: 13px;
+    height: auto;
+    width: min(100%, 600px);
+  }
+  #winter-ui .atlas-open .w2-paper {
+    margin: 12px 0;
+  }
+  #winter-ui .atlas-open .atlas10 {
+    height: auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  #winter-ui .atlas10 canvas {
+    height: clamp(265px, calc(100vw - 52px), 520px);
+  }
+  .a10-legend {
+    padding: 9px 5px 1px;
+    column-gap: 13px;
+  }
+  .a10-actions {
+    gap: 7px;
+    padding: 8px;
+  }
+  #winter-ui .a10-actions button {
+    height: 38px;
+    width: 55px;
+  }
+  .a10-landmarks {
+    grid-template-columns: 1fr 1fr;
+  }
+  #winter-ui .a10-landmarks button {
+    padding: 8px;
+    gap: 7px;
+    font-size: 12px;
+    min-height: 46px;
+  }
+  .a10-landmarks button small {
+    display: none;
+  }
+  #winter-ui .atlas-open .w3-dest {
+    margin: 14px 0;
+    overflow: visible;
+    padding-right: 0;
+  }
+  #winter-ui .atlas-open .w2-log {
+    max-height: none;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #winter-ui .w2-mapcard.atlas-open {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    column-gap: 12px;
+    row-gap: 9px;
+  }
+  #winter-ui .atlas-open .w2-paper {
+    margin: 0;
+    align-self: start;
+    position: sticky;
+    top: 0;
+  }
+  #winter-ui .atlas-open .atlas10 {
+    height: max(180px, calc(100dvh - 126px));
+    grid-template-columns: 1fr auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #winter-ui .atlas10 canvas {
+    height: 100%;
+  }
+  #winter-ui .a10-actions button {
+    height: 34px;
+    width: 35px;
+  }
+  .a10-legend {
+    padding: 3px;
+    column-gap: 9px;
+    font-size: 10px;
+  }
+  .a10-actions {
+    gap: 3px;
+    padding: 4px;
+  }
+}
+#winter-ui .a10-quest {
+  position: relative;
+  padding-right: 50px;
+}
+#winter-ui .a10-quest button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1px solid #ffc37855;
+  border-radius: 8px;
+  background: #f9b47114;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #ffd392;
+}
+#winter-ui .a10-quest button:hover {
+  background: #f9b47130;
+}
+#winter-ui .a10-quest button svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  fill: none;
+}

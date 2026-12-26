@@ -18,6 +18,11 @@ def bundle():
         "eclipse",
         "realm",
         "arcana",
+        "frontier",
+        "leviathan",
+        "saga",
+        "atlas",
+        "score",
     ]:
         marker = "/*@" + module + "*/"
         assert code.count(marker) == 1, marker
@@ -26,6 +31,21 @@ def bundle():
             (src / (module + (".glsl" if module == "eclipse" else ".js"))).read_text(),
         )
     return code
+
+
+def shell():
+    return (
+        (src / "shell.html")
+        .read_text()
+        .replace(
+            "/*@style*/",
+            "\n".join(
+                (src / name).read_text()
+                for name in ["storm.css", "atlas.css", "saga.css"]
+            ),
+        )
+        .replace("@credits", (assets / "CREDITS.txt").read_text())
+    )
 
 
 def build():
@@ -38,16 +58,14 @@ def build():
             ).decode()
             for slot, typ in [("map", "diff"), ("normalMap", "nor_gl")]
         }
-    page = (
-        (src / "shell.html")
-        .read_text()
-        .replace("/*@style*/", (src / "storm.css").read_text())
-        .replace("@credits", (assets / "CREDITS.txt").read_text())
-    )
+    page = shell()
     code = (
         bundle()
         .replace("__MODELS__", (assets / "models.json").read_text())
         .replace("__TEXTURES__", json.dumps(images))
+    )
+    code = code.replace(
+        "__SCORE__", base64.b64encode((assets / "second-sky.mp3").read_bytes()).decode()
     )
     (src.parent / "index.html").write_text(page.replace("/*@game*/", code))
 

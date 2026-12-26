@@ -24,6 +24,19 @@ const realm = (() => {
     [113, 126, -268, 27, 0x86ffd5, "Роща ветра", -2.02, 0.12],
     [307, 109, 132, 20, 0xfa698d, "Сердце затмения", 2.55, 0.24],
   ];
+  // Gate discoveries belong to the explorer, like XP and flight records.
+  const sealKey = "nw10.seals";
+  try {
+    const saved = JSON.parse(localStorage.getItem(sealKey) || "[]");
+    if (Array.isArray(saved)) {
+      for (const index of saved) if (Number.isInteger(index) && zones[index]) discovered.add(index);
+    }
+  } catch {}
+  function unlock(index) {
+    if (discovered.has(index)) return;
+    discovered.add(index);
+    try { localStorage.setItem(sealKey, JSON.stringify([...discovered])); } catch {}
+  }
   let seed = 1477;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const V = (...a) => new T.Vector3(...a),
@@ -473,7 +486,7 @@ const realm = (() => {
     if (!on) {
       feathers.visible = false;
       O.reset();
-    } else discovered.clear();
+    }
     document.body.classList.toggle("rift9", on);
   }
   function visit(index) {
@@ -486,7 +499,7 @@ const realm = (() => {
     Me = false;
     ut = false;
     zone = index;
-    discovered.add(index);
+    unlock(index);
     refreshMap();
     if (discovered.size === 6 && index === 5) X.toast("Шесть печатей · двойная сила магии");
     else if (index !== 0 || elapsed > 2)
@@ -529,7 +542,7 @@ const realm = (() => {
     lock = Math.max(0, lock - dt);
     const near = closest < radius + 6;
     if (near && Math.abs(G.y - y) < 14 && !discovered.has(best)) {
-      discovered.add(best);
+      unlock(best);
       refreshMap();
       X.toast(
         discovered.size === zones.length
@@ -560,6 +573,7 @@ const realm = (() => {
     fly,
     land,
     travel,
+    zones,unlocked:index=>discovered.has(index),
     get active() {
       return active;
     },

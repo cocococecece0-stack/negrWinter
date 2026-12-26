@@ -405,6 +405,9 @@ const combat = (() => {
     if (marks.length > 32) root.remove(marks.shift().mesh);
   }
   function shoot(hit) {
+    if(realm.active && saga.cast(weapon,hit)){
+      cd=weapon===1?.17:1.1;hero.userData.channel=1;return;
+    }
     if (weapon >= 2) {
       hero.userData.channel = 1;
       spell(hit);
@@ -519,11 +522,11 @@ const combat = (() => {
       reticle.classList.toggle("locked", !!(hit.building || hit.drone));
       target.textContent =
         weapon === 3
-          ? "Восстановить зданий · " + ruins.length
+          ? (ruins.length ? "Восстановить зданий · " + ruins.length : "")
           : hit.drone
             ? "ДРОН  /  " + Math.ceil(hit.drone.hp)
             : hit.building
-              ? hit.building.name +
+              ? (realm.active && hit.building.id === 4 ? "Башня часов" : hit.building.name) +
                 "  ·  " +
                 Math.ceil(hp.get(lastHit) ?? 108 + hit.building.height * 0.71) +
                 " HP"
@@ -632,7 +635,7 @@ const combat = (() => {
   }
   function mode(on) {
     if (!on) {
-      realm.set(false);
+      frontier.returnInside();realm.set(false);
       select(0);
       hero.userData.channel = 0;
     }
@@ -645,6 +648,15 @@ const combat = (() => {
   mode(false);
   return {
     prepare,
+    select,
+    save,
+    shock(point,power=1){spark(point,power)},
+    surge(start,end){bolt(start,end);ringAt(end,4,cyan9,.45,true);rumble(false)},
+    wound(damage){
+      if(!H)return;
+      hurt=.84;regen=3.5;shield-=damage;
+      if(shield<=0){shield=100;saga.respawn()}
+    },
     update,
     restore,
     rebuild,

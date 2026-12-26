@@ -1,5 +1,6 @@
 // Angular coordinates keep the orbit fixed in the sky when the camera moves.
 if(veil9>.5 && y>-.12){
+  vec3 groundSky10=sky;
   vec3 pole=normalize(veil9<1.5?vec3(.75,.247,.75):vec3(.245,.216,-.97));
   vec3 east9=normalize(cross(pole,vec3(0,1,0))),north9=cross(east9,pole);
   vec2 orbital=vec2(dot(d,east9),dot(d,north9));
@@ -36,5 +37,13 @@ if(veil9>.5 && y>-.12){
    sky+=vec3(1.,.51,.22)*exp(-track*48.)*mix(smoothstep(.98,1.01,r9),1.,near9)*.71;
    sky+=vec3(.7,.31,.12)*exp(-abs(r9-1.45)*190.)*(.3+.7*smoothstep(.87,.96,sin(a9*68.+clock*.3)));
    sky=mix(sky,body,mass*.3*smoothstep(.63,1.,cover));
+  }
+
+  if(veil9>3.5){
+    float ribbon10=exp(-abs(h-veil+.08*sin(az*4.+clock*.17))*13.);
+    sky=sky*.24+sky.bgr*.62+vec3(.07,.95,.72)*ribbon10*(.26+threads);
+  }else if(veil9>2.5){
+    sky=mix(groundSky10,vec3(1.14,.33,.08),.41*exp(-abs(y-.003)*7.));
+    sky+=vec3(1.7,.58,.13)*exp(-angular*8.)+vec3(6.,3.,1.)*(1.-smoothstep(.032,.035,angular));
   }
 }

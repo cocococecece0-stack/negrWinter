@@ -1,0 +1,222 @@
+#episode10,
+#signal10,
+#pin10,
+#burn10 {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
+#episode10[hidden],
+#signal10[hidden],
+#pin10[hidden],
+#burn10[hidden],
+#journal10[hidden],
+body:not(.rift9) #winter-ui .rift-only10,
+body:not(.rift9) #winter-ui #journal10,
+.rift9 #realm9,
+.rift9 #winter-ui .w2-radio,
+.rift9 #winter-ui .w2-compass {
+  display: none !important;
+}
+#episode10 {
+  cursor: pointer;
+  pointer-events: auto;
+  top: max(15px, env(safe-area-inset-top));
+  left: max(232px, calc(env(safe-area-inset-left) + 216px));
+  color: #ffeed5;
+  background: linear-gradient(116deg, #0a192bee, #131933aa);
+  border: 0;
+  border-left: 2px solid #81f6e7;
+  border-radius: 1px 9px 9px 1px;
+  padding: 9px 14px;
+  font: 12px/1.35 system-ui;
+  text-align: left;
+  backdrop-filter: blur(9px);
+}
+#episode10 span,
+#episode10 small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #9df6e2;
+}
+#episode10 small {
+  color: #d8dfef;
+  letter-spacing: 0.03em;
+}
+#episode10 strong {
+  font-size: 14px;
+  display: block;
+  margin: 2px 0;
+  font-weight: 650;
+}
+#episode10 i:not([hidden]) {
+  display: block;
+  height: 3px;
+  margin-top: 5px;
+  background: #ffeed528;
+}
+#episode10 i b {
+  display: block;
+  height: 3px;
+  background: #75ffe5;
+}
+#signal10 {
+  top: 16%;
+  right: 2%;
+  width: min(31%, 350px);
+  border-right: 2px solid #efbd84;
+  background: linear-gradient(90deg, #101526cc, #071222e8);
+  padding: 12px 14px;
+  border-radius: 9px 2px 2px 9px;
+  color: #f4f7fc;
+  box-shadow: 0 4px 20px #0b0a2040;
+  animation: receive10 0.4s ease-out;
+}
+#signal10 p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 5px 0 0;
+}
+#signal10 b {
+  font: 600 11px monospace;
+  color: #ffcc91;
+  letter-spacing: 0.13em;
+}
+#pin10 {
+  transform: translate(-50%, -50%);
+  color: #ffe0ab;
+  text-align: center;
+  filter: drop-shadow(0 1px 3px #001);
+}
+#pin10 i {
+  display: block;
+  margin: auto;
+  width: 17px;
+  height: 17px;
+  border: 2px solid #ffda99;
+  transform: rotate(45deg);
+  box-shadow: 0 0 14px #ffa73fab;
+}
+#pin10 small {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 6px;
+  background: #081425d6;
+  font: bold 11px monospace;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+#burn10 {
+  inset: 0;
+  box-shadow: inset 0 0 90px #6afff799;
+}
+#winter-ui #journal10 {
+  line-height: 1.42;
+  color: #fdd3a9;
+  padding: 8px 10px;
+  background: #0614298f;
+  max-height: 29vh;
+  overflow: auto;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+#winter-ui #journal10 p {
+  font-size: 14px;
+  margin: 4px 0 14px;
+}
+#winter-ui .w2-hero .w2-genre {
+  font:
+    600 10px/1.3 system-ui,
+    sans-serif;
+  letter-spacing: 0.23em;
+  color: #e4c298;
+}
+#winter-ui .w2-hero .w2-mainbtn b {
+  font-weight: 740;
+}
+#winter-ui .w2-hero .w2-mainbtn {
+  box-shadow: 0 6px 27px #df7b4640;
+}
+.rift9 #winter-ui .w2-toast {
+  top: calc(var(--w2-t) + 85px);
+  font-size: 12px;
+}
+.rift9 #winter-ui .w4-signal-line {
+  display: none !important;
+}
+@keyframes receive10 {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 960px), (pointer: coarse) {
+  #episode10 {
+    top: max(87px, calc(env(safe-area-inset-top) + 68px));
+    left: max(16px, env(safe-area-inset-left));
+    font-size: 11px;
+    padding: 7px 10px;
+    max-width: min(280px, 81vw);
+  }
+  #episode10 strong {
+    font-size: 13px;
+  }
+  #episode10 span,
+  #episode10 small {
+    font-size: 9.5px;
+  }
+  #signal10 {
+    top: max(171px, calc(env(safe-area-inset-top) + 149px));
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+    width: min(324px, calc(100vw - 32px));
+    padding: 8px 10px;
+  }
+  #signal10 p {
+    font-size: 12px;
+    line-height: 1.34;
+    margin: 3px 0 0;
+  }
+  #signal10 b {
+    font-size: 9px;
+  }
+  .rift9 #winter-ui .w2-toast {
+    top: auto;
+    bottom: 33%;
+    max-width: 76%;
+    text-align: center;
+  }
+}
+@media (max-height: 520px) {
+  #episode10 {
+    top: 12px;
+    left: 181px;
+    max-width: 225px;
+  }
+  #signal10 {
+    top: 84px;
+    width: 250px;
+  }
+  #signal10 p {
+    font-size: 11px;
+  }
+  #keys8 {
+    display: none;
+  }
+}
+@media (max-width: 670px) and (max-height: 520px) {
+  #episode10 {
+    top: 78px;
+    left: 12px;
+  }
+  #signal10 {
+    top: 15px;
+    left: 180px;
+    width: 190px;
+  }
+}
