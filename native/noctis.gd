@@ -21,7 +21,7 @@ func setup(manager):
 	position = HUB
 	var saved = city.scene.world.progress.get(KEY,0)
 	if saved is int or saved is float:
-		if saved in [0,1,2,3,4]: progress = int(saved)
+		if saved>=0 and saved<=4 and saved==int(saved): progress = int(saved)
 	for i in 3: _build(i)
 	_refresh()
 	_arrive(mini(progress,2),false)
