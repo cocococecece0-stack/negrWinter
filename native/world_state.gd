@@ -1,0 +1,132 @@
+extends Node
+## Persistent sector state and reversible event history for Morozov.
+## Add this node as a child of a test scene, then call register_object().
+signal state_changed(object_id: String, state: Dictionary)
+
+const FORMAT_VERSION := 1
+@export var save_slot := "slot_01"
+@export var sector_id := "morozov_north_004"
+@export var history_limit := 512
+
+var objects: Dictionary = {}
+var states: Dictionary = {}
+var events: Array[Dictionary] = []
+var next_event_id := 1
+
+func _save_path() -> String:
+	return "user://worlds/%s/%s.json" % [save_slot, sector_id]
+
+func register_object(object_id: String, node: Node3D, max_health: float = 100.0) -> void:
+	assert(not object_id.is_empty())
+	assert(not objects.has(object_id), "Duplicate persistent object ID")
+	objects[object_id] = {"node": node, "max_health": max_health}
+	if not states.has(object_id):
+		states[object_id] = {"health": max_health, "destroyed": false}
+	_apply(object_id)
+
+func _apply(object_id: String) -> void:
+	if not objects.has(object_id) or not states.has(object_id):
+		return
+	var node: Node3D = objects[object_id]["node"]
+	if not is_instance_valid(node):
+		return
+	node.visible = not bool(states[object_id].get("destroyed", false))
+	node.set_meta("world_health", float(states[object_id].get("health", 100.0)))
+	state_changed.emit(object_id, states[object_id].duplicate(true))
+
+func damage(object_id: String, amount: float) -> bool:
+	if not states.has(object_id) or amount <= 0.0:
+		return false
+	var before: Dictionary = states[object_id].duplicate(true)
+	var after: Dictionary = before.duplicate(true)
+	after["health"] = maxf(0.0, float(before["health"]) - amount)
+	after["destroyed"] = after["health"] <= 0.0
+	if before == after:
+		return false
+	_record(object_id, before, after)
+	return true
+
+func _record(object_id: String, before: Dictionary, after: Dictionary) -> void:
+	events.append({"id": next_event_id, "object_id": object_id, "before": before, "after": after})
+	next_event_id += 1
+	if events.size() > history_limit:
+		events.pop_front()
+	states[object_id] = after.duplicate(true)
+	_apply(object_id)
+	save_world()
+
+func rewind_object(object_id: String) -> bool:
+	for i in range(events.size() - 1, -1, -1):
+		var event: Dictionary = events[i]
+		if event["object_id"] == object_id:
+			states[object_id] = event["before"].duplicate(true)
+			events.remove_at(i)
+			_apply(object_id)
+			save_world()
+			return true
+	return false
+
+func rewind_sector() -> void:
+	for i in range(events.size() - 1, -1, -1):
+		var event: Dictionary = events[i]
+		states[event["object_id"]] = event["before"].duplicate(true)
+	events.clear()
+	for object_id in states:
+		_apply(object_id)
+	save_world()
+
+func save_world() -> bool:
+	var path := _save_path()
+	var err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if err != OK:
+		push_error("Cannot create world save directory: %s" % err)
+		return false
+	var payload := {"version": FORMAT_VERSION, "sector": sector_id, "states": states, "events": events, "next_event_id": next_event_id}
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		push_error("Cannot open temporary world save: %s" % FileAccess.get_open_error())
+		return false
+	file.store_string(JSON.stringify(payload))
+	file.flush()
+	file.close()
+	# Preserve last complete save before replacing it.
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path + ".bak")
+		var backup_error := DirAccess.copy_absolute(path, path + ".bak")
+		if backup_error != OK:
+			push_error("Cannot back up world save: %s" % backup_error)
+			return false
+	var move_error := DirAccess.rename_absolute(tmp, path)
+	if move_error != OK:
+		push_error("Cannot replace world save: %s" % move_error)
+		return false
+	return true
+
+func load_world() -> bool:
+	var path := _save_path()
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return false
+	var parsed = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary):
+		return false
+	if int(parsed.get("version", -1)) != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
+		return false
+	var loaded_states = parsed.get("states", {})
+	var loaded_events = parsed.get("events", [])
+	if not (loaded_states is Dictionary) or not (loaded_events is Array):
+		return false
+	states = loaded_states
+	events.clear()
+	for event in loaded_events:
+		if event is Dictionary and event.has("object_id") and event.has("before"):
+			events.append(event)
+	next_event_id = maxi(1, int(parsed.get("next_event_id", 1)))
+	for object_id in objects:
+		if not states.has(object_id):
+			states[object_id] = {"health": objects[object_id]["max_health"], "destroyed": false}
+		_apply(object_id)
+	return true
