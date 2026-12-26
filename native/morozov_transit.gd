@@ -29,10 +29,11 @@ func configure(game):
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
 	column.add_child(grid)
-	entries.resize(9)
+	entries.resize(10)
 	for i in [1,0,2,3,4,5,6,7]:
 		entries[i] = _choice(grid,Vector2(204,99))
 	entries[8] = _choice(column,Vector2(820,66))
+	entries[9] = _choice(column,Vector2(820,48))
 	column.add_child(local_row)
 	local_row.add_theme_constant_override("separation",8)
 	for i in 6:
@@ -81,6 +82,9 @@ func toggle():
 		entries[i].text = "%d   %s\n%s" % [i+1,city.NAMES[i],"Получено" if collected else "Найти запись"]
 		entries[i].modulate = Color("8fe8cf") if collected else Color.WHITE
 	entries[8].text = "9   Аурелия · Архив над городом" if city.signals == 255 else "Аурелия · Собрано %d из 8 записей" % String.num_uint64(city.signals,2).count("1")
+	if city.xinhai: title.text = "Синьхай   /   Междугородние маршруты"
+	entries[9].visible = city.canal_open()
+	entries[9].text = "0   Синьхай · Канал"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_MINSIZE)
 
 func choose(i: int):
@@ -114,6 +118,7 @@ func _input(event: InputEvent):
 			if scene.districts.aurelia and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
 				scene.districts.chapter.visit(event.keycode-KEY_F1)
 				toggle()
+			elif event.keycode == KEY_0: choose(9)
 			elif event.keycode == KEY_ESCAPE: toggle()
 			elif event.keycode >= KEY_1 and event.keycode <= KEY_9: choose(event.keycode-KEY_1)
 		else: return
