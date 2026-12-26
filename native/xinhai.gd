@@ -109,7 +109,7 @@ func status(player, city) -> String:
 	if step==ROUTE.size():
 		var bits: int = line.grid if line else 0
 		var title := "Синьхай · Канал пройден\n"
-		if bits==7: return "Синьхай · Сигнал передан\nПавильоны · %d/4" % String.num_uint64(mask,2).count("1")
+		if bits==7: return "Синьхай · Сигнал передан · Ноктис открыт\nПавильоны · %d/4" % String.num_uint64(mask,2).count("1")
 		var local_pos: Vector3 = player.position-HUB
 		if absf(local_pos.z)>275. and absf(local_pos.x)<48.:
 			var required := 1 if local_pos.z<0 else 2

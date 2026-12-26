@@ -47,6 +47,62 @@ func yard_visit(index: int, z: float):
 	assert(yard.running)
 	await walk(X+4.6,z)
 
+const Night = preload("res://native/noctis.gd")
+const NX := Night.HUB.x-Chapter.HUB.x
+
+func noctis_route():
+	var weather = demo.world.progress.get("weather")
+	demo.transit.toggle()
+	await process_frame
+	await process_frame
+	var entry = demo.transit.entries[10]
+	assert(entry.is_visible_in_tree())
+	demo.transit.handle(entry.get_global_rect().get_center())
+	assert(city.night_city and not city.line and not city.xinhai)
+	assert(not demo.get_node("Snowfall").visible)
+	for i in 3:
+		var night = city.night_city
+		assert(night.court==i and night.progress==i)
+		assert(not night.bridges[i].visible and night.bridges[i].collision_layer==0)
+		var x := NX+100.*i
+		if i==0:
+			await walk(x,1.)
+			p.touch_move = Vector2(0,-1)
+			for tick in 50: await physics_frame
+			p.touch_move = Vector2.ZERO
+			assert(p.position.z>28. and night.progress==0)
+		if i==1:
+			await walk(x,38)
+			tap("USE")
+			assert(night.court==0)
+			await walk(NX,-31)
+			tap("USE")
+			assert(night.court==1)
+		var seal: Vector3 = Night.SEALS[i]
+		await walk(x+seal.x,seal.z)
+		assert(city.status().contains("Активировать"))
+		tap("USE")
+		assert(night.bridges[i].visible and night.bridges[i].collision_layer==1)
+		await walk(x,6)
+		await walk(x,-31)
+		assert(p.is_on_floor())
+		assert(p.interact_aimed())
+		if i==0:
+			enter()
+			assert(city.travel(10))
+	assert(city.night_city.progress==4 and not city.pin.visible)
+	enter()
+	demo.transit.toggle()
+	var key := InputEventKey.new()
+	key.keycode = KEY_N
+	key.pressed = true
+	demo.transit._input(key)
+	assert(city.night_city.progress==4 and city.status().contains("Разлом закрыт"))
+	assert(demo.world.progress.get("weather")==weather)
+	assert(city.travel(9) and not city.night_city and city.line.grid==7)
+	assert(city.line.machines==3)
+	print("PASS: Noctis unlock, fall, seals, solid spans, reverse passage, resume and return")
+
 func _run():
 	clear_slot()
 	await open_city()
@@ -95,7 +151,7 @@ func _run():
 	await ride(2)
 	await walk(X-20,300)
 	tap("USE")
-	assert(city.line.grid==3)
+	assert(city.line.grid==3 and not city.travel(10))
 	await yard_visit(1,300)
 	# Leave the train in the south, then call it back without a passenger.
 	demo.transit.toggle()
@@ -115,6 +171,7 @@ func _run():
 	assert(city.canal.enabled(1) and city.canal.step==3)
 	assert(city.line.grid==7 and city.status().contains("Сигнал передан"))
 	assert(city.line.machines==3 and city.line.yards[0].running and city.line.yards[1].running)
+	await noctis_route()
 	assert(city.travel(8) and city.line==null and city.chapter.ending=="send")
 	assert(city.travel(0))
 	clear_slot()

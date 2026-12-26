@@ -109,6 +109,7 @@ func aimed_id() -> String:
 
 func _city_action(rewind: bool) -> bool:
 	var city = get_parent().get_node_or_null("Districts")
+	if city != null and city.night_city and not rewind: return city.night_city.use(self)
 	if city != null and city.xinhai and not rewind:
 		if city.line and city.line.use(self): return true
 		var room = city.canal.port(city)
