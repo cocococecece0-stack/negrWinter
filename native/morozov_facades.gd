@@ -16,6 +16,7 @@ func build(state_manager: Node) -> void:
 	world = state_manager
 	concrete.albedo_color = Color(0.48, 0.50, 0.49)
 	concrete.roughness = 0.95
+	preload("res://native/morozov_surface_detail.gd").apply(concrete, "concrete")
 	trim.albedo_color = Color(0.26, 0.32, 0.33)
 	glass.albedo_color = Color(0.16, 0.25, 0.30)
 	glass.metallic = 0.18
