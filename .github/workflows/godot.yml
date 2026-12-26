@@ -9,7 +9,7 @@ permissions:
 jobs:
   desktop:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Install verified Godot editor and export templates
@@ -61,7 +61,7 @@ jobs:
       - name: Native visual inspection (software OpenGL)
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgl1-mesa-dri python3-pil
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers python3-pil
           mkdir -p build/screenshots
           for view in avenue flight atlas; do
             args=()
@@ -70,6 +70,7 @@ jobs:
               atlas) args+=(--show-map);;
             esac
             timeout 120 xvfb-run -a -s '-screen 0 1600x900x24' env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --resolution 1560x720 -- --touch --photo "${args[@]}" 2>&1 | tee "/tmp/visual-$view.log"
+            ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' "/tmp/visual-$view.log"
             test -s "/tmp/$view.png"
             cp "/tmp/$view.png" build/screenshots/
           done
@@ -86,3 +87,42 @@ jobs:
           name: negrWinter-native-screenshots
           path: build/screenshots/
           if-no-files-found: error
+
+      - name: Native RenderingDevice high-quality frames (software Vulkan)
+        run: |
+          mkdir -p build/rd-screenshots
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$vulkan_icd"
+          export VK_ICD_FILENAMES="$vulkan_icd"
+          for view in avenue-day-clean flight-clean avenue-storm-clean; do
+            args=(--touch --photo --photo-clean)
+            case "$view" in
+              avenue-day-clean) args+=(--photo-day);;
+              flight-clean) args+=(--garden);;
+              avenue-storm-clean) args+=(--photo-storm);;
+            esac
+            timeout 180 xvfb-run -a -s '-screen 0 1600x900x24' godot --rendering-method mobile --resolution 1560x720 -- "${args[@]}" 2>&1 | tee "/tmp/rd-$view.log"
+            ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' "/tmp/rd-$view.log"
+            test -s "/tmp/$view.png"
+            cp "/tmp/$view.png" build/rd-screenshots/"
+          done
+          # Full Forward+ quality, desktop-specific screen-space and fog effects.
+          timeout 240 xvfb-run -a -s '-screen 0 1600x900x24' godot --rendering-method forward_plus --resolution 1560x720 -- --photo --photo-clean --photo-day 2>&1 | tee /tmp/rd-ultra.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/rd-ultra.log
+          cp /tmp/avenue-day-clean.png build/rd-screenshots/forward-plus-day.png
+          python3 - <<'VERIFY'
+          from PIL import Image
+          from pathlib import Path
+          paths=list(Path("build/rd-screenshots").glob("*.png"))
+          assert len(paths)==4
+          for path in paths:
+              im=Image.open(path).convert("RGB")
+              assert im.width>=1000 and im.height>=500, (path,im.size)
+              assert len(im.resize((100,100)).getcolors(10001))>100,path
+          VERIFY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: negrWinter-rendering-device-screenshots
+          path: build/rd-screenshots/
+          if-no-files-found: warn

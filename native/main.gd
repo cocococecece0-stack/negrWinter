@@ -9,6 +9,8 @@ var sky = ShaderMaterial.new()
 var env = Environment.new()
 var sun = DirectionalLight3D.new()
 var rain = GPUParticles3D.new()
+var weather_fill: DirectionalLight3D
+var weather_material: ShaderMaterial
 var args = OS.get_cmdline_user_args()
 var mobile = OS.get_name() == "iOS" or args.has("--touch")
 var graphics = preload("res://native/quality.gd").new()
@@ -32,22 +34,28 @@ func _ready():
 	sky.set_shader_parameter("pano", load("res://assets/venice_sunset.hdr"))
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = .82
-	env.ambient_light_sky_contribution = .88
+	env.ambient_light_energy = .58
+	env.ambient_light_sky_contribution = .95
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.03
+	env.tonemap_exposure = 1.12
 	env.fog_enabled = true
-	env.fog_light_color = Color("7582ad")
-	env.fog_density = .00145
-	env.fog_sky_affect = .07
+	env.fog_light_color = Color("707b86")
+	env.fog_density = .0024
+	env.fog_sky_affect = .14
+	env.fog_height = 7.
+	env.fog_height_density = .012
+	env.fog_aerial_perspective = .45
 	env.glow_enabled = true
-	env.glow_intensity = .8
-	env.glow_bloom = .012
+	env.glow_intensity = .44
+	env.glow_bloom = .025
 	add_child(sun)
-	sun.rotation_degrees = Vector3(-41, -14, 0)
+	sun.rotation_degrees = Vector3(-25, -14, 0)
+	sun.light_angular_distance = .65
+	sun.shadow_bias = .055
+	sun.shadow_normal_bias = .9
 	sun.light_color = Color("ffd69d")
-	sun.light_energy = .99
+	sun.light_energy = .82
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 72. if mobile else 124.
 	add_child(city)
@@ -67,6 +75,14 @@ func _ready():
 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
 	setup()
 	apply_quality()
+	atmosphere()
+	if args.has("--photo-day"):
+		day=true
+		weather=1
+		atmosphere()
+	elif args.has("--photo-storm"):
+		weather=2
+		atmosphere()
 	if args.has("--garden"):
 		travel(3)
 		flying = true
@@ -75,11 +91,16 @@ func _ready():
 	if args.has("--show-map"):
 		ui.toggle("map")
 	if args.has("--photo"):
-		await get_tree().create_timer(.2).timeout
+		if args.has("--photo-clean"):
+			ui.hide()
+		await get_tree().create_timer(.6).timeout
 		await RenderingServer.frame_post_draw
 		var frame = (
 			"atlas" if args.has("--show-map") else ("flight" if args.has("--garden") else "avenue")
 		)
+		if args.has("--photo-day"): frame += "-day"
+		if args.has("--photo-storm"): frame += "-storm"
+		if args.has("--photo-clean"): frame += "-clean"
 		get_viewport().get_texture().get_image().save_png("/tmp/" + frame + ".png")
 		get_tree().quit()
 
@@ -198,33 +219,38 @@ func setup():
 		music.play()
 	light = OmniLight3D.new()
 	add_child(light)
-	light.omni_range = 14
-	light.light_energy = 3.8
-	light.light_color = Color("8fd5ff")
+	light.omni_range = 7.5
+	light.light_energy = .34
+	light.light_color = Color("b5c5d4")
 	light.position = start + Vector3(1, 4, 1)
-	var fill = DirectionalLight3D.new()
-	add_child(fill)
-	fill.rotation_degrees = Vector3(-32, 148, 0)
-	fill.light_energy = .38
-	fill.light_color = Color("98c6ff")
+	weather_fill = DirectionalLight3D.new()
+	add_child(weather_fill)
+	weather_fill.rotation_degrees = Vector3(-32, 148, 0)
+	weather_fill.light_energy = .13
+	weather_fill.light_color = Color("aebaca")
 	var rainmat = ParticleProcessMaterial.new()
 	rainmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	rainmat.emission_box_extents = Vector3(18, 1, 18)
+	rainmat.emission_box_extents = Vector3(15, 1, 15)
 	rainmat.direction = Vector3(-.14, -1, 0)
 	rainmat.spread = 3.
 	rainmat.initial_velocity_min = 18
 	rainmat.initial_velocity_max = 25
 	rainmat.gravity = Vector3(0, -10, 0)
 	rain.process_material = rainmat
-	rain.amount = 950 if mobile else 2300
+	rain.amount = 1600 if mobile else 3600
+	rain.local_coords = false
+	rain.preprocess = 1.2
 	rain.lifetime = 1.28
 	rain.visibility_aabb = AABB(Vector3(-24, -44, -24), Vector3(48, 50, 48))
-	var drop = BoxMesh.new()
-	drop.size = Vector3(.009, .37, .009)
-	var film = city.mat("aecae9")
-	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	film.albedo_color.a = .29
-	drop.material = film
+	var drop = QuadMesh.new()
+	drop.size = Vector2(.027, .46)
+	weather_material=ShaderMaterial.new()
+	weather_material.shader=preload("res://native/rain_streak.gdshader")
+	drop.material=weather_material
+	rainmat.angle_min= -6.
+	rainmat.angle_max= 6.
+	rainmat.scale_min=.6
+	rainmat.scale_max=1.5
 	rain.draw_pass_1 = drop
 	add_child(rain)
 	rain.position = start + Vector3.UP * 14
@@ -342,14 +368,19 @@ func final_sky():
 
 func atmosphere():
 	rain.emitting = weather != 1
-	rain.amount_ratio = .55 if weather == 0 else 1.
-	sky.set_shader_parameter("storm", [.45, .03, .97][weather])
+	rain.amount_ratio = .57 if weather == 0 else 1.
+	weather_material.set_shader_parameter("streak_tint", Color(.67,.78,.88,.45 if weather==0 else .7))
+	sky.set_shader_parameter("storm", [.55, .12, .94][weather])
 	sky.set_shader_parameter("dawn", 1. if day else 0.)
 	city.pavement.set_shader_parameter("wet", [.89, .08, 1.][weather])
-	env.fog_density = [.00145, .00085, .0038][weather]
-	sun.light_energy = 1.75 if day else .94
-	sun.light_color = Color("ffe1b8") if day else Color("b4c7ef")
-	env.ambient_light_energy = .76 if day else .88
+	env.fog_density = [.00235, .00073, .0043][weather]
+	env.fog_light_color = Color("a9abac") if day else Color("697481")
+	env.fog_height_density = .006 if weather==1 else .011
+	sun.light_energy = 1.46 if day else (.49 if weather==2 else .82)
+	sun.light_color = Color("ffdfb6") if day else Color("d3c7b8")
+	env.ambient_light_energy = .66 if day else .55
+	weather_fill.light_energy = .16 if day else .13
+	env.volumetric_fog_density = [.005, .0018, .011][weather]
 
 
 func quality_name() -> String:
@@ -371,6 +402,14 @@ func apply_quality():
 	env.glow_enabled = spec.glow
 	env.ssao_enabled = spec.ssao
 	env.ssil_enabled = spec.ssil
+	env.ssr_enabled = spec.ssr
+	env.volumetric_fog_enabled = spec.volume
+	env.volumetric_fog_length = 160.
+	env.volumetric_fog_detail_spread = 2.
+	env.ssao_radius = 1.65
+	env.ssao_intensity = 1.8
+	env.ssil_radius = 3.4
+	env.ssil_intensity = .7
 	print("NATIVE GRAPHICS ", quality_name(), " scale=", view.scaling_3d_scale, " renderer=", renderer)
 
 
@@ -1059,7 +1098,7 @@ func tasks(dt):
 		skyflash = maxf(0, skyflash - dt * 5)
 		if randf() < dt * .15:
 			skyflash = 1.
-		sun.light_energy = (.68 if day else .64) + skyflash * 2.7
+		sun.light_energy = (.68 if day else .49) + skyflash * 2.7
 
 
 func _physics_process(dt):

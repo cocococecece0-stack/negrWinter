@@ -1,0 +1,122 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "files": [
+    {
+      "file": "canopy_alpha.png",
+      "asset": "tree_small_02",
+      "map": "leaves_alpha",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_alpha_1k.png",
+      "sha256": "4f143e2dda8a6a572f427ac378b92255d21761e4611de0d26e21816c01aa533b",
+      "bytes": 264711
+    },
+    {
+      "file": "fir_rgb.jpg",
+      "asset": "fir_sapling_medium",
+      "map": "twigs_diff",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_sapling_medium/fir_sapling_medium_twigs_diff_1k.jpg",
+      "sha256": "db1113d37d68d960b84eb14ce67a4022d02bf10d6f0c078d689063f6296eaa1d",
+      "bytes": 297200
+    },
+    {
+      "file": "canopy_rgb.jpg",
+      "asset": "tree_small_02",
+      "map": "leaves_diff",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg",
+      "sha256": "261e7d7a5ac7d2e16ea8823ff8510be8f3f615999724232994039ad2885e5c36",
+      "bytes": 340003
+    },
+    {
+      "file": "fir_alpha.png",
+      "asset": "fir_sapling_medium",
+      "map": "twigs_alpha",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_sapling_medium/fir_sapling_medium_twigs_alpha_1k.png",
+      "sha256": "3f399629337e7ac3af27a01b08ffb9c0d60224a9dd374a1427761a5c2eea9d6e",
+      "bytes": 371026
+    },
+    {
+      "file": "bark.jpg",
+      "asset": "tree_small_02",
+      "map": "Diffuse",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_diff_1k.jpg",
+      "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+      "bytes": 863246
+    },
+    {
+      "file": "forest_ground_normal.jpg",
+      "asset": "forest_ground_04",
+      "map": "nor_gl",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_nor_gl_1k.jpg",
+      "sha256": "9c3a0200e02ce40edffbbf9f5f623ef08ea9b1b7812b556182ec978f88887151",
+      "bytes": 1326812
+    },
+    {
+      "file": "forest_ground.jpg",
+      "asset": "forest_ground_04",
+      "map": "Diffuse",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_diff_1k.jpg",
+      "sha256": "50a4dda30875020c64385261aa7e00e2155b592302fa6794165f58fae73cbd2c",
+      "bytes": 1113899
+    },
+    {
+      "file": "bark_normal.jpg",
+      "asset": "tree_small_02",
+      "map": "nor_gl",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_nor_gl_1k.jpg",
+      "sha256": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+      "bytes": 1228646
+    },
+    {
+      "file": "forest_ground_rough.jpg",
+      "asset": "forest_ground_04",
+      "map": "Rough",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_rough_1k.jpg",
+      "sha256": "89d4d50395eb92824a64132c4bc8a5a09009071e0b325ab66dc3104c7a3090ed",
+      "bytes": 627507
+    },
+    {
+      "file": "redbrick_normal.jpg",
+      "asset": "brick_wall_006",
+      "map": "nor_gl",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_nor_gl_1k.jpg",
+      "sha256": "de73dbb74d1f686ea79f0d6d150af2aa73b95937cc019b9f37a2db60c4b8e074",
+      "bytes": 1052217
+    },
+    {
+      "file": "redbrick_rough.jpg",
+      "asset": "brick_wall_006",
+      "map": "Rough",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_rough_1k.jpg",
+      "sha256": "851da6fa14f89b810f17ef8898a53c2f316f0969f5d89a802439e4d41eaa8cc6",
+      "bytes": 441815
+    },
+    {
+      "file": "redbrick.jpg",
+      "asset": "brick_wall_006",
+      "map": "Diffuse",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_diff_1k.jpg",
+      "sha256": "4af90c68ddaee080daaa41f3c3d974d47d7549fdf33014d756dd0d6d75622819",
+      "bytes": 1107155
+    }
+  ],
+  "derived": [
+    {
+      "file": "fir_foliage.png",
+      "inputs": [
+        "fir_rgb.jpg",
+        "fir_alpha.png"
+      ],
+      "operation": "crop twig masks and color, recombine into 4-column atlas",
+      "sha256": "6ec5b8c0414f8f2d4e389a7c923be338d5b21c7ba6a71cfbbfba5cdba30b173a"
+    },
+    {
+      "file": "broadleaf_foliage.png",
+      "inputs": [
+        "canopy_rgb.jpg",
+        "canopy_alpha.png"
+      ],
+      "operation": "crop twig masks and color, recombine into 4-column atlas",
+      "sha256": "9bafb63851b7f886599ff047f95ab031001d2d75af9592f0b70cf99f306940b6"
+    }
+  ]
+}

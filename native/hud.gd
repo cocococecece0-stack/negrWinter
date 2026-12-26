@@ -12,17 +12,19 @@ var panel
 var atlas = preload("res://native/atlas.gd").new()
 var menu = ""
 var _next_paint := 0
-var gold = Color("ffcd83")
-var blue = Color("74efde")
+var status_frame: Panel
+var shield_meter: ProgressBar
+var gold = Color("d7c8aa")
+var blue = Color("b7d0cf")
 
 
 func plaque(pos, size):
 	var p = Panel.new()
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color("091423df")
-	style.border_color = gold
-	style.border_width_left = 2
-	style.set_corner_radius_all(5)
+	style.bg_color = Color("0b161aca")
+	style.border_color = Color("b5c0b33d")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
 	p.add_theme_stylebox_override("panel", style)
 	add_child(p)
 	p.position = pos
@@ -38,25 +40,43 @@ func label(parent, pos, size, font, color = Color.WHITE):
 	l.add_theme_font_size_override("font_size", font)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_shadow_color", Color.BLACK)
-	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	return l
 
 
 func _ready():
 	game = get_parent()
-	var p = plaque(Vector2(26, 24), Vector2(360, 77))
-	info = label(p, Vector2(16, 10), Vector2(320, 21), 13, gold)
-	quest = label(p, Vector2(16, 34), Vector2(334, 35), 17)
+	var p = plaque(Vector2(26, 24), Vector2(342, 54))
+	info = label(p, Vector2(12, 6), Vector2(318, 18), 12, gold)
+	quest = label(p, Vector2(12, 25), Vector2(320, 24), 15)
 	aim = label(self, Vector2(630, 342), Vector2(20, 30), 20)
 	aim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	aim.text = "·"
 	pin = label(self, Vector2.ZERO, Vector2(130, 35), 15, gold)
 	pin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var footer = plaque(Vector2(26, 638), Vector2(405, 58))
-	bar = label(footer, Vector2(14, 6), Vector2(382, 48), 15)
+	var footer = plaque(Vector2(26,638),Vector2(292,48))
+	status_frame=footer
+	var fill := StyleBoxFlat.new()
+	fill.bg_color=Color("b5c2ac")
+	fill.set_corner_radius_all(2)
+	var empty:=StyleBoxFlat.new()
+	empty.bg_color=Color("687b7977")
+	empty.set_corner_radius_all(2)
+	shield_meter=ProgressBar.new()
+	shield_meter.show_percentage=false
+	shield_meter.add_theme_stylebox_override("fill",fill)
+	shield_meter.add_theme_stylebox_override("background",empty)
+	footer.add_child(shield_meter)
+	shield_meter.position=Vector2(12,6)
+	shield_meter.size=Vector2(87,3)
+	bar=label(footer,Vector2(12,11),Vector2(268,31),13)
 	hint = label(self, Vector2(905, 662), Vector2(350, 40), 15)
 	hint.text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
 	panel = plaque(Vector2(214, 68), Vector2(852, 580))
+	var modal_style=panel.get_theme_stylebox("panel").duplicate()
+	modal_style.bg_color=Color("101b21f2")
+	panel.add_theme_stylebox_override("panel",modal_style)
 	body = label(panel, Vector2(38, 28), Vector2(776, 524), 20)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(atlas)
@@ -129,14 +149,14 @@ func paint():
 	quest.text = game.objective()
 	bar.text = (
 		(
-			"ЩИТ  %d     •     УР. %d     •     %d XP      •     ПЕЧАТИ  %d/6\n"
+			"Щит %d  ·  Ур. %d  ·  %d XP  ·  %d/6\n"
 			% [game.hp, game.level(), game.xp, game.seals.size()]
 		)
 		+ str(game.weapon)
 		+ "   "
 		+ game.names[game.weapon - 1]
 		+ ("   %.1f с" % game.cool if game.cool > 0 else "    ◆")
-		+ "       J   Письмо"
+		+ "     J"
 	)
 	if touch:
 		touch.update_state()
@@ -144,6 +164,8 @@ func paint():
 		hint.text = "WASD   Руль и газ   •   Пробел   Тормоз\nE   Выйти после остановки" if game.car.occupied else "E   Сесть в машину"
 	else:
 		hint.text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
+	shield_meter.value=game.hp
+	shield_meter.visible=not game.car.occupied
 	var dest = game.goal()
 	pin.visible = dest != null and menu == ""
 	if pin.visible:

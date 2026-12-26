@@ -2,6 +2,8 @@ shader_type spatial;
 uniform sampler2D rock : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D sand : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D normals : hint_normal,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D ground_color : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D ground_normal : hint_normal,repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec2 p;
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 void fragment(){
@@ -20,7 +22,10 @@ void fragment(){
 	vec2 flow=texture(normals,p*.12+vec2(TIME*.0033,-TIME*.0023)).rg-.5;
 	vec2 footprint=fwidth(p);
 	flow*=1.-smoothstep(.11,.52,max(footprint.x,footprint.y));
-	vec3 base=mix(aggregate,grit,bank)*tint;
+	float soil = (1.-snow) * smoothstep(.2,.7,macro) * smoothstep(-490.,-320.,p.y);
+	vec3 leaf_litter=texture(ground_color,p*.34).rgb;
+	vec3 base=mix(mix(aggregate,grit,bank)*tint,leaf_litter*vec3(.68,.81,.62),soil*.92);
+	relief=mix(relief,texture(ground_normal,p*.34).rgb,soil);
 	ALBEDO=mix(mix(base,base*.46,pool),mix(vec3(.64,.73,.80),vec3(.87,.91,.94),grit.r),snow*.88);
 	NORMAL_MAP=vec3(mix(relief.xy,vec2(.5)+flow*.14,pool),relief.z);
 	NORMAL_MAP_DEPTH=mix(.80,.32,snow);

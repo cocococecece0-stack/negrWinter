@@ -5,6 +5,7 @@ var solids = []
 var scans = {}
 var facades = ShaderMaterial.new()
 var pavement = ShaderMaterial.new()
+var woodlands = preload("res://native/woodlands.gd").new()
 var frontage = preload("res://native/terrace_fronts.gd").new()
 const SCAN_NAMES = ["fire_hydrant", "painted_wooden_bench", "metal_trash_can", "coast_rocks_03", "concrete_road_barrier"]
 var metal
@@ -208,11 +209,6 @@ func building(x, z, h, w, d, breakable):
 	box(UP * (h + 3.1), Vector3(w * .75, .18, d * .71), metal, root)
 	for j in 3:
 		box(Vector3((j - 1) * w * .17, h + 3.85, 0), Vector3(1.85, 1.5, 2.5), pale, root)
-	for j in 5:
-		var offset = (j - 2) * d * .189
-		for side in [-1, 1]:
-			box(Vector3(side * (w * .5 + .08), 2.5, offset), Vector3(.68, 5, .6), pale, root)
-			box(Vector3(side * (w * .5 + .22), 4.63, offset), Vector3(.65, .11, .82), flame, root)
 
 
 func shatter(root):
@@ -272,6 +268,11 @@ func _ready():
 	facades.set_shader_parameter("stone", texture("white_sandstone_bricks", "diff"))
 	facades.set_shader_parameter("relief", texture("white_sandstone_bricks", "nor_gl"))
 	facades.set_shader_parameter("stone_arm", texture("white_sandstone_bricks", "arm"))
+	facades.set_shader_parameter("brick",load("res://assets/environment/redbrick.jpg"))
+	facades.set_shader_parameter("brick_normal",load("res://assets/environment/redbrick_normal.jpg"))
+	facades.set_shader_parameter("brick_rough",load("res://assets/environment/redbrick_rough.jpg"))
+	facades.set_shader_parameter("plaster",texture("grey_plaster","diff"))
+	facades.set_shader_parameter("plaster_normal",texture("grey_plaster","nor_gl"))
 	pavement.shader = load("res://native/stone.gdshader")
 	for a in [["rock", "diff"], ["relief", "nor_gl"], ["grain", "arm"]]:
 		pavement.set_shader_parameter(a[0], texture("cobblestone_floor_03", a[1]))
@@ -289,12 +290,28 @@ func _ready():
 	aqua = mat("43ece7", .2, 3.3)
 	relic = mat("be843f", .78)
 	frontage.setup(pale, dark, relic)
+	woodlands.setup(self)
 	load_scans()
 	var road = masonry("asphalt_02", "87939d", .27)
 	road.roughness_texture = texture("asphalt_02", "rough")
 	road.roughness = .94
 	box(Vector3(0, -.53, 0), Vector3(2160, 1, 2160), road)
 	box(Vector3(0, -.25, 0), Vector3(32, .5, 340), pavement)
+	var sidewalk: StandardMaterial3D = masonry("concrete_tile_facade", "c7c1b5", .54)
+	sidewalk.roughness = .82
+	for side in [-1., 1.]:
+		box(Vector3(side * 12.3, .016, 0), Vector3(7.4,.077,340),sidewalk)
+		stamp(Vector3(side * 8.5,.068,0),Vector3(.36,.15,340),pale)
+		for j in range(-8,9):
+			if posmod(j,2) == 1:
+				var planter := Vector3(side*11.2,.071,j*14.+.5)
+				box(planter+Vector3.UP*.085,Vector3(2.4,.17,2.65),woodlands.ground)
+				for edge in [-1.,1.]:
+					stamp(planter+Vector3(edge*1.2,.17,0),Vector3(.19,.35,2.82),pale)
+					stamp(planter+Vector3(0,.17,edge*1.32),Vector3(2.6,.35,.19),pale)
+				woodlands.tree(planter+Vector3.UP*.17,7.2+sin(j*1.4)*1.8,true,false,j%3==0)
+				for f in range(3):
+					woodlands.grass(planter+Vector3.UP*.17+Vector3((f-1)*.61,0,-.6),9,.43)
 	for side in [-1, 1]:
 		for x in [5.8, 6.12, 8.5, 10.]:
 			stamp(Vector3(x * side, .012, 0), Vector3(.062, .025, 340), relic)
@@ -382,6 +399,7 @@ func _ready():
 			var a = j * PI / 4
 			stamp(p + Vector3(sin(a) * 8, 2, cos(a) * 8), Vector3(.5, 4, .5), relic, a)
 	wilderness()
+	woodlands.finish()
 	flush()
 
 
@@ -392,71 +410,34 @@ func wilderness():
 	shore.set_shader_parameter("rock", texture("coast_rocks_03", "diff"))
 	shore.set_shader_parameter("sand", texture("grey_plaster", "diff"))
 	shore.set_shader_parameter("normals", texture("coast_rocks_03", "nor_gl"))
+	shore.set_shader_parameter("ground_color",load("res://assets/environment/forest_ground.jpg"))
+	shore.set_shader_parameter("ground_normal",load("res://assets/environment/forest_ground_normal.jpg"))
 	for side in [-1, 1]:
 		box(Vector3(0, -.514, 750 * side), Vector3(2160, 1, 660), shore)
 		box(Vector3(750 * side, -.514, 0), Vector3(660, 1, 840), shore)
-	var pine = masonry("grey_plaster", "22726c", .68)
-	var canopy = SphereMesh.new()
-	canopy.radial_segments = 12
-	canopy.rings = 7
-	canopy.height = 1.1
-	canopy.radius = .64
-	pine.set_meta("shape", canopy)
-	var needles = masonry("grey_plaster", "205650", .77)
-	var cone = CylinderMesh.new()
-	cone.top_radius = .013
-	cone.bottom_radius = .7
-	cone.height = 1.25
-	cone.radial_segments = 10
-	needles.set_meta("shape", cone)
-	var frost = mat("a9c9d9")
-	frost.set_meta("shape", cone)
-	var bark = masonry("cracked_concrete_wall", "725240", .4)
-	var trunk = CylinderMesh.new()
-	trunk.height = 1.19
-	trunk.radial_segments = 9
-	bark.set_meta("shape", trunk)
-	var gold = mat("ee8c36", .3, .65)
-	var forest = RandomNumberGenerator.new()
+	# Forest soil and dry river terraces use photographed deposits, not flat
+	# colored concrete. Never move the original gameplay surface or collision.
+	var grove_tint = mat("547473",.04)
+	var gold = mat("b78548",.39)
+	var forest := RandomNumberGenerator.new()
 	forest.seed = 812
-	for j in 1160:
-		var center = Vector3(forest.randf_range(-1060, 1060), 0, forest.randf_range(-1060, 1060))
-		if maxf(abs(center.x), abs(center.z)) < 455:
+	for j in 1480:
+		var center := Vector3(forest.randf_range(-1060,1060), -.009, forest.randf_range(-1060,1060))
+		if maxf(abs(center.x),abs(center.z)) < 454:
 			continue
-		var avoid = false
+		var avoid := false
 		for site in sites:
-			if site.distance_to(center) < 92:
+			if center.distance_to(site) < 66:
 				avoid = true
 		if avoid:
 			continue
-		var h = forest.randf_range(3.5, 17.)
-		if center.x > 430 or center.z > 540:
-			for k in 3:
-				var tilt = forest.randf_range(-.55, .55)
-				var v = Vector3(0, h * forest.randf_range(.42, 1.), 0).rotated(
-					Vector3.FORWARD, tilt
-				)
-				stamp(center + v * .5, Vector3(.62, v.length(), .62), metal, tilt, Vector3.FORWARD)
-				stamp(
-					center + v,
-					Vector3(.69, 1.6, .69),
-					gold if center.z > 540 else flame,
-					tilt,
-					Vector3.FORWARD
-				)
-		else:
-			stamp(center + UP * h * .4, Vector3(.42, h * .8, .42), bark)
-			for k in 5:
-				var r = (.22 - .035 * k) * h
-				stamp(
-					center + UP * h * (.37 + k * .136),
-					Vector3(r, h * .26, r),
-					frost if center.z < -540 else needles,
-					k * 2.4
-				)
+		var h := forest.randf_range(5.5,19.)
+		woodlands.tree(center,h,center.z > -490,center.z < -540,center.z>540)
+		if j % 4 == 0 and center.z > -550:
+			woodlands.grass(center,16,4.4)
 	for j in 4:
 		var p = sites[j]
-		var tint = [aqua, flame, pine, gold][j]
+		var tint = [aqua, flame, grove_tint, gold][j]
 		for k in 20:
 			var a = k * TAU / 20
 			var v = Vector3(sin(a), 0, cos(a))
@@ -471,20 +452,16 @@ func wilderness():
 					stamp(pos + UP * (5 + 8 * f), Vector3(8, 5, 6), dark, a)
 					stamp(pos + UP * (8 + 8 * f), Vector3(8, .5, 6), flame, a)
 			elif j == 2:
-				for f in range(14):
-					var branch = (
-						pos + UP * (f * 2) + side * sin(f * .4 + a) * 5 - v * pow(f * .21, 2)
-					)
-					stamp(branch, Vector3(2, 3, 2), bark, a)
-					if f > 7:
-						for leaf in 4:
-							var offset = Vector3(
-								forest.randf_range(-4, 4),
-								forest.randf_range(-1, 4),
-								forest.randf_range(-4, 4)
-							)
-							stamp(branch + offset, Vector3(6, 4, 4), pine, a + f + leaf)
-						stamp(branch + side * 2, Vector3(.23, 4., .23), aqua)
+				# Immense living branches frame the original observatory
+				# without a sphere canopy or stacked trunk blocks.
+				woodlands.tree(pos,forest.randf_range(23.,33.),true)
+				woodlands.grass(pos,52,6.2)
+				woodlands.tree(pos+side*6.5-v*4.5,forest.randf_range(7.,13.),true)
+				# Weathered stone walkways with step edges and patchy verge.
+				var path = pos - v*11.
+				stamp(path+UP*.026,Vector3(5.,.074,13.),woodlands.ground,a)
+				for edge in [-1.,1.]:
+					stamp(path+UP*.083+side*edge*2.58,Vector3(.34,.18,13.2),pale,a)
 			else:
 				stamp(pos + UP * 14, Vector3(1, 28, 1), relic, a)
 				stamp(pos + UP * 30, Vector3(3., 3., 3.), tint, .76, v)

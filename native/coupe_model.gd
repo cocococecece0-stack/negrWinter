@@ -1,0 +1,347 @@
+extends RefCounted
+## Original "Pacific GT" touring coupe surfacing. The model is made from
+## smoothed closed cross-sections, not scaled boxes or imported game assets.
+## Units are metres. No coupling to input or vehicle physics.
+const STATIONS := [
+	Vector4(-2.22,.61,.76,.43),Vector4(-2.14,.83,.836,.37),
+	Vector4(-1.89,.96,.90,.31),Vector4(-1.46,1.008,.976,.27),
+	Vector4(-.98,1.003,.958,.27),Vector4(-.48,.972,.944,.29),
+	Vector4(.22,.969,.963,.29),Vector4(.76,1.004,.997,.27),
+	Vector4(1.30,1.028,1.025,.27),Vector4(1.78,.990,.968,.31),
+	Vector4(2.08,.87,.875,.39),Vector4(2.19,.623,.765,.445)]
+const CABIN := [
+	Vector4(-1.04,.678,.936,.86),Vector4(-.82,.714,1.117,.905),
+	Vector4(-.56,.735,1.385,.925),Vector4(-.25,.74,1.493,.94),
+	Vector4(.22,.738,1.488,.952),Vector4(.53,.704,1.421,.970),
+	Vector4(.82,.662,1.244,.99),Vector4(1.19,.565,1.015,.978)]
+const WHEEL_Z := [-1.35,1.28]
+var car
+var trim:=StandardMaterial3D.new()
+var interior:=StandardMaterial3D.new()
+var seats:=StandardMaterial3D.new()
+var lens:=StandardMaterial3D.new()
+var rotor:=StandardMaterial3D.new()
+var plate:=StandardMaterial3D.new()
+
+
+func box(pos:Vector3,size:Vector3,m:Material,parent:Node3D)->MeshInstance3D:
+	return car.box_piece(pos,size,m,parent)
+
+
+func oval(pos:Vector3,size:Vector3,m:Material,parent:Node3D)->MeshInstance3D:
+	var shape:=SphereMesh.new()
+	shape.radius=.5
+	shape.height=1.
+	shape.radial_segments=24
+	shape.rings=14
+	var mesh:MeshInstance3D=car.mesh_piece(shape,m,pos,parent)
+	mesh.scale=size
+	return mesh
+
+
+# Catmull sections with clamped extrema keep bumper and roof silhouettes
+# continuously rounded, without spline overshoot at the shoulder line.
+func section(rows:Array,z:float)->Vector4:
+	var k:=1
+	while k<rows.size()-1 and rows[k].x<z:
+		k+=1
+	var b:Vector4=rows[k-1]
+	var c:Vector4=rows[k]
+	var a:Vector4=rows[maxi(0,k-2)]
+	var d:Vector4=rows[mini(rows.size()-1,k+1)]
+	var t:=clampf((z-b.x)/maxf(.0001,c.x-b.x),0.,1.)
+	var t2:=t*t
+	var t3:=t2*t
+	var result:=.5*(2.*b+(-a+c)*t+(2.*a-5.*b+4.*c-d)*t2+(-a+3.*b-3.*c+d)*t3)
+	return Vector4(z,clampf(result.y,minf(b.y,c.y),maxf(b.y,c.y)),
+		clampf(result.z,minf(b.z,c.z),maxf(b.z,c.z)),clampf(result.w,minf(b.w,c.w),maxf(b.w,c.w)))
+
+
+func arch(z:float)->float:
+	var h:=.27
+	for origin in WHEEL_Z:
+		var dz:=absf(z-origin)
+		if dz<.59:
+			var radius:=.51
+			var arc:=.45+sqrt(maxf(0.,radius*radius-dz*dz))
+			h=maxf(h,lerpf(.27,arc,1.-smoothstep(.487,.59,dz)))
+	return h
+
+
+func body_point(u:float,v:float)->Vector3:
+	var z:=lerpf(STATIONS[0].x,STATIONS[-1].x,u)
+	var sec:=section(STATIONS,z)
+	var a:=TAU*v
+	var x:=signf(sin(a))*pow(absf(sin(a)),.73)
+	var shoulder:=sec.z-.115
+	var y:float
+	if cos(a)>=0.:
+		y=lerpf(shoulder,sec.z,pow(cos(a),.61))
+	else:
+		var base:=lerpf(sec.w,maxf(sec.w,arch(z)),smoothstep(.53,.85,absf(x)))
+		base=minf(base,shoulder-.035)
+		y=lerpf(shoulder,base,pow(-cos(a),.50))
+	return Vector3(x*sec.y,y,z)
+
+
+func canopy_point(u:float,v:float)->Vector3:
+	var z:=lerpf(CABIN[0].x,CABIN[-1].x,u)
+	var sec:=section(CABIN,z)
+	var a:=v*PI
+	return Vector3(-cos(a)*sec.y,sec.w+(sec.z-sec.w)*pow(maxf(0.,sin(a)),.60),z)
+
+
+# Indexed, shared smooth normals with independent material patches for the
+# canopy. Mesh winding deliberately matches normals under Godot's convention.
+func surface(sample:Callable,res_u:int,res_v:int,mat:Material,parent:Node3D,
+		flip:=false)->MeshInstance3D:
+	var surf:=SurfaceTool.new()
+	surf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in res_u+1:
+		for k in res_v+1:
+			var u:=float(j)/res_u
+			var v:=float(k)/res_v
+			var p:Vector3=sample.call(u,v)
+			var dp:Vector3=sample.call(minf(1.,u+.001),v)-sample.call(maxf(0.,u-.001),v)
+			var dq:Vector3=sample.call(u,minf(1.,v+.001))-sample.call(u,maxf(0.,v-.001))
+			var normal:=dq.cross(dp).normalized()
+			if flip:normal=-normal
+			if normal.length_squared()<.1:normal=Vector3.UP
+			surf.set_normal(normal)
+			surf.set_uv(Vector2(v,u))
+			surf.add_vertex(p)
+	for j in res_u:
+		for k in res_v:
+			var a:=j*(res_v+1)+k
+			var b:=a+res_v+1
+			var order:=[a,b,b+1,a,b+1,a+1] if not flip else [a,b+1,b,a,a+1,b+1]
+			for i in order:surf.add_index(i)
+	surf.generate_tangents()
+	return car.mesh_piece(surf.commit(),mat,Vector3.ZERO,parent)
+
+
+func band(u0:float,u1:float,v0:float,v1:float,mat:Material)->void:
+	var sample:=func(u:float,v:float):return canopy_point(lerpf(u0,u1,u),lerpf(v0,v1,v))
+	surface(sample,18,15,mat,car,true)
+
+
+func rod(path:Array,r:float,m:Material,parent:Node3D)->void:
+	# Continuous tube with averaged tangents, capped by its fitting.
+	var sample:=func(u:float,v:float):
+		var k:=clampf(u,0.,1.)*(path.size()-1)
+		var i:=mini(floori(k),path.size()-2)
+		var t:=k-i
+		var p:Vector3=path[i].lerp(path[i+1],t)
+		var direction:Vector3=(path[mini(path.size()-1,i+2)]-path[maxi(0,i-1)]).normalized()
+		var axis:=direction.cross(Vector3.UP)
+		if axis.length_squared()<.01:axis=direction.cross(Vector3.RIGHT)
+		axis=axis.normalized()
+		return p+(axis.rotated(direction,v*TAU))*r
+	surface(sample,mini(64,(path.size()-1)*3),8,m,parent,false)
+
+
+# Consolidate stationary detail meshes by material. A complete wheel
+# remains its own moving node; windows remain independent for transparency
+# sorting. No extra nodes/draw calls per individual bolt at city distance.
+func batch_materials(parent:Node3D,skip: Array) -> void:
+	var groups := {}
+	for child in parent.get_children():
+		if not child is MeshInstance3D or not child.mesh or child.material_override in skip:
+			continue
+		if child.name=="SculptedBody":
+			continue
+		var mat:Material=child.material_override
+		if not groups.has(mat):groups[mat]=[]
+		groups[mat].append(child)
+	for mat in groups:
+		var parts: Array=groups[mat]
+		if parts.size()<2:continue
+		var surf:=SurfaceTool.new()
+		surf.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for node in parts:
+			for i in node.mesh.get_surface_count():
+				surf.append_from(node.mesh,i,node.transform)
+		var merged: ArrayMesh=surf.commit()
+		if merged==null or merged.get_surface_count()==0:
+			continue
+		car.mesh_piece(merged,mat,Vector3.ZERO,parent)
+		for node in parts:
+			parent.remove_child(node)
+			node.free()
+
+
+func wheel_model(pivot:Node3D,s:float)->void:
+	var tyre_sections:= [
+		Vector2(-.155,.271),Vector2(-.165,.343),Vector2(-.146,.398),
+		Vector2(-.104,.430),Vector2(-.063,.438),Vector2(.066,.438),
+		Vector2(.105,.430),Vector2(.145,.396),Vector2(.163,.346),Vector2(.145,.273)]
+	var tyre_sample:=func(u:float,v:float):
+		var angle:=u*TAU
+		var k:=v*(tyre_sections.size()-1)
+		var i:=mini(floori(k),tyre_sections.size()-2)
+		var prof:Vector2=tyre_sections[i].lerp(tyre_sections[i+1],k-i)
+		var groove:=.0023*smoothstep(.63,.90,absf(sin(angle*43.+prof.x*25.)))*smoothstep(.411,.437,prof.y)
+		return Vector3(prof.x,cos(angle)*(prof.y-groove),sin(angle)*(prof.y-groove))
+	surface(tyre_sample,96,26,car.rubber,pivot,true)
+	# Machined alloy concave rim, rotor and structural spokes.
+	var circles:=[Vector2(.158,.272),Vector2(.182,.279),Vector2(.180,.329),
+		Vector2(.162,.336),Vector2(.146,.324),Vector2(.142,.303),Vector2(.094,.284)]
+	var rim_sample:=func(u:float,v:float):
+		var a:=u*TAU
+		var k:=v*(circles.size()-1)
+		var i:=mini(floori(k),circles.size()-2)
+		var p:Vector2=circles[i].lerp(circles[i+1],k-i)
+		return Vector3(s*p.x,cos(a)*p.y,sin(a)*p.y)
+	surface(rim_sample,64,18,car.metal,pivot,s<0)
+	var disc:=CylinderMesh.new()
+	disc.top_radius=.278
+	disc.bottom_radius=.278
+	disc.height=.042
+	disc.radial_segments=48
+	var m:MeshInstance3D=car.mesh_piece(disc,rotor,Vector3(s*.075,0,0),pivot)
+	m.rotation.z=PI*.5
+	var hub:=CylinderMesh.new()
+	hub.top_radius=.087
+	hub.bottom_radius=.087
+	hub.height=.060
+	hub.radial_segments=32
+	m=car.mesh_piece(hub,car.metal,Vector3(s*.145,0,0),pivot)
+	m.rotation.z=PI*.5
+	for k in 10:
+		var angle:=k*TAU/10.
+		var spoke:=box(Vector3(s*.137,.171*cos(angle),.171*sin(angle)),Vector3(.043,.25,.040),car.metal,pivot)
+		spoke.rotation.x=angle+.12
+		if k%2==0:
+			var bolt:=CylinderMesh.new()
+			bolt.top_radius=.0115
+			bolt.bottom_radius=.0115
+			bolt.height=.018
+			bolt.radial_segments=6
+			var cap:MeshInstance3D=car.mesh_piece(bolt,trim,Vector3(s*.179,.062*cos(angle),.062*sin(angle)),pivot)
+			cap.rotation.z=PI*.5
+	batch_materials(pivot,[])
+
+
+func build(vehicle:Node3D)->void:
+	car=vehicle
+	car.material(trim,Color("182126"),.42,.14)
+	car.material(interior,Color("352d26"),.76,.06)
+	car.material(seats,Color("514537"),.75,.02)
+	car.material(lens,Color("607685"),.15,.38)
+	car.material(rotor,Color("444952"),.53,.61)
+	car.material(plate,Color("d7d3c2"),.48,.08)
+	# Main body, central closed lower floor, curved end faces.
+	var shell:=surface(body_point,100,60,car.paint,car,true)
+	shell.name="SculptedBody"
+	box(Vector3(0,.305,0),Vector3(1.35,.13,3.96),trim,car)
+	for side in [0,1]:
+		var endpoint:=float(side)
+		var center:=Vector3(0,.61,STATIONS[0].x if side==0 else STATIONS[-1].x)
+		var cap:=func(u:float,v:float):return center.lerp(body_point(endpoint,v),u)
+		surface(cap,7,60,car.paint,car,side==0)
+	# Cabin partition: painted roof down the spine, separate windshield,
+	# rear windshield and left/right transparent door glass panes.
+	band(0.,.325,0.,1.,car.glass)
+	band(.325,.70,.0,.24,car.glass)
+	band(.325,.70,.24,.76,car.paint)
+	band(.325,.70,.76,1.,car.glass)
+	band(.70,1.,0.,1.,car.glass)
+	for border in [0.,.325,.70,1.]:
+		var arc_path: Array=[]
+		for j in 33:
+			arc_path.append(canopy_point(border,j/32.)+Vector3(0,.004,0))
+		rod(arc_path,.014,trim,car)
+	for edge in [0.,1.]:
+		var path:Array=[]
+		for j in 26:path.append(canopy_point(j/25.,edge)+Vector3(0,.007,0))
+		rod(path,.022,trim,car)
+	for edge in [.24,.76]:
+		var path:Array=[]
+		for j in 17:path.append(canopy_point(lerpf(.325,.70,j/16.),edge)+Vector3(0,.006,0))
+		rod(path,.018,car.paint,car)
+	for s in [-1,1]:
+		# Upholstered seats and headrests with rounded volumes.
+		oval(Vector3(s*.37,.83,.11),Vector3(.48,.19,.57),seats,car)
+		var back:=oval(Vector3(s*.37,1.06,.37),Vector3(.48,.54,.22),seats,car)
+		back.rotation.x=-.18
+		oval(Vector3(s*.37,1.28,.40),Vector3(.23,.20,.17),interior,car)
+		oval(Vector3(s*.65,.945,-.42),Vector3(.18,.21,.41),interior,car)
+		# Door gap and slender sill. Body-based sample places them on the
+		# visible curved side rather than floating off the paint.
+		var v:=.25 if s==1 else .75
+		var door:Array=[]
+		for i in 24:
+			var u:=lerpf(.33,.68,i/23.)
+			door.append(body_point(u,v)+Vector3(s*.004,-.06,0))
+		rod(door,.006,trim,car)
+		for u in [.33,.68]:
+			var seam_path:Array=[]
+			for j in 12:
+				seam_path.append(body_point(u,lerpf(v,v+s*.094,j/11.))+Vector3(s*.004,0.,0))
+			rod(seam_path,.006,trim,car)
+		oval(Vector3(s*.969,.805,.25),Vector3(.020,.041,.18),trim,car)
+		oval(Vector3(s*.99,.803,.25),Vector3(.023,.019,.135),car.metal,car)
+		# Curved aerodynamic side mirror.
+		oval(Vector3(s*.877,1.065,-.68),Vector3(.18,.068,.12),trim,car)
+		oval(Vector3(s*1.028,1.085,-.68),Vector3(.23,.14,.19),car.paint,car)
+		oval(Vector3(s*1.04,1.089,-.587),Vector3(.175,.096,.013),lens,car)
+		for z in WHEEL_Z:
+			var rimpath:Array=[]
+			for j in 25:
+				var a:=PI*j/24.
+				var x:float=s*section(STATIONS,z+.505*cos(a)).y
+				rimpath.append(Vector3(x*.988,.44+.493*sin(a),z+.505*cos(a)))
+			rod(rimpath,.021,trim,car)
+			var pivot:=Node3D.new()
+			pivot.position=Vector3(s*.905,.445,z)
+			car.add_child(pivot)
+			wheel_model(pivot,float(s))
+			car.wheels.append(pivot)
+		# Light capsules follow the bonnet shoulder and wrap around corners.
+		var front:Array=[Vector3(s*.34,.789,-2.177),Vector3(s*.61,.811,-2.136),
+			Vector3(s*.79,.834,-2.029),Vector3(s*.90,.848,-1.88)]
+		rod(front,.049,trim,car)
+		rod(front,.027,lens,car)
+		var lamp:Array=[]
+		for q in front: lamp.append(q+Vector3(0,.007,-.025))
+		rod(lamp,.012,car.light_material,car)
+		var rear:Array=[Vector3(s*.24,.781,2.153),Vector3(s*.58,.812,2.117),
+			Vector3(s*.78,.845,2.011),Vector3(s*.88,.859,1.964)]
+		rod(rear,.047,trim,car)
+		for j in rear.size():rear[j]+=Vector3(0.,.006,.027)
+		rod(rear,.018,car.tail_material,car)
+		var l:=OmniLight3D.new()
+		car.add_child(l)
+		l.position=Vector3(s*.69,.78,-2.05)
+		l.light_color=Color("d0deff")
+		l.omni_range=5.
+		l.light_energy=.52
+		l.shadow_enabled=false
+		l.visible=false
+		car.head.append(l)
+	# Dash, steering rim, center console remain visible through glazing.
+	oval(Vector3(0,1.006,-.66),Vector3(1.35,.18,.45),interior,car)
+	oval(Vector3(0,.86,-.02),Vector3(.18,.18,.70),interior,car)
+	var wheel:=TorusMesh.new()
+	wheel.outer_radius=.158
+	wheel.inner_radius=.125
+	wheel.rings=40
+	wheel.ring_segments=12
+	var steering:MeshInstance3D=car.mesh_piece(wheel,trim,Vector3(-.35,1.09,-.46),car)
+	steering.rotation.x=PI*.42
+	oval(Vector3(-.35,1.09,-.45),Vector3(.12,.10,.06),interior,car)
+	var grille:=box(Vector3(0,.53,-2.207),Vector3(.91,.19,.025),trim,car)
+	grille.rotation.x=-.06
+	for k in 7:rod([Vector3(-.41,.458+k*.023,-2.225),Vector3(.41,.458+k*.023,-2.225)],.007,car.metal,car)
+	box(Vector3(0,.671,2.198),Vector3(.51,.112,.022),plate,car)
+	box(Vector3(0,.654,-2.227),Vector3(.46,.103,.023),plate,car)
+	var letters:=Label3D.new()
+	letters.text="PACIFIC"
+	letters.position=Vector3(0,.672,2.214)
+	letters.font_size=32
+	letters.pixel_size=.00118
+	letters.modulate=Color("35444a")
+	letters.outline_size=0
+	letters.rotation.y=0.
+	car.add_child(letters)
+	batch_materials(car,[car.glass])

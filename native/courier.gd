@@ -1,14 +1,19 @@
 extends Node3D
 ## Articulated sun courier. All fittings on a moving part share one surface.
-const INK = Color(0.085, 0.13, 0.185, 0.04)
-const LEATHER = Color(0.21, 0.124, 0.105, 0.04)
-const SILK = Color(0.39, 0.004, 0.022, 0.04)
-const BRASS = Color(0.95, 0.61, 0.23, 0.42)
-const GOLD = Color(1.0, 0.81, 0.45, 0.42)
-const STEEL = Color(0.17, 0.24, 0.34, 0.42)
-const ONYX = Color(0.069, 0.092, 0.14, 0.42)
-const LIGHT = Color(0.11, 0.96, 1.0, 0.82)
-const JADE = Color(0.098, 0.4, 0.45, 0.42)
+# Pigment alpha is a packed material ID, not transparency.
+const INK = Color(.19,.23,.255,.04)
+const LEATHER = Color(.21,.185,.149,.14)
+const SILK = Color(.39,.202,.147,.04)
+const BRASS = Color(.42,.38,.29,.42)
+const GOLD = Color(.58,.53,.415,.42)
+const STEEL = Color(.25,.285,.296,.42)
+const ONYX = Color(.10,.135,.146,.31)
+const LIGHT = Color(.37,.67,.60,.82)
+const JADE = Color(.25,.39,.39,.14)
+const VISOR = Color(.115,.19,.213,.61)
+const HELMET = Color(.26,.285,.286,.26)
+const SAIL = Color(.345,.40,.408,.04)
+const STRAP = Color(.105,.121,.127,.14)
 var skin := ShaderMaterial.new()
 var batches := {}
 var cache := {}
@@ -73,25 +78,91 @@ func rod(n: Node3D, p: Vector3, q: Vector3, r: float, col: Color):
 	part(n, cube, (p + q) * 0.5, Vector3(r, p.distance_to(q), r), col, rot)
 
 
-# Each vane has a folded spine and two softly curved edges.
-func vane(n: Node3D, p: Vector3, q: Vector3, width: float, col: Color, accent: Color):
-	var side: Vector3 = (q - p).cross(Vector3.BACK).normalized() * width
-	var prev: Array = []
+# Tailored loft, used for original helmet, pack, collar and boots.
+# Rows describe y, width radius, depth radius and z offset.
+func profile(n: Node3D, center: Vector3, rows: Array, col: Color, squareness := 1.0):
 	var st: SurfaceTool = batches[n]
-	for j in 11:
-		var t := j * 0.1
-		var w := pow(maxf(sin(t * PI), 0.002), 0.66) * (1.3 - t * .56)
-		var pt := p.lerp(q, t) + side * sin(t * PI) * 0.43
-		var row := [pt - side * w, pt + Vector3(0, 0, w * width * .57), pt + side * w]
+	var around := 32
+	var prev: Array[Vector3] = []
+	for j in rows.size():
+		var row: Vector4 = rows[j]
+		var points: Array[Vector3] = []
+		for i in range(around+1):
+			var a := TAU*float(i)/around
+			var x := signf(sin(a))*pow(absf(sin(a)),squareness)
+			var z := signf(cos(a))*pow(absf(cos(a)),squareness)
+			points.append(center+Vector3(row.y*x,row.x,row.w+row.z*z))
+		if j>0:
+			for i in around:
+				var u:=float(i)/around
+				var du:=1./around
+				var v:=float(j)/float(rows.size()-1)
+				var dv:=1./float(rows.size()-1)
+				var coords := [prev[i],prev[i+1],points[i+1],points[i]]
+				var uv := [Vector2(u,v-dv),Vector2(u+du,v-dv),Vector2(u+du,v),Vector2(u,v)]
+				for f in [0,2,1,0,3,2]:
+					vertex(st,coords[f],uv[f],col)
+		prev=points
+
+
+func seam(n: Node3D, path: Array, radius: float, col: Color) -> void:
+	for i in range(1,path.size()):
+		rod(n,path[i-1],path[i],radius,col)
+
+
+func face_shield(n: Node3D) -> void:
+	var st: SurfaceTool = batches[n]
+	var prev: Array[Vector3] = []
+	for j in range(8):
+		var v := float(j)/7.
+		var row: Array[Vector3] = []
+		for i in range(33):
+			var u := float(i)/32.
+			var a := (u-.5)*2.26
+			var edge := absf(u-.5)*2.
+			var width := lerpf(.128,.137,sin(PI*v))
+			var depth := .132+.011*sin(PI*v)
+			row.append(Vector3(sin(a)*width,.104+v*.094+.016*edge*edge,-depth*cos(a)-.022))
 		if j:
-			for k in 2:
-				var points := [prev[k], prev[k + 1], row[k + 1], row[k]]
-				for f in [0, 1, 2, 0, 2, 3]:
-					var tint: Color = accent if j == 9 else col
-					var uv := Vector2(float(int(f == 1 or f == 2)), t - (.1 if f < 2 else 0.0))
-					vertex(st, points[f], uv, tint)
-			rod(n, prev[1], row[1], width * .09, accent if j < 6 else BRASS)
-		prev = row
+			for i in 32:
+				var pts := [prev[i],prev[i+1],row[i+1],row[i]]
+				var u:=float(i)/32.
+				for f in [0,1,2,0,2,3]:
+					vertex(st,pts[f],Vector2(u+(1./32. if f in [1,2] else 0.),v-(1./7. if f in [0,1] else 0.)),VISOR)
+		if j in [0,7]:
+			seam(n,row,.007,STEEL)
+		prev=row
+
+
+# Tensioned technical fabric over a curved spar. The camera sees a
+# continuous membrane, hem, and sewn ribs rather than metallic feathers.
+func sail(n: Node3D,s: float, inner: bool):
+	var st: SurfaceTool=batches[n]
+	var points: Array = []
+	var leading: Array[Vector3]=[]
+	var trailing: Array[Vector3]=[]
+	for j in 22:
+		var u := float(j)/21.
+		var lead := Vector3(s*u*(.57 if inner else 1.43),u*(.36 if inner else -.15),.026+.075*sin(u*PI))
+		var length := (.64-.13*u) if inner else (.84*pow(1.-u,.72)+.018)
+		var row: Array[Vector3]=[]
+		for i in 11:
+			var v := float(i)/10.
+			row.append(lead+Vector3(s*v*(.11 if inner else .19)*sin(u*PI),-v*length,.085*sin(PI*v)*sin(PI*u)+.08*v))
+		points.append(row)
+		leading.append(row[0])
+		trailing.append(row[10])
+		if j:
+			var before: Array=points[j-1]
+			for i in 10:
+				var cv: Color=STRAP if i==9 or j in [5,10,15,20] else SAIL
+				var p: Array=[before[i],before[i+1],row[i+1],row[i]]
+				for f in [0,1,2,0,2,3]:
+					vertex(st,p[f],Vector2(u-(1./21. if f in [0,1] else 0.),(i+int(f in [1,2]))/10.),cv)
+		if j in [0,5,10,15,21]:
+			seam(n,row,.007,STEEL)
+	seam(n,leading,.029 if inner else .019,STEEL)
+	seam(n,trailing,.007,STRAP)
 
 
 func sash(n: Node3D, s: int, length: float, width: float):
@@ -118,9 +189,9 @@ func sash(n: Node3D, s: int, length: float, width: float):
 				var pts := [prev[k], prev[k + 1], line[k + 1], line[k]]
 				for f in [0, 1, 2, 0, 2, 3]:
 					var col := (
-						Color(1, .54, .23, .98)
+						Color(.45,.39,.31,.98)
 						if j == 23 or (j == 21 and k % 2)
-						else Color(.43, .004, .015, .98)
+						else Color(.34,.19,.14,.98)
 					)
 					var uv := Vector2(
 						(k + int(f == 1 or f == 2)) / 8., t - (1. / 26. if f < 2 else 0.)
@@ -132,8 +203,8 @@ func sash(n: Node3D, s: int, length: float, width: float):
 func _ready():
 	sphere.height = 1.0
 	sphere.radius = .5
-	sphere.radial_segments = 16
-	sphere.rings = 9
+	sphere.radial_segments = 28
+	sphere.rings = 16
 	hoop.outer_radius = .5
 	hoop.inner_radius = .454
 	hoop.rings = 32
@@ -143,206 +214,96 @@ func _ready():
 	skin.set_shader_parameter("grain", load("res://assets/denim_fabric_nor_gl_1k.jpg"))
 	skin.set_shader_parameter("alloy", load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
 	skin.set_shader_parameter("patina", load("res://assets/blue_metal_plate_rough_1k.jpg"))
-	hips = joint(self, Vector3(0, .918, 0))
-	chest = joint(hips, Vector3(0, .08, 0))
-	head = joint(chest, Vector3(0, .51, 0))
-	oval(head, Vector3(0, .16, .015), Vector3(.342, .397, .368), INK)
-	oval(head, Vector3(0, .127, -.092), Vector3(.292, .29, .205), ONYX)
-	oval(head, Vector3(0, .151, -.18), Vector3(.252, .064, .041), BRASS)
-	oval(head, Vector3(0, .152, -.19), Vector3(.244, .038, .048), LIGHT)
-	oval(chest, Vector3(0, .31, 0), Vector3(.53, .369, .376), ONYX)
-	for i in 4:
-		var y := .105 + i * .034
-		oval(
-			chest,
-			Vector3(0, y, -.057),
-			Vector3(.41 + i * .009, .079, .236),
-			STEEL if i % 2 else ONYX
-		)
-		oval(chest, Vector3(0, y - .009, -.058), Vector3(.41 + i * .009, .072, .236), BRASS)
-	for i in 3:
-		oval(
-			hips,
-			Vector3(0, .041 + i * .037, 0),
-			Vector3(.437, .095, .357),
-			LEATHER if i != 1 else BRASS
-		)
-		oval(
-			chest,
-			Vector3(0, .47 + i * .035, 0),
-			Vector3(.49 - i * .043, .134, .425 - i * .04),
-			SILK,
-			.05 + i * .1
-		)
-	# Concentric astrolabe at the wing hinge
-	for i in 3:
-		part(
-			chest,
-			hoop,
-			Vector3(0, .31, .198),
-			Vector3.ONE * (.291 - i * .07),
-			[BRASS, LIGHT, GOLD][i],
-			Vector3(PI / 2, 0, 0)
-		)
-	oval(chest, Vector3(0, .31, .208), Vector3(.076, .114, .048), LIGHT)
-	for s in [-1, 1]:
-		# Inlaid lines on the curved hood and prayer mask
-		for j in 10:
-			var u := float(j) * .1
-			var a := PI * (u - .5) * .85
-			var b := PI * (u - .4) * .85
-			rod(
-				head,
-				Vector3(s * .086 * cos(a), .16 + .18 * sin(a), .015 + .157 * cos(a)),
-				Vector3(s * .086 * cos(b), .16 + .18 * sin(b), .015 + .157 * cos(b)),
-				.009,
-				BRASS
-			)
-		rod(head, Vector3(s * .102, .151, -.199), Vector3(0, .241, -.183), .012, BRASS)
-		rod(head, Vector3(s * .102, .122, -.196), Vector3(0, .045, -.191), .012, BRASS)
-		for j in 3:
-			rod(
-				head,
-				Vector3(s * (.025 + j * .022), .119, -.203),
-				Vector3(s * (.016 + j * .014), .063 + j * .011, -.198),
-				.011,
-				STEEL
-			)
-		for j in 3:
-			rod(
-				chest,
-				Vector3(s * .218, .33 + j * .025, -.112),
-				Vector3(0, .211 + j * .03, -.196),
-				.012,
-				BRASS if j == 0 else STEEL
-			)
-		rod(chest, Vector3(0, .218, -.201), Vector3(.101 * s, .31, -.191), .013, GOLD)
-		rod(chest, Vector3(.101 * s, .31, -.191), Vector3(0, .388, -.193), .013, GOLD)
-		oval(chest, Vector3(0, .309, -.193), Vector3(.054, .085, .042), LIGHT)
-		part(
-			hips,
-			cube,
-			Vector3(.181 * s, .033, -.084),
-			Vector3(.102, .146, .105),
-			LEATHER,
-			Vector3(0, -s * .54, 0)
-		)
-		part(
-			hips,
-			cube,
-			Vector3(.196 * s, .044, -.114),
-			Vector3(.087, .064, .055),
-			BRASS,
-			Vector3(0, -s * .54, 0)
-		)
-		rod(head, Vector3(s * .109, .22, .159), Vector3(0, .341, .103), .011, BRASS)
-		rod(chest, Vector3(s * .18, .109, .113), Vector3(0, .285, .18), .032, GOLD)
-		oval(head, Vector3(s * .155, .14, -.025), Vector3(.046, .116, .119), BRASS)
-		oval(head, Vector3(s * .171, .14, -.025), Vector3(.025, .081, .079), LIGHT)
-		vane(head, Vector3(s * .15, .142, .016), Vector3(s * .223, .365, .101), .029, BRASS, GOLD)
-		var leg := joint(hips, Vector3(s * .112, 0, 0))
-		var shin := joint(leg, Vector3(0, -.422, -.02))
-		var foot := joint(shin, Vector3(0, -.388, .006))
-		legs.append([leg, shin, foot])
-		oval(leg, Vector3(0, -.259, 0), Vector3(.215, .071, .241), LEATHER)
-		oval(leg, Vector3(0, -.31, 0), Vector3(.198, .02, .221), BRASS)
-		oval(leg, Vector3(s * .082, -.164, .0), Vector3(.063, .249, .177), STEEL)
-		for j in 3:
-			rod(
-				leg,
-				Vector3(s * .108, -.122 - .038 * j, -.04),
-				Vector3(s * .1, -.155 - .038 * j, .065),
-				.011,
-				BRASS
-			)
-			rod(
-				shin,
-				Vector3(s * .055, -.089 - .053 * j, .083),
-				Vector3(-s * .047, -.178 - .053 * j, .084),
-				.012,
-				LEATHER
-			)
-		oval(shin, Vector3(0, -.195, .008), Vector3(.178, .514, .189), LEATHER)
-		oval(shin, Vector3(0, -.139, 0), Vector3(.193, .362, .21), STEEL)
-		oval(shin, Vector3(0, -.067, 0), Vector3(.199, .046, .219), BRASS)
-		oval(shin, Vector3(0, -.023, -.09), Vector3(.142, .176, .103), ONYX)
-		oval(foot, Vector3(0, -.015, -.054), Vector3(.187, .177, .331), ONYX)
-		oval(foot, Vector3(0, -.068, -.064), Vector3(.185, .076, .343), LEATHER)
-		rod(foot, Vector3(.061, -.042, .075), Vector3(-.061, -.042, .075), .023, BRASS)
-		rod(shin, Vector3(.064, -.31, .073), Vector3(-.064, -.31, .073), .027, STEEL)
-		oval(shin, Vector3(0, -.359, -.03), Vector3(.167, .031, .174), BRASS)
-		var arm := joint(chest, Vector3(.259 * s, .376, 0))
-		var hand := joint(arm, Vector3(s * .035, -.292, .02))
-		arms.append([arm, hand])
-		for i in 3:
-			var size := Vector3(.219 - i * .012, .162, .283 - i * .02)
-			oval(arm, Vector3(s * .029, -.003 - i * .055, 0), size, BRASS, s * .22)
-			oval(
-				arm, Vector3(s * .029, .012 - i * .055, 0), size, STEEL if i == 0 else ONYX, s * .22
-			)
-		oval(hand, Vector3(0, -.118, 0), Vector3(.142, .336, .156), STEEL)
-		oval(hand, Vector3(0, -.282, -.01), Vector3(.113, .131, .139), ONYX)
-		oval(hand, Vector3(-.04 * s, -.28, -.065), Vector3(.048, .093, .06), LEATHER)
+	hips = joint(self, Vector3(0,.918,0))
+	chest = joint(hips,Vector3(0,.08,0))
+	head = joint(chest,Vector3(0,.51,0))
+	# Human-scale neck and aeronautical helmet.
+	profile(head,Vector3.ZERO,[Vector4(.018,.075,.080,0),Vector4(.048,.098,.100,.005),
+		Vector4(.083,.119,.112,-.004),Vector4(.13,.127,.129,-.004),
+		Vector4(.187,.131,.133,.002),Vector4(.23,.120,.122,.008),
+		Vector4(.267,.094,.095,.008),Vector4(.288,.060,.062,.006),Vector4(.296,.003,.003,.006)],HELMET,.87)
+	face_shield(head)
+	profile(chest,Vector3.ZERO,[Vector4(.442,.155,.116,.004),Vector4(.472,.137,.115,.003),
+		Vector4(.493,.105,.098,.0),Vector4(.508,.084,.084,0)],SILK,.71)
+	for s in [-1,1]:
+		seam(head,[Vector3(s*.132,.208,.001),Vector3(s*.114,.228,.06),Vector3(s*.082,.254,.082)],.005,ONYX)
+		oval(head,Vector3(s*.127,.109,.012),Vector3(.028,.068,.086),ONYX)
+		part(head,cube,Vector3(s*.132,.105,.022),Vector3(.013,.022,.041),STEEL)
+	# Flight pack, harness webbing, removable power module, vents and stitching.
+	profile(chest,Vector3(0,0,.181),[Vector4(.067,.075,.017,0),Vector4(.083,.143,.073,.005),
+		Vector4(.112,.178,.117,.003),Vector4(.185,.185,.125,.009),Vector4(.36,.181,.118,.009),
+		Vector4(.405,.16,.078,.002),Vector4(.426,.09,.025,-.003),Vector4(.429,.008,.008,0)],ONYX,.40)
+	part(chest,cube,Vector3(0,.29,.30),Vector3(.105,.16,.025),STEEL)
+	part(chest,cube,Vector3(0,.29,.317),Vector3(.088,.042,.012),VISOR)
+	part(chest,cube,Vector3(0,.308,.326),Vector3(.051,.006,.003),LIGHT)
+	for z in range(6):
+		rod(chest,Vector3(-.061,.13+.012*z,.306),Vector3(.061,.13+.012*z,.306),.005,STRAP)
+	for i in 2:
+		var s:=float(2*i-1)
+		seam(chest,[Vector3(s*.135,.43,.104),Vector3(s*.163,.465,-.006),
+			Vector3(s*.155,.391,-.144),Vector3(s*.124,.28,-.17),Vector3(s*.111,.123,-.135),
+			Vector3(s*.147,.085,.097)],.035,STRAP)
+		part(chest,cube,Vector3(s*.137,.277,-.185),Vector3(.048,.041,.012),STEEL)
+		part(chest,cube,Vector3(s*.178,.215,.274),Vector3(.046,.099,.025),BRASS)
+		for j in 5:
+			rod(chest,Vector3(s*.168,.23+j*.022,.294),Vector3(s*.21,.23+j*.022,.294),.004,STRAP)
+		seam(chest,[Vector3(s*.166,.332,-.124),Vector3(s*.179,.263,-.128),Vector3(s*.159,.198,-.10)],.004,STEEL)
+	# Narrow padded belt instead of oversized gold cuffs.
+	profile(hips,Vector3.ZERO,[Vector4(.017,.206,.159,0),Vector4(.039,.211,.161,0),
+		Vector4(.078,.199,.153,0),Vector4(.082,.194,.15,0)],STRAP,.68)
+	part(hips,cube,Vector3(0,.052,-.163),Vector3(.086,.042,.018),STEEL)
+	for s in [-1,1]:
+		profile(hips,Vector3(s*.154,-.02,.069),[Vector4(-.135,.031,.027,0),Vector4(-.115,.072,.052,0),
+			Vector4(-.024,.081,.053,0),Vector4(.013,.053,.038,0)],LEATHER,.50)
+		rod(hips,Vector3(s*.092,-.018,.121),Vector3(s*.213,-.018,.121),.007,STRAP)
+		var leg := joint(hips, Vector3(s*.112,0,0))
+		var shin := joint(leg,Vector3(0,-.422,-.02))
+		var foot := joint(shin,Vector3(0,-.388,.006))
+		legs.append([leg,shin,foot])
+		# Seat and trouser side seams; flatter articulated cloth knee pads.
+		seam(leg,[Vector3(s*.104,-.03,.014),Vector3(s*.114,-.12,.011),
+			Vector3(s*.099,-.229,-.005),Vector3(s*.087,-.33,-.012)],.004,STRAP)
+		part(leg,cube,Vector3(s*.078,-.167,.045),Vector3(.081,.122,.087),INK,Vector3(.09,0,0))
+		oval(shin,Vector3(0,-.026,-.076),Vector3(.133,.124,.061),ONYX)
+		profile(shin,Vector3.ZERO,[Vector4(-.401,.073,.064,.005),Vector4(-.36,.075,.072,.007),
+			Vector4(-.259,.076,.082,.003),Vector4(-.209,.073,.080,-.004),Vector4(-.199,.069,.078,-.004)],LEATHER,.78)
+		profile(foot,Vector3.ZERO,[Vector4(-.100,.084,.149,-.059),Vector4(-.079,.088,.154,-.064),
+			Vector4(-.047,.084,.149,-.061),Vector4(-.017,.081,.121,-.046),
+			Vector4(.028,.069,.077,-.009),Vector4(.041,.053,.058,0)],LEATHER,.73)
+		profile(foot,Vector3.ZERO,[Vector4(-.112,.085,.151,-.060),Vector4(-.094,.091,.154,-.062),
+			Vector4(-.082,.087,.147,-.060)],STRAP,.66)
+		for j in 5:
+			rod(foot,Vector3(-.045,-.022+j*.006,-.112+j*.015),Vector3(.045,-.022+j*.006,-.112+j*.015),.006,STRAP)
+			rod(foot,Vector3(-.076,-.105,-.18+j*.044),Vector3(-.056,-.105,-.18+j*.044),.008,ONYX)
+		var arm := joint(chest,Vector3(.247*s,.374,0))
+		var hand := joint(arm,Vector3(s*.035,-.292,.02))
+		arms.append([arm,hand])
+		# No helmet-sized pauldrons: a thin abrasion pad follows each deltoid.
+		oval(arm,Vector3(s*.025,-.033,0),Vector3(.176,.139,.196),INK,s*.13)
+		oval(arm,Vector3(s*.077,-.039,-.015),Vector3(.068,.105,.133),LEATHER,s*.12)
+		seam(arm,[Vector3(s*.09,-.018,.016),Vector3(s*.094,-.096,.016),Vector3(s*.071,-.191,.01)],.004,STRAP)
+		oval(hand,Vector3(0,-.094,-.034),Vector3(.126,.186,.104),INK)
+		profile(hand,Vector3.ZERO,[Vector4(-.252,.058,.065,0),Vector4(-.205,.068,.071,0),
+			Vector4(-.170,.064,.066,.0)],LEATHER,.75)
+		oval(hand,Vector3(0,-.274,-.012),Vector3(.112,.126,.139),LEATHER)
+		oval(hand,Vector3(-.047*s,-.271,-.060),Vector3(.045,.085,.056),LEATHER)
 		for f in 4:
-			oval(hand, Vector3(.01 * s, -.334, .039 - .033 * f), Vector3(.083, .093, .04), LEATHER)
-			oval(hand, Vector3(.04 * s, -.31, .039 - .033 * f), Vector3(.036, .039, .032), BRASS)
-		for i in 3:
-			oval(
-				hand,
-				Vector3(0, -.135 - i * .039, 0),
-				Vector3(.145 - i * .009, .037, .16 - i * .009),
-				LIGHT if i == 1 else BRASS
-			)
-		var wing := joint(chest, Vector3(s * .138, .333, .139))
-		var tip := joint(wing, Vector3(s * .542, .392, 0))
+			oval(hand,Vector3(.005*s,-.327,.039-.029*f),Vector3(.074,.083,.035),LEATHER)
+			rod(hand,Vector3(.037*s,-.303,.041-.029*f),Vector3(.037*s,-.324,.039-.029*f),.007,STRAP)
+		if s>0:
+			part(hand,cube,Vector3(.065*s,-.125,.027),Vector3(.027,.093,.058),ONYX)
+			part(hand,cube,Vector3(.081*s,-.116,.027),Vector3(.005,.048,.039),VISOR)
+			part(hand,cube,Vector3(.085*s,-.110,.027),Vector3(.003,.018,.025),LIGHT)
+		var wing:=joint(chest,Vector3(s*.134,.301,.277))
+		var tip:=joint(wing,Vector3(s*.542,.36,.022))
 		frames.append(wing)
 		tips.append(tip)
-		rod(wing, Vector3.ZERO, tip.position, .063, BRASS)
-		rod(wing, Vector3(0, 0, .031), tip.position + Vector3(0, 0, .031), .026, LIGHT)
-		oval(tip, Vector3.ZERO, Vector3(.165, .165, .14), BRASS)
-		oval(tip, Vector3(0, 0, .051), Vector3(.119, .119, .067), LIGHT)
-		for j in 10:
-			var u := j / 9.
-			vane(
-				wing,
-				Vector3(s * u * .51, u * .37, .01),
-				Vector3(s * (.15 + u * .95), -.69 + u * .38, .07),
-				.082,
-				ONYX,
-				JADE
-			)
-		for j in 13:
-			var u := j / 12.
-			var end := Vector3(s * (1.57 - u * .96), .18 - u * 1.13 + .16 * u * u, .14)
-			vane(
-				tip,
-				Vector3(s * (1. - u) * .48, -u * .13, .0),
-				end,
-				.113,
-				STEEL if j % 2 else ONYX,
-				LIGHT if j % 3 == 0 else GOLD
-			)
-		for j in 12:
-			var u := j / 11.
-			vane(
-				tip,
-				Vector3(0, -.012, .07),
-				Vector3(s * (1.06 - u * .76), .132 - .71 * u, .19),
-				.089,
-				JADE if j % 2 else STEEL,
-				BRASS
-			)
-		for j in 7:
-			var u := j / 6.
-			vane(
-				wing,
-				Vector3(s * u * .487, u * .38, .06),
-				Vector3(s * (.183 + u * .73), -.22 + u * .454, .204),
-				.083,
-				STEEL,
-				GOLD
-			)
-		sash(chest, s, .962 if s > 0 else 1.066, .203 if s > 0 else .105)
+		oval(wing,Vector3.ZERO,Vector3(.135,.133,.079),STEEL)
+		oval(tip,Vector3.ZERO,Vector3(.094,.095,.056),ONYX)
+		sail(wing,float(s),true)
+		sail(tip,float(s),false)
+		if s>0:
+			sash(chest,s,.68,.14)
 	for n in batches:
 		var st: SurfaceTool = batches[n]
 		st.generate_normals()
@@ -406,7 +367,8 @@ func animate(dt: float, velocity: Vector3, flight: bool, web: bool, cast: float)
 		arms[i][1].rotation.x = .32 + run*(.30+.28*running_phase) - .20*open
 		frames[i].rotation = Vector3(pitch_load*open, -s*lerpf(.55,.14+flap*.08,open),
 			s*lerpf(-.27,.12+flap*.14,open)+bank*.32*open)
-		frames[i].scale = Vector3.ONE * lerpf(.44,1.0,open)
+		frames[i].scale = Vector3.ONE * lerpf(.13,1.0,open)
+		frames[i].visible=open>.032
 		tips[i].rotation.z = s * lerpf(-1.38+sin(clock*2.0)*.025, -.13+sin(clock*2.55-.82)*.11,open)
 	skin.set_shader_parameter("wind", clampf((speed+absf(velocity.y)*.55) * .054, 0., 1.))
 	skin.set_shader_parameter("flare", power)

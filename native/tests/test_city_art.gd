@@ -41,7 +41,21 @@ func run() -> void:
 					transforms += member.multimesh.instance_count
 					verify(member.visibility_range_end > 0., "unculled near detail")
 	verify(fronts == 14, "14 façades must follow their building parent")
-	verify(transforms >= 1200, "missing façade mesh detail")
+	verify(transforms >= 2400, "missing façade mesh detail and shop interiors")
+	verify(city.woodlands.tree_count > 850, "sparse woodland")
+	verify(city.woodlands.grass_count > 2000, "groundcover missing")
+	verify(city.woodlands.tree_meshes.size() == 8, "native tree variants or levels missing")
+	for key in city.woodlands.tree_meshes.keys():
+		var tree_mesh: ArrayMesh = city.woodlands.tree_meshes[key]
+		verify(tree_mesh.get_surface_count() == 2, key + " must contain trunk and foliage")
+		var leaf_material: StandardMaterial3D = tree_mesh.surface_get_material(1)
+		verify(leaf_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, key + " must have masked leaf silhouettes")
+		verify(leaf_material.albedo_texture.get_size() == Vector2(1024,512), key + " photo-leaf texture lost")
+		var near_count := tree_mesh.surface_get_array_index_len(0) + tree_mesh.surface_get_array_index_len(1)
+		if key.ends_with("_far"):
+			var twin = city.woodlands.tree_meshes[key.replace("_far","_near")]
+			verify(near_count * 3 < twin.surface_get_array_index_len(0)+twin.surface_get_array_index_len(1), key + " distant foliage too expensive")
+	print("WOODLANDS: %d trees · %d grass patches · 8 native near/far meshes" % [city.woodlands.tree_count,city.woodlands.grass_count])
 	verify(city.portals.size() == 6, "traversal gates changed")
 	print("CITY ART: %d frontage mesh instances · %d fronts · %d GLBs · 6 two-K maps" % [transforms, fronts, city.scans.size()])
 	city.free()

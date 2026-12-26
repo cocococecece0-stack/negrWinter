@@ -63,12 +63,12 @@ func layout():
 	elif game.args.has("--touch"):
 		inset = 94.
 		inset_right = 94.
-	center = Vector2(size.x-inset_right-123 if stick_on_right else inset+123,size.y-inset_bottom-122)
+	center = Vector2(size.x-inset_right-111 if stick_on_right else inset+111,size.y-inset_bottom-105)
 	box_origin = (size - Vector2(852, 580)) * .5
 	ui.panel.position = box_origin
 	ui.aim.position = size * .5 - Vector2(10, 18)
 	ui.info.get_parent().position = Vector2(inset, inset_top)
-	ui.bar.get_parent().position = Vector2(inset, inset_top + 84)
+	ui.bar.get_parent().position = Vector2(inset, inset_top + 56)
 	reset()
 	refresh()
 
@@ -100,21 +100,23 @@ func refresh():
 	var bottom = size.y - inset_bottom
 	buttons.clear()
 	if ui.menu == "":
-		add(KEY_M, "Атлас", right - 364, inset_top, 116, 75, cyan)
-		add(KEY_J, "Письмо", right - 238, inset_top, 134, 75, amber)
-		add(KEY_ESCAPE, "Ⅱ", right - 94, inset_top, 94, 75)
+		# Actual hit rectangles remain generous (~48-56pt at a landscape
+		# iPhone viewport), whereas the glyphs occupy only their centers.
+		add(KEY_M,"Атлас",right - 258,inset_top,82,82,cyan)
+		add(KEY_J,"Письмо",right - 171,inset_top,82,82,amber)
+		add(KEY_ESCAPE,"Пауза",right - 84,inset_top,82,82)
 		var first_action := buttons.size()
 		var driving: bool = is_instance_valid(game.car) and game.car.occupied
 		if driving:
-			add(KEY_SPACE,"Тормоз",right - 166,bottom - 168,150,138,amber)
+			add(KEY_SPACE,"Тормоз",right-112,bottom-112,108,108,amber)
 		else:
-			add(KEY_F, "Огонь", right - 155, bottom - 162, 144, 144, amber)
-			add(KEY_V, "Сесть" if game.flying else "Взлёт", right - 147, bottom - 267, 130, 91, cyan)
-			add(KEY_R, "Нить", right - 276, bottom - 217, 110, 106, cyan)
-			add(KEY_Q, "Рывок", right - 285, bottom - 98, 119, 91)
-			add(KEY_SPACE, "Вверх" if game.flying else "Прыжок", right - 154, bottom - 371, 138, 90)
+			add(KEY_F,"Огонь",right-108,bottom-108,104,104,amber)
+			add(KEY_R,"Нить",right-222,bottom-108,104,104,cyan)
+			add(KEY_Q,"Рывок",right-336,bottom-108,104,104)
+			add(KEY_SPACE,"Вверх" if game.flying else "Прыжок",right-108,bottom-222,104,104)
+			add(KEY_V,"Сесть" if game.flying else "Крылья",right-222,bottom-222,104,104,cyan)
 			if game.flying:
-				add(KEY_Z, "Вниз", right - 280, bottom - 323, 110, 92)
+				add(KEY_Z,"Вниз",right-336,bottom-222,104,104)
 		# Mirror just the action cluster, not the atlas or HUD. Adjust for
 		# asymmetric iPhone cutouts so neither thumb ever sits in an inset.
 		if stick_on_right:
@@ -123,12 +125,12 @@ func refresh():
 				rect.position.x = inset+(size.x-rect.end.x)-inset_right
 				buttons[i][0] = rect
 		if not driving:
-			add(-1, game.names[game.weapon - 1] + "  ›", size.x * .5 - 106, bottom - 82, 212, 80, amber)
+			add(-1, game.names[game.weapon - 1] + "  ›", size.x * .5 - 93, bottom - 68, 186, 68, amber)
 		if not driving and game.wall_near():
-			add(KEY_G, "Отцепиться" if game.wallwalk.active else "Стена", size.x*.5-106, bottom-262,212,76,cyan)
+			add(KEY_G, "Отцепиться" if game.wallwalk.active else "Стена", size.x*.5-93,bottom-228,186,74,cyan)
 		var context := car_action()
 		if not context.is_empty():
-			add(KEY_E,context,size.x * .5 - 106,bottom - (82 if driving else 172),212,76,cyan)
+			add(KEY_E,context,size.x * .5 - 93,bottom - (68 if driving else 148),186,74,cyan)
 	else:
 		var a = box_origin
 		add(KEY_ESCAPE, "×", a.x + 754, a.y + 14, 78, 72, amber)
@@ -197,7 +199,7 @@ func update_state():
 	ui.quest.text = task()
 	ui.bar.text = (
 		(
-			"ЩИТ  %d     •     УР. %d     •     %d XP     •     ПЕЧАТИ  %d/6\n"
+			"Щит %d  ·  Ур. %d  ·  %d XP  ·  %d/6\n"
 			% [game.hp, game.level(), game.xp, game.seals.size()]
 		)
 		+ game.names[game.weapon - 1]
@@ -265,33 +267,94 @@ func stick(point):
 	queue_redraw()
 
 
+func path(p: Vector2, vertices: Array, c: Color, width := 2.1) -> void:
+	var result := PackedVector2Array()
+	for v in vertices:
+		result.append(p+Vector2(v))
+	draw_polyline(result,c,width,true)
+
+
+func glyph(k: int, p: Vector2, color: Color) -> void:
+	match k:
+		KEY_M:
+			path(p,[Vector2(-15,-10),Vector2(-6,-14),Vector2(6,-9),Vector2(15,-13),Vector2(15,10),Vector2(6,14),Vector2(-6,9),Vector2(-15,13),Vector2(-15,-10)],color)
+			path(p,[Vector2(-6,-14),Vector2(-6,9)],color,1.6)
+			path(p,[Vector2(6,-9),Vector2(6,14)],color,1.6)
+		KEY_J:
+			draw_rect(Rect2(p-Vector2(14,10),Vector2(28,20)),color,false,2.1)
+			path(p,[Vector2(-14,-10),Vector2(0,0),Vector2(14,-10)],color)
+		KEY_ESCAPE:
+			for x in [-5,5]:
+				draw_line(p+Vector2(x,-11),p+Vector2(x,11),color,3.4,true)
+		KEY_F:
+			draw_arc(p,11,0,TAU,32,color,2.0,true)
+			for angle in [0.0,PI*.5,PI,PI*1.5]:
+				var v := Vector2.from_angle(angle)
+				draw_line(p+v*8,p+v*14,color,2.1,true)
+		KEY_R:
+			draw_arc(p,11,.15,PI*1.48,20,color,2.1,true)
+			draw_arc(p+Vector2(5,-6),8,PI,TAU*1.18,26,color,1.9,true)
+			path(p,[Vector2(-9,8),Vector2(-15,14)],color)
+		KEY_Q:
+			path(p,[Vector2(2,-15),Vector2(-8,1),Vector2(1,1),Vector2(-2,15),Vector2(11,-4),Vector2(2,-4),Vector2(2,-15)],color)
+		KEY_V:
+			path(p,[Vector2(-2,6),Vector2(-14,-9),Vector2(-14,0),Vector2(-8,10),Vector2(0,15),Vector2(8,10),Vector2(14,0),Vector2(14,-9),Vector2(2,6)],color)
+			draw_line(p+Vector2(0,-12),p+Vector2(0,14),color,1.6,true)
+		KEY_SPACE,KEY_Z:
+			if game.car.occupied:
+				draw_circle(p,13,color,false,2.4,true)
+				draw_line(p+Vector2(-4,-5),p+Vector2(-4,5),color,2.4,true)
+				draw_line(p+Vector2(4,-5),p+Vector2(4,5),color,2.4,true)
+			else:
+				var y := -1. if k == KEY_Z else 1.
+				path(p,[Vector2(-10,-1*y),Vector2(0,-11*y),Vector2(10,-1*y)],color)
+				draw_line(p+Vector2(0,-11*y),p+Vector2(0,12*y),color,2.1,true)
+
+
+func menu_button(rect: Rect2, b: Array, active: bool) -> void:
+	var key := str(b[1]) + ("+" if active else "-")
+	if not styles.has(key):
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("657570a8") if active else Color("182226ba")
+		style.border_color = Color("c6cfc34b")
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(13)
+		styles[key]=style
+	draw_style_box(styles[key],rect.grow(-2))
+	draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,rect.size.y*.5+7),
+		b[2],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,20,b[3])
+
+
 func _draw():
 	if ui.menu == "":
-		draw_circle(center, 110, Color("07162788"))
-		draw_arc(center, 109, 0, TAU, 80, Color("a0eded95"), 2, true)
-		draw_circle(center + pad * 75, 44, Color("a8efeea0"))
-		draw_arc(center + pad * 75, 44, 0, TAU, 48, cyan, 2, true)
+		var active: bool = held(-2)
+		var distance := 74. if active else 61.
+		draw_circle(center,distance,Color(0.025,.045,.05,.22 if active else .095))
+		draw_arc(center,distance,0,TAU,80,Color(1,1,1,.34 if active else .16),1.3,true)
+		for a in [0.,PI*.5,PI,PI*1.5]:
+			var v := Vector2.from_angle(a)
+			draw_line(center+v*(distance-7),center+v*distance,Color(1,1,1,.37),1.5,true)
+		var knob: Vector2 = center+pad*58
+		draw_circle(knob,27 if active else 24,Color(0.86,.90,.87,.27 if active else .13))
+		draw_arc(knob,27 if active else 24,0,TAU,48,Color(1,1,1,.53 if active else .32),1.6,true)
 	for b in buttons:
-		var rect = b[0]
-		var key := str(b[1]) + ("+" if held(b[1]) else "-")
-		if not styles.has(key):
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color("286875e6") if held(b[1]) else ink
-			style.border_color = b[3] * Color(1, 1, 1, .73)
-			style.set_border_width_all(2)
-			style.set_corner_radius_all(72 if b[1] == KEY_F else 25)
-			styles[key] = style
-		draw_style_box(styles[key], rect)
-		var font_size = 28 if b[1] == KEY_F else 23
-		draw_string(
-			ThemeDB.fallback_font,
-			rect.position + Vector2(0, rect.size.y * .5 + font_size * .34),
-			b[2],
-			HORIZONTAL_ALIGNMENT_CENTER,
-			rect.size.x,
-			font_size,
-			b[3]
-		)
+		var rect: Rect2 = b[0]
+		var active: bool = held(b[1])
+		if ui.menu != "" or b[1] in [-1,KEY_E,KEY_G]:
+			var visual := rect
+			if ui.menu=="":
+				visual=Rect2(rect.position+Vector2(7,12),rect.size-Vector2(14,24))
+			menu_button(visual,b,active)
+			continue
+		var p := rect.get_center()
+		var is_primary: bool = b[1] in [KEY_F,KEY_R]
+		var r := 35. if is_primary else 28.
+		var fill := .64 if active else (.25 if is_primary else .18)
+		var tint: Color = Color("fff6dd") if is_primary else Color("e3e9e4")
+		draw_circle(p,r,Color(.035,.05,.057,fill))
+		draw_arc(p,r,0.0,TAU,50,Color(tint.r,tint.g,tint.b,.60 if active else .27),1.25,true)
+		glyph(b[1],p-Vector2(0,3),tint)
+		draw_string(ThemeDB.fallback_font,p+Vector2(-46,r+15),str(b[2]),HORIZONTAL_ALIGNMENT_CENTER,92,15,Color("e3e9e4"))
 
 
 func _notification(what):

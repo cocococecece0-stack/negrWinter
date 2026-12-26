@@ -18,5 +18,7 @@ func preset(index: int, mobile: bool, renderer: String) -> Dictionary:
 		"glow": rd and index != FAST,
 		"ssao": advanced and index == ULTRA,
 		"ssil": advanced and index == ULTRA,
+		"ssr": advanced and index == ULTRA,
+		"volume": advanced and index == ULTRA,
 		"rd": rd,
 	}
