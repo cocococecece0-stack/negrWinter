@@ -7,7 +7,7 @@ var follow_target: Node3D
 
 func _ready() -> void:
 	particles = GPUParticles3D.new()
-	particles.amount = snow_amount
+	particles.amount = mini(snow_amount, 190) if OS.has_feature("mobile") or OS.has_feature("ios") else snow_amount
 	particles.lifetime = 7.0
 	particles.explosiveness = 0.0
 	particles.visibility_aabb = AABB(Vector3(-25, -20, -25), Vector3(50, 45, 50))
