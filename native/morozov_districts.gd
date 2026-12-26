@@ -1,7 +1,7 @@
 extends Node3D
 ## Horizontal coordinates are metres. A separate island hosts the Aurelia pilot.
 const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал"]
-const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(60,0)]
+const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(80,0)]
 const NOTES := [
 	"Диспетчерская замолчала в 22:37. На ленте остался голос Лики.",
 	"В журнале прибытия один и тот же поезд записан семь раз.",
@@ -30,6 +30,8 @@ var basic := ShaderMaterial.new()
 enum Finish { PAINT, ROAD, SNOW, METAL, CEMENT }
 var cube := BoxMesh.new()
 var pin: Node3D
+const Aurelia = preload("res://native/aurelia.gd")
+var chapter
 var aurelia := false
 var active := false
 var found_aurelia := false
@@ -60,7 +62,7 @@ func configure(owner_scene):
 	basic.set_shader_parameter("snow_n",snow_material.normal_texture)
 	signals = int(scene.world.progress.get("relays",0)) & 255
 	_ground(Vector3(1000,-.34,2000),8000)
-	_ground(Vector3(6000,-.34,0),500)
+	_ground(Aurelia.HUB-Vector3.UP*.34,2000)
 	pin = Node3D.new()
 	add_child(pin)
 	var beacon := MeshInstance3D.new()
@@ -95,7 +97,7 @@ func _solid(body: StaticBody3D, pos: Vector3, size: Vector3):
 	body.add_child(col)
 
 func region(p: Vector3) -> int:
-	if p.x > 5400: return 8
+	if p.x > 6500: return 8
 	var col := clampi(floori((p.x+3000)/2000),0,3)
 	return [1,0,2,3,4,5,6,7][col + (4 if p.z >= 2000 else 0)]
 
@@ -160,6 +162,12 @@ func _build(key: Vector2i):
 		if key == Vector2i.ZERO and absf(offset)<22: continue
 		ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
 		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),Color("dedbd0"),Finish.PAINT])
+	if id == 8:
+		Aurelia.decorate(key,ground,buildings,body,self,rng)
+		if key == CENTERS[8]: _station(body,8,ground)
+		_batch(body,ground,basic)
+		_batch(body,buildings,tower_material)
+		return
 	for x in [-1,1]:
 		for z in [-1,1]:
 			var base := Vector3(x*29,0,z*29)
@@ -238,24 +246,37 @@ func stream(p: Vector3):
 
 func travel(i: int) -> bool:
 	if i < 0 or i > 8 or (i == 8 and signals != 255): return false
+	if is_instance_valid(chapter):
+		if chapter.direction != 0: return false
+		tower_material.set_shader_parameter("echo_radius",-1.0)
+		remove_child(chapter)
+		chapter.queue_free()
+		chapter = null
 	active = true
 	district = i
 	aurelia = i == 8
 	var p := point(i)+Vector3(0,1,43)
+	if aurelia:
+		chapter = Aurelia.new()
+		chapter.name = "Aurelia"
+		add_child(chapter)
+		chapter.setup(self)
+		if chapter.stage == 2: p = Aurelia.HUB + Aurelia.DECK
 	stream(p)
 	scene.player.position = p
 	scene.player.velocity = Vector3.ZERO
 	scene.player.rotation = Vector3.ZERO
 	scene.player.look_at(relay(i)+Vector3.UP,Vector3.UP)
+	if aurelia and chapter.stage > 0:
+		scene.player.look_at(Aurelia.HUB+chapter.goal(),Vector3.UP)
 	scene.player.camera.rotation = Vector3.ZERO
 	scene.get_node("Snowfall").visible = not aurelia
 	scene.get_node("Snowfall").particles.restart()
 	scene.get_node("Weather").set_weather(0 if aurelia else int(scene.world.progress.get("weather",0)))
 	if aurelia:
-		scene.weather_sun.light_color = Color("ffdaac")
-		scene.weather_sun.light_energy = 2.1
-		scene.weather_environment.environment.fog_density = .005
+		chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
 	else:
+		tower_material.set_shader_parameter("after_dark",false)
 		scene.weather_sun.light_color = Color(.77,.85,1)
 	seconds = 0
 	return true
@@ -263,8 +284,8 @@ func travel(i: int) -> bool:
 func _physics_process(dt: float):
 	if not is_instance_valid(scene): return
 	var p: Vector3 = scene.player.position
-	p.x = clampf(p.x,5751 if aurelia else -2999,6249 if aurelia else 4999)
-	p.z = clampf(p.z,-249 if aurelia else -1999,249 if aurelia else 5999)
+	p.x = clampf(p.x,7001 if aurelia else -2999,8999 if aurelia else 4999)
+	p.z = clampf(p.z,-999 if aurelia else -1999,999 if aurelia else 5999)
 	scene.player.position = p
 	stream(p)
 	if not active: return
@@ -277,14 +298,16 @@ func _physics_process(dt: float):
 			signals |= 1<<district
 			scene.world.progress["relays"] = signals
 			scene.world.save_world()
-		if aurelia: found_aurelia = true
+		if aurelia:
+			found_aurelia = true
+			chapter.unlock()
 		message = NOTES[district]
 		seconds = 6
 
 func status() -> String:
 	var title := str(NAMES[district])
 	if seconds > 0: return title+"\n"+message
-	if district == 8 and found_aurelia: return title+"\nЗапись получена · Вернись через карту"
+	if district == 8: return chapter.status()
 	if not aurelia and signals == 255: return title+"\nСигнал собран · Аурелия открыта на карте"
 	if signals & (1<<district): return title+"\nЗапись получена · Выбери следующий район на карте"
 	var offset: Vector3 = relay(district)-scene.player.position

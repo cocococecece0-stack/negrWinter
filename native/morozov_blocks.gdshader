@@ -1,6 +1,9 @@
 shader_type spatial;
 uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float echo_radius = -1.0;
+uniform bool reverse_echo = false;
+uniform bool after_dark = false;
 uniform bool brick = false;
 varying vec2 metres;
 varying vec3 world;
@@ -16,7 +19,7 @@ void vertex(){
 	metres = vec2(dot(world,TANGENT),dot(world,axis));
 }
 void fragment(){
-	bool tower = world.x > 5400.0;
+	bool tower = world.x > 6500.0;
 	float x = abs(facing.x) > .5 ? world.z : world.x;
 	vec2 cell = vec2(x / (tower ? 1.6 : 3.15), (world.y-.25)/3.15);
 	vec2 uv = fract(cell);
@@ -30,6 +33,14 @@ void fragment(){
 	vec3 stone = brick ? photo*mix(vec3(1.),tint.rgb,.33) : tint.rgb*(.45+1.45*photo);
 	stone *= .76+.24*frame;
 	vec3 glass = mix(vec3(.025,.056,.083),vec3(.19,.30,.36),clamp(VIEW.y+.45,0.,1.));
+	if(tower){
+		vec3 ray = reflect(-VIEW,NORMAL);
+		float elevation = (INV_VIEW_MATRIX*vec4(ray,0.)).y;
+		vec3 reflected = mix(vec3(.85,.45,.22),vec3(.08,.23,.38),smoothstep(-.08,.54,elevation));
+		glass = mix(glass,reflected,.38+.24*pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.));
+		glass *= .77+.23*light;
+		if(after_dark){glass *= vec3(.08,.14,.29);}
+	}
 	glass *= .76+.24*pane;
 	float roof = step(.6,facing.y);
 	float fade = 1.-smoothstep(100.,235.,length(VERTEX));
@@ -38,5 +49,10 @@ void fragment(){
 	ROUGHNESS = mix(.87,.19,aperture);
 	NORMAL_MAP = texture(wall_n,st).rgb;
 	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*(1.-aperture)*(1.-roof)*fade;
-	EMISSION = vec3(.96,.53,.22)*step(.81,light)*aperture*.75;
+	EMISSION = vec3(.96,.53,.22)*step(after_dark ? .56 : .81,light)*aperture*(after_dark ? 1.35 : .75);
+	if(tower && echo_radius >= 0.){
+		float radius = reverse_echo ? 224.-echo_radius : echo_radius;
+		float band = 1.-smoothstep(1.,14.,abs(distance(world,vec3(8100.,49.,-100.))-radius));
+		EMISSION += band*aperture*(reverse_echo ? vec3(.16,.92,1.) : vec3(1.45,.67,.16));
+	}
 }

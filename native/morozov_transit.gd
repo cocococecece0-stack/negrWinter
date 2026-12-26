@@ -4,6 +4,9 @@ var panel := PanelContainer.new()
 var entries: Array[Label] = []
 var opened := false
 var resume: Label
+var title: Label
+var local_row := HBoxContainer.new()
+var local_stops: Array[Label] = []
 
 func configure(game):
 	scene = game
@@ -17,7 +20,7 @@ func configure(game):
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation",14)
 	panel.add_child(column)
-	var title := Label.new()
+	title = Label.new()
 	title.text = "Морозов   /   Записи Лики"
 	title.add_theme_font_size_override("font_size",25)
 	column.add_child(title)
@@ -30,6 +33,13 @@ func configure(game):
 	for i in [1,0,2,3,4,5,6,7]:
 		entries[i] = _choice(grid,Vector2(204,99))
 	entries[8] = _choice(column,Vector2(820,66))
+	column.add_child(local_row)
+	local_row.add_theme_constant_override("separation",8)
+	for i in 5:
+		var item := _choice(local_row,Vector2(162,64))
+		item.add_theme_font_size_override("font_size",15)
+		local_stops.append(item)
+	local_row.hide()
 	resume = _choice(column,Vector2(820,64))
 	resume.text = "Вернуться"
 	panel.hide()
@@ -47,6 +57,7 @@ func _choice(parent: Control, minimum: Vector2) -> Label:
 	return label
 
 func toggle():
+	if scene.districts.aurelia and scene.districts.chapter.direction != 0: return
 	opened = not opened
 	panel.visible = opened
 	var touch = scene.get_node("TouchControls")
@@ -58,11 +69,17 @@ func toggle():
 	if touch.overlay: touch.overlay.queue_redraw()
 	if not opened: return
 	var city = scene.districts
+	local_row.visible = city.aurelia
+	title.text = "Аурелия   /   Районы и маршруты в Морозов" if city.aurelia else "Морозов   /   Записи Лики"
+	if city.aurelia:
+		for i in 4:
+			local_stops[i].text = city.chapter.NAMES[i]
+		local_stops[4].text = "Закат" if city.chapter.night else "Ночь"
 	for i in 8:
 		var collected: bool = (city.signals & (1<<i)) != 0
 		entries[i].text = "%d   %s\n%s" % [i+1,city.NAMES[i],"Получено" if collected else "Найти запись"]
 		entries[i].modulate = Color("8fe8cf") if collected else Color.WHITE
-	entries[8].text = "9   Аурелия · Перейти в пилотный квартал" if city.signals == 255 else "Аурелия · Собрано %d из 8 записей" % String.num_uint64(city.signals,2).count("1")
+	entries[8].text = "9   Аурелия · Архив над городом" if city.signals == 255 else "Аурелия · Собрано %d из 8 записей" % String.num_uint64(city.signals,2).count("1")
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_MINSIZE)
 
 func choose(i: int):
@@ -71,6 +88,14 @@ func choose(i: int):
 	toggle()
 
 func handle(pos: Vector2):
+	if local_row.visible:
+		for i in 5:
+			if local_stops[i].get_global_rect().has_point(pos):
+				var chapter = scene.districts.chapter
+				if i == 4: chapter.lighting(not chapter.night)
+				else: chapter.visit(i)
+				toggle()
+				return
 	if resume.get_global_rect().has_point(pos):
 		toggle()
 		return
@@ -84,7 +109,10 @@ func _input(event: InputEvent):
 		if event.keycode == KEY_M and scene.mission.completed:
 			toggle()
 		elif opened:
-			if event.keycode == KEY_ESCAPE: toggle()
+			if scene.districts.aurelia and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
+				scene.districts.chapter.visit(event.keycode-KEY_F1)
+				toggle()
+			elif event.keycode == KEY_ESCAPE: toggle()
 			elif event.keycode >= KEY_1 and event.keycode <= KEY_9: choose(event.keycode-KEY_1)
 		else: return
 		get_viewport().set_input_as_handled()

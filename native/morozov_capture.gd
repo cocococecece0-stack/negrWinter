@@ -95,6 +95,17 @@ func _capture() -> void:
 			quit(1)
 			return
 	demo.get_node("MissionHUD").hide()
+	for shot in [["skybridge",Vector3(1,49,-103),Vector3(87,50,-103)],["avenue",Vector3(1,1,-44),Vector3(1,24,-100)],["gardens",Vector3(-8,2,320),Vector3(-33,5,330)],["night",Vector3(3,49,-103),Vector3(96,57,-103)]]:
+		if shot[0]=="night": demo.districts.chapter.lighting(true,false)
+		demo.player.position = demo.districts.point(8)+shot[1]
+		demo.districts.stream(demo.player.position)
+		demo.player.camera.look_at(demo.districts.point(8)+shot[2])
+		await process_frame
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(OUTPUT+"/aurelia-"+shot[0]+".png") != OK:
+			quit(1)
+			return
 	demo.districts.travel(1)
 	var origin: Vector3 = demo.districts.point(1)
 	for shot in [["road-detail", Vector3(1.7, .22, 18), Vector3(0, -.08, 14)], ["brick-detail", Vector3(-29, 1.1, 12), Vector3(-26, 3, 21)]]:
@@ -106,5 +117,5 @@ func _capture() -> void:
 		if root.get_texture().get_image().save_png(OUTPUT + "/" + shot[0] + ".png") != OK:
 			quit(1)
 			return
-	print("MOROZOV_CAPTURE PASS: thirteen Godot viewport frames, ", RenderingServer.get_current_rendering_method())
+	print("MOROZOV_CAPTURE PASS: seventeen Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)

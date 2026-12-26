@@ -1,0 +1,294 @@
+extends Node3D
+## Local metres relative to the Aurelia station. Loaded only during visits.
+const HUB := Vector3(8000,0,0)
+const LIFT := Vector3(0,.82,-94)
+const DECK := Vector3(0,48.92,-94)
+const ARCHIVE := Vector3(100,48.92,-100)
+const TONES := [Color("598498"),Color("ad8060"),Color("53766c"),Color("746e89")]
+const NAMES := ["Биржа", "Медный квартал", "Сады Эстакады", "Стеклянный мыс"]
+const STEEL := Color("304655")
+const GOLD := Color("dca261")
+const STONE := Color("c3b9a7")
+const LIGHT := Color("82ece2")
+var city
+var stage := 0
+var ending := ""
+var ride := 0.0
+var direction := 0
+var train: Node3D
+var clock := 0.0
+var pulse := 0.0
+var marker: MeshInstance3D
+var platform: Node3D
+
+
+
+static func zone(local: Vector3) -> int:
+	return int(local.x >= 200) + 2 * int(local.z >= 200)
+
+static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
+	var local: Vector3 = body.position - HUB
+	var area := zone(local)
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			var base := Vector3(sx*29,0,sz*29)
+			var color: Color = TONES[area].lightened(rng.randf_range(0,.22))
+			var height := 3.15*rng.randi_range([13,6,5,11][area],[34,15,13,25][area])
+			var w := rng.randf_range(18,25)
+			var d := rng.randf_range(17,24)
+			# Low courtyards interrupt the skyline, with walkable pergolas.
+			if area == 2 and sx == sz:
+				for j in 5:
+					for side in [-1,1]:
+						road.append([base+Vector3(j*4-8,2,side*4),Vector3(.25,4,.25),GOLD,3])
+					road.append([base+Vector3(j*4-8,4,0),Vector3(.42,.22,9),GOLD,3])
+				for side in [-1,1]:
+					var planter := base+Vector3(0,.4,side*6)
+					road.append([planter,Vector3(18,1,2),STONE,4])
+					road.append([planter+Vector3.UP*.85,Vector3(17,.86,1.8),Color("456955"),0])
+					manager._solid(body,planter,Vector3(18,1,2))
+				continue
+			var size := Vector3(w,height,d)
+			var pos := base+Vector3.UP*(height*.5-.09)
+			buildings.append([pos,size,color])
+			manager._solid(body,pos,size)
+			# Podium, canopy, vertical fins and setback crowns.
+			road.append([base+Vector3.UP*4.6,Vector3(w+3,.4,d+3),GOLD if area==1 else STEEL,3])
+			for edge in [-1,1]:
+				road.append([base+Vector3(edge*(w*.5),height*.5,-sz*d*.5),Vector3(.56,height,.56),GOLD if area!=3 else STONE,3])
+			var tiers := 1 + posmod(key.x+key.y+sx+sz,3)
+			for tier in tiers:
+				var factor := .83-.19*tier
+				buildings.append([base+Vector3.UP*(height+3.15+tier*6.3),Vector3(w*factor,6.3,d*factor),color])
+				road.append([base+Vector3.UP*(height+6.3+tier*6.3),Vector3(w*factor+.4,.38,d*factor+.4),GOLD,3])
+			if height>82:
+				road.append([base+Vector3.UP*(height+tiers*6.3+6),Vector3(.35,12,.35),STEEL,3])
+	# Zebra crossings at intersections. Keep the road and markings in one batch.
+	for side in [-1,1]:
+		for stripe in 9:
+			road.append([Vector3(stripe*1.4-5.6,-.068,side*9),Vector3(.7,.01,3.2),STONE,0])
+
+func setup(manager):
+	city = manager
+	position = HUB
+	var data = city.scene.world.progress
+	stage = clampi(int(data.get("aurelia_stage",0)),0,3)
+	ending = str(data.get("aurelia_ending",""))
+	if stage == 3 and ending not in ["send","rewind"]: stage = 2
+	city.found_aurelia = stage > 0
+	var body := StaticBody3D.new()
+	add_child(body)
+	var metal := []
+	var glass := []
+	for x in [0,100]:
+		var pos := Vector3(x,23.8,-106)
+		glass.append([pos,Vector3(16,48,16),Color("385969")])
+		city._solid(body,pos,Vector3(16,48,16))
+		var roof := Vector3(x,47.9,-103)
+		metal.append([roof,Vector3(18,.2,24),STONE,4])
+		city._solid(body,roof,Vector3(18,.2,24))
+		for side in [-1,1]:
+			metal.append([Vector3(x+side*7.9,24,-97.9),Vector3(.46,48,.45),GOLD,3])
+			for z in [-91,-115]:
+				_rail(body,metal,Vector3(x,48.7,z),Vector3(18,1.4,.16))
+			for z in [-110,-94]:
+				_rail(body,metal,Vector3(x+side*8.9,48.7,z),Vector3(.18,1.4,8))
+		_rail(body,metal,Vector3(x+(-8.9 if x==0 else 8.9),48.7,-102),Vector3(.18,1.4,9))
+	# Enclosed crossing at 48 metres above the boulevard.
+	var bridge := Vector3(50,47.8,-103)
+	metal.append([bridge,Vector3(82,.4,6),STEEL,3])
+	city._solid(body,bridge,Vector3(82,.4,6))
+	for side in [-1,1]:
+		_rail(body,metal,Vector3(50,48.75,-103+side*3),Vector3(82,1.5,.2))
+		metal.append([Vector3(50,48.02,-103+side*2.6),Vector3(82,.02,.10),LIGHT,0])
+		for j in 11:
+			metal.append([Vector3(10+j*8,50,-103+side*3),Vector3(.23,4,.23),GOLD,3])
+	for j in 11:
+		metal.append([Vector3(10+j*8,52,-103),Vector3(.23,.24,6.3),GOLD,3])
+	for side in [-1,1]:
+		metal.append([Vector3(side*2,24,-96.7),Vector3(.32,48,.45),GOLD,3])
+	metal.append([Vector3(100,48.7,-102),Vector3(2,1.4,.6),STEEL,3])
+	metal.append([Vector3(100,49.2,-101.67),Vector3(1.7,.6,.06),LIGHT,0])
+	city._batch(body,metal,city.basic)
+	city._batch(body,glass,city.tower_material)
+	_sign("A U R E L I A    /    22 : 37",Vector3(0,6,-97.6))
+	_sign("АРХИВ",Vector3(100,50.2,-102))
+	platform = Node3D.new()
+	add_child(platform)
+	platform.position = LIFT-Vector3.UP*.9
+	city._batch(platform,[[Vector3.ZERO,Vector3(4,.1,4),GOLD,3],[Vector3(0,.06,0),Vector3(3.5,.04,3.5),STEEL,3]],city.basic)
+	_build_line()
+	for pos in [Vector3(0,4,-94),Vector3(0,51,-94),Vector3(100,51,-100),Vector3(-11,3,26)]:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color("ffbe74")
+		lamp.position = pos
+		lamp.omni_range = 12
+		lamp.light_energy = 3.2
+		lamp.shadow_enabled = false
+		add_child(lamp)
+	marker = MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = .02
+	mesh.bottom_radius = .36
+	mesh.height = 1.3
+	marker.mesh = mesh
+	var glow := StandardMaterial3D.new()
+	glow.emission_enabled = true
+	glow.emission = LIGHT
+	glow.emission_energy_multiplier = 2.1
+	marker.material_override = glow
+	add_child(marker)
+
+func _rail(body,items: Array,p: Vector3,size: Vector3):
+	city._solid(body,p,size)
+	items.append([p+Vector3.UP*.59,Vector3(size.x,.14,size.z),GOLD,3])
+	items.append([p-Vector3.UP*.48,Vector3(size.x,.45,size.z),STEEL,3])
+
+func _sign(caption: String,p: Vector3):
+	var label := Label3D.new()
+	label.text = caption
+	label.position = p
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = .012
+	label.font_size = 56
+	label.modulate = LIGHT
+	label.visibility_range_end = 110
+	add_child(label)
+
+func _build_line():
+	var track := []
+	for x in [-3,3]:
+		track.append([Vector3(-10+x,8,0),Vector3(.4,.7,470),STEEL,3])
+	for i in 23:
+		track.append([Vector3(-10,4,i*20-220),Vector3(.85,8,1.1),STONE,4])
+		track.append([Vector3(-10,7.6,i*20-220),Vector3(7,.5,1.1),STEEL,3])
+	city._batch(self,track,city.basic)
+	train = Node3D.new()
+	add_child(train)
+	var cars := []
+	for car in 4:
+		var z := car*12.0
+		cars.append([Vector3(0,0,z),Vector3(4,3.2,11.6),STONE,3])
+		for side in [-1,1]:
+			cars.append([Vector3(side*2.03,-.7,z),Vector3(.09,.23,11.6),GOLD,3])
+			for i in 5:
+				cars.append([Vector3(side*2.05,.36,z+i*2.1-4.2),Vector3(.1,1.15,1.77),STEEL,3])
+	city._batch(train,cars,city.basic)
+
+func _save():
+	city.scene.world.progress["aurelia_stage"] = stage
+	city.scene.world.progress["aurelia_ending"] = ending
+	city.scene.world.save_world()
+
+func unlock():
+	stage = 1
+	_save()
+
+func at(p: Vector3) -> bool:
+	return (city.scene.player.position-HUB).distance_to(p)<2.8
+
+func use(rewind: bool) -> bool:
+	if direction != 0: return false
+	if not rewind and stage >= 1 and (at(LIFT) or at(DECK)):
+		direction = 1 if at(LIFT) else -1
+		ride = 0
+		city.scene.player.set_physics_process(false)
+		city.scene.player.velocity = Vector3.ZERO
+		return true
+	if stage == 2 and at(ARCHIVE):
+		ending = "rewind" if rewind else "send"
+		stage = 3
+		pulse = 4.0
+		city.tower_material.set_shader_parameter("reverse_echo",rewind)
+		_save()
+		return true
+	return false
+
+func _physics_process(dt: float):
+	if not city.aurelia or city.scene.transit.opened: return
+	visible = city.scene.player.position.distance_to(HUB) < 360
+	if not visible: return
+	if pulse > 0:
+		pulse = maxf(0.,pulse-dt)
+		city.tower_material.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
+	clock += -dt if pulse > 0 and ending=="rewind" else dt
+	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
+	marker.visible = stage > 0 and direction == 0
+	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
+	if direction == 0: return
+	ride = minf(1,ride+dt/4.)
+	var t := smoothstep(0.,1.,ride)
+	var pos := LIFT.lerp(DECK,t if direction==1 else 1.-t)
+	city.scene.player.position = HUB+pos
+	platform.position = pos-Vector3.UP*.94
+	if ride >= 1.:
+		if direction == 1 and stage == 1:
+			stage = 2
+			_save()
+		direction = 0
+		city.scene.player.set_physics_process(true)
+
+func goal() -> Vector3:
+	if stage == 0: return city.relay(8)-HUB
+	var p: Vector3 = city.scene.player.position-HUB
+	if p.y < 30:
+		if p.x < -7 and absf(p.z-26)<3: return Vector3(0,1,26)
+		return LIFT
+	if stage == 3 and p.x > 8: return Vector3(5,49,-103)
+	if stage == 3: return DECK
+	if city.scene.player.position.x-HUB.x < 8: return Vector3(6,49,-103)
+	return ARCHIVE
+
+func status() -> String:
+	var p: Vector3 = city.scene.player.position-HUB
+	var title := "Аурелия · "+str(NAMES[zone(p)])
+	if direction != 0: return title+"\nПанорамный лифт · %d м" % roundi(p.y)
+	var mobile: bool = city.scene.get_node("TouchControls").enabled
+	var key := "Действие" if mobile else "E"
+	if stage==2 and at(ARCHIVE):
+		return "Лика: «Если слышишь меня, решай сам»\n%s · Передать   /   %s · Отмотать" % [key,"Откат" if mobile else "R"]
+	if stage>=1 and at(LIFT): return title+"\n%s · Подняться на крышу" % key
+	if stage==3 and at(DECK): return title+"\n%s · Спуститься" % key
+	if stage==3:
+		if pulse>0: return "Сигнал возвращается к Лике" if ending=="rewind" else "Передача идёт · Башни принимают сигнал"
+		if p.y>30: return title+"\nАрхив закрыт · Вернись по мосту к лифту"
+		return title+("\nЭфир открыт. Голос Лики слышит весь город." if ending=="send" else "\nПетля сброшена. Запись осталась у Лики.")
+	var offset := goal()-p
+	var local: Vector3 = city.scene.player.global_basis.inverse()*offset
+	var arrow := "↑" if -local.z > absf(local.x) else ("↓" if local.z > absf(local.x) else ("←" if local.x < 0 else "→"))
+	var action := "Ретранслятор" if stage==0 else ("Лифт башни" if p.y<30 else "Переход к архиву")
+	return title+"\n%s  %s · %d м" % [arrow,action,offset.length()]
+
+const STOPS := [Vector3(0,1,43),Vector3(400,1,0),Vector3(0,1,400),Vector3(400,1,400)]
+var night := false
+
+func visit(i: int):
+	if direction != 0 or i < 0 or i>=4: return
+	var p: Vector3 = HUB+STOPS[i]
+	if i==0 and stage==2: p = HUB+DECK
+	city.stream(p)
+	city.scene.player.position = p
+	city.scene.player.velocity = Vector3.ZERO
+	city.scene.player.rotation = Vector3.ZERO
+	city.scene.player.camera.rotation = Vector3.ZERO
+	if i==0: city.scene.player.look_at(HUB+goal(),Vector3.UP)
+
+func lighting(dark: bool, persist := true):
+	night = dark
+	var env: Environment = city.scene.weather_environment.environment
+	var sun: DirectionalLight3D = city.scene.weather_sun
+	sun.light_color = Color("9ab8ec") if night else Color("ffdaac")
+	sun.light_energy = .31 if night else 2.1
+	env.fog_density = .007 if night else .005
+	env.fog_light_color = Color("192740") if night else Color("e3b998")
+	env.sky.sky_material.sky_horizon_color = Color("213259") if night else Color("feb77e")
+	env.sky.sky_material.ground_horizon_color = env.sky.sky_material.sky_horizon_color
+	env.sky.sky_material.sky_top_color = Color("080e22") if night else Color("406784")
+	env.ambient_light_color = Color("657da7") if night else Color("95adc2")
+	env.ambient_light_energy = .62 if night else .82
+	city.tower_material.set_shader_parameter("after_dark",night)
+	for lamp in get_children():
+		if lamp is OmniLight3D: lamp.visible = night
+	if persist:
+		city.scene.world.progress["aurelia_night"] = night
+		city.scene.world.save_world()

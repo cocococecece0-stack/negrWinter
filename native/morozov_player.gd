@@ -107,7 +107,15 @@ func aimed_id() -> String:
 			return id
 	return ""
 
+func _city_action(rewind: bool) -> bool:
+	var city = get_parent().get_node_or_null("Districts")
+	if city != null and city.aurelia and city.chapter.use(rewind):
+		viewmodel.play_action("rewind" if rewind else "interact")
+		return true
+	return false
+
 func interact_aimed() -> bool:
+	if _city_action(false): return true
 	var id := aimed_id()
 	if interiors.devices.has(id):
 		var changed: bool = interiors.interact(id)
@@ -134,6 +142,7 @@ func rewind_target() -> String:
 	return aimed_id()
 
 func rewind_aimed() -> bool:
+	if _city_action(true): return true
 	var id := rewind_target()
 	if structure.nodes.has(id) and world.states[id].get("destroyed", false):
 		if structure.rewind_section(id):

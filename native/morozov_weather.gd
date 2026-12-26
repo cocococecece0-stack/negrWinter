@@ -44,5 +44,9 @@ func _apply(sky: Color, ambient: Color, fog: Color, density: float, energy: floa
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6:
-		set_weather(mode + 1)
+		var city = get_parent().get_node_or_null("Districts")
+		if city != null and city.aurelia:
+			city.chapter.lighting(not city.chapter.night)
+		else:
+			set_weather(mode + 1)
 
