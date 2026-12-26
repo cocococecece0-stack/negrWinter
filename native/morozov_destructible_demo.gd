@@ -9,6 +9,7 @@ var device_index := 0
 var target_index := 0
 var status: Label
 var player: CharacterBody3D
+var facades: Node3D
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
@@ -22,6 +23,10 @@ func _ready() -> void:
 	structure.name = "StructuralBuilding"
 	add_child(structure)
 	structure.build(world)
+	facades = preload("res://native/morozov_facades.gd").new()
+	facades.name = "FacadeSystem"
+	add_child(facades)
+	facades.build(world)
 	interiors = preload("res://native/morozov_interiors.gd").new()
 	interiors.name = "Interiors"
 	add_child(interiors)
