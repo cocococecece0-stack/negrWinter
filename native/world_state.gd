@@ -12,6 +12,7 @@ var objects: Dictionary = {}
 var states: Dictionary = {}
 var events: Array[Dictionary] = []
 var next_event_id := 1
+var baseline: Dictionary = {}
 
 func _save_path() -> String:
 	return "user://worlds/%s/%s.json" % [save_slot, sector_id]
@@ -22,6 +23,8 @@ func register_object(object_id: String, node: Node3D, max_health: float = 100.0)
 	objects[object_id] = {"node": node, "max_health": max_health}
 	if not states.has(object_id):
 		states[object_id] = {"health": max_health, "destroyed": false}
+	if not baseline.has(object_id):
+		baseline[object_id] = states[object_id].duplicate(true)
 	_apply(object_id)
 
 func _apply(object_id: String) -> void:
@@ -46,11 +49,33 @@ func damage(object_id: String, amount: float) -> bool:
 	_record(object_id, before, after)
 	return true
 
+func set_object_state(object_id: String, new_state: Dictionary) -> bool:
+	if not states.has(object_id):
+		return false
+	var before: Dictionary = states[object_id].duplicate(true)
+	if before == new_state:
+		return false
+	_record(object_id, before, new_state.duplicate(true))
+	return true
+
+func create_checkpoint() -> void:
+	baseline = states.duplicate(true)
+	events.clear()
+	save_world()
+
+func restore_checkpoint() -> void:
+	states = baseline.duplicate(true)
+	events.clear()
+	for object_id in states:
+		_apply(object_id)
+	save_world()
+
 func _record(object_id: String, before: Dictionary, after: Dictionary) -> void:
 	events.append({"id": next_event_id, "object_id": object_id, "before": before, "after": after})
 	next_event_id += 1
 	if events.size() > history_limit:
-		events.pop_front()
+		var oldest: Dictionary = events.pop_front()
+		baseline[oldest["object_id"]] = oldest["after"].duplicate(true)
 	states[object_id] = after.duplicate(true)
 	_apply(object_id)
 	save_world()
@@ -81,7 +106,7 @@ func save_world() -> bool:
 	if err != OK:
 		push_error("Cannot create world save directory: %s" % err)
 		return false
-	var payload := {"version": FORMAT_VERSION, "sector": sector_id, "states": states, "events": events, "next_event_id": next_event_id}
+	var payload := {"version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
 	var tmp := path + ".tmp"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
@@ -120,6 +145,12 @@ func load_world() -> bool:
 	if not (loaded_states is Dictionary) or not (loaded_events is Array):
 		return false
 	states = loaded_states
+	var loaded_baseline = parsed.get("baseline", {})
+	if loaded_baseline is Dictionary:
+		baseline = loaded_baseline
+	for object_id in states:
+		if not baseline.has(object_id):
+			baseline[object_id] = states[object_id].duplicate(true)
 	events.clear()
 	for event in loaded_events:
 		if event is Dictionary and event.has("object_id") and event.has("before"):
