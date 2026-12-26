@@ -1,6 +1,8 @@
 extends Node3D
 var city = preload("res://native/city.gd").new()
 var hero = preload("res://native/courier.gd").new()
+var car = preload("res://native/coupe.gd").new()
+var retreat = preload("res://native/retreat.gd").new()
 var whale = preload("res://native/leviathan.gd").new()
 var cam = Camera3D.new()
 var sky = ShaderMaterial.new()
@@ -9,6 +11,12 @@ var sun = DirectionalLight3D.new()
 var rain = GPUParticles3D.new()
 var args = OS.get_cmdline_user_args()
 var mobile = OS.get_name() == "iOS" or args.has("--touch")
+var graphics = preload("res://native/quality.gd").new()
+var chase = preload("res://native/chase.gd").new()
+var wallwalk = preload("res://native/wallwalk.gd").new()
+var auto_glide = false
+var camera_ready = false
+var quality: int = 0 if mobile else 1
 var music = AudioStreamPlayer.new()
 var start = Vector3(0, 0, 20)
 
@@ -24,16 +32,18 @@ func _ready():
 	sky.set_shader_parameter("pano", load("res://assets/venice_sunset.hdr"))
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.19
+	env.ambient_light_energy = .82
+	env.ambient_light_sky_contribution = .88
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = .88
+	env.tonemap_exposure = 1.03
 	env.fog_enabled = true
 	env.fog_light_color = Color("7582ad")
-	env.fog_density = .0026
+	env.fog_density = .00145
 	env.fog_sky_affect = .07
 	env.glow_enabled = true
 	env.glow_intensity = .8
-	env.glow_bloom = .03
+	env.glow_bloom = .012
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-41, -14, 0)
 	sun.light_color = Color("ffd69d")
@@ -41,16 +51,22 @@ func _ready():
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 72. if mobile else 124.
 	add_child(city)
+	add_child(car)
+	car.configure(city)
+	add_child(retreat)
+	retreat.configure(city)
 	add_child(hero)
 	hero.position = start
 	add_child(whale)
 	add_child(cam)
 	cam.fov = 59
-	cam.far = 2200
+	cam.near = .12
+	cam.far = 4200
 	cam.position = Vector3(.85, 1.79, 24.55)
 	cam.look_at(Vector3(0, 12, -60))
 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
 	setup()
+	apply_quality()
 	if args.has("--garden"):
 		travel(3)
 		flying = true
@@ -135,7 +151,6 @@ var seconds = 0.
 var hold = 0.
 var weather = 0
 var day = false
-var rich = true
 var light
 var ready_to_play = false
 var time_since_hit = 0.
@@ -170,6 +185,7 @@ func save_game():
 func setup():
 	smoke = args.has("--smoke")
 	if not smoke and profile.load("user://tide.cfg") == OK:
+		quality = clampi(int(profile.get_value("graphics", "quality", quality)), 0, 2)
 		for key in ["stage", "xp", "seals", "ending", "best"]:
 			set(key, profile.get_value("run", key, get(key)))
 		if stage == 1:
@@ -282,11 +298,17 @@ func goal():
 
 
 func travel(n):
-	var p = points[n] if n < 5 else city.gates[next_gate] + Vector3(0, 1, 7)
+	car.occupied = false
+	hero.show()
+	var p = retreat.BATH_ENTRANCE if n == 6 else (points[n] if n < 5 else city.gates[next_gate] + Vector3(0, 1, 7))
 	hero.position = p
 	yaw = 0.
-	pitch = .12 if n == 0 else .32
+	pitch = .02 if n == 6 else (.12 if n == 0 else .32)
 	flying = false
+	auto_glide = false
+	chase.reset()
+	wallwalk.reset()
+	camera_ready = false
 	vel = Vector3.ZERO
 	anchor = null
 	grounded = false
@@ -324,9 +346,40 @@ func atmosphere():
 	sky.set_shader_parameter("storm", [.45, .03, .97][weather])
 	sky.set_shader_parameter("dawn", 1. if day else 0.)
 	city.pavement.set_shader_parameter("wet", [.89, .08, 1.][weather])
-	env.fog_density = [.0026, .0016, .006][weather]
-	sun.light_energy = 2.25 if day else .84
-	sun.light_color = Color("ffd69d") if day else Color("9aaef0")
+	env.fog_density = [.00145, .00085, .0038][weather]
+	sun.light_energy = 1.75 if day else .94
+	sun.light_color = Color("ffe1b8") if day else Color("b4c7ef")
+	env.ambient_light_energy = .76 if day else .88
+
+
+func quality_name() -> String:
+	return graphics.NAMES[quality]
+
+
+func apply_quality():
+	var renderer = RenderingServer.get_current_rendering_method()
+	var spec = graphics.preset(quality, mobile, renderer)
+	var view = get_viewport()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = spec.scale
+	view.msaa_3d = spec.msaa
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	view.use_taa = false
+	sun.shadow_enabled = spec.shadow
+	sun.directional_shadow_max_distance = spec.shadow_distance
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality == 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	env.glow_enabled = spec.glow
+	env.ssao_enabled = spec.ssao
+	env.ssil_enabled = spec.ssil
+	print("NATIVE GRAPHICS ", quality_name(), " scale=", view.scaling_3d_scale, " renderer=", renderer)
+
+
+func cycle_quality():
+	quality = (quality + 1) % graphics.NAMES.size()
+	apply_quality()
+	if not smoke:
+		profile.set_value("graphics", "quality", quality)
+		profile.save("user://tide.cfg")
 
 
 func _input(e):
@@ -336,10 +389,13 @@ func _input(e):
 		ui.touch.handle(e)
 		return
 	if e is InputEventMouseMotion and ui.menu == "":
-		yaw -= e.relative.x * .0026
-		pitch = clampf(pitch - e.relative.y * .0026, -1.27, 1.39)
+		if (flying or anchor != null) and Vector2(vel.x, vel.z).length_squared() > 9.:
+			chase.nudge(Vector2(-e.relative.x, -e.relative.y) * .0026)
+		else:
+			yaw -= e.relative.x * .0026
+			pitch = clampf(pitch - e.relative.y * .0026, -1.27, 1.39)
 	if e is InputEventMouseButton and e.pressed and ui.menu == "":
-		if e.button_index == MOUSE_BUTTON_LEFT:
+		if e.button_index == MOUSE_BUTTON_LEFT and not car.occupied:
 			fire()
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			weapon = weapon % 5 + 1
@@ -351,6 +407,15 @@ func _input(e):
 
 
 func command(key):
+	if key == KEY_G and ui.menu == "":
+		use_wall()
+		return
+	if key == KEY_E and ui.menu == "":
+		use_car()
+		return
+	if key == KEY_B:
+		cycle_quality()
+		return
 	if key == KEY_H:
 		ui.visible = not ui.visible
 	if key in [KEY_ESCAPE, KEY_M, KEY_J]:
@@ -358,7 +423,7 @@ func command(key):
 		ui.toggle("pause" if key == KEY_ESCAPE else ("map" if key == KEY_M else "log"))
 		return
 	if ui.menu != "":
-		if ui.menu == "map" and key >= KEY_1 and key <= KEY_6:
+		if ui.menu == "map" and key >= KEY_1 and key <= KEY_7:
 			travel(key - KEY_1)
 			ui.toggle("")
 		if key == KEY_END:
@@ -383,12 +448,16 @@ func command(key):
 		weapon = key - KEY_0
 	match key:
 		KEY_F:
-			fire()
+			if not car.occupied:
+				fire()
 		KEY_V:
 			flying = not flying
+			auto_glide = false
 			anchor = null
 			if flying:
 				vel.y = 7.
+			else:
+				chase.cancel_auto()
 		KEY_SPACE:
 			if grounded:
 				vel.y = 8.
@@ -405,12 +474,6 @@ func command(key):
 			atmosphere()
 		KEY_K:
 			music.stream_paused = not music.stream_paused
-		KEY_B:
-			rich = not rich
-			sun.shadow_enabled = rich
-			env.glow_enabled = rich
-			get_viewport().msaa_3d = Viewport.MSAA_2X if rich else Viewport.MSAA_DISABLED
-			get_viewport().scaling_3d_scale = 1. if rich else .72
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(
@@ -453,6 +516,116 @@ func tether():
 		flying = false
 
 
+func wall_near() -> bool:
+	return wallwalk.active or (not car.occupied and not flying and anchor == null and not wallwalk.candidate(city,hero.position).is_empty())
+
+
+func use_wall():
+	if wallwalk.active:
+		vel=wallwalk.normal*3.6+Vector3.UP*2.7
+		wallwalk.reset()
+		grounded=false
+		return
+	if not wall_near() or not wallwalk.attach(city,hero.position):
+		return
+	hero.position=wallwalk.align(hero.position)
+	flying=false
+	auto_glide=false
+	anchor=null
+	vel=Vector3.ZERO
+	chase.reset()
+	camera_ready=false
+
+
+func climb(dt: float, direction: Vector3, leap: bool):
+	if leap:
+		vel=wallwalk.normal*4.5+Vector3.UP*4.
+		wallwalk.reset()
+		grounded=false
+		return
+	var n: Vector3=wallwalk.normal
+	var before: Vector3=hero.position
+	var step=wallwalk.step(before,direction,dt)
+	hero.position=step.position
+	vel=(hero.position-before)/maxf(.001,dt)
+	hero.rotation.y=atan2(n.x,n.z)
+	yaw=hero.rotation.y
+	hero.animate(dt,Vector3(direction.x*4.,0,direction.z*5.),false,false,0.)
+	cord.hide()
+	var base: Vector3=hero.position+Vector3.UP*1.35
+	var end: Vector3=base+n*4.2+Vector3.UP*.6
+	cam.position=cam.position.lerp(end,1.0-exp(-13.0*dt)) if camera_ready else end
+	cam.look_at(base,Vector3.UP)
+	camera_ready=true
+	if step.done:
+		vel=Vector3.ZERO
+		grounded=true
+		camera_ready=false
+
+
+func car_near() -> bool:
+	return car.occupied or (not flying and not wallwalk.active and anchor == null and hero.position.distance_to(car.position) < 5.2)
+
+
+func use_car():
+	if car.occupied:
+		if absf(car.velocity) > 1.8:
+			return
+		var side := Vector3(cos(car.heading), 0, -sin(car.heading))
+		var exit: Vector3 = car.position + side * 2.35
+		if car.blocked(exit, .39):
+			exit = car.position - side * 2.35
+		if car.blocked(exit, .39):
+			return
+		car.occupied = false
+		car.velocity = 0.0
+		for l in car.head:
+			l.visible = false
+		hero.show()
+		hero.position = Vector3(exit.x, 0, exit.z)
+		yaw = car.heading
+		pitch = .04
+	elif car_near():
+		car.occupied = true
+		car.velocity = 0.0
+		hero.hide()
+		anchor = null
+		flying = false
+		auto_glide = false
+		vel = Vector3.ZERO
+		cord.hide()
+		chase.reset()
+	else:
+		return
+	camera_ready = false
+	ui.paint()
+
+
+func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
+	car.step(dt, direction, brake, boost)
+	hero.position = car.position
+	yaw = car.heading
+	pitch = -.10
+	var front := Vector3(-sin(yaw), 0, -cos(yaw))
+	var base: Vector3 = car.position + Vector3.UP * 1.15
+	var end: Vector3 = base - front * (5.7 + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
+	for entry in city.solids:
+		var b: AABB = entry[0]
+		if not entry[1].visible or absf(b.get_center().x - base.x) > 35.:
+			continue
+		var hit = b.intersects_segment(base, end)
+		if hit != null:
+			end = hit + (base - hit).normalized() * .30
+	if not camera_ready:
+		cam.position = end
+	else:
+		cam.position = cam.position.lerp(end, 1.0 - exp(-11.0 * dt))
+	cam.look_at(base + front * 3.0, Vector3.UP)
+	camera_ready = true
+	light.position = car.position + Vector3.UP * 4.
+	rain.position = car.position + Vector3.UP * 14.
+
+
 func move(dt):
 	var dir = (
 		Vector3(
@@ -470,6 +643,15 @@ func move(dt):
 		dir = (dir + Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)).limit_length()
 	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and ui.touch.pad.length() > .96)
 	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and ui.touch.held(KEY_SPACE))
+	if car.occupied:
+		drive(dt, dir, leap, boost)
+		return
+	if wallwalk.active:
+		if Input.is_key_pressed(KEY_R) or (mobile and ui.touch.held(KEY_R)):
+			wallwalk.reset()
+		else:
+			climb(dt,dir,leap)
+			return
 	var forward = Basis.from_euler(Vector3(pitch, yaw, 0))
 	var p = hero.position
 	if not (Input.is_key_pressed(KEY_R) or (mobile and ui.touch.held(KEY_R))):
@@ -477,6 +659,9 @@ func move(dt):
 	elif not anchor or not anchor[1].visible or (anchor[0] - p).dot(-forward.z) < -3:
 		tether()
 	if anchor:
+		if auto_glide:
+			auto_glide = false
+			flying = false
 		var v = anchor[0] - p
 		var unit = v.normalized()
 		rope = maxf(4., rope - dt * (13 if leap else 1.8))
@@ -490,7 +675,16 @@ func move(dt):
 		)
 		vel = vel.limit_length(54.)
 	elif surge < 1.19:
-		if flying:
+		if flying and auto_glide and not leap:
+			# A fall deploys a descending wingsuit, not an automatic hover.
+			var direction = dir.rotated(Vector3.UP, yaw)
+			if direction.length_squared() < .025:
+				direction = -Basis.from_euler(Vector3(0, yaw, 0)).z * .7
+			var goal = direction * (27. if boost else 19.)
+			goal.y = -5.8
+			vel = vel.lerp(goal, 1.0 - exp(-2.15 * dt))
+		elif flying:
+			auto_glide = false
 			var goal_vel = (
 				(
 					(
@@ -549,7 +743,28 @@ func move(dt):
 		grounded = true
 		vel.y = maxf(0, vel.y)
 	hero.position = dest.clamp(Vector3(-1079, 0, -1079), Vector3(1079, 225, 1079))
-	hero.rotation.y = yaw
+	if grounded and auto_glide:
+		auto_glide = false
+		flying = false
+	# Only compute roof clearance when a real high fall is underway.
+	var clearance = dest.y
+	if not grounded and not flying and anchor == null and vel.y < -6.0:
+		var top = 0.0
+		for entry in city.solids:
+			var box: AABB = entry[0]
+			if entry[1].visible and dest.x >= box.position.x and dest.x <= box.end.x and dest.z >= box.position.z and dest.z <= box.end.z and box.end.y <= dest.y:
+				top = maxf(top, box.end.y)
+		clearance = dest.y - top
+	if chase.should_unfold(dt, grounded, flying, anchor != null, vel.y, clearance):
+		flying = true
+		auto_glide = true
+	var tracking := (flying or anchor != null) and Vector2(vel.x, vel.z).length_squared() > 9.0
+	var angles: Vector2 = chase.follow(yaw, pitch, vel, dt) if tracking else Vector2(yaw, pitch)
+	yaw = angles.x
+	pitch = angles.y
+	var view: Vector2 = chase.view_angles(angles, dt, tracking)
+	forward = Basis.from_euler(Vector3(view.y, view.x, 0))
+	hero.rotation.y = lerp_angle(hero.rotation.y, atan2(-vel.x, -vel.z), 1.0 - exp(-12 * dt)) if tracking else yaw
 	hero.animate(dt, vel, flying, anchor != null, clampf(cool * 1.9, 0, 1))
 	cord.visible = anchor != null
 	if anchor:
@@ -566,7 +781,20 @@ func move(dt):
 		var hit = b.intersects_segment(base, end)
 		if hit != null:
 			end = hit + (base - hit).normalized() * .27
+	# Smooth movement without passing the camera through a facade. A sudden
+	# travel, or a turn that would put the camera ahead of the hero, recentres.
+	if camera_ready and cam.position.distance_to(base) < 14.0:
+		var candidate = cam.position.lerp(end, 1.0 - exp(-12.0 * dt))
+		if not tracking or (candidate - base).dot(Vector3(vel.x, 0, vel.z)) <= 0.0:
+			for entry in city.solids:
+				var box: AABB = entry[0]
+				if entry[1].visible and abs(box.get_center().x - base.x) <= 35.:
+					var hit = box.intersects_segment(base, candidate)
+					if hit != null:
+						candidate = hit + (base - hit).normalized() * .27
+			end = candidate
 	cam.position = end
+	camera_ready = true
 	cam.fov = lerpf(cam.fov, 59. + minf(vel.length() * .28, 16), dt * 4)
 	light.position = hero.position + Vector3(1, 4, 1)
 	rain.position = hero.position + Vector3.UP * 14 + vel * .45
@@ -831,7 +1059,7 @@ func tasks(dt):
 		skyflash = maxf(0, skyflash - dt * 5)
 		if randf() < dt * .15:
 			skyflash = 1.
-		sun.light_energy = .48 + skyflash * 3.5
+		sun.light_energy = (.68 if day else .64) + skyflash * 2.7
 
 
 func _physics_process(dt):
@@ -841,7 +1069,9 @@ func _physics_process(dt):
 	cool = maxf(0, cool - dt)
 	surge = maxf(0, surge - dt)
 	move(dt)
-	if (
+	retreat.tick(dt,hero.position,cam,music.stream_paused,smoke)
+	music.volume_db=move_toward(music.volume_db,-33. if retreat.inside and retreat.audio_available else -10.,dt*30.)
+	if not car.occupied and (
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		or Input.is_key_pressed(KEY_F)
 		or (mobile and ui.touch.held(KEY_F))

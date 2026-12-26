@@ -14,3 +14,7 @@ cracked_concrete_wall · Dimitrios Savva, Rico Cilliers · https://polyhaven.com
 concrete_tile_facade · Charlotte Baglioni · https://polyhaven.com/a/concrete_tile_facade
 
 venice_sunset · Greg Zaal · https://polyhaven.com/a/venice_sunset · CC0
+
+The native Godot scans in assets/scans are conversions of the above CC0 objects.
+The two 2K PBR sets in assets/detail are the corresponding original Poly Haven
+downloads by Rob Tuytel (CC0); files, sources and digests: detail/SOURCES.json.

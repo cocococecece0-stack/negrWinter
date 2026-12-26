@@ -5,6 +5,8 @@ var solids = []
 var scans = {}
 var facades = ShaderMaterial.new()
 var pavement = ShaderMaterial.new()
+var frontage = preload("res://native/terrace_fronts.gd").new()
+const SCAN_NAMES = ["fire_hydrant", "painted_wooden_bench", "metal_trash_can", "coast_rocks_03", "concrete_road_barrier"]
 var metal
 var pale
 var dark
@@ -31,6 +33,8 @@ var rotors = []
 
 
 func texture(id, suffix):
+	if id in ["white_sandstone_bricks","cobblestone_floor_03"] and suffix in ["diff","nor_gl","arm"]:
+		return load("res://assets/detail/%s_%s_2k.jpg" % [id, suffix])
 	return load("res://assets/" + id + "_" + suffix + "_1k.jpg")
 
 
@@ -74,23 +78,32 @@ func box(p, size, material, parent = self):
 
 
 func stamp(p, s, material, angle = 0., axis = Vector3.UP):
-	if not batches.has(material):
-		batches[material] = []
-	batches[material].append(Transform3D(Basis(axis, angle).scaled_local(s), p))
+	# Godot culls a MultiMesh as a whole. Avoid submitting far-away groves,
+	# roofs and entire districts just because one lantern is visible.
+	var cell := Vector2i(floori(p.x / 192.), floori(p.z / 192.))
+	if not batches.has(cell):
+		batches[cell] = {}
+	var bucket: Dictionary = batches[cell]
+	if not bucket.has(material):
+		bucket[material] = []
+	bucket[material].append(Transform3D(Basis(axis, angle).scaled_local(s), p))
 
 
 func flush():
-	for m in batches:
-		var multi = MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = m.get_meta("shape") if m.has_meta("shape") else BoxMesh.new()
-		multi.instance_count = batches[m].size()
-		for j in multi.instance_count:
-			multi.set_instance_transform(j, batches[m][j])
-		var obj = MultiMeshInstance3D.new()
-		obj.multimesh = multi
-		obj.material_override = m
-		add_child(obj)
+	for cell in batches:
+		var bin_group: Dictionary = batches[cell]
+		for m in bin_group:
+			var multi = MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = m.get_meta("shape") if m.has_meta("shape") else frontage.cube
+			var units: Array = bin_group[m]
+			multi.instance_count = units.size()
+			for j in multi.instance_count:
+				multi.set_instance_transform(j, units[j])
+			var obj = MultiMeshInstance3D.new()
+			obj.multimesh = multi
+			obj.material_override = m
+			add_child(obj)
 	batches.clear()
 
 
@@ -106,28 +119,22 @@ func hoop(p, r, color, parent = self, thick = .115):
 
 
 func load_scans():
-	var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models.json"))
-	for key in data:
-		var scan = data[key]
-		var v = Marshalls.base64_to_raw(scan.v).to_float32_array()
-		var ids = Marshalls.base64_to_raw(scan.i)
-		var center = Vector3(scan.center[0], scan.center[1], scan.center[2])
-		var st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for j in range(0, v.size(), 8):
-			st.set_normal(Vector3(v[j + 3], v[j + 4], v[j + 5]))
-			st.set_uv(Vector2(v[j + 6], 1. - v[j + 7]))
-			st.add_vertex(Vector3(v[j], v[j + 1], v[j + 2]) - center)
-		for j in range(0, ids.size(), 6):
-			for k in [0, 4, 2]:
-				st.add_index(ids.decode_u16(j + k))
-		st.generate_tangents()
+	# The editor builds a mesh, tangents and distance LODs once. No base64,
+	# JSON parsing or CPU geometry/tangent generation on the player's phone.
+	for id in SCAN_NAMES:
+		var packed: PackedScene = load("res://assets/scans/%s.glb" % id)
+		var source = packed.instantiate()
+		var instance: MeshInstance3D = source if source is MeshInstance3D else source.find_children("*", "MeshInstance3D", true, false)[0]
+		var mesh: ArrayMesh = instance.mesh
 		var m = mat("ffffff")
-		m.albedo_texture = texture(key, "diff")
+		m.albedo_texture = texture(id, "diff")
 		m.normal_enabled = true
-		m.normal_texture = texture(key, "nor_gl")
-		st.set_material(m)
-		scans[key] = st.commit()
+		m.normal_texture = texture(id, "nor_gl")
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.roughness = .78
+		mesh.surface_set_material(0,m)
+		scans[id] = mesh
+		source.free()
 
 
 func prop(id, p, s, yaw):
@@ -174,7 +181,13 @@ func building(x, z, h, w, d, breakable):
 		towers.append(root)
 	root.set_meta("bounds", bounds)
 	var b = Vector3(w, h, d)
-	box(UP * h * .5, b, facades, root)
+	if breakable:
+		box(UP * h * .5, b, facades, root)
+		frontage.dress(root, w, d, h, -signf(x), int(round(z/31.)) + (3 if x < 0 else 7))
+	else:
+		# Static blocks share spatially culled instancing; collision proxies and
+		# traversal anchors retain their original positions, sizes and owners.
+		stamp(p + UP * h * .5, b, facades)
 	if not breakable:
 		var crown = Vector3(w * .83, 2.5, d * .86)
 		stamp(p + UP * (h + 1.2), crown, dark)
@@ -258,22 +271,28 @@ func _ready():
 	facades.shader = load("res://native/facade.gdshader")
 	facades.set_shader_parameter("stone", texture("white_sandstone_bricks", "diff"))
 	facades.set_shader_parameter("relief", texture("white_sandstone_bricks", "nor_gl"))
+	facades.set_shader_parameter("stone_arm", texture("white_sandstone_bricks", "arm"))
 	pavement.shader = load("res://native/stone.gdshader")
-	for a in [["rock", "diff"], ["relief", "nor_gl"], ["grain", "rough"]]:
+	for a in [["rock", "diff"], ["relief", "nor_gl"], ["grain", "arm"]]:
 		pavement.set_shader_parameter(a[0], texture("cobblestone_floor_03", a[1]))
 	metal = masonry("blue_metal_plate", "f5bd67", .62)
 	metal.metallic = .78
 	metal.roughness_texture = texture("blue_metal_plate", "rough")
 	pale = masonry("white_sandstone_bricks", "b4bdce", .24)
-	pale.roughness_texture = texture("white_sandstone_bricks", "rough")
+	pale.roughness = .9
+	pale.roughness_texture = texture("white_sandstone_bricks", "arm")
+	pale.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	pale.ao_enabled = true
+	pale.ao_texture = pale.roughness_texture
 	dark = masonry("cracked_concrete_wall", "586478", .24)
 	flame = mat("ffb54e", .2, 4.5)
 	aqua = mat("43ece7", .2, 3.3)
 	relic = mat("be843f", .78)
+	frontage.setup(pale, dark, relic)
 	load_scans()
 	var road = masonry("asphalt_02", "87939d", .27)
 	road.roughness_texture = texture("asphalt_02", "rough")
-	road.roughness = .59
+	road.roughness = .94
 	box(Vector3(0, -.53, 0), Vector3(2160, 1, 2160), road)
 	box(Vector3(0, -.25, 0), Vector3(32, .5, 340), pavement)
 	for side in [-1, 1]:

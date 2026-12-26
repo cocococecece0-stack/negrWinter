@@ -12,6 +12,12 @@ const JADE = Color(0.098, 0.4, 0.45, 0.42)
 var skin := ShaderMaterial.new()
 var batches := {}
 var cache := {}
+var rig := preload("res://native/courier_rig.gd").new()
+var running_phase := 0.0
+var bank := 0.0
+var heading_prev := 0.0
+var previous_vertical := 0.0
+var land_pulse := 0.0
 var legs := []
 var arms := []
 var tips := []
@@ -132,38 +138,11 @@ func _ready():
 	hoop.inner_radius = .454
 	hoop.rings = 32
 	hoop.ring_segments = 6
-	skin.shader = Shader.new()
-	skin.shader.code = """
-shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D weave:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
-uniform sampler2D grain:hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
-uniform float wind;
-uniform float flare;
-void vertex(){
-	if(COLOR.a>.95){
-		float a=UV.y;
-		VERTEX.x+=a*.123*sin(TIME*3.6-7.0*a);
-		VERTEX.z+=a*(wind*.67+.11*cos(12.*a-TIME*4.1));
-		VERTEX.y+=a*(wind*.91+.06*sin(TIME*4.1-8.*a));
-	}
-}
-void fragment(){
-	float metal=step(.23,COLOR.a)*(1.-step(.68,COLOR.a));
-	float gem=step(.7,COLOR.a)*(1.-step(.95,COLOR.a));
-	vec2 uv=UV*vec2(.68,1.25);
-	vec3 fiber=texture(weave,uv).rgb;
-	ALBEDO=COLOR.rgb*mix(.58+min(.85,dot(fiber,vec3(.94))),1.,metal+gem);
-	METALLIC=metal*.72;
-	ROUGHNESS=mix(.79,.295,metal);
-	NORMAL_MAP=texture(grain,uv).rgb;
-	NORMAL_MAP_DEPTH=mix(.57,.08,metal+gem);
-	EMISSION=gem*COLOR.rgb*(2.1+flare*4.0)+metal*COLOR.rgb*.047;
-	RIM=.36;
-	RIM_TINT=.53;
-}"""
+	skin.shader = preload("res://native/courier_surface.gdshader")
 	skin.set_shader_parameter("weave", load("res://assets/denim_fabric_diff_1k.jpg"))
 	skin.set_shader_parameter("grain", load("res://assets/denim_fabric_nor_gl_1k.jpg"))
+	skin.set_shader_parameter("alloy", load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
+	skin.set_shader_parameter("patina", load("res://assets/blue_metal_plate_rough_1k.jpg"))
 	hips = joint(self, Vector3(0, .918, 0))
 	chest = joint(hips, Vector3(0, .08, 0))
 	head = joint(chest, Vector3(0, .51, 0))
@@ -171,9 +150,7 @@ void fragment(){
 	oval(head, Vector3(0, .127, -.092), Vector3(.292, .29, .205), ONYX)
 	oval(head, Vector3(0, .151, -.18), Vector3(.252, .064, .041), BRASS)
 	oval(head, Vector3(0, .152, -.19), Vector3(.244, .038, .048), LIGHT)
-	oval(chest, Vector3(0, .234, 0), Vector3(.465, .61, .306), INK)
 	oval(chest, Vector3(0, .31, 0), Vector3(.53, .369, .376), ONYX)
-	oval(hips, Vector3(0, .003, 0), Vector3(.423, .302, .31), INK)
 	for i in 4:
 		var y := .105 + i * .034
 		oval(
@@ -265,8 +242,8 @@ void fragment(){
 		vane(head, Vector3(s * .15, .142, .016), Vector3(s * .223, .365, .101), .029, BRASS, GOLD)
 		var leg := joint(hips, Vector3(s * .112, 0, 0))
 		var shin := joint(leg, Vector3(0, -.422, -.02))
-		legs.append([leg, shin])
-		oval(leg, Vector3(0, -.192, 0), Vector3(.212, .553, .252), INK)
+		var foot := joint(shin, Vector3(0, -.388, .006))
+		legs.append([leg, shin, foot])
 		oval(leg, Vector3(0, -.259, 0), Vector3(.215, .071, .241), LEATHER)
 		oval(leg, Vector3(0, -.31, 0), Vector3(.198, .02, .221), BRASS)
 		oval(leg, Vector3(s * .082, -.164, .0), Vector3(.063, .249, .177), STEEL)
@@ -289,15 +266,14 @@ void fragment(){
 		oval(shin, Vector3(0, -.139, 0), Vector3(.193, .362, .21), STEEL)
 		oval(shin, Vector3(0, -.067, 0), Vector3(.199, .046, .219), BRASS)
 		oval(shin, Vector3(0, -.023, -.09), Vector3(.142, .176, .103), ONYX)
-		oval(shin, Vector3(0, -.403, -.048), Vector3(.187, .177, .331), ONYX)
-		oval(shin, Vector3(0, -.456, -.058), Vector3(.185, .076, .343), LEATHER)
-		rod(shin, Vector3(.061, -.43, .081), Vector3(-.061, -.43, .081), .023, BRASS)
+		oval(foot, Vector3(0, -.015, -.054), Vector3(.187, .177, .331), ONYX)
+		oval(foot, Vector3(0, -.068, -.064), Vector3(.185, .076, .343), LEATHER)
+		rod(foot, Vector3(.061, -.042, .075), Vector3(-.061, -.042, .075), .023, BRASS)
 		rod(shin, Vector3(.064, -.31, .073), Vector3(-.064, -.31, .073), .027, STEEL)
 		oval(shin, Vector3(0, -.359, -.03), Vector3(.167, .031, .174), BRASS)
 		var arm := joint(chest, Vector3(.259 * s, .376, 0))
 		var hand := joint(arm, Vector3(s * .035, -.292, .02))
 		arms.append([arm, hand])
-		oval(arm, Vector3(s * .018, -.131, 0), Vector3(.172, .397, .185), INK)
 		for i in 3:
 			var size := Vector3(.219 - i * .012, .162, .283 - i * .02)
 			oval(arm, Vector3(s * .029, -.003 - i * .055, 0), size, BRASS, s * .22)
@@ -378,6 +354,9 @@ void fragment(){
 		n.add_child(inst)
 	batches.clear()
 	cache.clear()
+	add_child(rig)
+	rig.build(self,skin)
+	heading_prev = rotation.y
 	animate(0., Vector3.ZERO, false, false, 0.)
 
 
@@ -386,34 +365,49 @@ func animate(dt: float, velocity: Vector3, flight: bool, web: bool, cast: float)
 		return
 	clock += dt
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var ease := 1. - exp(-12. * dt)
-	run = lerpf(run, 0. if flight or web else clampf(speed * .28, 0, 1), ease)
-	open = lerpf(open, float(flight), ease)
+	var ease := 1.0 - exp(-10.5 * dt)
+	var moving_air := flight or web
+	run = lerpf(run, 0.0 if moving_air else clampf(speed / 4.8, 0.0, 1.0), ease)
+	open = lerpf(open, float(flight), 1.0 - exp(-(6.4 if flight else 8.0) * dt))
 	hook = lerpf(hook, float(web), ease)
 	power = maxf(cast, power - dt * 2.8)
-	gait += dt * clampf(speed * 2.51, 3., 14.)
-	hips.position.y = .918 + sin(clock * 2.2) * .006 + run * (.064 * abs(sin(gait)) - .04)
-	hips.rotation.x = -.7 * open - .15 * run + .21 * hook
-	chest.rotation.y = .16 * sin(gait) * run
-	head.rotation = Vector3(.52 * open, -.1 * sin(gait) * run + .06 * sin(clock), 0)
-	var flap := sin(clock * 4.5)
+	var turn := angle_difference(heading_prev, rotation.y) / maxf(dt, 0.0001)
+	heading_prev = rotation.y
+	bank = lerpf(bank, clampf(turn * .17, -.48, .48) * maxf(open,hook*.65), 1.0-exp(-5.2*dt))
+	if not moving_air and velocity.y > -0.6 and previous_vertical < -5.0:
+		land_pulse = minf(1.0,-previous_vertical/17.0)
+	previous_vertical = velocity.y
+	land_pulse *= exp(-9.0*dt)
+	# Phase follows distance in walk and eases into a faster, longer running stride.
+	running_phase = lerpf(running_phase, smoothstep(4.2, 9.5, speed), ease)
+	gait = fmod(gait + dt * lerpf(2.15, 1.12, running_phase) * clampf(speed, 0.0, 12.0), TAU)
+	hips.position = Vector3(
+		sin(gait) * .019 * run, .918 + sin(clock*2.2)*.006 + run*(.038*abs(sin(gait))-.026) - .062*land_pulse,
+		0.0)
+	hips.rotation = Vector3(-.91*open - .12*run + .20*hook - .13*land_pulse, .105*sin(gait)*run, -bank)
+	chest.rotation = Vector3(.075*land_pulse, -.24*sin(gait)*run, .04*cos(gait)*run)
+	head.rotation = Vector3(.63*open + .06*hook, .05*sin(clock*.9) + .12*sin(gait)*run, bank*.34)
+	var flap := sin(clock * 2.55)
+	var pitch_load := clampf(-velocity.y * .009, -.19, .23)
 	for i in 2:
-		var s := float(2 * i - 1)
-		var stride := s * sin(gait) * run
-		legs[i][0].rotation.x = .72 * stride + .08 + .27 * hook + .16 * open * s
-		legs[i][1].rotation.x = -.14 - .63 * maxf(0., -s * cos(gait)) * run - .51 * open - .7 * hook
-		arms[i][0].rotation = Vector3(
-			-.56 * stride - .125 - .67 * open + power * 1.45 + hook * i * 2.69,
-			0,
-			s * (.114 + .81 * open)
-		)
-		arms[i][1].rotation.x = .31 + run * .63
-		frames[i].rotation = Vector3(
-			0, -s * lerpf(.55, .18 + flap * .26, open), s * lerpf(-.27, .14 + flap * .26, open)
-		)
-		frames[i].scale = Vector3.ONE * lerpf(.44, 1., open)
-		tips[i].rotation.z = (
-			s * lerpf(-1.38 + sin(clock * 2.) * .038, -.134 + sin(clock * 4.5 - .95) * .23, open)
-		)
-	skin.set_shader_parameter("wind", clampf(speed * .062, 0., 1.))
+		var s := float(2*i - 1)
+		var phase := gait + (PI if i == 0 else 0.0)
+		var stride := sin(phase)*run
+		var lift := maxf(0.0,cos(phase))*run
+		var thigh := .62*stride + .235*lift*running_phase + .23*hook + .17*open*s + .33*land_pulse
+		var knee := -.065 - lift*(.53+.46*running_phase) - .53*open - .65*hook - .74*land_pulse
+		legs[i][0].rotation = Vector3(thigh, 0.0, -s*(.022+.095*open))
+		legs[i][1].rotation.x = knee
+		# Heel/toe roll and stance compensation. The falling knee no longer
+		# forces the entire boot to point down on the planted half-cycle.
+		legs[i][2].rotation.x = -(thigh+knee)*lerpf(.82,.42,lift) + .17*stride - .27*open
+		arms[i][0].rotation = Vector3(-.62*stride - .105 - .72*open + power*1.3 + hook*i*2.58,
+			-.13*s*open, s*(.105+1.04*open+.12*absf(bank)))
+		arms[i][1].rotation.x = .32 + run*(.30+.28*running_phase) - .20*open
+		frames[i].rotation = Vector3(pitch_load*open, -s*lerpf(.55,.14+flap*.08,open),
+			s*lerpf(-.27,.12+flap*.14,open)+bank*.32*open)
+		frames[i].scale = Vector3.ONE * lerpf(.44,1.0,open)
+		tips[i].rotation.z = s * lerpf(-1.38+sin(clock*2.0)*.025, -.13+sin(clock*2.55-.82)*.11,open)
+	skin.set_shader_parameter("wind", clampf((speed+absf(velocity.y)*.55) * .054, 0., 1.))
 	skin.set_shader_parameter("flare", power)
+	rig.sync_pose()

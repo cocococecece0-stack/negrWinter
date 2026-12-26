@@ -6,10 +6,12 @@ var info
 var aim
 var pin
 var bar
+var hint: Label
 var body
 var panel
 var atlas = preload("res://native/atlas.gd").new()
 var menu = ""
+var _next_paint := 0
 var gold = Color("ffcd83")
 var blue = Color("74efde")
 
@@ -52,7 +54,7 @@ func _ready():
 	pin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var footer = plaque(Vector2(26, 638), Vector2(405, 58))
 	bar = label(footer, Vector2(14, 6), Vector2(382, 48), 15)
-	var hint = label(self, Vector2(905, 662), Vector2(350, 40), 15)
+	hint = label(self, Vector2(905, 662), Vector2(350, 40), 15)
 	hint.text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
 	panel = plaque(Vector2(214, 68), Vector2(852, 580))
 	body = label(panel, Vector2(38, 28), Vector2(776, 524), 20)
@@ -95,7 +97,7 @@ func toggle(which):
 		body.text += (
 			"\n6     Небесные врата   ·   "
 			+ str(game.seals.size())
-			+ " / 6\n\nНажми цифру для перехода. Пройди сквозь каждые врата, чтобы открыть третий финал.\n\nM    Вернуться"
+			+ " / 6\n7     Баня Pacific Steam\n\nНажми цифру для перехода. Пройди сквозь каждые врата, чтобы открыть третий финал.\n\nM    Вернуться"
 		)
 	elif menu == "log":
 		body.text = (
@@ -109,7 +111,7 @@ func toggle(which):
 			+ "\n\nJ    Закрыть"
 		)
 	else:
-		body.text = "NEGRWINTER    /    ЧАС ПРИЛИВА\n\nWASD    Движение         Shift    Ускорение         Пробел    Прыжок / вверх\nV    Крылья        Z    Вниз        R    Держать нить        Q    Рывок\n1    РПГ        2    Карабин        3    Метеор        4    Откат        5    Молния\nЛКМ или F    Огонь          Колесо мыши    Смена оружия\nM    Атлас и переходы          J    Письмо        H    Скрыть интерфейс\nP    Погода           T    Время суток           K    Музыка\nB    Качество графики           F11    Полный экран\n\nПрогресс сохраняется автоматически.\n\nEsc    Продолжить                      End    Выйти"
+		body.text = "NEGRWINTER    /    ЧАС ПРИЛИВА\n\nWASD    Движение         Shift    Ускорение         Пробел    Прыжок / вверх\nV    Крылья        Z    Вниз        R    Держать нить        G    Стена        Q    Рывок\n1    РПГ        2    Карабин        3    Метеор        4    Откат        5    Молния\nЛКМ или F    Огонь          Колесо мыши    Смена оружия\nM    Атлас и переходы          J    Письмо        H    Скрыть интерфейс\nP    Погода           T    Время суток           K    Музыка\nB    Графика: %s           F11    Полный экран\n\nПрогресс сохраняется автоматически.\n\nEsc    Продолжить                      End    Выйти" % game.quality_name()
 		if game.stage == 7:
 			body.text += "\nEnter    Начать историю заново"
 
@@ -118,6 +120,11 @@ func toggle(which):
 
 
 func paint():
+	var now := Time.get_ticks_msec()
+	if now < _next_paint:
+		return
+	_next_paint = now + 65
+	aim.visible = not (is_instance_valid(game.car) and game.car.occupied)
 	info.text = "ПИСЬМО  %02d / 07    •    " % min(7, game.stage + 1) + game.chapters[game.stage]
 	quest.text = game.objective()
 	bar.text = (
@@ -133,6 +140,10 @@ func paint():
 	)
 	if touch:
 		touch.update_state()
+	elif game.has_method("car_near") and is_instance_valid(game.car) and (game.car.occupied or game.car_near()):
+		hint.text = "WASD   Руль и газ   •   Пробел   Тормоз\nE   Выйти после остановки" if game.car.occupied else "E   Сесть в машину"
+	else:
+		hint.text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
 	var dest = game.goal()
 	pin.visible = dest != null and menu == ""
 	if pin.visible:

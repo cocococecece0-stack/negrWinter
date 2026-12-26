@@ -1,6 +1,9 @@
 name: Build negrWinter Godot
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/godot.yml']
 permissions:
   contents: read
 jobs:
@@ -26,6 +29,13 @@ jobs:
       - name: Import and test
         run: |
           godot --headless --import
+          for spec in native/tests/*.gd; do
+            godot --headless --path . --script "$spec" 2>&1 | tee /tmp/spec.log
+            ! grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log
+          done
+          godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/touch.log
+          grep -q 'WINTER PASS' /tmp/touch.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error' /tmp/touch.log
           godot --headless --quit-after 360 -- --smoke 2>&1 | tee /tmp/test.log
           grep -q 'WINTER PASS' /tmp/test.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Shader error' /tmp/test.log
@@ -47,4 +57,32 @@ jobs:
         with:
           name: negrWinter-Linux-x64
           path: build/linux/
+          if-no-files-found: error
+      - name: Native visual inspection (software OpenGL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri python3-pil
+          mkdir -p build/screenshots
+          for view in avenue flight atlas; do
+            args=()
+            case "$view" in
+              flight) args+=(--garden);;
+              atlas) args+=(--show-map);;
+            esac
+            timeout 120 xvfb-run -a -s '-screen 0 1600x900x24' env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --resolution 1560x720 -- --touch --photo "${args[@]}" 2>&1 | tee "/tmp/visual-$view.log"
+            test -s "/tmp/$view.png"
+            cp "/tmp/$view.png" build/screenshots/
+          done
+          python3 - <<'VERIFY'
+          from PIL import Image
+          from pathlib import Path
+          for path in Path("build/screenshots").glob("*.png"):
+              im = Image.open(path).convert("RGB")
+              assert im.width >= 1000 and im.height >= 500, (path, im.size)
+              assert len(im.resize((100, 100)).getcolors(10001)) > 100, path
+          VERIFY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: negrWinter-native-screenshots
+          path: build/screenshots/
           if-no-files-found: error

@@ -2,40 +2,44 @@ shader_type spatial;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
-uniform float wet=0.8;
+uniform float wet : hint_range(0.0,1.0) = .80;
 varying vec3 world;
-void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
-void fragment(){
- vec2 p=world.xz;
- vec2 q=p/3.45;
- vec3 rgb=texture(rock,q).rgb;
- float rough=texture(grain,q).r;
- float pool=smoothstep(.18,.51,texture(grain,p*.039).r+.22*texture(rock,p*.101).r)*wet;
- vec3 norm=texture(relief,q).rgb;
- vec2 ripple=vec2(0.);
- for(int i=0;i<2;i++){
-  vec2 cell=p*(1.4+float(i)*.7)+float(i)*3.37;
-  vec2 id=floor(cell);
-  float seed=fract(sin(dot(id,vec2(71.34,51.47)))*296.736);
-  float age=fract(TIME*1.35+seed*13.);
-  vec2 delta=fract(cell)-.5+vec2(seed-.5,fract(seed*37.)-.5)*.35;
-  float r=length(delta);
-  ripple+=normalize(delta+vec2(.0001))*sin((r-age*.32)*120.)*(1.-age)*exp(-abs(r-age*.32)*26.)*.085;
- }
- NORMAL_MAP=vec3(mix(norm.xy,vec2(.5),pool*.85)+ripple*wet,norm.z);
- ALBEDO=rgb*mix(vec3(.79,.84,.92),vec3(.16,.22,.29),pool);
- ROUGHNESS=mix(.28+rough*.57,.075+rough*.07,pool);
- METALLIC=.12+.69*pool;
- // Stretched reflections from the two rows of amber street lights.
- vec3 eye=CAMERA_POSITION_WORLD-world;
- vec2 ray=normalize(eye.xz+vec2(.0001));
- float reflect_light=0.;
- for(int side=-1;side<=1;side+=2){
-  float x=float(side)*7.7;
-  float z=round((p.y-14.)/14.)*14.+14.;
-  vec2 off=vec2(x,z)-p;
-  float a=abs(dot(off,vec2(ray.y,-ray.x)))+abs(norm.x-.5)*1.3;
-  reflect_light+=exp(-a*3.2)*exp(-abs(dot(off,ray))*.44);
- }
- EMISSION=vec3(1.,.36,.074)*reflect_light*pool*2.8;
+void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
+float hash21(vec2 p) {
+	vec3 q=fract(vec3(p.xyx)*.1031);
+	q+=dot(q,q.yzx+33.33);
+	return fract((q.x+q.y)*q.z);
+}
+void fragment() {
+	vec2 p=world.xz;
+	vec2 uv=p*.36;
+	vec3 pigment=texture(rock,uv).rgb;
+	vec3 normal=texture(relief,uv).rgb;
+	vec3 arm=texture(grain,uv).rgb;
+	float basin=texture(grain,p*.047+vec2(.26,.11)).g;
+	float water=smoothstep(.17,.81,wet*.77+(1.-basin)*.4+(1.-arm.r)*.31-.28);
+	vec2 ripples=vec2(0.);
+	vec2 footprint=fwidth(p);
+	float visible=1.-smoothstep(.013,.11,max(footprint.x,footprint.y));
+	// Wavy water only where water can accumulate. Dissolve subpixel rings and
+	// flatten the aggregate normal toward the level surface of deep puddles.
+	if(water*visible>.022) {
+		for(int i=0;i<2;i++) {
+			vec2 grid=p*(1.46+float(i)*.36)+float(i)*8.67;
+			vec2 id=floor(grid);
+			float key=hash21(id);
+			float age=fract(TIME*.81+key*8.);
+			vec2 off=fract(grid)-.5+(vec2(key,hash21(id+17.))-.5)*.25;
+			float r=length(off);
+			float t=(r-age*.33);
+			ripples+=off/max(r,.001)*sin(t*105.)*exp(-abs(t)*26.)*(1.-age)*.041;
+		}
+	}
+	ALBEDO=pigment*mix(vec3(.95,.98,1.),vec3(.32,.37,.40),water);
+	AO=mix(arm.r,1.,water*.38);
+	ROUGHNESS=mix(clamp(arm.g,.47,.94),.077+arm.g*.067,water);
+	SPECULAR=mix(.40,.54,water);
+	METALLIC=0.;
+	NORMAL_MAP=vec3(mix(normal.xy,vec2(.5),water*.91)+ripples*water*visible,normal.z);
+	NORMAL_MAP_DEPTH=mix(1.,.72,water);
 }

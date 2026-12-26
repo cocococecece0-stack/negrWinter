@@ -1,0 +1,108 @@
+extends SceneTree
+## Exercise the actual world controller with its native touch input. Smoke
+## mode prevents loading/saving profiles and automatic physics: we step it.
+class FlightWorld extends "res://native/main.gd":
+	func checks() -> void:
+		pass # This harness owns the sequence, not the campaign harness.
+
+
+var failed: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func check(result: bool, label: String) -> void:
+	if not result:
+		failed.append(label)
+
+
+func button(touch, key: int) -> Vector2:
+	for b in touch.buttons:
+		if b[1] == key:
+			return b[0].get_center()
+	push_error("missing button: "+str(key))
+	return Vector2(-1,-1)
+
+
+func run() -> void:
+	var game := FlightWorld.new()
+	game.args = PackedStringArray(["--smoke","--touch"])
+	game.mobile = true
+	root.add_child(game)
+	var dt := 1.0/60.0
+	var touch = game.ui.touch
+	game.travel(0)
+	game.hero.position = Vector3(677,89,693)
+	game.vel = Vector3(9,-13,-6)
+	for i in 20:
+		game.move(dt)
+	check(game.flying and game.auto_glide,"roof-height fall opens the physical glider")
+	var altitude: float = game.hero.position.y
+	for i in 75:
+		game.move(dt)
+	check(game.hero.position.y<altitude-5.0 and game.vel.y<0,"glider descends; not a hover toggle")
+	var base: Vector3 = game.hero.position+Vector3.UP*1.24
+	var planar := Vector3(game.vel.x,0,game.vel.z)
+	check((game.cam.position-base).dot(planar)<-10,"camera behind real direction of travel")
+	check(absf(angle_difference(game.hero.rotation.y,atan2(-planar.x,-planar.z)))<.1,"courier faces its path")
+	# Drag in flight should not change trajectory. Movement stick and web fingers
+	# are independent in the production event handler, not in a mock.
+	touch.simulate(1,touch.center-Vector2(0,83),true)
+	touch.simulate(2,touch.size*.5,true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 2
+	drag.relative = Vector2(85,-42)
+	var previous_yaw: float = game.yaw
+	touch.handle(drag)
+	check(is_equal_approx(game.yaw,previous_yaw) and game.chase.look_offset.length()>.2,"flight orbit never changes the input heading")
+	touch.simulate(2,Vector2.ZERO,false)
+	check(touch.held(-2),"moving finger survives look release")
+	for i in 130:
+		game.move(dt)
+	check(game.chase.look_offset.length()<.001,"recentres unassisted during travel")
+	touch.simulate(1,Vector2.ZERO,false)
+	game.command(KEY_V)
+	for i in 15:
+		game.move(dt)
+	check(not game.flying and game.chase.cancel_until_ground,"explicitly folding glider wins over automatic opening")
+	game.travel(0)
+	game.move(dt)
+	touch.simulate(7,button(touch,KEY_R),true)
+	game.move(dt)
+	check(game.anchor!=null and game.cord.visible,"web held in real plaza")
+	touch.simulate(3,touch.center-Vector2(0,65),true)
+	touch.simulate(8,button(touch,KEY_SPACE),true)
+	touch.simulate(7,Vector2.ZERO,false)
+	game.move(dt)
+	check(game.anchor==null and not game.cord.visible and touch.held(KEY_SPACE) and touch.held(-2),"only the released web is cleared")
+	touch.reset()
+	game.travel(0)
+	touch.update_state()
+	touch.press(KEY_E)
+	check(game.car.occupied and not game.hero.visible,"touch door opens on foot")
+	touch.update_state()
+	var exposes_brake := false
+	var exposes_web := false
+	for b in touch.buttons:
+		exposes_brake = exposes_brake or (b[1]==KEY_SPACE and b[2]=="Тормоз")
+		exposes_web = exposes_web or b[1]==KEY_R
+	check(exposes_brake and not exposes_web,"driving shows relevant controls only")
+	touch.simulate(1,touch.center-Vector2(0,87),true)
+	for i in 24:
+		game.move(dt)
+	check(absf(game.car.velocity)>2.0,"touch acceleration drives coupe")
+	touch.simulate(1,Vector2.ZERO,false)
+	touch.simulate(2,button(touch,KEY_SPACE),true)
+	for i in 120:
+		game.move(dt)
+	touch.simulate(2,Vector2.ZERO,false)
+	touch.press(KEY_E)
+	check(not game.car.occupied and game.hero.visible,"brake then exit from native touch controls")
+	game.free()
+	if failed.is_empty():
+		print("NATIVE FLIGHT PASS: falling / auto-glide / actual chase / look and move / hold-to-web / independent release / coupe controls")
+	else:
+		push_error(str(failed))
+	quit(0 if failed.is_empty() else 1)

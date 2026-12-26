@@ -26,78 +26,8 @@ const PROFILE := [
 ]
 enum { HIDE, FIN, PLATE, FILAMENT }
 
-const SKIN_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform float age;
-varying float mode;
-varying vec3 pigment;
+var _profile_slopes := PackedVector3Array()
 
-void vertex() {
-	float u=clamp((VERTEX.x+15.)/43.,0.,1.);
-	float theta=age*1.32-u*6.25+3.75;
-	float amp=.38+u*u*5.8;
-	float trail=max(0.,VERTEX.x-26.);
-	float dive=sin(theta)*amp+trail*.22*sin(theta-.094*trail);
-	float slope=cos(theta)*amp*(-6.25/43.)+sin(theta)*11.6*u/43.;
-	float flex=UV2.x;
-	float flap=sin(age*1.33-.98*flex-.62)*.32*flex;
-	float whisker=COLOR.a;
-	float wave=sin(age*2.2-whisker*7.)*whisker;
-	// Keep filaments and gold details visible at city scale.
-	float dist=length((MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz);
-	VERTEX+=NORMAL*smoothstep(26.,110.,dist)*.053*step(2.5,UV2.y)*(1.-.7*UV.x);
-	VERTEX.y+=abs(VERTEX.z)*flap+wave*1.23+dive;
-	VERTEX.z+=wave*sign(VERTEX.z)*.86+.75*u*sin(theta-.83);
-	NORMAL.x-=slope*NORMAL.y;
-	NORMAL.z-=flap*sign(VERTEX.z)*NORMAL.y;
-	NORMAL=normalize(NORMAL);
-	pigment=COLOR.rgb;
-	mode=UV2.y;
-}
-
-void fragment() {
-	vec3 n=normalize(NORMAL);
-	if(dot(n,VIEW)<0.) n=-n;
-	vec3 l=normalize(vec3(-.48,.78,.45));
-	float facing=clamp(dot(n,VIEW),0.,1.);
-	float rim=pow(1.-facing,2.25);
-	float light=.42+.79*max(dot(l,n),0.);
-	float gleam=pow(max(dot(n,normalize(l+VIEW)),0.),38.);
-	float u=UV.x, w=UV.y;
-	float pulse=.5+.5*cos(age*2.4-u*14.);
-	vec3 opal=mix(vec3(.04,.78,.95),vec3(.49,.24,1.),.5+.5*cos(11.*facing-u*8.+w*7.));
-	vec3 c=pigment*light+opal*rim*.74+vec3(gleam*.55);
-	if(mode<.5){
-		float flank=abs(w*2.-1.);
-		float throat=1.-smoothstep(.29,.47,flank);
-		float y=w*33.;
-		float x=u*58.+.5*mod(floor(y),2.);
-		float q=fract(y)-.5;
-		float sc=fract(x+.82*q*q);
-		float coverage=1.-smoothstep(.29,.85,fwidth(u)*58.);
-		float ribs=.54+.46*abs(sin(w*84.+u*2.3));
-		c*=mix(1.,.70+.35*sc+.24*smoothstep(.73,.93,sc),coverage);
-		c=mix(c,c*ribs,throat*coverage);
-		float line=flank-.454-.042*sin(11.*u);
-		float seam=exp(-96.*abs(line));
-		float spots=smoothstep(.56,.9,cos(117.*u))*exp(-2050.*pow(abs(line-.049),2.));
-		c+=vec3(.19,1.3,1.42)*(seam+spots)*(.47+pulse)*smoothstep(.05,.23,u);
-		c+=opal*.12*(1.-throat)*pulse;
-	} else if(mode<1.5){
-		float pleat=abs(sin(w*31.416+.8*sin(4.*u)));
-		c*=.54+.42*pleat;
-		c+=opal*(.32+.4*pulse)*pow(max(u,0.),1.45);
-		c+=vec3(.24,.79,.91)*(.17+.46*pulse)*smoothstep(.91,.99,u);
-	} else if(mode>2.5){
-		c=pigment*(1.19+.62*pulse);
-	} else {
-		c+=pigment*.25;
-	}
-	// Keep the same pigment when the renderer uses a linear framebuffer.
-	ALBEDO=OUTPUT_IS_SRGB ? c : pow(max(c,vec3(0.)),vec3(2.2));
-}
-"""
 
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -144,14 +74,47 @@ func _surface(
 			_normals.append(normal if normal.length_squared() > 0.5 else Vector3.UP)
 
 
+# Shape-preserving Hermite slopes: no angular stations in the silhouette
+# and no negative profile radii / overshoots at the nose or narrow tail.
+func _profile_axes(p: Vector4) -> Vector3:
+	return Vector3(p.y,p.z,p.w)
+
+
+func _prepare_profile() -> void:
+	for i in PROFILE.size():
+		var prev: Vector4 = PROFILE[maxi(i-1,0)]
+		var cur: Vector4 = PROFILE[i]
+		var next: Vector4 = PROFILE[mini(i+1,PROFILE.size()-1)]
+		var h0 := maxf(.0001,cur.x-prev.x)
+		var h1 := maxf(.0001,next.x-cur.x)
+		var d0 := (_profile_axes(cur)-_profile_axes(prev))/h0
+		var d1 := (_profile_axes(next)-_profile_axes(cur))/h1
+		var slope := Vector3.ZERO
+		for axis in 3:
+			if i == 0:
+				slope[axis] = d1[axis]
+			elif i == PROFILE.size()-1:
+				slope[axis] = d0[axis]
+			elif d0[axis]*d1[axis] > 0.0:
+				var w0 := 2*h1+h0
+				var w1 := h1+2*h0
+				slope[axis] = (w0+w1)/(w0/d0[axis]+w1/d1[axis])
+		_profile_slopes.append(slope)
+
+
 func _body(x: float, angle: float, lift := 0.0) -> Vector3:
 	var k := 1
 	while k < PROFILE.size() - 1 and PROFILE[k].x < x:
 		k += 1
 	var a: Vector4 = PROFILE[k - 1]
 	var b: Vector4 = PROFILE[k]
-	var p := a.lerp(b, clampf((x - a.x) / (b.x - a.x), 0, 1))
-	return Vector3(x, p.y + (p.z + lift) * cos(angle), (p.w + lift) * sin(angle))
+	var h := b.x-a.x
+	var t := clampf((x-a.x)/h,0.0,1.0)
+	var t2 := t*t
+	var t3 := t2*t
+	var p := _profile_axes(a)*(2.0*t3-3.0*t2+1.0) + _profile_axes(b)*(-2.0*t3+3.0*t2)
+	p += (_profile_slopes[k-1]*(t3-2.0*t2+t)+_profile_slopes[k]*(t3-t2))*h
+	return Vector3(x,p.x+(p.y+lift)*cos(angle),(p.z+lift)*sin(angle))
 
 
 func _tube(
@@ -311,6 +274,7 @@ func _sails(s: float) -> void:
 
 
 func _ready() -> void:
+	_prepare_profile()
 	var shape := func(u: float, v: float): return _body(-23.6 + u * 50.6, v * TAU)
 	var paint := func(_u: float, v: float):
 		var angle := cos(v * TAU)
@@ -352,8 +316,7 @@ func _ready() -> void:
 	arrays[Mesh.ARRAY_INDEX] = _indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_skin.shader = Shader.new()
-	_skin.shader.code = SKIN_SHADER
+	_skin.shader = preload("res://native/leviathan_surface.gdshader")
 	_verts.clear()
 	_normals.clear()
 	_uv.clear()
