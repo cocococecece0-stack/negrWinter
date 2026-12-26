@@ -1,0 +1,53 @@
+name: Build negrWinter Godot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot editor and export templates
+        run: |
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl --fail --location --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          curl --fail --location --retry 3 "${url}_export_templates.tpz" -o /tmp/templates.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  /tmp/templates.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          templates=~/.local/share/godot/export_templates/4.7.2.stable
+          mkdir -p "$templates"
+          unzip -jo /tmp/templates.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$templates"
+      - name: Import and test
+        run: |
+          godot --headless --import
+          godot --headless --quit-after 360 -- --smoke 2>&1 | tee /tmp/test.log
+          grep -q 'WINTER PASS' /tmp/test.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error' /tmp/test.log
+      - name: Export both desktop builds
+        run: |
+          mkdir -p build/windows build/linux
+          godot --headless --export-release Linux build/linux/negrWinter.x86_64
+          godot --headless --export-release Windows build/windows/negrWinter.exe
+          chmod +x build/linux/negrWinter.x86_64
+          build/linux/negrWinter.x86_64 --headless --quit-after 360 -- --smoke | grep 'WINTER PASS'
+          cp assets/CREDITS.txt build/linux/
+          cp assets/CREDITS.txt build/windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: negrWinter-Windows-x64
+          path: build/windows/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: negrWinter-Linux-x64
+          path: build/linux/
+          if-no-files-found: error
