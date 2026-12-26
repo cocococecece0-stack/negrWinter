@@ -128,22 +128,30 @@ func save_world() -> bool:
 		return false
 	return true
 
-func load_world() -> bool:
-	var path := _save_path()
+func _read_valid_save(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
-		return false
+		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return false
+		return {}
 	var parsed = JSON.parse_string(file.get_as_text())
 	if not (parsed is Dictionary):
-		return false
+		return {}
 	if int(parsed.get("version", -1)) != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
+		return {}
+	if not (parsed.get("states", null) is Dictionary) or not (parsed.get("events", null) is Array):
+		return {}
+	return parsed
+
+func load_world() -> bool:
+	var path := _save_path()
+	var parsed = _read_valid_save(path)
+	if parsed.is_empty():
+		parsed = _read_valid_save(path + ".bak")
+	if parsed.is_empty():
 		return false
-	var loaded_states = parsed.get("states", {})
-	var loaded_events = parsed.get("events", [])
-	if not (loaded_states is Dictionary) or not (loaded_events is Array):
-		return false
+	var loaded_states = parsed["states"]
+	var loaded_events = parsed["events"]
 	states = loaded_states
 	var loaded_baseline = parsed.get("baseline", {})
 	if loaded_baseline is Dictionary:
