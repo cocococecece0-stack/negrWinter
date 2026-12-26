@@ -1,0 +1,30 @@
+extends SceneTree
+## Headless integration test: scene instantiation, registered rooms and structural collapse.
+const Demo = preload("res://native/morozov_destructible_demo.tscn")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var demo = Demo.instantiate()
+	root.add_child(demo)
+	assert(demo.structure.sections.size() == 15)
+	assert(demo.interiors.devices.size() == 9)
+	var section: String = demo.structure.sections[0]
+	demo.structure.damage_section(section, 100.0)
+	assert(demo.world.states[section]["destroyed"])
+	var above: String = demo.structure.sections[3]
+	assert(demo.world.states[above]["destroyed"])
+	demo.structure.rewind_all()
+	assert(not demo.world.states[section]["destroyed"])
+	assert(not demo.world.states[above]["destroyed"])
+	var device_id: String = demo.device_ids[0]
+	var initial: bool = demo.world.states[device_id].get("active", demo.interiors.devices[device_id]["default"])
+	assert(demo.interiors.interact(device_id))
+	assert(demo.world.states[device_id]["active"] != initial)
+	assert(demo.world.rewind_object(device_id))
+	assert(demo.world.states[device_id].get("active", demo.interiors.devices[device_id]["default"]) == initial)
+	DirAccess.remove_absolute(demo.world._save_path())
+	DirAccess.remove_absolute(demo.world._save_path() + ".bak")
+	print("PASS: Morozov scene, structural cascade, sector rewind, powered interactables")
+	quit(0)
