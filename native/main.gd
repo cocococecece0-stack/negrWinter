@@ -516,7 +516,17 @@ func _input(e):
 	command(e.physical_keycode)
 
 
+func enter_morozov():
+	save_game()
+	var result := get_tree().change_scene_to_file("res://native/morozov_destructible_demo.tscn")
+	if result != OK:
+		push_error("Morozov: " + error_string(result))
+
+
 func command(key):
+	if ui.menu == "map" and key == KEY_8:
+		enter_morozov.call_deferred()
+		return
 	if key == KEY_G and ui.menu == "":
 		use_wall()
 		return

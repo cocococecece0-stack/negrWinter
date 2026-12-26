@@ -14,6 +14,7 @@ func _ready() -> void:
 	exposed_concrete.roughness = 0.96
 	dust = GPUParticles3D.new()
 	dust.one_shot = true
+	dust.emitting = false
 	dust.amount = 42 if OS.has_feature("mobile") or OS.has_feature("ios") else 80
 	dust.lifetime = 1.3
 	dust.explosiveness = 1.0
@@ -25,6 +26,9 @@ func _ready() -> void:
 	process.gravity = Vector3(0, -4, 0)
 	dust.process_material = process
 	var particle_mesh := SphereMesh.new()
+	particle_mesh.radial_segments = 6
+	particle_mesh.rings = 2
+	particle_mesh.material = material
 	particle_mesh.radius = 0.07
 	particle_mesh.height = 0.14
 	dust.draw_pass_1 = particle_mesh
@@ -34,7 +38,8 @@ func show_collapse() -> void:
 	_clear_fragments()
 	for i in 12:
 		var piece := MeshInstance3D.new()
-		var box := BoxMesh.new()
+		var box := PrismMesh.new()
+		box.left_to_right = rng.randf_range(.14,.86)
 		box.size = Vector3(rng.randf_range(0.2, 0.7), rng.randf_range(0.15, 0.55), rng.randf_range(0.2, 0.7))
 		piece.mesh = box
 		piece.material_override = exposed_concrete if i % 4 == 0 else material
@@ -42,6 +47,12 @@ func show_collapse() -> void:
 		piece.rotation = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 		add_child(piece)
 		fragments.append(piece)
+		var drop := maxf(.0, piece.global_position.y - .09)
+		var duration := maxf(.18, sqrt(2.0 * drop / 9.81))
+		var destination := piece.position + Vector3(rng.randf_range(-.55,.55), -drop, rng.randf_range(-.9,.9))
+		var tween := piece.create_tween().set_parallel()
+		tween.tween_property(piece,"position",destination,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(piece,"rotation",piece.rotation+Vector3(1.7,.8,2.2),duration)
 	dust.restart()
 	dust.emitting = true
 
@@ -54,3 +65,4 @@ func _clear_fragments() -> void:
 		if is_instance_valid(piece):
 			piece.queue_free()
 	fragments.clear()
+

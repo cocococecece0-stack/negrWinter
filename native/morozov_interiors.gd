@@ -59,10 +59,9 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	_box(room, Vector3(4, 3, 0), Vector3(0.25, 6, 7), tint)
 	_box(room, Vector3(-2.5, 3, 3.5), Vector3(3, 6, 0.25), tint)
 	_box(room, Vector3(2.5, 3, 3.5), Vector3(3, 6, 0.25), tint)
-	_box(room, Vector3(-2, 0.7, -1.5), Vector3(1.8, 1.4, 0.9), Color(0.34, 0.24, 0.18))
-	_box(room, Vector3(2, 0.5, -1.5), Vector3(1.6, 1.0, 1.5), Color(0.27, 0.29, 0.31))
-	_box(room, Vector3(-2, 1.1, 1.5), Vector3(1.0, 2.2, 0.6), Color(0.45, 0.36, 0.28))
-	_box(room, Vector3(2, 0.8, 1.3), Vector3(1.2, 1.6, 0.8), Color(0.36, 0.39, 0.42))
+	_box(room, Vector3(0, 3.15, 0), Vector3(8, .16, 7), tint)
+	_box(room, Vector3(0, 4.3, 3.5), Vector3(2, 3.4, .25), tint)
+	preload("res://native/morozov_rooms.gd").new().build(room, label)
 
 func _register_device(id: String, kind: String, position: Vector3, initial_on: bool) -> void:
 	var node := Node3D.new()
@@ -101,8 +100,9 @@ func _update_device(id: String) -> void:
 	var kind: String = devices[id]["kind"]
 	if kind == "door":
 		var door: StaticBody3D = door_colliders[id]
-		door.visible = not on
-		door.set_collision_layer_value(1, not on)
+		door.position.x = 1.52 if on else 0.0
+		door.position.z = -.25 if on else 0.0
+		door.visible = true
 	elif kind == "light":
 		var light: OmniLight3D = visuals[id]
 		light.visible = on and powered
@@ -134,3 +134,4 @@ func get_device_ids() -> Array[String]:
 	for id in devices:
 		result.append(id)
 	return result
+

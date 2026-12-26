@@ -1,6 +1,7 @@
 extends Node3D
 ## Standalone Morozov destruction prototype.
 ## TAB selects a structural section, D damages, R rewinds, G restores sector.
+var save_slot := "slot_01"
 var world: Node
 var structure: Node3D
 var interiors: Node3D
@@ -17,6 +18,7 @@ var weather_sun: DirectionalLight3D
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
+	world.save_slot = save_slot
 	world.name = "WorldState"
 	add_child(world)
 	_make_environment()
@@ -97,7 +99,7 @@ func _make_environment() -> void:
 	shape.size = box.size
 	collider.shape = shape
 	ground.add_child(collider)
-	ground.position.y = -0.5
+	ground.position.y = -0.34
 	add_child(ground)
 	var camera := Camera3D.new()
 	camera.position = Vector3(19, 16, 25)
@@ -148,6 +150,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	match event.keycode:
+		KEY_F8:
+			return_to_city()
 		KEY_F7:
 			debug_panel.visible = not debug_panel.visible
 		KEY_TAB:
@@ -165,3 +169,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			world.save_world()
 	_refresh_status()
 
+
+func return_to_city() -> void:
+	if not world.save_world():
+		push_error("Не удалось сохранить квартал")
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var result := get_tree().change_scene_to_file("res://native/main.tscn")
+	if result != OK:
+		push_error(error_string(result))

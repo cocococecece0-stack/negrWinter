@@ -9,11 +9,12 @@ var look_index := -1
 var stick := Vector2.ZERO
 var overlay: Control
 const ACTIONS := {
+	"CITY": Vector2(.88, .12), "SKY": Vector2(.75, .12),
 	"JUMP": Vector2(.88, .61), "RUN": Vector2(.73, .81),
 	"USE": Vector2(.88, .82), "BREAK": Vector2(.66, .61),
 	"REWIND": Vector2(.57, .82)
 }
-const LABELS := {"JUMP": "↑", "RUN": "БЕГ", "USE": "ВЗЯТЬ", "BREAK": "УДАР", "REWIND": "ОТКАТ"}
+const LABELS := {"CITY": "ГОРОД", "SKY": "НЕБО", "JUMP": "↑", "RUN": "БЕГ", "USE": "ДЕЙСТ.", "BREAK": "УДАР", "REWIND": "ОТКАТ"}
 
 class TouchOverlay extends Control:
 	var controller: CanvasLayer
@@ -104,6 +105,10 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		if pos.distance_to(screen * ACTIONS[key]) <= button_radius(screen) * 1.25:
 			touches[index] = key
 			match key:
+				"CITY": get_parent().call_deferred("return_to_city")
+				"SKY":
+					var weather = get_parent().get_node("Weather")
+					weather.set_weather(weather.mode + 1)
 				"JUMP": player.touch_jump = true
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()

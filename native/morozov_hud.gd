@@ -86,7 +86,9 @@ func _process(_delta: float) -> void:
 		return
 	var id: String = player.aimed_id()
 	var touch := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
-	if id.is_empty():
+	if player.rewind_target() == player.last_breach and not player.last_breach.is_empty():
+		target_label.text = "Откат обрушения" if touch else "[R] Восстановить пролёт"
+	elif id.is_empty():
 		target_label.text = ""
 	elif interiors.devices.has(id):
 		target_label.text = "Использовать / Откат" if touch else "[E] Использовать  [R] Откат"

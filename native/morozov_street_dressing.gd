@@ -173,7 +173,7 @@ func _real_firs() -> bool:
 					var i := cell * 4 + j * 2 + variant
 					var scale_value := .47 + float((i * 7 + side + 4) % 5) * .035
 					var yaw := float(i * 3 + side) * .89
-					var pos := Vector3(side * 12.4, -.12, -17.5 + i * 5.0)
+					var pos := Vector3(side * (9.95 if i in [2,3,4,5] else 12.4), -.12, -17.5 + i * 5.0)
 					transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * scale_value), pos))
 					tree_count += 1
 				for level in ["near", "far"]:

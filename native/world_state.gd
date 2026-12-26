@@ -134,7 +134,10 @@ func _read_valid_save(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
-	var parsed = JSON.parse_string(file.get_as_text())
+	var parser := JSON.new()
+	if parser.parse(file.get_as_text()) != OK:
+		return {}
+	var parsed = parser.data
 	if not (parsed is Dictionary):
 		return {}
 	if int(parsed.get("version", -1)) != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
@@ -169,3 +172,4 @@ func load_world() -> bool:
 			states[object_id] = {"health": objects[object_id]["max_health"], "destroyed": false}
 		_apply(object_id)
 	return true
+

@@ -146,7 +146,8 @@ func refresh():
 					72,
 					cyan if i == 5 else Color.WHITE
 				)
-			add(KEY_7, "Баня Pacific Steam", a.x + 476, a.y + 480, 336, 72, cyan)
+			add(KEY_7, "Баня", a.x + 476, a.y + 480, 162, 72, cyan)
+			add(KEY_8, "Морозов", a.x + 646, a.y + 480, 166, 72, amber)
 		elif ui.menu == "pause":
 			ui.body.text = "ЧАС ПРИЛИВА     /     Пауза\n\nСтик для движения, свайп для обзора. Удерживай «Нить» для полёта. Камера сама возвращается за спину."
 			var labels := ["Погода","Время суток","Музыка","Графика: " + game.quality_name(),

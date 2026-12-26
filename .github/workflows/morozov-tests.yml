@@ -30,10 +30,14 @@ jobs:
         run: timeout 90 godot --headless --path . --script res://native/tests/test_morozov_scene.gd
       - name: Test Morozov assets, viewmodel and multitouch
         run: timeout 90 godot --headless --path . --script res://native/tests/test_morozov_presentation.gd
+      - name: Walk mission and restore collapse
+        run: timeout 90 godot --headless --fixed-fps 60 --path . --script res://native/tests/test_morozov_route.gd
+      - name: Verify mobile atlas round trip
+        run: XDG_DATA_HOME="$(mktemp -d)" timeout 150 godot --headless --path . --script res://native/tests/test_morozov_atlas.gd -- --touch --atlas-test
       - name: Render actual Morozov frames (desktop compatibility renderer)
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
-          timeout 120 xvfb-run -a godot --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch
+          timeout 210 xvfb-run -a godot --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch
       - uses: actions/upload-artifact@v4
         with:
           name: morozov-viewport-frames

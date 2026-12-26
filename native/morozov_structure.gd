@@ -14,6 +14,7 @@ var nodes: Dictionary = {}
 var bodies: Array[RigidBody3D] = []
 var supports: Dictionary = {}
 var effects: Dictionary = {}
+var cascades := {}
 var rng := RandomNumberGenerator.new()
 var base_material := StandardMaterial3D.new()
 var damaged_material := StandardMaterial3D.new()
@@ -50,7 +51,8 @@ func damage_section(id: String, amount: float = 100.0) -> void:
 		return
 	var was_destroyed: bool = world.states[id].get("destroyed", false)
 	if world.damage(id, amount) and not was_destroyed and world.states[id].get("destroyed", false):
-		_spawn_debris(nodes[id].global_position)
+		cascades[id] = [id]
+		_spawn_debris(id)
 		_cascade_from(id)
 
 func _cascade_from(id: String) -> void:
@@ -62,7 +64,8 @@ func _cascade_from(id: String) -> void:
 			if supports[candidate] != fallen or world.states[candidate].get("destroyed", false):
 				continue
 			if world.damage(candidate, 100.0):
-				_spawn_debris(nodes[candidate].global_position)
+				cascades[id].append(candidate)
+				_spawn_debris(candidate)
 				queue.append(candidate)
 
 func _on_state_changed(id: String, state: Dictionary) -> void:
@@ -82,16 +85,21 @@ func _on_state_changed(id: String, state: Dictionary) -> void:
 	else:
 		effects[id].show_restored()
 		# Rewind can restore a section while fragments are still flying.
-		_clear_near(section.global_position, 2.8)
+		_clear_owned(id)
 
-func _spawn_debris(center: Vector3) -> void:
+func _spawn_debris(id: String) -> void:
+	var center: Vector3 = nodes[id].global_position
 	for i in 6:
 		if bodies.size() >= max_active_debris:
 			var oldest: RigidBody3D = bodies.pop_front()
 			if is_instance_valid(oldest):
 				oldest.queue_free()
 		var body := RigidBody3D.new()
+		body.set_meta("section", id)
 		body.mass = 4.0
+		body.collision_layer = 4
+		body.collision_mask = 1
+		body.angular_velocity = Vector3(rng.randf_range(-4,4),rng.randf_range(-3,3),rng.randf_range(-4,4))
 		body.position = center + Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.5, 0.5))
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(0.7, 0.55, 0.55)
@@ -114,15 +122,22 @@ func _expire_debris(body: RigidBody3D) -> void:
 	if is_instance_valid(body):
 		body.queue_free()
 
-func _clear_near(center: Vector3, radius: float) -> void:
+func _clear_owned(id: String) -> void:
 	for body in bodies.duplicate():
-		if is_instance_valid(body) and body.global_position.distance_to(center) < radius:
+		if is_instance_valid(body) and body.get_meta("section", "") == id:
 			_expire_debris(body)
 
 func rewind_section(id: String) -> bool:
-	return world.rewind_object(id)
+	var changed := false
+	for member in cascades.get(id, [id]):
+		if world.states[member].get("destroyed", false) and world.rewind_object(member):
+			changed = true
+	cascades.erase(id)
+	return changed
 
 func rewind_all() -> void:
+	cascades.clear()
 	world.rewind_sector()
 	for body in bodies.duplicate():
 		_expire_debris(body)
+

@@ -13,6 +13,7 @@ func _capture() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
 	var demo = Demo.instantiate()
+	demo.save_slot = "capture_test"
 	root.add_child(demo)
 	demo.player.set_physics_process(false)
 	demo.player.global_position = Vector3(0, 1.10, 19)
@@ -40,5 +41,17 @@ func _capture() -> void:
 	if root.get_texture().get_image().save_png(OUTPUT + "/parked-car.png") != OK:
 		quit(1)
 		return
-	print("MOROZOV_CAPTURE PASS: four actual Godot viewport frames, ", RenderingServer.get_current_rendering_method())
+	for shot in [["workshop", Vector3(15,1,7.6),Vector3(15,1.3,2)],["flat",Vector3(-15,1,7.6),Vector3(-15,1.3,2)],["collapse",Vector3(-4,1,10),Vector3(-3.8,5,0)]]:
+		demo.player.global_position = shot[1]
+		demo.player.camera.look_at(shot[2])
+		if shot[0] == "collapse":
+			demo.structure.damage_section(demo.structure.sections[0],100.0)
+			await create_timer(.48).timeout
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(OUTPUT + "/" + shot[0] + ".png") != OK:
+			quit(1)
+			return
+	demo.structure.rewind_all()
+	print("MOROZOV_CAPTURE PASS: seven Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)

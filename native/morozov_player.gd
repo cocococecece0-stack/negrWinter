@@ -12,6 +12,7 @@ var world: Node
 var touch_move := Vector2.ZERO
 var touch_sprint := false
 var touch_jump := false
+var last_breach := ""
 var viewmodel: Node3D
 
 func _ready() -> void:
@@ -118,13 +119,27 @@ func interact_aimed() -> bool:
 func damage_aimed() -> bool:
 	var id := aimed_id()
 	if structure.nodes.has(id):
+		last_breach = id
 		structure.damage_section(id, 100.0)
 		viewmodel.play_action("break")
 		return true
 	return false
 
+func rewind_target() -> String:
+	if not last_breach.is_empty() and world.states[last_breach].get("destroyed", false):
+		var center: Vector3 = structure.nodes[last_breach].global_position
+		var offset := center - camera.global_position
+		if offset.length() < 5.5 and -camera.global_basis.z.dot(offset.normalized()) > .72:
+			return last_breach
+	return aimed_id()
+
 func rewind_aimed() -> bool:
-	var id := aimed_id()
+	var id := rewind_target()
+	if structure.nodes.has(id) and world.states[id].get("destroyed", false):
+		if structure.rewind_section(id):
+			viewmodel.play_action("rewind")
+			return true
+		return false
 	if id.is_empty():
 		return false
 	var changed: bool = world.rewind_object(id)

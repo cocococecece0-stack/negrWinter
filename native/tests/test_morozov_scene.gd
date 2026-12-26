@@ -7,10 +7,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	# Ensure the test cannot pass or fail due to a previous run's saved world.
-	var save_path := "user://worlds/slot_01/morozov_north_004.json"
+	var save_path := "user://worlds/scene_test/morozov_north_004.json"
 	DirAccess.remove_absolute(save_path)
 	DirAccess.remove_absolute(save_path + ".bak")
 	var demo = Demo.instantiate()
+	demo.save_slot = "scene_test"
 	root.add_child(demo)
 	assert(demo.structure.sections.size() == 15)
 	assert(demo.interiors.devices.size() == 9)
@@ -89,3 +90,4 @@ func _run() -> void:
 	DirAccess.remove_absolute(demo.world._save_path() + ".bak")
 	print("PASS: Morozov scene, structural cascade, sector rewind, powered interactables")
 	quit(0)
+
