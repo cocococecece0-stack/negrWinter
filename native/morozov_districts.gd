@@ -25,7 +25,9 @@ var message := ""
 var seconds := 0.0
 var scene
 var tower_material := ShaderMaterial.new()
-var basic := StandardMaterial3D.new()
+var masonry := ShaderMaterial.new()
+var basic := ShaderMaterial.new()
+enum Finish { PAINT, ROAD, SNOW, METAL, CEMENT }
 var cube := BoxMesh.new()
 var pin: Node3D
 var aurelia := false
@@ -35,8 +37,27 @@ var found_aurelia := false
 func configure(owner_scene):
 	scene = owner_scene
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
-	basic.vertex_color_use_as_albedo = true
-	basic.roughness = .84
+	masonry.shader = tower_material.shader
+	var plaster := preload("res://assets/grey_plaster_diff_1k.jpg")
+	var plaster_n := preload("res://assets/grey_plaster_nor_gl_1k.jpg")
+	tower_material.set_shader_parameter("wall", plaster)
+	tower_material.set_shader_parameter("wall_n", plaster_n)
+	masonry.set_shader_parameter("wall", preload("res://assets/environment/redbrick.jpg"))
+	masonry.set_shader_parameter("wall_n", preload("res://assets/environment/redbrick_normal.jpg"))
+	masonry.set_shader_parameter("brick", true)
+	basic.shader = preload("res://native/morozov_paving.gdshader")
+	basic.set_shader_parameter("cement", plaster)
+	basic.set_shader_parameter("cement_n", plaster_n)
+	basic.set_shader_parameter("asphalt", preload("res://assets/asphalt_02_diff_1k.jpg"))
+	basic.set_shader_parameter("asphalt_n", preload("res://assets/asphalt_02_nor_gl_1k.jpg"))
+	basic.set_shader_parameter("asphalt_r", preload("res://assets/asphalt_02_rough_1k.jpg"))
+	basic.set_shader_parameter("metal", preload("res://assets/blue_metal_plate_diff_1k.jpg"))
+	basic.set_shader_parameter("metal_n", preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
+	basic.set_shader_parameter("metal_r", preload("res://assets/blue_metal_plate_rough_1k.jpg"))
+	var snow_material := StandardMaterial3D.new()
+	preload("res://native/morozov_surface_detail.gd").apply(snow_material,"snow")
+	basic.set_shader_parameter("snow",snow_material.albedo_texture)
+	basic.set_shader_parameter("snow_n",snow_material.normal_texture)
 	signals = int(scene.world.progress.get("relays",0)) & 255
 	_ground(Vector3(1000,-.34,2000),8000)
 	_ground(Vector3(6000,-.34,0),500)
@@ -90,12 +111,16 @@ func _batch(parent: Node3D, items: Array, mat: Material):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = mat == basic
 	mm.mesh = cube
 	mm.instance_count = items.size()
 	for i in items.size():
 		var item: Array = items[i]
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(item[1]),item[0]))
 		mm.set_instance_color(i,item[2])
+		if mm.use_custom_data:
+			var finish: int = item[3] if item.size() > 3 else Finish.METAL
+			mm.set_instance_custom_data(i,Color(float(finish) * .25,0,0,1))
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = mm
 	batch.material_override = mat
@@ -113,27 +138,28 @@ func _build(key: Vector2i):
 	var ground := []
 	var buildings := []
 	var asphalt := Color("39424b")
+	var surface := Finish.CEMENT if id == 8 else Finish.SNOW
 	var snow := Color("c7d4de") if id != 8 else Color("8f8c84")
-	ground.append([Vector3(0,-.14,0),Vector3(100,.098,100),snow])
+	ground.append([Vector3(0,-.14,0),Vector3(100,.098,100),snow,surface])
 	if key == Vector2i.ZERO:
 		for side in [-1,1]:
-			ground.append([Vector3(0,-.12,35.5*side),Vector3(14,.069,29),asphalt])
-			ground.append([Vector3(35.5*side,-.12,0),Vector3(29,.073,14),asphalt])
+			ground.append([Vector3(0,-.12,35.5*side),Vector3(14,.069,29),asphalt,Finish.ROAD])
+			ground.append([Vector3(35.5*side,-.12,0),Vector3(29,.073,14),asphalt,Finish.ROAD])
 	else:
-		ground.append([Vector3(0,-.12,0),Vector3(14,.069,100),asphalt])
-		ground.append([Vector3(0,-.12,0),Vector3(100,.073,14),asphalt])
+		ground.append([Vector3(0,-.12,0),Vector3(14,.069,100),asphalt,Finish.ROAD])
+		ground.append([Vector3(0,-.12,0),Vector3(100,.073,14),asphalt,Finish.ROAD])
 	for side in [-1,1]:
 		for offset in [-39,-19,19,39]:
 			if key == Vector2i.ZERO and absi(offset) < 22: continue
 			ground.append([Vector3(side*7.5,2.95,offset),Vector3(.14,6,.14),Color("465159")])
 			ground.append([Vector3(side*6.8,5.88,offset),Vector3(1.6,.16,.38),Color("cfac73")])
 		for offset in [-29,29]:
-			ground.append([Vector3(side*7.12,-.045,offset),Vector3(.22,.12,41),snow])
+			ground.append([Vector3(side*7.12,-.045,offset),Vector3(.22,.12,41),snow,Finish.CEMENT])
 	for i in 10:
 		var offset := i*10.0-45
 		if key == Vector2i.ZERO and absf(offset)<22: continue
-		ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),snow])
-		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),snow])
+		ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
+		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),Color("dedbd0"),Finish.PAINT])
 	for x in [-1,1]:
 		for z in [-1,1]:
 			var base := Vector3(x*29,0,z*29)
@@ -153,7 +179,7 @@ func _build(key: Vector2i):
 			var pos := base + Vector3.UP*(height*.5-.09)
 			buildings.append([pos,size,colour])
 			_solid(body,pos,size)
-			ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow])
+			ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow,surface])
 			ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
 			if id == 8 or id == 5:
 				buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
@@ -161,7 +187,7 @@ func _build(key: Vector2i):
 		_landmark(id,ground)
 		_station(body,id,ground)
 	_batch(body,ground,basic)
-	_batch(body,buildings,tower_material)
+	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
 func _landmark(id: int, items: Array):
 	var steel := Color("495963")
@@ -282,7 +308,7 @@ func _station(body: StaticBody3D, id: int, items: Array):
 		[Vector3(1.84,1.35,0),Vector3(1.47,.09,2.8),trim],
 		[Vector3(2.2,1.87,0),Vector3(.4,1,2.5),dark]]:
 		var at: Vector3 = origin + Vector3(side,1,1)*part[0]
-		items.append([at,part[1],part[2]])
+		items.append([at,part[1],part[2],Finish.CEMENT if part[2] == accent else Finish.METAL])
 		_solid(body,at,part[1])
 	for i in 6:
 		items.append([origin+Vector3(side*1.98,1.91,-1+i*.4),Vector3(.08,.33,.21),Color("88bfae") if i%2 else Color("d59056")])

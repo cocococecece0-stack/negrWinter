@@ -28,6 +28,14 @@ func _run():
 	root.add_child(demo)
 	var city = demo.districts
 	var map = demo.transit
+	for param in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_r","cement","cement_n","snow","snow_n"]:
+		var texture = city.basic.get_shader_parameter(param)
+		assert(texture is Texture2D)
+		assert(texture.get_width() >= (256 if param.begins_with("snow") else 1024))
+	for mat in [city.masonry,city.tower_material]:
+		assert(mat.get_shader_parameter("wall") is Texture2D)
+		assert(mat.get_shader_parameter("wall_n") is Texture2D)
+	assert(city.masonry.get_shader_parameter("wall") != city.tower_material.get_shader_parameter("wall"))
 	var touch = demo.get_node("TouchControls")
 	touch.set_enabled(true)
 	assert(not city.travel(8))
@@ -47,6 +55,15 @@ func _run():
 		assert(not map.opened and city.active)
 		assert(city.region(demo.player.position) == i)
 		assert(city.tiles.size() == 25)
+		var batches := 0
+		for batch in city.tiles[city.center].get_children():
+			if not batch is MultiMeshInstance3D: continue
+			batches += 1
+			if batch.material_override == city.basic:
+				assert(batch.multimesh.use_custom_data)
+			else:
+				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
+		assert(batches == 2)
 		assert(demo.player.is_physics_processing())
 		demo.player.touch_move = Vector2(0,-1)
 		for tick in 330:
@@ -76,5 +93,5 @@ func _run():
 	assert(demo.districts.signals == 255)
 	assert(demo.districts.travel(8))
 	clean()
-	print("PASS: eight districts, touch map, streaming seam, relays, saved unlock and Aurelia return")
+	print("PASS: district texture bindings, two batches per tile, eight districts, touch map, streaming seam, relays, saved unlock and Aurelia return")
 	quit(0)

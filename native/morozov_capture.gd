@@ -79,9 +79,32 @@ func _capture() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
+		# The headless renderer cannot read instance buffers. Validate them here.
+		var checked := false
+		for batch in demo.districts.tiles[demo.districts.center].get_children():
+			if batch is MultiMeshInstance3D and batch.material_override == demo.districts.basic:
+				var ground_id := roundi(batch.multimesh.get_instance_custom_data(0).r * 4.0)
+				var road_id := roundi(batch.multimesh.get_instance_custom_data(1).r * 4.0)
+				checked = ground_id == (4 if index == 8 else 2) and road_id == 1
+		if not checked:
+			push_error("District material IDs failed to round trip")
+			quit(1)
+			return
 		var filename := "river-port" if index == 3 else "aurelia"
 		if root.get_texture().get_image().save_png(OUTPUT + "/" + filename + ".png") != OK:
 			quit(1)
 			return
-	print("MOROZOV_CAPTURE PASS: eleven Godot viewport frames, ", RenderingServer.get_current_rendering_method())
+	demo.get_node("MissionHUD").hide()
+	demo.districts.travel(1)
+	var origin: Vector3 = demo.districts.point(1)
+	for shot in [["road-detail", Vector3(1.7, .22, 18), Vector3(0, -.08, 14)], ["brick-detail", Vector3(-29, 1.1, 12), Vector3(-26, 3, 21)]]:
+		demo.player.position = origin + shot[1]
+		demo.player.camera.look_at(origin + shot[2])
+		await process_frame
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(OUTPUT + "/" + shot[0] + ".png") != OK:
+			quit(1)
+			return
+	print("MOROZOV_CAPTURE PASS: thirteen Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)
