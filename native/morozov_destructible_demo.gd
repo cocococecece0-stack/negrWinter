@@ -15,6 +15,9 @@ func _ready() -> void:
 	world.name = "WorldState"
 	add_child(world)
 	_make_environment()
+	var streets := preload("res://native/morozov_streets.gd").new()
+	streets.name = "WinterStreet"
+	add_child(streets)
 	structure = preload("res://native/morozov_structure.gd").new()
 	structure.name = "StructuralBuilding"
 	add_child(structure)
