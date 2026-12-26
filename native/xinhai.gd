@@ -4,6 +4,7 @@ const HUB := Vector3(12000,0,0)
 const ROUTE := [Vector3(0,0,18),Vector3(100,0,-18),Vector3(200,0,18)]
 const STATIONS := ["Южные ворота","Северный причал","Восточная башня"]
 const KEY := "xinhai_canal"
+const IVORY := Color("e0d7b9")
 const JADE := Color("327b80")
 const RED := Color("ae4236")
 const GOLD := Color("d9a352")
@@ -87,6 +88,10 @@ func update(city, p: Vector3):
 	city.pin.position = target()
 
 func status(player, city) -> String:
+	var line = city.line
+	if line:
+		var info: String = line.prompt(player)
+		if info!="": return info
 	var room := port(city)
 	if room:
 		var action := room.prompt(player)
@@ -94,7 +99,17 @@ func status(player, city) -> String:
 			var key := "Действие" if city.scene.get_node("TouchControls").enabled else "E"
 			return "Синьхай · "+Port.NAMES[room.index]+"\n"+(action if room.moving or room.last_error>0. else key+" · "+action)
 	if failed: return "Синьхай · Ошибка записи\nОтойди и вернись к маяку"
-	if step==ROUTE.size(): return "Синьхай · Канал пройден\nПавильоны · %d/4" % String.num_uint64(mask,2).count("1")
+	if step==ROUTE.size():
+		var bits: int = line.grid if line else 0
+		var title := "Синьхай · Канал пройден\n"
+		if bits==7: return "Синьхай · Сигнал передан\nПавильоны · %d/4" % String.num_uint64(mask,2).count("1")
+		var local_pos: Vector3 = player.position-HUB
+		if absf(local_pos.z)>275. and absf(local_pos.x)<48.:
+			var required := 1 if local_pos.z<0 else 2
+			if (bits & required)==0: return title+"Подстанция в 20 м к западу от путей"
+			return title+"Экспресс → Канал"
+		if bits==3: return title+"Канал · Пульт между платформами"
+		return title+"Карта → Экспресс → "+("Сады" if (bits & 1)==0 else "Верфь")
 	var delta: Vector3 = target()-player.position
 	var local: Vector3 = player.global_basis.inverse()*delta
 	var arrow := ("↑" if local.z<0 else "↓") if absf(local.z)>absf(local.x) else ("←" if local.x<0 else "→")
@@ -160,5 +175,50 @@ func build(city, body, rng):
 				var w := 24.-k*5.
 				towers.append([center+Vector3.UP*(y+1.48),Vector3(w,3.15,w*.72),tint])
 				street.append([center+Vector3.UP*y,Vector3(w+1.,.3,w*.72+1.),GOLD,3])
+	_avenue(city,body,street)
 	city._batch(body,street,city.basic)
 	city._batch(body,towers,city.tower_material)
+
+func _avenue(city, body, items: Array):
+	var z: float = body.position.z
+	if body.position.x!=HUB.x: return
+	# A double guide rail with a continuous open view down the centre.
+	for edge in [-1,1]:
+		items.append([Vector3(8.+edge,7.5,0),Vector3(.42,.56,100),JADE,3])
+		items.append([Vector3(8.+edge,7.81,0),Vector3(.21,.08,100),GOLD,3])
+	for offset in [-32.,-9.,17.,42.]:
+		if z==0. and absf(offset)<20.: continue
+		var post := Vector3(8,3.45,offset)
+		items.append([post,Vector3(.84,7.1,.84),JADE,3])
+		items.append([post+Vector3.UP*3.48,Vector3(3.6,.53,1.),GOLD,3])
+		city._solid(body,post,Vector3(.84,7.1,.84))
+	if z==0. or absf(z)==300.:
+		var platform := 32. if z==0. else 0.
+		city._solid(body,Vector3(8 if z==0. else -20,1.4,platform-1.3),Vector3(2.4,3.,.38))
+		for side in [-1,1]:
+			for edge in [-1,1]:
+				city._solid(body,Vector3(8.+side*4.4,4.,platform+edge*5.),Vector3(.28,8.,.28))
+	if absf(z)!=300.: return
+	# Keep the east-west route from the platforms to the substations clear.
+	for side in [-1,1]:
+		var foot := Vector3(-20,0,side*7.)
+		if z<0.:
+			for j in 5:
+				var planter := foot+Vector3((j-2)*6.,.34,0)
+				items.append([planter,Vector3(4.8,.86,3.4),IVORY,4])
+				city._solid(body,planter,Vector3(4.8,.86,3.4))
+				for k in 5:
+					var h := 1.6+float((k*7+j*3)%6)*.56
+					items.append([planter+Vector3(k*.72-1.44,h*.5,0),Vector3(.15,h,.16),JADE,3])
+					items.append([planter+Vector3(k*.72-1.44,h,.2),Vector3(.69,.45,1.3),Color("548454"),0])
+		else:
+			for j in 3:
+				var leg := foot+Vector3((j-1)*12.,6.,0)
+				items.append([leg,Vector3(1.25,12.2,1.25),RED,3])
+				city._solid(body,leg,Vector3(1.25,12.2,1.25))
+				items.append([leg+Vector3.UP*6.,Vector3(1.3,1.1,16.),GOLD,3])
+			items.append([foot+Vector3.UP*11.,Vector3(32,.8,1.4),RED,3])
+			for j in 4:
+				var cargo := foot+Vector3(-9.+j*6.,1.,0)
+				items.append([cargo,Vector3(4.8,2.18,3.),JADE if j%2 else GOLD,3])
+				city._solid(body,cargo,Vector3(4.8,2.18,3.))
