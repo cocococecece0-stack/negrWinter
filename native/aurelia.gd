@@ -28,7 +28,12 @@ var flow: Flow
 var axles := {}
 var tails := {}
 var walkers := {}
+var tunes := {}
+var venue_meshes := {}
+var fountain_spray: ParticleProcessMaterial
+var fountain_drop: SphereMesh
 var pose_frame := 0
+const Venue = preload("res://native/aurelia_venue.gd")
 const Gallery = preload("res://native/aurelia_gallery.gd")
 var street := preload("res://native/aurelia_street.gd").new()
 var rain_grid := Vector2i(-999,-999)
@@ -53,6 +58,21 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			var height := 3.15*rng.randi_range([13,6,5,11][area],[34,15,13,25][area])
 			var w := rng.randf_range(18,25)
 			var d := rng.randf_range(17,24)
+			# Each stop has one publicly accessible podium southwest of the junction.
+			if sx==-1 and sz==1 and local==PLAZAS[area]:
+				_roof(body,base,w,d)
+				if area!=1:
+					_crown(key,base,w,d,height,color,area,sx,sz,buildings,road,5.)
+				var podium := Vector3(w,height-5.,d)
+				var top := base+Vector3.UP*(height*.5+2.41)
+				buildings.append([top,podium,color])
+				manager._solid(body,top,podium)
+				var venue := Venue.new()
+				venue.name = "Venue"
+				body.add_child(venue)
+				venue.position = base
+				venue.setup(manager,area,w,d)
+				continue
 			# Low courtyards interrupt the skyline, with walkable pergolas.
 			if area == 2 and sx == sz:
 				for j in 5:
@@ -95,17 +115,8 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			var pos := base+Vector3.UP*(height*.5-.09)
 			buildings.append([pos,size,color])
 			manager._solid(body,pos,size)
-			# Podium, canopy, vertical fins and setback crowns.
 			road.append([base+Vector3.UP*4.6,Vector3(w+3,.4,d+3),GOLD if area==1 else STEEL,3])
-			for edge in [-1,1]:
-				road.append([base+Vector3(edge*(w*.5),height*.5,-sz*d*.5),Vector3(.56,height,.56),GOLD if area!=3 else STONE,3])
-			var tiers := 1 + posmod(key.x+key.y+sx+sz,3)
-			for tier in tiers:
-				var factor := .83-.19*tier
-				buildings.append([base+Vector3.UP*(height+3.15+tier*6.3),Vector3(w*factor,6.3,d*factor),color])
-				road.append([base+Vector3.UP*(height+6.3+tier*6.3),Vector3(w*factor+.4,.38,d*factor+.4),GOLD,3])
-			if height>82:
-				road.append([base+Vector3.UP*(height+tiers*6.3+6),Vector3(.35,12,.35),STEEL,3])
+			_crown(key,base,w,d,height,color,area,sx,sz,buildings,road,0.)
 	# Street furniture and planting stay in the existing material batch.
 	for side in [-1,1]:
 		for z in [-36,36]:
@@ -116,10 +127,25 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)
 
+static func _crown(key: Vector2i, base: Vector3, w: float, d: float, height: float, color: Color, area: int, sx: int, sz: int, buildings: Array, road: Array, start: float):
+	for edge in [-1,1]:
+		road.append([base+Vector3(edge*(w*.5),(height+start)*.5,-sz*d*.5),Vector3(.56,height-start,.56),GOLD if area!=3 else STONE,3])
+	var tiers := 1 + posmod(key.x+key.y+sx+sz,3)
+	for tier in tiers:
+		var factor := .83-.19*tier
+		buildings.append([base+Vector3.UP*(height+3.15+tier*6.3),Vector3(w*factor,6.3,d*factor),color])
+		road.append([base+Vector3.UP*(height+6.3+tier*6.3),Vector3(w*factor+.4,.38,d*factor+.4),GOLD,3])
+	if height>82:
+		road.append([base+Vector3.UP*(height+tiers*6.3+6),Vector3(.35,12,.35),STEEL,3])
+
 static func _roof(body, base: Vector3, width: float, depth: float):
 	var pos: Vector3 = body.position+base
 	if not body.has_meta("roofs"): body.set_meta("roofs",[])
 	body.get_meta("roofs").append(Vector4(pos.x,pos.z,width*.5,depth*.5))
+
+func nearby_venue() -> Venue:
+	var tile = city.tiles.get(city.center)
+	return tile.get_node_or_null("Venue") as Venue if tile else null
 
 func nearby_gallery() -> Gallery:
 	var tile = city.tiles.get(city.center)
@@ -252,6 +278,8 @@ func at(p: Vector3) -> bool:
 func use(rewind: bool) -> bool:
 	if direction != 0: return false
 	if not rewind:
+		var venue := nearby_venue()
+		if venue and venue.use(city.scene.player.global_position): return true
 		var gallery := nearby_gallery()
 		if gallery:
 			gallery.cycle(city.scene.world)
@@ -314,6 +342,10 @@ func status() -> String:
 	if direction != 0: return title+"\nПанорамный лифт · %d м" % roundi(p.y)
 	var mobile: bool = city.scene.get_node("TouchControls").enabled
 	var key := "Действие" if mobile else "E"
+	var venue := nearby_venue()
+	if venue:
+		var prompt := venue.prompt(city.scene.player.global_position,key)
+		if not prompt.is_empty(): return prompt
 	var gallery := nearby_gallery()
 	if gallery:
 		return "Макет · %s\n%s · Следующий район" % [NAMES[gallery.exhibit],key]
@@ -331,7 +363,8 @@ func status() -> String:
 	var action := "Ретранслятор" if stage==0 else ("Лифт башни" if p.y<30 else "Переход к архиву")
 	return title+"\n%s  %s · %d м" % [arrow,action,offset.length()]
 
-const STOPS := [Vector3(0,1,43),Vector3(400,1,0),Vector3(0,1,400),Vector3(400,1,400)]
+const PLAZAS := [Vector3.ZERO,Vector3(400,0,0),Vector3(0,0,400),Vector3(400,0,400)]
+const STOPS := [Vector3(0,1,43),PLAZAS[1]+Vector3.UP,PLAZAS[2]+Vector3.UP,PLAZAS[3]+Vector3.UP]
 var night := false
 var raining := false
 var rain: GPUParticles3D
