@@ -58,6 +58,7 @@ func _choice(parent: Control, minimum: Vector2) -> Label:
 	return label
 
 func toggle():
+	if scene.districts.canal.riding: return
 	if scene.districts.aurelia and scene.districts.chapter.direction != 0: return
 	opened = not opened
 	panel.visible = opened
@@ -70,7 +71,11 @@ func toggle():
 	if touch.overlay: touch.overlay.queue_redraw()
 	if not opened: return
 	var city = scene.districts
-	local_row.visible = city.aurelia
+	local_row.visible = city.aurelia or city.xinhai
+	for i in local_stops.size():
+		local_stops[i].visible = not city.xinhai or i<4
+		if city.xinhai and i<4:
+			local_stops[i].text = city.canal.Port.NAMES[i]+"\n"+("Работает" if city.canal.enabled(i) else "Ожидание")
 	title.text = "Аурелия   /   Районы и маршруты в Морозов" if city.aurelia else "Морозов   /   Записи Лики"
 	if city.aurelia:
 		for i in 4:
@@ -95,7 +100,11 @@ func choose(i: int):
 func handle(pos: Vector2):
 	if local_row.visible:
 		for i in local_stops.size():
-			if local_stops[i].get_global_rect().has_point(pos):
+			if local_stops[i].visible and local_stops[i].get_global_rect().has_point(pos):
+				if scene.districts.xinhai:
+					scene.districts.canal.visit(scene.districts,i)
+					toggle()
+					return
 				var chapter = scene.districts.chapter
 				if i == 4: chapter.lighting(not chapter.night)
 				elif i == 5: chapter.set_rain(not chapter.raining)
@@ -115,7 +124,10 @@ func _input(event: InputEvent):
 		if event.keycode == KEY_M and scene.mission.completed:
 			toggle()
 		elif opened:
-			if scene.districts.aurelia and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
+			if scene.districts.xinhai and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
+				scene.districts.canal.visit(scene.districts,event.keycode-KEY_F1)
+				toggle()
+			elif scene.districts.aurelia and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
 				scene.districts.chapter.visit(event.keycode-KEY_F1)
 				toggle()
 			elif event.keycode == KEY_0: choose(9)
