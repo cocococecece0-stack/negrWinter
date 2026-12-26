@@ -267,7 +267,7 @@ func stream(p: Vector3):
 			if not tiles.has(key): _build(key)
 
 func travel(i: int) -> bool:
-	if canal.riding: return false
+	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
 		if chapter.direction != 0: return false

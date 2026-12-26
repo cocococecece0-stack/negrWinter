@@ -63,6 +63,8 @@ func _choice(parent: Control, minimum: Vector2) -> Label:
 
 func toggle():
 	if scene.districts.canal.riding: return
+	var night = scene.districts.night_city
+	if night and night.tower and night.tower.riding: return
 	if scene.districts.aurelia and scene.districts.chapter.direction != 0: return
 	opened = not opened
 	panel.visible = opened
@@ -75,9 +77,12 @@ func toggle():
 	if touch.overlay: touch.overlay.queue_redraw()
 	if not opened: return
 	var city = scene.districts
-	local_row.visible = city.aurelia or city.xinhai
+	local_row.visible = city.aurelia or city.xinhai or night!=null
 	for i in local_stops.size():
 		local_stops[i].visible = not city.xinhai or i<4 or i==5
+		if night:
+			local_stops[i].visible = i<=mini(night.progress,2)
+			if i<=2: local_stops[i].text = "F%d\n%s" % [i+1,night.TITLES[i]]
 		if city.xinhai and i==5: local_stops[i].text = "Экспресс\nКанал"
 		if city.xinhai and i<4:
 			local_stops[i].text = city.canal.Port.NAMES[i]+"\n"+("Работает" if city.canal.enabled(i) else "Ожидание")
@@ -110,6 +115,10 @@ func handle(pos: Vector2):
 	if local_row.visible:
 		for i in local_stops.size():
 			if local_stops[i].visible and local_stops[i].get_global_rect().has_point(pos):
+				if scene.districts.night_city:
+					scene.districts.night_city.visit(i)
+					toggle()
+					return
 				if scene.districts.xinhai:
 					_local(i)
 					toggle()
@@ -133,7 +142,10 @@ func _input(event: InputEvent):
 		if event.keycode == KEY_M and scene.mission.completed:
 			toggle()
 		elif opened:
-			if scene.districts.xinhai and event.keycode==KEY_T:
+			if scene.districts.night_city and event.keycode in [KEY_F1,KEY_F2,KEY_F3]:
+				scene.districts.night_city.visit(event.keycode-KEY_F1)
+				toggle()
+			elif scene.districts.xinhai and event.keycode==KEY_T:
 				_local(5)
 				toggle()
 			elif scene.districts.xinhai and event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
