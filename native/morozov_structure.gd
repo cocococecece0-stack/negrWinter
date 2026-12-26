@@ -30,17 +30,7 @@ func build(state_manager: Node) -> void:
 			var section := StaticBody3D.new()
 			section.name = "Section_%d_%d" % [floor_index, column]
 			section.position = Vector3((column - 1) * 3.8, 1.5 + floor_index * 2.9, 0)
-			var visual := MeshInstance3D.new()
-			var mesh := BoxMesh.new()
-			mesh.size = Vector3(3.6, 2.7, 2.2)
-			visual.mesh = mesh
-			visual.material_override = base_material
-			section.add_child(visual)
-			var collider := CollisionShape3D.new()
-			var shape := BoxShape3D.new()
-			shape.size = mesh.size
-			collider.shape = shape
-			section.add_child(collider)
+			preload("res://native/morozov_structural_kit.gd").build_module(section, base_material, floor_index == 0, column == 1)
 			var fx := preload("res://native/morozov_damage_fx.gd").new()
 			fx.name = "DamageFX"
 			section.add_child(fx)
@@ -81,7 +71,9 @@ func _on_state_changed(id: String, state: Dictionary) -> void:
 	var section: StaticBody3D = nodes[id]
 	var destroyed: bool = state.get("destroyed", false)
 	section.visible = true
-	section.get_child(0).visible = not destroyed
+	for child in section.get_children():
+		if child is MeshInstance3D:
+			child.visible = not destroyed
 	section.set_collision_layer_value(1, not destroyed)
 	section.set_collision_mask_value(1, not destroyed)
 	if destroyed:
