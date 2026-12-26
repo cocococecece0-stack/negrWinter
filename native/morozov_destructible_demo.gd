@@ -37,6 +37,10 @@ func _ready() -> void:
 	player.position = Vector3(0, 2, 19)
 	add_child(player)
 	player.configure(structure, interiors, world)
+	var snowfall := preload("res://native/morozov_snowfall.gd").new()
+	snowfall.name = "Snowfall"
+	add_child(snowfall)
+	snowfall.follow_target = player
 	_make_ui()
 	_refresh_status()
 
