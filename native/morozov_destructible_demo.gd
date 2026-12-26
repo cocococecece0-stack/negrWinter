@@ -52,6 +52,10 @@ func _ready() -> void:
 	mission.name = "Mission"
 	add_child(mission)
 	mission.configure(player, world, structure.sections)
+	var objective_marker := preload("res://native/morozov_objective_marker.gd").new()
+	objective_marker.name = "ObjectiveMarker"
+	add_child(objective_marker)
+	objective_marker.configure(mission)
 	mission.objective_changed.connect(_on_objective_changed)
 	mission.mission_completed.connect(_on_mission_completed)
 	world.state_changed.connect(_on_world_state_changed)
