@@ -44,3 +44,6 @@ godot --headless --export-release Linux build/linux/negrWinter.x86_64
 godot --headless --export-release Windows build/windows/negrWinter.exe
 ```
 iOS: macOS/Xcode, соответствующий ios.zip template, Godot --headless --export-release iOS build/ios/negrWinter.ipa; точные команды ios.yml, xcodebuild generic/platform=iOS arm64 unsigned. Подпись Apple отдельно, не хранить ключи. Bootstrap не запускался в данном аудите (нет Godot/старого облака), только синтаксическая проверка при возможности.
+
+## Дополнение после PR #2
+[T] В новой сессии доступен Godot 4.8 на Linux. При недоступном git clone использована копия GitHub по SHA с проверкой идентичности дерева git write-tree и GitHub Git API. Запись через GitHub в отдельную ветку с сохранением родителя и сверкой дерева, без force push. Не публиковать локальную синтетическую историю снимка. Для desktop и iOS добавлены запуски на pull_request, видео и дополнительные desktop-рендеры сохранены для main/dispatch. Smoke включает рендер в CI. Для геометрии, игровой логики и ввода использовать изолированные каталоги сохранений.
