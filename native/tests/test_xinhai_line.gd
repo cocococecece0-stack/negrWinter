@@ -33,6 +33,20 @@ func ride(id: int):
 	assert(absf(p.position.z-line.STOPS[id])<.15)
 	assert(line.passenger.position.x>3.)
 
+func yard_visit(index: int, z: float):
+	var yard = city.line.yards[index]
+	await walk(X+24,z)
+	assert(city.status().contains(yard.title))
+	tap("USE")
+	assert(yard.running)
+	var start: float = yard.machine.position.x
+	for tick in 30: await physics_frame
+	assert(absf(yard.machine.position.x-start)>.2)
+	assert(p.interact_aimed() and not yard.running)
+	tap("USE")
+	assert(yard.running)
+	await walk(X+4.6,z)
+
 func _run():
 	clear_slot()
 	await open_city()
@@ -67,9 +81,13 @@ func _run():
 	assert(p.interact_aimed() and city.line.grid==0)
 	await walk(X+4.6,32)
 	await ride(0)
+	await walk(X+24,-300)
+	assert(p.interact_aimed() and city.line.machines==0)
+	await walk(X-25,-300)
+	assert(city.status().contains("Подстанция"))
 	await walk(X-20,-300)
 	assert(p.interact_aimed() and city.line.grid==1)
-	await walk(X+4.6,-300)
+	await yard_visit(0,-300)
 	await ride(1)
 	await open_city()
 	assert(city.line.grid==1 and city.canal.step==3)
@@ -78,6 +96,7 @@ func _run():
 	await walk(X-20,300)
 	tap("USE")
 	assert(city.line.grid==3)
+	await yard_visit(1,300)
 	# Leave the train in the south, then call it back without a passenger.
 	demo.transit.toggle()
 	var key := InputEventKey.new()
@@ -95,6 +114,7 @@ func _run():
 	await open_city()
 	assert(city.canal.enabled(1) and city.canal.step==3)
 	assert(city.line.grid==7 and city.status().contains("Сигнал передан"))
+	assert(city.line.machines==3 and city.line.yards[0].running and city.line.yards[1].running)
 	assert(city.travel(8) and city.line==null and city.chapter.ending=="send")
 	assert(city.travel(0))
 	clear_slot()

@@ -1,0 +1,122 @@
+extends Node3D
+## One optional work site on the east side of each terminal.
+const Walker = preload("res://native/aurelia_walker.gd")
+const STEEL := Color("204053")
+const GOLD := Color("efb654")
+const JADE := Color("359585")
+const RUST := Color("bf503d")
+const KEY := "xinhai_yards"
+const DESK := Vector3(24,0,0)
+var bit: int
+var title: String
+var board := Label3D.new()
+var machine := Node3D.new()
+var workers: Array[Node3D] = []
+var goals := [1,2]
+var pauses := [0.,1.]
+var strides := [0.,0.]
+var running := false
+var clock := 0.
+
+func _solid(city, at: Vector3, size: Vector3):
+	var body := StaticBody3D.new()
+	add_child(body)
+	city._solid(body,at,size)
+
+func setup(city, flag: int):
+	bit = flag
+	title = "Полив" if bit==1 else "Тельфер"
+	var parts := []
+	var cargo := []
+	var accent := JADE if bit==1 else RUST
+	var console := DESK + Vector3(0,.54,-1.35)
+	parts.append([console,Vector3(2,1.26,.76),STEEL,3])
+	parts.append([console+Vector3.UP*.62,Vector3(2.15,.14,.88),GOLD,3])
+	_solid(city,console,Vector3(2,1.26,.76))
+	add_child(board)
+	board.position = console+Vector3.UP*1.45
+	board.font_size = 42
+	board.pixel_size = .005
+	board.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	board.visibility_range_end = 45.
+	# Clear aisles on both sides of the work bay and down the centre.
+	for side in [-1,1]:
+		var bed := Vector3(32,.36,side*6.)
+		parts.append([bed,Vector3(14,.9,4),STEEL,3])
+		_solid(city,bed,Vector3(14,.9,4))
+		for edge in [-1,1]:
+			var foot := bed+Vector3(6.65*edge,2.9,0)
+			parts.append([foot,Vector3(.4,5.2,.4),accent,3])
+		parts.append([bed+Vector3.UP*5.45,Vector3(14,.3,.38),GOLD,3])
+		for row in 6:
+			var at := bed+Vector3(row*2.-5.,.5,0)
+			if bit==1:
+				parts.append([at,Vector3(1.8,.3,3.6),GOLD,3])
+				for j in 4:
+					var leaf := at+Vector3(0,.4+.1*(j%2),j*.82-1.23)
+					parts.append([leaf,Vector3(1.35,.65,.65),Color("629348") if row%2 else JADE,0])
+			else:
+				parts.append([at+Vector3.UP*.7,Vector3(1.9,1.55,3.5),GOLD if row%2 else RUST,3])
+		cargo.append([Vector3(0,5.8,side*6.),Vector3(1.,.7,.85),accent,3])
+		if bit==1:
+			cargo.append([Vector3(0,4.,side*6.),Vector3(.24,.2,3.6),STEEL,3])
+			cargo.append([Vector3(0,4.87,side*6.),Vector3(.15,1.7,.15),STEEL,3])
+			for jet in 8:
+				cargo.append([Vector3(0,2.8,side*6.+jet*.44-1.54),Vector3(.035,2.2,.035),Color("74dedb"),3])
+		var worker := Walker.new()
+		add_child(worker)
+		worker.setup(city.canal.shape,city.canal.cloth,accent if side<0 else GOLD,workers.size()+bit)
+		worker.position = _point(0 if side<0 else 1,side)
+		workers.append(worker)
+	cargo.append([Vector3(0,6.2,0),Vector3(.6,.46,13.),accent,3])
+	if bit==2:
+		for side in [-1,1]:
+			cargo.append([Vector3(0,5.,side*1.2),Vector3(.07,2.,.07),STEEL,3])
+		cargo.append([Vector3(0,3.6,0),Vector3(2.,1.1,3.2),GOLD,3])
+	add_child(machine)
+	machine.position.x = 32.
+	city._batch(machine,cargo,city.basic)
+	city._batch(self,parts,city.basic)
+
+func refresh(grid: int, mask: int):
+	running = (grid & mask & bit)!=0
+	machine.visible = running or bit==2
+	board.text = title+"\n"+("Нет питания" if (grid & bit)==0 else ("Работает" if running else "Остановлено"))
+
+func near(p: Vector3) -> bool:
+	return p.y>=0. and p.y<2.5 and absf(p.x-DESK.x)<1.8 and absf(p.z)<2.
+
+func _point(index: int, side: int) -> Vector3:
+	return Vector3([14.,22.,32.,40.][index],-.09,side*3.)
+
+func advance(dt: float, visitor: Vector3):
+	visible = visitor.length_squared()<125.*125.
+	if not visible: return
+	if running:
+		clock = fmod(clock+dt,12.)
+		machine.position.x = 32.+5.5*sin(clock*TAU/12.)
+	for i in 2:
+		var actor := workers[i]
+		var side := 2*i-1
+		var aim := _point(goals[i],side)
+		var offset := aim-actor.position
+		var speed := 1.55 if running else 1.2
+		var gap := visitor-actor.position
+		if gap.length_squared()<2.25:
+			if gap.x*gap.x+gap.z*gap.z>.01:
+				actor.rotation.y = atan2(-gap.x,-gap.z)
+			actor.pose(strides[i],0.)
+			continue
+		if pauses[i]>0.:
+			pauses[i] -= dt
+			actor.rotation.y = PI if side>0 else 0.
+			actor.pose(strides[i],0.)
+			continue
+		var travel := minf(speed*dt,offset.length())
+		actor.position = actor.position.move_toward(aim,travel)
+		actor.rotation.y = -signf(offset.x)*PI*.5
+		strides[i] += travel
+		actor.pose(strides[i],speed)
+		if actor.position.is_equal_approx(aim):
+			pauses[i] = 1.5 if running else 3.
+			goals[i] = posmod(goals[i]+(-1 if side<0 else 1),4)

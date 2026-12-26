@@ -87,6 +87,13 @@ func update(city, p: Vector3):
 	city.pin.visible = step<ROUTE.size()
 	city.pin.position = target()
 
+func _direction(player, goal: Vector3) -> String:
+	var delta: Vector3 = goal-player.position
+	delta.y = 0.
+	var local: Vector3 = player.global_basis.inverse()*delta
+	var arrow := ("↑" if local.z<0 else "↓") if absf(local.z)>absf(local.x) else ("←" if local.x<0 else "→")
+	return "%s %d м" % [arrow,ceili(delta.length())]
+
 func status(player, city) -> String:
 	var line = city.line
 	if line:
@@ -106,7 +113,11 @@ func status(player, city) -> String:
 		var local_pos: Vector3 = player.position-HUB
 		if absf(local_pos.z)>275. and absf(local_pos.x)<48.:
 			var required := 1 if local_pos.z<0 else 2
-			if (bits & required)==0: return title+"Подстанция в 20 м к западу от путей"
+			var stop := -300. if required==1 else 300.
+			if (bits & required)==0: return title+"Подстанция · "+_direction(player,HUB+Vector3(-20,0,stop))
+			if local_pos.x>13. and line:
+				var name := "Полив" if required==1 else "Тельфер"
+				return name+" · "+_direction(player,HUB+Vector3(24,0,stop))+" · Экспресс на западе"
 			return title+"Экспресс → Канал"
 		if bits==3: return title+"Канал · Пульт между платформами"
 		return title+"Карта → Экспресс → "+("Сады" if (bits & 1)==0 else "Верфь")

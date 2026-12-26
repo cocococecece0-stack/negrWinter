@@ -11,6 +11,9 @@ const BONE := Color("e0d7b9")
 const KEY := "xinhai_grid"
 const HEIGHT := 8.
 const TIME := 10.
+const Yard = preload("res://native/xinhai_yard.gd")
+var yards: Array[Yard] = []
+var machines := 0
 var city
 var car := Node3D.new()
 var passenger := Walker.new()
@@ -30,6 +33,14 @@ func setup(manager):
 	if stored is int or stored is float:
 		var bits := int(stored)
 		if bits in [0,1,2,3,7]: grid = bits
+	var saved = city.scene.world.progress.get(Yard.KEY,0)
+	if saved is int or saved is float: machines = int(saved) & grid & 3
+	for i in [0,2]:
+		var yard := Yard.new()
+		add_child(yard)
+		yard.position.z = STOPS[i]
+		yard.setup(city,1 if i==0 else 2)
+		yards.append(yard)
 	add_child(car)
 	car.position = Vector3(8,HEIGHT,STOPS[station])
 	var frame := [
@@ -95,6 +106,7 @@ func _station(i: int):
 	city._batch(self,metal,city.basic)
 
 func _refresh():
+	for yard in yards: yard.refresh(grid,machines)
 	for i in 3:
 		var active := _lit(i)
 		lamps[i].emission = Color("43ffcd") if active else Color("ff8c32")
@@ -116,6 +128,8 @@ func _pose(t: float):
 
 func _physics_process(dt: float):
 	if city.scene.transit.opened: return
+	for yard in yards:
+		yard.advance(dt,yard.to_local(city.scene.player.global_position))
 	error = maxf(0.,error-dt)
 	if not moving(): return
 	elapsed = minf(TIME,elapsed+dt)
@@ -145,14 +159,23 @@ func _next(i: int, x: float) -> int:
 	if i!=station: return i
 	return (0 if x<8. else 2) if i==1 else 1
 
+func _site(player) -> Yard:
+	for yard in yards:
+		if yard.near(yard.to_local(player.global_position)): return yard
+	return null
+
 func prompt(player) -> String:
 	if error>0.: return "Ошибка записи · повтори действие"
 	var p := to_local(player.global_position)
 	var id := _near(p)
 	if moving() and (aboard or id>=0 and id<3):
 		return "Экспресс · %s · %d с" % [TITLES[destination],ceili(TIME-elapsed)]
-	if id<0: return ""
 	var key := "Действие" if city.scene.get_node("TouchControls").enabled else "E"
+	var yard := _site(player)
+	if yard:
+		if (grid & yard.bit)==0: return yard.title+" · Сначала подключи подстанцию на западе"
+		return key+" · "+yard.title+(" · Выключить" if yard.running else " · Запустить")
+	if id<0: return ""
 	if id<3:
 		return key+" · "+("Вызвать экспресс" if station!=id else "Ехать · "+TITLES[_next(id,p.x)])
 	if city.canal.step<3: return "Сначала пройди три маяка канала"
@@ -164,20 +187,19 @@ func use(player) -> bool:
 	if city.canal.riding: return true
 	var p := to_local(player.global_position)
 	var id := _near(p)
+	var yard := _site(player)
+	if yard:
+		if (grid & yard.bit)!=0:
+			var changed := machines ^ yard.bit
+			if _save(Yard.KEY,changed):
+				machines = changed
+				_refresh()
+		return true
 	if id<0: return false
 	if id>=3:
 		if city.canal.step<3 or _lit(id-3) or (id==4 and grid!=3): return true
-		var world = city.scene.world
-		var existed: bool = world.progress.has(KEY)
-		var old = world.progress.get(KEY)
 		var next := grid | int([1,4,2][id-3])
-		world.progress[KEY] = next
-		if not world.save_world():
-			if existed: world.progress[KEY] = old
-			else: world.progress.erase(KEY)
-			error = 2.
-			return true
-		error = 0.
+		if not _save(KEY,next): return true
 		grid = next
 		_refresh()
 		return true
@@ -191,4 +213,17 @@ func use(player) -> bool:
 		player.set_physics_process(false)
 		player.rotation.y = PI if destination>station else 0.
 		player.camera.rotation = Vector3.ZERO
+	return true
+
+func _save(key: String, value: int) -> bool:
+	var world = city.scene.world
+	var existed: bool = world.progress.has(key)
+	var old = world.progress.get(key)
+	world.progress[key] = value
+	if not world.save_world():
+		if existed: world.progress[key] = old
+		else: world.progress.erase(key)
+		error = 2.
+		return false
+	error = 0.
 	return true
