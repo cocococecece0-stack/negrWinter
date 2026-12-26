@@ -44,6 +44,9 @@ func _ready() -> void:
 	player.position = Vector3(0, 2, 19)
 	add_child(player)
 	player.configure(structure, interiors, world)
+	var extraction := preload("res://native/morozov_extraction.gd").new()
+	extraction.name = "ExtractionBeacon"
+	add_child(extraction)
 	var snowfall := preload("res://native/morozov_snowfall.gd").new()
 	snowfall.name = "Snowfall"
 	add_child(snowfall)
