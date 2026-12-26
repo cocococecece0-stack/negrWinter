@@ -53,7 +53,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
 			# Open ground-floor arcade: upper mass supported by columns.
-			var arcade := area == 1 or (area == 0 and sx == sz)
+			var arcade: bool = area == 1 or (area == 0 and sx == sz)
 			if arcade:
 				var upper := Vector3(w,height-5.0,d)
 				var upper_pos := base+Vector3.UP*(height*.5+2.41)
