@@ -12,14 +12,17 @@ func _run() -> void:
 	assert(demo.interiors.devices.size() == 9)
 	assert(demo.player is CharacterBody3D)
 	assert(demo.structure.effects.size() == 15)
+	assert(demo.facades.modules.size() == 15)
 	var section: String = demo.structure.sections[0]
 	demo.structure.damage_section(section, 100.0)
 	assert(demo.world.states[section]["destroyed"])
+	assert(not demo.facades.modules[section].visible)
 	assert(demo.structure.effects[section].fragments.size() == 12)
 	var above: String = demo.structure.sections[3]
 	assert(demo.world.states[above]["destroyed"])
 	demo.structure.rewind_all()
 	assert(not demo.world.states[section]["destroyed"])
+	assert(demo.facades.modules[section].visible)
 	assert(demo.structure.effects[section].fragments.is_empty())
 	assert(not demo.world.states[above]["destroyed"])
 	var device_id: String = demo.device_ids[0]
