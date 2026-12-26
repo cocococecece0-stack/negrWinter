@@ -11,6 +11,8 @@ var status: Label
 var player: CharacterBody3D
 var facades: Node3D
 var mission: Node
+var weather_environment: WorldEnvironment
+var weather_sun: DirectionalLight3D
 
 func _ready() -> void:
 	world = preload("res://native/world_state.gd").new()
@@ -58,6 +60,10 @@ func _ready() -> void:
 	snowfall.name = "Snowfall"
 	add_child(snowfall)
 	snowfall.follow_target = player
+	var weather := preload("res://native/morozov_weather.gd").new()
+	weather.name = "Weather"
+	add_child(weather)
+	weather.configure(weather_environment.environment, weather_sun, snowfall)
 	mission = preload("res://native/morozov_mission.gd").new()
 	mission.name = "Mission"
 	add_child(mission)
@@ -103,6 +109,8 @@ func _make_environment() -> void:
 	environment.environment.background_mode = Environment.BG_COLOR
 	environment.environment.background_color = Color(0.33, 0.42, 0.51)
 	add_child(environment)
+	weather_environment = environment
+	weather_sun = light
 	preload("res://native/morozov_visual_profile.gd").apply(self, environment, light)
 
 func _make_ui() -> void:
