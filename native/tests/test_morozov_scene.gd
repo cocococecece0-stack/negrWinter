@@ -11,6 +11,7 @@ func _run() -> void:
 	assert(demo.structure.sections.size() == 15)
 	assert(demo.interiors.devices.size() == 9)
 	assert(demo.player is CharacterBody3D)
+	assert(demo.get_node("Stairwell").step_count == 72)
 	assert(demo.structure.effects.size() == 15)
 	assert(demo.facades.modules.size() == 15)
 	var section: String = demo.structure.sections[0]
