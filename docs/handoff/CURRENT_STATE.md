@@ -58,3 +58,9 @@
 [T] Изолированный Godot 4.8 на Linux, пять синтетических состояний старого сохранения, отказ записи, повторный вход, 54 000 тактов с проверкой границ маршрутов, 16 проверок указателя. [Godot 4.5](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52019771196) — 12 сценариев, атлас и рендер. [ПК](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52019771110) — тесты, экспорт Windows и Linux, запуск экспорта Linux. Проверка Dots, приёмка владельцем и физический A13 отдельно.
 
 [T] Merge 39cebab68cf69e36313162eda9c07d38fd1e6c25. [iOS](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52019771170) — маршрут Синьхая, экспорт, Xcode arm64 без подписи прошли. На macOS сохранились пять ранее известных утечек DummyShader при завершении headless.
+
+## 27.12.2026 — начало Ноктиса
+
+[U] Синьхай принят как игровой прототип. Активен Ноктис. [C] PR #18, SHA 4fec21a5d29f4b87a194a12428cf15f6c237a2a8, merge 768c40bd9e8c4f69e2eec8457485fbd2affdde23. После сигнала в Синьхае M → N открывает три площади. Инструкция docs/NOCTIS.md.
+
+[T] Локальный изолированный Godot 4.8 — физическая капсула, падение, обратный путь, отказ записи и восстановление после JSON. Исправлены блокировка пути постаментом и чтение целочисленного прогресса из JSON float. В test_xinhai_line добавлен сквозной тест четвёртого города. [Godot 4.5](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52022871610), [ПК](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52022871638), [iOS](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52022871609) прошли, включая экспорт Windows/Linux, запуск Linux и Xcode arm64 без подписи. На macOS остались известные сообщения DummyShader. Отдельной визуальной приёмки Ноктиса и замеров на iPhone нет.
