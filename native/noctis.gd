@@ -1,5 +1,5 @@
 extends Node3D
-## One compact, always resident group of three disconnected courts.
+## Three courts linked by portals and the southern workshop streets.
 const HUB := Vector3(16000,0,0)
 const KEY := "noctis_seals"
 const TITLES := ["Двор тишины","Звонница","Разлом"]
@@ -17,6 +17,8 @@ var lights: Array[StandardMaterial3D] = []
 var failed := false
 const Belfry = preload("res://native/noctis_belfry.gd")
 var tower: Belfry
+const Streets = preload("res://native/noctis_streets.gd")
+var streets := Streets.new()
 
 func visit(index: int):
 	if tower and tower.riding: return
@@ -38,6 +40,8 @@ func setup(manager):
 	if saved is int or saved is float:
 		if saved>=0 and saved<=4 and saved==int(saved): progress = int(saved)
 	for i in 3: _build(i)
+	add_child(streets)
+	streets.setup(self)
 	_refresh()
 	_arrive(mini(progress,2),false)
 
@@ -99,6 +103,7 @@ func _build(i: int):
 	city._batch(bridge,deck,city.basic)
 
 func _refresh():
+	streets.refresh()
 	for i in 3:
 		var on := progress>i
 		bridges[i].visible = on
@@ -129,6 +134,14 @@ func update(player):
 	if player.position.y < -2.5:
 		_arrive(court,false)
 		return
+	if player.position.z>=45. and player.position.y<3.:
+		var district := clampi(roundi((player.position.x-HUB.x)/100.),0,mini(progress,2))
+		if district!=court:
+			court = district
+			if court==1: _ensure_tower()
+			elif tower: tower.hide()
+		city.pin.visible = false
+		return
 	if court==1 and player.position.x>HUB.x+118.:
 		city.pin.visible = false
 		return
@@ -136,6 +149,7 @@ func update(player):
 	city.pin.position = HUB+Vector3.RIGHT*100.*court+_goal()
 
 func use(player) -> bool:
+	if streets.use(player): return true
 	if court==1 and tower.use(player): return true
 	failed = false
 	if court>0 and _near(player,BACK):
@@ -163,6 +177,8 @@ func use(player) -> bool:
 func status(player) -> String:
 	var title := "Ноктис · "+str(TITLES[court])+"\n"
 	var key := "Действие" if city.scene.get_node("TouchControls").enabled else "E"
+	var info := streets.status(player,key)
+	if info!="": return info
 	if court==1 and (tower.riding or player.position.x>HUB.x+112.): return tower.status(player,key)
 	if court>0 and _near(player,BACK): return title+key+" · Назад через врата"
 	if progress==4 and court==2: return title+"Разлом закрыт · Карта → Звонница"

@@ -130,6 +130,62 @@ func belfry_route():
 	assert(city.night_city.tower.bits==15)
 	print("PASS: Noctis belfry, three decks, mirrored gates, bell, crown and independent save")
 
+func lower_route():
+	var night = city.night_city
+	var streets = night.streets
+	assert(streets.actors.size()==6 and streets.bits==0)
+	for i in 3:
+		night.visit(i)
+		var x := NX+100.*i
+		await walk(x+9,33)
+		await walk(x+9,70)
+		await walk(x,70)
+		await walk(x,88)
+		assert(city.status().contains(streets.JOBS[i]))
+		tap("USE")
+		assert(streets.bits==(1<<(i+1))-1)
+		for k in 2:
+			assert(streets.bridges[k].visible==(k<i))
+			assert(streets.barriers[k*2].collision_layer==(0 if k<i else 1))
+		if i==0:
+			# Follow the walking keeper using ordinary movement until in conversation range.
+			var keeper = streets.actors[0]
+			for tick in 240:
+				var gap: Vector3 = keeper.global_position-p.global_position
+				gap.y = 0.
+				if gap.length()<1.1: break
+				var heading: Vector3 = p.global_basis.inverse()*gap.normalized()
+				p.touch_move = Vector2(heading.x,heading.z)
+				await physics_frame
+			p.touch_move = Vector2.ZERO
+			tap("USE")
+			assert(streets.speaker==0 and city.status().contains("Фонарщица"))
+			var start: Vector3 = keeper.position
+			for tick in 25: await physics_frame
+			assert(keeper.position==start)
+		if i==2:
+			assert(p.interact_aimed() and streets.delivery==1)
+			assert(p.interact_aimed() and streets.delivery==1)
+		await walk(x,70)
+	for i in [1,0,1,2]:
+		await walk(NX+100.*i,70)
+		assert(p.is_on_floor() and night.court==i)
+		if streets.delivery<3:
+			await walk(NX+100.*i,88)
+			tap("USE")
+			assert(streets.delivery==3-i)
+			await walk(NX+100.*i,70)
+	assert(streets.lanterns.visible)
+	await walk(NX+209,70)
+	await walk(NX+209,33)
+	assert(night.progress==4 and night.tower.bits==15)
+	enter()
+	assert(city.travel(10))
+	var restored = city.night_city.streets
+	assert(restored.delivery==3 and restored.lanterns.visible)
+	assert(restored.bits==7 and restored.bridges[0].visible and restored.bridges[1].visible)
+	print("PASS: Noctis lower workshops, conversation, delivery, cross-court bridges and resume")
+
 func noctis_route():
 	var weather = demo.world.progress.get("weather")
 	demo.transit.toggle()
@@ -182,6 +238,7 @@ func noctis_route():
 	assert(city.night_city.progress==4 and city.status().contains("Разлом закрыт"))
 	assert(demo.world.progress.get("weather")==weather)
 	await belfry_route()
+	await lower_route()
 	assert(city.travel(9) and not city.night_city and city.line.grid==7)
 	assert(city.line.machines==3)
 	print("PASS: Noctis unlock, fall, seals, solid spans, reverse passage, resume and return")
