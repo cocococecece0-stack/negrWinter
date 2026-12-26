@@ -23,7 +23,14 @@ var platform: Node3D
 var traffic: Node3D
 var actors: Array[Node3D] = []
 var limbs := {}
-var street_cell := Vector2i(-999,-999)
+const Gallery = preload("res://native/aurelia_gallery.gd")
+var street := preload("res://native/aurelia_street.gd").new()
+var rain_grid := Vector2i(-999,-999)
+var rain_material := ShaderMaterial.new()
+var roofs := PackedVector4Array()
+var cars := {}
+var proxies := {}
+const CAR_RANGE := 54.0
 
 
 
@@ -53,12 +60,14 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
 			# Public indoor galleries occupy selected podiums, with an open entrance.
-			if sx == 1 and sz == 1 and posmod(key.x+key.y,3)==0:
+			if sx == 1 and sz == (-1 if area == 2 else 1) and posmod(key.x+key.y,3)==0:
+				_roof(body,base,w,d)
 				_gallery(body,manager,road,buildings,base,w,d,height,color,area)
 				continue
 			# Open ground-floor arcade: upper mass supported by columns.
 			var arcade: bool = area == 1 or (area == 0 and sx == sz)
 			if arcade:
+				_roof(body,base,w,d)
 				var upper := Vector3(w,height-5.0,d)
 				var upper_pos := base+Vector3.UP*(height*.5+2.41)
 				buildings.append([upper_pos,upper,color])
@@ -98,15 +107,22 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			road.append([p,Vector3(2.8,.9,2.8),STONE,4])
 			road.append([p+Vector3.UP*.72,Vector3(2.5,.65,2.5),Color("47694e"),0])
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
-		for z in [-22,22]:
-			var p := Vector3(side*10,.55,z)
-			road.append([p,Vector3(2.6,.18,.65),GOLD,3])
-			for x in [-1,1]:
-				road.append([p+Vector3(x,-.28,0),Vector3(.16,.55,.5),STEEL,3])
+	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	# Zebra crossings at intersections. Keep the road and markings in one batch.
 	for side in [-1,1]:
 		for stripe in 9:
 			road.append([Vector3(stripe*1.4-5.6,-.068,side*9),Vector3(.7,.01,3.2),STONE,0])
+
+static func _roof(body, base: Vector3, width: float, depth: float):
+	var pos: Vector3 = body.position+base
+	if not body.has_meta("roofs"): body.set_meta("roofs",[])
+	body.get_meta("roofs").append(Vector4(pos.x,pos.z,width*.5,depth*.5))
+
+func nearby_gallery() -> Gallery:
+	var tile = city.tiles.get(city.center)
+	if not tile: return null
+	var gallery := tile.get_node_or_null("Gallery") as Gallery
+	return gallery if gallery and gallery.in_reach(city.scene.player.position) else null
 
 func setup(manager):
 	city = manager
@@ -232,6 +248,11 @@ func at(p: Vector3) -> bool:
 
 func use(rewind: bool) -> bool:
 	if direction != 0: return false
+	if not rewind:
+		var gallery := nearby_gallery()
+		if gallery:
+			gallery.cycle(city.scene.world)
+			return true
 	if not rewind and stage >= 1 and (at(LIFT) or at(DECK)):
 		direction = 1 if at(LIFT) else -1
 		ride = 0
@@ -249,16 +270,16 @@ func use(rewind: bool) -> bool:
 
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
-	visible = city.scene.player.position.distance_to(HUB) < 360
 	clock += -dt if pulse > 0 and ending=="rewind" else dt
 	_update_life(dt)
-	if raining: rain.position = city.scene.player.position-HUB+Vector3.UP*7.
-	if not visible: return
+	if raining:
+		rain.position = city.scene.player.position-HUB+Vector3.UP*7.
+		_update_roofs(city.scene.player.position)
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
 		city.tower_material.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
 	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
-	marker.visible = stage > 0 and direction == 0
+	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
 	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
 	if direction == 0: return
 	ride = minf(1,ride+dt/4.)
@@ -290,6 +311,9 @@ func status() -> String:
 	if direction != 0: return title+"\nПанорамный лифт · %d м" % roundi(p.y)
 	var mobile: bool = city.scene.get_node("TouchControls").enabled
 	var key := "Действие" if mobile else "E"
+	var gallery := nearby_gallery()
+	if gallery:
+		return "Макет · %s\n%s · Следующий район" % [NAMES[gallery.exhibit],key]
 	if stage==2 and at(ARCHIVE):
 		return "Лика: «Если слышишь меня, решай сам»\n%s · Передать   /   %s · Отмотать" % [key,"Откат" if mobile else "R"]
 	if stage>=1 and at(LIFT): return title+"\n%s · Подняться на крышу" % key
@@ -329,7 +353,6 @@ func lighting(dark: bool, persist := true):
 	env.fog_density = .007 if night else .005
 	env.fog_light_color = Color("192740") if night else Color("e3b998")
 	env.sky.sky_material.sky_horizon_color = Color("213259") if night else Color("feb77e")
-	env.sky.sky_material.ground_horizon_color = env.sky.sky_material.sky_horizon_color
 	env.sky.sky_material.sky_top_color = Color("080e22") if night else Color("406784")
 	env.ambient_light_color = Color("657da7") if night else Color("95adc2")
 	env.ambient_light_energy = .62 if night else .82
@@ -337,6 +360,10 @@ func lighting(dark: bool, persist := true):
 	for lamp in get_children():
 		if lamp is OmniLight3D: lamp.visible = night
 	if raining: _rain_atmosphere()
+	var sky = env.sky.sky_material
+	sky.ground_horizon_color = sky.sky_horizon_color
+	city.tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
+	city.tower_material.set_shader_parameter("zenith",sky.sky_top_color)
 	if persist:
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
@@ -346,13 +373,23 @@ func _build_life():
 	traffic.name = "StreetLife"
 	add_child(traffic)
 	var mobile := OS.has_feature("mobile") or OS.has_feature("ios")
+	var builder := preload("res://native/morozov_parked_cars.gd").new()
+	builder.bake_model(false)
 	for i in (12 if mobile else 24):
 		var actor := Node3D.new()
 		traffic.add_child(actor)
+		actor.rotation.y = (0.0 if i%2==0 else PI) if i%4<2 else (PI*.5 if i%2==0 else -PI*.5)
 		actors.append(actor)
 		var parts := []
 		if i % 3 == 0:
 			var paint: Color = TONES[i % 4]
+			var coupe := MeshInstance3D.new()
+			coupe.mesh = builder.shared_mesh
+			var finish := builder.paint.duplicate() as StandardMaterial3D
+			finish.albedo_color = paint
+			coupe.set_surface_override_material(builder.paint_surface,finish)
+			actor.add_child(coupe)
+			cars[i] = coupe
 			parts = [[Vector3(0,.65,0),Vector3(1.8,.65,4.2),paint,3],
 				[Vector3(0,1.15,-.25),Vector3(1.55,.65,2.1),STEEL,3],
 				[Vector3(0,1.49,-.25),Vector3(1.5,.12,1.9),paint,3]]
@@ -378,24 +415,56 @@ func _build_life():
 				limbs[i].append(arm)
 		city._batch(actor,parts,city.basic)
 
+		if i%3 == 0: proxies[i] = actor.get_child(-1)
+	builder.free()
+
 func _update_life(_dt: float):
 	var p: Vector3 = city.scene.player.position-HUB
-	var cell := Vector2i(roundi(p.x/100.),roundi(p.z/100.))
-	street_cell = cell
 	for i in actors.size():
 		var actor := actors[i]
 		var car := i%3==0
+		var vertical := i%4<2
 		var lane := -1.0 if i%2==0 else 1.0
-		var along := fposmod(clock*(8.0 if car else 1.35)*lane+i*23.,180.)-90.
-		var offset := lane*(3.1 if car else 8.8)
-		var base := Vector3(cell.x*100.,0,cell.y*100.)
-		actor.position = base+Vector3(offset,0,along) if i%4<2 else base+Vector3(along,0,offset)
-		actor.rotation.y = (0.0 if lane<0 else PI) if i%4<2 else (PI*.5 if lane<0 else -PI*.5)
-		if limbs.has(i):
+		# Alternate even and odd streets. Recycle only beyond the visible
+		# corridor, never translate a nearby actor at a streaming boundary.
+		var across := p.x if vertical else p.z
+		var forward := p.z if vertical else p.x
+		var parity := floori(i/4.)%2
+		var origin := parity*100.0
+		var road := origin+roundf((across-origin)/200.)*200.
+		var phase := clock*(8.0 if car else 1.35)*lane+i*23.
+		var along := phase+roundf((forward-phase)/240.)*240.
+		var offset := road+lane*(3.1 if car else 8.8)
+		actor.position = Vector3(offset,-.085,along) if vertical else Vector3(along,-.085,offset)
+		var distance := actor.position.distance_to(p)
+		actor.visible = distance<94. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
+		if not actor.visible: continue
+		if car:
+			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
+			cars[i].visible = close
+			proxies[i].visible = not close
+		else:
 			var swing := sin(clock*5.5+i)*.48
 			for j in 4:
 				limbs[i][j].rotation.x = swing * (1.0 if j in [0,3] else -1.0)
-		actor.visible = actor.position.distance_to(p)<120. and absf(actor.position.x)<990. and absf(actor.position.z)<990.
+
+func _update_roofs(player: Vector3):
+	# Quantise the emitter centre to 10 m. A 24 m margin covers half a bin,
+	# the 14 m emitter radius and wind drift. At most two rows x two columns.
+	var grid := Vector2i(roundi(player.x/10.),roundi(player.z/10.))
+	if grid == rain_grid: return
+	rain_grid = grid
+	roofs = PackedVector4Array()
+	var center := Vector2i(roundi(player.x/100.),roundi(player.z/100.))
+	for x in range(center.x-1,center.x+2):
+		for z in range(center.y-1,center.y+2):
+			var tile = city.tiles.get(Vector2i(x,z))
+			if not tile or not tile.has_meta("roofs"): continue
+			for roof in tile.get_meta("roofs"):
+				if absf(grid.x*10.-roof.x)<roof.z+24. and absf(grid.y*10.-roof.y)<roof.w+24.:
+					roofs.append(roof)
+	roofs.resize(4)
+	rain_material.set_shader_parameter("roofs",roofs)
 
 func _build_rain():
 	rain = GPUParticles3D.new()
@@ -414,10 +483,8 @@ func _build_rain():
 	rain.process_material = motion
 	var streak := BoxMesh.new()
 	streak.size = Vector3(.018,.55,.018)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("849fb9")
-	streak.material = mat
+	rain_material.shader = preload("res://native/aurelia_rain.gdshader")
+	streak.material = rain_material
 	rain.draw_pass_1 = streak
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rain.emitting = false
@@ -434,6 +501,9 @@ func _rain_atmosphere():
 func set_rain(enabled: bool, persist := true):
 	raining = enabled
 	rain.emitting = enabled
+	rain.visible = enabled
+	if enabled:
+		rain.position = city.scene.player.position-HUB+Vector3.UP*7.
 	city.basic.set_shader_parameter("rain_wetness",1.0 if enabled else 0.0)
 	lighting(night,false)
 	if persist:
@@ -450,7 +520,7 @@ static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3
 	buildings.append([upper_pos,upper,color])
 	manager._solid(body,upper_pos,upper)
 	var fixtures := [
-		[Vector3(0,.04,0),Vector3(w,.18,d),STONE,4],
+		[Vector3(0,-.16,0),Vector3(w,.18,d),STONE,4],
 		[Vector3(0,2.45,d*.5),Vector3(w,5,.28),color,4],
 		[Vector3(w*.5,2.45,0),Vector3(.28,5,d),color,4],
 		[Vector3(-w*.5,2.45,0),Vector3(.28,5,d),color,4],
@@ -472,7 +542,7 @@ static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3
 		manager._solid(body,p,item[1])
 	for j in 5:
 		road.append([base+Vector3(0,4.82,j*2.6-5.2),Vector3(w*.7,.08,.18),LIGHT,0])
-		road.append([base+Vector3(j*2-4,.15,0),Vector3(.08,.02,d*.85),GOLD,3])
+		road.append([base+Vector3(j*2-4,-.056,0),Vector3(.08,.02,d*.85),GOLD,3])
 	var sign := Label3D.new()
 	sign.text = ["EXCHANGE","COPPER GALLERY","WINTER GARDEN","GLASS LOUNGE"][area]
 	sign.position = base+Vector3(0,4.45,-d*.5-.19)
@@ -481,3 +551,7 @@ static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3
 	sign.modulate = LIGHT
 	sign.visibility_range_end = 65
 	body.add_child(sign)
+	var gallery := Gallery.new()
+	body.add_child(gallery)
+	gallery.position = base
+	gallery.setup(manager,area,w,d)

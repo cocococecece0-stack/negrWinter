@@ -58,7 +58,92 @@ func walk(x: float,z: float):
 	print("Aurelia ",p.position-Chapter.HUB)
 	assert(Vector2(p.position.x-dest.x,p.position.z-dest.z).length()<.4)
 
+func verify_districts():
+	clear_slot()
+	enter()
+	var chapter = city.chapter
+	var sky = demo.weather_environment.environment.sky.sky_material
+	var clear_horizon = city.tower_material.get_shader_parameter("horizon")
+	chapter.set_rain(true)
+	assert(city.tower_material.get_shader_parameter("horizon") != clear_horizon)
+	chapter.lighting(true)
+	assert(city.tower_material.get_shader_parameter("horizon") == sky.sky_horizon_color)
+	assert(city.tower_material.get_shader_parameter("zenith") == sky.sky_top_color)
+	for i in 4:
+		chapter.visit(i)
+		for tick in 3: await physics_frame
+		assert(chapter.traffic.is_visible_in_tree())
+		assert(chapter.rain.is_visible_in_tree() and chapter.rain.emitting)
+		assert(chapter.rain.global_position.distance_to(p.position+Vector3.UP*7)<.1)
+		var visible_count := 0
+		for actor in chapter.actors:
+			if actor.is_visible_in_tree(): visible_count += 1
+		assert(visible_count>0)
+		var tile = city.tiles[city.center]
+		for prop in chapter.street.PROPS:
+			var batch = tile.get_node(prop)
+			assert(batch.multimesh.mesh == chapter.street.meshes[prop])
+			assert(batch.material_override.normal_enabled)
+		var found := false
+		for cell in city.tiles.values():
+			var room = cell.get_node_or_null("Gallery")
+			if room and room.exhibit==i:
+				found = true
+				break
+		assert(found)
+	# Walk in from the boulevard, through the open doors and up to the plinth.
+	chapter.visit(1)
+	await walk(429,0)
+	await walk(429,29)
+	assert(p.is_on_floor())
+	var gallery = chapter.nearby_gallery()
+	assert(gallery and gallery.exhibit==1)
+	assert(chapter.status().contains("Макет"))
+	var sheltered := false
+	for roof in chapter.roofs:
+		if absf(p.position.x-roof.x)<roof.z and absf(p.position.z-roof.y)<roof.w:
+			sheltered = true
+	assert(sheltered)
+	tap("USE")
+	assert(gallery.exhibit==2 and chapter.stage==0)
+	touch.set_enabled(false)
+	assert(chapter.status().contains("E ·"))
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	p._unhandled_input(key)
+	assert(gallery.exhibit==3)
+	await walk(429,10)
+	assert(chapter.nearby_gallery()==null)
+	chapter.visit(3)
+	await physics_frame
+	chapter.visit(1)
+	assert(city.tiles[city.center].get_node("Gallery").exhibit==3)
+	enter()
+	chapter = city.chapter
+	assert(chapter.night and chapter.raining)
+	chapter.visit(1)
+	assert(city.tiles[city.center].get_node("Gallery").exhibit==3)
+	# A streamed cell change must not move a nearby car by a block.
+	p.position = Chapter.HUB+Vector3(0,1,49.9)
+	chapter.clock = -6.25
+	chapter._update_life(0.)
+	var car = chapter.actors[0]
+	var before: Vector3 = car.position
+	assert(chapter.cars[0].visible and not chapter.proxies[0].visible)
+	p.position.z = 50.1
+	chapter._update_life(0.)
+	assert(car.position.is_equal_approx(before))
+	p.position.z = -20
+	chapter._update_life(0.)
+	assert(car.visible and not chapter.cars[0].visible and chapter.proxies[0].visible)
+	assert(city.travel(0))
+	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
+	assert(demo.get_node("Snowfall").visible)
+	print("PASS: four districts, street continuity, gallery walk, touch and keyboard exhibits, weather persistence")
+
 func _run():
+	await verify_districts()
 	for choice in ["send","rewind"]:
 		clear_slot()
 		enter()
@@ -89,6 +174,7 @@ func _run():
 		tap("USE")
 		for tick in 250: await physics_frame
 		assert(p.position.y<2 and p.is_on_floor())
+		assert(not city.chapter.marker.visible)
 		assert(city.travel(0))
 		assert(city.chapter==null and demo.get_node("Snowfall").visible)
 		enter()

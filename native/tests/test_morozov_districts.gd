@@ -56,14 +56,21 @@ func _run():
 		assert(city.region(demo.player.position) == i)
 		assert(city.tiles.size() == 25)
 		var batches := 0
+		var furniture := 0
 		for batch in city.tiles[city.center].get_children():
 			if not batch is MultiMeshInstance3D: continue
+			if i == 8 and str(batch.name) in city.chapter.street.PROPS:
+				assert(batch.multimesh.mesh == city.chapter.street.meshes[str(batch.name)])
+				assert(batch.material_override == city.chapter.street.finishes[str(batch.name)])
+				furniture += 1
+				continue
 			batches += 1
 			if batch.material_override == city.basic:
 				assert(batch.multimesh.use_custom_data)
 			else:
 				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
+		assert(furniture == (3 if i == 8 else 0))
 		assert(demo.player.is_physics_processing())
 		demo.player.touch_move = Vector2(0,-1)
 		for tick in 330:
@@ -93,5 +100,5 @@ func _run():
 	assert(demo.districts.signals == 255)
 	assert(demo.districts.travel(8))
 	clean()
-	print("PASS: district texture bindings, two batches per tile, eight districts, touch map, streaming seam, relays, saved unlock and Aurelia return")
+	print("PASS: district texture bindings, two base batches and three Aurelia prop batches, eight districts, touch map, streaming seam, relays, saved unlock and Aurelia return")
 	quit(0)

@@ -313,7 +313,7 @@ func setup():
 	var drop = QuadMesh.new()
 	drop.size = Vector2(.027, .46)
 	weather_material=ShaderMaterial.new()
-	weather_material.shader=preload("res://native/rain_streak.gdshader")
+	weather_material.shader=load("res://native/rain_streak.gdshader")
 	drop.material=weather_material
 	rainmat.angle_min= -6.
 	rainmat.angle_max= 6.
