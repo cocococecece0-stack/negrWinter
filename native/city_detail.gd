@@ -2,8 +2,6 @@ extends RefCounted
 # Deterministic, instanced street-level detail for the central avenue.
 # All decorations are visual-only and preserve existing gameplay collision.
 func populate(city: Node3D) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261226
 	var concrete: Material = city.dark
 	var trim: Material = city.metal
 	var stone: Material = city.pale
@@ -31,9 +29,6 @@ func populate(city: Node3D) -> void:
 			for edge in [-1.0, 1.0]:
 				city.stamp(Vector3(front_x, 1.45, sign_z + edge * 2.15), Vector3(.24, 2.7, .13), trim)
 			city.stamp(Vector3(front_x, 2.8, sign_z), Vector3(.24, .16, 4.4), trim)
-			# Rooftop mechanical clutter on the low central blocks.
-			var roof_z := z + rng.randf_range(-3.0, 3.0)
-			city.stamp(Vector3(side * 25.0, 35.0, roof_z), Vector3(2.1, .35, 2.0), concrete)
 			# Repeated roadside bollards, deliberately away from the driving lane.
 			for bollard in range(3):
 				var bz := z - 11.0 + bollard * 10.0
