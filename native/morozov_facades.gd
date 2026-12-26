@@ -9,6 +9,8 @@ var concrete := StandardMaterial3D.new()
 var trim := StandardMaterial3D.new()
 var glass := StandardMaterial3D.new()
 var rust := StandardMaterial3D.new()
+var lit_glass := StandardMaterial3D.new()
+var snow_cap := StandardMaterial3D.new()
 
 func build(state_manager: Node) -> void:
 	world = state_manager
@@ -19,6 +21,13 @@ func build(state_manager: Node) -> void:
 	glass.metallic = 0.18
 	glass.roughness = 0.17
 	rust.albedo_color = Color(0.38, 0.23, 0.18)
+	rust.metallic = 0.58
+	lit_glass.albedo_color = Color(0.82, 0.66, 0.39)
+	lit_glass.emission_enabled = true
+	lit_glass.emission = Color(1.0, 0.68, 0.31)
+	lit_glass.emission_energy_multiplier = 1.6
+	snow_cap.albedo_color = Color(0.84, 0.90, 0.96)
+	snow_cap.roughness = 0.93
 	for floor_index in floors:
 		for column in columns:
 			var id := "morozov/north/demo/floor_%02d/section_%02d" % [floor_index, column]
@@ -34,11 +43,13 @@ func build(state_manager: Node) -> void:
 			if not (floor_index == 0 and column == 1):
 				_box(module, Vector3(0, -0.96, 0), Vector3(1.8, 0.76, 0.16), concrete)
 				_box(module, Vector3(0, 0.24, -0.10), Vector3(1.75, 1.38, 0.08), trim)
-				_box(module, Vector3(0, 0.24, -0.17), Vector3(1.49, 1.12, 0.04), glass)
+				_box(module, Vector3(0, 0.24, -0.17), Vector3(1.49, 1.12, 0.04), lit_glass if (floor_index * 7 + column * 3) % 5 < 2 else glass)
 				_box(module, Vector3(0, 0.24, -0.21), Vector3(0.08, 1.28, 0.08), trim)
 				_box(module, Vector3(0, 0.24, -0.21), Vector3(1.72, 0.08, 0.08), trim)
 				_box(module, Vector3(0, -0.53, -0.22), Vector3(2.1, 0.13, 0.44), concrete)
+				_box(module, Vector3(0, -0.44, -0.22), Vector3(1.96, 0.035, 0.38), snow_cap)
 			_box(module, Vector3(0, -1.30, -0.11), Vector3(3.7, 0.10, 0.28), trim)
+			_box(module, Vector3(0, 1.41, -0.12), Vector3(3.68, 0.055, 0.32), snow_cap)
 			if floor_index > 0 and column == 1:
 				# A shallow balcony with a parapet and railing.
 				_box(module, Vector3(0, -0.85, -0.60), Vector3(2.9, 0.16, 1.0), concrete)
