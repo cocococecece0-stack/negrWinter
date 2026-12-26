@@ -35,8 +35,8 @@ func configure(game):
 	entries[8] = _choice(column,Vector2(820,66))
 	column.add_child(local_row)
 	local_row.add_theme_constant_override("separation",8)
-	for i in 5:
-		var item := _choice(local_row,Vector2(162,64))
+	for i in 6:
+		var item := _choice(local_row,Vector2(134,64))
 		item.add_theme_font_size_override("font_size",15)
 		local_stops.append(item)
 	local_row.hide()
@@ -75,6 +75,7 @@ func toggle():
 		for i in 4:
 			local_stops[i].text = city.chapter.NAMES[i]
 		local_stops[4].text = "Закат" if city.chapter.night else "Ночь"
+		local_stops[5].text = "Без дождя" if city.chapter.raining else "Дождь"
 	for i in 8:
 		var collected: bool = (city.signals & (1<<i)) != 0
 		entries[i].text = "%d   %s\n%s" % [i+1,city.NAMES[i],"Получено" if collected else "Найти запись"]
@@ -93,6 +94,7 @@ func handle(pos: Vector2):
 			if local_stops[i].get_global_rect().has_point(pos):
 				var chapter = scene.districts.chapter
 				if i == 4: chapter.lighting(not chapter.night)
+				elif i == 5: chapter.set_rain(not chapter.raining)
 				else: chapter.visit(i)
 				toggle()
 				return
