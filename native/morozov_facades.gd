@@ -5,6 +5,7 @@ extends Node3D
 @export var columns := 3
 var modules: Dictionary = {}
 var world: Node
+var detail := preload("res://native/morozov_instancing.gd").new()
 var concrete := StandardMaterial3D.new()
 var trim := StandardMaterial3D.new()
 var glass := StandardMaterial3D.new()
@@ -17,6 +18,8 @@ func build(state_manager: Node) -> void:
 	concrete.albedo_color = Color(0.48, 0.50, 0.49)
 	concrete.roughness = 0.95
 	preload("res://native/morozov_surface_detail.gd").apply(concrete, "concrete")
+	trim.roughness = .39
+	trim.metallic = .25
 	trim.albedo_color = Color(0.26, 0.32, 0.33)
 	glass.albedo_color = Color(0.16, 0.25, 0.30)
 	glass.metallic = 0.18
@@ -51,7 +54,16 @@ func build(state_manager: Node) -> void:
 				_box(module, Vector3(0, -0.44, -0.22), Vector3(1.96, 0.035, 0.38), snow_cap)
 			_box(module, Vector3(0, -1.30, -0.11), Vector3(3.7, 0.10, 0.28), trim)
 			_box(module, Vector3(0, 1.41, -0.12), Vector3(3.68, 0.055, 0.32), snow_cap)
+			# The downpipe, brackets and rim snow share the section lifetime.
+			if column!=1:
+				var pipe_x := -1.7 if column==0 else 1.7
+				_box(module,Vector3(pipe_x,0,-.19),Vector3(.12,2.9,.13),rust)
+				for y in [-.82,.85]:
+					_box(module,Vector3(pipe_x,y,-.18),Vector3(.2,.07,.21),trim)
 			if floor_index > 0 and column == 1:
+				_box(module,Vector3(0,-.23,-1.05),Vector3(2.89,.047,.11),snow_cap)
+				for edge in [-1,1]:
+					_box(module,Vector3(edge*1.41,-.30,-.62),Vector3(.075,.085,.88),rust)
 				# A shallow balcony with a parapet and railing.
 				_box(module, Vector3(0, -0.85, -0.60), Vector3(2.9, 0.16, 1.0), concrete)
 				_box(module, Vector3(0, -0.30, -1.05), Vector3(2.9, 0.10, 0.10), rust)
@@ -60,17 +72,15 @@ func build(state_manager: Node) -> void:
 			if floor_index == 0 and column == 1:
 				_box(module, Vector3(0, -1.36, -0.72), Vector3(2.6, 0.16, 0.9), concrete)
 			module.visible = not world.states.get(id, {}).get("destroyed", false)
+	detail.build(self)
 	world.state_changed.connect(_state_changed)
 
 func _box(parent: Node3D, position: Vector3, size: Vector3, material: Material) -> void:
-	var visual := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	visual.mesh = mesh
-	visual.material_override = material
-	visual.position = position
-	parent.add_child(visual)
+	detail.box(material,position,size,parent)
 
 func _state_changed(id: String, state: Dictionary) -> void:
 	if modules.has(id):
-		modules[id].visible = not bool(state.get("destroyed", false))
+		var intact := not bool(state.get("destroyed", false))
+		if modules[id].visible==intact: return
+		modules[id].visible = intact
+		detail.refresh()
