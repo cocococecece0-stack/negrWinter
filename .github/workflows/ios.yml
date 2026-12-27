@@ -2,7 +2,7 @@ name: negrWinter iOS
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, 'work/photographic-streets', 'work/photo-material-optimization']
     paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
   push:
     branches: [main]
@@ -50,7 +50,9 @@ jobs:
           }
           Godot --headless --import
           for spec in native/tests/*.gd; do
-            Godot --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
+            verbose=()
+            if [[ "$spec" == */mesh_inventory.gd ]]; then verbose=(--verbose); fi
+            Godot "${verbose[@]}" --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
             check_log /tmp/spec.log "${spec##*/}"
           done
           Godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/check.log

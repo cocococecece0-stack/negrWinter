@@ -165,6 +165,25 @@ func _run():
 			assert(city.basic.get_shader_parameter("snow_arm")==null)
 			assert(city.tower_material.get_shader_parameter("plate_m")==1.)
 			assert(not demo.get_node("Snowfall").visible)
+	# Only weak references may survive tile eviction. Re-enter the same
+	# chapter before exercising the original streamed seam below.
+	for visit in 2:
+		var old_floor := weakref(city.chapter.floors[0]) as WeakRef
+		var old_leaves := weakref(city.chapter.street.trees.mesh.surface_get_material(1)) as WeakRef
+		assert(old_leaves.get_ref().get_shader_parameter("foliage") is Texture2D)
+		assert(city.chapter.floors[0].get_shader_parameter("stone").get_width()==1024)
+		assert(city.travel(0))
+		await process_frame
+		await process_frame
+		assert(old_floor.get_ref()==null and old_leaves.get_ref()==null)
+		for mat in [demo.facades.concrete,demo.structure.base_material,demo.get_node("WinterStreet").materials.concrete]:
+			assert(mat.albedo_texture==city.tower_material.get_shader_parameter("wall"))
+			assert(mat.normal_texture==city.tower_material.get_shader_parameter("wall_n"))
+			assert(mat.ao_texture==mat.roughness_texture and mat.ao_texture!=null)
+		if visit==0:
+			assert(city.travel(8))
+			assert(demo.facades.concrete.albedo_texture==null)
+			await process_frame
 	assert(city.travel(1))
 	assert(demo.get_node("Snowfall").visible)
 	assert(city.basic.get_shader_parameter("snow").get_width()==1024)

@@ -123,8 +123,8 @@ func build(parent: Node3D, label: String):
 		# The vice handle hangs past the front edge of the .91 m worktop.
 		# Parenting under Fittings keeps the closed-room cull for both tools.
 		var prop = preload("res://native/street_prop.gd")
-		prop.mount(instance,"bench_vice_01",Vector3(1.22,.953,-2.27),14.,1.38)
-		prop.mount(instance,"metal_toolbox",Vector3(2.67,.953,-2.47),16.,1.34,-.11)
+		prop.mount(instance,"bench_vice_01",Vector3(1.22,.953,-2.27),14.,1.38,0.,false)
+		prop.mount(instance,"metal_toolbox",Vector3(2.67,.953,-2.47),16.,1.34,-.11,false)
 	# Door and breaker state can be restored independently for each room.
 	instance.material_override = instance.mesh.surface_get_material(0).duplicate()
 	var zone := ["Flat 01","Flat 02","Shop","Workshop"].find(label)+1

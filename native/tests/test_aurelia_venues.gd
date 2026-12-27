@@ -16,6 +16,12 @@ func _run():
 	clear_slot()
 	enter()
 	var chapter = city.chapter
+	assert(chapter.venue_meshes.has(1) and not chapter.venue_meshes[1].is_empty())
+	var seating: MultiMesh = chapter.venue_meshes[1][0]
+	assert(seating.instance_count==6 and chapter.floors.size()==4)
+	for mat in chapter.floors:
+		for slot in ["stone","stone_n","stone_arm"]:
+			assert(mat.get_shader_parameter(slot)==chapter.floors[0].get_shader_parameter(slot))
 	await map_rain()
 	assert(chapter.raining)
 	await map_rain()
@@ -34,6 +40,7 @@ func _run():
 				assert(mat.get_shader_parameter(channel).get_width()==1024)
 			floors += 1
 		assert(floors==1)
+		if i==1: assert(room.placements.is_empty() and chapter.venue_meshes[1][0]==seating)
 		var origin: Vector3 = room.global_position-Chapter.HUB
 		var x := origin.x
 		var z := origin.z

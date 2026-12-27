@@ -41,6 +41,7 @@ var tails := {}
 var walkers := {}
 var tunes := {}
 var venue_meshes := {}
+var floors: Array[ShaderMaterial] = []
 var fountain_spray: ParticleProcessMaterial
 var fountain_drop: SphereMesh
 var pose_frame := 0
@@ -166,6 +167,7 @@ func setup(manager):
 	position = HUB
 	previous_far = city.scene.player.camera.far
 	city.scene.player.camera.far = 398.
+	Venue.prepare(self)
 	skyline.setup(self)
 	var data = city.scene.world.progress
 	daytime = data.get("aurelia_day",false)==true
