@@ -39,12 +39,31 @@ func _run():
 				for mesh in meshes:
 					for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 						assert(absf(v.x)>=12.99 or v.y>=5.89)
+			var surface = lot.get_node("Front").mesh.surface_get_arrays(0)
+			var idx: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+			for k in range(0,idx.size(),3):
+				var a: Vector3 = surface[Mesh.ARRAY_VERTEX][idx[k]]
+				var b: Vector3 = surface[Mesh.ARRAY_VERTEX][idx[k+1]]
+				var c: Vector3 = surface[Mesh.ARRAY_VERTEX][idx[k+2]]
+				assert(a!=b and b!=c and a!=c)
 	var steel = parts[0]
 	assert(steel.get_child_count()==14)
 	assert(steel.get_child(1).mesh==steel.get_child(4).mesh)
 	assert(steel.get_child(2).mesh==steel.get_child(5).mesh)
 	for cell in city.tiles:
 		if cell!=ORIGIN: assert(not city.tiles[cell].has_meta("bund"))
+	var planes: Array[Plane] = [Plane(Vector3.RIGHT,Canal.HUB.x)]
+	preload("res://native/xinhai_view.gd")._cafe(tile,planes,Canal.HUB)
+	for batch in tile.get_meta("cafe_batches"):
+		assert(batch[0].visible_instance_count==3)
+	planes[0] = Plane(Vector3.LEFT,-Canal.HUB.x)
+	preload("res://native/xinhai_view.gd")._cafe(tile,planes,Canal.HUB)
+	for batch in tile.get_meta("cafe_batches"):
+		assert(batch[0].visible_instance_count==2)
+	planes.clear()
+	preload("res://native/xinhai_view.gd")._cafe(tile,planes,Canal.HUB)
+	for batch in tile.get_meta("cafe_batches"):
+		assert(batch[0].visible_instance_count==5)
 	var cam: Camera3D = p.camera
 	var original := cam.transform
 	for distance in [42.,137.,134.,142.,44.]:

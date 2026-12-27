@@ -58,16 +58,22 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 				var top := .34 if brick else .17
 				if front and plan==5 and i in [1,2,4,5] and level<floors-1:
 					_oriel(Vector3(x,low,0),gap,tint,(i+level*3)%16)
+					if level==floors-2:
+						# The topmost bay meets a recessed window, not another bay.
+						var a := Vector3(x-gap*.5,low+2.98,0)
+						var b := a+Vector3.RIGHT*gap
+						var d := Vector3.BACK*offset
+						face(a,b,b+d,a+d,BONE,STONE)
 					continue
 				_window(p,gap,sill,3.15-top,tint,posmod(i+level*7+side*3+plan,16))
 				# Soffit and sill share their depth with the reveal.
-				_panel(Vector3(x,low,0),gap,-top,sill,wall if brick else REED,kind if brick else METAL)
+				_panel(Vector3(x,low,0),gap,-.3 if open and brick and not front and level==2 else -top,sill,wall if brick else REED,kind if brick else METAL)
 				for h in [sill,3.15-top]:
 					var a := p+Vector3(-gap*.5,h,0)
 					var b := a+Vector3.RIGHT*gap
 					var d := Vector3.BACK*(-offset)
 					if h==sill: face(a,a+d,b+d,b,BONE,STONE)
-					else: face(a,b,b+d,a,IRON,METAL)
+					else: face(a,b,b+d,a+d,IRON,METAL)
 				if front or level<4:
 					for j in [-1,0,1]:
 						fine_detail = j!=0
@@ -93,6 +99,17 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 		pose = Transform3D(basis,basis.z*(10. if side%2==0 else 13.))
 		for h in [6.3,height]:
 			box(Vector3(0,h,.04),Vector3(span+.57,.32,.7),BONE)
+		# Keep both corner returns even with the neighbouring face culled.
+		var foot := 6.3 if open or side==0 else 0.
+		if open and brick and side!=0:
+			_panel(Vector3.ZERO,span,5.96,6.,wall,kind)
+		var depth := .5 if brick else .36
+		var up := Vector3.UP*(height-foot)
+		for s: float in [-1.,1.]:
+			var a := Vector3(s*span*.5,foot,0)
+			var b := a-Vector3.BACK*depth
+			if s>0.: face(a,b,b+up,a+up,wall,kind)
+			else: face(b,a,a+up,b+up,wall,kind)
 		# Back the last reveal up to the coping at the roofline.
 		box(Vector3(0,height-.18,-.52),Vector3(span,.38,1.1),BONE)
 	pose = Transform3D.IDENTITY
@@ -257,7 +274,7 @@ func _oriel(p: Vector3, w: float, tint: Color, room: int):
 		face(a+v*.24,b+v*.24,b+v*2.98,a+v*2.98,tint,11+room)
 		for k in 4: finishes[first+k].y = [2.,3.,1.,0.][k]
 		face(a-v*.17,b-v*.17,b+v*.24,a+v*.24,REED,METAL)
-		face(a+v*.24,b+v*.24,p+v*.24,p+v*.24,BONE,STONE)
+		face(a+v*2.98,b+v*2.98,p+v*2.98,p+v*2.98,BONE,STONE)
 		face(b-v*.17,a-v*.17,p-v*.17,p-v*.17,IRON,METAL)
 		_oriel_rail(a+v*.245,b+v*.245,.071,.09,BRASS)
 		_oriel_rail(a+v*2.27,b+v*2.27,.06,.065,IRON)

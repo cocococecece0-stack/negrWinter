@@ -44,6 +44,10 @@ static func plant(city, body):
 		body.add_child(lamp)
 		if not body.has_meta("market_lamps"): body.set_meta("market_lamps",[])
 		body.get_meta("market_lamps").append(lamp)
+	# Immutable source transforms and bounds. Cull whole cafe sets so
+	# chairs and tables always change visibility together.
+	var bounds: Array[AABB] = []
+	var batches := []
 	for area in [1,2]:
 		var transforms := tables if area==1 else trees
 		var path := "res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf" if area==1 else "res://assets/environment/broadleaf_0_far.glb"
@@ -63,7 +67,21 @@ static func plant(city, body):
 			while ancestor and ancestor!=source:
 				local = ancestor.transform*local
 				ancestor = ancestor.get_parent()
-			for j in transforms.size(): group.set_instance_transform(j,transforms[j]*local)
+			var poses: Array[Transform3D] = []
+			var full := AABB()
+			for j in transforms.size():
+				var placement := transforms[j]*local
+				group.set_instance_transform(j,placement)
+				if area==1:
+					poses.append(placement)
+					var box := placement*group.mesh.get_aabb()
+					full = box if j==0 else full.merge(box)
+					if j==bounds.size(): bounds.append(box)
+					else: bounds[j] = bounds[j].merge(box)
+			if area==1:
+				# Keep PR41's bounds for LOD and the distance cutoff.
+				group.custom_aabb = full
+				batches.append([group,poses])
 			var item := MultiMeshInstance3D.new()
 			item.multimesh = group
 			item.name = "QuayCafe" if area==1 else "QuayCanopy"
@@ -72,6 +90,9 @@ static func plant(city, body):
 			if area==1: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			body.add_child(item)
 		source.free()
+	body.set_meta("cafe_bounds",bounds)
+	body.set_meta("cafe_batches",batches)
+	body.set_meta("cafe_mask",(1<<bounds.size())-1)
 
 func edgework() -> ArrayMesh:
 	lod_error = .039
