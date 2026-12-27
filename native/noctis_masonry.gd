@@ -83,3 +83,12 @@ func repeat_on(parent: Node3D, poses: Array[Transform3D], label: String, limit: 
 	node.visibility_range_end = limit
 	node.visibility_range_end_margin = 3.
 	parent.add_child(node)
+
+# A single far mesh controls a group of close batches. Visibility parents
+# switch the entire group together with hysteresis, including in photo mode.
+func cluster(body: Node3D, label: String, near: Array, start: float, end: float):
+	var shell := place(body,bake(),label,end)
+	shell.visibility_range_begin = start
+	shell.visibility_range_begin_margin = 5.
+	for detail: GeometryInstance3D in near:
+		detail.visibility_parent = detail.get_path_to(shell)

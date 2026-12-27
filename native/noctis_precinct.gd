@@ -36,6 +36,7 @@ static func build(body: Node3D, district: int):
 		stone.lancet(Vector3(.68*s,5.28,1.54),.94,5.68,M.PANES[district])
 		stone.beam(Vector3(s*1.36,4.,1.67),Vector3(s*.84,4.95,1.67),.19,.3,M.BRONZE)
 	stone.repeat_on(body,poses,"PierMasonry",54.)
+	_distant(body,district)
 
 static func _gallery(m: M, district: int, s: int):
 	# Raised east span clears the player and the full approach to the lift.
@@ -141,3 +142,34 @@ static func deck(body: Node3D, length: float, half: float, at: Vector3, across :
 			m.box(Vector3(x,-.02,p.z),Vector3(.32,2.1,.22),M.BRONZE,M.METAL)
 		m.fine_detail = false
 	M.place(body,m.bake(),"Suspension",116.)
+
+static func _distant(body: Node3D, district: int):
+	# Keep the court's open bays, inverted skyline and the portal silhouette.
+	var m := M.new()
+	for s: int in [-1,1]:
+		for j in 4:
+			var h := 12.+(j+district*2)%4*5.
+			var p := Vector3(s*17.,h,5.+11.*j)
+			m.taper(p-Vector3.UP*.48,.97,2.74,2.8,M.ASHLAR,M.STONE,6)
+			m.taper(p+Vector3.UP*.49,7.91,2.8,.03,M.BASALT,M.STONE,6)
+			var q := Vector3(34*s,17,p.z)
+			m.taper(q,18.4,.025,6.44,M.BASALT,M.STONE,6)
+			m.taper(q+Vector3.UP*18.4,3.04,6.44,.024,M.SLATE,M.STONE,6)
+		m.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*17.,0,21.5))
+		for j in 3:
+			var crown := Vector3(j*11.-11.,12.6,0)
+			for side: int in [-1,1]:
+				m.beam(crown+Vector3(side*4.1,-6.8,0),crown,.89,2.5,M.SLATE,M.STONE)
+		m.box(Vector3(0,6.6 if district==1 and s>0 else 3.6,-4),Vector3(38.,.76,3.4),M.SLATE)
+		m.pose = Transform3D.IDENTITY
+		var h := 16.+district*4.+(7. if district==2 and s>0 else 0.)
+		var foot := Vector3(s*6.7,0,-43)
+		m.taper(foot-Vector3.UP*11,h+11.,3.5,3.5,M.SLATE,M.STONE,4)
+		m.pinnacle(foot+Vector3.UP*h,3.9,9.+district*2.)
+		m.panel(foot+Vector3(0,8,2.53),2.,9.,M.PANES[district],M.LIGHT)
+		m.beam(Vector3(s*3,5,-31),Vector3(0,9.5,-31),.81,1.62,M.ASHLAR,M.STONE)
+	if district==1:
+		m.pinnacle(Vector3(0,19.3,-42),5.,17.)
+	else:
+		m.wheel(Vector3(0,14,-42),4.,.69,M.PANES[district],M.LIGHT,12)
+	m.cluster(body,"DistantCloister",[body.get_node("CourtArcades"),body.get_node("HighCloister")],84.,197.)

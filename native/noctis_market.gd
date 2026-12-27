@@ -124,7 +124,7 @@ static func square(body: Node3D, i: int):
 			2:
 				m.panel(at+Vector3.BACK*.15,.89,1.2,VELLUM)
 				for j in 4: m.panel(at+Vector3(0,.36-j*.21,.18),.61,.062,M.IRON)
-	_stall(i).repeat_on(body,poses,"MerchantRows",66.)
+	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
 	M.place(body,m.bake(),"GuildFront",161.)
 
 static func _roof(m: M, i: int):
@@ -252,3 +252,15 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 				machine.taper(Vector3.UP*(.43+j*.33),.14,.42,.39,M.BRONZE,M.METAL,6)
 	M.place(body,m.bake(),"GuildTools",32.)
 	M.place(pivot,machine.bake(),"MovingWorks",29.)
+
+static func distant(body: Node3D, i: int):
+	var m := M.new()
+	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
+	_roof(m,i)
+	m.fine_detail = false
+	for side: int in [-1,1]:
+		for j in 3:
+			var x := side*(4.36+3.*j)
+			m.panel(Vector3(x,3.46,-.51),1.42,3.28,Color("ab723a"),M.LIGHT)
+			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),CLOTH[i],M.CLOTH,Basis(Vector3.BACK,side*.23))
+	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,175.)

@@ -9,7 +9,7 @@ const VIEWS := [
 	["belfry",1,Vector3(111,1,21.5),Vector3(150,18,21.5)],
 	["archive",1,Vector3(150,33,-31),Vector3(150,37,-51)],
 	["dome",1,Vector3(150,33,61),Vector3(150,38,85)],
-	["crown",1,Vector3(146,65,29),Vector3(104,34,-22)],
+	["crown",1,Vector3(139,65,12),Vector3(104,60,-22)],
 	["market",0,Vector3(9,1,61),Vector3(2,6,83)],
 	["bridge",1,Vector3(135,1,70),Vector3(101,6,74)],
 	["lamps",0,Vector3(2,1,82),Vector3(0,4,94)],
