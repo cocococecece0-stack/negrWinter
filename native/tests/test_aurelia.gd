@@ -124,9 +124,13 @@ func verify_districts():
 	var sky = demo.weather_environment.environment.sky.sky_material
 	var clear_horizon = city.tower_material.get_shader_parameter("horizon")
 	chapter.set_rain(true)
+	assert(chapter.rain.amount==(420 if city.Visual.mobile() else 900))
+	assert(chapter.rain.draw_pass_1 is QuadMesh and chapter.rain.draw_pass_1.size.y<.25)
+	assert(chapter.rain.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	assert(city.tower_material.get_shader_parameter("horizon") != clear_horizon)
 	chapter.lighting(true)
 	assert(city.tower_material.get_shader_parameter("horizon") == sky.sky_horizon_color)
+	assert(city.basic.get_shader_parameter("boulevard_night"))
 	assert(city.tower_material.get_shader_parameter("zenith") == sky.sky_top_color)
 	for i in 4:
 		chapter.visit(i)
@@ -139,6 +143,9 @@ func verify_districts():
 			if actor.is_visible_in_tree(): visible_count += 1
 		assert(visible_count>0)
 		var tile = city.tiles[city.center]
+		var planting = tile.get_node("PlanterTrees").multimesh
+		assert(planting==chapter.street.trees and planting.mesh.get_surface_count()==2)
+		assert(planting.mesh.surface_get_array_index_len(0)+planting.mesh.surface_get_array_index_len(1)<3900)
 		for prop in chapter.street.PROPS:
 			var batch = tile.get_node(prop)
 			assert(batch.multimesh.mesh == chapter.street.meshes[prop])
@@ -209,6 +216,7 @@ func verify_districts():
 	assert(car.visible and not chapter.cars[0].visible and chapter.proxies[0].visible)
 	assert(city.travel(0))
 	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
+	assert(not city.basic.get_shader_parameter("boulevard_night"))
 	assert(demo.get_node("Snowfall").visible)
 	print("PASS: four districts, street continuity, gallery walk, touch and keyboard exhibits, weather persistence")
 

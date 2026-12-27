@@ -17,14 +17,14 @@ uniform float rain_wetness : hint_range(0.,1.) = 0.;
 uniform float frost = 0.;
 uniform bool obsidian = false;
 uniform bool canal = false;
-uniform bool night_rain = false;
+uniform bool boulevard_night = false;
 varying flat float kind;
 varying flat float top;
 varying vec3 world;
 varying vec2 metres;
 varying vec3 tint;
 void vertex(){
-	kind = round(INSTANCE_CUSTOM.r * 4.);
+	kind = round(dot(INSTANCE_CUSTOM.rg,vec2(4.,5.)));
 	tint = COLOR.rgb;
 	vec3 pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	world = pos;
@@ -49,28 +49,30 @@ void fragment(){
 		vec2 st = metres * .44;
 		colour = texture(asphalt,st).rgb * vec3(.81,.89,.96);
 		float damp = smoothstep(.35,.74,texture(asphalt_r,metres*.071).r);
-		rough = mix(.21,.72,texture(asphalt_r,st).r) * mix(1.,.65,damp);
+		float aggregate = texture(asphalt_r,st).r;
+		rough = mix(.21,.72,aggregate) * mix(1.,.65,damp);
 		colour *= 1.-.23*damp;
 		if(distance_m<92.) bump = texture(asphalt_n,st).rgb;
 		strength = .67;
 		float puddle = 0.;
 		if(rain_wetness>.0) {
-			// The source map is mostly .69-.84. A wider low threshold
-			// floods the entire boulevard and turns asphalt into a mirror.
-			float basin = texture(asphalt_r,metres*vec2(.036,.021)).r;
-			puddle = smoothstep(.715,.829,basin)*rain_wetness*near_detail;
+			// Separate metre-scale depressions from the grain of the scan.
+			// Sample the same filtered basin as the camera moves up the street.
+			float basin = textureLod(asphalt_r,metres*vec2(.036,.021),4.).r;
+			float depth = smoothstep(.731,.803,basin);
+			puddle = (.32+.52*depth+.10*aggregate)*rain_wetness*near_detail;
+			rough = mix(rough,.215,puddle);
+			colour *= mix(1.,.57,puddle);
+			strength *= 1.-.73*puddle;
 		}
-		rough = mix(rough,.075,puddle);
-		colour *= mix(1.,.56,puddle);
-		strength *= 1.-.85*puddle;
-		if (night_rain) {
+		if (boulevard_night) {
 			// Wet aggregate keeps a cool, broken reflection between the lamps.
-			rough = max(rough,.17+.19*(1.-puddle));
+			rough = max(rough,.234+.12*(1.-puddle));
 			colour *= vec3(.61,.78,1.);
 		}
 		// Ripples are anchored in street metres. Suppress at grazing angles
 		// and in the distance so the rings never become a flickering grid.
-		if (puddle>.02 && length(VERTEX)<22.) {
+		if (puddle>.02 && distance_m<22.) {
 			vec2 patch_uv = metres*1.8;
 			vec2 cell = floor(patch_uv);
 			vec2 noise = fract(cell*vec2(.1031,.11369));
@@ -81,24 +83,34 @@ void fragment(){
 			float age = fract(TIME*1.25+seed.x);
 			float ring = (r-.31*age)*22.;
 			float wave = ring*max(0.,1.-abs(ring))*(1.-age);
-			float visibility = (1.-smoothstep(8.,22.,length(VERTEX)))*smoothstep(.08,.36,dot(NORMAL,VIEW));
+			float visibility = (1.-smoothstep(8.,22.,distance_m))*smoothstep(.08,.36,dot(NORMAL,VIEW));
 			float ripple = wave*puddle*visibility;
-			bump.xy += delta/max(r,.001)*ripple*.86;
-			strength += abs(ripple);
-			rough += .19*abs(ripple);
-			// Stretch lamp colours along the viewing direction in wet patches.
-			vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-			vec2 hit = world.xz+ray.xz*(5.86/max(.18,ray.y))+delta*ripple*.27;
+			bump.xy += delta/max(r,.001)*ripple*.22;
+			rough += .09*abs(ripple);
+			// Reflect the actual 100 m lamp grid in the mean street plane.
+			// World-space breakup stays on the ground. A grazing fade keeps
+			// the far end continuous rather than clamping the reflected angle.
+			vec3 eye = CAMERA_POSITION_WORLD-world;
+			vec2 slope = -eye.xz/max(.2,eye.y);
+			float grazing = smoothstep(.075,.22,eye.y/distance_m);
+			float breakup = texture(snow,metres*vec2(.135,.31)).r-.68;
+			vec2 hit = world.xz+slope*5.96+vec2(breakup*1.36,breakup*2.7);
 			vec2 lamp = abs(mod(hit+50.,100.)-50.);
-			vec2 separation = (lamp-vec2(6.8,lamp.y<29.?19.:39.))*vec2(.95,.32);
-			float halo = 1./(1.+dot(separation,separation)*2.);
-			radiance += vec3(1.,.57,.23)*halo*puddle*(night_rain ? 1.3 : .24);
-			// Fixed 100 m blocks. Analytic ribbons, no framebuffer readback.
-			vec2 reflected = world.xz + ray.xz*(9./max(.12,ray.y));
-			vec2 shop = abs(mod(reflected+50.,100.)-50.);
-			float strip = 1.-smoothstep(.1,1.45,abs(min(shop.x,shop.y)-18.));
-			float ribs = smoothstep(.18,.48,fract(max(shop.x,shop.y)/3.2));
-			radiance += vec3(.09,.27,.37)*strip*ribs*puddle*visibility;
+			vec2 separation = vec2(lamp.x-6.8,abs(lamp.y-29.)-10.)*vec2(.83,.19);
+			float halo = 1./(1.+dot(separation,separation));
+			float film = mix(.49,puddle,.61)*clamp(1.+1.22*breakup+1.47*(aggregate-.77),.53,1.38)*grazing;
+			radiance += vec3(1.,.52,.19)*halo*film*(boulevard_night ? .84 : .19);
+			vec2 shop = abs(mod(world.xz+slope*4.4+50.,100.)-50.);
+			float strip = 1.-smoothstep(.2,3.3,abs(min(shop.x,shop.y)-18.));
+			float ribs = .73+.21*cos(max(shop.x,shop.y)*1.94);
+			radiance += vec3(.047,.155,.23)*strip*ribs*film*visibility;
+		}
+		if (rain_wetness>0.) {
+			vec2 block = abs(mod(world.xz+50.,100.)-50.);
+			float curb = min(block.x,block.y);
+			float drain = smoothstep(6.42,6.86,curb);
+			colour *= 1.-.41*drain;
+			rough = mix(rough,.23,drain);
 		}
 		if(frost>0. && distance_m<92.) {
 			// Intersections use the closest of the two crossing streets.
@@ -155,6 +167,9 @@ void fragment(){
 		occlusion = arm.r;
 		rough = .26+.55*arm.g;
 		metalness = .28;
+	} else if(kind > 4.5){
+		radiance = boulevard_night ? vec3(1.9,.89,.27) : vec3(0.);
+		rough = .32;
 	} else if(kind > 3.5){
 		vec2 st = metres*(obsidian ? .5 : 1.);
 		vec3 stone = texture(cement,st).rgb;
@@ -207,11 +222,32 @@ void fragment(){
 				rough -= .24*trim;
 			}
 			colour *= 1.-.33*(1.-smoothstep(0.,.95,abs(block.y-10.)))*step(4.,block.x);
-		} else if(rain_wetness>0. && top>.5 && world.y<.03) {
+		} else if(world.x>6500. && top>.5 && world.y<.03) {
+			// Two-metre expansion joints and a darkened kerb. Footprints
+			// match the four planters, even on a neighbouring streamed tile.
+			vec2 paving = metres*.5;
+			vec2 px = max(fwidth(paving),vec2(.003));
+			vec2 seam = .5-abs(fract(paving)-.5);
+			vec2 joint = (1.-smoothstep(vec2(.003),px+.005,seam))*.013/(.013+px);
+			vec2 block = abs(mod(world.xz+50.,100.)-50.);
+			float edge = min(block.x,block.y)-7.;
+			vec2 pot = abs(block-vec2(11.,36.));
+			float base = 1.-smoothstep(1.22,2.07,max(pot.x,pot.y));
+			float grit = (1.-smoothstep(.0,.56,edge))*smoothstep(.06,.27,stone.r);
+			colour *= 1.-near_detail*(.49*max(joint.x,joint.y)+.52*base+.29*grit);
 			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*rain_wetness;
 			colour *= 1.-.27*wet;
-			rough = mix(rough,.2,wet);
+			rough = mix(rough,.29,wet);
+			if (boulevard_night) {
+				vec2 lamp = vec2(block.x-6.8,abs(block.y-29.)-10.);
+				float glow = 1./(1.+.19*dot(lamp,lamp));
+				radiance += glow*vec3(.205,.09,.034)*(.48+.92*stone.r)*near_detail;
+			}
 		}
+	} else if (rain_wetness>0. && top>.5 && world.y<0.) {
+		float wear = smoothstep(.65,.85,texture(asphalt_r,metres*.47).r);
+		colour *= 1.-.48*wear*near_detail;
+		rough = .35+.19*wear;
 	} else if(frost>0. && top>.5 && world.y<0. && distance_m<72.) {
 		float scuff = texture(asphalt_r,metres*.48).r;
 		float wear = smoothstep(.65,.84,scuff)*near_detail;

@@ -130,7 +130,9 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 		for z in [-36,36]:
 			var p := Vector3(side*11,.38,z)
 			road.append([p,Vector3(2.8,.9,2.8),STONE,4])
-			road.append([p+Vector3.UP*.72,Vector3(2.5,.65,2.5),Color("47694e"),0])
+			road.append([p+Vector3.UP*.45,Vector3(2.86,.12,2.86),GOLD,3])
+			road.append([p+Vector3.UP*.51,Vector3(2.5,.09,2.5),Color("475446"),0])
+			road.append([p-Vector3.UP*.32,Vector3(2.86,.2,2.86),STEEL,3])
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)
@@ -574,7 +576,7 @@ func _update_roofs(player: Vector3):
 
 func _build_rain():
 	rain = GPUParticles3D.new()
-	rain.amount = 420 if OS.has_feature("mobile") or OS.has_feature("ios") else 900
+	rain.amount = 420 if city.Visual.mobile() else 900
 	rain.lifetime = 1.1
 	rain.local_coords = false
 	rain.visibility_aabb = AABB(Vector3(-20,-22,-20),Vector3(40,40,40))
@@ -587,8 +589,8 @@ func _build_rain():
 	motion.initial_velocity_max = 18
 	motion.gravity = Vector3(0,-4,0)
 	rain.process_material = motion
-	var streak := BoxMesh.new()
-	streak.size = Vector3(.018,.55,.018)
+	var streak := QuadMesh.new()
+	streak.size = Vector2(.027,.213)
 	rain_material.shader = preload("res://native/aurelia_rain.gdshader")
 	streak.material = rain_material
 	rain.draw_pass_1 = streak

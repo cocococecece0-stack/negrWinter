@@ -132,4 +132,4 @@ static func atmosphere(city, mode: int):
 	city.basic.set_shader_parameter("obsidian",kind==3)
 	city.basic.set_shader_parameter("canal",kind==2)
 	city.basic.set_shader_parameter("rain_wetness",1. if kind==1 and city.chapter.raining else 0.)
-	city.basic.set_shader_parameter("night_rain",kind==1 and dark)
+	city.basic.set_shader_parameter("boulevard_night",kind==1 and dark)

@@ -1,9 +1,10 @@
 extends RefCounted
-## Each tile owns three culled batches. Mesh LODs come from the GLB importer.
+## The street furniture and planted verges are culled per streamed tile.
 const PROPS := ["painted_wooden_bench", "metal_trash_can", "fire_hydrant"]
 var meshes := {}
 var finishes := {}
 var lens_mesh := CylinderMesh.new()
+var trees := MultiMesh.new()
 
 func _init():
 	lens_mesh.top_radius = .136
@@ -22,8 +23,50 @@ func _init():
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat.roughness = .76
 		finishes[id] = mat
+	_planters()
+
+func _planters():
+	# Reuse one copy of the lightweight Woodland crown and its bark and leaf
+	# scans. A private mesh keeps the campaign materials untouched.
+	var path := "res://assets/environment/"
+	var source: Node = load(path+"broadleaf_0_far.glb").instantiate()
+	var part := source as MeshInstance3D
+	if not part: part = source.find_children("*","MeshInstance3D",true,false)[0]
+	var tree := part.mesh.duplicate() as ArrayMesh
+	source.free()
+	var bark := StandardMaterial3D.new()
+	bark.albedo_texture = load(path+"bark.jpg")
+	bark.normal_enabled = true
+	bark.normal_texture = load(path+"bark_normal.jpg")
+	bark.roughness = .88
+	tree.surface_set_material(0,bark)
+	var leaves := StandardMaterial3D.new()
+	leaves.albedo_texture = load(path+"broadleaf_foliage.png")
+	leaves.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	leaves.alpha_scissor_threshold = .36
+	leaves.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaves.vertex_color_use_as_albedo = true
+	leaves.roughness = .79
+	leaves.backlight_enabled = true
+	leaves.backlight = Color(.17,.21,.08)
+	tree.surface_set_material(1,leaves)
+	trees.transform_format = MultiMesh.TRANSFORM_3D
+	trees.mesh = tree
+	trees.instance_count = 4
+	for i in 4:
+		var scale_value := .43+.04*posmod(i*3,4)
+		var basis := Basis(Vector3.UP,i*1.73).scaled_local(Vector3.ONE*scale_value)
+		var p := Vector3(-11 if i<2 else 11,.81,-36 if i%2 else 36)
+		trees.set_instance_transform(i,Transform3D(basis,p))
 
 func furnish(body: StaticBody3D, manager, station: bool):
+	var foliage := MultiMeshInstance3D.new()
+	foliage.name = "PlanterTrees"
+	foliage.multimesh = trees
+	foliage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foliage.visibility_range_end = 103.
+	foliage.visibility_range_end_margin = 8.
+	body.add_child(foliage)
 	for id in PROPS:
 		var placements: Array[Transform3D] = []
 		for side in [-1,1]:
