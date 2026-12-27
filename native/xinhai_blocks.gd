@@ -11,9 +11,11 @@ const MINT := Color("69d2c7")
 const JADE := Color("206461")
 const SHOP := ["ЧАЙ","ШЁЛК","КНИГИ","ФАРФОР","САД","РЫНОК"]
 var modules := {}
+var column := BoxShape3D.new()
 var distance_mat := ShaderMaterial.new()
 
 func _init():
+	column.size = Vector3(.31,4.65,.4)
 	distance_mat.shader = preload("res://native/xinhai_distance.gdshader")
 
 static func style(cell: Vector2i, index: int) -> int:
@@ -63,8 +65,12 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		city.fronts._highrise(m,true,open,plan%4)
 		modules[key] = m.bake()
 	if not open:
+		# Shared immutable collision shape, no per-post scene node.
 		for i in 7:
-			city._solid(body,center+Vector3((i-3)*4.3,2.23,-signf(center.z)*11.54),Vector3(.31,4.65,.4))
+			var origin := center+Vector3((i-3)*4.3,2.23,-signf(center.z)*11.54)
+			var owner_id: int = body.create_shape_owner(body)
+			body.shape_owner_set_transform(owner_id,Transform3D(Basis.IDENTITY,origin))
+			body.shape_owner_add_shape(owner_id,column)
 	var facade := Kit.place(body,modules[key],"CanalFront",85.)
 	facade.position = center+Vector3(0,-.09,-signf(center.z)*10.)
 	if center.z>0.: facade.rotation.y = PI

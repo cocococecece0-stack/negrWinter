@@ -58,10 +58,12 @@ func _run():
 	assert(city.line.car.has_node("ExpressCabin"))
 	assert(city.canal.port(city).boat.has_node("RiverCabin"))
 	assert(city.canal.port(city).has_node("Exhibit"))
+	var wing: Mesh = city.tiles[city.center].get_node("WingStation").mesh
 	for stop in [-3,0,3]:
 		city.stream(Canal.HUB+Vector3(0,1,stop*100))
 		var tile = city.tiles[city.center]
 		assert(tile.has_node("WingStation"))
+		if stop==0: assert(tile.get_node("WingStation").mesh==wing)
 		if stop<0: assert(tile.has_node("CloudPagoda") and tile.has_node("BambooWalk"))
 		if stop>0: assert(tile.has_node("DockCrane") and tile.has_node("GantryWalk"))
 		assert(city.tiles.size()==25)
@@ -70,6 +72,7 @@ func _run():
 	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
 	assert(not city.tower_material.get_shader_parameter("canal_city"))
 	assert(demo.get_node("Snowfall").visible)
+	assert(roofs.stations.is_empty())
 	assert(roofs.blocks.modules.is_empty() and not roofs.quay.bench)
 	clear_slot()
 	print("PASS: Xinhai roof plans, reflected profiles, tea promenade climb, sky cycle, terminals and cache teardown")

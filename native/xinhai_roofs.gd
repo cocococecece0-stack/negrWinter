@@ -11,11 +11,13 @@ const Marina = preload("res://native/xinhai_marina.gd")
 var marina := Marina.new()
 var quay := Quay.new()
 var blocks := preload("res://native/xinhai_blocks.gd").new()
+var stations := {}
 var gates: ArrayMesh
 var silhouette: ArrayMesh
 var landing: ArrayMesh
 
 func release():
+	stations.clear()
 	blocks.modules.clear()
 	quay = Quay.new()
 	marina = Marina.new()

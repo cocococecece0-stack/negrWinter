@@ -10,7 +10,23 @@ const PALE := Color("dedac2")
 const LIGHT := Color("ffbd77")
 const ICE := Color("80cbd3")
 
-static func station(body, stop: int):
+# The station at z=32 is unloaded as soon as the train reaches either
+# terminus. Keep its mesh until the city exit, never rebake on a return trip.
+static func place(body: StaticBody3D, stop: int, cache: Dictionary):
+	if not cache.has(stop):
+		var meshes := [_station(stop)]
+		if stop!=1:
+			meshes.append(_viaduct(stop))
+			meshes.append(_plaza(stop))
+		cache[stop] = meshes
+	var pieces: Array = cache[stop]
+	Kit.place(body,pieces[0],"WingStation",159.).position = Vector3(8,0,32 if stop==1 else 0)
+	if stop==1: return
+	var node := Kit.place(body,pieces[1],"CloudPagoda" if stop==0 else "DockCrane",231.)
+	node.position.z = -26. if stop==0 else 26.
+	Kit.place(body,pieces[2],"BambooWalk" if stop==0 else "GantryWalk",95.)
+
+static func _station(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .135
 	var paint: Color = [JADE,INK,RED][stop]
@@ -51,9 +67,9 @@ static func station(body, stop: int):
 		m.pose = Transform3D(Basis(Vector3.UP,0. if s>0 else PI),Vector3(0,12,s*6.81))
 		m.box(Vector3.ZERO,Vector3(4.57,1.03,.22),paint,Kit.PAINT)
 		m.lettering(["САДЫ","КАНАЛ","ВЕРФЬ"][stop],Vector3(0,0,.13),4.1,.68,LIGHT)
-	Kit.place(body,m.bake(),"WingStation",159.).position = Vector3(8,0,32 if stop==1 else 0)
+	return m.bake()
 
-static func viaduct(body, stop: int):
+static func _viaduct(stop: int) -> ArrayMesh:
 	# The two transfer bridges cross above the full car envelope (11.31 m).
 	var m := Kit.new()
 	m.lod_error = .079
@@ -96,10 +112,9 @@ static func viaduct(body, stop: int):
 		for s in [-1.,1.]:
 			m.box(Vector3(20,20,s*.72),Vector3(.074,9.1,.074),INK,Kit.METAL)
 		m.box(Vector3(20,15.6,0),Vector3(1.23,.78,2.3),BRASS,Kit.METAL)
-	var node := Kit.place(body,m.bake(),"CloudPagoda" if stop==0 else "DockCrane",231.)
-	node.position.z = -26. if stop==0 else 26.
+	return m.bake()
 
-static func plaza(body, stop: int):
+static func _plaza(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .083
 	for s in [-1.,1.]:
@@ -139,7 +154,7 @@ static func plaza(body, stop: int):
 			m.box(Vector3(-3+j*.54,-.079,s*5.),Vector3(.26,.014,2.36),PALE,Kit.PAINT)
 		m.box(Vector3(-18,-.077,3.87*s),Vector3(29,.017,.12),BRASS,Kit.METAL)
 		m.box(Vector3(26,-.077,2.2*s),Vector3(25,.017,.13),BRASS,Kit.METAL)
-	Kit.place(body,m.bake(),"BambooWalk" if stop==0 else "GantryWalk",95.)
+	return m.bake()
 
 static func carriage(car):
 	var m := Kit.new()

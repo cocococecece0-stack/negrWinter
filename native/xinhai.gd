@@ -244,10 +244,7 @@ func _avenue(city, body, items: Array):
 		city._solid(body,post,Vector3(.84,7.1,.84))
 	if z==0. or absf(z)==300.:
 		var stop := 1 if z==0. else (0 if z<0 else 2)
-		Terminal.station(body,stop)
-		if stop!=1:
-			Terminal.viaduct(body,stop)
-			Terminal.plaza(body,stop)
+		Terminal.place(body,stop,roofs.stations)
 		var platform := 32. if z==0. else 0.
 		city._solid(body,Vector3(8 if z==0. else -20,1.4,platform-1.3),Vector3(2.4,3.,.38))
 		for side in [-1,1]:

@@ -36,3 +36,9 @@ func taper(base: Vector3, height: float, bottom: float, top: float, color: Color
 		var a: int = first+j*4
 		var b: int = a+(step-1)*4+2
 		distant.append_array(PackedInt32Array([a,b,a+1,a,b+1,b]))
+
+func bake(shadow_only := false) -> ArrayMesh:
+	var mesh := super.bake(shadow_only)
+	if not shadow_only:
+		mesh.surface_set_material(0,preload("res://native/xinhai_trim.tres"))
+	return mesh
