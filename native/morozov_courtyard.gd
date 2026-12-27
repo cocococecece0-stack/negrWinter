@@ -8,9 +8,11 @@ const IRON = Color("45535a")
 const RUST = Color("964f35")
 const SNOW = Color("e1eff6")
 const LAMP = Color("ffbd70")
+const ENAMEL = Color("244768")
 
 static func stair(parent: Node3D):
 	var m := Kit.new()
+	m.lod_error = .128
 	for side in [-1.,1.]:
 		for z in [3.08,7.67]:
 			m.box(Vector3(2.37*side,7.,z),Vector3(.27,14.2,.31),PANEL)
@@ -49,8 +51,22 @@ static func stair(parent: Node3D):
 	m.box(Vector3(0,3.08,8.45),Vector3(3.13,.16,1.48),IRON,Kit.METAL)
 	m.box(Vector3(0,3.22,8.45),Vector3(3.21,.13,1.51),SNOW,Kit.SNOW)
 	m.box(Vector3(0,2.98,8.73),Vector3(1.52,.07,.15),LAMP,Kit.LIGHT)
+	# A municipal plate on the concrete landing. Nothing across the opening.
+	m.box(Vector3(0,1.85,7.97),Vector3(3.01,.59,.11),SNOW,Kit.PAINT)
+	m.box(Vector3(0,1.85,8.036),Vector3(2.94,.52,.04),ENAMEL,Kit.PAINT)
+	m.lettering("СЕВЕРНАЯ  12",Vector3(0,1.85,8.067),2.69,.34,SNOW,Kit.PAINT)
+	for j in 6:
+		m.box(Vector3(j*.49-1.225,3.08,9.19),Vector3(.475,.18,.08),GREEN if j%2 else PANEL,Kit.PAINT)
 	for side in [-1.,1.]:
 		m.beam(Vector3(2.25*side,2.5,7.88),Vector3(1.36*side,3.05,8.85),.09,.1,IRON)
+		for floor_id in 3:
+			var y := 4.74+floor_id*2.9
+			m.box(Vector3(1.35*side,y,7.97),Vector3(1.56,.67,.095),GREEN if floor_id!=1 else RUST,Kit.PAINT)
+			m.fine_detail = true
+			for i in 4:
+				m.jamb(Vector3((.76+.39*i)*side,y,8.03),Vector3(.034,.66,.05),PANEL)
+			m.fine_detail = false
+	_vestibule(m)
 	var shadow := Kit.new()
 	shadow.box(Vector3(0,13.42,4.73),Vector3(5.3,.46,7.4),GREEN)
 	shadow.box(Vector3(0,3.14,8.45),Vector3(3.2,.29,1.5),IRON)
@@ -61,8 +77,29 @@ static func stair(parent: Node3D):
 		shadow.box(Vector3(0,1.84+i*2.9,7.84),Vector3(4.54,.89,.19),PANEL)
 	Kit.place(parent,m.bake(),"StairEnclosure",108.,shadow.bake(true))
 
+static func _vestibule(m: Kit):
+	# The existing north door has 1.60 m clear width and a 2.25 m lintel.
+	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,-6.55))
+	m.box(Vector3(0,3.07,-1.72),Vector3(3.71,.16,5.67),GREEN,Kit.PAINT)
+	m.box(Vector3(0,3.21,-1.72),Vector3(3.79,.15,5.74),SNOW,Kit.SNOW)
+	m.box(Vector3(0,2.96,.84),Vector3(1.45,.06,.21),LAMP,Kit.LIGHT)
+	m.box(Vector3(0,2.61,.06),Vector3(2.02,.51,.11),ENAMEL,Kit.PAINT)
+	m.lettering("ПОДЪЕЗД  2",Vector3(0,2.61,.129),1.8,.33,SNOW,Kit.PAINT)
+	for side in [-1.,1.]:
+		m.beam(Vector3(1.53*side,2.37,0),Vector3(1.53*side,3.,.94),.067,.11,IRON)
+		m.box(Vector3(1.23*side,1.15,.03),Vector3(.81,2.36,.12),GREEN,Kit.PAINT)
+		m.box(Vector3(1.23*side,1.61,.12),Vector3(.63,.99,.09),IRON,Kit.METAL)
+		m.box(Vector3(1.23*side,1.61,.18),Vector3(.52,.87,.06),Color("436976"),Kit.GLASS)
+		m.box(Vector3(1.23*side,1.76,.225),Vector3(.55,.046,.042),PANEL)
+		m.box(Vector3(.855*side,1.22,.16),Vector3(.103,2.45,.17),IRON,Kit.METAL)
+		m.box(Vector3(1.66*side,.52,-2.26),Vector3(.11,1.17,4.58),GREEN,Kit.PAINT)
+	m.box(Vector3(1.02,1.36,.26),Vector3(.18,.36,.08),IRON,Kit.METAL)
+	m.box(Vector3(1.02,1.46,.31),Vector3(.105,.045,.02),LAMP,Kit.LIGHT)
+	m.pose = Transform3D.IDENTITY
+
 static func wings(parent: Node3D):
 	var m := Kit.new()
+	m.lod_error = .16
 	for side in [-1.,1.]:
 		for z in [-4.,5.]:
 			var x: float = side*15.
@@ -90,5 +127,27 @@ static func wings(parent: Node3D):
 					m.box(Vector3(0,2.8,.36),Vector3(2.7,.14,1.35),GREEN,Kit.PAINT)
 					m.box(Vector3(0,2.93,.36),Vector3(2.74,.11,1.35),SNOW,Kit.SNOW)
 					m.box(Vector3(0,2.71,.91),Vector3(1.14,.06,.1),LAMP,Kit.LIGHT)
+					if side<0:
+						m.box(Vector3(1.28,2.32,.19),Vector3(.58,.52,.08),ENAMEL,Kit.PAINT)
+						m.lettering("10" if z<0 else "8",Vector3(1.28,2.32,.25),.45,.34,SNOW,Kit.PAINT)
+				if side>0 and face in [0,3]:
+					_workshop(m,z>0.)
 			m.pose = Transform3D.IDENTITY
 	Kit.place(parent,m.bake(),"WinterFronts",110.)
+
+static func _workshop(m: Kit, repair: bool):
+	var accent := RUST if repair else GREEN
+	m.box(Vector3(0,3.27,.19),Vector3(5.96,.76,.44),accent,Kit.PAINT)
+	m.box(Vector3(0,3.68,.23),Vector3(6.15,.1,.61),SNOW,Kit.SNOW)
+	m.lettering("МАСТЕРСКАЯ" if repair else "ПРОДУКТЫ",Vector3(0,3.28,.433),5.45,.52,LAMP)
+	m.fine_detail = true
+	for side in [-1.,1.]:
+		for j in 2:
+			var y := 1.13+.41*j
+			var x: float = side*2.12
+			m.box(Vector3(x,y,.17),Vector3(1.67,.058,.16),PANEL)
+			for k in 5:
+				var tint := accent if (j+k)%3 else Color("c69350")
+				m.box(Vector3(x+.285*(k-2),y+.15,.18),Vector3(.22,.24,.08),tint,Kit.PAINT)
+		m.box(Vector3(side*2.12,2.27,.13),Vector3(1.58,.044,.08),LAMP,Kit.LIGHT)
+	m.fine_detail = false

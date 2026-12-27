@@ -13,11 +13,7 @@ func _ready() -> void:
 	var concrete := _mat(Color(0.39, 0.42, 0.45), 0.92)
 	var ice: Material = get_parent().get_node("WinterStreet").materials.ice
 	# One MultiMesh draw per material and primitive type, no per-prop scripts.
-	var drift := SphereMesh.new()
-	drift.radius = .5
-	drift.height = 1.0
-	drift.radial_segments = 9
-	drift.rings = 4
+	var drift := _windrow()
 	_add_batch(drift, snow, _snow_drifts())
 	_batch_boxes(_curbs(), concrete, Vector3.ONE)
 	_batch_boxes(_bollards(), metal, Vector3.ONE)
@@ -27,6 +23,32 @@ func _ready() -> void:
 		_batch_cones(_tree_canopies(), needles, 1.2, 3.1)
 		_batch_cones(_snowy_tree_tips(), snow, 0.63, 1.0)
 		tree_count = 16
+
+# A wind-blown crest and a skirt ending below grade. The same 30 triangles
+# serve snow and the much flatter ice edge. No buried half of a sphere.
+func _windrow() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	st.set_uv(Vector2(.58,.44))
+	st.add_vertex(Vector3(.083,.52,-.06))
+	for i in 10:
+		var a := i*TAU*.1
+		var v := Vector3(cos(a),0.,sin(a))
+		var r := .49+.043*cos(3.*a)+.04*sin(4.*a)
+		st.set_normal((v*.62+Vector3.UP).normalized())
+		st.set_uv(Vector2(.54,.464)+Vector2(v.x,v.z)*r*.71)
+		st.add_vertex(v*(r*.71)+Vector3(.04,.308+.07*sin(3.*a),-.036))
+		st.set_normal((v+Vector3.UP*.21).normalized())
+		st.set_uv(Vector2(.5,.5)+Vector2(v.x,v.z)*r)
+		st.add_vertex(v*r-Vector3.UP*.29)
+	for i in 10:
+		var a := 1+i*2
+		var b := 1+(i+1)%10*2
+		for index in [0,a,b,a,a+1,b,b,a+1,b+1]:
+			st.add_index(index)
+	st.generate_tangents()
+	return st.commit()
 
 func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -76,10 +98,11 @@ func _snow_drifts() -> Array[Transform3D]:
 	var items: Array[Transform3D] = []
 	for side in [-1, 1]:
 		for i in 20:
-			var z := -19.0 + i * 2.0
-			var width := 0.42 + float((i * 7) % 6) * 0.12
-			items.append(_transform(Vector3(side*9.2,.015,z),Vector3(1.6+width,.4+width*.4,3.25)))
-			items.append(_transform(Vector3(side*4.95,-.06,z+.33),Vector3(width*1.4,width*.37,2.9)))
+			var z := -19.0+i*2.0+.24*sin(i*7.7+side)
+			var width := .74+.31*cos(i*2.1+side)+.10*sin(i*9.1)
+			var yaw := .18*cos(i*3.8)
+			items.append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3(1.6+width,.4+width*.4,3.25)),Vector3(side*9.2,.015,z)))
+			items.append(Transform3D(Basis(Vector3.UP,-yaw).scaled_local(Vector3(width*1.53,width*.41,3.5)),Vector3(side*4.95,-.067,z+.33)))
 	return items
 
 func _curbs() -> Array[Transform3D]:

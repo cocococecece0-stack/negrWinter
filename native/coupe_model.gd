@@ -28,12 +28,12 @@ func box(pos:Vector3,size:Vector3,m:Material,parent:Node3D)->MeshInstance3D:
 	return car.box_piece(pos,size,m,parent)
 
 
-func oval(pos:Vector3,size:Vector3,m:Material,parent:Node3D)->MeshInstance3D:
+func oval(pos:Vector3,size:Vector3,m:Material,parent:Node3D,segments:=24,rings:=14)->MeshInstance3D:
 	var shape:=SphereMesh.new()
 	shape.radius=.5
 	shape.height=1.
-	shape.radial_segments=24
-	shape.rings=14
+	shape.radial_segments=segments
+	shape.rings=rings
 	var mesh:MeshInstance3D=car.mesh_piece(shape,m,pos,parent)
 	mesh.scale=size
 	return mesh
@@ -357,7 +357,8 @@ func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
 		var endpoint := float(side)
 		var center := Vector3(0, .61, STATIONS[0].x if side == 0 else STATIONS[-1].x)
 		var cap := func(u: float, v: float): return center.lerp(body_point(endpoint, v), u)
-		surface(cap, 3, 28, car.paint, car, side == 0)
+		# Flat end cap. Preserve the contour without subdividing its radius.
+		surface(cap, 1, 28, car.paint, car, side == 0)
 	for patch in [[0., .325, 0., 1., car.glass], [.325, .70, 0., .24, car.glass],
 			[.325, .70, .24, .76, car.paint], [.325, .70, .76, 1., car.glass],
 			[.70, 1., 0., 1., car.glass]]:
@@ -384,7 +385,7 @@ func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
 			tyre.bottom_radius = .438
 			tyre.height = .30
 			tyre.radial_segments = 24
-			tyre.rings = 1
+			tyre.rings = 0
 			var wheel: MeshInstance3D = car.mesh_piece(tyre, car.rubber, Vector3(s * .904, y, z), wheel_parent)
 			wheel.rotation.z = PI * .5
 			var rim := CylinderMesh.new()
@@ -392,7 +393,7 @@ func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
 			rim.bottom_radius = .29
 			rim.height = .04
 			rim.radial_segments = 24
-			rim.rings = 1
+			rim.rings = 0
 			var hub: MeshInstance3D = car.mesh_piece(rim, car.metal, Vector3(s * 1.061, y, z), wheel_parent)
 			hub.rotation.z = PI * .5
 			for k in 5:
@@ -400,7 +401,7 @@ func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
 				var spoke := box(Vector3(s * 1.086, y + .14 * cos(angle), z + .14 * sin(angle)), Vector3(.016, .22, .046), trim, wheel_parent)
 				spoke.rotation.x = angle
 		# Mirrors and two pairs of inset lamp lenses.
-		oval(Vector3(s * .99, 1.08, -.68), Vector3(.23, .12, .18), car.paint, car)
+		oval(Vector3(s * .99, 1.08, -.68), Vector3(.23, .12, .18), car.paint, car, 12, 6)
 		box(Vector3(s * .63, .79, -2.12), Vector3(.43, .085, .075), car.light_material, car)
 		box(Vector3(s * .62, .78, 2.10), Vector3(.42, .10, .085), car.tail_material, car)
 		box(Vector3(s * .97, .80, .22), Vector3(.035, .036, .15), trim, car)

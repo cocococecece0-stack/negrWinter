@@ -60,7 +60,13 @@ func _run():
 		var batches := 0
 		var furniture := 0
 		var corners := 0
+		var gables := 0
 		for batch in city.tiles[city.center].get_children():
+			if batch is MeshInstance3D and batch.mesh in city.fronts.roofs.values():
+				gables += 1
+				assert(batch.mesh.get_surface_count()==1)
+				assert(batch.mesh.surface_get_array_index_len(0)<1000)
+				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			if batch is MeshInstance3D and batch.mesh in city.fronts.cache.values():
 				corners += 1
 				assert(batch.mesh.get_surface_count()==1)
@@ -82,6 +88,8 @@ func _run():
 				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
 		assert(corners==(2 if i in [3,7] else 4))
+		if i==1: assert(gables==3)
+		if i not in [1,2,3,6]: assert(gables==0)
 		assert(furniture == (3 if i == 8 else 0))
 		assert(demo.player.is_physics_processing())
 		demo.player.touch_move = Vector2(0,-1)

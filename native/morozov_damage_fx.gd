@@ -15,6 +15,11 @@ func _ready() -> void:
 	dust = GPUParticles3D.new()
 	dust.one_shot = true
 	dust.emitting = false
+	# Idle emitters can still submit their full capacity to both sun cascades.
+	# Keep shadows on the actual debris and draw the dust only during its burst.
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dust.hide()
+	dust.finished.connect(dust.hide)
 	dust.amount = 42 if OS.has_feature("mobile") or OS.has_feature("ios") else 80
 	dust.lifetime = 1.3
 	dust.explosiveness = 1.0
@@ -53,12 +58,14 @@ func show_collapse() -> void:
 		var tween := piece.create_tween().set_parallel()
 		tween.tween_property(piece,"position",destination,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.tween_property(piece,"rotation",piece.rotation+Vector3(1.7,.8,2.2),duration)
+	dust.show()
 	dust.restart()
 	dust.emitting = true
 
 func show_restored() -> void:
 	_clear_fragments()
 	dust.emitting = false
+	dust.hide()
 
 func _clear_fragments() -> void:
 	for piece in fragments:

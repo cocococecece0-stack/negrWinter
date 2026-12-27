@@ -12,6 +12,7 @@ const GOLD = Color("e6b764")
 const SNOW = Color("e6edf5")
 const AMBER = Color("ffc87e")
 var cache := {}
+var roofs := {}
 
 func decorate(body: Node3D, blocks: Array, district: int):
 	for block in blocks:
@@ -24,25 +25,60 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		var brick := district in [1,2,3,6]
 		var family := 3 if district==9 else 2 if district==8 else 1 if brick else 0
 		var rows := mini(4,roundi((p.y+size.y*.5+.09)/3.15))
-		var variant := posmod(roundi(body.position.x*.01+body.position.z*.01)+int(p.x>0.)+int(p.z<0.),2)
+		var variant := posmod(roundi(body.position.x*.01+body.position.z*.03)+int(p.x>0.)+2*int(p.z<0.),4)
 		var key := Vector4i(family,rows,int(open),variant)
 		if not cache.has(key):
 			var m := Kit.new()
+			m.lod_error = .105
 			for face in 2:
 				var basis := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(basis,basis.z*10.)
-				if district<8: _winter(m,rows,brick,variant)
-				else: _highrise(m,family==3,open,variant)
+				if district<8: _winter(m,rows,brick,(variant+face)%4)
+				else: _highrise(m,family==3,open,(variant+face)%4)
 			cache[key] = m.bake()
 		var node := Kit.place(body,cache[key],"StreetCorner",76. if district<8 else 83.)
 		var orient := (0 if p.x<0. else 3) if p.z<0. else (1 if p.x<0. else 2)
 		# Scale in parent axes after rotating, so a rectangular footprint fits
 		# exactly even if the short elevation faces the other street.
 		node.transform = Transform3D(Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*Basis(Vector3.UP,orient*PI*.5),Vector3(p.x,-.09,p.z))
+		if brick and variant!=3:
+			if not roofs.has(variant): roofs[variant] = _gable(variant)
+			var roof := Kit.place(body,roofs[variant],"SnowRoof",155.)
+			roof.transform = node.transform.translated(Vector3.UP*(size.y+.25))
+
+func _gable(variant: int) -> ArrayMesh:
+	# Vary the pitch and masonry, keeping the original roof plant inside.
+	var m := Kit.new()
+	m.lod_error = .14
+	var ridge := 3.1+variant*.6
+	var wall := Color("835946") if variant!=1 else Color("756458")
+	for sign_x in [-1.,1.]:
+		var a := Vector3(sign_x*10.68,0,-10.62)
+		var b := Vector3(sign_x*.32,ridge,-10.62)
+		var span := Vector3.BACK*21.24
+		if sign_x<0.: m.face(a,a+span,b+span,b,SNOW,Kit.SNOW)
+		else: m.face(a,b,b+span,a+span,SNOW,Kit.SNOW)
+		m.box(Vector3(sign_x*10.46,-.08,0),Vector3(.4,.24,21.24),STEEL,Kit.METAL)
+	m.box(Vector3(0,ridge,0),Vector3(.72,.21,21.4),SNOW,Kit.SNOW)
+	for side in [-1.,1.]:
+		m.pose = Transform3D(Basis(Vector3.UP,0. if side>0 else PI),Vector3(0,0,side*10.15))
+		m.face(Vector3(-10.4,-.07,0),Vector3(10.4,-.07,0),Vector3(.36,ridge,0),Vector3(-.36,ridge,0),wall,Kit.PAINT)
+		for s in [-1.,1.]:
+			m.beam(Vector3(s*10.65,0,.42),Vector3(s*.27,ridge,.42),.25,.36,IVORY,Kit.STONE)
+		m.box(Vector3(0,1.4,.12),Vector3(1.66,.96,.28),IVORY)
+		m.box(Vector3(0,1.4,.28),Vector3(1.4,.78,.08),STEEL,Kit.GLASS)
+		m.fine_detail = true
+		for i in 4:
+			m.box(Vector3(0,1.13+.18*i,.36),Vector3(1.35,.045,.13),STEEL,Kit.METAL)
+		m.fine_detail = false
+		m.box(Vector3(3.7,2.,-4.6),Vector3(.98,4.3,1.12),wall)
+		m.box(Vector3(3.7,4.21,-4.6),Vector3(1.19,.19,1.32),SNOW,Kit.SNOW)
+	return m.bake()
 
 func _winter(m: Kit, rows: int, brick: bool, variant: int):
-	var accent := Color("815341") if brick else (TEAL if variant else Color("5c6878"))
+	var accent: Color = [Color("8f4631"),TEAL,Color("556e84"),Color("7a463c")][variant]
 	var casing := Color("c1a68c") if brick else IVORY
+	var shop := brick and variant in [0,2]
 	m.box(Vector3(0,.26,.052),Vector3(20.,.5,.14),STEEL)
 	for edge in [-1.,1.]:
 		m.taper(Vector3(edge*9.58,.15,.18),rows*3.15,.092,.092,STEEL,Kit.METAL)
@@ -50,30 +86,81 @@ func _winter(m: Kit, rows: int, brick: bool, variant: int):
 		var y := row*3.15
 		for bay in 6:
 			var x := (bay-2.5)*20./6.
-			if row==0 and bay==2+variant:
-				_door(m,x,accent)
+			if row==0 and bay==2+variant%2:
+				_door(m,x,accent,shop)
 				continue
 			# Returns flank the very same aperture as the procedural distant wall.
+			m.fine_detail = true
 			for side in [-1.,1.]:
-				m.box(Vector3(x+side*1.14,y+1.61,.07),Vector3(.098,1.88,.18),casing)
+				m.jamb(Vector3(x+side*1.14,y+1.61,.07),Vector3(.098,1.88,.18),casing)
 			m.box(Vector3(x,y+2.54,.08),Vector3(2.43,.16,.25),casing)
 			m.box(Vector3(x,y+.67,.12),Vector3(2.47,.16,.41),STEEL,Kit.METAL)
+			m.fine_detail = false
 			m.box(Vector3(x,y+.765,.16),Vector3(2.49,.07,.4),SNOW,Kit.SNOW)
-			if row>0 and (bay==1 or bay==4) and not brick:
+			if row>0 and (bay==1 or bay==4) and (not brick or variant==1):
 				m.box(Vector3(x,y+.14,.61),Vector3(2.85,.21,1.23),IVORY)
 				m.box(Vector3(x,y+.59,1.18),Vector3(2.75,.74,.09),accent,Kit.PAINT)
+				m.fine_detail = true
+				if (variant+row+bay)%3==1:
+					m.box(Vector3(x,y+1.74,1.18),Vector3(2.64,1.49,.08),Color("466574"),Kit.GLASS)
+					for j in 4:
+						m.jamb(Vector3(x+(j-1.5)*.9,y+1.79,1.26),Vector3(.067,1.63,.11),IVORY)
+					m.box(Vector3(x,y+2.59,.62),Vector3(2.82,.12,1.45),SNOW,Kit.SNOW)
 				for j in 7:
-					m.box(Vector3(x+j*.44-1.32,y+.7,1.25),Vector3(.05,.96,.06),STEEL,Kit.METAL)
+					m.jamb(Vector3(x+j*.44-1.32,y+.7,1.25),Vector3(.05,.96,.06),STEEL,Kit.METAL)
 				for side in [-1.,1.]:
 					m.box(Vector3(x+side*1.34,y+.74,.61),Vector3(.075,.8,1.2),accent,Kit.PAINT)
 				m.box(Vector3(x,y+1.18,1.21),Vector3(2.9,.095,.17),SNOW,Kit.SNOW)
+				m.fine_detail = false
 		if brick: m.box(Vector3(0,y+3.08,.1),Vector3(20.3,.15,.28),casing)
+	if shop: _shop(m,accent,variant)
+	else:
+		var x := 1.67 if variant%2 else -1.67
+		m.box(Vector3(x+1.51,2.19,.28),Vector3(.76,.5,.13),Color("2e4e65"),Kit.PAINT)
+		m.lettering(["14","8","25","12"][variant],Vector3(x+1.51,2.19,.36),.59,.34,IVORY,Kit.PAINT)
+	_stoop(m,accent,6.1 if variant<2 else -5.8)
 
-func _door(m: Kit, x: float, accent: Color):
+func _stoop(m: Kit, accent: Color, x: float):
+	# Keep the furniture against the plinth, clear of the doors on both sides.
+	m.fine_detail = true
+	for s in [-1.,1.]:
+		m.box(Vector3(x+.94*s,.17,.55),Vector3(.09,.52,.61),STEEL,Kit.METAL)
+		m.beam(Vector3(x+.94*s,.31,.29),Vector3(x+.94*s,1.01,.15),.085,.075,STEEL)
+	for i in 3:
+		m.box(Vector3(x,.43,.39+.17*i),Vector3(2.6,.065,.15),accent,Kit.PAINT)
+		m.box(Vector3(x,.66+.13*i,.31-.024*i),Vector3(2.6,.105,.065),accent,Kit.PAINT)
+	m.box(Vector3(x,.99,.26),Vector3(2.62,.047,.09),SNOW,Kit.SNOW)
+	m.box(Vector3(x-.68,.49,.52),Vector3(1.2,.074,.58),SNOW,Kit.SNOW)
+	var bin := Vector3(x+1.95,-.08,.52)
+	m.taper(bin,.85,.23,.31,STEEL,Kit.PAINT)
+	m.taper(bin+Vector3.UP*.78,.07,.326,.326,IVORY,Kit.METAL)
+	for sign_x in [-1.,1.]:
+		m.box(bin+Vector3(sign_x*.32,.58,0),Vector3(.052,.96,.07),STEEL,Kit.METAL)
+	m.box(bin+Vector3.UP*1.05,Vector3(.73,.06,.59),SNOW,Kit.SNOW)
+	m.fine_detail = false
+
+func _shop(m: Kit, accent: Color, variant: int):
+	m.box(Vector3(0,2.86,.31),Vector3(6.92,.64,.58),accent,Kit.PAINT)
+	m.box(Vector3(0,3.21,.34),Vector3(7.12,.13,.72),SNOW,Kit.SNOW)
+	m.lettering("ПЕКАРНЯ" if variant==0 else "АТЕЛЬЕ",Vector3(0,2.85,.62),5.,.46,AMBER)
+	for i in 13:
+		var color := accent if i%2==0 else IVORY
+		var x := (i-6)*.51
+		m.box(Vector3(x,2.35,.91),Vector3(.509,.088,1.39),color,Kit.PAINT,Basis(Vector3.RIGHT,.32))
+		m.box(Vector3(x,2.06,1.56),Vector3(.509,.18,.085),color,Kit.PAINT)
+	m.fine_detail = true
+	for j in 2:
+		m.box(Vector3(1.66,.92+j*.42,.26),Vector3(2.16,.085,.31),IVORY)
+		for k in 5:
+			m.box(Vector3(.86+.4*k,1.07+j*.42,.22),Vector3(.31,.23,.19),COPPER if k%2 else accent,Kit.PAINT)
+	m.fine_detail = false
+
+func _door(m: Kit, x: float, accent: Color, shop: bool):
 	m.box(Vector3(x,1.38,.09),Vector3(2.46,2.76,.23),STEEL,Kit.METAL)
 	m.box(Vector3(x,1.28,.23),Vector3(1.9,2.45,.12),accent,Kit.PAINT)
 	m.box(Vector3(x,2.07,.31),Vector3(1.53,.47,.08),Color("334956"),Kit.GLASS)
 	m.box(Vector3(x+.73,1.17,.34),Vector3(.07,.51,.08),IVORY,Kit.METAL)
+	if shop: return
 	m.box(Vector3(x,2.74,.57),Vector3(3.22,.18,1.44),STEEL,Kit.METAL)
 	m.box(Vector3(x,2.88,.57),Vector3(3.28,.15,1.49),SNOW,Kit.SNOW)
 	m.box(Vector3(x,2.61,.59),Vector3(.81,.08,.16),AMBER,Kit.LIGHT)

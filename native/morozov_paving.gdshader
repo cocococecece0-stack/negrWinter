@@ -105,28 +105,46 @@ void fragment(){
 			vec2 road = abs(mod(world.xz+50.,100.)-50.);
 			bool yard = abs(world.x)<5.1 && abs(world.z)<21.;
 			float curb = yard ? road.x : min(road.x,road.y);
-			float grain = texture(snow,metres*.26).r;
+			float along = yard || road.x<road.y ? world.z : world.x;
+			// Broad wind bands survive the mip chain. Let the scanned fine
+			// aggregate break up their edges instead of covering the whole road.
+			vec2 lane_uv = vec2(curb,along);
+			float grain = texture(snow,metres*.137).r;
+			float band = textureLod(snow,lane_uv*vec2(.051,.018),1.65).r;
 			float fleck = texture(asphalt_r,metres*vec2(.83,.47)).r;
 			float lane = yard ? 2.26 : 3.45;
-			float tracks = abs(abs(curb-lane+.065*sin(world.z*.32))-.84);
-			float tread = 1.-smoothstep(.09,.28,tracks+.12*(fleck-.5));
+			float tracks = abs(abs(curb-lane+.075*sin(along*.32))-.84);
+			float tread = 1.-smoothstep(.10,.27,tracks+.07*(fleck-.6));
 			float rim = curb/(yard ? 5. : 7.);
-			float bank = smoothstep(.48,1.,rim+.55*(grain-.75));
-			float slush = smoothstep(.42,.91,grain*.47+fleck*.29+bank*.61+frost*.42);
-			slush *= (1.-.87*tread)*near_detail;
-			float ice = smoothstep(.42,.77,damp+.42*tread)*(1.-slush)*near_detail;
-			colour = mix(colour,vec3(.54,.65,.77)*grain,slush);
+			float bank = smoothstep(.59,.985,rim+.46*(band-.66)+.13*(grain-.65));
+			float salt = smoothstep(.43,.85,band+.36*(grain-.7));
+			float slush = smoothstep(.4,.84,.23*grain+.43*band+.09*fleck+bank*.42+frost*.32);
+			slush *= (1.-.86*tread)*near_detail;
+			float ice = (.32*damp+.61*tread)*(1.-slush)*near_detail;
+			float grime = smoothstep(.56,.87,rim)*(1.-.72*salt);
+			vec3 packed = mix(vec3(.42,.52,.64),vec3(.27,.218,.178),grime);
+			colour = mix(colour,packed*(.55+.39*grain+.18*salt),slush);
 			colour += vec3(.032,.049,.064)*ice;
 			rough = mix(mix(rough,.91,slush),.13,ice);
-			strength *= 1.-.4*slush-.68*ice;
+			strength *= 1.-.61*slush-.52*ice;
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;
 		colour *= .63 + .56*texture(snow,st).rgb;
 		if(distance_m<92.) bump = texture(snow_n,st).rgb;
 		float drift = texture(snow,metres*.037).r;
-		colour *= .84+.26*drift;
-		rough = .76+.19*drift;
+		colour *= .62+.53*drift;
+		if (top>.5 && world.y<0. && distance_m<64.) {
+			vec2 block = abs(mod(world.xz+50.,100.)-50.);
+			vec2 foot = abs(block-vec2(12.));
+			float path = min(foot.x,foot.y);
+			float footfall = 1.-smoothstep(.89,1.72,path+.73*(drift-.67));
+			float grit = texture(asphalt_r,metres*.197).r;
+			float compact = footfall*near_detail*(.49+.36*grit);
+			colour *= (1.-compact*vec3(.27,.31,.35))*(.83+.25*grit);
+			rough -= .28*compact;
+		}
+		rough += .19*drift-.08;
 		strength = .28;
 	} else if(kind > 2.5 && kind < 3.5){
 		vec2 st = metres/2.5;
@@ -194,6 +212,11 @@ void fragment(){
 			colour *= 1.-.27*wet;
 			rough = mix(rough,.2,wet);
 		}
+	} else if(frost>0. && top>.5 && world.y<0. && distance_m<72.) {
+		float scuff = texture(asphalt_r,metres*.48).r;
+		float wear = smoothstep(.65,.84,scuff)*near_detail;
+		colour *= (.78-.57*wear);
+		rough = .73+.19*wear;
 	}
 	ALBEDO = colour;
 	AO = mix(1.,occlusion,near_detail);
