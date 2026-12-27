@@ -18,6 +18,7 @@ var weather := -1
 var finish: ShaderMaterial
 var lights: Array[OmniLight3D] = []
 
+const Surface = preload("res://native/morozov_surface_detail.gd")
 const ART := "res://assets/shipyard/"
 var panel: MeshInstance3D
 var close_mesh: Mesh
@@ -42,6 +43,8 @@ func install_console(at: Vector3):
 	asset.free()
 	var far_asset: Node = load(ART+"hx07_mobile_far.glb").instantiate()
 	distant_mesh = far_asset.find_child("HX07",true,false).mesh
+	var silhouette := Steel.place(panel,distant_mesh,"CabinetShadow",17.)
+	silhouette.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	far_asset.free()
 
 func _process(_dt: float):
@@ -80,7 +83,7 @@ func _lamp(parent: Node3D, at: Vector3, tint: Color):
 	var lamp := OmniLight3D.new()
 	lamp.omni_range = 7.
 	lamp.light_color = tint
-	lamp.light_energy = 1.75
+	lamp.light_energy = 2.65
 	lamp.position = at
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = 24.
@@ -107,13 +110,13 @@ func _mount(cell):
 	var controls := ShaderMaterial.new()
 	controls.shader = preload("res://native/xinhai_hx07.gdshader")
 	var mobile: bool = city.Visual.mobile()
-	controls.set_shader_parameter("legends",load(ART+("hx07_masks.png" if mobile else "hx07_masks_pc.png")))
+	controls.set_shader_parameter("legends",Surface.vram_plate(ART+("hx07_masks.png" if mobile else "hx07_masks_pc.png")))
 	for suffix in ["","_n","_arm"]:
 		var map: String = {"":"diff","_n":"nor_gl","_arm":"arm"}[suffix]
 		var paint := finish.get_shader_parameter("steel"+suffix) as Texture2D
-		if not mobile: paint = load(ART+"blue_metal_plate_"+map+"_2k.jpg")
+		if not mobile: paint = Surface.vram_plate(ART+"blue_metal_plate_"+map+"_2k.jpg",suffix=="_n")
 		controls.set_shader_parameter("steel"+suffix,paint)
-		var mill: Texture2D = load(ART+"metal_plate_02_"+map+"_1k.jpg")
+		var mill: Texture2D = Surface.vram_plate(ART+"metal_plate_02_"+map+"_1k.jpg",suffix=="_n")
 		controls.set_shader_parameter("mill"+suffix,mill)
 		finish.set_shader_parameter("mill"+suffix,mill)
 	panel.material_override = controls
@@ -129,6 +132,7 @@ func _mount(cell):
 		meshes["bench"] = Fit.new().workbench()
 		meshes["truck"] = Fit.new().forklift()
 		meshes["rack"] = shop.new().freight()
+		meshes["rack_shadow"] = shop.new().rack_shadow()
 		meshes["office"] = Front.new().build(true)
 		meshes["fabrication"] = Front.new().build(false)
 		meshes["crane"] = preload("res://native/xinhai_shipyard_crane.gd").new().build()
@@ -165,8 +169,8 @@ func _mount(cell):
 			var bin := Steel.place(shed,meshes.load_bay,"Reserve",68.)
 			bin.position.x = -3.
 			_skin(bin)
-		_lamp(shed,Vector3(0,4.42,1.56),Color("ffc485"))
-		var stack := Steel.place(quay,meshes.rack,"SteelBins",77.)
+		_lamp(shed,Vector3(-3. if s>0. else 3.,3.94,1.74),Color("ffdaa9"))
+		var stack := Steel.place(quay,meshes.rack,"SteelBins",77.,meshes.rack_shadow)
 		stack.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(32,0,s*6.))
 		_skin(stack)
 

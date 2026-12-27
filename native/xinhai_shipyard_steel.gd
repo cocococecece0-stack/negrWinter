@@ -28,6 +28,21 @@ func wheel(center: Vector3, axis: Vector3, radius: float, width: float, paint: C
 			var b := a.rotated(v,TAU/12.)
 			face(edge,edge+a,edge+b,edge+b.rotated(v,TAU/12.),paint,METAL)
 
+# Cable carriers on the moving bridge. Each span hangs below the
+# supporting channel and terminates at the next trolley shoe.
+func _festoon():
+	var start := Vector3(.768,6.35,-5.8)
+	for i in 8:
+		var end := start+Vector3.BACK*1.45
+		wheel(start,Vector3.RIGHT,.082,.113,STEEL)
+		var last := start
+		for j in range(1,7):
+			var t := j/6.
+			var point := start.lerp(end,t)-Vector3.UP*(2.03*t*(1.-t))
+			tube(last,point,.025,CHARCOAL,5)
+			last = point
+		start = end
+
 func hoist() -> ArrayMesh:
 	lod_error = .084
 	for s: float in [-1.,1.]:
@@ -52,6 +67,11 @@ func hoist() -> ArrayMesh:
 	box(Vector3(0,6.12,0),Vector3(1.54,.22,2.58),BLUE,METAL)
 	wheel(Vector3(0,6.7,0),Vector3.BACK,.39,1.88,STEEL)
 	fine_detail = true
+	_festoon()
+	for s: float in [-1.,1.]:
+		# Rope keeper, bolted drum end and bearing.
+		wheel(Vector3(0,6.7,s*.958),Vector3.BACK,.477,.068,CHARCOAL)
+		wheel(Vector3(0,6.7,s*1.051),Vector3.BACK,.19,.15,SAFETY)
 	for j in 16:
 		tube(Vector3(0,6.7,j*.1-.8),Vector3(0,6.7,j*.1-.774),.404,CHARCOAL,12)
 	fine_detail = false
@@ -70,6 +90,22 @@ func hoist() -> ArrayMesh:
 			box(Vector3(0,y,depth),Vector3(length_m,.113,.104),SAFETY,METAL)
 		for edge: float in [-1.,1.]:
 			box(Vector3(edge*(length_m*.5-.07),0,depth),Vector3(.117,.86,.102),RED,METAL)
+		fine_detail = true
+		for corner: float in [-1.,1.]:
+			for y: float in [-.28,.28]:
+				var bolt := Vector3(corner*(length_m*.5-.07),y,depth+.05)
+				tube(bolt,bolt+Vector3.BACK*.034,.036,STEEL,6)
+		if side%2:
+			lettering("10 t",Vector3(-.96,.04,depth+.011),.72,.242,WHITE,PAINT)
+			lettering("HX 07",Vector3(.96,.04,depth+.011),.81,.194,WHITE,PAINT)
+		fine_detail = false
 		for j in 3:
 			box(Vector3(.31*(j-1),0,depth),Vector3(.148,.619,.027),SAFETY,PAINT,Basis(Vector3.BACK,-.46))
+	pose = Transform3D.IDENTITY
+	# Fork pockets and runners are visible from the operating aisle.
+	for edge: float in [-1.,1.]:
+		var z := edge*.95
+		for offset: float in [-.128,.128]:
+			beam(Vector3(-.93,3.014,z+offset),Vector3(.93,3.014,z+offset),.04,.149,STEEL)
+		strip(Vector3(-.93,2.942,z),Vector3(.93,2.942,z),.31,Vector3.DOWN,CHARCOAL)
 	return bake()
