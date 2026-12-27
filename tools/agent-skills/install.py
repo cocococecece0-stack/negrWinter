@@ -1,5 +1,5 @@
 """Install explicitly selected, pinned repo skills without executing their code."""
-import argparse, hashlib, json, os, re, shutil, tarfile, tempfile, urllib.request
+import argparse, hashlib, json, re, shutil, tarfile, tempfile, time, urllib.error, urllib.request
 from pathlib import Path, PurePosixPath
 HERE=Path(__file__).resolve().parent
 LOCK=json.loads((HERE/"lock.json").read_text())
@@ -14,8 +14,17 @@ def fetch(url, sha, cache):
     dest=cache/sha
     if dest.is_file() and not dest.is_symlink() and digest(dest.read_bytes())==sha:
         return dest.read_bytes()
-    with urllib.request.urlopen(url,timeout=60) as response:
-        data=response.read(LIMIT+1)
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url,timeout=60) as response:
+                data=response.read(LIMIT+1)
+            break
+        except (urllib.error.URLError, TimeoutError) as error:
+            if isinstance(error,urllib.error.HTTPError) and error.code not in (408,429,500,502,503,504):
+                raise
+            if attempt==3:
+                raise
+            time.sleep(2**attempt)
     if len(data)>LIMIT or digest(data)!=sha:
         raise RuntimeError("Archive/file SHA-256 mismatch or too large: "+url)
     with tempfile.NamedTemporaryFile(dir=cache,delete=False) as fp:
