@@ -238,7 +238,7 @@ func _build(key: Vector2i):
 			buildings.append([pos,size,colour])
 			_solid(body,pos,size)
 			ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow,surface])
-			ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
+			if id==1: ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
 			if id == 8 or id == 5:
 				buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
 	if key == CENTERS[id]:
@@ -290,6 +290,7 @@ func stream(p: Vector3):
 	if maxi(absi(next.x-center.x),absi(next.y-center.y))>4:
 		fronts.cache.clear()
 		fronts.roofs.clear()
+		fronts.winter.release()
 	center = next
 	for key in tiles.keys():
 		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
