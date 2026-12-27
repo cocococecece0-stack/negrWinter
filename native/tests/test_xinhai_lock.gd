@@ -26,12 +26,44 @@ func _run():
 		if lot.has_meta("plan"):
 			var bounds: AABB = lot.mesh.get_aabb()
 			assert(bounds.size.x>26. and bounds.size.z>20.)
-			if lot.position.x>0. and lot.position.z>0.:
-				# The service riser descends outside the public room.
-				for v in lot.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-					assert(absf(v.x)>=12.99 or v.y>=5.89)
+			var port: bool = lot.position.x>0. and lot.position.z>0.
+			assert(lot.has_node("Arcade")!=port)
+			assert(lot.has_node("Front") and lot.has_node("Roof"))
+			assert(lot.get_meta("walls").size()==3)
+			var meshes := [lot.mesh]
+			for part in lot.get_children():
+				if part.name=="Silhouette": continue
+				assert(part.mesh.surface_get_material(0)==view.trim)
+				meshes.append(part.mesh)
+			if port:
+				for mesh in meshes:
+					for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+						assert(absf(v.x)>=12.99 or v.y>=5.89)
+			var surface = lot.get_node("Front").mesh.surface_get_arrays(0)
+			var idx: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+			for k in range(0,idx.size(),3):
+				var a: Vector3 = surface[Mesh.ARRAY_VERTEX][idx[k]]
+				var b: Vector3 = surface[Mesh.ARRAY_VERTEX][idx[k+1]]
+				var c: Vector3 = surface[Mesh.ARRAY_VERTEX][idx[k+2]]
+				assert(a!=b and b!=c and a!=c)
+	var steel = parts[0]
+	assert(steel.get_child_count()==14)
+	assert(steel.get_child(1).mesh==steel.get_child(4).mesh)
+	assert(steel.get_child(2).mesh==steel.get_child(5).mesh)
 	for cell in city.tiles:
 		if cell!=ORIGIN: assert(not city.tiles[cell].has_meta("bund"))
+	var planes: Array[Plane] = [Plane(Vector3.RIGHT,Canal.HUB.x)]
+	preload("res://native/xinhai_view.gd")._cafe(tile,planes,Canal.HUB)
+	for batch in tile.get_meta("cafe_batches"):
+		assert(batch[0].visible_instance_count==3)
+	planes[0] = Plane(Vector3.LEFT,-Canal.HUB.x)
+	preload("res://native/xinhai_view.gd")._cafe(tile,planes,Canal.HUB)
+	for batch in tile.get_meta("cafe_batches"):
+		assert(batch[0].visible_instance_count==2)
+	planes.clear()
+	preload("res://native/xinhai_view.gd")._cafe(tile,planes,Canal.HUB)
+	for batch in tile.get_meta("cafe_batches"):
+		assert(batch[0].visible_instance_count==5)
 	var cam: Camera3D = p.camera
 	var original := cam.transform
 	for distance in [42.,137.,134.,142.,44.]:
@@ -41,6 +73,17 @@ func _run():
 		for item in parts: assert(item.visible==(distance<=135.))
 		assert(tile.get_node("CanalTowers").cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		assert(tile.get_node("CanalStreet").visible==(distance<=135.))
+	# Circle one building and pass both sides of each visibility plane.
+	var first_lot = parts[1]
+	for x in [-14.,-12.2,-11.9,0.,11.9,12.2,14.]:
+		for z in [-11.,-8.8,11.]:
+			cam.global_position = first_lot.to_global(Vector3(x,10,z))
+			cam.look_at(first_lot.global_position)
+			view.update(city.line,cam)
+			assert(first_lot.get_node("West").visible==(x< -12.))
+			assert(first_lot.get_node("East").visible==(x>12.))
+			assert(first_lot.get_node("Rear").visible==(z< -9.))
+			assert(first_lot.get_node("Front").visible and first_lot.get_node("Arcade").visible)
 	city.line.set_sky(1)
 	view.update(city.line,cam)
 	for light in tile.get_meta("market_lamps"): assert(light.visible)

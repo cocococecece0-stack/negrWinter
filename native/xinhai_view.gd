@@ -94,6 +94,26 @@ static func _upload(mm: MultiMesh, data: PackedFloat32Array, stride: int):
 		mm.buffer = data
 	mm.visible_instance_count = count
 
+# No new nodes or GPU readback on a camera turn. The imported cafe
+# meshes do not cast shadows. Pack the existing five slots on mask changes.
+static func _cafe(tile: Node3D, planes: Array[Plane], center: Vector3):
+	var bounds: Array = tile.get_meta("cafe_bounds")
+	var mask := 0
+	for j in bounds.size():
+		var box: AABB = bounds[j]
+		if not outside(planes,center+box.get_center(),box.size*.5+Vector3.ONE*.25):
+			mask |= 1<<j
+	if mask==tile.get_meta("cafe_mask"): return
+	tile.set_meta("cafe_mask",mask)
+	for batch in tile.get_meta("cafe_batches"):
+		var mm: MultiMesh = batch[0]
+		var count := 0
+		for j in bounds.size():
+			if mask & (1<<j):
+				mm.set_instance_transform(count,batch[1][j])
+				count += 1
+		mm.visible_instance_count = count
+
 func update(line, camera: Camera3D):
 	var city = line.city
 	var view := camera.get_camera_transform()
@@ -138,10 +158,19 @@ func update(line, camera: Camera3D):
 			for part in tile.get_meta("outside"):
 				part.visible = not closed
 		if tile.has_meta("bund"):
+			if not far and not closed: _cafe(tile,planes,center)
 			for lamp in tile.get_meta("market_lamps"):
 				lamp.visible = last_sky==1 and not closed and not far
 			for house in tile.get_meta("bund"):
 				house.visible = not far and not closed
+				if house.visible and house.has_meta("walls"):
+					# Recesses sit behind a solid perimeter. Leave a full
+					# metre for returns at corners. Never cull projections.
+					var eye_local: Vector3 = house.global_transform.affine_inverse()*eye
+					var walls: Array = house.get_meta("walls")
+					walls[0].visible = not perspective or eye_local.x>12.
+					walls[1].visible = not perspective or eye_local.z< -9.
+					walls[2].visible = not perspective or eye_local.x< -12.
 		var row := tile.get_node_or_null("LockLights") as MultiMeshInstance3D
 		if row:
 			row.visible = not closed and lights_in_view(planes,center,city.canal.roofs.quay.lamp_bounds)

@@ -72,7 +72,11 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 			modules[lot] = river.build(plan,roundi(height/3.15),open,PLANS[plan],-lot.x*lot.y,lot.y)
 		if not modules.has("shades"):
 			modules["shades"] = preload("res://native/xinhai_riverfront.gd").shades()
-		var house := Kit.place(body,modules[lot],"BundHouse",0.,null if open else modules["shades"])
+		var groups: Dictionary = modules[lot]
+		var house := Kit.place(body,groups["Shell"],"BundHouse",0.,null if open else modules["shades"])
+		for label in groups:
+			if label!="Shell": Kit.place(house,groups[label],label,0.)
+		house.set_meta("walls",[house.get_node("East"),house.get_node("Rear"),house.get_node("West")])
 		house.position = center-Vector3.UP*.09
 		if center.z>0.: house.rotation.y = PI
 		house.set_meta("plan",plan)
