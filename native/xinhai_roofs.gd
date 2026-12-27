@@ -10,6 +10,11 @@ var gates: ArrayMesh
 var silhouette: ArrayMesh
 var landing: ArrayMesh
 
+func release():
+	gates = null
+	silhouette = null
+	landing = null
+
 static func _point(x: float, pitch: float, side: float) -> Vector3:
 	var lift := x*x*x*x*(.33+.65*pitch)
 	return Vector3(x*(5.8+.89*pitch),5.12+lift+1.7*pow(1.-pitch,2.),pitch*side*2.68)

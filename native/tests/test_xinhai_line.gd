@@ -220,6 +220,8 @@ func noctis_route():
 	assert(city.night_city and not city.line and not city.xinhai)
 	assert(not city.basic.get_shader_parameter("canal"))
 	assert(city.basic.get_shader_parameter("obsidian"))
+	assert(city.fronts.cache.is_empty() and city.fronts.roofs.is_empty())
+	assert(not city.canal.roofs.gates and not city.canal.roofs.landing)
 	for part in ["CourtArcades","HangingCitadel","LanternHall"]:
 		var meshes = city.night_city.find_children(part,"MeshInstance3D",true,false)
 		assert(meshes.size()==3)

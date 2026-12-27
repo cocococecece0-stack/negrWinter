@@ -279,6 +279,11 @@ func _landmark(id: int, items: Array):
 func stream(p: Vector3):
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
 	if next == center: return
+	# A jump of five tiles leaves no shared cell between the two 5 × 5 grids.
+	# Keep meshes shared on every walking seam, release them on long transfers.
+	if maxi(absi(next.x-center.x),absi(next.y-center.y))>4:
+		fronts.cache.clear()
+		fronts.roofs.clear()
 	center = next
 	for key in tiles.keys():
 		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
@@ -307,6 +312,7 @@ func travel(i: int) -> bool:
 		remove_child(line)
 		line.queue_free()
 		line = null
+		if i!=9: canal.roofs.release()
 	active = true
 	district = i
 	aurelia = i == 8
