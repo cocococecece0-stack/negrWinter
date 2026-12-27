@@ -83,6 +83,40 @@ void fragment(){
 				}
 				color *= 1.-.33*(1.-smoothstep(0.,.95,abs(abs(world.z)-10.)))*step(4.,block.x);
 			}
+			if(abs(world.x)<50. && abs(world.z)>10. && abs(world.z)<50.){
+				// A dark aggregate strip, expansion cuts and a recessed linear
+				// drain between the promenade and the market frontage.
+				float z = abs(world.z);
+				float cut = abs(mod(world.x+1.075,2.15)-1.075);
+				float border = 1.-smoothstep(.59,.64,abs(z-17.65));
+				vec2 st = world.xz*.44;
+				float grain = texture(asphalt_r,st).r;
+				color = mix(color,texture(asphalt,st).rgb*.83,border);
+				bump = mix(bump,texture(asphalt_n,st).rgb,border*close_up);
+				rough = mix(rough,.42+.4*grain,border);
+				float joint = (1.-smoothstep(.006,.018+pixel.x,cut))*close_up;
+				float drain = 1.-smoothstep(.074,.092+pixel.y,abs(z-18.38));
+				float slots = .52+.43*cos(world.x*86.)*(1.-smoothstep(.018,.069,pixel.x));
+				color *= 1.-.36*joint;
+				color = mix(color,vec3(.054,.063,.053)*slots,drain);
+				alloy = max(alloy,drain*.62);
+				arm.r *= 1.-.55*drain-.12*joint;
+				float recess = max(0.,25.-z);
+				float facade = (1.-smoothstep(12.9,14.,abs(block.x-26.)))*(1.-smoothstep(25.,25.2,z));
+				float contact = facade*(1.-smoothstep(0.,1.46,recess));
+				color *= 1.-.37*contact;
+				arm.r *= 1.-.54*contact;
+				if(night || rain>0.){
+					vec3 r = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+					float t = (24.6-z)/max(.05,r.z*sign(world.z));
+					float hit = world.x+r.x*t;
+					float y = r.y*t;
+					float front = (1.-smoothstep(12.,13.,abs(abs(hit)-26.)))*step(z,24.6);
+					float gap = abs(mod(hit-26.*sign(hit),4.3)-2.15);
+					float sign_light = (1.-smoothstep(1.29,1.77,gap))/(1.+4.*abs(y-2.94));
+					glow += vec3(1.,.48,.18)*(.22*contact+.47*rain*front*sign_light)*(night ? 1. : .46);
+				}
+			}
 			if(rain>0.){
 				// Water collects in the joints before it films the crowns.
 				float wet = clamp(.25+2.7*(1.-arm.r)+.26*(1.-arm.g),0.,1.)*rain*close_up;
@@ -102,7 +136,7 @@ void fragment(){
 			}
 			if(night && abs(world.z)<25.){
 				vec2 delta = vec2(mod(block.x-4.5,11.)-5.5,abs(world.z)-9.71);
-				glow = vec3(.21,.078,.016)*close_up/(1.+.53*dot(delta,delta));
+				glow += vec3(.21,.078,.016)*close_up/(1.+.53*dot(delta,delta));
 			}
 		}
 	}

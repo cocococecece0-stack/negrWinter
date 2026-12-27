@@ -56,6 +56,9 @@ func _run():
 		var visible := Viewport.RENDER_INFO_TYPE_VISIBLE
 		var shadow := Viewport.RENDER_INFO_TYPE_SHADOW
 		var probe := root.get_texture().get_image()
+		if view[0] in ["quay","arcade","cross","shop"] and RenderingServer.get_current_rendering_method()=="mobile":
+			probe.resize(544,306,Image.INTERPOLATE_LANCZOS)
+			print("CHECK_",view[0]," ",Marshalls.raw_to_base64(probe.save_jpg_to_buffer(.86)))
 		probe.resize(32,18,Image.INTERPOLATE_LANCZOS)
 		var mean := 0.
 		for x in 32:

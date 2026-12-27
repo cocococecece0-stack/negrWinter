@@ -34,18 +34,19 @@ func _on_weather(preset: int):
 	var wet := mode==3
 	var night := mode==1
 	if mode==0:
-		sky.sky_top_color = Color("425979")
-		sky.sky_horizon_color = Color("f2ac77")
+		sky.sky_top_color = Color("455d82")
+		sky.sky_horizon_color = Color("f9bf90")
 		sky.ground_horizon_color = sky.sky_horizon_color
 		sky.ground_bottom_color = Color("52404b")
 		sky.sun_angle_max = 4.2
 		env.fog_light_color = Color("d29879")
-		env.fog_density = .0031
-		env.ambient_light_color = Color("b0b9cb")
-		env.ambient_light_energy = .62
+		env.fog_density = .0021
+		env.ambient_light_color = Color("acc0db")
+		env.ambient_light_energy = .55
+		env.tonemap_exposure = .98
 		sun.light_color = Color("ffbc85")
-		sun.rotation_degrees = Vector3(-17,62,0)
-		sun.light_energy = .79 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.23
+		sun.rotation_degrees = Vector3(-26,37,0)
+		sun.light_energy = .93 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.43
 	if mode!=0:
 		var gl := RenderingServer.get_current_rendering_method()=="gl_compatibility"
 		sky.sky_top_color = Color("050e20") if night else (Color("566c82") if wet else Color("346998"))
@@ -53,13 +54,13 @@ func _on_weather(preset: int):
 		sky.ground_horizon_color = sky.sky_horizon_color
 		sky.ground_bottom_color = sky.sky_top_color.darkened(.42)
 		env.fog_light_color = Color("162541") if night else sky.sky_horizon_color
-		env.fog_density = .0035 if night else (.0056 if wet else .00235)
+		env.fog_density = .0024 if night else (.0042 if wet else .00165)
 		env.ambient_light_color = Color("657fa3") if night else Color("afc2d6")
-		env.ambient_light_energy = .43 if night else (.62 if wet else .76)
+		env.ambient_light_energy = .33 if night else (.66 if wet else .64)
 		env.tonemap_exposure = 1.02 if night else .91
 		sun.light_color = Color("91b3dc") if night else (Color("bbd4df") if wet else Color("fff0d8"))
-		sun.rotation_degrees = Vector3(-38,-34,0) if night else Vector3(-51,49,0)
-		sun.light_energy = (.17 if night else (.62 if wet else 1.51))*(.64 if gl else 1.)
+		sun.rotation_degrees = Vector3(-38,-34,0) if night else Vector3(-48,32,0)
+		sun.light_energy = (.17 if night else (.62 if wet else 1.67))*(.64 if gl else 1.)
 		sky.sun_angle_max = 1.46 if night else (13. if wet else 3.1)
 	var distance_mat: ShaderMaterial = city.canal.roofs.blocks.distance_mat
 	var trim: ShaderMaterial = city.line.view.trim

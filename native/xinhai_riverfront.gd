@@ -42,9 +42,9 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 				var gap := w-pier
 				var tint := PANE.lightened(.036*posmod(i*7+level*11+side,5))
 				var p := Vector3(x,low,offset)
-				_panel(p,gap,0.,3.15,tint,GLASS)
-				# Soffit and sill share their depth with the reveal.
 				var top := .34 if brick else .17
+				_window(p,gap,sill,3.15-top,tint,posmod(i+level*7+side*3+plan,16))
+				# Soffit and sill share their depth with the reveal.
 				jamb(Vector3(x,low+(sill-top)*.5,offset*.5),Vector3(gap,sill+top,-offset),wall if brick else REED,kind if brick else METAL)
 				for h in [sill,3.15-top]:
 					var a := p+Vector3(-gap*.5,h,0)
@@ -71,8 +71,11 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 					for d in [-.8,.8]:
 						if absf(x+d)<13.:
 							jamb(Vector3(x+d,(height+6.3)*.5,.34),Vector3(.12,height-6.3,.7),BRASS,METAL)
+		# Back the last reveal up to the coping at the roofline.
+		box(Vector3(0,height-.18,-.52),Vector3(span,.38,1.1),BONE)
 	pose = Transform3D.IDENTITY
 	box(Vector3(0,height-.07,0),Vector3(26,.14,20),IRON,METAL)
+	if not open: box(Vector3(0,6.16,9.54),Vector3(26,.28,1.45),BONE)
 	if open: box(Vector3(0,6.15,0),Vector3(26,.3,20),BONE)
 	var z := (-1. if plan%2 else 1.)*4.*(-bank)
 	var depth := 2.8+plan%3
@@ -82,6 +85,13 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 	for tier in tiers:
 		_lantern(tier,height,flank,plan,bank)
 	return bake()
+
+func _window(p: Vector3, w: float, low: float, high: float, tint: Color, room: int):
+	# Encode the four UV corners before interpolation. A single surface
+	# shares the same finish stream with stone, hardware and neon.
+	var first := finishes.size()
+	_panel(p,w,low,high,tint,11+room)
+	for k in 4: finishes[first+k].y = [2.,3.,1.,0.][k]
 
 func _panel(p: Vector3, w: float, low: float, high: float, color: Color, kind: int):
 	var a := p+Vector3(-w*.5,low,0)
@@ -116,7 +126,8 @@ func _market(wall: Color, kind: int, plan: int):
 	for i in 6:
 		var x := (i-2.5)*4.3
 		var foot := Vector3(x,0,-.51)
-		_panel(foot,4.3,0.,6.3,PANE,GLASS)
+		_window(foot,4.3,0.,3.47,PANE,i%2)
+		_panel(foot,4.3,3.47,6.3,PANE,GLASS)
 		# Recessed oak shopfront, two doors and transom.
 		for u in [-1.78,-.88,0.,.88,1.78]:
 			jamb(foot+Vector3(u,1.72,.075),Vector3(.095,3.44,.16),trim,ASH)
@@ -145,6 +156,9 @@ func _market(wall: Color, kind: int, plan: int):
 			if n%2==0:
 				strip(hub+d*.91,u+d*.91,.06,Vector3.BACK,BRASS)
 		box(hub+Vector3(0,-.5,-.77),Vector3(3.48,.54,.14),IRON,ASH)
+		# Cove under the arch. The dark backing stops light leaking over signage.
+		box(hub+Vector3(0,-.017,-.43),Vector3(3.58,.12,.97),trim,ASH)
+		box(hub+Vector3(0,-.09,-.24),Vector3(3.29,.036,.075),NIGHT,LIGHT)
 		var name: String = ["RIVER PRESS","JIN   TEA","STUDIO  09","LINEN","TIDAL BOOKS","PORCELAIN"][(i+plan)%6]
 		lettering(name,hub+Vector3(0,-.5,-.686),2.94,.27,NIGHT)
 		var canvas := TILE_RED if plan==3 else Color("276459")
