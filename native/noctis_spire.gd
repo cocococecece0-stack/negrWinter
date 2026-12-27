@@ -101,7 +101,7 @@ static func hall(body: Node3D, side: int):
 	Arcade._gate(m,Vector3.ZERO)
 	for s: int in [-1,1]:
 		m.rose(Vector3(7.84*s,6.,-2.88),4.52,glass)
-	m.pose = Transform3D(Basis(Vector3.UP,PI if side<0 else 0.),Vector3(0,0,-side*14))
+	m.pose = Transform3D(Basis(Vector3.UP,PI if side>0 else 0.),Vector3(0,0,-side*14))
 	Arcade._rib(m,Vector3(0,5.12,0),2.98,5.67,.67,1.74,M.BONE,M.STONE)
 	for s: int in [-1,1]:
 		for x: int in [5,9,12]:
@@ -130,6 +130,14 @@ static func crown(body: Node3D, sky: Node3D):
 			var p := Vector3(j*1.45-11.6,.71,12.48)
 			m.taper(p-Vector3.UP*.78,1.57,.21,.12,M.SLATE,M.STONE,5)
 			m.taper(p+Vector3.UP*.77,.49,.19,.05,M.AMBER,M.LIGHT,5)
+	m.pose = Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(0,-.073,0))
+	m.wheel(Vector3.ZERO,8.,.27,M.BRONZE,M.METAL,48)
+	m.wheel(Vector3.ZERO,5.2,.21,M.BRASS,M.METAL,48)
+	for i in 24:
+		var ray := m.radial(i*PI/12.)
+		m.strip(ray*5.2,ray*(7.7 if i%2 else 10.),.14,Vector3.BACK,M.BRONZE)
+		var end := ray*(5. if i%2 else 2.3)
+		m.strip(ray*.82,end,.12,Vector3.BACK,M.PANES[1],M.GLASS)
 	M.place(body,m.bake(),"CrownParapet",69.)
 	# Revolve with the puzzle instead of advancing a second animation clock.
 	var city := M.new()

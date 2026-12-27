@@ -1,5 +1,6 @@
 extends Node3D
 ## Three southern terraces. Public crossings require both adjacent workshops.
+const Market = preload("res://native/noctis_market.gd")
 const Walker = preload("res://native/aurelia_walker.gd")
 const KEY := "noctis_streets"
 const ROOMS := ["Фонарная","Часовая","Печатный двор"]
@@ -53,15 +54,7 @@ func setup(owner_city):
 	if bits==7 and (stage is int or stage is float):
 		if stage>=0 and stage<=3 and int(stage)==stage: delivery = int(stage)
 	add_child(lanterns)
-	var flames := []
-	for j in 41:
-		for side in [-1,1]:
-			var y := 4.8+.85*cos(j*PI*.25)
-			flames.append([Vector3(j*5.,y,70.+side*2.65),Vector3(.42,.9,.42),Color.WHITE])
-	var amber := StandardMaterial3D.new()
-	amber.emission_enabled = true
-	amber.emission = Color("ff9144")*2.
-	city._batch(lanterns,flames,amber)
+	Market.procession(lanterns)
 	for i in 3:
 		_terrace(i)
 		if i<2: _crossing(i)
@@ -106,9 +99,6 @@ func _terrace(i: int):
 			night._block(body,a,pos+Vector3.UP*.45,Vector3(4,1.1,5.8),INK)
 			for end in [-1,1]:
 				a.append([pos+Vector3(side*1.8,2,end*2.6),Vector3(.19,4,.19),GOLD,3])
-			a.append([pos+Vector3.UP*4,Vector3(5.4,.36,6.6),COLORS[i],0])
-			for k in 6:
-				a.append([pos+Vector3(.5,1.32,k*.77-2.),Vector3(1.6,.66,.65),GOLD if k%2 else STONE,3])
 		for j in 5:
 			var post := Vector3(side*(6+j*4),2,65)
 			night._block(body,a,post,Vector3(.22,4.2,.22),INK)
@@ -119,10 +109,10 @@ func _terrace(i: int):
 	night._block(body,a,Vector3(0,4,98),Vector3(24,8.2,.5),INK)
 	night._block(body,a,Vector3(0,8,89),Vector3(25,.5,20),INK)
 	night._block(body,a,Vector3(0,.48,90),Vector3(3,1.15,1.2),GOLD)
-	for k in 4:
-		a.append([Vector3(0,8.6+k*.8,89),Vector3(26-k*3.,.85,21-k*4.),STONE if k%2 else GOLD,4])
-	for j in 7:
-		glow.append([Vector3(j*3.-9.,6.6,89),Vector3(.18,.23,16.),Color.WHITE])
+	Market.square(body,i)
+	for x in [-4,0,4]:
+		for z in [84,89,94]:
+			glow.append([Vector3(x,6.68,z),Vector3(.42,.66,.42),Color.WHITE])
 	var mat := StandardMaterial3D.new()
 	mat.emission_enabled = true
 	indicators.append(mat)
@@ -149,9 +139,7 @@ func _machine(i: int, body, a: Array):
 	for side in [-1,1]:
 		var p := Vector3(side*7,1.1,90)
 		night._block(body,a,p,Vector3(3,2.4,11),INK)
-		for j in 6:
-			var at := p+Vector3(0,1.8,j*1.8-4.5)
-			a.append([at,Vector3(2,1.,1.5),COLORS[i] if j%2 else GOLD,0])
+	Market.interior(body,i,pivot)
 	night._block(body,a,Vector3(0,.7,94),Vector3(5,1.6,5),STONE)
 	match i:
 		0:
@@ -196,7 +184,7 @@ func refresh():
 	lanterns.visible = delivery==3
 	for i in 3:
 		var color: Color = COLORS[i]
-		indicators[i].emission = color*(1.7 if bits & (1<<i) else .12)
+		indicators[i].emission = color*(.92 if bits & (1<<i) else .12)
 		indicators[i].albedo_color = color
 	for i in 2:
 		var pair := 3<<i
