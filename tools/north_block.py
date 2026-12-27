@@ -60,8 +60,11 @@ class Shell:
         bpy.context.collection.objects.link(bpy.data.objects.new(self.name, mesh))
 
 
-def entrance(m):
+def entrance(m, style):
     p = m.part
+    p(0,1.57,.059,2.44,3.14,.049,RENDER,.79,"f")
+    # A folded apron and a drip nose cast a real shadow under the lintel.
+    p(0,2.687,1.91,2.86,.125,.046,ENAMEL)
     p(0,1.36,.14,1.92,2.56,.17,ZINC)
     for s in (-1,1):
         x = s*.42
@@ -71,7 +74,9 @@ def entrance(m):
             p(x,.86,.28,.66,.65,.028,ZINC,.73)
             p(x,1.76,.302,.038,.63,.027,FRAME)
             p(.12*s,1.34,.32,.04,.37,.14,ZINC)
-            p(1.12*s,1.48,.43,.23,2.82,.84,RENDER,.82)
+            p(1.12*s,1.48,.43,.23,2.82,.84,BRICK if style==1 else RENDER,.82)
+            p(1.12*s,.34,.46,.29,.68,.92,ZINC)
+            p(1.12*s,2.49,.44,.3,.21,.89,FRAME,.87)
             m.pipe((s*1.09,.37,1.74),(s*1.09,1.21,1.74),.032)
             m.pipe((s*1.09,1.21,1.74),(s*1.09,1.32,.78),.034)
     p(0,2.72,.95,2.85,.19,1.91,PANEL)
@@ -85,6 +90,12 @@ def entrance(m):
         for i in range(4):
             p(-.765,1.49-i*.026,.34,.073,.01,.012,FRAME)
         p(1.63,1.78,.34,.69,.91,.056,ZINC)
+        p(1.63,2.24,.38,.75,.035,.16,FRAME)
+        for x in (-1.03,1.03):
+            p(x,.83,1.07,.046,.97,.046,ZINC)
+        for step in range(3):
+            p(0,.126+step*.13,1.961-step*.3,2.447,.029,.062,FRAME,.62)
+        p(0,2.514,.218,1.89,.155,.118,ENAMEL)
         for i in range(3):
             p(1.43+i*.19,1.92-.09*i,.373,.166,.32,.016,FRAME,.84-.17*i)
 
@@ -115,17 +126,27 @@ def block(name, length, style):
     m = Shell(name)
     p = m.part
     rng = random.Random(764+style)
-    pitch = length/7
+    count = [7,5,7][style]
+    pitch = length/count
     p(0,9.45,.033,length,18.9,.042,SEAL,1.,"f")
     for row in range(6):
         y = row*3.15
-        for col in range(-3,4):
+        for col in range(-(count//2),1+count//2):
             x = col*pitch
             tone = rng.uniform(.82,1.08)
             mat = (PANEL,BRICK,RENDER)[style]
             w = pitch-(.027 if not style else .005)
             if not col and not row:
-                entrance(m)
+                entrance(m, style)
+                continue
+            if style==1 and not col:
+                # Protruding brick lift core with staggered stair landing lights.
+                p(0,y+1.568,.493,2.98,3.135,.95,BRICK,.89)
+                p(0,y+.91,.99,1.92,1.05,.054,GLASS)
+                for k in range(-2,3):
+                    p(k*.47,y+.91,1.04,.059,1.095,.097,FRAME)
+                p(0,y+.321,1.06,2.07,.095,.38,SNOW)
+                p(0,y+1.51,1.01,2.21,.14,.24,PANEL)
                 continue
             # Four precast returns around a recessed two-light sash.
             ledge = .85 if col else .38
@@ -147,8 +168,24 @@ def block(name, length, style):
                 p(x,y+ledge,.237,opening+.063,.055,.30,ZINC)
                 p(x,y+ledge+.047,.312,opening,.042,.18,SNOW)
             p(x-opening*.15,mid,.161,.072,h-.08,.082,FRAME)
-            if row and abs(col)==2:
-                balcony(m,x,y,rng.random()<.52,rng.choice([ENAMEL,FRAME,ZINC]))
+            if row and ((not style and abs(col)==2) or (style==1 and col==-1) or (style==2 and col in (-3,1))):
+                balcony(m,x,y,style==2 or rng.random()<.52,rng.choice([ENAMEL,FRAME,ZINC]))
+            if style==1:
+                p(x,y+2.54,.34,opening+.39,.176,.183,BRICK,.57)
+                if row==0 or row==5:
+                    p(x,y+.56,.334,w,.119,.13,BRICK,.56)
+            if style==2 and col in (-2,1):
+                p(x-1.57,y+1.56,.542,.18,3.15,1.02,PANEL)
+            if not far and (row,col) in ((2,1),(3,-1),(1,2),(4,-3)) and abs(col)!=2:
+                # Exterior heat exchanger, folded cover and louvred grille.
+                p(x+.72,y+.436,.552,.79,.55,.49,FRAME,.84)
+                p(x+.61,y+.446,.808,.51,.415,.034,SEAL)
+                for k in range(7):
+                    p(x+.61,y+.27+k*.056,.841,.54,.022,.07,ZINC)
+                p(x+.73,y+.735,.55,.845,.078,.54,SNOW)
+                for a in (.44,1.):
+                    p(x+a,y+.125,.528,.066,.071,.56,ZINC)
+                m.pipe((x+1.08,y+.324,.593),(x+1.24,y+.11,.39),.043)
             if not row:
                 p(x,.27,.311,w,.54,.058,RENDER,.48)
                 if not far and abs(col)==1:
@@ -164,6 +201,45 @@ def block(name, length, style):
                 m.pipe((x,.7+n*3.15,.44),(x,.8+n*3.15,.44),.096)
     p(0,18.76,.37,length,.155,.36,ZINC)
     p(0,18.884,.37,length,.11,.39,SNOW)
+    if style==2:
+        p(0,18.96,.44,length,.27,.84,ENAMEL)
+        p(0,19.13,.58,length,.11,1.14,SNOW)
+    m.finish()
+
+
+def shelter():
+    # Street side is local +Z. Cap the existing closed wing without
+    # occupying any of the console, bench or two passenger openings.
+    m = Shell("Shelter")
+    p = m.part
+    for x in (-2.77,0.,2.77):
+        p(x,1.61,2.988,.052,3.21,.064,ZINC)
+    for x in (-1.41,1.41):
+        p(x,1.53,2.97,2.69,2.97,.078,ENAMEL,.91)
+        p(x,1.83,3.04,2.49,1.98,.08,GLASS)
+        p(x,2.91,3.074,2.65,.086,.21,FRAME,.8)
+        for i in range(3):
+            p(x,.33+.137*i,3.05,2.48,.064,.078,ZINC)
+    for x in (-2.66,-.1,.1,2.66):
+        p(x,1.86,3.087,.069,2.18,.115,FRAME)
+        if not far:
+            for y in (.9,2.79):
+                p(x,y,3.156,.035,.035,.037,ZINC)
+    for x in (-1.41,1.41):
+        p(x,1.12,3.087,2.61,.079,.102,FRAME)
+        p(x,.802,3.08,2.65,.087,.17,SNOW)
+    p(0,3.28,3.36,6.85,.51,.145,ENAMEL)
+    p(0,3.573,3.363,6.88,.093,.16,SNOW)
+    p(-1.41,2.,3.105,1.74,1.44,.055,FRAME)
+    p(-1.41,2.482,3.135,1.74,.47,.025,ENAMEL)
+    if not far:
+        for col in range(2):
+            for row in range(6):
+                p(-1.84+col*.84,2.117-row*.134,3.144,.687-.026*((row*7+col)%5),.018,.017,ZINC)
+    for x in (-3.13,3.13):
+        m.pipe((x,.18,3.21),(x,3.64,3.21),.066)
+        m.pipe((x,.23,3.21),(x,.07,3.42),.068)
+        p(x,1.63,3.06,.104,3.23,.11,ZINC)
     m.finish()
 
 
@@ -171,4 +247,7 @@ for profile in ("mobile", "mobile_far", "pc"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     pc, far = profile=="pc", profile=="mobile_far"
     block("Panel",18.78624,0)
+    block("Brick",16.59198,1)
+    block("Loggia",23.33397,2)
+    shelter()
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(profile+".blend")))

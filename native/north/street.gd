@@ -1,79 +1,153 @@
 extends Node3D
 ## Stream with the parent 100 m tile. Only the street-facing side is replaced.
 const Kit = preload("res://native/architecture_mesh.gd")
-const Maps = preload("res://native/morozov_surface_detail.gd")
-var wall := ShaderMaterial.new()
+const ROOT := "res://assets/north/"
+var finishes: Array[ShaderMaterial] = []
+var porch: OmniLight3D
 
 static func side(body: Node3D, p: Vector3) -> int:
+	# Face index in CityFronts' rotated corner, not a world cardinal.
 	if body.position == Vector3.ZERO and p.x == -35. and p.z == 35.: return 0
+	if body.position == Vector3(0,0,100) and p.z == -29. and absf(p.x)==29.:
+		return 1 if p.x<0. else 0
 	return -1
 
 func _weather(mode: int):
-	wall.set_shader_parameter("night",1. if mode==1 else 0.)
+	for mat in finishes:
+		mat.set_shader_parameter("night",1. if mode==1 else 0.)
+	porch.light_energy = 1.25 if mode==1 else .31
 
-func _bind(key: String, stem: String):
-	wall.set_shader_parameter(key,Maps.vram_plate("res://assets/"+stem+"_diff_1k.jpg"))
-	wall.set_shader_parameter(key+"_n",Maps.vram_plate("res://assets/"+stem+"_nor_gl_1k.jpg",true))
-	var folder := "north/" if key=="slab" else "architecture/"
-	var suffix := "_arm.jpg" if key=="slab" else "_arm_1k.jpg"
-	wall.set_shader_parameter(key+"_arm" if key!="render_map" else "render_arm",Maps.vram_plate("res://assets/"+folder+stem+suffix))
+# Software Mesa otherwise expands BC7 in the fragment loop. Reuse a decoded
+# plate across both tiles without pinning a district after streaming it out.
+static var plates := {}
+static func _plate(path: String) -> Texture2D:
+	if plates.has(path):
+		var cached = plates[path].get_ref()
+		if cached: return cached
+	var plate := preload("res://native/morozov_surface_detail.gd").vram_plate(path,"nor_gl" in path)
+	plates[path] = weakref(plate)
+	return plate
+
+static func _finish(brick: bool, steel: bool) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://native/north/elevation.gdshader")
+	var arch := "res://assets/architecture/"
+	var base := "res://assets/"
+	var city_brick := base+"environment/"
+	mat.set_shader_parameter("slab",_plate(city_brick+"redbrick.jpg" if brick else base+"concrete_tile_facade_diff_1k.jpg"))
+	mat.set_shader_parameter("slab_n",_plate(city_brick+"redbrick_normal.jpg" if brick else base+"concrete_tile_facade_nor_gl_1k.jpg"))
+	mat.set_shader_parameter("slab_arm",_plate(arch+"brick_wall_006_arm_1k.jpg" if brick else ROOT+"concrete_tile_facade_arm.jpg"))
+	mat.set_shader_parameter("metal",_plate(ROOT+"steel_diff.jpg" if steel else base+"blue_metal_plate_diff_1k.jpg"))
+	mat.set_shader_parameter("metal_n",_plate(ROOT+"steel_nor_gl.jpg" if steel else base+"blue_metal_plate_nor_gl_1k.jpg"))
+	mat.set_shader_parameter("metal_arm",_plate(ROOT+"steel_arm.png" if steel else arch+"blue_metal_plate_arm_1k.jpg"))
+	mat.set_shader_parameter("render_map",_plate(base+"grey_plaster_diff_1k.jpg"))
+	mat.set_shader_parameter("render_map_n",_plate(base+"grey_plaster_nor_gl_1k.jpg"))
+	mat.set_shader_parameter("render_arm",_plate(arch+"grey_plaster_arm_1k.jpg"))
+	mat.set_shader_parameter("water_spots",_plate(ROOT+"water_spots.jpg"))
+	mat.set_shader_parameter("steel",steel)
+	return mat
 
 func build(body: Node3D, p: Vector3, size: Vector3, mobile: bool):
-	name = "Severny14"
+	var first := body.position.z==0.
+	var west := p.x<0.
+	var number := "14" if first else "16" if west else "17"
+	var style := "Panel" if first else "Brick" if west else "Loggia"
+	name = "Severny"+number
 	body.add_child(self)
-	position = Vector3(p.x+size.x*.5,-.09,p.z)
-	rotation.y = PI*.5
-	wall.shader = preload("res://native/north/elevation.gdshader")
-	_bind("slab","concrete_tile_facade")
-	_bind("metal","blue_metal_plate")
-	_bind("render_map","grey_plaster")
+	position = Vector3(p.x-signf(p.x)*size.x*.5,-.09,p.z)
+	rotation.y = -signf(p.x)*PI*.5
+	finishes.append(_finish(style=="Brick",false))
+	if first: finishes.append(_finish(false,true))
+	for profile in ["mobile" if mobile else "pc","mobile_far"]:
+		var model: Node3D = load(ROOT+profile+".glb").instantiate()
+		var far: bool = profile=="mobile_far"
+		var part: MeshInstance3D = model.find_child(style,true,false)
+		var node := Kit.place(self,part.mesh,"SkinFar" if far else "Skin",108. if far else 37.)
+		node.visibility_range_begin = 37. if far else 0.
+		node.visibility_range_end_margin = 0.
+		node.material_override = finishes[0]
+		if not far and not mobile: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if first and not far:
+			var panel: MeshInstance3D = model.find_child("Shelter",true,false)
+			var wing := Kit.place(body,panel.mesh,"M10",59.)
+			wing.material_override = finishes[1]
+			wing.transform = Transform3D(Basis(Vector3.UP,PI),Vector3(-12,0,29.84))
+			_station_signs(wing)
+		model.free()
+	var sign := Kit.new()
+	sign.box(Vector3(-1.57,2.03,.35),Vector3(.49,.38,.068),Color("223953"),Kit.PAINT)
+	sign.lettering(number,Vector3(-1.57,2.03,.391),.39,.27,Color.WHITE,Kit.PAINT)
+	Kit.place(self,sign.bake(),"Address",25.)
+	porch = OmniLight3D.new()
+	porch.light_color = Color("ffd2a0")
+	porch.position = Vector3(0,2.42,1.23)
+	porch.omni_range = 3.64
+	porch.distance_fade_enabled = true
+	porch.distance_fade_begin = 19.
+	porch.distance_fade_length = 6.
+	add_child(porch)
 	var weather = body.get_parent().scene.get_node("Weather")
 	weather.weather_changed.connect(_weather)
 	_weather(weather.mode)
-	for profile in ["mobile" if mobile else "pc","mobile_far"]:
-		var model: Node3D = load("res://assets/north/%s.glb"%profile).instantiate()
-		var part: MeshInstance3D = model.find_child("Panel",true,false)
-		var far: bool = profile=="mobile_far"
-		var node := Kit.place(self,part.mesh,"SkinFar" if far else "Skin",108. if far else 37.)
-		model.free()
-		node.visibility_range_begin = 37. if far else 0.
-		node.visibility_range_end_margin = 0.
-		node.material_override = wall
-		if not far and not mobile: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var sign := Kit.new()
-	sign.box(Vector3(-1.57,2.03,.35),Vector3(.49,.38,.068),Color("223953"),Kit.PAINT)
-	sign.lettering("14",Vector3(-1.57,2.03,.391),.39,.27,Color.WHITE,Kit.PAINT)
-	Kit.place(self,sign.bake(),"Address",25.)
-	_walk(body)
+	if west:
+		_walk(body,first)
+		preload("res://native/north/planting.gd").place(body,first)
 
-static func _walk(body: Node3D):
+static func _station_signs(wing: Node3D):
+	var m := Kit.new()
+	m.lettering("СЕВЕРНЫЙ",Vector3(0,3.28,3.444),4.96,.31,Color("ffffef"),Kit.PAINT)
+	m.lettering("М 10",Vector3(-1.41,2.48,3.16),1.37,.26,Color.WHITE,Kit.PAINT)
+	m.box(Vector3(1.4,2.02,3.113),Vector3(1.1,1.35,.092),Color("224574"),Kit.PAINT)
+	m.box(Vector3(1.4,2.11,3.167),Vector3(.92,.93,.04),Color.WHITE,Kit.PAINT)
+	# Enamel bus pictogram, opaque and readable in silhouette.
+	var ink := Color("1e2630")
+	m.box(Vector3(1.4,2.09,3.197),Vector3(.59,.59,.022),ink)
+	m.box(Vector3(1.4,2.17,3.214),Vector3(.49,.26,.018),Color.WHITE)
+	for x in [1.21,1.59]:
+		m.box(Vector3(x,1.76,3.204),Vector3(.12,.15,.027),ink)
+		m.box(Vector3(x,1.9,3.219),Vector3(.074,.066,.029),Color.WHITE)
+	Kit.place(wing,m.bake(),"Route",34.)
+
+static func _walk(body: Node3D, first: bool):
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://native/north/walk.gdshader")
 	for key in ["snow","salt"]:
 		for channel in ["diff","nor_gl","arm"]:
 			var stem := "snow_02" if key=="snow" else "asphalt_snow"
 			var suffix := "" if channel=="diff" else "_n" if channel=="nor_gl" else "_arm"
-			mat.set_shader_parameter(key+suffix,Maps.vram_plate("res://assets/north/%s_%s.jpg"%[stem,channel],channel=="nor_gl"))
+			mat.set_shader_parameter(key+suffix,_plate(ROOT+"%s_%s.jpg"%[stem,channel]))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var xs := [7.24,7.55,7.94,8.44,10.,11.8,15.8,20.7,23.7,24.72]
-	for i in 30:
-		var z := 21.+float(i)
+	var origin := 0
+	for side in [-1.,1.]:
+		if first:
+			origin = _strip(st,origin,side,21,50,24.71 if side<0. else 23.67,0.)
+		else:
+			origin = _strip(st,origin,side,50,93,17.27 if side<0. else 18.63,100.)
+			origin = _strip(st,origin,side,107,121,17.5,100.)
+	st.generate_normals()
+	st.generate_tangents()
+	var walk := Kit.place(body,st.commit(),"SnowWalk",98.)
+	walk.material_override = mat
+
+static func _strip(st: SurfaceTool, origin: int, side: float, start: int, end: int, edge: float, offset: float) -> int:
+	var xs := [7.24,7.55,7.94,8.44,10.,11.8,14.,edge-1.,edge]
+	for z in range(start,end+1):
 		for j in xs.size():
 			var x: float = xs[j]
 			var bank := maxf(0.,1.-absf(x-7.67)*1.63)
-			var base := maxf(0.,1.-absf(x-24.72)*.93)
+			var base := maxf(0.,1.-absf(x-edge)*.93)
 			var ridges := .68+.21*cos(z*1.69)+.11*sin(z*3.13+x)
-			var h := (bank*.34+base*.26)*ridges*smoothstep(1.6,2.9,absf(z-35.))
+			var path := minf(absf(z-35.),absf(z-71.))
+			var h := (bank*.34+base*.26)*ridges*smoothstep(1.6,2.9,path)
 			var shade := 1.-.34*base-.16*bank
 			st.set_color(Color(shade,shade,shade))
-			st.set_uv(Vector2(-x,z))
-			st.add_vertex(Vector3(-x,-.061+h,z))
-			if i and j:
-				var k := i*xs.size()+j
-				for index in [k,k-xs.size(),k-1,k-1,k-xs.size(),k-1-xs.size()]:
+			st.set_uv(Vector2(side*x,z))
+			st.add_vertex(Vector3(side*x,-.061+h,z-offset))
+			if z>start and j:
+				var k := origin+(z-start)*xs.size()+j
+				var a := k-xs.size()
+				var b := k-1
+				for index in ([k,a,b,b,a,a-1] if side<0. else [k,b,a,b,a-1,a]):
 					st.add_index(index)
-	st.generate_normals()
-	st.generate_tangents()
-	var walk := Kit.place(body,st.commit(),"SnowWalk",87.)
-	walk.material_override = mat
+	return origin+(end-start+1)*xs.size()
