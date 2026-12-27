@@ -146,7 +146,11 @@ func verify_districts():
 		assert(chapter.skyline.cells.size()==56 and city.tiles.size()==25)
 		assert(is_equal_approx(p.camera.far,398.))
 		for key in city.tiles: assert(not chapter.skyline.cells.has(key))
-		for label in ["Landmark","TransitShelter","PromenadeLamp","Boulevard","Venue/RoomJoinery"]:
+		assert(chapter.has_node("Summit%d"%i))
+		var cover: Vector4 = chapter.rain_material.get_shader_parameter("shelter")
+		var stop: Vector3 = tile.get_node("TransitShelter").global_position
+		assert(Vector2(cover.x,cover.y).is_equal_approx(Vector2(stop.x,stop.z)))
+		for label in ["TransitShelter","PromenadeLamp","Boulevard","Venue/RoomJoinery"]:
 			assert(tile.has_node(label))
 		assert(chapter.skyline.horizon.multimesh.visible_instance_count>0)
 		var planting = tile.get_node("PlanterTrees").multimesh
@@ -264,6 +268,9 @@ func _run():
 		await walk(100,-100)
 		tap("USE" if choice=="send" else "REWIND")
 		assert(city.chapter.ending==choice)
+		await physics_frame
+		assert(city.masonry.get_shader_parameter("reverse_echo")==(choice=="rewind"))
+		assert(city.masonry.get_shader_parameter("echo_radius")==city.tower_material.get_shader_parameter("echo_radius"))
 		await walk(100,-103)
 		await walk(0,-103)
 		await walk(0,-94)
@@ -272,6 +279,7 @@ func _run():
 		assert(p.position.y<2 and p.is_on_floor())
 		assert(not city.chapter.marker.visible)
 		assert(city.travel(0))
+		assert(city.masonry.get_shader_parameter("echo_radius")==-1.)
 		assert(city.chapter==null and demo.get_node("Snowfall").visible)
 		enter()
 		assert(city.chapter.stage==3 and city.chapter.ending==choice)

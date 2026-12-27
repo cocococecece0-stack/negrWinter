@@ -10,6 +10,7 @@ const WARM := Color("ffcf82")
 const LIME := Color("cfc2aa")
 const TONES := [Color("598498"),Color("ad8060"),Color("53766c"),Color("746e89")]
 const ANCHORS := [Vector2i(80,0),Vector2i(84,0),Vector2i(80,4),Vector2i(84,4)]
+const FLOORS := [39,17,16,34]
 var meshes := {}
 var horizon := MultiMeshInstance3D.new()
 var distance_material := ShaderMaterial.new()
@@ -22,7 +23,7 @@ static func lot(key: Vector2i, area: int, sx: int, sz: int, rng: RandomNumberGen
 	var w := rng.randf_range(18,25)
 	var d := rng.randf_range(17,24)
 	if key==ANCHORS[area] and sx==1 and sz==-1:
-		floors = [39,17,16,34][area]
+		floors = FLOORS[area]
 	elif posmod(key.x*7+key.y*3+sx*5+sz,9)==0:
 		floors += [8,2,3,10][area]
 	return Vector4(w,d,3.15*floors,tint)
@@ -40,6 +41,12 @@ func setup(chapter):
 	distance_material.shader = preload("res://native/aurelia_distance.gdshader")
 	horizon.material_override = distance_material
 	chapter.add_child(horizon)
+	# The four silhouettes stay continuous when a detailed tile is exchanged
+	# for its impostor. The frustum culls them independently from the ring.
+	for area in 4:
+		var key: Vector2i = ANCHORS[area]
+		var peak := Kit.place(chapter,_landmark(area),"Summit%d"%area,0.)
+		peak.position = Vector3((key.x-80)*100.+29.,FLOORS[area]*3.15-.09,key.y*100.-29.)
 
 func _proxy(key: Vector2i) -> Array:
 	var rng := RandomNumberGenerator.new()
@@ -55,7 +62,7 @@ func _proxy(key: Vector2i) -> Array:
 			var tint: Color = TONES[area].lightened(dims.w)
 			out.append([p+Vector3.UP*(dims.z*.5-.09),Vector3(dims.x,dims.z,dims.y),tint])
 			var extra := 3.15*(1+style(key,sx,sz))
-			if key==ANCHORS[area] and sx==1 and sz==-1: extra = [37.,15.,13.,29.][area]
+			if key==ANCHORS[area] and sx==1 and sz==-1: continue
 			out.append([p+Vector3.UP*(dims.z+extra*.5-.09),Vector3(dims.x*.54,extra,dims.y*.54),tint])
 	return out
 
@@ -86,11 +93,7 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 	var variant := style(key,sx,sz)
 	var top := p+Vector3.UP*(dims.z-.09)
 	var landmark: bool = key==ANCHORS[area] and sx==1 and sz==-1
-	if landmark:
-		var id := 100+area
-		if not meshes.has(id): meshes[id] = _landmark(area)
-		Kit.place(body,meshes[id],"Landmark",300.).position = top
-	else:
+	if not landmark:
 		# Stagger service floors away from the street-facing edge.
 		var count := 1+variant
 		for i in count:
@@ -117,9 +120,15 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 
 func _plant(variant: int) -> ArrayMesh:
 	var m := Kit.new()
-	m.lod_error = .21
+	m.lod_error = .14
 	m.box(Vector3(-1,1.32,0),Vector3(3.6,2.64,4.8),INK,Kit.METAL)
 	m.box(Vector3(-1,2.68,0),Vector3(3.95,.17,5.12),ALLOY)
+	if variant==3:
+		# Rooftop radio rack and red obstruction beacon above water storage.
+		m.taper(Vector3(-2.2,2.68,-1.3),10.,.16,.045,ALLOY,Kit.METAL)
+		m.box(Vector3(-2.2,12.7,-1.3),Vector3(.21,.3,.21),Color("ff552c"),Kit.LIGHT)
+		for i in 3:
+			m.box(Vector3(-2.2,9.8+i*.75,-1.3),Vector3(2.4-i*.46,.065,.08),ALLOY,Kit.METAL)
 	if variant%2:
 		for x in [-1.,1.]:
 			for z in [-1.,1.]:
@@ -158,6 +167,18 @@ func _front(area: int, variant: int) -> ArrayMesh:
 						m.box(Vector3(sign_x*(j/12.-.5)*3.8,y+3.15*j/12.,1.18),Vector3(.33,.07,.82),INK,Kit.METAL)
 					m.fine_detail = false
 				for k in 11: m.jamb(Vector3(k*.5-2.5,y+.5,1.7),Vector3(.055,1.,.055),INK,Kit.METAL)
+		elif area==2:
+			# Stepped planters on the garden facades, with alternating gaps.
+			for k in 3:
+				var x := (k-1)*5.65
+				var y := 9.94+3.15*((k+variant+face)%2)
+				m.box(Vector3(x,y,.71),Vector3(4.53,.44,1.28),ALLOY,Kit.METAL)
+				for j in 5:
+					var h := .36+.12*posmod(k+j*3+face,5)
+					var plant := Vector3(x+j*.83-1.66,y+.21,.76)
+					var leaf := GREEN if j%2 else Color("678749")
+					m.taper(plant,h,.48,.29,leaf,Kit.PAINT,6)
+					m.taper(plant+Vector3.UP*h,.17,.29,.002,leaf,Kit.PAINT,6)
 		elif area==3:
 			for j in 4:
 				m.beam(Vector3(-10+j*5.,6.3,.72),Vector3(-5+j*5.,15.6,.72),.26,.32,tint)

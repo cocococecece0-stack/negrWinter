@@ -75,6 +75,7 @@ func _pane(parent: Node3D, p: Vector3, size: Vector3, mat: Material):
 		fixtures.append([p,size,Color.WHITE])
 		return
 	var panel := MeshInstance3D.new()
+	panel.visibility_range_end = 95.
 	panel.mesh = city.cube
 	panel.position = p
 	panel.scale = size
@@ -172,6 +173,7 @@ func _entry():
 		for h in [-.69,.07]:
 			frame.append([Vector3(-side*.61,h,-.08),Vector3(.07,.058,.15),BRASS,3])
 		city._batch(door,frame,city.basic)
+		door.get_child(-1).visibility_range_end = 95.
 	_box(switch_position,Vector3(.4,.62,.22),DARK)
 	_pane(self,switch_position+Vector3(0,0,.12),Vector3(.21,.3,.04),glow)
 

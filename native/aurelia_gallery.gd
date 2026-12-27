@@ -42,6 +42,7 @@ func setup(manager, area: int, width: float, depth: float):
 		trim.append([Vector3(x,4.72,2.4),Vector3(.08,.38,.08),brass,3])
 	manager.chapter.fittings.gallery(self,width)
 	manager._batch(self,trim,manager.basic)
+	get_child(-1).visibility_range_end = 54.
 	model.multimesh = MultiMesh.new()
 	model.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	model.multimesh.mesh = manager.cube

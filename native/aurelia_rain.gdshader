@@ -3,6 +3,7 @@ render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never;
 // Roof footprints use world XZ. Clip only the sheltered streaks, so the
 // player can still see rain beyond the doorway from inside the gallery.
 uniform vec4 roofs[4];
+uniform vec4 shelter;
 uniform vec3 streak_color : source_color = vec3(0.65, 0.73, 0.82);
 varying vec3 world;
 varying flat float opacity;
@@ -17,6 +18,7 @@ void vertex() {
 }
 void fragment() {
 	if (world.y < -0.085) discard;
+	if (world.y < 3.11 && all(lessThan(abs(world.xz-shelter.xy),shelter.zw))) discard;
 	if (world.y < 5.0) {
 		for (int i = 0; i < 4; i++) {
 			if (all(lessThan(abs(world.xz - roofs[i].xy), roofs[i].zw))) discard;

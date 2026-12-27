@@ -23,14 +23,22 @@ func _lamp():
 	bulb.emission = AMBER
 	for i in lamp_mesh.get_surface_count():
 		var mat := lamp_mesh.surface_get_material(i)
-		if mat is StandardMaterial3D and (mat.resource_name.contains("bulb") or mat.emission_enabled): lamp_mesh.surface_set_material(i,bulb)
+		if mat is StandardMaterial3D and (mat.resource_name.contains("bulb") or mat.emission_enabled):
+			lamp_mesh.surface_set_material(i,bulb)
+		elif mat and mat.resource_name.contains("glass"):
+			var glass := StandardMaterial3D.new()
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.albedo_color = Color(.59,.71,.77,.21)
+			glass.roughness = .16
+			lamp_mesh.surface_set_material(i,glass)
 
 func street(body, manager, district: int, plaza: bool):
 	if not cache.has(district): cache[district] = _curbs(district)
 	Kit.place(body,cache[district],"Boulevard",71.)
 	if not plaza: return
-	var shelter := _shelter(district)
-	Kit.place(body,shelter,"TransitShelter",93.).position = STOP
+	var slot := 4+district
+	if not cache.has(slot): cache[slot] = _shelter(district)
+	Kit.place(body,cache[slot],"TransitShelter",93.).position = STOP
 	manager._solid(body,STOP+Vector3(.81,1.41,0),Vector3(.16,3.,5.8))
 	manager._solid(body,STOP+Vector3(.22,.29,0),Vector3(.89,.75,3.4))
 	if not lamp_mesh: _lamp()

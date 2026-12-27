@@ -305,7 +305,8 @@ func use(rewind: bool) -> bool:
 		ending = "rewind" if rewind else "send"
 		stage = 3
 		pulse = 4.0
-		city.tower_material.set_shader_parameter("reverse_echo",rewind)
+		for mat in [city.tower_material,city.masonry]:
+			mat.set_shader_parameter("reverse_echo",rewind)
 		_save()
 		return true
 	return false
@@ -320,7 +321,8 @@ func _physics_process(dt: float):
 		_update_roofs(city.scene.player.position)
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
-		city.tower_material.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
+		for mat in [city.tower_material,city.masonry]:
+			mat.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
 	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
 	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
 	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
@@ -598,6 +600,10 @@ func _update_roofs(player: Vector3):
 			for roof in tile.get_meta("roofs"):
 				if absf(grid.x*10.-roof.x)<roof.z+24. and absf(grid.y*10.-roof.y)<roof.w+24.:
 					roofs.append(roof)
+	# The nearest bus stop has a lower canopy than a podium. It never
+	# consumes one of the four arcade slots or clips rain above its roof.
+	var shelter: Vector3 = HUB+PLAZAS[zone(player-HUB)]+fittings.STOP
+	rain_material.set_shader_parameter("shelter",Vector4(shelter.x,shelter.z,1.16,3.05))
 	roofs.resize(4)
 	rain_material.set_shader_parameter("roofs",roofs)
 
@@ -647,7 +653,9 @@ func set_rain(enabled: bool, persist := true):
 
 func _exit_tree():
 	if is_instance_valid(city):
-		if is_instance_valid(city.scene) and is_instance_valid(city.scene.player): city.scene.player.camera.far = previous_far
+		if is_instance_valid(city.scene) and is_instance_valid(city.scene.player):
+			if is_instance_valid(city.scene.player.camera): city.scene.player.camera.far = previous_far
+		city.masonry.set_shader_parameter("echo_radius",-1.)
 		city.basic.set_shader_parameter("rain_wetness",0.0)
 
 static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3, w: float, d: float, height: float, color: Color, area: int):

@@ -73,4 +73,19 @@ func _run():
 			" static_MiB=",snapped(OS.get_static_memory_usage()/1048576.,.1),
 			" video_MiB=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,.1),
 			" median_ms=",samples[SAMPLES>>1]," p95_ms=",samples[ceili(.95*SAMPLES)-1])
+	# Base versions have no midday control. Exercise the new lighting at
+	# the same cape coordinates after recording the eight comparable views.
+	if chapter.has_method("cycle_time"):
+		chapter.cycle_time()
+		for i in 12: await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		image.resize(32,18,Image.INTERPOLATE_LANCZOS)
+		var midday := 0.
+		for x in 32:
+			for y in 18: midday += image.get_pixel(x,y).get_luminance()/576.
+		print("CAPE DAY ",snapped(midday,.001))
+		if not chapter.daytime or midday<.005 or midday>.995:
+			push_error("Invalid daylight")
+			quit(1)
+			return
 	quit(0)
