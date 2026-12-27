@@ -1,7 +1,7 @@
 name: Build HX07 Blender source
 on:
-  push:
-    branches: ['work/xinhai-blender-pendant']
+  pull_request:
+    branches: ['work/xinhai-shipyard-art']
     paths: ['tools/shipyard/hx07.py','.github/workflows/hx07-model.yml']
 permissions:
   contents: read
@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
           sparse-checkout: tools/shipyard
       - uses: actions/checkout@v4
         with:
