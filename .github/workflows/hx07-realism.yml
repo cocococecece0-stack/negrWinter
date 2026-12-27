@@ -37,11 +37,10 @@ jobs:
           name: workflow-notes
           path: /tmp/manual
           retention-days: 1
-      - name: Verify Blender and Godot
+      - name: Verify pinned installation
         working-directory: /tmp/author
-        run: bash tools/blender/cloud.sh smoke
+        run: bash tools/blender/cloud.sh install
       - name: Export authored profiles
-        if: hashFiles('tools/shipyard/hx07_profiles.py') != ''
         run: |
           mkdir /tmp/models
           cloud=/tmp/author/tools/blender/cloud.sh
@@ -52,6 +51,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hx07-models
-          if-no-files-found: ignore
+          if-no-files-found: error
           path: /tmp/models
           retention-days: 3
