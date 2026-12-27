@@ -40,6 +40,11 @@ func _run():
 		assert(garden.finish.get_shader_parameter("wet")== (mode==3))
 		assert(garden.finish.get_shader_parameter("night")== (mode==1))
 		assert(garden.lights[0].visible== (mode==1 or mode==0))
+		if mode==3 and RenderingServer.get_current_rendering_method()!="gl_compatibility":
+			assert(city.line.sky.rain.process_material==garden.sheltered)
+			assert(garden.sheltered!=garden.rain_source)
+		if mode==2 and garden.rain_source:
+			assert(city.line.sky.rain.process_material==garden.rain_source)
 	# Cross two complete pairs of plank walks in both directions.
 	for dx: float in [-29.,-17.]:
 		await walk(X+dx,-299.)

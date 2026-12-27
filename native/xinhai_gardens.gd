@@ -9,6 +9,8 @@ const CELL := Vector2i(120,-3)
 var city
 var current := 0
 var weather := -1
+var rain_source: ParticleProcessMaterial
+var sheltered: ParticleProcessMaterial
 var tower: ArrayMesh
 var bamboo: ArrayMesh
 var pavilion: ArrayMesh
@@ -86,7 +88,13 @@ func _objects(parent: Node3D):
 func _mount(cell):
 	if not tower: _build()
 	var tea := cell.get_node("BambooWalk") as MeshInstance3D
-	cell.get_node("CloudPagoda").mesh = tower
+	var pagoda := cell.get_node("CloudPagoda") as MeshInstance3D
+	pagoda.mesh = tower
+	# The gallery is always at least 11 m above the street. Keep the
+	# folded roof silhouette while dropping subpixel fittings first.
+	if city.Visual.mobile():
+		pagoda.lod_bias = .46
+		tea.lod_bias = .65
 	tea.mesh = pavilion
 	_thin(cell)
 	_objects(tea)
@@ -94,9 +102,11 @@ func _mount(cell):
 	Roof.place(tea,court,"LilyBridges",71.)
 	Roof.place(cell,nursery,"IrrigationBeds",74.)
 	var shade := Roof.new()
+	_cover(tea,Vector3(-20,5.12,0),Vector3(14.12,.84,14.61))
 	shade.box(Vector3(-20,5.42,0),Vector3(13.84,.28,14.53),Color.BLACK)
 	for s: float in [-1.,1.]:
 		for dx: float in [-12.,12.]:
+			_cover(tea,Vector3(-20+dx,3.94,7.*s),Vector3(6.02,.79,4.9))
 			shade.box(Vector3(-20+dx,4.17,7.*s),Vector3(5.92,.2,4.48),Color.BLACK)
 	var proxy := Roof.place(tea,shade.bake(true),"Shade",66.)
 	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -114,8 +124,31 @@ func _mount(cell):
 		lights.append(lamp)
 	weather = -1
 
+# Particle-only boxes, never physics shapes. Keep the original process
+# material for every location outside the Gardens, including the train.
+func _cover(parent: Node3D, at: Vector3, area: Vector3):
+	if RenderingServer.get_current_rendering_method()=="gl_compatibility": return
+	var mask := GPUParticlesCollisionBox3D.new()
+	mask.position = at
+	mask.size = area
+	parent.add_child(mask)
+
+func _rain(cell):
+	var sky = city.line.sky
+	if not sky.rain or RenderingServer.get_current_rendering_method()=="gl_compatibility": return
+	var near: bool = cell!=null and sky.mode==3 and city.center==CELL
+	if near and not sheltered:
+		rain_source = sky.rain.process_material
+		sheltered = rain_source.duplicate()
+		sheltered.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	if near and sky.rain.process_material==rain_source:
+		sky.rain.process_material = sheltered
+	elif not near and sheltered and sky.rain.process_material==sheltered:
+		sky.rain.process_material = rain_source
+
 func _process(_dt: float):
 	var cell = city.tiles.get(CELL)
+	_rain(cell)
 	if not cell: return
 	if current!=cell.get_instance_id():
 		current = cell.get_instance_id()
