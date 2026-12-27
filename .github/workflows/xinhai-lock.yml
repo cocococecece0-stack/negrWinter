@@ -1,7 +1,7 @@
 name: Xinhai lock checks
 on:
   pull_request:
-    branches: ['work/xinhai-hero-street']
+    branches: ['work/xinhai-hero-street', 'work/xinhai-visual-rebuild']
     paths: ['native/xinhai*', 'assets/xinhai/**', 'native/tests/test_xinhai_lock.gd', 'tools/xinhai_lock_profile.gd', '.github/workflows/xinhai-lock.yml']
 permissions:
   contents: read
@@ -40,8 +40,14 @@ jobs:
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
           test -s "$VK_ICD_FILENAMES"
           export LIBGL_ALWAYS_SOFTWARE=1
+          # Reuse imported resources only when both asset trees match.
+          # Each revision still imports and compiles its own scripts.
           for tree in before after; do
             git -C "$tree" rev-parse HEAD
+            if [[ "$tree" == after && "$(git -C before rev-parse HEAD:assets)" == "$(git -C after rev-parse HEAD:assets)" ]]; then
+              mkdir -p after/.godot
+              cp -a before/.godot/imported after/.godot/
+            fi
             (cd "$tree" && godot --headless --import >"/tmp/$tree.log" 2>&1)
           done
           backend="${{ matrix.backend }}"

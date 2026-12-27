@@ -73,28 +73,22 @@ static func plant(city, body):
 			body.add_child(item)
 		source.free()
 
-func edgework(section := 0) -> ArrayMesh:
+func edgework() -> ArrayMesh:
 	lod_error = .039
 	for at in planting_sites():
-		if section!=0: break
 		# Flush iron grates with radial slots and a dark open tree pit.
 		for j in 16:
 			var a := Vector3(cos(j*TAU/16.),0,sin(j*TAU/16.))
 			var b := Vector3(cos((j+1)*TAU/16.),0,sin((j+1)*TAU/16.))
 			var foot := at+Vector3.UP*.017
 			face(foot,foot+b*.74,foot+a*.74,foot+a*.74,IRON,METAL)
+			indices.resize(indices.size()-3)
+			distant.resize(distant.size()-3)
 			fine_detail = true
 			strip(foot+a*.24+Vector3.UP*.008,foot+a*.72+Vector3.UP*.008,.029,Vector3.UP,BRONZE)
 			fine_detail = false
 	for side: float in [-1.,1.]:
-		pose = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(side*3.88,0,0))
-		if section==0: _rail(10)
 		for bank: float in [-1.,1.]:
-			if section!=int(bank): continue
-			pose = Transform3D(Basis.IDENTITY,Vector3(side*27.,0,bank*10.2))
-			_rail(23)
-			pose = Transform3D.IDENTITY
-			for i in 4: _lamp(Vector3((10.+11.*i)*side,-.99,9.71*bank))
 			var foot := Vector3(side*4.,-.09,bank*18.)
 			Craft.lathe(self,foot,[Vector2(0,.39),Vector2(.16,.39),Vector2(.37,.305),Vector2(.49,.362),Vector2(.62,.28)],STONE_GREY,STONE,12)
 			taper(foot+Vector3.UP*.61,4.67,.28,.235,Color("923d2c"),ASH,16)
@@ -104,26 +98,51 @@ func edgework(section := 0) -> ArrayMesh:
 				beam(foot+Vector3(0,3.96,0),foot+Vector3(0,5.22,s*1.34),.16,.19,IRON)
 	return bake()
 
-func _rail(count: int):
+# Shared local batches. Split at an existing post, never generate that post twice.
+func rail(count: int, terminal: bool) -> ArrayMesh:
+	lod_error = .039
+
 	for h in [.21,.81,1.02]:
 		box(Vector3(0,h,0),Vector3(count*2.,.052,.078),IRON,METAL)
 	box(Vector3(0,1.067,0),Vector3(count*2.,.055,.113),BRONZE,ASH)
-	for i in count+1:
+	for i in count+int(terminal):
 		var p := Vector3(i*2.-count,0,0)
 		taper(p,1.066,.067,.054,IRON,METAL,8)
 		taper(p,.167,.13,.084,BRONZE,METAL,8)
 		if i==count: continue
-		box(p+Vector3(1,-.046,0),Vector3(1.988,.168,.422),STONE_GREY)
+		# The underside is buried in the quay or bridge slab.
+		var a := p+Vector3(.006,.038,.211)
+		var b := a+Vector3.RIGHT*1.988
+		var c := b+Vector3.FORWARD*.422
+		var d := a+Vector3.FORWARD*.422
+		var down := Vector3.DOWN*.168
+		face(a,b,c,d,STONE_GREY,STONE)
+		face(a+down,b+down,b,a,STONE_GREY,STONE)
+		face(c+down,d+down,d,c,STONE_GREY,STONE)
+		fine_detail = true
+		face(b+down,c+down,c,b,STONE_GREY,STONE)
+		face(d+down,a+down,a,d,STONE_GREY,STONE)
+		fine_detail = false
 		# A pierced diamond between paired pickets. Fine stiles drop first.
-		var c := p+Vector3(1,.51,0)
+		var hub := p+Vector3(1,.51,0)
 		for s in [-1.,1.]:
 			for t in [-1.,1.]:
-				beam(c+Vector3(.43*s,0,0),c+Vector3(0,.3*t,0),.034,.043,BRONZE)
+				# Both end cuts meet the next picket or a crossbar.
+				var start := indices.size()
+				beam(hub+Vector3(.43*s,0,0),hub+Vector3(0,.3*t,0),.034,.043,BRONZE)
+				indices.resize(start+24)
 			fine_detail = true
-			_stile(c+Vector3(.45*s,0,0),.039)
+			_stile(hub+Vector3(.45*s,0,0),.039)
 			for dx in [.62,.79]:
-				_stile(c+Vector3(dx*s,0,0),.028)
+				_stile(hub+Vector3(dx*s,0,0),.028)
 			fine_detail = false
+
+	return bake()
+
+func lights() -> ArrayMesh:
+	lod_error = .039
+	for i in 4: _lamp(Vector3(10.+11.*i,-.99,0))
+	return bake()
 
 func _stile(p: Vector3, width: float):
 	# Two folded faces on each side. Rail crossbars hide both end cuts.

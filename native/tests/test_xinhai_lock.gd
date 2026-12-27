@@ -26,10 +26,23 @@ func _run():
 		if lot.has_meta("plan"):
 			var bounds: AABB = lot.mesh.get_aabb()
 			assert(bounds.size.x>26. and bounds.size.z>20.)
-			if lot.position.x>0. and lot.position.z>0.:
-				# The service riser descends outside the public room.
-				for v in lot.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-					assert(absf(v.x)>=12.99 or v.y>=5.89)
+			var port: bool = lot.position.x>0. and lot.position.z>0.
+			assert(lot.has_node("Arcade")!=port)
+			assert(lot.has_node("Front") and lot.has_node("Roof"))
+			assert(lot.get_meta("walls").size()==3)
+			var meshes := [lot.mesh]
+			for part in lot.get_children():
+				if part.name=="Silhouette": continue
+				assert(part.mesh.surface_get_material(0)==view.trim)
+				meshes.append(part.mesh)
+			if port:
+				for mesh in meshes:
+					for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+						assert(absf(v.x)>=12.99 or v.y>=5.89)
+	var steel = parts[0]
+	assert(steel.get_child_count()==14)
+	assert(steel.get_child(1).mesh==steel.get_child(4).mesh)
+	assert(steel.get_child(2).mesh==steel.get_child(5).mesh)
 	for cell in city.tiles:
 		if cell!=ORIGIN: assert(not city.tiles[cell].has_meta("bund"))
 	var cam: Camera3D = p.camera
@@ -41,6 +54,17 @@ func _run():
 		for item in parts: assert(item.visible==(distance<=135.))
 		assert(tile.get_node("CanalTowers").cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		assert(tile.get_node("CanalStreet").visible==(distance<=135.))
+	# Circle one building and pass both sides of each visibility plane.
+	var first_lot = parts[1]
+	for x in [-14.,-12.2,-11.9,0.,11.9,12.2,14.]:
+		for z in [-11.,-8.8,11.]:
+			cam.global_position = first_lot.to_global(Vector3(x,10,z))
+			cam.look_at(first_lot.global_position)
+			view.update(city.line,cam)
+			assert(first_lot.get_node("West").visible==(x< -12.))
+			assert(first_lot.get_node("East").visible==(x>12.))
+			assert(first_lot.get_node("Rear").visible==(z< -9.))
+			assert(first_lot.get_node("Front").visible and first_lot.get_node("Arcade").visible)
 	city.line.set_sky(1)
 	view.update(city.line,cam)
 	for light in tile.get_meta("market_lamps"): assert(light.visible)
