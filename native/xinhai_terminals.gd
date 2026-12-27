@@ -135,7 +135,7 @@ static func _plaza(stop: int) -> ArrayMesh:
 				m.box(a,Vector3(1.77,.24,3.4),RED,Kit.PAINT)
 				for x in [-.76,.76]: m.box(a+Vector3(x,-1.78,0),Vector3(.13,3.48,.16),BRASS,Kit.METAL)
 				Roof._lantern(m,a-Vector3(0,1.55,1.18*s))
-			m.box(Vector3(-20,4.87,s*7),Vector3(26,.49,2.87),JADE,Kit.PAINT)
+			m.box(Vector3(-20,4.87,s*7),Vector3(26,.49,2.87),JADE,Kit.INLAY)
 			m.box(Vector3(-20,4.6,s*5.58),Vector3(26,.11,.16),BRASS,Kit.METAL)
 		else:
 			for j in 3:

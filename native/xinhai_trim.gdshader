@@ -9,12 +9,20 @@ uniform sampler2D metal_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D timber : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D timber_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D timber_arm : filter_linear_mipmap, repeat_enable;
-// Same PBR response as architecture_trim for the seven finishes present
-// here. No suite contact masks, floor grout, snow or corrosion branches.
+uniform sampler2D inlay : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D brick_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D brick_arm : repeat_enable, filter_linear_mipmap;
+uniform bool night = false;
+uniform float rain = 0.;
+uniform vec3 horizon : source_color;
+uniform vec3 zenith : source_color;
+varying vec3 world_pos;
 varying flat float finish;
 varying flat vec3 base;
 varying vec2 uv_m;
 void vertex(){
+	world_pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz-vec3(12000.,0.,0.);
 	finish = UV.x;
 	base = COLOR.rgb*COLOR.rgb;
 	vec3 axis = abs(NORMAL.y)>.92 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
@@ -32,12 +40,18 @@ void fragment(){
 	vec2 arm = vec2(1.,rough);
 	vec3 n = vec3(.5,.5,1.);
 	if(finish==2.){
-		rough = .15;
-		metallic = .2;
-		float f = 1.-max(dot(NORMAL,VIEW),0.);
-		glow = base*(.27+.68*f*f*f);
+		vec3 reflected = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+		vec3 sky = mix(horizon,zenith,smoothstep(.0,.74,reflected.y));
+		float bay = fract(dot(floor(world_pos.xz*.4),vec2(.279,.638))+floor(world_pos.y/3.15)*.831);
+		float f = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
+		float edge = .052+.82*f*f*f*f;
+		rough = .175+.091*bay;
+		arm.g = rough;
+		albedo *= .58+.19*bay;
+		glow = sky*edge*smoothstep(-.42,.26,reflected.y);
+		if (night && bay>.63) glow += vec3(.41,.19,.068)*(1.-edge)*.55;
 	} else if(finish==3.){
-		glow = base*1.8;
+		glow = base*(night ? 2.24 : 1.16);
 		rough = .27;
 	} else if(finish==1.){
 		rough = .39;
@@ -58,6 +72,27 @@ void fragment(){
 			n = texture(timber_n,st).rgb;
 			arm = texture(timber_arm,st).rg;
 		}
+	} else if(finish==8.){
+		vec2 st = uv_m*.34;
+		float chased = texture(inlay,st).r;
+		float raised = smoothstep(.29,.73,chased);
+		albedo = mix(base*.64,vec3(.66,.356,.104),raised);
+		metallic = .12+.62*raised;
+		rough = .61-.27*raised;
+		arm.g = rough;
+		if (detail>0.) {
+			vec2 d = vec2(.00098,0.);
+			vec2 bevel = chased - vec2(texture(inlay,st+d.xy).r,texture(inlay,st+d.yx).r);
+			n.xy += .42*bevel;
+			arm.r = .76+.24*chased;
+		}
+	} else if(finish==9.){
+		vec2 st = uv_m/1.5;
+		albedo *= texture(brick,st).rgb*1.82;
+		if(detail>0.){
+			n = texture(brick_n,st).rgb;
+			arm = texture(brick_arm,st).rg;
+		}
 	} else if(finish==10.){
 		vec2 thread = uv_m*270.;
 		float visible = 1.-smoothstep(.14,.55,length(fwidth(thread)));
@@ -69,6 +104,18 @@ void fragment(){
 		n = texture(plaster_n,uv_m).rgb;
 		arm = texture(plaster_arm,uv_m).rg;
 		if(finish==5.) rough = .54;
+	}
+	// Tide staining only at ground level. Metal, timber and stone keep
+	// different gloss at grazing angles, even during the storm.
+	if(world_pos.y<.72 && finish!=3.){
+		float grime = 1.-smoothstep(.0,.63,world_pos.y+.17*(arm.r-.7));
+		albedo *= mix(vec3(1.),vec3(.61,.69,.64),grime*detail);
+	}
+	if(rain>0. && world_pos.y>.1 && finish!=3. && abs(world_pos.z)<22.){
+		float coat = rain*detail*(.27+.52*max((mat3(INV_VIEW_MATRIX)*NORMAL).y,0.));
+		albedo *= 1.-.24*coat;
+		rough = mix(rough,.22,coat);
+		arm.g = mix(arm.g,.24,coat);
 	}
 	ALBEDO = albedo;
 	EMISSION = glow;

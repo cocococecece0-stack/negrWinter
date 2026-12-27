@@ -3,6 +3,7 @@ shader_type spatial;
 // One analytic ray against the waterfront. No scene copy or second viewport.
 uniform vec4 heights[9];
 uniform vec4 rises[9];
+uniform bool full_detail = false;
 uniform bool night = false;
 uniform float rain = 0.;
 uniform vec3 horizon : source_color = vec3(.94,.68,.50);

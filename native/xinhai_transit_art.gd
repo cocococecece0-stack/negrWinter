@@ -77,7 +77,7 @@ static func carriage(m: Kit):
 			var span := Vector3.RIGHT*5.
 			m.face(u-span,u+span,v+span,v-span,WHITE,Kit.METAL)
 		for end: float in [-1.,1.]:
-			m.box(Vector3(3.*end,2.46,.038),Vector3(3.89,.36,.11),JADE,Kit.METAL)
+			m.box(Vector3(3.*end,2.46,.038),Vector3(3.89,.36,.11),JADE,Kit.INLAY)
 			m.box(Vector3(3.*end,2.31,.105),Vector3(3.86,.052,.055),LAMP,Kit.LIGHT)
 			m.fine_detail = true
 			for j in 4:

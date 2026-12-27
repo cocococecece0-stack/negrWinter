@@ -48,7 +48,12 @@ func _on_weather(preset: int):
 		sun.light_energy = (.17 if night else (.62 if wet else 1.51))*(.64 if gl else 1.)
 		sky.sun_angle_max = 1.46 if night else (13. if wet else 3.1)
 	var distance_mat: ShaderMaterial = city.canal.roofs.blocks.distance_mat
-	for material in [city.tower_material,city.canal.water,distance_mat]:
+	var trim: ShaderMaterial = city.line.view.trim
+	trim.set_shader_parameter("night",night)
+	trim.set_shader_parameter("rain",1. if wet else 0.)
+	var lens: StandardMaterial3D = city.canal.roofs.quay.lens
+	if lens: lens.emission_energy_multiplier = 2.45 if night else (.78 if wet else .41)
+	for material in [city.tower_material,city.canal.water,distance_mat,trim]:
 		material.set_shader_parameter("horizon",sky.sky_horizon_color)
 		material.set_shader_parameter("zenith",sky.sky_top_color)
 	for material in [city.canal.water,distance_mat]:

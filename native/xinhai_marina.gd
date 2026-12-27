@@ -85,7 +85,7 @@ func _hall(index: int, paint: Color, roofs) -> ArrayMesh:
 	for s in [-1.,1.]:
 		m.box(Vector3(4.6*s,4.96,0),Vector3(.34,.35,18.76),INK,Kit.METAL)
 		m.box(Vector3(4.6*s,-.076,0),Vector3(.31,.02,18.92),paint,Kit.PAINT)
-		m.box(Vector3(8*s,2.58,9.51),Vector3(7.8,3.7,.12),paint,Kit.PAINT)
+		m.box(Vector3(8*s,2.58,9.51),Vector3(7.8,3.7,.12),paint,Kit.INLAY)
 		for j in 6:
 			var z := j*3.-7.5
 			var at := Vector3(s*12.43,2.31,z)

@@ -18,6 +18,10 @@ func setup(line):
 	# boats stream. A runtime load lets the last tile release the timber.
 	trim = load("res://native/xinhai_trim.tres")
 	Scan.bind(trim,"timber","dark_wood")
+	var ultra: bool = not line.city.Visual.mobile() and line.city.Visual.selected()==2
+	trim.set_shader_parameter("inlay",load("res://assets/xinhai/river_inlay_4k.png" if ultra else "res://assets/xinhai/river_inlay_1k.png"))
+	Scan.bind(trim,"brick","factory_brick")
+	line.city.canal.water.set_shader_parameter("full_detail",ultra)
 	Scan.bind(paving,"cement","stone_pavers")
 	for key in ["metal","metal_n","metal_arm"]:
 		paving.set_shader_parameter(key,line.city.basic.get_shader_parameter(key))

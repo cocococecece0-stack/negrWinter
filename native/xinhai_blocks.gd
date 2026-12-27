@@ -108,7 +108,7 @@ func _front(m: Kit, plan: int, open: bool):
 		var x := (i-2.5)*4.3
 		m.jamb(Vector3(x,2.24,.12),Vector3(4.16,4.35,.3),INK,Kit.GLASS)
 		m.jamb(Vector3(x,3.91,.34),Vector3(4.17,.78,.19),accent,Kit.PAINT)
-		m.jamb(Vector3(x,.28,.41),Vector3(4.19,.56,.81),CREAM)
+		m.jamb(Vector3(x,.28,.41),Vector3(4.19,.56,.81),CREAM,Kit.BRICK)
 		m.fine_detail = true
 		if i%2==plan%2:
 			m.lettering(SHOP[((i>>1)+plan)%6],Vector3(x,3.91,.45),3.64,.53,lamp)
@@ -128,7 +128,7 @@ func _front(m: Kit, plan: int, open: bool):
 		m.box(Vector3(x,.31,1.54),Vector3(.42,.62,.48),INK)
 	# A blade visible from either direction along the arcade.
 	var at := Vector3(8.6 if plan%2 else -8.6,5.83,2.13)
-	m.box(at,Vector3(.22,4.06,1.3),accent,Kit.PAINT)
+	m.box(at,Vector3(.22,4.06,1.3),accent,Kit.INLAY)
 	for s in [-1.,1.]:
 		m.pose = Transform3D(Basis(Vector3.UP,s*PI*.5),at+Vector3.RIGHT*s*.12)
 		for y in [-1.78,1.78]:
