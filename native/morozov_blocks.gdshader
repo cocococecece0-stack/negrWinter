@@ -14,6 +14,8 @@ varying vec2 metres;
 varying vec3 world;
 varying vec3 facing;
 varying vec4 tint;
+varying vec2 bays;
+varying flat float frontage;
 void vertex(){
 	world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	facing = normalize(mat3(MODEL_MATRIX)*NORMAL);
@@ -22,12 +24,18 @@ void vertex(){
 	TANGENT = cross(axis,NORMAL);
 	BINORMAL = axis;
 	metres = vec2(dot(world,TANGENT),dot(world,axis));
+	// Keep bays centred on each wall, including facades facing negative X/Z.
+	// The first three floors share this grid with the physical outer frames.
+	frontage = length(mat3(MODEL_MATRIX)*TANGENT);
+	float count = world.x>6500. ? 12. : 6.;
+	if(frontage<14.5) count = max(2.,round(frontage/1.7));
+	bays = vec2((dot(VERTEX,TANGENT)+.5)*count,(world.y+.09)/3.15);
 }
 // Project the sight line through a recessed window onto the first wall,
 // floor or ceiling of a 1.6 x 3.15 m bay. No extra geometry or screen reads.
 vec3 office(vec2 uv, vec3 sight, vec3 face, float seed) {
-	vec2 slope = vec2(abs(face.x) > .5 ? sight.z : sight.x, sight.y);
-	slope /= vec2(1.6,3.15) * max(.035,abs(dot(sight,face)));
+	vec2 slope = vec2(dot(cross(vec3(0.,1.,0.),face),sight),sight.y);
+	slope /= vec2(frontage/12.,3.15) * max(.035,abs(dot(sight,face)));
 	vec2 boundary = mix(uv,1.0-uv,step(vec2(0.),slope));
 	vec2 dist = boundary / max(abs(slope),vec2(.0001));
 	float depth = 2.6 + seed*1.3;
@@ -48,27 +56,36 @@ vec3 office(vec2 uv, vec3 sight, vec3 face, float seed) {
 }
 void fragment(){
 	bool tower = world.x > 6500.0;
-	float x = abs(facing.x) > .5 ? world.z : world.x;
-	vec2 cell = vec2(x / (tower ? 1.6 : 3.15), (world.y-.25)/3.15);
+	vec2 cell = bays;
 	vec2 uv = fract(cell);
+	vec2 px = clamp(.65*fwidth(cell),vec2(.002),vec2(.22));
 	// Independent room patterns on parallel facades. Avoid high-frequency sin hashes.
 	float plane = abs(facing.x)>.5 ? world.x : world.z;
 	vec3 seed3 = fract(vec3(floor(cell),floor(plane*2.))*vec3(.1031,.1030,.0973));
 	seed3 += dot(seed3,seed3.yzx+33.33);
 	float light = fract((seed3.x+seed3.y)*seed3.z);
-	float pane = step(tower ? .065 : .21,abs(uv.x-.5));
-	float aperture = step(abs(uv.x-.5),tower ? .46 : .33)*step(abs(uv.y-.51),tower ? .405 : .275);
-	aperture *= step(.019,abs(uv.x-.5))*step(.018,abs(uv.y-.62));
-	float frame = step(.025,uv.y)*step(.018,uv.x);
+	vec2 aperture_size = tower ? vec2(.46,.405) : vec2(.33,.275);
+	vec2 dist = abs(uv-vec2(.5,.51));
+	vec2 mask = 1.-smoothstep(aperture_size-px,aperture_size+px,dist);
+	vec2 bar = smoothstep(vec2(.019,.018)-px,vec2(.019,.018)+px,abs(uv-vec2(.5,.62)));
+	float aperture = mask.x*mask.y*bar.x*bar.y;
+	vec2 joint = smoothstep(vec2(.001),px+.009,min(uv,1.-uv));
+	float frame = joint.x*joint.y;
 	vec2 st = metres / (brick ? 3.0 : 1.0);
 	vec3 photo = texture(wall,st).rgb;
 	vec3 stone = brick ? photo*mix(vec3(1.),tint.rgb,.33) : tint.rgb*(.45+1.45*photo);
-	stone *= .76+.24*frame;
+	stone *= .68+.32*frame;
 	float detail_m = length(VERTEX);
 	float close_up = 1.-smoothstep(38.,85.,detail_m);
 	float ledge = smoothstep(.02,.13,uv.y)* (1.-smoothstep(.13,.22,uv.y));
 	float ambient = smoothstep(-.2,3.6,world.y);
 	stone *= (.72+.28*ambient)*(1.-.24*ledge*close_up);
+	// Dark inner reveal and a narrow weathered outer lip. Keep these in the
+	// distant mesh when the raised joinery has been culled.
+	float border = max(dist.x-aperture_size.x,dist.y-aperture_size.y);
+	float surround = 1.-smoothstep(.018,.037+px.x,border);
+	stone = mix(stone,tower ? vec3(.055,.085,.105) : vec3(.41,.39,.34),surround*.72);
+	stone *= 1.-.38*close_up*(1.-smoothstep(.01,.042,abs(border)));
 	if(frost>0.){
 		float snow_line = 1.-smoothstep(.009,.05,abs(uv.y-.214));
 		stone = mix(stone,vec3(.72,.81,.9),snow_line*frost*close_up);
@@ -83,9 +100,9 @@ void fragment(){
 		glass *= .77+.23*light;
 		if(after_dark){glass = mix(glass*vec3(.08,.14,.29),reflected,.55);}
 	}
-	glass *= .76+.24*pane;
+	glass *= (.78+.22*light) * (1.-.43*smoothstep(-.04,-.012,border));
 	float roof = step(.6,abs(facing.y));
-	float fade = 1.-smoothstep(100.,235.,length(VERTEX));
+	float fade = (1.-smoothstep(100.,235.,length(VERTEX)))*(1.-smoothstep(.09,.22,px.x));
 	aperture *= (1.-roof)*fade;
 	ALBEDO = mix(mix(stone,glass,aperture),tower ? vec3(.16,.21,.24) : vec3(.67,.76,.83),roof);
 	if(facing.y<-.6) ALBEDO = stone*.75;

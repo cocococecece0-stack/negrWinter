@@ -34,6 +34,7 @@ var masonry := ShaderMaterial.new()
 var basic := ShaderMaterial.new()
 enum Finish { PAINT, ROAD, SNOW, METAL, CEMENT }
 var cube := BoxMesh.new()
+var fronts := preload("res://native/city_fronts.gd").new()
 var pin: Node3D
 const Aurelia = preload("res://native/aurelia.gd")
 var chapter
@@ -144,6 +145,8 @@ func relay(i: int) -> Vector3:
 
 func _batch(parent: Node3D, items: Array, mat: Material, structure := false):
 	if items.is_empty(): return
+	if mat==tower_material or mat==masonry:
+		fronts.decorate(parent,items,region(parent.position))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
