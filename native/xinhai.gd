@@ -13,6 +13,7 @@ var riding := false
 var mask := 0
 var shape := SphereMesh.new()
 var cloth := StandardMaterial3D.new()
+var roofs := preload("res://native/xinhai_roofs.gd").new()
 
 func enabled(id: int) -> bool:
 	return mask & (1<<id) != 0
@@ -140,6 +141,7 @@ func build(city, body, rng):
 	var towers := []
 	var canal: bool = body.position.z==0.
 	if canal:
+		roofs.span(body)
 		city._batch(body,[[Vector3(0,-.7,0),Vector3(100,.1,20),JADE]],water)
 		street.append([Vector3(0,-.18,0),Vector3(8,.18,20),GOLD,4])
 		city._solid(body,Vector3(0,-.18,0),Vector3(8,.18,20))
@@ -169,8 +171,6 @@ func build(city, body, rng):
 				var post := Vector3(edge*4.,2.4,side*18.)
 				city._solid(body,post,Vector3(.55,5,.55))
 				street.append([post,Vector3(.55,5,.55),RED,3])
-			for k in 3:
-				street.append([Vector3(0,5+k*.54,side*18.),Vector3(12-k*2.,.44,4.-k*.75),JADE if k!=1 else GOLD,3])
 		for edge in [-1,1]:
 			var center := Vector3(edge*26.,0,side*(35. if canal else 26.))
 			var height := _tower_height(rng)
@@ -182,6 +182,7 @@ func build(city, body, rng):
 				body.add_child(room)
 				room.position.x = 26.
 				room.setup(city,id)
+				roofs.hall(room,room.bank)
 				var upper := Vector3(26,height-6.,20)
 				var pos := center+Vector3.UP*(height*.5+2.91)
 				towers.append([pos,upper,tint])
