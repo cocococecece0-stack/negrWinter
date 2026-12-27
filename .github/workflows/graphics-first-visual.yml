@@ -1,0 +1,63 @@
+name: Four cities first graphics visual QA
+on:
+  push:
+    branches: ['qa/graphics-first-20261227']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { take: morozov, renderer: mobile, size: 1218x562, screen: 1280x720x24 }
+          - { take: aurelia, renderer: mobile, size: 1218x562, screen: 1280x720x24 }
+          - { take: xinhai, renderer: mobile, size: 1218x562, screen: 1280x720x24 }
+          - { take: noctis, renderer: mobile, size: 1218x562, screen: 1280x720x24 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and software GPU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers ffmpeg
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl --fail --location --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Import game resources
+        run: |
+          set -o pipefail
+          godot --headless --import 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/import.log; then exit 1; fi
+      - name: Capture actual Godot scene
+        env:
+          TAKE: ${{ matrix.take }}
+          SIZE: ${{ matrix.size }}
+          RENDERER: ${{ matrix.renderer }}
+          SCREEN: ${{ matrix.screen }}
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export XDG_DATA_HOME="$(mktemp -d)"
+          mkdir -p build/visual
+          timeout 1000 xvfb-run -a -s "-screen 0 $SCREEN" godot --path . --resolution "$SIZE" --rendering-method "$RENDERER" --audio-driver Dummy --fixed-fps 15 --script res://tools/capture_graphics_first.gd -- --touch --take="$TAKE" 2>&1 | tee /tmp/capture.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader error|SHADER ERROR' /tmp/capture.log; then exit 1; fi
+          test "$(find /tmp/graphics-first -name '*.png' | wc -l)" -eq 90
+          grep 'GRAPHICS CAPTURE PASS' /tmp/capture.log
+          ffmpeg -y -hide_banner -loglevel warning -framerate 15 -i /tmp/graphics-first/%04d.png -an -c:v libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart "build/visual/graphics-$TAKE.mp4"
+          for n in 0008 0035 0055 0089; do cp "/tmp/graphics-first/$n.png" "build/visual/graphics-$TAKE-$n.png"; done
+          cp /tmp/capture.log build/visual/capture.log
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames:format=duration -of json "build/visual/graphics-$TAKE.mp4" > build/visual/info.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics-first-${{ matrix.take }}
+          path: build/visual/
+          if-no-files-found: error
