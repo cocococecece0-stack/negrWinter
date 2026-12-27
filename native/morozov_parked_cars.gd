@@ -9,6 +9,7 @@ var light_material := StandardMaterial3D.new()
 var tail_material := StandardMaterial3D.new()
 var snow := StandardMaterial3D.new()
 var shared_mesh: ArrayMesh
+var shadow_mesh: ArrayMesh
 var paint_surface := -1
 var cars: Array[StaticBody3D] = []
 var triangles_per_car := 0
@@ -52,12 +53,31 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 
 func _ready() -> void:
 	bake_model()
+	shadow_mesh = _shadow_shell()
 	var colors := [Color("52616c"), Color("3e4544"), Color("63534f"), Color("77808a"), Color("353e50")]
 	for i in 5:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var pos := Vector3(side * 3.0, -.08, -16.0 + i * 8.0)
 		# Face each curb's traffic direction, without changing road clearance.
 		_spawn(pos, PI if side == 1.0 else 0.0, colors[i])
+
+func _shadow_shell() -> ArrayMesh:
+	# Sample the same body and glass curves once for the five parked cars.
+	# Neither wheel spokes, snow caps nor mirrors enter a shadow cascade.
+	var m := preload("res://native/architecture_mesh.gd").new()
+	var model := preload("res://native/coupe_model.gd").new()
+	for sample in [model.body_point,model.canopy_point]:
+		for i in 12:
+			for j in 10:
+				var a: Vector3 = sample.call(i/12.,j/10.)
+				var b: Vector3 = sample.call((i+1)/12.,j/10.)
+				var c: Vector3 = sample.call((i+1)/12.,(j+1)/10.)
+				var d: Vector3 = sample.call(i/12.,(j+1)/10.)
+				m.face(a,b,c,d,Color.WHITE,0)
+	for x in [-.90,.90]:
+		for z in model.WHEEL_Z:
+			m.box(Vector3(x,.44,z),Vector3(.30,.81,.69),Color.WHITE)
+	return m.bake(true)
 
 func _bake() -> void:
 	var groups := {}
@@ -95,6 +115,12 @@ func _spawn(pos: Vector3, yaw: float, tint: Color) -> void:
 	instance.name = "SculptedCar"
 	instance.mesh = shared_mesh
 	instance.scale = Vector3.ONE * .88
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var proxy := MeshInstance3D.new()
+	proxy.name = "BodyShadow"
+	proxy.mesh = shadow_mesh
+	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	instance.add_child(proxy)
 	var color_variant := paint.duplicate() as StandardMaterial3D
 	color_variant.albedo_color = tint
 	instance.set_surface_override_material(paint_surface, color_variant)

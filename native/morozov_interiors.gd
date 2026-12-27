@@ -8,6 +8,7 @@ var devices: Dictionary = {}
 var visuals: Dictionary = {}
 var door_colliders: Dictionary = {}
 var powered := true
+const Kit = preload("res://native/architecture_mesh.gd")
 
 func build(state_manager: Node) -> void:
 	world = state_manager
@@ -28,23 +29,26 @@ func build(state_manager: Node) -> void:
 	_register_device("morozov/north/demo/workshop/light", "light", Vector3(15, 2.7, 5), true)
 	_update_power()
 
-func _box(parent: Node3D, position: Vector3, size: Vector3, color: Color, solid := true) -> Node3D:
+func _box(parent: Node3D, position: Vector3, size: Vector3, color: Color, shell: Kit = null) -> Node3D:
 	var root := StaticBody3D.new()
 	root.position = position
-	var visual := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	visual.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	visual.material_override = material
-	root.add_child(visual)
-	if solid:
-		var collider := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		collider.shape = shape
-		root.add_child(collider)
+	if shell:
+		shell.box(position,size,color,Kit.PAINT)
+	else:
+		# Interactive doors and the breaker move independently of the shell.
+		var visual := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		visual.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		visual.material_override = material
+		root.add_child(visual)
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	root.add_child(collider)
 	parent.add_child(root)
 	return root
 
@@ -53,14 +57,17 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	room.name = label.replace(" ", "_")
 	room.position = origin
 	add_child(room)
-	_box(room, Vector3(0, -0.1, 0), Vector3(8, 0.25, 7), Color(0.33, 0.35, 0.37))
-	_box(room, Vector3(0, 3, -3.5), Vector3(8, 6, 0.25), tint)
-	_box(room, Vector3(-4, 3, 0), Vector3(0.25, 6, 7), tint)
-	_box(room, Vector3(4, 3, 0), Vector3(0.25, 6, 7), tint)
-	_box(room, Vector3(-2.5, 3, 3.5), Vector3(3, 6, 0.25), tint)
-	_box(room, Vector3(2.5, 3, 3.5), Vector3(3, 6, 0.25), tint)
-	_box(room, Vector3(0, 3.15, 0), Vector3(8, .16, 7), tint)
-	_box(room, Vector3(0, 4.3, 3.5), Vector3(2, 3.4, .25), tint)
+	var shell := Kit.new()
+	_box(room, Vector3(0, -0.1, 0), Vector3(8, 0.25, 7), Color(0.33, 0.35, 0.37), shell)
+	_box(room, Vector3(0, 3, -3.5), Vector3(8, 6, 0.25), tint, shell)
+	_box(room, Vector3(-4, 3, 0), Vector3(0.25, 6, 7), tint, shell)
+	_box(room, Vector3(4, 3, 0), Vector3(0.25, 6, 7), tint, shell)
+	_box(room, Vector3(-2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
+	_box(room, Vector3(2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
+	_box(room, Vector3(0, 3.15, 0), Vector3(8, .16, 7), tint, shell)
+	_box(room, Vector3(0, 4.3, 3.5), Vector3(2, 3.4, .25), tint, shell)
+	var walls := Kit.place(room,shell.bake(),"RoomShell",0.)
+	walls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	preload("res://native/morozov_rooms.gd").new().build(room, label)
 
 func _register_device(id: String, kind: String, position: Vector3, initial_on: bool) -> void:
