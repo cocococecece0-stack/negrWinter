@@ -87,7 +87,7 @@ void fragment(){
 			arm.r = .76+.24*chased;
 		}
 	} else if(finish==9.){
-		vec2 st = uv_m/1.5;
+		vec2 st = uv_m/3.;
 		albedo *= texture(brick,st).rgb*1.82;
 		if(detail>0.){
 			n = texture(brick_n,st).rgb;

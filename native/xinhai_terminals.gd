@@ -18,9 +18,15 @@ static func place(body: StaticBody3D, stop: int, cache: Dictionary):
 		if stop!=1:
 			meshes.append(_viaduct(stop))
 			meshes.append(_plaza(stop))
+		# The canopy casts two sloping shadow panels. Keep clocks, signs,
+		# individual rafters and glass out of directional shadow cascades.
+		var shade := Kit.new()
+		for side: float in [-1.,1.]:
+			shade.box(Vector3(2.94*side,12.57,0),Vector3(6.08,.14,12.4),INK,Kit.METAL,Basis(Vector3.BACK,side*.295))
+		meshes.append(shade.bake(true))
 		cache[stop] = meshes
 	var pieces: Array = cache[stop]
-	Kit.place(body,pieces[0],"WingStation",159.).position = Vector3(8,0,32 if stop==1 else 0)
+	Kit.place(body,pieces[0],"WingStation",159.,pieces.back()).position = Vector3(8,0,32 if stop==1 else 0)
 	if stop==1: return
 	var node := Kit.place(body,pieces[1],"CloudPagoda" if stop==0 else "DockCrane",231.)
 	node.position.z = -26. if stop==0 else 26.
@@ -174,4 +180,7 @@ static func carriage(car):
 				var p := Vector3(s*.82,2.35,end*(1.46+j*.84))
 				m.box(p-Vector3.UP*.14,Vector3(.04,.35,.04),INK,Kit.PAINT)
 				m.box(p-Vector3.UP*.33,Vector3(.049,.058,.22),BRASS,Kit.METAL)
-	Kit.place(car,m.bake(),"ExpressCabin",81.)
+	var shadow := Kit.new()
+	shadow.box(Vector3(0,2.91,0),Vector3(3.2,.23,10.),INK)
+	shadow.box(Vector3(0,.18,0),Vector3(3.1,.92,10.),INK)
+	Kit.place(car,m.bake(),"ExpressCabin",81.,shadow.bake(true))

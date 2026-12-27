@@ -16,7 +16,8 @@ func _run():
 	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
 	assert(facades.trim.get_shader_parameter("inlay").get_width()==(4096 if high else 1024))
 	assert(facades.paving.get_shader_parameter("asphalt")==city.basic.get_shader_parameter("asphalt"))
-	assert(facades.trim.get_shader_parameter("brick").get_width()==1024)
+	for suffix in ["","_n","_arm"]:
+		assert(facades.trim.get_shader_parameter("brick"+suffix)==city.masonry.get_shader_parameter("wall"+suffix))
 	var roofs = city.canal.roofs
 	var rises: PackedVector4Array = city.canal.water.get_shader_parameter("rises")
 	var seen := {}

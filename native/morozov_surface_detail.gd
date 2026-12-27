@@ -17,10 +17,9 @@ static func vram_plate(path: String, normal := false, occlusion_roughness := fal
 		var resident = decoded[key].get_ref()
 		if resident: return resident
 	var plate := load(path) as Texture2D
-	# Avoid expanding every 1K scan into a second RG/RGBA texture.
-	# Only decode high-coverage, repeatedly sampled surfaces in software.
-	if "/streets/" in path and not path.get_file().begins_with("snow_05_") and not path.get_file().begins_with("marble_01_"):
-		return plate
+	# llvmpipe has no hardware BC7 filtering. Even the one-off cabinet
+	# must be decoded here: sampling compressed blocks per fragment can
+	# dominate a whole frame. Govern memory through visibility instead.
 	var driver := RenderingServer.get_video_adapter_name().to_lower()
 	if "llvmpipe" in driver or "swiftshader" in driver or "softpipe" in driver:
 		var pixels := plate.get_image()

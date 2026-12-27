@@ -10,12 +10,17 @@ const WARM := Color("ffb961")
 const ICE := Color("82c4e2")
 var halls := {}
 var cabin: ArrayMesh
+var shade: ArrayMesh
 var pier: ArrayMesh
 
 func dress(port, roofs):
-	if not cabin: cabin = _cabin()
+	if not cabin:
+		cabin = _cabin()
+		var roof := Kit.new()
+		roof.box(Vector3(0,2.84,0),Vector3(4.13,.24,3.95),INK)
+		shade = roof.bake(true)
 	if not pier: pier = _pier(roofs)
-	Kit.place(port.boat,cabin,"RiverCabin",79.)
+	Kit.place(port.boat,cabin,"RiverCabin",79.,shade)
 	Kit.place(port,pier,"WaitingRooms",83.)
 	if not halls.has(port.index):
 		halls[port.index] = _hall(port.index,port.PALETTE[port.index],roofs)
