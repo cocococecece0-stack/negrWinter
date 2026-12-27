@@ -30,6 +30,7 @@ static func _station(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .135
 	var paint: Color = [JADE,INK,RED][stop]
+	preload("res://native/xinhai_transit_art.gd").station(m,paint)
 	# Folded wing canopy, held by the original four platform piers.
 	for side in [-1.,1.]:
 		for end in [-1.,1.]:
@@ -159,6 +160,7 @@ static func _plaza(stop: int) -> ArrayMesh:
 static func carriage(car):
 	var m := Kit.new()
 	m.lod_error = .086
+	preload("res://native/xinhai_transit_art.gd").carriage(m)
 	for s in [-1.,1.]:
 		m.box(Vector3(0,.71,s*5.05),Vector3(2.95,.08,.08),ICE,Kit.LIGHT)
 		m.box(Vector3(0,2.44,s*5.05),Vector3(1.52,.24,.08),INK,Kit.GLASS)

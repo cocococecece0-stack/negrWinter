@@ -26,6 +26,7 @@ func dress(port, roofs):
 func _cabin() -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .073
+	preload("res://native/xinhai_transit_art.gd").ferry(m)
 	for side in [-1.,1.]:
 		# The arched roof rides with the boat. Both ends have an open centre.
 		var e := Vector3.BACK*2.06

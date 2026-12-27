@@ -141,7 +141,7 @@ func _ferry():
 	add_child(boat)
 	boat.position.z = from_side*BERTH
 	var hull := [
-		[Vector3(0,-.51,0),Vector3(3.7,.6,4.3),DARK,3],
+		[Vector3(0,-.51,0),Vector3(2.7,.6,3.1),DARK,3],
 		[Vector3(0,-.16,0),Vector3(4,.14,4.55),BRASS,3],
 		[Vector3(0,2.64,0),Vector3(4.1,.22,3.8),PALETTE[index],3]]
 	for side in [-1,1]:
