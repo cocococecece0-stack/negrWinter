@@ -20,7 +20,7 @@ func _run() -> void:
 	var cars = street.get_node("ParkedCars")
 	assert(cars.cars.size() == 5)
 	assert(cars.shared_mesh.get_surface_count() >= 5)
-	assert(cars.triangles_per_car > 1500 and cars.triangles_per_car < 16000)
+	assert(cars.triangles_per_car > 1500 and cars.triangles_per_car < 5700)
 	assert(cars.shadow_mesh.surface_get_array_index_len(0)<=1800)
 	for car in cars.cars:
 		assert(car.get_node("SculptedCar").mesh == cars.shared_mesh)
@@ -32,6 +32,7 @@ func _run() -> void:
 		assert(room.get_node("RoomShell").mesh.get_surface_count()==1)
 		assert(room.find_children("*","CollisionShape3D",true,false).size()>=8)
 	var dressing = demo.get_node("StreetDressing")
+	assert(dressing.get_child(0).multimesh.mesh.surface_get_array_index_len(0)<=90)
 	assert(dressing.real_tree_assets and dressing.tree_count == 16)
 	assert(dressing.batch_count >= 20)
 	assert(street.lighting.fixture_count == 14)
