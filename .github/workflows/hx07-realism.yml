@@ -1,22 +1,26 @@
 name: HX07 production verification
 on:
-  push:
-    branches: [work/xinhai-shipyard-realism]
+  pull_request:
+    branches: [work/xinhai-hx07-material-polish]
     paths: [tools/shipyard/hx07.py, .github/workflows/hx07-realism.yml]
 permissions:
   contents: read
 jobs:
   author:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/xinhai-shipyard-realism'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Fetch pinned toolchains into isolated worktrees
         run: |
           git fetch --depth=1 origin main work/blender-cloud-infrastructure work/negrwinter-agent-skills
           git worktree add --detach /tmp/author 307e420fb37884ae3ef08ab542462d673dfc3b7a
           git worktree add --detach /tmp/pack a75ba7577f4ec7a6f18e628ad166610334fcb1da
           git status --short
+          git push --dry-run origin "${{ github.event.pull_request.head.sha }}":refs/heads/work/xinhai-shipyard-realism
           git worktree list
       - name: Install pinned project workflows in disposable checkout
         run: |
