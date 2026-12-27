@@ -2,12 +2,19 @@ extends "res://native/tests/test_aurelia.gd"
 const Canal = preload("res://native/xinhai.gd")
 const X := Canal.HUB.x-Chapter.HUB.x
 
+func check_shadow(node: MeshInstance3D):
+	var proxy := node.get_node("Silhouette") as MeshInstance3D
+	assert(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert(proxy.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	assert(proxy.mesh.surface_get_array_index_len(0)*5<node.mesh.surface_get_array_index_len(0))
+
 func open_city():
 	enter()
 	demo.world.progress["aurelia_stage"] = 3
 	demo.world.progress["aurelia_ending"] = "send"
 	assert(city.travel(9))
 	var gate = city.tiles[city.center].get_node("MoonGates")
+	check_shadow(gate)
 	assert(gate.mesh==city.canal.roofs.gates and gate.mesh.get_surface_count()==1)
 	assert(city.tiles[city.center+Vector2i.RIGHT].get_node("MoonGates").mesh==gate.mesh)
 	assert(city.canal.port(city).get_node("FerryScreens").mesh==city.canal.roofs.landing)
@@ -214,6 +221,7 @@ func noctis_route():
 		assert(meshes.size()==3)
 		for node in meshes:
 			assert(node.mesh.get_surface_count()==1 and node.visibility_range_end>0.)
+			if part=="CourtArcades": check_shadow(node)
 	for channel in ["cement","cement_n","cement_arm"]:
 		assert(city.basic.get_shader_parameter(channel).get_width()==2048)
 	assert(not city.tower_material.get_shader_parameter("canal_city"))

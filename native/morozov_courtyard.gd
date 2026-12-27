@@ -51,7 +51,15 @@ static func stair(parent: Node3D):
 	m.box(Vector3(0,2.98,8.73),Vector3(1.52,.07,.15),LAMP,Kit.LIGHT)
 	for side in [-1.,1.]:
 		m.beam(Vector3(2.25*side,2.5,7.88),Vector3(1.36*side,3.05,8.85),.09,.1,IRON)
-	Kit.place(parent,m.bake(),"StairEnclosure",108.,true)
+	var shadow := Kit.new()
+	shadow.box(Vector3(0,13.42,4.73),Vector3(5.3,.46,7.4),GREEN)
+	shadow.box(Vector3(0,3.14,8.45),Vector3(3.2,.29,1.5),IRON)
+	for side in [-1.,1.]:
+		for z in [3.08,7.67]:
+			shadow.box(Vector3(2.37*side,7.,z),Vector3(.27,14.2,.31),PANEL)
+	for i in 4:
+		shadow.box(Vector3(0,1.84+i*2.9,7.84),Vector3(4.54,.89,.19),PANEL)
+	Kit.place(parent,m.bake(),"StairEnclosure",108.,shadow.bake(true))
 
 static func wings(parent: Node3D):
 	var m := Kit.new()

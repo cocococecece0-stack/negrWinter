@@ -8,11 +8,11 @@ const GOLD = Color("d7a35c")
 const FIRE = Color("ffc677")
 
 # Quadratic half arches, vertical at the springing, pointed at the apex.
-static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, depth: float, color: Color, kind: int):
+static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, depth: float, color: Color, kind: int, steps := 8):
 	for side in [-1.,1.]:
 		var prev := at+Vector3(side*span,0,0)
-		for i in range(1,9):
-			var t := i/8.
+		for i in range(1,steps+1):
+			var t := float(i)/steps
 			var next := at+Vector3(side*span*(1.-t*t),t*rise,0)
 			var overlap := (next-prev).normalized()*width*.12
 			m.beam(prev-overlap,next+overlap,width,depth,color,kind)
@@ -34,6 +34,7 @@ static func _gate(m: Kit, at: Vector3):
 
 static func court(body: Node3D, index: int):
 	var m := Kit.new()
+	var shadow := Kit.new()
 	for side in [-1.,1.]:
 		for j in 4:
 			var foot := Vector3(17.*side,0,5.+11.*j)
@@ -48,25 +49,31 @@ static func court(body: Node3D, index: int):
 			m.taper(foot+Vector3.UP*(h-.7),1.,2.39,2.88,ROCK)
 			m.taper(foot+Vector3.UP*(h+.3),.32,2.91,2.63,GOLD,Kit.METAL)
 			m.taper(foot+Vector3.UP*(h+.62),6.8,2.64,.08,INK)
+			shadow.taper(foot+Vector3.UP*h,7.42,2.74,.08,INK)
 			m.taper(foot+Vector3.UP*(h+7.42),1.3,.13,.01,GOLD,Kit.METAL)
 			var inverted := foot+Vector3(side*17.,17.,0)
 			m.taper(inverted,19.,.04,6.45,INK)
 			m.taper(inverted+Vector3.UP*18.,.43,6.12,6.64,GOLD,Kit.METAL)
 			m.taper(inverted+Vector3.UP*18.43,3.,6.64,.02,ROCK)
 		m.pose = Transform3D(Basis(Vector3.UP,-PI*.5*side),Vector3(17.*side,0,0))
+		shadow.pose = m.pose
 		for j in 3:
 			var at := Vector3((10.5+11.*j)*side,5.8,0)
 			_rib(m,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE)
+			_rib(shadow,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE,4)
 			_rib(m,at+Vector3.BACK*1.29,4.3,6.85,.22,.32,GOLD,Kit.METAL)
 			_rib(m,at+Vector3.BACK*1.37,3.89,6.1,.11,.19,CHALK,Kit.STONE)
 			m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
 			m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
 		m.pose = Transform3D.IDENTITY
+		shadow.pose = Transform3D.IDENTITY
 	_gate(m,Vector3(0,0,-31))
+	_rib(shadow,Vector3(0,5.2,-31),3.04,4.32,.82,1.62,ROCK,Kit.STONE,4)
 	if index>0:
 		m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,38))
 		_gate(m,Vector3.ZERO)
-	Kit.place(body,m.bake(),"CourtArcades",188.,true)
+		_rib(shadow,Vector3(0,5.2,38),3.04,4.32,.82,1.62,ROCK,Kit.STONE,4)
+	Kit.place(body,m.bake(),"CourtArcades",188.,shadow.bake(true))
 	_skyline(body,index)
 
 static func _skyline(body: Node3D, index: int):

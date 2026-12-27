@@ -7,6 +7,7 @@ const RED = Color("a93725")
 const GOLD = Color("dfaa52")
 const IVORY = Color("decda2")
 var gates: ArrayMesh
+var silhouette: ArrayMesh
 var landing: ArrayMesh
 
 static func _point(x: float, pitch: float, side: float) -> Vector3:
@@ -52,11 +53,19 @@ static func _lantern(m: Kit, p: Vector3):
 func span(body: Node3D):
 	if not gates:
 		var m := Kit.new()
+		var shadow := Kit.new()
 		for bank in [-1.,1.]:
 			m.pose = Transform3D(Basis.IDENTITY,Vector3(0,0,bank*18.))
+			shadow.pose = m.pose
 			_roof(m)
+			shadow.box(Vector3(0,4.99,0),Vector3(10.6,.18,3.94),TILE)
 			for side in [-1.,1.]:
 				var p := Vector3(side*4.,0.,0.)
+				shadow.box(p+Vector3.UP*2.4,Vector3(.73,4.8,.73),RED)
+				for i in 6:
+					var a: float = (i-3.)*side/3.
+					var b: float = (i-2.)*side/3.
+					shadow.face(_point(a,0.,side),_point(a,1.,side),_point(b,1.,side),_point(b,0.,side),TILE,Kit.PAINT)
 				m.taper(p,.54,.55,.41,IVORY)
 				m.taper(p+Vector3.UP*.54,4.06,.41,.39,RED,Kit.PAINT)
 				for y in [.54,3.66,4.36]:
@@ -80,7 +89,8 @@ func span(body: Node3D):
 					m.beam(post+Vector3(0,-.49,1.+sign_x*.8),post+Vector3(0,-.09,1.),.084,.084,RED)
 					m.beam(post+Vector3(0,-.49,1.+sign_x*.8),post+Vector3(0,-.83,1.),.084,.084,RED)
 		gates = m.bake()
-	Kit.place(body,gates,"MoonGates",204.,true)
+		silhouette = shadow.bake(true)
+	Kit.place(body,gates,"MoonGates",204.,silhouette)
 
 func hall(parent: Node3D, bank: float):
 	if not landing:

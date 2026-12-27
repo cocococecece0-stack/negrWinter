@@ -45,6 +45,9 @@ func _run() -> void:
 	var full: int = detail.visible_count
 	assert(detail.batches.size()==6 and full>200)
 	assert(demo.get_node("Stairwell").detail.batches.size()==2)
+	var shadow = demo.get_node("Stairwell/StairEnclosure/Silhouette")
+	assert(shadow.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	assert(shadow.mesh.surface_get_array_index_len(0)<=360)
 	for path in ["Stairwell/StairEnclosure","Interiors/WinterFronts"]:
 		var shell_detail := demo.get_node(path) as MeshInstance3D
 		assert(shell_detail.mesh.get_surface_count()==1)

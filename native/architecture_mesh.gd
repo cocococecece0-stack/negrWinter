@@ -45,25 +45,37 @@ func taper(base: Vector3, height: float, bottom: float, top: float, color: Color
 		var cap := base+Vector3.UP*height
 		face(base+a*bottom,cap+a*top,cap+b*top,base+b*bottom,color,kind)
 
-func bake() -> ArrayMesh:
+func bake(shadow_only := false) -> ArrayMesh:
 	var data := []
 	data.resize(Mesh.ARRAY_MAX)
 	data[Mesh.ARRAY_VERTEX] = vertices
-	data[Mesh.ARRAY_NORMAL] = normals
-	data[Mesh.ARRAY_COLOR] = colors
-	data[Mesh.ARRAY_TEX_UV] = finishes
+	if not shadow_only:
+		data[Mesh.ARRAY_NORMAL] = normals
+		data[Mesh.ARRAY_COLOR] = colors
+		data[Mesh.ARRAY_TEX_UV] = finishes
 	data[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	mesh.surface_set_material(0,preload("res://native/architecture_trim.tres"))
+	if not shadow_only:
+		mesh.surface_set_material(0,preload("res://native/architecture_trim.tres"))
 	return mesh
 
-static func place(parent: Node3D, mesh: Mesh, label: String, end: float, shadows := false) -> MeshInstance3D:
+static func place(parent: Node3D, mesh: Mesh, label: String, end: float, silhouette: Mesh = null) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = label
 	node.mesh = mesh
 	node.visibility_range_end = end
 	node.visibility_range_end_margin = 5.
-	if not shadows: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if silhouette:
+		# Let eaves, spires and arches cast shadows without repeating the
+		# mouldings, individual tiles and lamps in every directional cascade.
+		var proxy := MeshInstance3D.new()
+		proxy.name = "Silhouette"
+		proxy.mesh = silhouette
+		proxy.visibility_range_end = end
+		proxy.visibility_range_end_margin = 5.
+		proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		node.add_child(proxy)
 	parent.add_child(node)
 	return node
