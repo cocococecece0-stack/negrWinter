@@ -8,8 +8,6 @@
 [ext_resource type="Texture2D" path="res://assets/blue_metal_plate_nor_gl_1k.jpg" id="6"]
 [ext_resource type="Texture2D" path="res://assets/architecture/blue_metal_plate_arm_1k.jpg" id="7"]
 
-[ext_resource type="Texture2D" path="res://assets/morozov/ash_relief_1k.jpg" id="8"]
-
 [resource]
 shader = ExtResource("1")
 shader_parameter/plaster = ExtResource("2")
@@ -18,4 +16,3 @@ shader_parameter/plaster_arm = ExtResource("4")
 shader_parameter/metal = ExtResource("5")
 shader_parameter/metal_n = ExtResource("6")
 shader_parameter/metal_arm = ExtResource("7")
-shader_parameter/ash = ExtResource("8")

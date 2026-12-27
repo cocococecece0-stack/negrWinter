@@ -2,6 +2,8 @@ extends RefCounted
 ## The distant ring has exactly the same box transforms as the close tiles.
 ## Repack only when the frustum crosses a tile or an HLOD boundary.
 var paving := ShaderMaterial.new()
+var trim: ShaderMaterial
+const Scan = preload("res://native/street_finish.gd")
 var skyline := MultiMeshInstance3D.new()
 var streets := MultiMeshInstance3D.new()
 var last_view := Transform3D.IDENTITY
@@ -12,7 +14,12 @@ var interior := false
 
 func setup(line):
 	paving.shader = preload("res://native/xinhai_paving.gdshader")
-	for key in ["metal","metal_n","metal_arm","cement","cement_n","cement_arm"]:
+	# The active line owns the shared material while its platforms and
+	# boats stream. A runtime load lets the last tile release the timber.
+	trim = load("res://native/xinhai_trim.tres")
+	Scan.bind(trim,"timber","dark_wood")
+	Scan.bind(paving,"cement","stone_pavers")
+	for key in ["metal","metal_n","metal_arm"]:
 		paving.set_shader_parameter(key,line.city.basic.get_shader_parameter(key))
 	for batch in [skyline,streets]:
 		var mm := MultiMesh.new()

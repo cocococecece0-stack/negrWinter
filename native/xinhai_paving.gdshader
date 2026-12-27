@@ -38,22 +38,20 @@ void fragment(){
 		rough = .26+.55*arm.g;
 		alloy = .28;
 	} else if(kind==4.){
-		vec3 stone = texture(cement,metres).rgb;
-		color *= .48+1.35*stone;
+		// Physical seams and aggregate come from one 2 m paving scan.
+		vec2 slab = metres*.5;
+		vec3 stone = texture(cement,slab).rgb;
+		color *= .32+3.45*stone;
 		rough = .79;
 		if(d<92.){
-			bump = texture(cement_n,metres).rgb;
-			arm = texture(cement_arm,metres).rg;
+			bump = texture(cement_n,slab).rgb;
+			arm = texture(cement_arm,slab).rg;
 			rough = mix(rough,clamp(arm.g,.36,.96),close_up);
 		}
 		if(top>.5 && world.y<.03){
 			vec2 block = abs(mod(world.xz+50.,100.)-50.);
-			vec2 course = metres*vec2(.91,1.78);
-			vec2 pixel = max(fwidth(course),vec2(.009));
-			course.x += floor(course.y)*.5;
-			vec2 edge = .5-abs(fract(course)-.5);
-			vec2 seam = (1.-smoothstep(vec2(.006),.009+pixel,edge))*.018/(.018+pixel);
-			color *= mix(1.,.72+.53*stone.r,close_up)*(1.-.65*max(seam.x,seam.y)*close_up);
+			vec2 pixel = max(fwidth(metres),vec2(.009));
+			color *= mix(1.,arm.r,close_up*.45);
 			if(abs(world.z)<=10. && block.x<4.02){
 				float gap = abs(block.x-2.93);
 				float band = 1.-smoothstep(.012,.036+pixel.x,abs(gap-.19));
@@ -71,9 +69,11 @@ void fragment(){
 				color *= 1.-.33*(1.-smoothstep(0.,.95,abs(abs(world.z)-10.)))*step(4.,block.x);
 			}
 			if(rain>0.){
-				float wet = smoothstep(.27,.71,texture(cement,metres*.17).r)*rain*close_up;
+				// Water collects in the joints before it films the crowns.
+				float wet = clamp(.25+2.7*(1.-arm.r)+.26*(1.-arm.g),0.,1.)*rain*close_up;
 				rough = mix(rough,.17,wet);
 				color *= 1.-wet*.38;
+				bump.xy = mix(bump.xy,vec2(.5),wet*.58);
 			}
 			if(night && abs(world.z)<25.){
 				vec2 delta = vec2(mod(block.x-4.5,11.)-5.5,abs(world.z)-9.71);
@@ -87,5 +87,5 @@ void fragment(){
 	EMISSION = glow;
 	ROUGHNESS = rough;
 	NORMAL_MAP = bump;
-	NORMAL_MAP_DEPTH = .48*close_up;
+	NORMAL_MAP_DEPTH = (kind==4. ? .78 : .48)*close_up;
 }
