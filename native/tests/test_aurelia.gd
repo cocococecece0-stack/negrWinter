@@ -143,6 +143,12 @@ func verify_districts():
 			if actor.is_visible_in_tree(): visible_count += 1
 		assert(visible_count>0)
 		var tile = city.tiles[city.center]
+		assert(chapter.skyline.cells.size()==56 and city.tiles.size()==25)
+		assert(is_equal_approx(p.camera.far,398.))
+		for key in city.tiles: assert(not chapter.skyline.cells.has(key))
+		for label in ["Landmark","TransitShelter","PromenadeLamp","Boulevard","Venue/RoomJoinery"]:
+			assert(tile.has_node(label))
+		assert(chapter.skyline.horizon.multimesh.visible_instance_count>0)
 		var planting = tile.get_node("PlanterTrees").multimesh
 		assert(planting==chapter.street.trees and planting.mesh.get_surface_count()==2)
 		assert(planting.mesh.surface_get_array_index_len(0)+planting.mesh.surface_get_array_index_len(1)<3900)
@@ -154,6 +160,7 @@ func verify_districts():
 		for cell in city.tiles.values():
 			var room = cell.get_node_or_null("Gallery")
 			if room and room.exhibit==i:
+				assert(room.has_node("GalleryRelief"))
 				found = true
 				break
 		assert(found)
@@ -214,7 +221,17 @@ func verify_districts():
 	p.position.z = -20
 	chapter._update_life(0.)
 	assert(car.visible and not chapter.cars[0].visible and chapter.proxies[0].visible)
+	assert(chapter.attire[1].get_parent()==rig)
+	chapter.cycle_time()
+	assert(chapter.daytime and not chapter.night and chapter.raining)
+	chapter.set_rain(false)
+	assert(chapter.daytime and not chapter.raining)
+	enter()
+	assert(city.chapter.daytime and not city.chapter.night and not city.chapter.raining)
+	city.chapter.cycle_time()
+	assert(not city.chapter.daytime and not city.chapter.night)
 	assert(city.travel(0))
+	assert(is_equal_approx(p.camera.far,235.))
 	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
 	assert(not city.basic.get_shader_parameter("boulevard_night"))
 	assert(demo.get_node("Snowfall").visible)
