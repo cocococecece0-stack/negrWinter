@@ -1,0 +1,68 @@
+shader_type spatial;
+uniform sampler2D slab : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slab_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D slab_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D render_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D render_map_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D render_arm : filter_linear_mipmap, repeat_enable;
+uniform float night;
+varying vec3 pos;
+void vertex(){
+	pos = VERTEX;
+}
+void fragment(){
+	int slot = int(round(UV2.x));
+	vec3 tint = vec3(.74);
+	vec3 normal = vec3(.5,.5,1.);
+	vec3 arm = vec3(1.,.78,0.);
+	vec2 uv = UV;
+	if (slot==0 || slot==9 || slot==10){
+		if (slot==0){
+			uv /= 2.09;
+			tint = .08+texture(slab,uv).rgb*2.7+texture(render_map,UV).rgb*.42;
+			normal = texture(slab_n,uv).rgb;
+			arm = texture(slab_arm,uv).rgb;
+		} else {
+			tint = texture(render_map,uv).rgb;
+			normal = texture(render_map_n,uv).rgb;
+			arm = texture(render_arm,uv).rgb;
+		}
+		float dirt = (1.-smoothstep(.0,.96,pos.y))*(.36+.4*arm.g);
+		tint *= mix(vec3(1.03,.98,.87),vec3(.28,.235,.21),dirt);
+		arm.g = max(.67,arm.g);
+	} else if (slot==1){
+		tint = vec3(.051,.043,.035);
+	} else if (slot==3 || slot==4){
+		uv /= 2.5;
+		tint = texture(metal,uv).rgb;
+		tint = (tint.rgg+.05)*(slot==4 ? vec3(.32,.75,.61) : vec3(.53,.49,.46));
+		normal = texture(metal_n,uv).rgb;
+		arm = texture(metal_arm,uv).rgb;
+		arm.g = clamp(arm.g,.43,.86);
+		arm.b = min(arm.b,.4);
+	} else if (slot==5 || slot==6){
+		// Recessed glazing, curtains behind a single opaque pass.
+		vec2 room = uv + .11*VIEW.xy;
+		float folds = .75+.25*sin(room.x*39.);
+		float blind = smoothstep(.94,1.01,fract(room.y/3.15)+.25);
+		float sky = smoothstep(-.3,.38,reflect(-VIEW,NORMAL).y);
+		tint = mix(vec3(.036,.054,.067),vec3(.235,.33,.41),sky);
+		arm.g = .24;
+		if(slot==6){
+			EMISSION = vec3(1.,.60,.29)*folds*UV2.y*(1.-.54*blind)*(.26+night*.91);
+		}
+	} else if(slot==8){
+		EMISSION = vec3(1.,.68,.39)*(1.2+night);
+	} else if(slot==7){
+		tint = vec3(.8,.87,.94);
+	}
+	ALBEDO = tint*UV2.y;
+	ROUGHNESS = arm.g;
+	METALLIC = arm.b;
+	AO = arm.r;
+	NORMAL_MAP = normal;
+	NORMAL_MAP_DEPTH = .53;
+}

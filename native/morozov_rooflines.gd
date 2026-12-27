@@ -33,9 +33,10 @@ func build(body: Node3D, blocks: Array, district: int):
 		var turn := Basis(Vector3.UP,orientation*PI*.5)
 		var outline := Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*turn
 		var base := Vector3(pos.x,-.09,pos.z)
-		var key := Vector3i(district,floors,seed%2)
+		var omit := preload("res://native/north/street.gd").side(body,pos) if district==0 else -1
+		var key := Vector3i(district,floors,seed%2+2*(omit+1))
 		if not returns.has(key):
-			returns[key] = _elevations(district,floors,seed%2)
+			returns[key] = _elevations(district,floors,seed%2,false,omit)
 		var walls := Kit.place(body,returns[key],"ServiceElevation",73. if mobile else 115.)
 		walls.transform = Transform3D(outline,base)
 		if district==5:
@@ -198,7 +199,7 @@ static func court_hidden(eye: Vector3, roof_height: float) -> bool:
 	if eye.y<.3 or eye.y>roof_height-1. or minf(eye.x,eye.z)<-7.: return false
 	return eye.x<8.+1.4*(eye.z+9.) and eye.z<8.+1.4*(eye.x+9.)
 
-func _elevations(district: int, floors: int, variant: int, back_only := false) -> ArrayMesh:
+func _elevations(district: int, floors: int, variant: int, back_only := false, omit := -1) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .070 if mobile else .135
 	var factory := district in [2,3,6,7]
@@ -207,6 +208,7 @@ func _elevations(district: int, floors: int, variant: int, back_only := false) -
 	var enamel: Color = [Color("425f67"),COPPER,Color("856246"),ZINC,Color("48685f"),Color("375575"),COPPER,ZINC][district]
 	var edge := Color("cab08c") if old else Color("c1c6be")
 	for face in 4:
+		if face==omit: continue
 		var basis := Basis(Vector3.UP,face*PI*.5)
 		m.pose = Transform3D(basis,basis.z*10.)
 		var yard := face>=2
