@@ -1,0 +1,220 @@
+extends RefCounted
+## The same seeded footprint feeds both the walkable tile and the skyline.
+const Kit = preload("res://native/architecture_mesh.gd")
+const INK := Color("253441")
+const COPPER := Color("b1613e")
+const BRONZE := Color("bd9259")
+const GREEN := Color("488577")
+const ALLOY := Color("a6bdc6")
+const WARM := Color("ffcf82")
+const LIME := Color("cfc2aa")
+const TONES := [Color("598498"),Color("ad8060"),Color("53766c"),Color("746e89")]
+const ANCHORS := [Vector2i(80,0),Vector2i(84,0),Vector2i(80,4),Vector2i(84,4)]
+var meshes := {}
+var horizon := MultiMeshInstance3D.new()
+var distance_material := ShaderMaterial.new()
+var cells := {}
+var last := Vector2i(-999,-999)
+
+static func lot(key: Vector2i, area: int, sx: int, sz: int, rng: RandomNumberGenerator) -> Vector4:
+	var tint := rng.randf_range(0,.22)
+	var floors := rng.randi_range([13,6,5,11][area],[34,15,13,25][area])
+	var w := rng.randf_range(18,25)
+	var d := rng.randf_range(17,24)
+	if key==ANCHORS[area] and sx==1 and sz==-1:
+		floors = [39,17,16,34][area]
+	elif posmod(key.x*7+key.y*3+sx*5+sz,9)==0:
+		floors += [8,2,3,10][area]
+	return Vector4(w,d,3.15*floors,tint)
+
+static func style(key: Vector2i, sx: int, sz: int) -> int:
+	return posmod(key.x*5+key.y*3+int(sx>0)+2*int(sz>0),4)
+
+func setup(chapter):
+	horizon.name = "DistantBlocks"
+	horizon.multimesh = MultiMesh.new()
+	horizon.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	horizon.multimesh.use_colors = true
+	horizon.multimesh.mesh = chapter.city.cube
+	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	distance_material.shader = preload("res://native/aurelia_distance.gdshader")
+	horizon.material_override = distance_material
+	chapter.add_child(horizon)
+
+func _proxy(key: Vector2i) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8831 + key.x*997 + key.y*7919
+	var origin := Vector3((key.x-80)*100.,0,key.y*100.)
+	var area := int(key.x>=82)+2*int(key.y>=2)
+	var out := [[origin-Vector3.UP*.25,Vector3(100,.25,100),INK]]
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			var dims := lot(key,area,sx,sz,rng)
+			if area==2 and sx==sz: continue
+			var p := origin+Vector3(sx*29.,0,sz*29.)
+			var tint: Color = TONES[area].lightened(dims.w)
+			out.append([p+Vector3.UP*(dims.z*.5-.09),Vector3(dims.x,dims.z,dims.y),tint])
+			var extra := 3.15*(1+style(key,sx,sz))
+			if key==ANCHORS[area] and sx==1 and sz==-1: extra = [37.,15.,13.,29.][area]
+			out.append([p+Vector3.UP*(dims.z+extra*.5-.09),Vector3(dims.x*.54,extra,dims.y*.54),tint])
+	return out
+
+func stream(center: Vector2i):
+	if last==center: return
+	last = center
+	var rows := []
+	var keep := {}
+	for x in range(-4,5):
+		for z in range(-4,5):
+			if maxi(absi(x),absi(z))<=2: continue
+			var key := center+Vector2i(x,z)
+			if not cells.has(key): cells[key] = _proxy(key)
+			keep[key] = cells[key]
+			rows.append_array(cells[key])
+	cells = keep
+	var mm := horizon.multimesh
+	if mm.instance_count==0: mm.instance_count = 56*9
+	for i in rows.size():
+		var item: Array = rows[i]
+		mm.set_instance_transform(i,Transform3D(Basis.from_scale(item[1]),item[0]))
+		mm.set_instance_color(i,item[2])
+	mm.visible_instance_count = rows.size()
+
+func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Array, buildings: Array):
+	var sx := signi(int(p.x))
+	var sz := signi(int(p.z))
+	var variant := style(key,sx,sz)
+	var top := p+Vector3.UP*(dims.z-.09)
+	var landmark: bool = key==ANCHORS[area] and sx==1 and sz==-1
+	if landmark:
+		var id := 100+area
+		if not meshes.has(id): meshes[id] = _landmark(area)
+		Kit.place(body,meshes[id],"Landmark",300.).position = top
+	else:
+		# Stagger service floors away from the street-facing edge.
+		var count := 1+variant
+		for i in count:
+			var k := .82-.145*i
+			var size := Vector3(dims.x*k,3.15,dims.y*k)
+			var shift := Vector3(sx*.55*i,3.15*i,sz*.46*i)
+			buildings.append([top+shift+Vector3.UP*1.575,size,TONES[area]])
+			if i==count-1 or area==0:
+				road.append([top+shift+Vector3.UP*3.15,size*Vector3(1.03,.07,1.03),BRONZE if area<2 else ALLOY,3])
+		if not meshes.has(variant): meshes[variant] = _plant(variant)
+		Kit.place(body,meshes[variant],"Mechanical",128.).position = top+Vector3.UP*count*3.15
+	# Keep the existing detailed podium and run the pilasters to the actual roof.
+	var h := dims.z-12.6
+	for j in [-1,1]:
+		var tint := BRONZE if area==0 else (COPPER if area==1 else ALLOY)
+		var span := .62 if area<2 else .32
+		road.append([p+Vector3(j*dims.x*.48,12.51+h*.5,-sz*dims.y*.5),Vector3(span,h,.62),tint,3])
+		road.append([p+Vector3(-sx*dims.x*.5,12.51+h*.5,j*dims.y*.46),Vector3(.52,h,span),tint,3])
+	var id := 10+area*4+variant
+	if not meshes.has(id): meshes[id] = _front(area,variant)
+	var node := Kit.place(body,meshes[id],"UpperFront",88.)
+	var orient := (0 if sx<0 else 3) if sz<0 else (1 if sx<0 else 2)
+	node.transform = Transform3D(Basis.from_scale(Vector3(dims.x*.05,1.,dims.y*.05))*Basis(Vector3.UP,orient*PI*.5),p-Vector3.UP*.09)
+
+func _plant(variant: int) -> ArrayMesh:
+	var m := Kit.new()
+	m.lod_error = .21
+	m.box(Vector3(-1,1.32,0),Vector3(3.6,2.64,4.8),INK,Kit.METAL)
+	m.box(Vector3(-1,2.68,0),Vector3(3.95,.17,5.12),ALLOY)
+	if variant%2:
+		for x in [-1.,1.]:
+			for z in [-1.,1.]:
+				m.beam(Vector3(x*1.7,0,z*1.7),Vector3(x,3.9,z),.21,.21,INK)
+		m.taper(Vector3.UP*3.6,3.6,2.,2.,Color("91583c"),Kit.PAINT,12)
+		m.taper(Vector3.UP*7.2,1.2,2.33,.02,INK,Kit.METAL,12)
+		m.fine_detail = true
+		for j in 4: m.taper(Vector3.UP*(3.82+j),.105,2.05,2.05,INK,Kit.METAL,12)
+	else:
+		for z in [-1.25,1.25]:
+			m.box(Vector3(1.8,.72,z),Vector3(1.65,1.44,1.84),ALLOY,Kit.METAL)
+			m.taper(Vector3(1.8,1.44,z),.24,.72,.63,INK,Kit.METAL)
+			m.box(Vector3(1.8,1.49,z),Vector3(.89,.1,.89),INK)
+	m.fine_detail = true
+	for j in 6: m.box(Vector3(-1,.45+j*.32,2.44),Vector3(3.,.14,.17),ALLOY,Kit.METAL)
+	return m.bake()
+
+func _front(area: int, variant: int) -> ArrayMesh:
+	var m := Kit.new()
+	m.lod_error = .13
+	for face in 2:
+		var b := Basis(Vector3.UP,face*PI*.5)
+		m.pose = Transform3D(b,b.z*10.)
+		var tint: Color = [LIME,COPPER,GREEN,ALLOY][area]
+		if area==1 and face==variant%2:
+			for row in 4:
+				var y := 6.3+row*3.15
+				m.box(Vector3(0,y,.98),Vector3(5.9,.13,1.57),INK,Kit.METAL)
+				m.beam(Vector3(-2.5,y+1.,1.7),Vector3(2.5,y+1.,1.7),.085,.085,INK)
+				var sign_x := 1. if row%2 else -1.
+				if row<3:
+					for z in [.85,1.52]:
+						m.beam(Vector3(-1.9*sign_x,y,z),Vector3(1.9*sign_x,y+3.15,z),.13,.17,INK)
+					m.fine_detail = true
+					for j in 12:
+						m.box(Vector3(sign_x*(j/12.-.5)*3.8,y+3.15*j/12.,1.18),Vector3(.33,.07,.82),INK,Kit.METAL)
+					m.fine_detail = false
+				for k in 11: m.jamb(Vector3(k*.5-2.5,y+.5,1.7),Vector3(.055,1.,.055),INK,Kit.METAL)
+		elif area==3:
+			for j in 4:
+				m.beam(Vector3(-10+j*5.,6.3,.72),Vector3(-5+j*5.,15.6,.72),.26,.32,tint)
+		else:
+			for j in 5:
+				m.jamb(Vector3(j*5.-10.,14.1,.24),Vector3(.57,3.,.62),tint)
+		m.fine_detail = true
+		for j in 6:
+			m.box(Vector3((j-2.5)*3.333,9.75,.34),Vector3(2.83,.12,.74),tint,Kit.METAL)
+		m.fine_detail = false
+	return m.bake()
+
+func _landmark(area: int) -> ArrayMesh:
+	var m := Kit.new()
+	m.lod_error = .24
+	match area:
+		0: # Ribbed limestone lantern with a tapering radio mast.
+			for j in 4:
+				var size := 17.-3.*j
+				m.box(Vector3.UP*(j*6.+3.),Vector3(size,6.,size),INK,Kit.GLASS)
+				for side in [-1,1]:
+					for k in 5:
+						var x := (k-2)*size*.2
+						m.box(Vector3(x,j*6.+3.,side*size*.5),Vector3(.46,7.,.6),LIME)
+						m.box(Vector3(side*size*.5,j*6.+3.,x),Vector3(.6,7.,.46),LIME)
+				m.box(Vector3.UP*(j*6.+6.),Vector3(size+.6,.3,size+.6),WARM,Kit.LIGHT)
+			m.taper(Vector3.UP*24.,10.,4.,.6,BRONZE,Kit.METAL)
+			m.taper(Vector3.UP*34.,16.,.55,.07,WARM,Kit.LIGHT)
+		1: # Copper clock tower
+			m.box(Vector3.UP*5.,Vector3(12,10,12),COPPER,Kit.OXIDE)
+			m.taper(Vector3.UP*10.,6.,9.,.02,GREEN,Kit.OXIDE,8)
+			for face in 4:
+				var b := Basis(Vector3.UP,face*PI*.5)
+				m.pose = Transform3D(b,b.z*6.1+Vector3.UP*5.6)
+				for k in 12:
+					var a := k*PI/6.
+					m.box(Vector3(3.*sin(a),3.*cos(a),0),Vector3(.35,.84,.23),WARM,Kit.LIGHT,Basis(Vector3.BACK,-a))
+				m.beam(Vector3.ZERO,Vector3(-1.35,1.1,0),.24,.26,INK)
+				m.beam(Vector3.ZERO,Vector3(-1.68,-1.91,0),.21,.28,INK)
+		2: # Barrel-vaulted winter conservatory
+			for k in 12:
+				var a := k*PI/12.
+				var b := a+PI/12.
+				var u := Vector3(8.*cos(a),10.*sin(a),0)
+				var v := Vector3(8.*cos(b),10.*sin(b),0)
+				m.face(u+Vector3.FORWARD*7.,v+Vector3.FORWARD*7.,v+Vector3.BACK*7.,u+Vector3.BACK*7.,GREEN,Kit.GLASS)
+				for z in [-7.,-3.5,0.,3.5,7.]:
+					m.beam(u+Vector3.BACK*z,v+Vector3.BACK*z,.28,.36,BRONZE)
+				for end in [-7.,7.]:
+					m.beam(Vector3(u.x,0,end),Vector3(u.x,maxf(.1,u.y),end),.14,.16,GREEN)
+		3: # Twin facets with a suspended observation room
+			for side in [-1,1]:
+				var height: float = 26.+4.*side
+				m.box(Vector3(5.6*side,height*.5,0),Vector3(4.7,height,13.),Color("507a99"),Kit.GLASS)
+				for z in [-6.55,6.55]:
+					m.beam(Vector3(side*3.3,0,z),Vector3(side*7.95,height,z),.31,.32,ALLOY)
+					m.box(Vector3(side*7.96,height*.5,z),Vector3(.16,height,.16),Color("8ce2ff"),Kit.LIGHT)
+			m.box(Vector3.UP*17.,Vector3(16.,3.,7.),ALLOY,Kit.GLASS)
+			m.box(Vector3.UP*15.5,Vector3(16.4,.35,7.5),BRONZE,Kit.METAL)
+	return m.bake()

@@ -227,7 +227,7 @@ func _build(key: Vector2i):
 		if key == CENTERS[8]: _station(body,8,ground)
 		_batch(body,ground,basic)
 		fronts.decorate(body,buildings,id)
-		_batch(body,buildings,tower_material)
+		_batch(body,buildings,masonry if Aurelia.zone(body.position-Aurelia.HUB)==1 else tower_material)
 		return
 	for x in [-1,1]:
 		for z in [-1,1]:

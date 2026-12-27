@@ -65,7 +65,7 @@ void fragment(){
 	vec3 seed3 = fract(vec3(floor(cell),floor(plane*2.))*vec3(.1031,.1030,.0973));
 	seed3 += dot(seed3,seed3.yzx+33.33);
 	float light = fract((seed3.x+seed3.y)*seed3.z);
-	vec2 aperture_size = tower ? vec2(.46,.405) : vec2(.33,.275);
+	vec2 aperture_size = tower && brick ? vec2(.332,.342) : tower ? vec2(.46,.405) : vec2(.33,.275);
 	vec2 dist = abs(uv-vec2(.5,.51));
 	vec2 mask = 1.-smoothstep(aperture_size-px,aperture_size+px,dist);
 	vec2 bar = smoothstep(vec2(.019,.018)-px,vec2(.019,.018)+px,abs(uv-vec2(.5,.62)));

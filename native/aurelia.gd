@@ -10,6 +10,9 @@ const STEEL := Color("304655")
 const GOLD := Color("dca261")
 const STONE := Color("c3b9a7")
 const LIGHT := Color("82ece2")
+const Skyline = preload("res://native/aurelia_skyline.gd")
+var skyline := Skyline.new()
+var previous_far := 235.
 var city
 var stage := 0
 var ending := ""
@@ -58,15 +61,16 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 	for sx in [-1,1]:
 		for sz in [-1,1]:
 			var base := Vector3(sx*29,0,sz*29)
-			var color: Color = TONES[area].lightened(rng.randf_range(0,.22))
-			var height := 3.15*rng.randi_range([13,6,5,11][area],[34,15,13,25][area])
-			var w := rng.randf_range(18,25)
-			var d := rng.randf_range(17,24)
+			var dims := Skyline.lot(key,area,sx,sz,rng)
+			var color: Color = TONES[area].lightened(dims.w)
+			var height := dims.z
+			var w := dims.x
+			var d := dims.y
+			if area!=2 or sx!=sz:
+				manager.chapter.skyline.dress(body,key,base,area,dims,road,buildings)
 			# Each stop has one publicly accessible podium southwest of the junction.
 			if sx==-1 and sz==1 and local==PLAZAS[area]:
 				_roof(body,base,w,d)
-				if area!=1:
-					_crown(key,base,w,d,height,color,area,sx,sz,buildings,road,5.)
 				var podium := Vector3(w,height-5.,d)
 				var top := base+Vector3.UP*(height*.5+2.41)
 				buildings.append([top,podium,color])
@@ -124,7 +128,6 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			buildings.append([pos,size,color])
 			manager._solid(body,pos,size)
 			road.append([base+Vector3.UP*4.6,Vector3(w+3,.4,d+3),GOLD if area==1 else STEEL,3])
-			_crown(key,base,w,d,height,color,area,sx,sz,buildings,road,0.)
 	# Street furniture and planting stay in the existing material batch.
 	for side in [-1,1]:
 		for z in [-36,36]:
@@ -136,17 +139,6 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)
-
-static func _crown(key: Vector2i, base: Vector3, w: float, d: float, height: float, color: Color, area: int, sx: int, sz: int, buildings: Array, road: Array, start: float):
-	for edge in [-1,1]:
-		road.append([base+Vector3(edge*(w*.5),(height+start)*.5,-sz*d*.5),Vector3(.56,height-start,.56),GOLD if area!=3 else STONE,3])
-	var tiers := 1 + posmod(key.x+key.y+sx+sz,3)
-	for tier in tiers:
-		var factor := .83-.19*tier
-		buildings.append([base+Vector3.UP*(height+3.15+tier*6.3),Vector3(w*factor,6.3,d*factor),color])
-		road.append([base+Vector3.UP*(height+6.3+tier*6.3),Vector3(w*factor+.4,.38,d*factor+.4),GOLD,3])
-	if height>82:
-		road.append([base+Vector3.UP*(height+tiers*6.3+6),Vector3(.35,12,.35),STEEL,3])
 
 static func _roof(body, base: Vector3, width: float, depth: float):
 	var pos: Vector3 = body.position+base
@@ -166,6 +158,9 @@ func nearby_gallery() -> Gallery:
 func setup(manager):
 	city = manager
 	position = HUB
+	previous_far = city.scene.player.camera.far
+	city.scene.player.camera.far = 398.
+	skyline.setup(self)
 	var data = city.scene.world.progress
 	stage = clampi(int(data.get("aurelia_stage",0)),0,3)
 	ending = str(data.get("aurelia_ending",""))
@@ -311,6 +306,7 @@ func use(rewind: bool) -> bool:
 
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
+	skyline.stream(city.center)
 	clock += -dt if pulse > 0 and ending=="rewind" else dt
 	_update_life(dt)
 	if raining:
@@ -392,6 +388,7 @@ func visit(i: int):
 
 func lighting(dark: bool, persist := true):
 	night = dark
+	skyline.distance_material.set_shader_parameter("night",dark)
 	var env: Environment = city.scene.weather_environment.environment
 	var sun: DirectionalLight3D = city.scene.weather_sun
 	sun.light_color = Color("9ab8ec") if night else Color("ffdaac")
@@ -620,6 +617,7 @@ func set_rain(enabled: bool, persist := true):
 
 func _exit_tree():
 	if is_instance_valid(city):
+		if is_instance_valid(city.scene.player): city.scene.player.camera.far = previous_far
 		city.basic.set_shader_parameter("rain_wetness",0.0)
 
 static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3, w: float, d: float, height: float, color: Color, area: int):
