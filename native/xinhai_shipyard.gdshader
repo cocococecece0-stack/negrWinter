@@ -1,0 +1,109 @@
+shader_type spatial;
+uniform sampler2D steel : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D steel_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D steel_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D slab : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slab_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D slab_arm : repeat_enable, filter_linear_mipmap;
+uniform bool night;
+uniform bool wet;
+uniform vec3 horizon : source_color;
+uniform vec3 zenith : source_color;
+varying vec2 metres;
+varying vec3 site;
+varying flat float kind;
+varying flat vec3 paint;
+
+void vertex(){
+	vec3 ref = abs(NORMAL.y)>.95 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
+	TANGENT = normalize(cross(ref,NORMAL));
+	BINORMAL = cross(NORMAL,TANGENT);
+	metres = vec2(dot(VERTEX,TANGENT),dot(VERTEX,BINORMAL));
+	site = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz-vec3(12000.,0.,300.);
+	kind = UV.x;
+	paint = COLOR.rgb*COLOR.rgb;
+}
+void fragment(){
+	float near_m = 1.-smoothstep(24.,65.,length(VERTEX));
+	float grazing = 1.-clamp(dot(VIEW,NORMAL),0.,1.);
+	vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+	vec3 sky = mix(horizon,zenith,smoothstep(.0,.61,ray.y));
+	vec3 rgb = paint;
+	vec3 glow = vec3(0.);
+	float metal = 0.;
+	float rough = .76;
+	float ao = 1.;
+	vec3 bump = vec3(.5,.5,1.);
+	if(kind==2.) {
+		rgb = mix(paint*.67,sky,.29+.63*pow(grazing,4.));
+		rough = .17;
+		metal = .23;
+		if(night) glow = vec3(.81,.48,.21)*.41;
+	} else if(kind==3.) {
+		glow = paint*(night ? 1.75 : .42);
+		rough = .32;
+	} else if(kind==0. || kind==15.) {
+		vec2 st = metres/2.1023;
+		vec3 concrete = texture(slab,st).rgb;
+		rgb *= concrete*2.92;
+		if(near_m>0.){
+			vec2 arm = texture(slab_arm,st).rg;
+			bump = texture(slab_n,st).rgb;
+			rough = arm.y;
+			ao = arm.x;
+			if(kind==15.){
+				bool west = site.x<0.;
+				float across = abs(site.z);
+				float dx = west ? abs(site.x+20.)-11.4 : abs(site.x-32.)-7.;
+				float dz = abs(across-(west ? 7. : 6.))-(west ? 1.5 : 2.);
+				float edge = length(max(vec2(dx,dz),vec2(0.)));
+				float rail = abs(abs(across-1.695)-.385);
+				float film = 1.-smoothstep(.05,.35,rail);
+				float contact = (1.-smoothstep(.0,.54,edge))*.56+film*.24;
+				rgb *= 1.-contact*near_m;
+				ao *= 1.-.67*contact*near_m;
+				if(wet) {
+					// Fill low, occluded parts of the scan first. A roof
+					// over the west stacks keeps their centre strip dry.
+					float exposed = west ? smoothstep(2.24,3.69,abs(across-7.)) : 1.;
+					float pool = smoothstep(.06,.32,1.-arm.r+.17*film+.4*(.24-concrete.g));
+					float water = exposed*(.31+.67*pool)*near_m;
+					rough = mix(rough,.115,water);
+					bump.xy = mix(bump.xy,vec2(.5),water*.8);
+					rgb *= 1.-water*.39;
+					// Intersect the reflected ray with the gallery's
+					// lowest service-light plane, in local metres.
+					vec2 hit = site.xz+ray.xz*5.98/max(.05,ray.y);
+					vec2 delta = vec2(max(abs(abs(hit.x+20.)-6.)-3.,0.),abs(abs(hit.y)-5.26));
+					float spec = 1./(1.+dot(delta,delta)*1.84);
+					glow += water*smoothstep(.1,.3,ray.y)*spec*vec3(.47,.27,.09);
+					glow += sky*water*(.025+.26*pow(grazing,5.));
+				}
+			}
+		}
+	} else {
+		metal = kind==5. ? .13 : .51;
+		rough = .48;
+		if(near_m>0.){
+			vec2 st = metres*.4;
+			vec3 coat = texture(steel,st).rgb;
+			vec3 arm = texture(steel_arm,st).rgb;
+			bump = texture(steel_n,st).rgb;
+			ao = arm.r;
+			float wear = smoothstep(.42,.89,arm.g+.38*(1.-ao));
+			float oxide = kind==6. ? wear*(.34+.58*(1.-smoothstep(.0,2.1,site.y))) : 0.;
+			rgb *= mix(1.,.57+2.35*coat.g,near_m);
+			rgb = mix(rgb,vec3(.31,.087,.028)*ao,oxide*near_m);
+			rough = mix(.41,clamp(arm.g,.22,.91),near_m)+.14*oxide;
+			metal *= (1.-oxide)*(.81+.19*arm.b);
+			if(wet) rough *= .67;
+		}
+	}
+	ALBEDO = rgb;
+	ROUGHNESS = clamp(rough,.09,.98);
+	METALLIC = metal;
+	AO = mix(1.,ao,near_m);
+	NORMAL_MAP = bump;
+	NORMAL_MAP_DEPTH = .66*near_m;
+	EMISSION = glow;
+}

@@ -33,6 +33,11 @@ jobs:
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
           test -s "$VK_ICD_FILENAMES"
           godot --headless --import > /tmp/import.log 2>&1
+          if grep -Ei 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
+          timeout 65 godot --headless --fixed-fps 60 --script res://native/tests/test_xinhai_shipyard.gd -- --touch 2>&1 | tee /tmp/test.log
+          grep -q '^PASS:' /tmp/test.log
+          if grep -Ei 'SCRIPT ERROR|^ERROR:' /tmp/test.log; then exit 1; fi
+          export YARD_REVIEW=1
           export YARD_FRAMES="$RUNNER_TEMP/yard"
           mkdir "$YARD_FRAMES"
           timeout 560 xvfb-run -a godot --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --resolution 640x360 --rendering-method mobile --script res://tools/xinhai_shipyard_profile.gd -- --touch 2>&1 | tee "$YARD_FRAMES/run.log"

@@ -61,6 +61,12 @@ func _run():
 		if target and probe.save_png(target+"/"+view[0]+".png")!=OK:
 			quit(3)
 			return
+		if OS.get_environment("YARD_REVIEW")=="1":
+			var preview := probe.duplicate() as Image
+			preview.resize(384,216,Image.INTERPOLATE_LANCZOS)
+			var jpeg := Marshalls.raw_to_base64(preview.save_jpg_to_buffer(.78))
+			for offset in range(0,jpeg.length(),2048):
+				print("YARD_FRAME ",view[0]," ",jpeg.substr(offset,2048))
 		probe.resize(32,18,Image.INTERPOLATE_LANCZOS)
 		var mean := 0.
 		for x in 32:

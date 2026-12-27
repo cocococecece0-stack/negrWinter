@@ -74,7 +74,10 @@ func setup(city, flag: int):
 		var iron = preload("res://native/xinhai_shipyard_steel.gd")
 		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
 		iron.place(self,iron.new().console(),"Pendant",58.).position = console
-		city._batch(self,parts.slice(2),city.basic)
+		var port := preload("res://native/xinhai_shipyard.gd").new()
+		port.name = "Shipyard"
+		port.city = city
+		add_child(port)
 	else:
 		city._batch(machine,cargo,city.basic)
 		city._batch(self,parts,city.basic)
