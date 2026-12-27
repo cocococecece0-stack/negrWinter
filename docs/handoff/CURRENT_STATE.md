@@ -76,3 +76,14 @@
 [C] Реализация в [PR #22](https://github.com/cocococecece0-stack/negrWinter/pull/22), игровой SHA b7ef3392d46ef3b046bf6bf3fed9e59e62ffbf7b. Перед применением этой записи к main проверь статус слияния #22. Управление в docs/NOCTIS.md. У южных выходов есть три мастерские. Механизмы соединяют дворы мостами, курьеры используют открытые дороги. Доставка оттиска включает огни над улицей.
 
 [T] Локально Godot 4.8, изолированная физика и отказ записи, повторная загрузка JSON на каждом шаге доставки, 40 комбинаций печатей и цехов, 54 000 тактов курьеров, контроль числа узлов и 20 вариантов доступа к Венцу. [Godot 4.5](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52027290777), [ПК](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52027290788), [iOS](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52027290790) подтвердили три маршрута Ноктиса. Windows и Linux собраны, запуск Linux прошёл. Xcode arm64 без подписи, пять известных сообщений DummyShader на macOS. Физический iPhone и визуальная приёмка отдельно.
+
+## 27.12.2026 — графика четырёх городов
+
+[U] Ноктис принят как игровой прототип. Все четыре города находятся на общей стадии графической переработки.
+
+[C] [PR #24](https://github.com/cocococecece0-stack/negrWinter/pull/24). Игровой SHA da8dc20d6d6e5bcbd076bd0583fd418e25ea1db8. Профиль основной игры, свет, материалы, аналитические отражения канала и объединение геометрии фасада и лестницы. Описание в TECHNICAL_ARCHITECTURE.
+
+[T] Изолированный Godot 4.8 на Linux — 400 переключений параметров атмосфер, 40 циклов скрытия/возврата всех модулей фасада, маршруты башни и доставки. [Godot 4.5](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52030618751) — сценарии, атлас и OpenGL. [Godot 4.7.2](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52030618712) — тесты, Windows, Linux с запуском, программный Vulkan Mobile для четырёх городов. В стартовом виде метели при 640×360 до объединения деталей [278b3cc](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52029990398) было 641 вызов отрисовки и 149892 примитива теней, после — 309 и 150588. Это сравнение двух коммитов PR на одном виде, не измерение FPS и не сравнение с исходным main. Остальные контрольные виды Mobile — 33 вызова Аурелия, 44 Синьхай, 4 Ноктис.
+
+[T] [iOS](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52030618814) — повторный запуск после отмены в очереди, touch WINTER PASS, экспорт и сборка Xcode arm64 без подписи успешны. При завершении пяти проверок на macOS прежнее предупреждение об одном RID DummyShader. Физического теста на iPhone 11 Pro и оценки Dots этого этапа нет.
+[C] PR #24 объединён в main, merge 3abe2a64a290a19b5cdf70d6700503653462fce9.
