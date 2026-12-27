@@ -28,40 +28,6 @@ func wheel(center: Vector3, axis: Vector3, radius: float, width: float, paint: C
 			var b := a.rotated(v,TAU/12.)
 			face(edge,edge+a,edge+b,edge+b.rotated(v,TAU/12.),paint,METAL)
 
-func console() -> ArrayMesh:
-	lod_error = .057
-	box(Vector3(0,.015,0),Vector3(1.98,.18,.75),CHARCOAL,METAL)
-	box(Vector3(0,.50,0),Vector3(1.85,.84,.66),BLUE,METAL)
-	for s: float in [-1.,1.]:
-		var x := .456*s
-		jamb(Vector3(x,.51,.344),Vector3(.883,.773,.047),STEEL,METAL)
-		jamb(Vector3(x,.51,.368),Vector3(.836,.73,.021),BLUE,PAINT)
-		box(Vector3(.828*s,.63,.399),Vector3(.032,.2,.045),WHITE,METAL)
-		fine_detail = true
-		for i in 6:
-			jamb(Vector3(x,.24+.04*i,.389),Vector3(.51,.022,.033),CHARCOAL,METAL)
-		fine_detail = false
-		tube(Vector3(.968*s,.07,0),Vector3(.968*s,.94,0),.032,SAFETY)
-	box(Vector3(0,.955,0),Vector3(2.1,.103,.82),SAFETY,METAL)
-	pose = Transform3D(Basis(Vector3.RIGHT,.36),Vector3(0,1.106,0))
-	box(Vector3.ZERO,Vector3(2.,.19,.8),CHARCOAL,METAL)
-	box(Vector3(0,.10,0),Vector3(1.92,.033,.74),STEEL,METAL)
-	box(Vector3(0,.136,0),Vector3(.68,.057,.52),BLUE,METAL)
-	box(Vector3(0,.171,-.05),Vector3(.59,.019,.32),Color("236665"),GLASS)
-	for i in 7:
-		box(Vector3(-.24+.08*i,.187,-.1),Vector3(.049,.018,.116 if i<4 else .046),Color("77efcf"),LIGHT)
-	for s: float in [-1.,1.]:
-		for i in 3:
-			var p := Vector3((.46+.156*i)*s,.118,-.18)
-			taper(p,.036,.062,.062,CHARCOAL,METAL)
-			box(p+Vector3.UP*.04,Vector3(.078,.024,.078),RED if i==2 else Color("43d997"),LIGHT)
-		var lever := Vector3(s*.65,.113,.117)
-		taper(lever,.092,.148,.07,CHARCOAL,METAL,12)
-		tube(lever+Vector3.UP*.09,lever+Vector3.UP*.27,.028,STEEL)
-		taper(lever+Vector3.UP*.24,.097,.069,.063,RED if s>0. else SAFETY,METAL)
-		box(lever+Vector3.UP*.34,Vector3(.102,.014,.102),CHARCOAL,METAL)
-	return bake()
-
 func hoist() -> ArrayMesh:
 	lod_error = .084
 	for s: float in [-1.,1.]:

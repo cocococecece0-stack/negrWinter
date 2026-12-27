@@ -30,6 +30,11 @@ func _run():
 	assert(elevations==4 and port.tools.size()==4)
 	var cached = port.meshes.shed
 	assert(yard.machine.get_node("TravellingCrane").material_override==port.finish)
+	var pendant := yard.get_node("Pendant") as MeshInstance3D
+	assert(pendant.mesh.get_surface_count()==1)
+	assert(pendant.mesh.surface_get_array_index_len(0)==6212*3)
+	assert(pendant.mesh.get_aabb().size.distance_to(Vector3(2.249,1.585,.882))<.012)
+	assert(pendant.material_override.get_shader_parameter("steel_n")==port.finish.get_shader_parameter("steel_n"))
 	assert(port.finish.get_shader_parameter("steel_n") is Texture2D)
 	assert(port.finish.get_shader_parameter("slab_arm") is Texture2D)
 	for mode in [1,3,2,0]:
