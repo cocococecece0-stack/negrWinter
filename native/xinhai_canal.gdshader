@@ -17,7 +17,7 @@ void fragment() {
 	vec2 large = vec2(sin(dot(p,vec2(1.29,.76))+TIME*1.21),
 		cos(dot(p,vec2(-.58,2.1))-TIME*1.58));
 	vec2 fine = vec2(sin(p.y*8.+p.x*3.1-TIME*2.5),cos(p.x*5.1-p.y*5.3+TIME*2.2));
-	vec2 slope = .031*large + .013*fine*detail;
+	vec2 slope = .021*large + .008*fine*detail;
 	vec3 n = normalize(vec3(slope.x,1.,slope.y));
 	vec3 view_world = mat3(INV_VIEW_MATRIX)*VIEW;
 	vec3 ray = reflect(-view_world,n);
@@ -54,9 +54,14 @@ void fragment() {
 	vec2 lamp = vec2(gate_x-2.52,gate_y-3.7)*vec2(2.3,1.6);
 	mirror += vec3(1.7,.31,.06)*gate_fade/(1.+dot(lamp,lamp)*2.);
 	float fresnel = .16+.72*pow(1.-clamp(dot(view_world,n),0.,1.),4.);
-	float seam = 1.-smoothstep(0.,.65,10.-abs(p.y));
-	ALBEDO = mix(vec3(.009,.066,.081),vec3(.09,.26,.25),seam)*(.9+.09*large.y);
-	EMISSION = mirror*fresnel*.68 + seam*.024;
+	float shore_dist = 10.-abs(p.y);
+	float seam = 1.-smoothstep(0.,.95,shore_dist+.08*fine.x);
+	// Shadow under the quay and a broken line where the swell hits stone.
+	float wash = 1.-smoothstep(.015,.09,abs(shore_dist-.28+.09*large.y));
+	float cover = 1.-smoothstep(4.,5.26,abs(mod(p.x+50.,100.)-50.));
+	ALBEDO = mix(vec3(.009,.077,.087),vec3(.012,.04,.038),seam)*(.9+.09*large.y);
+	EMISSION = mirror*fresnel*.55*(1.-.77*seam)*(1.-.87*cover);
+	EMISSION += vec3(.045,.127,.112)*wash*(.62+.38*fine.y);
 	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
 	ROUGHNESS = .13+.13*seam+.06*(1.-detail);
 	METALLIC = .28;

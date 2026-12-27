@@ -16,6 +16,7 @@ uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
 uniform float rain_wetness : hint_range(0.,1.) = 0.;
 uniform float frost = 0.;
 uniform bool obsidian = false;
+uniform bool canal = false;
 uniform bool night_rain = false;
 varying flat float kind;
 varying flat float top;
@@ -169,6 +170,25 @@ void fragment(){
 				vec2 lamp = vec2(aisle-5.25,mod(world.z+.5,11.)-5.5);
 				radiance = vec3(.16,.06,.014)*wear/(1.+dot(lamp,lamp)*.22);
 			}
+		} else if(canal && top>.5 && world.y<.03) {
+			// River stone, staggered courses and bronze strips set into the bridge.
+			vec2 block = vec2(abs(mod(world.x+50.,100.)-50.),abs(world.z));
+			vec2 course = metres*vec2(.91,1.78);
+			vec2 pixel = max(fwidth(course),vec2(.009));
+			course.x += floor(course.y)*.5;
+			vec2 edge = .5-abs(fract(course)-.5);
+			vec2 seam = (1.-smoothstep(vec2(.006),.009+pixel,edge))*.018/(.018+pixel);
+			float joint = max(seam.x,seam.y)*near_detail;
+			colour *= mix(1.,.72+.53*stone.r,near_detail)*(1.-.65*joint);
+			if(block.y<=10. && block.x<4.02) {
+				float d = abs(block.x-2.93);
+				float trim = 1.-smoothstep(.012,.036+pixel.x,abs(d-.19));
+				colour = mix(colour,vec3(.04,.105,.117),1.-smoothstep(.17,.22,d));
+				colour = mix(colour,vec3(.47,.235,.065),trim);
+				metalness = .51*trim;
+				rough -= .24*trim;
+			}
+			colour *= 1.-.33*(1.-smoothstep(0.,.95,abs(block.y-10.)))*step(4.,block.x);
 		} else if(rain_wetness>0. && top>.5 && world.y<.03) {
 			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*rain_wetness;
 			colour *= 1.-.27*wet;
