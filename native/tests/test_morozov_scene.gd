@@ -49,6 +49,13 @@ func _run() -> void:
 	assert(is_zero_approx(hinge.rotation.y))
 	assert(interiors.interact(demo.mission.POWER_ID))
 	assert(hinge.rotation_degrees.y< -100.)
+	var start: Vector3 = demo.player.position
+	demo.player.position = Vector3(155.,1.,0.)
+	interiors._process(.016)
+	assert(hinge.material_override==null and not interiors.models_resident)
+	demo.player.position = start
+	interiors._process(.016)
+	assert(hinge.material_override is ORMMaterial3D and hinge.rotation_degrees.y< -100.)
 	assert(demo.world.rewind_object(demo.mission.POWER_ID))
 	assert(is_zero_approx(hinge.rotation.y))
 	assert(demo.player is CharacterBody3D)

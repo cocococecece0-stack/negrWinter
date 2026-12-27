@@ -19,7 +19,7 @@ static func install(parent: Node3D) -> MeshInstance3D:
 		m.taper(Vector3(s*.274,-1.04,-.09),.057,.076,.076,steel,Kit.METAL)
 	m.box(Vector3(0,.49,0),Vector3(.83,.043,.49),steel,Kit.OXIDE)
 	m.box(Vector3(0,.542,0),Vector3(.814,.067,.484),Color("d5e7ef"),Kit.SNOW)
-	m.box(Vector3(0,-.555,-.002),Vector3(.61,.142,.062),Color("1d3953"),Kit.PAINT)
-	m.lettering("ЩР  12",Vector3(0,-.555,.034),.49,.091,Color("f3e5c9"),Kit.PAINT)
+	m.box(Vector3(0,-.555,.118),Vector3(.64,.142,.056),Color("1d3953"),Kit.PAINT)
+	m.lettering("ЩР  12",Vector3(0,-.555,.15),.49,.091,Color("f3e5c9"),Kit.PAINT)
 	Kit.place(parent,m.bake(),"CableStand",42.)
 	return cabinet.get_node("power_box_01_door") as MeshInstance3D
