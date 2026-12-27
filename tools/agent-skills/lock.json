@@ -1,0 +1,65 @@
+{
+  "packages": [
+    {
+      "repo": "EL4CTEO/blender-skills",
+      "revision": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "sha256": "74e8195090cdd06035a41a2e89e0b8e544d74cba67b9546afa10b7757fd136bc",
+      "license": "MIT",
+      "skills": [
+        "blender-core",
+        "blender-hardsurface-modeling",
+        "blender-environment-kits",
+        "blender-retopology-uv",
+        "blender-pbr-materials",
+        "blender-texture-baking",
+        "blender-game-optimization",
+        "blender-export-pipelines",
+        "blender-asset-qa",
+        "blender-lighting-lookdev",
+        "blender-character-rigging",
+        "blender-animation",
+        "blender-weather-fx",
+        "blender-camera-framing",
+        "blender-rendering"
+      ]
+    },
+    {
+      "repo": "majidmanzarpour/blender-game-skills",
+      "revision": "f5a1a73aad4a75911185df76dcafd60b1a506c6d",
+      "sha256": "531d307e75efd38e07640a29a303ce24ff99a361deca91909c3460d436bbb2e2",
+      "license": "MIT",
+      "skills": [
+        "blender-image-to-3d"
+      ],
+      "aliases": {
+        "blender-image-to-3d": "negrwinter-image-to-3d"
+      }
+    },
+    {
+      "repo": "TheMarco/godot-game-skills",
+      "revision": "06c2366a90ed6f5a286583e069c8358a351696d8",
+      "sha256": "d60ff1f67dedf2e7ace7c21db6398c902b46b65ef298145d217713c5e2b22636",
+      "license": "MIT",
+      "skills": [
+        "godot-dev-director",
+        "godot-3d-prop-integration",
+        "godot-performance-workflows",
+        "godot-game-verification",
+        "godot-environment-wear"
+      ]
+    }
+  ],
+  "single": [
+    {
+      "repo": "openai/skills",
+      "revision": "49f948faa9258a0c61caceaf225e179651397431",
+      "name": "define-goal",
+      "license": "Apache-2.0",
+      "path": "skills/.curated/define-goal/",
+      "files": {
+        "SKILL.md": "708df89ff19cbae82a762efae036735d1914b5c7e44df1832e0b723f6cd9ee30",
+        "LICENSE.txt": "4dd13869245e356246a5b770723247bbb80a8f07a181d1d3d873a1734297cdb9"
+      }
+    }
+  ]
+}
