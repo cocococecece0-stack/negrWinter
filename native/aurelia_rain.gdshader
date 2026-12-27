@@ -1,12 +1,19 @@
 shader_type spatial;
-render_mode unshaded, shadows_disabled;
+render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never;
 // Roof footprints use world XZ. Clip only the sheltered streaks, so the
 // player can still see rain beyond the doorway from inside the gallery.
 uniform vec4 roofs[4];
-uniform vec3 streak_color : source_color = vec3(0.52, 0.62, 0.73);
+uniform vec3 streak_color : source_color = vec3(0.65, 0.73, 0.82);
 varying vec3 world;
+varying flat float opacity;
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// The width faces the viewer while the long axis follows the wind.
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float d = distance(origin,CAMERA_POSITION_WORLD);
+	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x;
+	world = origin + width + vec3(-.14,1.,-.05)*VERTEX.y;
+	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
+	opacity = .53*smoothstep(1.15,3.4,d)*(1.-smoothstep(9.,17.,d));
 }
 void fragment() {
 	if (world.y < -0.085) discard;
@@ -16,4 +23,6 @@ void fragment() {
 		}
 	}
 	ALBEDO = streak_color;
+	vec2 edge = abs(UV*2.-1.);
+	ALPHA = opacity*(1.-smoothstep(.04,1.,edge.x))*(1.-smoothstep(.24,1.,edge.y));
 }

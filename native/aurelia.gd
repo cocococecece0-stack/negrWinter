@@ -574,7 +574,7 @@ func _update_roofs(player: Vector3):
 
 func _build_rain():
 	rain = GPUParticles3D.new()
-	rain.amount = 420 if OS.has_feature("mobile") or OS.has_feature("ios") else 900
+	rain.amount = 420 if city.Visual.mobile() else 900
 	rain.lifetime = 1.1
 	rain.local_coords = false
 	rain.visibility_aabb = AABB(Vector3(-20,-22,-20),Vector3(40,40,40))
@@ -587,8 +587,8 @@ func _build_rain():
 	motion.initial_velocity_max = 18
 	motion.gravity = Vector3(0,-4,0)
 	rain.process_material = motion
-	var streak := BoxMesh.new()
-	streak.size = Vector3(.018,.55,.018)
+	var streak := QuadMesh.new()
+	streak.size = Vector2(.027,.213)
 	rain_material.shader = preload("res://native/aurelia_rain.gdshader")
 	streak.material = rain_material
 	rain.draw_pass_1 = streak

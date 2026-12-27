@@ -124,6 +124,9 @@ func verify_districts():
 	var sky = demo.weather_environment.environment.sky.sky_material
 	var clear_horizon = city.tower_material.get_shader_parameter("horizon")
 	chapter.set_rain(true)
+	assert(chapter.rain.amount==(420 if city.Visual.mobile() else 900))
+	assert(chapter.rain.draw_pass_1 is QuadMesh and chapter.rain.draw_pass_1.size.y<.25)
+	assert(chapter.rain.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	assert(city.tower_material.get_shader_parameter("horizon") != clear_horizon)
 	chapter.lighting(true)
 	assert(city.tower_material.get_shader_parameter("horizon") == sky.sky_horizon_color)
