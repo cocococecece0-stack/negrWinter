@@ -1,0 +1,52 @@
+name: Blender cloud asset pipeline
+on:
+  pull_request:
+    paths:
+      - 'tools/blender/**'
+      - 'docs/BLENDER_CLOUD.md'
+      - '.github/workflows/blender-cloud.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  asset-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore checksum-verified downloads
+        uses: actions/cache@v4
+        with:
+          path: tools/blender/.cache/downloads
+          key: blender-linux-x64-5.3.1-godot-4.7.2-${{ hashFiles('tools/blender/cloud.sh') }}
+      - name: Software display and Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers libgl1 libx11-6
+      - name: Full MCP tool call, Blender bake/export and Godot runtime
+        run: |
+          set -eo pipefail
+          bash tools/blender/cloud.sh mcp-test --build | tee /tmp/blender-ci.log
+          grep 'MCP PASS:' /tmp/blender-ci.log
+          grep 'GODOT_ASSET_RUNTIME_PASS' /tmp/blender-ci.log
+          grep 'BLENDER_GODOT_SMOKE_PASS' /tmp/blender-ci.log
+      - name: Compare actual embedded texture dimensions
+        run: python3 tools/blender/verify_glb.py tools/blender/out/godot
+      - name: Godot Mobile rendered scene
+        run: |
+          set -eo pipefail
+          bash tools/blender/cloud.sh preview | tee /tmp/godot-preview.log
+          grep 'GODOT_PREVIEW_PASS' /tmp/godot-preview.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-cloud-proof
+          path: |
+            tools/blender/out/blender-preview.png
+            tools/blender/out/godot/godot-preview.png
+            tools/blender/out/godot/*.json
+            tools/blender/out/godot/*.glb
+            /tmp/blender-ci.log
+            /tmp/godot-preview.log
+          retention-days: 7

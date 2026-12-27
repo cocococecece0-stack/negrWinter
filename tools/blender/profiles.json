@@ -1,0 +1,5 @@
+{
+  "mobile": {"max_texture": 1024, "static_ratio": 0.50, "decimate_above_triangles": 800, "target": "Godot Mobile; ASTC/mipmaps configured on import"},
+  "mobile_far": {"max_texture": 512, "static_ratio": 0.20, "decimate_above_triangles": 300, "target": "manual far LOD, no automatic game integration"},
+  "pc": {"max_texture": 4096, "static_ratio": 1.0, "decimate_above_triangles": 800, "target": "Godot desktop"}
+}
