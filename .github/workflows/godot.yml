@@ -2,7 +2,7 @@ name: Build negrWinter Godot
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, 'work/photographic-streets', 'work/photo-material-optimization']
     paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/godot.yml']
   push:
     branches: [main]

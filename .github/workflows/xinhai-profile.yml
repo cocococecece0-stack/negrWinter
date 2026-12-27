@@ -1,7 +1,7 @@
 name: Xinhai paired render samples
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'work/photo-material-optimization']
     paths: ['native/xinhai*', 'tools/xinhai_profile.gd', '.github/workflows/xinhai-profile.yml']
 permissions:
   contents: read
