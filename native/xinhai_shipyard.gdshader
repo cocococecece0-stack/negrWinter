@@ -37,7 +37,17 @@ void fragment(){
 	float rough = .76;
 	float ao = 1.;
 	vec3 bump = vec3(.5,.5,1.);
-	if(kind==2.) {
+	if(kind==16.) {
+		// Longitudinal polishing along the crane's wheel path.
+		vec2 grain = texture(steel_arm,metres*vec2(.32,6.)).rg;
+		rgb = vec3(.43,.46,.48)*(.64+.38*grain.x);
+		metal = .92;
+		rough = clamp(.12+.28*grain.y,.17,.39);
+	} else if(kind==17.) {
+		rgb = vec3(.017,.014,.012);
+		rough = wet ? .32 : .87;
+		ao = .47;
+	} else if(kind==2.) {
 		rgb = mix(paint*.67,sky,.29+.63*pow(grazing,4.));
 		rough = .17;
 		metal = .23;
@@ -63,14 +73,19 @@ void fragment(){
 				float edge = length(max(vec2(dx,dz),vec2(0.)));
 				float rail = abs(abs(across-1.695)-.385);
 				float film = 1.-smoothstep(.05,.35,rail);
+				// Saw cuts in 4.5 x 3.6 m pours with aggregate at the edges.
+				vec2 seam = abs(fract((site.xz+vec2(.85,1.8))/vec2(4.5,3.6))-.5)*vec2(4.5,3.6);
+				float cut = min(seam.x,seam.y);
+				float joint = 1.-smoothstep(.004,.013+.018*(1.-arm.x),cut);
 				float contact = (1.-smoothstep(.0,.54,edge))*.56+film*.24;
+				contact = min(.92,contact+.51*joint+.11*(1.-smoothstep(.0,.08,cut)));
 				rgb *= 1.-contact*near_m;
 				ao *= 1.-.67*contact*near_m;
 				if(wet) {
 					// Fill low, occluded parts of the scan first. A roof
 					// over the west stacks keeps their centre strip dry.
 					float exposed = west ? smoothstep(2.24,3.69,abs(across-7.)) : 1.;
-					float pool = smoothstep(.06,.32,1.-arm.r+.17*film+.4*(.24-concrete.g));
+					float pool = smoothstep(.06,.32,1.-arm.r+.17*film+.25*joint+.4*(.24-concrete.g));
 					float water = exposed*(.31+.67*pool)*near_m;
 					rough = mix(rough,.115,water);
 					bump.xy = mix(bump.xy,vec2(.5),water*.8);

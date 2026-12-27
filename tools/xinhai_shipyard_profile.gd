@@ -13,6 +13,14 @@ const VIEWS := [
 	["night",Vector3(-10,.82,301),Vector3(-26,3,296),1],
 	["crane",Vector3(-5,.82,307),Vector3(0,15,326),2],
 ]
+const INSPECTION := [
+	["controls",Vector3(23.79,1.37,299.65),Vector3(24,1.17,298.65),2],
+	["service",Vector3(22.68,.76,300.13),Vector3(23.91,.80,298.65),0],
+	["watch",Vector3(24.49,1.11,299.98),Vector3(24,1.17,298.65),1],
+	["transfer",Vector3(18,.82,301),Vector3(30,3,299),2],
+	["wet",Vector3(26,.65,300),Vector3(36,1.6,305),3],
+	["truck",Vector3(-13.2,.92,303.1),Vector3(-17,1.24,307),1],
+]
 const SAMPLES := 17
 
 func _initialize():
@@ -42,7 +50,8 @@ func _run():
 		return
 	demo.player.set_physics_process(false)
 	var home: Vector3 = demo.districts.point(9)
-	for view in VIEWS:
+	var views := INSPECTION if OS.get_environment("YARD_INSPECT")=="1" else VIEWS
+	for view in views:
 		demo.districts.line.sky.select(view[3])
 		demo.player.position = home+view[1]
 		demo.districts.stream(demo.player.position)

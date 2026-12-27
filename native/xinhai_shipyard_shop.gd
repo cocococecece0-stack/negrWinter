@@ -6,6 +6,31 @@ const GREY := Color("aaa99c")
 const LAMP := Color("ffd18b")
 const GLINT := Color("95cede")
 const TRACK := 15
+const RAIL_HEAD := 16
+const FLANGEWAY := 17
+
+# Recessed tramway rail. A dark resilient insert separates the steel
+# from the pour. Keep a continuous running surface in the distant LOD.
+func _rail(at: Vector3, length_m: float):
+	var run := Vector3.RIGHT*length_m*.5
+	strip(at-run,at+run,.169,Vector3.UP,CHARCOAL,FLANGEWAY)
+	var lengths := 6 if length_m>30. else 5
+	var pitch := length_m/lengths
+	var crown := at+Vector3.UP*.015
+	for j in lengths:
+		var a := crown-run+Vector3.RIGHT*(j*pitch+.006)
+		var b := a+Vector3.RIGHT*(pitch-.012)
+		strip(a,b,.048,Vector3.UP,STEEL,RAIL_HEAD)
+		fine_detail = true
+		for side: float in [-1.,1.]:
+			var inner := Vector3.BACK*.024*side
+			var outer := Vector3.BACK*.038*side-Vector3.UP*.014
+			var start := a if side>0 else b
+			var end := b if side>0 else a
+			face(start+inner,start+outer,end+outer,end+inner,STEEL,METAL)
+			var joint := a+Vector3.BACK*.058*side-Vector3.UP*.011
+			strip(joint,joint+Vector3.RIGHT*.275,.036,Vector3.UP,RED,OXIDE)
+		fine_detail = false
 
 func apron() -> ArrayMesh:
 	lod_error = .078
@@ -18,8 +43,7 @@ func apron() -> ArrayMesh:
 		for edge: float in [-1.,1.]:
 			for off: float in [1.31,2.08]:
 				var line := a+Vector3(0,.014,edge*off)
-				box(line,Vector3(w,.012,.13),CHARCOAL,METAL)
-				box(line+Vector3.UP*.008,Vector3(w,.012,.058),STEEL,METAL)
+				_rail(line,w)
 			for i in 11:
 				box(a+Vector3((i-5)*w/11.,.017,3.78*edge),Vector3(w/11.-.33,.014,.107),SAFETY,PAINT)
 	for side: float in [-1.,1.]:
