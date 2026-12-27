@@ -18,9 +18,15 @@ static func place(body: StaticBody3D, stop: int, cache: Dictionary):
 		if stop!=1:
 			meshes.append(_viaduct(stop))
 			meshes.append(_plaza(stop))
+		# The canopy casts two sloping shadow panels. Keep clocks, signs,
+		# individual rafters and glass out of directional shadow cascades.
+		var shade := Kit.new()
+		for side: float in [-1.,1.]:
+			shade.box(Vector3(2.94*side,12.57,0),Vector3(6.08,.14,12.4),INK,Kit.METAL,Basis(Vector3.BACK,side*.295))
+		meshes.append(shade.bake(true))
 		cache[stop] = meshes
 	var pieces: Array = cache[stop]
-	Kit.place(body,pieces[0],"WingStation",159.).position = Vector3(8,0,32 if stop==1 else 0)
+	Kit.place(body,pieces[0],"WingStation",159.,pieces.back()).position = Vector3(8,0,32 if stop==1 else 0)
 	if stop==1: return
 	var node := Kit.place(body,pieces[1],"CloudPagoda" if stop==0 else "DockCrane",231.)
 	node.position.z = -26. if stop==0 else 26.
@@ -30,6 +36,7 @@ static func _station(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .135
 	var paint: Color = [JADE,INK,RED][stop]
+	preload("res://native/xinhai_transit_art.gd").station(m,paint)
 	# Folded wing canopy, held by the original four platform piers.
 	for side in [-1.,1.]:
 		for end in [-1.,1.]:
@@ -117,6 +124,7 @@ static func _viaduct(stop: int) -> ArrayMesh:
 static func _plaza(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .083
+	preload("res://native/xinhai_ateliers.gd").workshops(m,stop)
 	for s in [-1.,1.]:
 		# Leave the centre aisle, irrigation frame, hoist and worker loops clear.
 		if stop==0:
@@ -133,7 +141,7 @@ static func _plaza(stop: int) -> ArrayMesh:
 				m.box(a,Vector3(1.77,.24,3.4),RED,Kit.PAINT)
 				for x in [-.76,.76]: m.box(a+Vector3(x,-1.78,0),Vector3(.13,3.48,.16),BRASS,Kit.METAL)
 				Roof._lantern(m,a-Vector3(0,1.55,1.18*s))
-			m.box(Vector3(-20,4.87,s*7),Vector3(26,.49,2.87),JADE,Kit.PAINT)
+			m.box(Vector3(-20,4.87,s*7),Vector3(26,.49,2.87),JADE,Kit.INLAY)
 			m.box(Vector3(-20,4.6,s*5.58),Vector3(26,.11,.16),BRASS,Kit.METAL)
 		else:
 			for j in 3:
@@ -159,6 +167,7 @@ static func _plaza(stop: int) -> ArrayMesh:
 static func carriage(car):
 	var m := Kit.new()
 	m.lod_error = .086
+	preload("res://native/xinhai_transit_art.gd").carriage(m)
 	for s in [-1.,1.]:
 		m.box(Vector3(0,.71,s*5.05),Vector3(2.95,.08,.08),ICE,Kit.LIGHT)
 		m.box(Vector3(0,2.44,s*5.05),Vector3(1.52,.24,.08),INK,Kit.GLASS)
@@ -171,4 +180,7 @@ static func carriage(car):
 				var p := Vector3(s*.82,2.35,end*(1.46+j*.84))
 				m.box(p-Vector3.UP*.14,Vector3(.04,.35,.04),INK,Kit.PAINT)
 				m.box(p-Vector3.UP*.33,Vector3(.049,.058,.22),BRASS,Kit.METAL)
-	Kit.place(car,m.bake(),"ExpressCabin",81.)
+	var shadow := Kit.new()
+	shadow.box(Vector3(0,2.91,0),Vector3(3.2,.23,10.),INK)
+	shadow.box(Vector3(0,.18,0),Vector3(3.1,.92,10.),INK)
+	Kit.place(car,m.bake(),"ExpressCabin",81.,shadow.bake(true))

@@ -17,6 +17,7 @@ var varnish: StandardMaterial3D
 func _bridge(variant: int, roof) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
+	preload("res://native/xinhai_craft.gd").waterfront(m)
 	var paint: Color = [RED,JADE,INK][variant]
 	for side in [-1.,1.]:
 		var x: float = side*4.12
@@ -108,6 +109,7 @@ func place(city, body, index: int):
 		city._solid(body,origin+Vector3(-13.6,1.71+rise,side*1.35),Vector3(sqrt(64.8),1. if side else .24,.12 if side else 2.7))
 		body.get_child(-1).rotation.z = atan(.5)
 	_seating(city,body,origin)
+	_lanterns(body)
 
 func _seating(city, body, origin: Vector3):
 	if not bench:
@@ -133,3 +135,37 @@ func _seating(city, body, origin: Vector3):
 	seats.visibility_range_end = 41.
 	seats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(seats)
+
+# One batch per streamed quay. The four feet sit in the existing rails.
+# The imported glass and the emissive lens keep their own surfaces.
+var poles: MultiMesh
+# Cache bounds at build time. A single row spans both banks and the
+# empty space over the bridge. Never read a GPU instance back on a pan.
+var lamp_bounds: Array[AABB] = []
+var lens: StandardMaterial3D
+
+func _lanterns(body: Node3D):
+	if not poles:
+		var lamp := preload("res://native/aurelia_fittings.gd").new()
+		lamp._lamp()
+		lens = lamp.bulb
+		poles = MultiMesh.new()
+		poles.transform_format = MultiMesh.TRANSFORM_3D
+		poles.mesh = lamp.lamp_mesh
+		poles.instance_count = 4
+		var bounds := poles.mesh.get_aabb()
+		var factor := 4.52/bounds.size.y
+		for i in 4:
+			var bank := 1. if i>=2 else -1.
+			var basis := Basis(Vector3.UP,PI*.5*bank).scaled(Vector3.ONE*factor)
+			var foot := Vector3(17. if i%2 else -17.,-.09,bank*10.2)
+			var placement := Transform3D(basis,foot-Vector3.UP*bounds.position.y*factor)
+			poles.set_instance_transform(i,placement)
+			lamp_bounds.append((placement*bounds).grow(.12))
+	var row := MultiMeshInstance3D.new()
+	row.name = "LockLights"
+	row.multimesh = poles
+	row.visibility_range_end = 68.
+	row.visibility_range_end_margin = 4.
+	row.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(row)

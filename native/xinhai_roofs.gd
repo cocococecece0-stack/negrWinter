@@ -170,7 +170,7 @@ func hall(parent: Node3D, bank: float):
 				_lantern(m,Vector3(x*side,2.76,.89))
 		for i in 23:
 			m.box(Vector3(i*1.1-12.1,4.12,.62),Vector3(.15,.19,1.51),RED,Kit.PAINT)
-		m.box(Vector3(0,4.24,.63),Vector3(26.,.16,1.63),JADE,Kit.PAINT)
+		m.box(Vector3(0,4.24,.63),Vector3(26.,.16,1.63),JADE,Kit.INLAY)
 		m.box(Vector3(0,4.14,1.42),Vector3(26.,.095,.08),GOLD,Kit.METAL)
 		landing = m.bake()
 	var node := Kit.place(parent,landing,"FerryScreens",98.)

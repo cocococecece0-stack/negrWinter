@@ -10,12 +10,17 @@ const WARM := Color("ffb961")
 const ICE := Color("82c4e2")
 var halls := {}
 var cabin: ArrayMesh
+var shade: ArrayMesh
 var pier: ArrayMesh
 
 func dress(port, roofs):
-	if not cabin: cabin = _cabin()
+	if not cabin:
+		cabin = _cabin()
+		var roof := Kit.new()
+		roof.box(Vector3(0,2.84,0),Vector3(4.13,.24,3.95),INK)
+		shade = roof.bake(true)
 	if not pier: pier = _pier(roofs)
-	Kit.place(port.boat,cabin,"RiverCabin",79.)
+	Kit.place(port.boat,cabin,"RiverCabin",79.,shade)
 	Kit.place(port,pier,"WaitingRooms",83.)
 	if not halls.has(port.index):
 		halls[port.index] = _hall(port.index,port.PALETTE[port.index],roofs)
@@ -26,6 +31,7 @@ func dress(port, roofs):
 func _cabin() -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .073
+	preload("res://native/xinhai_transit_art.gd").ferry(m)
 	for side in [-1.,1.]:
 		# The arched roof rides with the boat. Both ends have an open centre.
 		var e := Vector3.BACK*2.06
@@ -69,6 +75,7 @@ func _pier(roofs) -> ArrayMesh:
 func _hall(index: int, paint: Color, roofs) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .063
+	preload("res://native/xinhai_ateliers.gd").exhibits(m,index)
 	# A recessed timber ceiling and a light well around the moving machine.
 	for j in 9:
 		var z := (j-4)*2.16
@@ -83,7 +90,7 @@ func _hall(index: int, paint: Color, roofs) -> ArrayMesh:
 	for s in [-1.,1.]:
 		m.box(Vector3(4.6*s,4.96,0),Vector3(.34,.35,18.76),INK,Kit.METAL)
 		m.box(Vector3(4.6*s,-.076,0),Vector3(.31,.02,18.92),paint,Kit.PAINT)
-		m.box(Vector3(8*s,2.58,9.51),Vector3(7.8,3.7,.12),paint,Kit.PAINT)
+		m.box(Vector3(8*s,2.58,9.51),Vector3(7.8,3.7,.12),paint,Kit.INLAY)
 		for j in 6:
 			var z := j*3.-7.5
 			var at := Vector3(s*12.43,2.31,z)

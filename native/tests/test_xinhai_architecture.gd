@@ -13,11 +13,18 @@ func _run():
 		assert(facades.trim.get_shader_parameter("timber"+suffix).get_width()==1024)
 	assert(facades.paving.get_shader_parameter("cement")!=city.basic.get_shader_parameter("cement"))
 	assert(facades.trim==load("res://native/xinhai_trim.tres"))
+	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
+	assert(facades.trim.get_shader_parameter("inlay").get_width()==(4096 if high else 1024))
+	assert(facades.paving.get_shader_parameter("asphalt")==city.basic.get_shader_parameter("asphalt"))
+	for suffix in ["","_n","_arm"]:
+		assert(facades.trim.get_shader_parameter("brick"+suffix)==city.masonry.get_shader_parameter("wall"+suffix))
 	var roofs = city.canal.roofs
 	var rises: PackedVector4Array = city.canal.water.get_shader_parameter("rises")
 	var seen := {}
 	for dx in range(-2,3):
 		var tile = city.tiles[Vector2i(120+dx,0)]
+		assert(tile.get_node("LockLights").multimesh==roofs.quay.poles)
+		assert(roofs.quay.poles.instance_count==4)
 		assert(tile.get_node("TeaBenches").multimesh.instance_count==4)
 		assert(tile.get_node("TiedArch").mesh.get_surface_count()==1)
 		var count := 0
@@ -29,6 +36,24 @@ func _run():
 			count += 1
 		assert(count==4)
 	assert(seen.size()==6)
+	# Fixed bridge view, then rotate in place without crossing a tile.
+	var row = city.tiles[Vector2i(120,0)].get_node("LockLights")
+	assert(roofs.quay.lamp_bounds.size()==4)
+	var saved_transform: Transform3D = p.camera.transform
+	var saved_aspect: int = p.camera.keep_aspect
+	var saved_fov: float = p.camera.fov
+	p.camera.keep_aspect = Camera3D.KEEP_WIDTH
+	p.camera.fov = 100.
+	p.camera.global_position = Canal.HUB+Vector3(0,2,3)
+	p.camera.look_at(Canal.HUB+Vector3(0,4,20))
+	facades.update(city.line,p.camera)
+	assert(not row.visible)
+	p.camera.look_at(Canal.HUB+Vector3(17,2,10.2))
+	facades.update(city.line,p.camera)
+	assert(row.visible and row.multimesh==roofs.quay.poles)
+	p.camera.transform = saved_transform
+	p.camera.keep_aspect = saved_aspect
+	p.camera.fov = saved_fov
 	p.position = Canal.HUB+Vector3(-45,1,20)
 	await walk(X-29,20)
 	assert(p.position.y>4.2 and p.is_on_floor())

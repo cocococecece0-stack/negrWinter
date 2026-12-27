@@ -7,6 +7,9 @@ uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D asphalt_r : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.;
 uniform bool night = false;
 varying flat float kind;
@@ -65,13 +68,35 @@ void fragment(){
 				float rim = 1.-smoothstep(.14,.19+pixel.x,lane);
 				float ribs = .74+.21*cos(lane*71.)*(1.-smoothstep(.01,.13,pixel.x));
 				color = mix(color,vec3(.58,.32,.11)*ribs,rim*close_up);
-				if(abs(world.z)>50.) color *= .72+.28*smoothstep(4.91,5.04,route);
+				if(abs(world.z)>50. && route<5.18){
+					vec2 lane_uv = world.xz*.44;
+					float pavement = 1.-smoothstep(4.92,5.15,route);
+					float grit = texture(asphalt_r,lane_uv).r;
+					vec3 tar = texture(asphalt,lane_uv).rgb;
+					float track = (1.-smoothstep(.05,.86,abs(route-2.61)))*close_up;
+					tar *= vec3(.78,.84,.87)*(1.-.19*track);
+					tar = mix(tar,vec3(.88,.78,.52),1.-smoothstep(.047,.081+pixel.x,abs(route-4.51)));
+					color = mix(color,tar,pavement);
+					rough = mix(rough,.46+.37*grit-.12*track,pavement);
+					if(d<92.) bump = mix(bump,texture(asphalt_n,lane_uv).rgb,pavement);
+					arm = mix(arm,vec2(1.,grit),pavement);
+				}
 				color *= 1.-.33*(1.-smoothstep(0.,.95,abs(abs(world.z)-10.)))*step(4.,block.x);
 			}
 			if(rain>0.){
 				// Water collects in the joints before it films the crowns.
 				float wet = clamp(.25+2.7*(1.-arm.r)+.26*(1.-arm.g),0.,1.)*rain*close_up;
-				rough = mix(rough,.17,wet);
+				float basin = textureLod(asphalt_r,world.xz*.038,3.).r;
+				float film = wet*smoothstep(.43,.72,basin+.18*(1.-arm.g));
+				rough = mix(rough,.24-.14*film,wet);
+				float grazing = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
+				glow += vec3(.11,.15,.18)*film*grazing*grazing;
+				if(abs(world.z)<21.){
+					vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+					vec2 spot = world.xz+ray.xz*(4.16/max(.11,ray.y));
+					vec2 light = abs(mod(spot+50.,100.)-50.)-vec2(17.,10.2);
+					glow += vec3(.91,.42,.16)*film/(1.+dot(light,light));
+				}
 				color *= 1.-wet*.38;
 				bump.xy = mix(bump.xy,vec2(.5),wet*.58);
 			}

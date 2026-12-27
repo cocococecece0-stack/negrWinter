@@ -18,8 +18,15 @@ func setup(line):
 	# boats stream. A runtime load lets the last tile release the timber.
 	trim = load("res://native/xinhai_trim.tres")
 	Scan.bind(trim,"timber","dark_wood")
+	var ultra: bool = not line.city.Visual.mobile() and line.city.Visual.selected()==2
+	trim.set_shader_parameter("inlay",load("res://assets/xinhai/river_inlay_4k.png" if ultra else "res://assets/xinhai/river_inlay_1k.png"))
+	# The 3 m brick set is already resident for the district manager.
+	# Keep it shared rather than allocating a second 3-map kit for plinths.
+	for suffix in ["","_n","_arm"]:
+		trim.set_shader_parameter("brick"+suffix,line.city.masonry.get_shader_parameter("wall"+suffix))
+	line.city.canal.water.set_shader_parameter("full_detail",ultra)
 	Scan.bind(paving,"cement","stone_pavers")
-	for key in ["metal","metal_n","metal_arm"]:
+	for key in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_arm"]:
 		paving.set_shader_parameter(key,line.city.basic.get_shader_parameter(key))
 	for batch in [skyline,streets]:
 		var mm := MultiMesh.new()
@@ -40,6 +47,13 @@ static func outside(planes: Array[Plane], p: Vector3, half: Vector3) -> bool:
 	for plane in planes:
 		if plane.distance_to(p)>plane.normal.abs().dot(half)+.05: return true
 	return false
+
+# Keep the full imported LOD chain and one shared draw batch. This row
+# casts no shadows. Cull it only if every individual fixture is outside.
+static func lights_in_view(planes: Array[Plane], origin: Vector3, bounds: Array[AABB]) -> bool:
+	for box in bounds:
+		if not outside(planes,origin+box.get_center(),box.size*.5): return true
+	return bounds.is_empty()
 
 # Prepare immutable instance data when streaming, never read MultiMesh back
 # from the rendering thread while the camera pans. Each cell owns its buffers.
@@ -107,6 +121,9 @@ func update(line, camera: Camera3D):
 		if streamed or interior!=closed:
 			for part in tile.get_meta("outside"):
 				part.visible = not closed
+		var row := tile.get_node_or_null("LockLights") as MultiMeshInstance3D
+		if row:
+			row.visible = not closed and lights_in_view(planes,center,city.canal.roofs.quay.lamp_bounds)
 		var hall = tile.get_node_or_null("Port")
 		if hall:
 			var local: Vector3 = eye-hall.global_position

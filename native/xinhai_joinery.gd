@@ -1,4 +1,7 @@
 extends "res://native/architecture_mesh.gd"
+const INLAY := 8
+const BRICK := 9
+
 ## Keep the original joinery at walking range. On the second index set,
 ## thin panels retain their two broad faces and long rods lose end caps.
 ## All six faces still exist in the close buffer. No duplicate vertices.

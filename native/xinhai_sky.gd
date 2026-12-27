@@ -5,6 +5,7 @@ var mode := 0
 var city
 var rain: GPUParticles3D
 var streaks: ShaderMaterial
+var last_boats := Vector4.INF
 
 func setup(manager):
 	city = manager
@@ -32,10 +33,23 @@ func _on_weather(preset: int):
 	var sky := env.sky.sky_material as ProceduralSkyMaterial
 	var wet := mode==3
 	var night := mode==1
+	if mode==0:
+		sky.sky_top_color = Color("425979")
+		sky.sky_horizon_color = Color("f2ac77")
+		sky.ground_horizon_color = sky.sky_horizon_color
+		sky.ground_bottom_color = Color("52404b")
+		sky.sun_angle_max = 4.2
+		env.fog_light_color = Color("d29879")
+		env.fog_density = .0031
+		env.ambient_light_color = Color("b0b9cb")
+		env.ambient_light_energy = .62
+		sun.light_color = Color("ffbc85")
+		sun.rotation_degrees = Vector3(-17,62,0)
+		sun.light_energy = .79 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.23
 	if mode!=0:
 		var gl := RenderingServer.get_current_rendering_method()=="gl_compatibility"
-		sky.sky_top_color = Color("07132a") if night else (Color("566c82") if wet else Color("346998"))
-		sky.sky_horizon_color = Color("374663") if night else (Color("9dafb7") if wet else Color("c4d6de"))
+		sky.sky_top_color = Color("050e20") if night else (Color("566c82") if wet else Color("346998"))
+		sky.sky_horizon_color = Color("283950") if night else (Color("9dafb7") if wet else Color("c4d6de"))
 		sky.ground_horizon_color = sky.sky_horizon_color
 		sky.ground_bottom_color = sky.sky_top_color.darkened(.42)
 		env.fog_light_color = Color("162541") if night else sky.sky_horizon_color
@@ -48,7 +62,12 @@ func _on_weather(preset: int):
 		sun.light_energy = (.17 if night else (.62 if wet else 1.51))*(.64 if gl else 1.)
 		sky.sun_angle_max = 1.46 if night else (13. if wet else 3.1)
 	var distance_mat: ShaderMaterial = city.canal.roofs.blocks.distance_mat
-	for material in [city.tower_material,city.canal.water,distance_mat]:
+	var trim: ShaderMaterial = city.line.view.trim
+	trim.set_shader_parameter("night",night)
+	trim.set_shader_parameter("rain",1. if wet else 0.)
+	var lens: StandardMaterial3D = city.canal.roofs.quay.lens
+	if lens: lens.emission_energy_multiplier = 2.45 if night else (.78 if wet else .41)
+	for material in [city.tower_material,city.canal.water,distance_mat,trim]:
 		material.set_shader_parameter("horizon",sky.sky_horizon_color)
 		material.set_shader_parameter("zenith",sky.sky_top_color)
 	for material in [city.canal.water,distance_mat]:
@@ -65,6 +84,18 @@ func _on_weather(preset: int):
 		if wet: rain.restart()
 
 func _process(_dt: float):
+	# Water shares one material across cells. An unloaded ferry must not
+	# leave a reflection at its last dock. Upload only on motion or stream.
+	var positions := Vector4(90.,90.,90.,90.)
+	if absi(city.center.y)<=2:
+		for i in 4:
+			var tile = city.tiles.get(Vector2i(119+i,0))
+			if not tile: continue
+			var hall = tile.get_node_or_null("Port")
+			if hall: positions[i] = hall.boat.position.z
+	if last_boats!=positions:
+		last_boats = positions
+		city.canal.water.set_shader_parameter("ferries",positions)
 	if not rain or not rain.emitting: return
 	rain.global_position = city.scene.player.global_position+Vector3.UP*7.
 	# Only one ferry can intersect the emitter. Use its actual position
