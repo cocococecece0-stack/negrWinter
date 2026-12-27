@@ -27,6 +27,31 @@ func _run():
 		await select_port(i)
 		var room = city.canal.port(city)
 		assert(room and room.index==i and not room.powered)
+		var front = room.get_node("FerryScreens")
+		assert(front.mesh==city.canal.roofs.landing)
+		assert(front.has_node("CarvedFrame")== (i==1))
+		if i==1:
+			assert(front.visibility_range_begin==44.)
+			for leaf in ["Peacock_a","Peacock_b"]:
+				var panels = front.get_node(leaf)
+				assert(panels.multimesh.instance_count==10)
+				assert(panels.visibility_parent==NodePath(".."))
+				assert(panels.material_override.normal_texture.get_width()==1024)
+				assert(panels.material_override.orm_texture.get_width()==1024)
+				# The headless renderer does not return MultiMesh transforms.
+				var model: Mesh = panels.multimesh.mesh
+				var layout = preload("res://native/xinhai_lantern_hall.gd")
+				for pose in layout.panel_poses(model,leaf.right(1)):
+					var extent: AABB = pose*model.get_aabb()
+					assert(absf(extent.get_center().x)-extent.size.x*.5>2.)
+		var counters = room.get_node("Exhibit").find_children("CarvedBase*","MultiMeshInstance3D",false,false)
+		assert(counters.size()==(6 if i==1 else 0))
+		for base in counters:
+			assert(base.multimesh.instance_count==4)
+			assert(base.multimesh.mesh.surface_get_array_index_len(0)<=7350)
+			assert(base.material_override.orm_texture.get_width()==1024)
+			assert(base.material_override.normal_enabled and base.visibility_range_end<=36.)
+			assert(base.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		var x: float = room.global_position.x-Chapter.HUB.x
 		var side: float = room.bank
 		var first: float = room.strides[0]

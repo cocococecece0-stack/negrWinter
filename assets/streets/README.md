@@ -11,3 +11,9 @@ Morozov uses [Snow 05](https://polyhaven.com/a/snow_05) at 3 m per repeat, with 
 Aurelia's Copper Quarter uses [Factory Brick](https://polyhaven.com/a/factory_brick) on its walls at 1.5 m per repeat. The four venues share [Marble 01](https://polyhaven.com/a/marble_01) at 1.5 m with independent brass inlays. The tangent frame follows the slab. Only the inlay follows the venue layout.
 
 Xinhai uses [Stone Pavers](https://polyhaven.com/a/stone_pavers) on canal crossings and quays and [Dark Wood](https://polyhaven.com/a/dark_wood) for teak joinery and ferry planks. Both cover 2 m. The paving scan supplies actual joints. Its occlusion map controls where the rain film fills low spots.
+
+## Xinhai lantern hall
+
+[Chinese Commode](https://polyhaven.com/a/chinese_commode) by Kirill Sannikov, Poly Haven CC0. In Blender 4.3.2 the three drawers were joined with the cabinet and decimated to 2,450 triangles. The original UV layout, 1K diffuse, OpenGL normal and ORM are retained. Each pair fits the existing 4 m display, with a second pair facing the opposite aisle. Bounds and material residency follow the streamed hall. The publisher does not specify the capture method.
+
+[Chinese Screen Panels](https://polyhaven.com/a/chinese_screen_panels) by Kirill Sannikov, Poly Haven CC0. Both original leaf meshes (420 and 364 triangles) share the unaltered 1K maps. The two leaf types are instanced separately with a shallow fold to cover the ten bays of the lantern hall. The original ferry frontage is the distant proxy beyond 44 m. No new collision surfaces or light sources. The source catalogue specifies wood, wear and dimensions but does not confirm photogrammetry.

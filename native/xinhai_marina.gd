@@ -26,6 +26,7 @@ func dress(port, roofs):
 		halls[port.index] = _hall(port.index,port.PALETTE[port.index],roofs)
 	var interior := Kit.place(port,halls[port.index],"Exhibit",54.)
 	interior.position.z = 35.*port.bank
+	if port.index==1: preload("res://native/xinhai_lantern_hall.gd").counters(interior)
 	if port.bank<0.: interior.rotation.y = PI
 
 func _cabin() -> ArrayMesh:

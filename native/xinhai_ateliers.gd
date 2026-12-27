@@ -15,7 +15,10 @@ static func exhibits(m: Kit, index: int):
 	for side: float in [-1.,1.]:
 		for row in 3:
 			var bench := Vector3(side*8.,.846,5.*(row-1))
-			m.box(bench-Vector3.UP*.45,Vector3(4.04,.067,1.26),COPPER,Kit.METAL)
+			if index==1:
+				m.box(bench-Vector3.UP*.066,Vector3(4.1,.12,1.3),CREAM,Kit.ASH)
+			else:
+				m.box(bench-Vector3.UP*.45,Vector3(4.04,.067,1.26),COPPER,Kit.METAL)
 			for n in 4:
 				var p := bench+Vector3(n-1.5,0,0)
 				var seed := posmod(n+row+int(side>0),4)
@@ -51,6 +54,7 @@ static func exhibits(m: Kit, index: int):
 							var rot := Basis(Vector3.UP,TAU*k/8.)
 							m.box(p+rot*Vector3(.19,h*.64,0),Vector3(.31,.054,.113),COPPER,Kit.METAL,rot*Basis(Vector3.RIGHT,.59))
 						m.taper(p+Vector3.UP*h,.11,.096,.01,CREAM,Kit.METAL)
+			if index==1: continue
 			m.fine_detail = true
 			for j in 3:
 				var base := bench+Vector3(0,-.21,(j-1)*.27)

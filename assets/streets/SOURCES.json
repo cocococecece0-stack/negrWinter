@@ -95,6 +95,68 @@
         "metal_toolbox_diff_1k.jpg": "21e1d21880e49db3fde0457d53b78a70db61234a201da9f0181dd0880b110473",
         "metal_toolbox_nor_gl_1k.jpg": "7ba19a233bcfff9c3d95b62c3a992c8e19cb2d6355c98d6e12bdc756a8af44cf"
       }
+    },
+    "chinese_commode": {
+      "page": "https://polyhaven.com/a/chinese_commode",
+      "input": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/chinese_commode/chinese_commode_1k.gltf",
+          "sha256": "40319d26c1bde03d4f3cd42908541aee9cfc3b918a2e74609d0ce9d523e23a16"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_commode/chinese_commode_diff_1k.jpg",
+          "sha256": "82470211ad5479cd4a8950962752e41910bff8b37c3f1525d5b75cafe9970131"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_commode/chinese_commode_nor_gl_1k.jpg",
+          "sha256": "961b96433dac5be681358f987c8097612cbe9743d38b361b8cfcfff6283a338d"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/chinese_commode/chinese_commode.bin",
+          "sha256": "90d1bd352c559418fc070546d02dafeee9f14889bc7538abbfd517ab28b81b9a"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_commode/chinese_commode_arm_1k.jpg",
+          "sha256": "fb8989f9949b0dd3dc965f7bec92b37606b08f630807ba18ea10d7682733eef0"
+        }
+      ],
+      "output": {
+        "chinese_commode.glb": "0e4e952801801ab2a933d2e242262399b06baecb798f1c95e3b87b4da4907acf",
+        "chinese_commode_arm_1k.jpg": "fb8989f9949b0dd3dc965f7bec92b37606b08f630807ba18ea10d7682733eef0",
+        "chinese_commode_diff_1k.jpg": "82470211ad5479cd4a8950962752e41910bff8b37c3f1525d5b75cafe9970131",
+        "chinese_commode_nor_gl_1k.jpg": "961b96433dac5be681358f987c8097612cbe9743d38b361b8cfcfff6283a338d"
+      }
+    },
+    "chinese_screen_panels": {
+      "page": "https://polyhaven.com/a/chinese_screen_panels",
+      "input": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/chinese_screen_panels/chinese_screen_panels_1k.gltf",
+          "sha256": "80eea5b87ed1355f4628c791dc14d7c45ce77888ee9314aa97d92438d43b61a2"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_screen_panels/chinese_screen_panels_arm_1k.jpg",
+          "sha256": "fec093ccc5d21ed333c3ef489c0b71cc067359a6fbda62146fb39826425d5f93"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_screen_panels/chinese_screen_panels_diff_1k.jpg",
+          "sha256": "2240dd186b02a778871cc55348e392f05f9bc451882896ec7457895cf7cbcb9d"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/chinese_screen_panels/chinese_screen_panels.bin",
+          "sha256": "34a2f03180313ed4dbf6ac8dd6c0277b1b873929daf6bf8f06a209af6c9b2fc3"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_screen_panels/chinese_screen_panels_nor_gl_1k.jpg",
+          "sha256": "e887b7e2ce2483fe835ddc8978dd42704505d110ec72e07c84bfef916205ef80"
+        }
+      ],
+      "output": {
+        "chinese_screen_panels.glb": "b035ea7da9bc0bfd9dc2a4bc93912208d936545de19d6afd233f148a267f082c",
+        "chinese_screen_panels_arm_1k.jpg": "fec093ccc5d21ed333c3ef489c0b71cc067359a6fbda62146fb39826425d5f93",
+        "chinese_screen_panels_diff_1k.jpg": "2240dd186b02a778871cc55348e392f05f9bc451882896ec7457895cf7cbcb9d",
+        "chinese_screen_panels_nor_gl_1k.jpg": "e887b7e2ce2483fe835ddc8978dd42704505d110ec72e07c84bfef916205ef80"
+      }
     }
   },
   "surfaces": {

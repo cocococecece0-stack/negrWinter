@@ -77,8 +77,11 @@ func _hall():
 			_part(Vector3(side*(2.3+j*2.),2.4,24.8*bank),Vector3(.17,5,.2),BRASS)
 		for j in 3:
 			var bench := center+Vector3(side*8.,.32,(j-1)*5.)
-			_part(bench,Vector3(4,.8,1.2),DARK,true)
-			_part(bench+Vector3.UP*.46,Vector3(4.1,.12,1.3),IVORY)
+			if index==1:
+				city._solid(get_parent(),position+bench,Vector3(4,.8,1.2))
+			else:
+				_part(bench,Vector3(4,.8,1.2),DARK,true)
+				_part(bench+Vector3.UP*.46,Vector3(4.1,.12,1.3),IVORY)
 		for z in [27.,42.]:
 			_part(Vector3(side*4.6,2.55,z*bank),Vector3(.46,5.35,.46),BRASS,true)
 			lit.append([Vector3(side*4.6,4.,z*bank),Vector3(.56,.55,.56),IVORY])
