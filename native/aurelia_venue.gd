@@ -56,7 +56,9 @@ func setup(manager, area: int, width: float, depth: float):
 	_lighting()
 	match area:
 		0: _library()
-		1: _cafe()
+		1:
+			_cafe()
+			_furnish()
 		2: _garden()
 		3: _observatory()
 	city.chapter.fittings.interior(self,area,back,half_width)
@@ -99,12 +101,7 @@ func _shell():
 	var depth := back-front
 	var center := (back+front)*.5
 	var accent: Color = COLORS[district]
-	var floor_mat := ShaderMaterial.new()
-	floor_mat.shader = preload("res://native/aurelia_floor.gdshader")
-	preload("res://native/street_finish.gd").bind(floor_mat,"stone","marble_01")
-	floor_mat.set_shader_parameter("accent",accent)
-	floor_mat.set_shader_parameter("diagonal",district==1 or district==3)
-	floor_mat.set_shader_parameter("tile_size",[1.25,.62,.85,1.55][district])
+	var floor_mat: ShaderMaterial = city.chapter.floors[district]
 	var slab := Vector3(w,.18,back*2.)
 	_pane(self,Vector3(0,-.16,0),slab,floor_mat)
 	city._solid(get_parent(),position+Vector3(0,-.16,0),slab)
@@ -225,7 +222,6 @@ func _cafe():
 	for side in [-1,1]:
 		for z in [-2.8,.45,3.7]:
 			var pos := Vector3(side*4.45,-.067,z)
-			placements.append(Transform3D(Basis.IDENTITY,pos))
 			city._solid(get_parent(),position+pos+Vector3.UP*.4,Vector3(1.,.82,1.92))
 		var counter := Vector3(side*(half_width-1.34),.5,.45)
 		_box(counter,Vector3(1.7,1.12,8.4),COLORS[1],3,true)
@@ -292,29 +288,53 @@ func _garden():
 	add_child(jets)
 	feature = jets
 
-# Keep the shared imported meshes alive only for this city visit. Collision
-# proxies exist immediately, but a streamed tile 200 m away needs no glTF.
+# Warm the floor variants and the exact cafe multimeshes on city entry.
+# The temporary invisible instances register their pipelines with the RD
+# renderer. No viewport, light, draw or collision is added to the street.
+static func prepare(chapter):
+	for area in 4:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://native/aurelia_floor.gdshader")
+		preload("res://native/street_finish.gd").bind(mat,"stone","marble_01")
+		mat.set_shader_parameter("accent",COLORS[area])
+		mat.set_shader_parameter("diagonal",area==1 or area==3)
+		mat.set_shader_parameter("tile_size",[1.25,.62,.85,1.55][area])
+		chapter.floors.append(mat)
+	var tables: Array[Transform3D] = []
+	for side in [-1,1]:
+		for z in [-2.8,.45,3.7]:
+			tables.append(Transform3D(Basis.IDENTITY,Vector3(side*4.45,-.067,z)))
+	chapter.venue_meshes[1] = _batches(1,tables)
+	for batch in chapter.venue_meshes[1]:
+		var warmer := MultiMeshInstance3D.new()
+		warmer.visible = false
+		warmer.multimesh = batch
+		chapter.add_child(warmer)
+		warmer.queue_free()
+
+static func _batches(area: int, transforms: Array[Transform3D]) -> Array:
+	var path := "res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf" if area==1 else "res://assets/environment/broadleaf_0_far.glb"
+	var source := load(path).instantiate() as Node3D
+	var groups := []
+	for node in source.find_children("*","MeshInstance3D",true,false):
+		var mesh: Mesh = node.mesh
+		if area==2:
+			mesh = mesh.duplicate()
+			_tree_materials(mesh)
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = mesh
+		batch.instance_count = transforms.size()
+		for i in transforms.size():
+			batch.set_instance_transform(i,transforms[i]*node.transform)
+		groups.append(batch)
+	source.free()
+	return groups
+
 func _furnish():
 	var cache: Dictionary = city.chapter.venue_meshes
 	if not cache.has(district):
-		var path := "res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf" if district==1 else "res://assets/environment/broadleaf_0_far.glb"
-		var source := load(path).instantiate() as Node3D
-		var groups := []
-		for node in source.find_children("*","MeshInstance3D",true,false):
-			var mesh: Mesh = node.mesh
-			if district==2:
-				# Preserve material bindings in the main campaign.
-				mesh = mesh.duplicate()
-				_tree_materials(mesh)
-			var batch := MultiMesh.new()
-			batch.transform_format = MultiMesh.TRANSFORM_3D
-			batch.mesh = mesh
-			batch.instance_count = placements.size()
-			for i in placements.size():
-				batch.set_instance_transform(i,placements[i]*node.transform)
-			groups.append(batch)
-		source.free()
-		cache[district] = groups
+		cache[district] = _batches(district,placements)
 	for group in cache[district]:
 		var item := MultiMeshInstance3D.new()
 		item.multimesh = group
@@ -323,7 +343,7 @@ func _furnish():
 		add_child(item)
 	placements.clear()
 
-func _tree_materials(mesh: Mesh):
+static func _tree_materials(mesh: Mesh):
 	var bark := StandardMaterial3D.new()
 	bark.albedo_texture = load("res://assets/environment/bark.jpg")
 	bark.normal_enabled = true
