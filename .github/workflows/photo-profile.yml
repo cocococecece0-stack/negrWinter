@@ -53,3 +53,12 @@ jobs:
             test "$(grep -c ' draws=' /tmp/profile.log)" = 6
             if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' /tmp/profile.log; then exit 1; fi
           done
+          if [ "$backend" = mobile ]; then
+            for tree in before after; do
+              echo "RETURN PROBE $tree"
+              export XDG_DATA_HOME="$(mktemp -d)"
+              timeout 240 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 15 --rendering-method mobile --resolution 1218x562 --script "$PWD/after/tools/photo_profile.gd" -- --touch --return-probe 2>&1 | tee /tmp/return.log
+              test "$(grep -c '^RETURN ' /tmp/return.log)" = 4
+              if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:' /tmp/return.log; then exit 1; fi
+            done
+          fi

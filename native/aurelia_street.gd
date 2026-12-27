@@ -40,15 +40,9 @@ func _planters():
 	bark.normal_texture = load(path+"bark_normal.jpg")
 	bark.roughness = .88
 	tree.surface_set_material(0,bark)
-	var leaves := StandardMaterial3D.new()
-	leaves.albedo_texture = load(path+"broadleaf_foliage.png")
-	leaves.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	leaves.alpha_scissor_threshold = .36
-	leaves.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaves.vertex_color_use_as_albedo = true
-	leaves.roughness = .79
-	leaves.backlight_enabled = true
-	leaves.backlight = Color(.17,.21,.08)
+	var leaves := ShaderMaterial.new()
+	leaves.shader = preload("res://native/aurelia_canopy.gdshader")
+	leaves.set_shader_parameter("foliage",load(path+"broadleaf_foliage.png"))
 	tree.surface_set_material(1,leaves)
 	trees.transform_format = MultiMesh.TRANSFORM_3D
 	trees.mesh = tree

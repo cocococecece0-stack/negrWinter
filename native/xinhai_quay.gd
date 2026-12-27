@@ -139,6 +139,9 @@ func _seating(city, body, origin: Vector3):
 # One batch per streamed quay. The four feet sit in the existing rails.
 # The imported glass and the emissive lens keep their own surfaces.
 var poles: MultiMesh
+# Cache bounds at build time. A single row spans both banks and the
+# empty space over the bridge. Never read a GPU instance back on a pan.
+var lamp_bounds: Array[AABB] = []
 var lens: StandardMaterial3D
 
 func _lanterns(body: Node3D):
@@ -156,7 +159,9 @@ func _lanterns(body: Node3D):
 			var bank := 1. if i>=2 else -1.
 			var basis := Basis(Vector3.UP,PI*.5*bank).scaled(Vector3.ONE*factor)
 			var foot := Vector3(17. if i%2 else -17.,-.09,bank*10.2)
-			poles.set_instance_transform(i,Transform3D(basis,foot-Vector3.UP*bounds.position.y*factor))
+			var placement := Transform3D(basis,foot-Vector3.UP*bounds.position.y*factor)
+			poles.set_instance_transform(i,placement)
+			lamp_bounds.append((placement*bounds).grow(.12))
 	var row := MultiMeshInstance3D.new()
 	row.name = "LockLights"
 	row.multimesh = poles

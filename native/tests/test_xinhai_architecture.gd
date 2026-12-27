@@ -36,6 +36,24 @@ func _run():
 			count += 1
 		assert(count==4)
 	assert(seen.size()==6)
+	# Fixed bridge view, then rotate in place without crossing a tile.
+	var row = city.tiles[Vector2i(120,0)].get_node("LockLights")
+	assert(roofs.quay.lamp_bounds.size()==4)
+	var saved_transform: Transform3D = p.camera.transform
+	var saved_aspect: int = p.camera.keep_aspect
+	var saved_fov: float = p.camera.fov
+	p.camera.keep_aspect = Camera3D.KEEP_WIDTH
+	p.camera.fov = 100.
+	p.camera.global_position = Canal.HUB+Vector3(0,2,3)
+	p.camera.look_at(Canal.HUB+Vector3(0,4,20))
+	facades.update(city.line,p.camera)
+	assert(not row.visible)
+	p.camera.look_at(Canal.HUB+Vector3(17,2,10.2))
+	facades.update(city.line,p.camera)
+	assert(row.visible and row.multimesh==roofs.quay.poles)
+	p.camera.transform = saved_transform
+	p.camera.keep_aspect = saved_aspect
+	p.camera.fov = saved_fov
 	p.position = Canal.HUB+Vector3(-45,1,20)
 	await walk(X-29,20)
 	assert(p.position.y>4.2 and p.is_on_floor())
