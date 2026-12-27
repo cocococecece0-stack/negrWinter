@@ -225,7 +225,7 @@ func _elevations(district: int, floors: int, variant: int) -> ArrayMesh:
 
 func _escape(m: Kit, h: float):
 	for side in [-1.,1.]:
-		m.box(Vector3(6.66+side*.38,h*.5+.8,.52),Vector3(.071,h+.6,.074),COPPER,Kit.METAL)
+		m.box(Vector3(6.66+side*.38,h*.5+.8,.52),Vector3(.071,h+.6,.074),COPPER,Kit.OXIDE)
 	m.fine_detail = true
 	for i in floori(h/.38):
 		m.box(Vector3(6.66,1.+i*.38,.52),Vector3(.77,.055,.067),ZINC,Kit.METAL)
@@ -250,7 +250,7 @@ func _condenser(m: Kit, x: float, y: float):
 	for i in 5:
 		m.box(Vector3(-.12,(i-2)*.078,.23),Vector3(.42,.017,.017),STONE,Kit.METAL)
 	for side in [-1.,1.]:
-		m.box(Vector3(side*.31,-.34,.01),Vector3(.076,.08,.49),COPPER,Kit.METAL)
+		m.box(Vector3(side*.31,-.34,.01),Vector3(.076,.08,.49),COPPER,Kit.OXIDE)
 		m.beam(Vector3(side*.31,-.62,-.26),Vector3(side*.31,-.36,.16),.044,.05,ZINC)
 	m.beam(Vector3(.44,-.19,0),Vector3(.48,-.76,-.24),.04,.04,ZINC)
 	m.fine_detail = false

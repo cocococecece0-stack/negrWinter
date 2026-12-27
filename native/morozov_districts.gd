@@ -79,10 +79,7 @@ func configure(owner_scene):
 	basic.set_shader_parameter("metal", preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	basic.set_shader_parameter("metal_n", preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
 	basic.set_shader_parameter("metal_arm", preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
-	var snow_material := StandardMaterial3D.new()
-	preload("res://native/morozov_surface_detail.gd").apply(snow_material,"snow")
-	basic.set_shader_parameter("snow",snow_material.albedo_texture)
-	basic.set_shader_parameter("snow_n",snow_material.normal_texture)
+	_set_snow(false)
 	signals = int(scene.world.progress.get("relays",0)) & 255
 	_ground(Vector3(1000,-.34,2000),8000)
 	_ground(Aurelia.HUB-Vector3.UP*.34,2000)
@@ -107,6 +104,15 @@ func configure(owner_scene):
 	weather.weather_changed.connect(_weather_light)
 	_weather_light(weather.mode)
 	stream(Vector3.ZERO)
+
+func _set_snow(rain: bool):
+	# Aurelia uses the original noise field for the wet-road reflection.
+	var snow_material: StandardMaterial3D = scene.get_node("WinterStreet").materials.snow
+	if rain:
+		snow_material = StandardMaterial3D.new()
+		preload("res://native/morozov_surface_detail.gd").apply(snow_material,"rain_breakup")
+	basic.set_shader_parameter("snow",snow_material.albedo_texture)
+	basic.set_shader_parameter("snow_n",snow_material.normal_texture)
 
 func _set_stone(noctis: bool):
 	# Share the campaign's scanned 2 m courses. Release them on exit instead
@@ -199,6 +205,9 @@ func _build(key: Vector2i):
 			if key == Vector2i.ZERO and absi(offset) < 22: continue
 			ground.append([Vector3(side*7.5,2.95,offset),Vector3(.14,6,.14),Color("465159")])
 			ground.append([Vector3(side*6.8,5.88,offset),Vector3(1.6,.16,.38),Color("cfac73")])
+			if id<8:
+				ground.append([Vector3(side*6.8,5.765,offset),Vector3(1.25,.096,.3),Color("ffe1a4"),Finish.LAMP])
+				ground.append([Vector3(side*7.5,.28,offset),Vector3(.29,.72,.29),Color("38414b"),Finish.METAL])
 			if id==8:
 				# A visible emitter under the existing arm, no extra OmniLights.
 				ground.append([Vector3(side*6.64,5.765,offset),Vector3(1.14,.084,.31),Color("ffb05f"),Finish.LAMP])
@@ -322,6 +331,7 @@ func travel(i: int) -> bool:
 		if i!=9: canal.roofs.release()
 	active = true
 	district = i
+	if aurelia!=(i==8): _set_snow(i==8)
 	aurelia = i == 8
 	xinhai = i == 9
 	if xinhai:
@@ -413,6 +423,7 @@ func _station(body: StaticBody3D, id: int, items: Array):
 	var origin: Vector3 = STOPS[id]
 	var side := signf(origin.x)
 	var accent := Color(COLORS[id]).lightened(.22)
+	if id<8: preload("res://native/morozov_street_kit.gd").station(body,origin,id,accent)
 	var dark := Color("263c45")
 	var trim := Color("c6c4b4")
 	for part in [

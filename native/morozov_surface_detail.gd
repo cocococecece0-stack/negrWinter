@@ -5,6 +5,16 @@ static var cache: Dictionary = {}
 const PHOTO_IDS := {"asphalt": "asphalt_02", "concrete": "grey_plaster"}
 
 static func apply(mat: StandardMaterial3D, kind: String) -> void:
+	if kind=="snow":
+		mat.albedo_texture = preload("res://assets/morozov/windcrust_diff_1k.jpg")
+		mat.normal_texture = preload("res://assets/morozov/windcrust_nor_gl_1k.jpg")
+		mat.normal_enabled = true
+		mat.normal_scale = .48
+		mat.uv1_triplanar = true
+		mat.uv1_world_triplanar = true
+		mat.uv1_scale = Vector3.ONE*.52
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		return
 	if PHOTO_IDS.has(kind):
 		var stem := "res://assets/" + str(PHOTO_IDS[kind])
 		var albedo_path := stem + "_diff_1k.jpg"
@@ -28,7 +38,7 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 			return
 	if not cache.has(kind):
 		var noise := FastNoiseLite.new()
-		noise.seed = 2237 + kind.hash() % 1000
+		noise.seed = 2237 + ("snow" if kind=="rain_breakup" else kind).hash() % 1000
 		noise.frequency = 0.075 if kind == "concrete" else 0.16
 		noise.fractal_octaves = 3
 		var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)

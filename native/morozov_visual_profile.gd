@@ -67,6 +67,14 @@ static func atmosphere(city, mode: int):
 	if kind==0:
 		frost = [.36,.53,.94][mode]
 		dark = mode==1
+		if mode==0:
+			angle = Vector3(-28,-41,0)
+			tint = Color("fff1dc")
+			env.ambient_light_color = Color("a7bed6")
+			env.ambient_light_energy = .56
+			env.fog_density = .0076
+			scatter = .12
+		if mode==2: env.fog_density = .037
 		if dark:
 			angle = Vector3(-42,37,0)
 			tint = Color("accbff")
@@ -128,6 +136,7 @@ static func atmosphere(city, mode: int):
 		material.set_shader_parameter("zenith",sky.sky_top_color)
 		material.set_shader_parameter("canal_city",kind==2)
 		material.set_shader_parameter("frost",frost)
+	city.basic.set_shader_parameter("winter_night",kind==0 and dark)
 	city.basic.set_shader_parameter("frost",frost)
 	city.basic.set_shader_parameter("obsidian",kind==3)
 	city.basic.set_shader_parameter("canal",kind==2)

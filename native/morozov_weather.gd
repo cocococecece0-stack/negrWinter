@@ -41,6 +41,7 @@ func _apply(sky: Color, ambient: Color, fog: Color, density: float, energy: floa
 	sun.light_energy = energy
 	if is_instance_valid(snowfall) and is_instance_valid(snowfall.particles):
 		snowfall.particles.amount_ratio = snow_ratio
+		snowfall.wind(mode)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6:

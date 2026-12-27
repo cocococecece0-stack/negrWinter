@@ -98,6 +98,7 @@ static func _vestibule(m: Kit):
 	m.pose = Transform3D.IDENTITY
 
 static func wings(parent: Node3D):
+	preload("res://native/morozov_street_kit.gd").yard(parent)
 	var m := Kit.new()
 	m.lod_error = .16
 	for side in [-1.,1.]:
@@ -136,6 +137,7 @@ static func wings(parent: Node3D):
 	Kit.place(parent,m.bake(),"WinterFronts",110.)
 
 static func _workshop(m: Kit, repair: bool):
+	preload("res://native/morozov_street_kit.gd").window(m,repair)
 	var accent := RUST if repair else GREEN
 	m.box(Vector3(0,3.27,.19),Vector3(5.96,.76,.44),accent,Kit.PAINT)
 	m.box(Vector3(0,3.68,.23),Vector3(6.15,.1,.61),SNOW,Kit.SNOW)
