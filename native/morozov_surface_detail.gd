@@ -1,13 +1,25 @@
 extends RefCounted
 ## Reuse existing CC0 photographic PBR inputs where available.
-## Shared deterministic procedural maps remain the snow/fallback material.
+## Snow is baked offline. Runtime noise is reserved for fallback and wet-road breakup.
 static var cache: Dictionary = {}
 const PHOTO_IDS := {"asphalt": "asphalt_02", "concrete": "grey_plaster"}
 
+# Software rasterizers decode BC7 blocks on the CPU for texture samples.
+# Decode once at scene load, preserving the original mip chain and pixels.
+# Hardware keeps the compressed image, including ASTC on iOS.
+static func _snow_plate(path: String) -> Texture2D:
+	var plate := load(path) as Texture2D
+	var driver := RenderingServer.get_video_adapter_name().to_lower()
+	if "llvmpipe" in driver or "swiftshader" in driver or "softpipe" in driver:
+		var pixels := plate.get_image()
+		if pixels and pixels.get_format()==Image.FORMAT_BPTC_RGBA and pixels.decompress()==OK:
+			return ImageTexture.create_from_image(pixels)
+	return plate
+
 static func apply(mat: StandardMaterial3D, kind: String) -> void:
 	if kind=="snow":
-		mat.albedo_texture = preload("res://assets/morozov/windcrust_diff_1k.jpg")
-		mat.normal_texture = preload("res://assets/morozov/windcrust_nor_gl_1k.jpg")
+		mat.albedo_texture = _snow_plate("res://assets/morozov/windcrust_diff_1k.jpg")
+		mat.normal_texture = _snow_plate("res://assets/morozov/windcrust_nor_gl_1k.jpg")
 		mat.normal_enabled = true
 		mat.normal_scale = .48
 		mat.uv1_triplanar = true
