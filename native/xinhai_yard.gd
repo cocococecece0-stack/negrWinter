@@ -74,6 +74,11 @@ func setup(city, flag: int):
 	machine.position.x = 32.
 	city._batch(machine,cargo,city.basic)
 	city._batch(self,parts,city.basic)
+	if bit==1:
+		var gardens := preload("res://native/xinhai_gardens.gd").new()
+		gardens.name = "Gardens"
+		gardens.city = city
+		add_child(gardens)
 
 func refresh(grid: int, mask: int):
 	running = (grid & mask & bit)!=0
