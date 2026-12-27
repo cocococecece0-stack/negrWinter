@@ -27,8 +27,24 @@ var elapsed := 0.
 var aboard := false
 var error := 0.
 
+var sky := preload("res://native/xinhai_sky.gd").new()
+
+func set_sky(index: int):
+	sky.select(index)
+
+func cycle_time():
+	set_sky(sky.mode+1)
+
+func _unhandled_key_input(event: InputEvent):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F6 and not city.scene.transit.opened:
+		cycle_time()
+		get_viewport().set_input_as_handled()
+
 func setup(manager):
 	city = manager
+	add_child(sky)
+	sky.setup(manager)
+	view.setup(self)
 	var stored = city.scene.world.progress.get(KEY,0)
 	if stored is int or stored is float:
 		var bits := int(stored)
@@ -229,22 +245,8 @@ func _save(key: String, value: int) -> bool:
 	error = 0.
 	return true
 
-var last_eye := Vector3.INF
-var last_center := Vector2i(-999,-999)
+var view := preload("res://native/xinhai_view.gd").new()
 
 func _process(_delta: float):
-	if not city: return
 	var camera := get_viewport().get_camera_3d()
-	if not camera: return
-	var eye := camera.global_position
-	if last_center==city.center and last_eye.distance_squared_to(eye)<4.: return
-	last_eye = eye
-	last_center = city.center
-	# Switch only beyond the parallax range of every lot in the tile.
-	for tile in city.tiles.values():
-		var batch := tile.get_node_or_null("CanalTowers") as MultiMeshInstance3D
-		if not batch: continue
-		var d: Vector3 = (eye-tile.global_position).abs()
-		var close := Vector2(maxf(0.,d.x-41.),maxf(0.,d.z-46.)).length_squared()<90.*90.
-		var material: Material = city.tower_material if close else city.canal.roofs.blocks.distance_mat
-		if batch.material_override!=material: batch.material_override = material
+	if city and camera: view.update(self,camera)

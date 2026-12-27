@@ -28,8 +28,44 @@ func _run():
 	assert(p.position.y>4.2 and p.is_on_floor())
 	await walk(X-44,20)
 	assert(p.position.y<1.1 and p.is_on_floor())
+	var transit = demo.transit
+	for mode in [1,2,3,0]:
+		transit.toggle()
+		await process_frame
+		await process_frame
+		transit.handle(transit.local_stops[4].get_global_rect().get_center())
+		assert(not transit.opened and city.line.sky.mode==mode)
+		assert(city.canal.water.get_shader_parameter("night")== (mode==1))
+		assert(city.tower_material.get_shader_parameter("after_dark")== (mode==1))
+		assert(roofs.blocks.distance_mat.get_shader_parameter("night")== (mode==1))
+		assert(city.canal.water.get_shader_parameter("rain")==float(mode==3))
+		if mode==3: assert(city.line.sky.rain.emitting)
+		assert(demo.weather_environment.environment.fog_density<.006)
+	var view = city.line.view
+	p.position = Canal.HUB+Vector3(26,1,27)
+	p.camera.look_at(Canal.HUB+Vector3(26,2,36))
+	view.update(city.line,p.camera)
+	assert(view.interior and view.skyline.multimesh.visible_instance_count==0)
+	p.camera.look_at(Canal.HUB+Vector3(26,2,15))
+	view.update(city.line,p.camera)
+	assert(not view.interior and view.skyline.multimesh.visible_instance_count>0)
+	p.camera.rotation = Vector3.ZERO
+	assert(city.line.car.has_node("ExpressCabin"))
+	assert(city.canal.port(city).boat.has_node("RiverCabin"))
+	assert(city.canal.port(city).has_node("Exhibit"))
+	for stop in [-3,0,3]:
+		city.stream(Canal.HUB+Vector3(0,1,stop*100))
+		var tile = city.tiles[city.center]
+		assert(tile.has_node("WingStation"))
+		if stop<0: assert(tile.has_node("CloudPagoda") and tile.has_node("BambooWalk"))
+		if stop>0: assert(tile.has_node("DockCrane") and tile.has_node("GantryWalk"))
+		assert(city.tiles.size()==25)
+	city.line.set_sky(3)
 	assert(city.travel(0))
+	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
+	assert(not city.tower_material.get_shader_parameter("canal_city"))
+	assert(demo.get_node("Snowfall").visible)
 	assert(roofs.blocks.modules.is_empty() and not roofs.quay.bench)
 	clear_slot()
-	print("PASS: Xinhai roof plans, reflected profiles, tea promenade climb and cache teardown")
+	print("PASS: Xinhai roof plans, reflected profiles, tea promenade climb, sky cycle, terminals and cache teardown")
 	quit()

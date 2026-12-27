@@ -1,0 +1,92 @@
+extends Node3D
+## Visit-local presets. The common weather controller still owns city changes.
+const NAMES := ["Закат","Ночь","День","Дождь"]
+var mode := 0
+var city
+var rain: GPUParticles3D
+
+func setup(manager):
+	city = manager
+	city.scene.get_node("Weather").weather_changed.connect(_on_weather)
+
+func _exit_tree():
+	if not is_instance_valid(city) or not is_instance_valid(city.scene): return
+	var weather = city.scene.get_node_or_null("Weather")
+	if weather and weather.weather_changed.is_connected(_on_weather):
+		weather.weather_changed.disconnect(_on_weather)
+	city.basic.set_shader_parameter("rain_wetness",0.)
+	city.canal.water.set_shader_parameter("rain",0.)
+	city.canal.water.set_shader_parameter("night",false)
+
+func select(index: int):
+	mode = posmod(index,NAMES.size())
+	city.scene.get_node("Weather").set_weather(1 if mode==1 else 0)
+
+func _on_weather(preset: int):
+	if not city.xinhai: return
+	if preset==1: mode = 1
+	elif mode==1: mode = 0
+	var env: Environment = city.scene.weather_environment.environment
+	var sun: DirectionalLight3D = city.scene.weather_sun
+	var sky := env.sky.sky_material as ProceduralSkyMaterial
+	var wet := mode==3
+	var night := mode==1
+	if mode!=0:
+		var gl := RenderingServer.get_current_rendering_method()=="gl_compatibility"
+		sky.sky_top_color = Color("07132a") if night else (Color("566c82") if wet else Color("346998"))
+		sky.sky_horizon_color = Color("374663") if night else (Color("9dafb7") if wet else Color("c4d6de"))
+		sky.ground_horizon_color = sky.sky_horizon_color
+		sky.ground_bottom_color = sky.sky_top_color.darkened(.42)
+		env.fog_light_color = Color("162541") if night else sky.sky_horizon_color
+		env.fog_density = .0035 if night else (.0056 if wet else .00235)
+		env.ambient_light_color = Color("657fa3") if night else Color("afc2d6")
+		env.ambient_light_energy = .43 if night else (.62 if wet else .76)
+		env.tonemap_exposure = 1.02 if night else .91
+		sun.light_color = Color("91b3dc") if night else (Color("bbd4df") if wet else Color("fff0d8"))
+		sun.rotation_degrees = Vector3(-38,-34,0) if night else Vector3(-51,49,0)
+		sun.light_energy = (.17 if night else (.62 if wet else 1.51))*(.64 if gl else 1.)
+		sky.sun_angle_max = 1.46 if night else (13. if wet else 3.1)
+	var distance_mat: ShaderMaterial = city.canal.roofs.blocks.distance_mat
+	for material in [city.tower_material,city.canal.water,distance_mat]:
+		material.set_shader_parameter("horizon",sky.sky_horizon_color)
+		material.set_shader_parameter("zenith",sky.sky_top_color)
+	for material in [city.canal.water,distance_mat]:
+		material.set_shader_parameter("night",night)
+	city.line.view.paving.set_shader_parameter("night",night)
+	city.line.view.paving.set_shader_parameter("rain",1. if wet else 0.)
+	city.tower_material.set_shader_parameter("after_dark",night)
+	city.basic.set_shader_parameter("rain_wetness",1. if wet else 0.)
+	city.canal.water.set_shader_parameter("rain",1. if wet else 0.)
+	if wet and not rain: _shower()
+	if rain:
+		rain.visible = wet
+		rain.emitting = wet
+		if wet: rain.restart()
+
+func _process(_dt: float):
+	if rain and rain.emitting: rain.global_position = city.scene.player.global_position+Vector3.UP*7.
+
+func _shower():
+	rain = GPUParticles3D.new()
+	rain.amount = 420 if city.Visual.mobile() else 900
+	rain.lifetime = 1.1
+	rain.local_coords = false
+	rain.visibility_aabb = AABB(Vector3(-20,-22,-20),Vector3(40,40,40))
+	var motion := ParticleProcessMaterial.new()
+	motion.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	motion.emission_box_extents = Vector3(14,2,14)
+	motion.direction = Vector3(.16,-1,.06)
+	motion.spread = 4
+	motion.initial_velocity_min = 12
+	motion.initial_velocity_max = 18
+	motion.gravity = Vector3(0,-4,0)
+	rain.process_material = motion
+	var streak := QuadMesh.new()
+	streak.size = Vector2(.027,.213)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://native/xinhai_rain.gdshader")
+	streak.material = material
+	rain.draw_pass_1 = streak
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain)
+	rain.global_position = city.scene.player.global_position+Vector3.UP*7.

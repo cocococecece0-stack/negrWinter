@@ -79,7 +79,9 @@ func toggle():
 	var city = scene.districts
 	local_row.visible = city.aurelia or city.xinhai or night!=null
 	for i in local_stops.size():
-		local_stops[i].visible = not city.xinhai or i<4 or i==5
+		local_stops[i].visible = true
+		if city.xinhai and i==4:
+			local_stops[i].text = "Погода · F6\n"+city.line.sky.NAMES[(city.line.sky.mode+1)%4]
 		if night:
 			local_stops[i].visible = i<=mini(night.progress,2)
 			if i<=2: local_stops[i].text = "F%d\n%s" % [i+1,night.TITLES[i]]
@@ -145,6 +147,9 @@ func _input(event: InputEvent):
 			if scene.districts.night_city and event.keycode in [KEY_F1,KEY_F2,KEY_F3]:
 				scene.districts.night_city.visit(event.keycode-KEY_F1)
 				toggle()
+			elif scene.districts.xinhai and event.keycode==KEY_F6:
+				_local(4)
+				toggle()
 			elif scene.districts.xinhai and event.keycode==KEY_T:
 				_local(5)
 				toggle()
@@ -166,6 +171,9 @@ func _input(event: InputEvent):
 
 func _local(i: int):
 	var city = scene.districts
+	if i==4:
+		city.line.cycle_time()
+		return
 	if i!=5:
 		city.canal.visit(city,i)
 		return

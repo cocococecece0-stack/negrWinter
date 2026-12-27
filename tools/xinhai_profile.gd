@@ -77,7 +77,7 @@ func _run():
 		demo.districts.stream(demo.player.position)
 		demo.player.camera.look_at(home+VIEWS[2][2])
 		var levels := []
-		for mode in [1,2,0]:
+		for mode in [1,2,3,0]:
 			line.set_sky(mode)
 			for i in 24: await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()

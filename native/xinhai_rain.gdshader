@@ -1,0 +1,35 @@
+shader_type spatial;
+render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never;
+uniform vec3 streak_color : source_color = vec3(0.65, 0.73, 0.82);
+varying vec3 world;
+varying flat float opacity;
+void vertex() {
+	// The width faces the viewer while the long axis follows the wind.
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float d = distance(origin,CAMERA_POSITION_WORLD);
+	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x;
+	world = origin + width + vec3(-.14,1.,-.05)*VERTEX.y;
+	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
+	opacity = .53*smoothstep(1.15,3.4,d)*(1.-smoothstep(9.,17.,d));
+}
+void fragment() {
+	vec2 p = world.xz-vec2(12000.,0.);
+	vec2 cell = floor(p*.01+.5);
+	vec2 local = p-100.*cell;
+	vec2 b = abs(local);
+	bool canal = cell.y==0.;
+	float y = world.y;
+	if (y < (canal && b.y<10. ? -.64 : -.085)) discard;
+	if (canal) {
+		if (y<5.95 && abs(b.x-26.)<13. && b.y>23. && b.y<45.) discard;
+		if (y<5.1 && b.x<5.6 && abs(b.y-18.)<2.5) discard;
+		if (y<3.34 && abs(local.x-26.)<2.92 && abs(b.y-11.93)<1.46 && cell.x>=-1. && cell.x<=2.) discard;
+		if (y<3.53 && abs(local.x+26.)<10. && abs(local.y-20.*(1.-2.*mod(cell.x,2.)))<2.) discard;
+	}
+	float stop = min(abs(p.y-32.),abs(abs(p.y)-300.));
+	if (y<12. && abs(p.x-8.)<5.5 && stop<6.6) discard;
+	if (y<7.76 && abs(abs(p.x-8.)-1.)<.22) discard;
+	ALBEDO = streak_color;
+	vec2 edge = abs(UV*2.-1.);
+	ALPHA = opacity*(1.-smoothstep(.04,1.,edge.x))*(1.-smoothstep(.24,1.,edge.y));
+}

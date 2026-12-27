@@ -195,7 +195,13 @@ func build(city, body, rng):
 				roofs.hall(room,room.bank)
 			roofs.blocks.block(city,body,towers,street,center,height,hall,plan)
 	_avenue(city,body,street)
+	var outside := []
+	for part in body.get_children():
+		if part is GeometryInstance3D: outside.append(part)
+	body.set_meta("outside",outside)
 	city._batch(body,street,city.basic)
+	body.get_child(-1).name = "CanalStreet"
+	if city.line: body.get_child(-1).material_override = city.line.view.paving
 	city._batch(body,towers,city.tower_material)
 	body.get_child(-1).name = "CanalTowers"
 
