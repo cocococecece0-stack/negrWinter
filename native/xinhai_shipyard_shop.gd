@@ -88,6 +88,11 @@ func freight() -> ArrayMesh:
 		box(Vector3((j-4.5)*1.37,5.67,0),Vector3(.058,.38,.45),SAFETY,METAL)
 	return bake()
 
+func reserve() -> ArrayMesh:
+	lod_error = .068
+	_crate(Vector3(0,1.,0),4.78,2.16,2.97,RED,2)
+	return bake()
+
 func shade() -> ArrayMesh:
 	box(Vector3(0,6.76,0),Vector3(26.,.31,5.96),BLUE)
 	for i in 4:
@@ -97,7 +102,7 @@ func shade() -> ArrayMesh:
 func shed() -> ArrayMesh:
 	lod_error = .082
 	# Open-sided fabrication gallery over the existing reels and cargo.
-	for j in 4:
+	for j: int in [0,3]:
 		_crate(Vector3(j*6.-9.,1.,0),4.78,2.16,2.97,[TEAL,RED,BLUE,TEAL][j],j+1)
 	for i in 3:
 		var x := (i-1)*12.
@@ -145,5 +150,20 @@ func shed() -> ArrayMesh:
 	for s: float in [-1.,1.]:
 		box(Vector3(0,11.4,s*.61),Vector3(32.,.16,.36),SAFETY,METAL)
 	box(Vector3(0,6.49,3.45),Vector3(5.62,1.03,.14),BLUE,METAL)
-	lettering("XINHAI   /   07",Vector3(0,6.51,3.54),4.98,.53,WHITE,LIGHT)
+	_works_mark(Vector3(-2.47,6.86,3.544))
+	lettering("XINHAI   07",Vector3(.92,6.51,3.54),3.27,.47,WHITE,LIGHT)
 	return bake()
+
+# Original workshop mark 船厂 ("shipyard"). Cut the strokes into the
+# existing draw surface so lettering is independent of device font coverage.
+func _works_mark(origin: Vector3):
+	for path in [
+		[3,0,2,2], [1,2,1,7,0,10], [1,2,4,2,4,10,3,10],
+		[0,5,5,5], [2,3,3,4], [2,6,3,7],
+		[7,1,6,4,5,5], [8,1,9,4,10,5], [6,6,6,10,10,10,10,6,6,6],
+		[13,1,22,1], [14,1,14,7,12,10]
+	]:
+		for k in range(2,path.size(),2):
+			var a := Vector3(path[k-2],-path[k-1],0)
+			var b := Vector3(path[k],-path[k+1],0)
+			strip(origin+a*.071,origin+b*.071,.073,Vector3.BACK,WHITE,LIGHT)

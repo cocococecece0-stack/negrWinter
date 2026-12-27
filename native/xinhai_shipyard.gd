@@ -1,11 +1,17 @@
 extends Node
 ## Owned by the southern terminal. Only materialise meshes while the source
 ## cell is in the streamed grid. Never modify the shared station cache.
+const Prop = preload("res://native/street_prop.gd")
+const Front = preload("res://native/xinhai_shipyard_front.gd")
+const Fit = preload("res://native/xinhai_shipyard_fit.gd")
 const Steel = preload("res://native/xinhai_shipyard_steel.gd")
 const CELL := Vector2i(120,3)
 # Own generated buffers for one Xinhai visit. Streamed nodes and their
 # texture bindings can disappear without rebuilding trusses on a return.
 var meshes := {}
+var tools: Array[Node3D] = []
+var rain_source: ParticleProcessMaterial
+var sheltered: ParticleProcessMaterial
 var city
 var cell_id := 0
 var weather := -1
@@ -14,6 +20,7 @@ var lights: Array[OmniLight3D] = []
 
 func _process(_dt: float):
 	var cell = city.tiles.get(CELL)
+	_shelter(cell)
 	if not cell:
 		if cell_id:
 			cell_id = 0
@@ -21,11 +28,17 @@ func _process(_dt: float):
 			get_parent().get_node("Pendant").material_override = null
 			finish = null
 			lights.clear()
+			tools.clear()
 		return
 	if cell_id!=cell.get_instance_id():
 		cell_id = cell.get_instance_id()
 		_mount(cell)
 		weather = -1
+	var eye: Vector3 = city.scene.player.global_position
+	for item in tools:
+		var d := eye.distance_squared_to(item.global_position)
+		if d<16.*16. and not item.visible: Prop.resident(item,true)
+		elif d>25.*25. and item.visible: Prop.resident(item,false)
 	if weather!=city.line.sky.mode:
 		weather = city.line.sky.mode
 		finish.set_shader_parameter("night",weather==1)
@@ -51,11 +64,13 @@ func _skin(node: MeshInstance3D):
 	if city.Visual.mobile(): node.lod_bias = .69
 
 func _mount(cell):
+	tools.clear()
 	lights.clear()
 	finish = ShaderMaterial.new()
 	finish.shader = preload("res://native/xinhai_shipyard.gdshader")
 	for suffix in ["","_n","_arm"]:
 		finish.set_shader_parameter("steel"+suffix,city.basic.get_shader_parameter("metal"+suffix))
+		finish.set_shader_parameter("pavers"+suffix,city.line.view.paving.get_shader_parameter("cement"+suffix))
 	preload("res://native/street_finish.gd").bind(finish,"slab","concrete_slab_wall_02")
 	_retain_street(cell)
 	var yard = get_parent()
@@ -67,8 +82,22 @@ func _mount(cell):
 		meshes["apron"] = shop.new().apron()
 		meshes["shed"] = shop.new().shed()
 		meshes["shade"] = shop.new().shade()
+		meshes["load_bay"] = shop.new().reserve()
+		meshes["bench"] = Fit.new().workbench()
+		meshes["truck"] = Fit.new().forklift()
 		meshes["rack"] = shop.new().freight()
+		meshes["office"] = Front.new().build(true)
+		meshes["fabrication"] = Front.new().build(false)
 		meshes["crane"] = preload("res://native/xinhai_shipyard_crane.gd").new().build()
+	# Bind only the four terminal podiums. Leave shared tower
+	# modules, columns, roof plans, streaming and all other lots intact.
+	for part in cell.get_meta("outside"):
+		if not part is MeshInstance3D: continue
+		if not is_equal_approx(absf(part.position.x),26.): continue
+		if not is_equal_approx(absf(part.position.z),16.): continue
+		if not is_equal_approx(part.position.y,-.09): continue
+		part.mesh = meshes.office if part.position.z*part.position.x>0. else meshes.fabrication
+		_skin(part)
 	var crane := cell.get_node("DockCrane") as MeshInstance3D
 	crane.mesh = meshes.crane
 	_skin(crane)
@@ -78,6 +107,21 @@ func _mount(cell):
 		var shed := Steel.place(quay,meshes.shed,"LoadingBay",91.,meshes.shade)
 		shed.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(-20,0,7*s))
 		_skin(shed)
+		_cover(shed)
+		# One bay for machinery, the opposite bay remains cargo.
+		var bench := Steel.place(shed,meshes.bench,"FittingBench",68.)
+		bench.position.x = 3.
+		_skin(bench)
+		tools.append(Prop.mount(bench,"bench_vice_01",Vector3(-1.61,.9,1.18),14.,1.16,.18,false))
+		tools.append(Prop.mount(bench,"metal_toolbox",Vector3(.34,.9,.98),14.,1.07,-.13,false))
+		if s>0.:
+			var truck := Steel.place(shed,meshes.truck,"ElectricForklift",68.)
+			truck.position.x = -3.
+			_skin(truck)
+		else:
+			var bin := Steel.place(shed,meshes.load_bay,"Reserve",68.)
+			bin.position.x = -3.
+			_skin(bin)
 		_lamp(shed,Vector3(0,4.42,1.56),Color("ffc485"))
 		var stack := Steel.place(quay,meshes.rack,"SteelBins",77.)
 		stack.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(32,0,s*6.))
@@ -102,3 +146,25 @@ func _retain_street(cell: Node3D):
 	if retained.size()==(mm.instance_count-22)*20:
 		mm.instance_count = retained.size()/20
 		mm.buffer = retained
+
+# Only the particle emitter uses this mask. Restore its original resource
+# before leaving the cell so no other district inherits a collision mode.
+func _cover(parent: Node3D):
+	if RenderingServer.get_current_rendering_method()=="gl_compatibility": return
+	var mask := GPUParticlesCollisionBox3D.new()
+	mask.position = Vector3(0,6.86,0)
+	mask.size = Vector3(27.1,.91,6.59)
+	parent.add_child(mask)
+
+func _shelter(cell):
+	var sky = city.line.sky
+	if not sky.rain or RenderingServer.get_current_rendering_method()=="gl_compatibility": return
+	var near: bool = cell!=null and sky.mode==3 and city.center==CELL
+	if near and not sheltered:
+		rain_source = sky.rain.process_material
+		sheltered = rain_source.duplicate()
+		sheltered.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	if near and sky.rain.process_material==rain_source:
+		sky.rain.process_material = sheltered
+	elif not near and sheltered and sky.rain.process_material==sheltered:
+		sky.rain.process_material = rain_source

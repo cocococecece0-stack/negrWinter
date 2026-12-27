@@ -73,7 +73,7 @@ func setup(city, flag: int):
 		# pedestal collider, interaction distance, workers and cargo beds.
 		var iron = preload("res://native/xinhai_shipyard_steel.gd")
 		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
-		iron.place(self,iron.new().console(),"Pendant",58.).position = console
+		iron.place(self,iron.new().console(),"Pendant",58.).position = console-Vector3.UP*.54
 		var port := preload("res://native/xinhai_shipyard.gd").new()
 		port.name = "Shipyard"
 		port.city = city

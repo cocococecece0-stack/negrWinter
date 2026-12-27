@@ -21,6 +21,14 @@ func _run():
 	var street = cell.get_node("CanalStreet")
 	assert(street.multimesh.instance_count+22==cell.get_meta("distant_street").size()/20)
 	assert(cell.get_node("GantryWalk/LoadingBay").mesh.get_surface_count()==1)
+	assert(cell.get_node("DockCrane").mesh==port.meshes.crane)
+	assert(cell.get_node("DockCrane").mesh.get_aabb().position.y>11.31)
+	var elevations := 0
+	for part in cell.get_meta("outside"):
+		if part is MeshInstance3D and part.mesh in [port.meshes.office,port.meshes.fabrication]:
+			elevations += 1
+	assert(elevations==4 and port.tools.size()==4)
+	var cached = port.meshes.shed
 	assert(yard.machine.get_node("TravellingCrane").material_override==port.finish)
 	assert(port.finish.get_shader_parameter("steel_n") is Texture2D)
 	assert(port.finish.get_shader_parameter("slab_arm") is Texture2D)
@@ -30,10 +38,14 @@ func _run():
 		await process_frame
 		assert(port.finish.get_shader_parameter("wet")==(mode==3))
 		assert(port.lights.size()==2 and port.lights[0].visible==(mode==0 or mode==1))
+	p.position = Vector3(11983,1,296)
+	await process_frame
+	await process_frame
+	for item in port.tools: assert(item.visible)
 	await _visit(0.)
 	assert(not port.finish and port.lights.is_empty())
 	await _visit(300.)
-	assert(port.lights.size()==2 and port.finish)
+	assert(port.lights.size()==2 and port.finish and port.meshes.shed==cached)
 	assert(city.travel(8))
 	clear_slot()
 	print("PASS: south shipyard streaming, surface bindings, sky and isolation")

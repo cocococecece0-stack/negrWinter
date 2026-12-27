@@ -5,6 +5,9 @@ uniform sampler2D steel_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D slab : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D slab_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slab_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D pavers : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pavers_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D pavers_arm : repeat_enable, filter_linear_mipmap;
 uniform bool night;
 uniform bool wet;
 uniform vec3 horizon : source_color;
@@ -43,15 +46,16 @@ void fragment(){
 		glow = paint*(night ? 1.75 : .42);
 		rough = .32;
 	} else if(kind==0. || kind==15.) {
-		vec2 st = metres/2.1023;
-		vec3 concrete = texture(slab,st).rgb;
-		rgb *= concrete*2.92;
+		bool apron = kind==15.;
+		vec2 st = apron ? metres*.5 : metres/2.1023;
+		vec3 concrete = apron ? texture(pavers,st).rgb : texture(slab,st).rgb;
+		rgb *= concrete*(apron ? 1.69 : 2.92);
 		if(near_m>0.){
-			vec2 arm = texture(slab_arm,st).rg;
-			bump = texture(slab_n,st).rgb;
+			vec2 arm = apron ? texture(pavers_arm,st).rg : texture(slab_arm,st).rg;
+			bump = apron ? texture(pavers_n,st).rgb : texture(slab_n,st).rgb;
 			rough = arm.y;
 			ao = arm.x;
-			if(kind==15.){
+			if(apron){
 				bool west = site.x<0.;
 				float across = abs(site.z);
 				float dx = west ? abs(site.x+20.)-11.4 : abs(site.x-32.)-7.;
