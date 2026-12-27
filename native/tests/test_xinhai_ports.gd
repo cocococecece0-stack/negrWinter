@@ -27,6 +27,14 @@ func _run():
 		await select_port(i)
 		var room = city.canal.port(city)
 		assert(room and room.index==i and not room.powered)
+		var counters = room.get_node("Exhibit").find_children("CarvedBase*","MultiMeshInstance3D",false,false)
+		assert(counters.size()==(6 if i==1 else 0))
+		for base in counters:
+			assert(base.multimesh.instance_count==4)
+			assert(base.multimesh.mesh.surface_get_array_index_len(0)<=7350)
+			assert(base.material_override.orm_texture.get_width()==1024)
+			assert(base.material_override.normal_enabled and base.visibility_range_end<=36.)
+			assert(base.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		var x: float = room.global_position.x-Chapter.HUB.x
 		var side: float = room.bank
 		var first: float = room.strides[0]

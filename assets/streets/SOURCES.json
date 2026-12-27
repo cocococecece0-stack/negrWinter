@@ -95,6 +95,37 @@
         "metal_toolbox_diff_1k.jpg": "21e1d21880e49db3fde0457d53b78a70db61234a201da9f0181dd0880b110473",
         "metal_toolbox_nor_gl_1k.jpg": "7ba19a233bcfff9c3d95b62c3a992c8e19cb2d6355c98d6e12bdc756a8af44cf"
       }
+    },
+    "chinese_commode": {
+      "page": "https://polyhaven.com/a/chinese_commode",
+      "input": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/chinese_commode/chinese_commode_1k.gltf",
+          "sha256": "40319d26c1bde03d4f3cd42908541aee9cfc3b918a2e74609d0ce9d523e23a16"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_commode/chinese_commode_diff_1k.jpg",
+          "sha256": "82470211ad5479cd4a8950962752e41910bff8b37c3f1525d5b75cafe9970131"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_commode/chinese_commode_nor_gl_1k.jpg",
+          "sha256": "961b96433dac5be681358f987c8097612cbe9743d38b361b8cfcfff6283a338d"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/chinese_commode/chinese_commode.bin",
+          "sha256": "90d1bd352c559418fc070546d02dafeee9f14889bc7538abbfd517ab28b81b9a"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chinese_commode/chinese_commode_arm_1k.jpg",
+          "sha256": "fb8989f9949b0dd3dc965f7bec92b37606b08f630807ba18ea10d7682733eef0"
+        }
+      ],
+      "output": {
+        "chinese_commode.glb": "0e4e952801801ab2a933d2e242262399b06baecb798f1c95e3b87b4da4907acf",
+        "chinese_commode_arm_1k.jpg": "fb8989f9949b0dd3dc965f7bec92b37606b08f630807ba18ea10d7682733eef0",
+        "chinese_commode_diff_1k.jpg": "82470211ad5479cd4a8950962752e41910bff8b37c3f1525d5b75cafe9970131",
+        "chinese_commode_nor_gl_1k.jpg": "961b96433dac5be681358f987c8097612cbe9743d38b361b8cfcfff6283a338d"
+      }
     }
   },
   "surfaces": {
