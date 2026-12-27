@@ -130,7 +130,9 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 		for z in [-36,36]:
 			var p := Vector3(side*11,.38,z)
 			road.append([p,Vector3(2.8,.9,2.8),STONE,4])
-			road.append([p+Vector3.UP*.72,Vector3(2.5,.65,2.5),Color("47694e"),0])
+			road.append([p+Vector3.UP*.45,Vector3(2.86,.12,2.86),GOLD,3])
+			road.append([p+Vector3.UP*.51,Vector3(2.5,.09,2.5),Color("475446"),0])
+			road.append([p-Vector3.UP*.32,Vector3(2.86,.2,2.86),STEEL,3])
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)

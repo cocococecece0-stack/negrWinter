@@ -74,6 +74,11 @@ func _run():
 				assert(batch.visibility_range_end>0. and batch.visibility_range_end<90.)
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			if not batch is MultiMeshInstance3D: continue
+			if i==8 and batch.name=="PlanterTrees":
+				assert(batch.multimesh==city.chapter.street.trees)
+				assert(batch.multimesh.instance_count==4)
+				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				continue
 			if i == 8 and str(batch.name) in city.chapter.street.PROPS:
 				assert(batch.multimesh.mesh == city.chapter.street.meshes[str(batch.name)])
 				assert(batch.material_override == city.chapter.street.finishes[str(batch.name)])

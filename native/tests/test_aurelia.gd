@@ -142,6 +142,9 @@ func verify_districts():
 			if actor.is_visible_in_tree(): visible_count += 1
 		assert(visible_count>0)
 		var tile = city.tiles[city.center]
+		var planting = tile.get_node("PlanterTrees").multimesh
+		assert(planting==chapter.street.trees and planting.mesh.get_surface_count()==2)
+		assert(planting.mesh.surface_get_array_index_len(0)+planting.mesh.surface_get_array_index_len(1)<3900)
 		for prop in chapter.street.PROPS:
 			var batch = tile.get_node(prop)
 			assert(batch.multimesh.mesh == chapter.street.meshes[prop])
