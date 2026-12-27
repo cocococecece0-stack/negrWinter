@@ -73,7 +73,7 @@ void fragment(){
 	float aperture = mask.x*mask.y*bar.x*bar.y;
 	vec2 joint = smoothstep(vec2(.001),px+.009,min(uv,1.-uv));
 	float frame = joint.x*joint.y;
-	vec2 st = metres / (brick ? 3.0 : plate_m);
+	vec2 st = metres / plate_m;
 	// Offset the scanned plate without breaking horizontal mortar courses.
 	if(!tower) st.x += fract(plane*.731);
 	vec3 photo = texture(wall,st).rgb;

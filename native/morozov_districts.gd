@@ -64,9 +64,6 @@ func configure(owner_scene):
 	scene = owner_scene
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
 	masonry.shader = tower_material.shader
-	masonry.set_shader_parameter("wall", preload("res://assets/environment/redbrick.jpg"))
-	masonry.set_shader_parameter("wall_n", preload("res://assets/environment/redbrick_normal.jpg"))
-	masonry.set_shader_parameter("wall_arm", preload("res://assets/architecture/brick_wall_006_arm_1k.jpg"))
 	masonry.set_shader_parameter("brick", true)
 	basic.shader = preload("res://native/morozov_paving.gdshader")
 	basic.set_shader_parameter("asphalt", preload("res://assets/asphalt_02_diff_1k.jpg"))
@@ -104,6 +101,14 @@ func configure(owner_scene):
 func _street_surfaces(index: int) -> void:
 	# Same batch and hit bodies through a transfer, different plates. Never
 	# retain the tyre and footpath sets after leaving the winter districts.
+	if index==8:
+		Scan.bind(masonry,"wall","factory_brick")
+		masonry.set_shader_parameter("plate_m",1.5)
+	else:
+		masonry.set_shader_parameter("wall", preload("res://assets/environment/redbrick.jpg"))
+		masonry.set_shader_parameter("wall_n", preload("res://assets/environment/redbrick_normal.jpg"))
+		masonry.set_shader_parameter("wall_arm", preload("res://assets/architecture/brick_wall_006_arm_1k.jpg"))
+		masonry.set_shader_parameter("plate_m",3.)
 	if index<8:
 		Scan.bind(tower_material,"wall","concrete_slab_wall_02")
 		tower_material.set_shader_parameter("plate_m",2.1023)
