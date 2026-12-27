@@ -58,6 +58,12 @@ static func atmosphere(city, mode: int):
 	var sun: DirectionalLight3D = city.scene.weather_sun
 	var sky := env.sky.sky_material as ProceduralSkyMaterial
 	var kind := 3 if city.night_city else 2 if city.xinhai else 1 if city.aurelia else 0
+	# The first frame after loading a static preset must see the entire
+	# prefiltered reflection map. Keep incremental updates on real GPUs.
+	var adapter := RenderingServer.get_video_adapter_name().to_lower()
+	if "llvmpipe" in adapter or "softpipe" in adapter or "swiftshader" in adapter:
+		var filter_mode := Sky.PROCESS_MODE_QUALITY if kind<2 else Sky.PROCESS_MODE_INCREMENTAL
+		if env.sky.process_mode!=filter_mode: env.sky.process_mode = filter_mode
 	var angle := Vector3(-23,-32,0)
 	var tint := Color("ffdbb3")
 	var exposure := 1.02

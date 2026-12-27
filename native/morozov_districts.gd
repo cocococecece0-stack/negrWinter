@@ -121,6 +121,9 @@ func _street_surfaces(index: int) -> void:
 		basic.set_shader_parameter("snow_arm",null)
 		_set_snow(index==8)
 	_set_stone(index==10)
+	# At configure() the three original concrete bindings are already live.
+	# Only detach/restore them when crossing the winter boundary.
+	if (district<8)==(index<8): return
 	# Three persistent owners survive tile eviction. Change only their
 	# samplers, never reapply tint/UV transforms on a round trip.
 	var winter := index<8

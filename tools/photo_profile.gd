@@ -20,6 +20,8 @@ func _run():
 		push_error("photo_profile requires a graphics device")
 		quit(2)
 		return
+	var probe := OS.get_cmdline_user_args().has("--return-probe")
+	if probe: seed(20261227)
 	var demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
 	demo.sandbox_run = true
 	root.add_child(demo)
@@ -31,7 +33,12 @@ func _run():
 	demo.player.viewmodel.hide()
 	demo.get_node("MissionHUD").hide()
 	demo.get_node("TouchControls").hide()
-	for view in VIEWS:
+	var route := VIEWS.duplicate()
+	if probe:
+		route = [VIEWS[0], ["brick",1,Vector3(-11,1.1,14),Vector3(-26,6,25)],
+			["bench",0,Vector3(15.1,1.,7.1),Vector3(16.65,1.2,2.53)],
+			VIEWS[1], VIEWS[0], VIEWS[1]]
+	for view in route:
 		var start_transfer := Time.get_ticks_usec()
 		demo.transit.toggle()
 		demo.transit.choose(view[1])
@@ -47,6 +54,11 @@ func _run():
 		demo.player.position = home+view[2]
 		demo.districts.stream(demo.player.position)
 		demo.player.camera.look_at(home+view[3])
+		if probe:
+			for frame in 12: await RenderingServer.frame_post_draw
+			if view[0] in ["entry","copper"]:
+				_probe(root.get_texture().get_image(),view[0])
+			continue
 		var setup_ms := (Time.get_ticks_usec()-start_transfer)/1000.
 		for i in 6: await RenderingServer.frame_post_draw
 		var pending := pipelines()
@@ -71,3 +83,17 @@ func _run():
 
 func pipelines() -> int:
 	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
+
+# Fixed 1218x562 QA crops. Report counts rather than saving player imagery.
+func _probe(image: Image, label: String):
+	assert(image.get_size()==Vector2i(1218,562))
+	var box := Rect2i(225,305,112,58) if label=="entry" else Rect2i(0,277,500,73)
+	var black := 0
+	var highlights := 0
+	for y in range(box.position.y,box.end.y):
+		for x in range(box.position.x,box.end.x):
+			var c := image.get_pixel(x,y)
+			if maxi(c.r8,maxi(c.g8,c.b8))<10: black += 1
+			if mini(c.r8,mini(c.g8,c.b8))>170: highlights += 1
+	print("RETURN ",label," black=",black," highlights=",highlights,
+		" texture_MiB=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.,.1))
