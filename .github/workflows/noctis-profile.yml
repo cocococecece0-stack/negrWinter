@@ -49,7 +49,7 @@ jobs:
               if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' /tmp/profile.log; then exit 1; fi
             done
             export XDG_DATA_HOME="$(mktemp -d)"
-            timeout 180 xvfb-run -a godot --path after --audio-driver Dummy --display-driver x11 --rendering-method "$backend" --resolution 640x360 --script res://native/tests/test_noctis_architecture.gd -- --touch 2>&1 | tee /tmp/geometry.log
+            timeout 180 xvfb-run -a godot --path after --fixed-fps 60 --audio-driver Dummy --display-driver x11 --rendering-method "$backend" --resolution 640x360 --script res://native/tests/test_noctis_architecture.gd -- --touch 2>&1 | tee /tmp/geometry.log
             grep -q 'PASS: Noctis geometry' /tmp/geometry.log
             if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:' /tmp/geometry.log; then exit 1; fi
           done

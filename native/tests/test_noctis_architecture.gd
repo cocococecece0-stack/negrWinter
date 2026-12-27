@@ -17,6 +17,8 @@ func _snapshot(night: Node3D) -> String:
 	return "%d/%s" % [rows.size(),"\n".join(rows).sha256_text()]
 
 func _run():
+	# This test reads renderer buffers. The paired profile draws the full scene.
+	root.disable_3d = true
 	var demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
 	demo.sandbox_run = true
 	root.add_child(demo)
