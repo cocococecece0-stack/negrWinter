@@ -64,11 +64,13 @@ static func _gate(m: Kit, at: Vector3):
 
 static func court(body: Node3D, index: int):
 	var m := Kit.new()
+	m.lod_error = .13
 	var shadow := Kit.new()
 	for side in [-1.,1.]:
 		for j in 4:
 			var foot := Vector3(17.*side,0,5.+11.*j)
 			var h := 12.+(j+index*2)%4*5.
+			m.fine_detail = true
 			for z in [-1.82,1.82]:
 				var shaft := foot+Vector3(-1.45*side,0,z)
 				m.taper(shaft,h,.48,.32,ROCK)
@@ -76,6 +78,7 @@ static func court(body: Node3D, index: int):
 				for y in [1.33,5.6,h-.32]:
 					m.taper(shaft+Vector3.UP*y,.24,.58,.51,GOLD,Kit.METAL)
 				m.taper(shaft+Vector3.UP*h,3.7,.45,.02,CHALK)
+			m.fine_detail = false
 			m.taper(foot+Vector3.UP*(h-.7),1.,2.39,2.88,ROCK)
 			m.taper(foot+Vector3.UP*(h+.3),.32,2.91,2.63,GOLD,Kit.METAL)
 			m.taper(foot+Vector3.UP*(h+.62),6.8,2.64,.08,INK)
@@ -91,13 +94,17 @@ static func court(body: Node3D, index: int):
 			var at := Vector3((10.5+11.*j)*side,5.8,0)
 			_rib(m,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE)
 			_rib(shadow,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE,3)
+			m.fine_detail = true
 			_rib(m,at+Vector3.BACK*1.29,4.3,6.85,.22,.32,GOLD,Kit.METAL)
 			_rib(m,at+Vector3.BACK*1.37,3.89,6.1,.11,.19,CHALK,Kit.STONE)
 			m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
 			m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
+			m.fine_detail = false
 		m.pose = Transform3D.IDENTITY
 		shadow.pose = Transform3D.IDENTITY
+	m.fine_detail = true
 	_lanterns(m)
+	m.fine_detail = false
 	_gate(m,Vector3(0,0,-31))
 	_rib(shadow,Vector3(0,5.2,-31),3.04,4.32,.82,1.62,ROCK,Kit.STONE,4)
 	if index>0:
