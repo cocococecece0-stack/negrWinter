@@ -1,5 +1,6 @@
 extends Node3D
 ## Coordinates are relative to the lift shaft. The west bridge meets court 1.
+const Spire = preload("res://native/noctis_spire.gd")
 const KEY := "noctis_belfry"
 const STONE := Color("555169")
 const INK := Color("282637")
@@ -80,8 +81,7 @@ func _tower():
 	_stone(body,a,Vector3(-22,-.55,0),Vector3(18,.9,5),INK)
 	_stone(body,a,Vector3(0,-1.1,0),Vector3(26,2,26))
 	_stone(body,a,Vector3(0,44,0),Vector3(26,1,26),INK)
-	for j in 7:
-		a.append([Vector3(0,46+j*2,0),Vector3(27-j*3.8,2,27-j*3.8),INK if j%2==0 else BRASS,3])
+	Spire.tower(body)
 	for side in [-1,1]:
 		_stone(body,a,Vector3(-22,.7,side*2.4),Vector3(18,1.6,.2),BRASS)
 		# Upper landing has an actual opening for the moving car.
@@ -136,9 +136,7 @@ func _hall(side: int):
 			# Flanking towers descend below the upper walkways.
 			var h := 26.+k*6.
 			a.append([Vector3(edge*(19.+k*2.),-h*.5+6.,k*7.-14.),Vector3(6.,h,6.),INK,4])
-			for tier in 4:
-				var width := 7.-tier*1.6
-				a.append([Vector3(edge*(19.+k*2.),7.+tier*2.,k*7.-14.),Vector3(width,2,width),STONE,4])
+	Spire.hall(body,side)
 	_stone(body,a,Vector3(0,.48,2*side),Vector3(2,1.16,1),BRASS)
 	var trim := []
 	night._gate(body,a,trim,Vector3(0,0,10*side))
@@ -476,9 +474,6 @@ func _roof():
 		for edge in [-1,1]:
 			var foot := Vector3(11*edge,0,11*side)
 			_stone(body,a,foot+Vector3.UP*3.,Vector3(1.,6.,1.),INK)
-			for k in 4:
-				var w := 2.-.45*k
-				a.append([foot+Vector3.UP*(6.+k),Vector3(w,1.,w),BRASS,3])
 	_stone(body,a,Vector3(0,.45,-8),Vector3(2.6,1.1,1),INK)
 	city._batch(body,a,city.basic,true)
 	var threshold := _body(WEST)
@@ -503,11 +498,7 @@ func _roof():
 		var h := 6.+float((7*i)%11)
 		var sign_y := 1. if i%2 else -1.
 		district.append([anchor+Vector3.UP*sign_y*(h*.5+4.),Vector3(5,h,5),INK,4])
-		for tier in 4:
-			var w := 6.-tier*1.35
-			district.append([anchor+Vector3.UP*sign_y*(4.+h+tier*1.65),Vector3(w,1.7,w),STONE if tier%2 else BRASS,3])
-		for floor_id in 3:
-			district.append([anchor-axis*2.5+Vector3.UP*sign_y*(5.+floor_id*1.9),Vector3(1.8,.4,1.8),BLUE,0])
+	Spire.crown(body,skyline)
 	city._batch(skyline,district,city.basic)
 
 func roof_open() -> bool:
