@@ -1,14 +1,10 @@
 extends RefCounted
 ## Reusable structural kit. A module is a set of collidable wall strips,
 ## not a single filled cube. This leaves actual door/window openings.
-static func add_piece(parent: StaticBody3D, pos: Vector3, size: Vector3, mat: Material) -> void:
-	var mesh := MeshInstance3D.new()
-	var cube := BoxMesh.new()
-	cube.size = size
-	mesh.mesh = cube
-	mesh.position = pos
-	mesh.material_override = mat
-	parent.add_child(mesh)
+var detail := preload("res://native/morozov_instancing.gd").new()
+
+func add_piece(parent: StaticBody3D, pos: Vector3, size: Vector3, mat: Material) -> void:
+	detail.box(mat,pos,size,parent)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -16,7 +12,7 @@ static func add_piece(parent: StaticBody3D, pos: Vector3, size: Vector3, mat: Ma
 	collider.position = pos
 	parent.add_child(collider)
 
-static func build_module(body: StaticBody3D, mat: Material, ground_floor: bool, center: bool) -> void:
+func build_module(body: StaticBody3D, mat: Material, ground_floor: bool, center: bool) -> void:
 	# Outer shell: solid columns, lintels and floor plate. The middle is open.
 	add_piece(body, Vector3(-1.65, 0, 0), Vector3(0.30, 2.70, 2.2), mat)
 	add_piece(body, Vector3(1.65, 0, 0), Vector3(0.30, 2.70, 2.2), mat)

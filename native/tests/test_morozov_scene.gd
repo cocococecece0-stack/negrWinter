@@ -38,6 +38,9 @@ func _run() -> void:
 	assert(demo.get_node("Stairwell").ramp_count == 8)
 	assert(demo.structure.effects.size() == 15)
 	assert(demo.facades.modules.size() == 15)
+	var shell = demo.structure.kit.detail
+	var intact: int = shell.visible_count
+	assert(shell.batches.size()==1 and intact==14*12+10)
 	var detail = demo.facades.detail
 	var full: int = detail.visible_count
 	assert(detail.batches.size()==6 and full>200)
@@ -76,6 +79,9 @@ func _run() -> void:
 	assert(demo.mission.completed)
 	assert(demo.mission.objective.contains("ЗАДАНИЕ ВЫПОЛНЕНО"))
 	assert(not demo.facades.modules[section].visible)
+	assert(not demo.structure.nodes[section].visible)
+	assert(demo.structure.effects[section].is_visible_in_tree())
+	assert(shell.visible_count==intact-5*12)
 	var expected := 0
 	for group in detail.groups.values():
 		for piece in group:
@@ -87,6 +93,7 @@ func _run() -> void:
 	demo.structure.rewind_all()
 	assert(not demo.world.states[section]["destroyed"])
 	assert(demo.facades.modules[section].visible)
+	assert(shell.visible_count==intact and demo.structure.nodes[section].visible)
 	assert(detail.visible_count==full)
 	assert(demo.structure.effects[section].fragments.is_empty())
 	assert(not demo.world.states[above]["destroyed"])
