@@ -423,7 +423,9 @@ func _station(body: StaticBody3D, id: int, items: Array):
 	var origin: Vector3 = STOPS[id]
 	var side := signf(origin.x)
 	var accent := Color(COLORS[id]).lightened(.22)
-	if id<8: preload("res://native/morozov_street_kit.gd").station(body,origin,id,accent)
+	if id<8:
+		preload("res://native/morozov_street_kit.gd").station(body,origin,id,accent)
+		preload("res://native/morozov_street_kit.gd").roadside(body,origin,id,self)
 	var dark := Color("263c45")
 	var trim := Color("c6c4b4")
 	for part in [

@@ -65,12 +65,18 @@ func _run():
 		var tile: Node3D = city.tiles[city.center]
 		if i<8:
 			assert(tile.has_node("WaitingRoom"))
+			assert(tile.has_node("StationStreetScan"))
+			assert(tile.get_node("StationStreetScan").material_override.normal_enabled)
 			assert(tile.get_node("WaitingRoom").mesh.get_surface_count()==1)
 			assert(tile.has_node("Rooflines")==(i!=1))
 			if i!=1:
 				var crowns: MultiMesh = tile.get_node("Rooflines").get_child(0).multimesh
 				assert(crowns.instance_count==(2 if i in [3,7] else 4))
 				assert(crowns.mesh==city.fronts.winter.models[i])
+				if city.fronts.winter.mobile:
+					var proxy: MultiMesh = tile.get_node("Rooflines/RoofShadow").multimesh
+					assert(proxy.instance_count==crowns.instance_count)
+					assert(proxy.mesh.surface_get_array_index_len(0)<=108)
 				assert(crowns.mesh.surface_get_array_index_len(0)<4300)
 				assert(crowns.mesh.get_aabb().size.y>2.)
 		else:

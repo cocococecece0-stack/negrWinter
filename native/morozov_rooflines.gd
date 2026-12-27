@@ -10,13 +10,13 @@ const GLASS = Color("426675")
 const BULB = Color("ffbe79")
 var models := {}
 var returns := {}
-var platform := {}
+var proxies := {}
 var mobile := OS.has_feature("mobile") or OS.has_feature("ios") or OS.get_cmdline_user_args().has("--touch")
 
 func release():
 	models.clear()
 	returns.clear()
-	platform.clear()
+	proxies.clear()
 
 func build(body: Node3D, blocks: Array, district: int):
 	var poses: Array[Transform3D] = []
@@ -47,7 +47,9 @@ func build(body: Node3D, blocks: Array, district: int):
 		if seed&4: shape = shape*Basis(Vector3.UP,PI)
 		poses.append(Transform3D(shape,roof))
 	if poses.is_empty(): return
-	if not models.has(district): models[district] = _roof(district)
+	if not models.has(district):
+		models[district] = _roof(district)
+		if mobile: proxies[district] = _occluding_roof(district)
 	# One draw per 100 m cell for all crowns, also in the shadow pass.
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -62,6 +64,45 @@ func build(body: Node3D, blocks: Array, district: int):
 	batch.visibility_range_end = 201. if mobile else 268.
 	batch.visibility_range_end_margin = 9.
 	cluster.add_child(batch)
+	if mobile:
+		# Avoid resubmitting every railing, lamp and roof rib per cascade.
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := MultiMeshInstance3D.new()
+		shade.name = "RoofShadow"
+		shade.multimesh = MultiMesh.new()
+		shade.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		shade.multimesh.instance_count = poses.size()
+		for i in poses.size(): shade.multimesh.set_instance_transform(i,poses[i])
+		shade.multimesh.mesh = proxies[district]
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_end = 144.
+		cluster.add_child(shade)
+
+func _occluding_roof(district: int) -> ArrayMesh:
+	var m := Kit.new()
+	match district:
+		2:
+			for i in 3:
+				var x := -10.35+6.9*i
+				_span(m,x,x+6.53,.06,3.85,10.42,SNOW,Kit.SNOW)
+				_span(m,x+6.53,x+6.9,3.85,.06,10.42,GLASS,Kit.GLASS)
+		3,7:
+			var h := 5.2 if district==7 else 3.65
+			for i in 4:
+				var a := PI*(i*.25-.5)
+				var b := a+PI*.25
+				_span(m,10.35*sin(a),10.35*sin(b),.045+h*cos(a),.045+h*cos(b),10.36,SNOW,Kit.SNOW)
+		4:
+			_span(m,-8.,-3.,.12,3.58,6.,SNOW,Kit.SNOW)
+			_span(m,-3.,5.,3.58,2.44,6.,GLASS,Kit.GLASS)
+			_span(m,5.,5.3,2.44,.12,6.,ZINC,Kit.METAL)
+		5: m.box(Vector3(0,1.35,0),Vector3(9.7,2.7,9.7),ZINC)
+		6:
+			for x in [-5.,5.]:
+				var h := 8.56 if x<0 else 5.84
+				m.box(Vector3(x,h*.5,3.),Vector3(2.43,h,2.43),ZINC)
+		_: m.box(Vector3(-1.6,1.44,0),Vector3(9.7,2.98,5.3),STONE)
+	return m.bake(true)
 
 func _roof(district: int) -> ArrayMesh:
 	var m := Kit.new()
@@ -144,7 +185,7 @@ func _span(m: Kit, x: float, nx: float, y: float, ny: float, depth: float, paint
 
 func _elevations(district: int, floors: int, variant: int) -> ArrayMesh:
 	var m := Kit.new()
-	m.lod_error = .135
+	m.lod_error = .070 if mobile else .135
 	var factory := district in [2,3,6,7]
 	var old := district==1
 	var h := 3.15*floors
@@ -176,6 +217,13 @@ func _elevations(district: int, floors: int, variant: int) -> ArrayMesh:
 				m.box(Vector3(x+side*1.33,.51,1.),Vector3(.072,.86,.072),ZINC,Kit.METAL)
 				m.box(Vector3(x+side*.51,1.92,.192),Vector3(.82,.75,.051),GLASS,Kit.GLASS)
 			m.fine_detail = false
+		if district==5:
+			for sign_x in [-1.,1.]:
+				var x: float = sign_x*3.33
+				m.jamb(Vector3(x,h*.5,.25),Vector3(.41,h,.62),edge)
+				m.jamb(Vector3(x,h*.5,.61),Vector3(.16,h,.18),ZINC,Kit.METAL)
+		if old and face==variant:
+			_bay(m,floors,edge)
 		if factory:
 			for i in 7:
 				var px := (i-3)*20./6.
@@ -192,12 +240,12 @@ func _elevations(district: int, floors: int, variant: int) -> ArrayMesh:
 		for row in range(0 if yard else 4,floors):
 			var y := row*3.15
 			if row>0:
-				m.box(Vector3(0,y,.095),Vector3(20.14,.185,.29),edge if old else enamel)
+				_ledge(m,Vector3(0,y,.095),Vector3(20.14,.185,.29),edge if old else enamel)
 			if not factory and not old and row>0:
 				var x := -5. if (face+variant)%2 else 5.
-				m.box(Vector3(x,y+.2,.68),Vector3(3.17,.22,1.42),edge)
+				_ledge(m,Vector3(x,y+.2,.68),Vector3(3.17,.22,1.42),edge)
 				m.jamb(Vector3(x,y+.71,1.33),Vector3(3.07,.89,.11),enamel,Kit.PAINT)
-				m.box(Vector3(x,y+1.19,1.33),Vector3(3.11,.1,.2),SNOW,Kit.SNOW)
+				_ledge(m,Vector3(x,y+1.19,1.33),Vector3(3.11,.1,.2),SNOW,Kit.SNOW)
 				m.fine_detail = true
 				for side in [-1.,1.]:
 					m.box(Vector3(x+side*1.47,y+.76,.67),Vector3(.105,.87,1.32),enamel,Kit.PAINT)
@@ -222,6 +270,47 @@ func _elevations(district: int, floors: int, variant: int) -> ArrayMesh:
 		if not factory or face==1:
 			_condenser(m,6.66 if (variant+face)%2 else -6.66,4.33+3.15*((face+variant)%mini(3,floors-1)))
 	return m.bake()
+
+# Continuous courses have no exposed rear. Leave thin end caps off
+# at secondary LOD, keep the profile above and below eye level.
+func _ledge(m: Kit, p: Vector3, size: Vector3, paint: Color, kind := Kit.STONE):
+	var x := Vector3.RIGHT*size.x*.5
+	var y := Vector3.UP*size.y*.5
+	var z := Vector3.BACK*size.z*.5
+	m.face(p-x-y+z,p+x-y+z,p+x+y+z,p-x+y+z,paint,kind)
+	m.face(p-x+y+z,p+x+y+z,p+x+y-z,p-x+y-z,paint,kind)
+	m.face(p-x-y-z,p+x-y-z,p+x-y+z,p-x-y+z,paint,kind)
+	m.fine_detail = true
+	m.face(p+x-y+z,p+x-y-z,p+x+y-z,p+x+y+z,paint,kind)
+	m.face(p-x-y-z,p-x-y+z,p-x+y+z,p-x+y-z,paint,kind)
+	m.fine_detail = false
+
+# Three-sided projecting bay with angled cheeks, fanlights and corbels.
+func _bay(m: Kit, floors: int, edge: Color):
+	var start := m.pose
+	m.pose = start.translated_local(Vector3(5.,0.,0.))
+	for side in [-1.,1.]:
+		m.beam(Vector3(side*.83,2.55,.05),Vector3(side*.83,3.29,1.24),.24,.31,edge,Kit.STONE)
+	var corners := [Vector3(-1.45,0,0),Vector3(-.99,0,1.36),Vector3(.99,0,1.36),Vector3(1.45,0,0)]
+	for i in 3:
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[i+1]
+		var f := 3.15*floors
+		for row in range(1,floors):
+			var y := row*3.15
+			for part in [[0.,.75,edge,Kit.STONE],[.75,2.41,GLASS,Kit.GLASS],[2.41,3.15,COPPER,Kit.PAINT]]:
+				var low: Vector3 = Vector3.UP*(y+part[0])
+				var high: Vector3 = Vector3.UP*(y+part[1])
+				m.face(a+low,b+low,b+high,a+high,part[2],part[3])
+			m.beam(a+Vector3.UP*(y+1.89),b+Vector3.UP*(y+1.89),.082,.082,edge,Kit.STONE)
+		m.beam(a+Vector3.UP*f,b+Vector3.UP*f,.21,.24,SNOW,Kit.SNOW)
+		m.beam(a+Vector3.UP*3.15,b+Vector3.UP*3.15,.22,.19,ZINC)
+		m.jamb(a+Vector3.UP*((f+3.15)*.5),Vector3(.16,f-3.15,.17),edge)
+	var up := Vector3.UP*(3.15*floors)
+	m.face(corners[0]+up,corners[1]+up,corners[2]+up,corners[3]+up,SNOW,Kit.SNOW)
+	up = Vector3.UP*3.15
+	m.face(corners[3]+up,corners[2]+up,corners[1]+up,corners[0]+up,ZINC,Kit.METAL)
+	m.pose = start
 
 func _escape(m: Kit, h: float):
 	for side in [-1.,1.]:

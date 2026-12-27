@@ -74,7 +74,7 @@ static func atmosphere(city, mode: int):
 			env.ambient_light_energy = .56
 			env.fog_density = .0076
 			scatter = .12
-		if mode==2: env.fog_density = .037
+		if mode==2: env.fog_density = .055
 		if dark:
 			angle = Vector3(-42,37,0)
 			tint = Color("accbff")

@@ -118,3 +118,29 @@ static func window(m: Kit, repair: bool):
 				m.box(Vector3(p,2.112,.24),Vector3(.083,.066,.085),LAMP)
 			m.box(Vector3(p,1.52,.357),Vector3(.19,.085,.022),TRIM)
 		m.fine_detail = false
+
+# One CC0 scan per relay, released with the station tile. Normalise the
+# imported origin from bounds instead of assuming the author pivot is at grade.
+static func roadside(body: StaticBody3D, origin: Vector3, district: int, manager):
+	var id := "metal_trash_can" if district in [0,1,4,5] else "fire_hydrant"
+	var source: Node = load("res://assets/scans/%s.glb" % id).instantiate()
+	var part: MeshInstance3D = source.find_children("*","MeshInstance3D",true,false)[0]
+	var mesh := part.mesh
+	source.free()
+	var finish := StandardMaterial3D.new()
+	finish.albedo_texture = load("res://assets/%s_diff_1k.jpg" % id)
+	finish.normal_enabled = true
+	finish.normal_texture = load("res://assets/%s_nor_gl_1k.jpg" % id)
+	finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	finish.roughness = .66
+	finish.metallic = .23
+	var model := Kit.place(body,mesh,"StationStreetScan",46.)
+	model.material_override = finish
+	var bounds := mesh.get_aabb()
+	var scale_factor := (.89 if id=="metal_trash_can" else .76)/bounds.size.y
+	var base := Vector3(signf(origin.x)*9.24,-.09,origin.z-4.19)
+	var frame := Basis(Vector3.UP,signf(origin.x)*PI*.5).scaled(Vector3.ONE*scale_factor)
+	var foot := bounds.get_center()-Vector3.UP*bounds.size.y*.5
+	model.transform = Transform3D(frame,base-frame*foot)
+	var size := bounds.size*scale_factor
+	manager._solid(body,base+Vector3.UP*size.y*.5,Vector3(size.z,size.y,size.x))
