@@ -100,6 +100,15 @@ func _courtyard(module: Node3D, level: int, column: int):
 	_box(module,Vector3(0,-1.06,z+.45),Vector3(2.55,.16,1.09),concrete)
 	_box(module,Vector3(0,-.65,z+.96),Vector3(2.55,.78,.09),trim if level%2==0 else rust)
 	_box(module,Vector3(0,-.11,z+.96),Vector3(2.61,.08,.15),snow_cap)
+	# Some households have enclosed their loggia. Attach the glazing to
+	# the section like its balustrade, including when loading a collapsed save.
+	if (level+column)%3==1:
+		_box(module,Vector3(0,.59,z+.96),Vector3(2.44,1.27,.07),glass)
+		_box(module,Vector3(0,1.26,z+.49),Vector3(2.64,.11,1.18),snow_cap)
+		for i in 4:
+			_box(module,Vector3(i*.81-1.215,.58,z+1.025),Vector3(.059,1.35,.08),trim)
+		for edge in [-1.,1.]:
+			_box(module,Vector3(edge*1.2,.59,z+.47),Vector3(.061,1.25,.93),glass)
 	for i in 7:
 		_box(module,Vector3(i*.4-1.2,-.56,z+1.02),Vector3(.045,.92,.055),trim)
 	for edge in [-1.,1.]:
