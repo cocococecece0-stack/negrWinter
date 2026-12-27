@@ -28,13 +28,15 @@ func _run():
 	root.add_child(demo)
 	var city = demo.districts
 	var map = demo.transit
-	for param in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_r","cement","cement_n","snow","snow_n"]:
+	for param in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_arm","cement","cement_n","cement_arm","snow","snow_n"]:
 		var texture = city.basic.get_shader_parameter(param)
 		assert(texture is Texture2D)
 		assert(texture.get_width() >= (256 if param.begins_with("snow") else 1024))
 	for mat in [city.masonry,city.tower_material]:
 		assert(mat.get_shader_parameter("wall") is Texture2D)
 		assert(mat.get_shader_parameter("wall_n") is Texture2D)
+		assert(mat.get_shader_parameter("wall_arm") is Texture2D)
+	assert(city.basic.get_shader_parameter("cement_arm")==city.tower_material.get_shader_parameter("wall_arm"))
 	assert(city.masonry.get_shader_parameter("wall") != city.tower_material.get_shader_parameter("wall"))
 	var touch = demo.get_node("TouchControls")
 	touch.set_enabled(true)

@@ -205,6 +205,8 @@ func noctis_route():
 	demo.transit.handle(entry.get_global_rect().get_center())
 	assert(city.night_city and not city.line and not city.xinhai)
 	assert(city.basic.get_shader_parameter("obsidian"))
+	for channel in ["cement","cement_n","cement_arm"]:
+		assert(city.basic.get_shader_parameter(channel).get_width()==2048)
 	assert(not city.tower_material.get_shader_parameter("canal_city"))
 	await physics_frame
 	await physics_frame
@@ -257,6 +259,7 @@ func noctis_route():
 	await lower_route()
 	assert(city.travel(9) and not city.night_city and city.line.grid==7)
 	assert(not city.basic.get_shader_parameter("obsidian"))
+	assert(city.basic.get_shader_parameter("cement_arm")==city.tower_material.get_shader_parameter("wall_arm"))
 	assert(city.line.machines==3)
 	print("PASS: Noctis unlock, fall, seals, solid spans, reverse passage, resume and return")
 

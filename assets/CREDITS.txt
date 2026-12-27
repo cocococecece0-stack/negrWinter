@@ -34,3 +34,9 @@ outdoor_table_chair_set_01 · James Ray Cock · https://polyhaven.com/a/outdoor_
 modular_urban_apartments_facade · James Ray Cock · https://polyhaven.com/a/modular_urban_apartments_facade
 The latter uses a lossless subset of six original glTF modules rather than the
 whole catalogue. Source links and file digests: streetscape/SOURCES.json.
+
+Architecture textures · Poly Haven · CC0 1.0 · https://polyhaven.com/license
+The 1K packed AO / roughness / metalness maps for grey_plaster and
+blue_metal_plate (Rob Tuytel) and brick_wall_006 (Jan Burghardt) complement
+the existing diffuse and OpenGL normals. See architecture/SOURCES.json
+for the original downloads, SHA-256 checksums and physical dimensions.

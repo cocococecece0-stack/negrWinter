@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wall_arm : filter_linear_mipmap, repeat_enable;
 uniform float echo_radius = -1.0;
 uniform bool reverse_echo = false;
 uniform bool after_dark = false;
@@ -59,7 +60,7 @@ void fragment(){
 	float aperture = step(abs(uv.x-.5),tower ? .46 : .33)*step(abs(uv.y-.51),tower ? .405 : .275);
 	aperture *= step(.019,abs(uv.x-.5))*step(.018,abs(uv.y-.62));
 	float frame = step(.025,uv.y)*step(.018,uv.x);
-	vec2 st = metres*(brick ? .46 : .31);
+	vec2 st = metres / (brick ? 3.0 : 1.0);
 	vec3 photo = texture(wall,st).rgb;
 	vec3 stone = brick ? photo*mix(vec3(1.),tint.rgb,.33) : tint.rgb*(.45+1.45*photo);
 	stone *= .76+.24*frame;
@@ -87,11 +88,17 @@ void fragment(){
 	float fade = 1.-smoothstep(100.,235.,length(VERTEX));
 	aperture *= (1.-roof)*fade;
 	ALBEDO = mix(mix(stone,glass,aperture),tower ? vec3(.16,.21,.24) : vec3(.67,.76,.83),roof);
-	ROUGHNESS = mix(.87,.19,aperture);
 	if(facing.y<-.6) ALBEDO = stone*.75;
 	NORMAL_MAP = vec3(.5,.5,1.);
-	if(detail_m<92. && aperture<.99) NORMAL_MAP = texture(wall_n,st).rgb;
-	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*(1.-aperture)*(1.-roof)*close_up;
+	vec2 arm = vec2(1.,.87);
+	if(detail_m<85. && aperture<.99 && roof<.5) {
+		NORMAL_MAP = texture(wall_n,st).rgb;
+		arm = texture(wall_arm,st).rg;
+	}
+	float relief = (1.-aperture)*(1.-roof)*close_up;
+	AO = mix(1.,arm.r,relief);
+	ROUGHNESS = mix(mix(.87,clamp(arm.g,.42,.97),relief),.19,aperture);
+	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*relief;
 	EMISSION = vec3(.96,.53,.22)*step(after_dark ? .56 : .81,light)*aperture*(after_dark ? 1.35 : .75);
 	if(tower && aperture>0. && length(VERTEX)<72.){
 		vec3 sight = mat3(INV_VIEW_MATRIX)*(-VIEW);

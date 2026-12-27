@@ -7,11 +7,12 @@ uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap_a
 uniform sampler2D asphalt_r : repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D metal_r : repeat_enable, filter_linear_mipmap;
+uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
 uniform float rain_wetness : hint_range(0.,1.) = 0.;
 uniform float frost = 0.;
 uniform bool obsidian = false;
@@ -38,6 +39,7 @@ void fragment(){
 	float near_detail = 1.-smoothstep(30.,92.,distance_m);
 	vec3 radiance = vec3(0.);
 	float metalness = 0.;
+	float occlusion = 1.;
 	vec3 colour = tint;
 	float rough = .84;
 	vec3 bump = vec3(.5,.5,1.);
@@ -106,17 +108,24 @@ void fragment(){
 		rough = .76+.19*drift;
 		strength = .28;
 	} else if(kind > 2.5 && kind < 3.5){
-		vec2 st = metres*.56;
+		vec2 st = metres/2.5;
 		float grain = dot(texture(metal,st).rgb,vec3(.21,.72,.07));
 		colour *= .68 + 1.7*grain;
 		if(distance_m<92.) bump = texture(metal_n,st).rgb;
-		rough = .26+.55*texture(metal_r,st).r;
+		vec2 arm = texture(metal_arm,st).rg;
+		occlusion = arm.r;
+		rough = .26+.55*arm.g;
 		metalness = .28;
 	} else if(kind > 3.5){
-		vec2 st = metres*.48;
+		vec2 st = metres*(obsidian ? .5 : 1.);
 		colour *= .48+1.35*texture(cement,st).rgb;
-		if(distance_m<92.) bump = texture(cement_n,st).rgb;
 		rough = .79;
+		if(distance_m<92.) {
+			bump = texture(cement_n,st).rgb;
+			vec2 arm = texture(cement_arm,st).rg;
+			occlusion = arm.r;
+			rough = mix(rough,clamp(arm.g,.36,.96),near_detail);
+		}
 		if(obsidian) {
 			// Stagger courses on walls; use wider, square flags on the walkways.
 			vec2 tile = metres*(abs(top)>.5 ? vec2(.7) : vec2(.59,1.24));
@@ -125,7 +134,7 @@ void fragment(){
 			float bevel = 1.-smoothstep(.004,.024,min(edge.x,edge.y));
 			float joint = bevel*near_detail;
 			colour *= vec3(.81,.79,.96)*(1.-.58*joint);
-			rough = .46+.32*joint;
+			rough = .21+.42*rough+.28*joint;
 			metalness = .13;
 			if(top>.5) {
 				float pulse = .5+.5*sin(world.z*.38+world.x*.22-TIME*.82);
@@ -138,6 +147,7 @@ void fragment(){
 		}
 	}
 	ALBEDO = colour;
+	AO = mix(1.,occlusion,near_detail);
 	METALLIC = metalness;
 	EMISSION = radiance;
 	ROUGHNESS = rough;
