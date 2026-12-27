@@ -283,7 +283,7 @@ func setup():
 	music.stream = load("res://assets/second-sky.mp3")
 	music.stream.loop = true
 	music.volume_db = -10.
-	if not smoke:
+	if not smoke and not args.has("--mesh-inventory"):
 		music.play()
 	light = OmniLight3D.new()
 	add_child(light)

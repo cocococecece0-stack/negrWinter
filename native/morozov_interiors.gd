@@ -13,6 +13,7 @@ var plates := {}
 var cabinet_door: MeshInstance3D
 var close_models: Array[Node3D] = []
 var models_resident := true
+var tools_resident := false
 const Joinery = preload("res://native/morozov_joinery.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 
@@ -199,7 +200,8 @@ func _process(_delta: float):
 	if inside!=models_resident:
 		models_resident = inside
 		for model in close_models:
-			preload("res://native/street_prop.gd").resident(model,inside)
+			if model.get_meta("street_asset")=="power_box_01":
+				preload("res://native/street_prop.gd").resident(model,inside)
 	for key in suites:
 		var detail: MeshInstance3D = suites[key]
 		var offset := eye-detail.get_parent_node_3d().position
@@ -210,6 +212,15 @@ func _process(_delta: float):
 		var id := "morozov/north/demo/"+str(key)
 		var open: bool = door_colliders[id+"/door"].position.x>1.
 		var show_room := near_room or (open and through_door)
+		if key=="workshop":
+			# Preload on the approach, before entering the doorway. The
+			# original distance limits on the two meshes still apply.
+			var need := show_room or offset.length_squared()<(16.*16. if tools_resident else 10.*10.)
+			if need!=tools_resident:
+				tools_resident = need
+				for model in close_models:
+					if detail.is_ancestor_of(model):
+						preload("res://native/street_prop.gd").resident(model,need)
 		if detail.visible!=show_room:
 			detail.visible = show_room
 			plates[id+"/light"].get_child(0).visible = show_room

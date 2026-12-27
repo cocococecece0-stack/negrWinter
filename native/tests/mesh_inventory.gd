@@ -58,7 +58,19 @@ func walk(node: Node, category: String) -> void:
 
 
 func run() -> void:
+	# Let local Mesh/Node references leave scope before draining the queue.
+	var passed := inventory()
+	await process_frame
+	await process_frame
+	await create_timer(.15).timeout
+	quit(0 if passed else 1)
+
+
+func inventory() -> bool:
 	var game: Node3D = load("res://native/main.tscn").instantiate()
+	# Do not start an asynchronous MP3 voice only to stop it in the same
+	# tick. The main scene and every geometry-producing system still run.
+	game.args.append("--mesh-inventory")
 	root.add_child(game)
 	game.ready_to_play = false
 	game.music.stop()
@@ -91,7 +103,5 @@ func run() -> void:
 	print("NOT PER-FRAME: no frustum, occlusion, automatic mesh LOD, shadow pass, GPU or FPS measurement.")
 	# A real imported mesh and both alternative tree tiers must be counted.
 	var pass_ok: bool = total > 0 and counts.trees_near.instances == counts.trees_far.instances
-	game.queue_free()
-	await process_frame
-	await create_timer(.15).timeout
-	quit(0 if pass_ok else 1)
+	game.free()
+	return pass_ok

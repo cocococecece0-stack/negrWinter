@@ -121,6 +121,14 @@ func _street_surfaces(index: int) -> void:
 		basic.set_shader_parameter("snow_arm",null)
 		_set_snow(index==8)
 	_set_stone(index==10)
+	# Three persistent owners survive tile eviction. Change only their
+	# samplers, never reapply tint/UV transforms on a round trip.
+	var winter := index<8
+	for mat: StandardMaterial3D in [scene.facades.concrete,scene.structure.base_material,scene.get_node("WinterStreet").materials.concrete]:
+		mat.albedo_texture = tower_material.get_shader_parameter("wall") if winter else null
+		mat.normal_texture = tower_material.get_shader_parameter("wall_n") if winter else null
+		mat.roughness_texture = tower_material.get_shader_parameter("wall_arm") if winter else null
+		mat.ao_texture = mat.roughness_texture
 
 func _set_snow(rain: bool):
 	var snow_material: StandardMaterial3D = scene.get_node("WinterStreet").materials.snow

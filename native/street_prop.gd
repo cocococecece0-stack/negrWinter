@@ -12,10 +12,11 @@ static func finish_for(id: String) -> ORMMaterial3D:
 	finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return finish
 
-static func mount(parent: Node3D, id: String, p: Vector3, distance_m: float, factor := 1., yaw := 0.) -> Node3D:
+static func mount(parent: Node3D, id: String, p: Vector3, distance_m: float, factor := 1., yaw := 0., active := true) -> Node3D:
 	var scene := load(ROOT+id+".glb") as PackedScene
 	var model := scene.instantiate() as Node3D
-	var finish := finish_for(id)
+	model.visible = active
+	var finish := finish_for(id) if active else null
 	var parts := model.find_children("*","MeshInstance3D",true,false)
 	if model is MeshInstance3D: parts.append(model)
 	for part in parts:

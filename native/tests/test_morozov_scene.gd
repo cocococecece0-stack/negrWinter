@@ -39,12 +39,20 @@ func _run() -> void:
 	var workshop = interiors.suites.workshop
 	var props = workshop.find_children("*","MeshInstance3D",true,false)
 	assert(props.size()==2)
+	var before_workshop: Vector3 = demo.player.position
+	demo.player.position = Vector3(0,1,19)
+	interiors._process(.016)
+	for prop in props: assert(prop.material_override==null)
+	demo.player.position = Vector3(15,1,7)
+	interiors._process(.016)
+	assert(interiors.tools_resident)
 	for prop in props:
 		assert(prop.mesh.get_surface_count()==1 and prop.mesh.surface_get_array_index_len(0)<=10500)
 		assert(prop.material_override is ORMMaterial3D)
 		assert(prop.material_override.orm_texture.get_width()==1024)
 		assert(prop.material_override.normal_texture and prop.material_override.normal_enabled)
 		assert(prop.visibility_range_end<=16. and prop.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	demo.player.position = before_workshop
 	var hinge = interiors.cabinet_door
 	assert(is_zero_approx(hinge.rotation.y))
 	assert(interiors.interact(demo.mission.POWER_ID))
@@ -52,6 +60,8 @@ func _run() -> void:
 	var start: Vector3 = demo.player.position
 	demo.player.position = Vector3(155.,1.,0.)
 	interiors._process(.016)
+	assert(not interiors.tools_resident)
+	for prop in props: assert(prop.material_override==null)
 	assert(hinge.material_override==null and not interiors.models_resident)
 	demo.player.position = start
 	interiors._process(.016)
