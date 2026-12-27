@@ -2,11 +2,15 @@ name: Xinhai lock checks
 on:
   pull_request:
     branches: ['work/xinhai-hero-street']
-    paths: ['native/xinhai*', 'tools/xinhai_lock_profile.gd', '.github/workflows/xinhai-lock.yml']
+    paths: ['native/xinhai*', 'assets/xinhai/**', 'native/tests/test_xinhai_lock.gd', 'tools/xinhai_lock_profile.gd', '.github/workflows/xinhai-lock.yml']
 permissions:
   contents: read
 jobs:
   compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [mobile, gl_compatibility, forward_plus]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -40,16 +44,15 @@ jobs:
             git -C "$tree" rev-parse HEAD
             (cd "$tree" && godot --headless --import >"/tmp/$tree.log" 2>&1)
           done
-          for backend in mobile gl_compatibility; do
-            args=()
-            if [[ "$backend" == mobile ]]; then args+=(--touch); fi
-            for tree in before after; do
-              echo "PROFILE $backend $tree"
-              export XDG_DATA_HOME="$(mktemp -d)"
-              timeout 420 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method "$backend" --resolution 640x360 --script "$PWD/after/tools/xinhai_lock_profile.gd" -- "${args[@]}" 2>&1 | tee /tmp/profile.log
-              test "$(grep -c ' draws=' /tmp/profile.log)" = 8
-              if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' /tmp/profile.log; then exit 1; fi
-            done
+          backend="${{ matrix.backend }}"
+          args=()
+          if [[ "$backend" == mobile ]]; then args+=(--touch); fi
+          for tree in before after; do
+            echo "PROFILE $backend $tree"
+            export XDG_DATA_HOME="$(mktemp -d)"
+            timeout 420 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method "$backend" --resolution 640x360 --script "$PWD/after/tools/xinhai_lock_profile.gd" -- "${args[@]}" 2>&1 | tee /tmp/profile.log
+            test "$(grep -c ' draws=' /tmp/profile.log)" = 8
+            if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' /tmp/profile.log; then exit 1; fi
           done
   desktop:
     runs-on: ubuntu-24.04
@@ -75,7 +78,7 @@ jobs:
           set -eo pipefail
           godot --headless --import
           for spec in native/tests/*.gd; do
-            godot --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
+            timeout 180 godot --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
             if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log; then exit 1; fi
           done
           godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/touch.log

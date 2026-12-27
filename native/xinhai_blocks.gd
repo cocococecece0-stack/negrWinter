@@ -70,7 +70,9 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		if not modules.has(lot):
 			var river := preload("res://native/xinhai_riverfront.gd").new()
 			modules[lot] = river.build(plan,roundi(height/3.15),open,PLANS[plan],-lot.x*lot.y,lot.y)
-		var house := Kit.place(body,modules[lot],"BundHouse",0.)
+		if not modules.has("shades"):
+			modules["shades"] = preload("res://native/xinhai_riverfront.gd").shades()
+		var house := Kit.place(body,modules[lot],"BundHouse",0.,null if open else modules["shades"])
 		house.position = center-Vector3.UP*.09
 		if center.z>0.: house.rotation.y = PI
 		house.set_meta("plan",plan)

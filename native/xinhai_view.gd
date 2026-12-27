@@ -21,6 +21,7 @@ func setup(line):
 	var ultra: bool = not line.city.Visual.mobile() and line.city.Visual.selected()==2
 	trim.set_shader_parameter("inlay",load("res://assets/xinhai/river_inlay_4k.png" if ultra else "res://assets/xinhai/river_inlay_1k.png"))
 	trim.set_shader_parameter("rooms",load("res://assets/xinhai/lock_rooms_4k.png" if ultra else "res://assets/xinhai/lock_rooms_1k.png"))
+	trim.set_shader_parameter("formwork",load("res://assets/xinhai/lock_cast_4k.png" if ultra else "res://assets/xinhai/lock_cast_1k.png"))
 	# The 3 m brick set is already resident for the district manager.
 	# Keep it shared rather than allocating a second 3-map kit for plinths.
 	for suffix in ["","_n","_arm"]:

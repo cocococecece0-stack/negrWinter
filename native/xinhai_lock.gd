@@ -8,7 +8,6 @@ const CELADON := Color("3c6960")
 const GLOW := Color("ffcb81")
 
 static func plant(city, body):
-	var stock = preload("res://native/aurelia_venue.gd")
 	var tables: Array[Transform3D] = []
 	var trees: Array[Transform3D] = []
 	# Leave clear the terrace stairs, both berths, the path at 16 m
@@ -25,7 +24,25 @@ static func plant(city, body):
 			trees.append(Transform3D(basis,at))
 			city._solid(body,at+Vector3.UP*1.24,Vector3(.42,2.48,.42))
 	for area in [1,2]:
-		for group in stock._batches(area,tables if area==1 else trees):
+		var transforms := tables if area==1 else trees
+		var path := "res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf" if area==1 else "res://assets/environment/broadleaf_0_far.glb"
+		var source := load(path).instantiate() as Node3D
+		var parts := source.find_children("*","MeshInstance3D",true,false)
+		if source is MeshInstance3D: parts.append(source)
+		for part in parts:
+			var group := MultiMesh.new()
+			group.transform_format = MultiMesh.TRANSFORM_3D
+			group.mesh = part.mesh
+			if area==2:
+				group.mesh = part.mesh.duplicate()
+				preload("res://native/aurelia_venue.gd")._tree_materials(group.mesh)
+			group.instance_count = transforms.size()
+			var local: Transform3D = part.transform
+			var ancestor = part.get_parent()
+			while ancestor and ancestor!=source:
+				local = ancestor.transform*local
+				ancestor = ancestor.get_parent()
+			for j in transforms.size(): group.set_instance_transform(j,transforms[j]*local)
 			var item := MultiMeshInstance3D.new()
 			item.multimesh = group
 			item.name = "QuayCafe" if area==1 else "QuayCanopy"
@@ -33,6 +50,7 @@ static func plant(city, body):
 			item.visibility_range_end_margin = 4.
 			if area==1: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			body.add_child(item)
+		source.free()
 
 func edgework() -> ArrayMesh:
 	lod_error = .052

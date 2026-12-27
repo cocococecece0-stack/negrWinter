@@ -24,12 +24,13 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 		pose = Transform3D(basis,basis.z*(10. if bays==6 else 13.))
 		if front and not open:
 			_market(wall,kind,plan)
+			_blade(8.6 if plan==3 else -8.6,plan==3)
 		var start := 2 if front or open else 0
 		# Window walls sit behind the projecting piers and floor edges.
 		for i in bays:
 			var w := span/bays
 			var x := (i+.5)*w-span*.5
-			var loggia := front and (i+plan)%3==0
+			var loggia := front and (i+plan)%3==0 and plan!=5
 			var offset := -1.02 if loggia else (-.5 if brick else -.36)
 			var pier := .82 if brick else (.25 if plan==4 else .48)
 			var y := start*3.15
@@ -43,6 +44,9 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 				var tint := PANE.lightened(.036*posmod(i*7+level*11+side,5))
 				var p := Vector3(x,low,offset)
 				var top := .34 if brick else .17
+				if front and plan==5 and i in [1,2,4,5] and level<floors-1:
+					_oriel(Vector3(x,low,0),gap,tint,(i+level*3)%16)
+					continue
 				_window(p,gap,sill,3.15-top,tint,posmod(i+level*7+side*3+plan,16))
 				# Soffit and sill share their depth with the reveal.
 				jamb(Vector3(x,low+(sill-top)*.5,offset*.5),Vector3(gap,sill+top,-offset),wall if brick else REED,kind if brick else METAL)
@@ -194,3 +198,52 @@ func _lantern(t: Array, roof: float, flank: float, plan: int, bank: float):
 		beam(a,peak,.13,.13,BONE)
 		beam(b,peak,.13,.13,BONE)
 	taper(cap+Vector3(flank*w*.36,-.1,-depth*.32),2.32,.42,.29,IRON,METAL,12)
+
+func _oriel(p: Vector3, w: float, tint: Color, room: int):
+	# The corner panes turn continuously around the reading bays. The
+	# opening replaces the entire flat pane and its mullions.
+	var last := Vector3(-w*.5,0,0)
+	for j in 5:
+		var u := (j+1)*.4-1.
+		var next := Vector3(u*w*.5,0,.83*(1.-u*u))
+		var a := p+last
+		var b := p+next
+		var v := Vector3.UP
+		var first := finishes.size()
+		face(a+v*.24,b+v*.24,b+v*2.98,a+v*2.98,tint,11+room)
+		for k in 4: finishes[first+k].y = [2.,3.,1.,0.][k]
+		face(a-v*.17,b-v*.17,b+v*.24,a+v*.24,REED,METAL)
+		face(a+v*.24,b+v*.24,p+v*.24,p+v*.24,BONE,STONE)
+		face(b-v*.17,a-v*.17,p-v*.17,p-v*.17,IRON,METAL)
+		beam(a+v*.245,b+v*.245,.071,.09,BRASS)
+		beam(a+v*2.27,b+v*2.27,.06,.065,IRON)
+		jamb(a+v*1.6,Vector3(.073,2.77,.08),IRON,METAL)
+		last = next
+
+func _blade(x: float, tea: bool):
+	var old := pose
+	var p := Vector3(x,8.89,1.63)
+	for y in [-1.62,1.62]:
+		box(p+Vector3(0,y,-.65),Vector3(.14,.13,2.16),IRON,METAL)
+		beam(p+Vector3(0,y,-1.56),p+Vector3(0,y+.63,-.45),.072,.085,IRON)
+	box(p,Vector3(.32,4.65,1.21),TILE_RED if tea else REED,PAINT)
+	for s in [-1.,1.]:
+		pose = old*Transform3D(Basis(Vector3.UP,s*PI*.5),p+Vector3(s*.166,0,0))
+		for dx in [-.547,.547]:
+			box(Vector3(dx,0,0),Vector3(.045,4.53,.05),BRASS,METAL)
+		var title := "ЧАЙ" if tea else "ШЁЛК"
+		for j in title.length():
+			var y := ((title.length()-1)*.5-j)*1.03
+			var start := indices.size()
+			lettering(title[j],Vector3(0,y,.045),.81,.76,NIGHT)
+			distant.append_array(indices.slice(start))
+		for y in [-2.16,2.16]:
+			_panel(Vector3(0,y,.021),1.06,-.028,.028,NIGHT,LIGHT)
+	pose = old
+
+static func shades() -> ArrayMesh:
+	var m := preload("res://native/xinhai_joinery.gd").new()
+	m.box(Vector3(0,4.85,10.83),Vector3(25.8,.104,2.29),IRON,METAL,Basis(Vector3.RIGHT,.26))
+	for j in 7:
+		m.box(Vector3((j-3)*4.3,2.31,11.54),Vector3(.34,4.65,.41),IRON)
+	return m.bake(true)

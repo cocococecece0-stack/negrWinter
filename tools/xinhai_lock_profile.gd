@@ -12,7 +12,7 @@ const VIEWS := [
 	["roof",Vector3(-60,76,6),Vector3(0,30,0),2],
 	["rain",Vector3(-42,1,-12),Vector3(-22,5,-25),3],
 ]
-const SAMPLES := 11
+const SAMPLES := 7
 
 func _initialize():
 	call_deferred("_run")
@@ -46,7 +46,7 @@ func _run():
 		demo.player.position = home+view[1]
 		demo.districts.stream(demo.player.position)
 		demo.player.camera.look_at(home+view[2])
-		for i in 12: await RenderingServer.frame_post_draw
+		for i in 7: await RenderingServer.frame_post_draw
 		var samples := PackedFloat64Array()
 		for i in SAMPLES:
 			var start := Time.get_ticks_usec()
@@ -56,9 +56,6 @@ func _run():
 		var visible := Viewport.RENDER_INFO_TYPE_VISIBLE
 		var shadow := Viewport.RENDER_INFO_TYPE_SHADOW
 		var probe := root.get_texture().get_image()
-		if view[0] in ["quay","arcade","cross","shop"] and RenderingServer.get_current_rendering_method()=="mobile":
-			probe.resize(544,306,Image.INTERPOLATE_LANCZOS)
-			print("CHECK_",view[0]," ",Marshalls.raw_to_base64(probe.save_jpg_to_buffer(.86)))
 		probe.resize(32,18,Image.INTERPOLATE_LANCZOS)
 		var mean := 0.
 		for x in 32:

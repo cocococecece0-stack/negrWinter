@@ -13,6 +13,7 @@ uniform sampler2D inlay : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D formwork : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D rooms : repeat_disable, filter_linear_mipmap_anisotropic;
 varying vec2 window_uv;
 uniform bool night = false;
@@ -144,6 +145,18 @@ void fragment(){
 		albedo *= mix(vec3(1.),vec3(.61,.69,.64),grime*detail);
 	}
 	bool lock = abs(world_pos.x)<50. && abs(world_pos.z)<50.;
+	if(lock && detail>0. && finish==0.){
+		// Tie cones, seams and chipped form edges on four metres of cast
+		// stone. The photographic plaster supplies the smaller grain.
+		vec2 fuv = uv_m*.25;
+		float h = texture(formwork,fuv).r;
+		vec2 step_uv = vec2(1./float(textureSize(formwork,0).x),0.);
+		n.xy += vec2(h-texture(formwork,fuv+step_uv.xy).r,h-texture(formwork,fuv+step_uv.yx).r)*.78;
+		float seam = 1.-smoothstep(.19,.59,h);
+		arm.r *= 1.-.56*seam;
+		arm.g = clamp(.79*arm.g+.18+.24*seam,.26,.99);
+		albedo *= mix(1.,.38+.93*h,detail);
+	}
 	if(lock && detail>0. && (finish==0. || finish==1. || finish==7. || finish==9.)){
 		// Runoff is correlated with the scanned mortar and roughness, with
 		// separate weathering scales for dragged rain and individual chips.
