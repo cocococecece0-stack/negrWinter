@@ -43,6 +43,14 @@ func _festoon():
 			last = point
 		start = end
 
+func console_shadow() -> ArrayMesh:
+	# Three inexpensive occluders instead of every switch and cable in
+	# each cascade. Stay just inside the cabinet to avoid self-shadowing.
+	box(Vector3(0,.451,0),Vector3(1.87,.989,.67),BLUE)
+	box(Vector3(0,1.08,0),Vector3(2.02,.11,.83),BLUE,METAL,Basis(Vector3.RIGHT,.431))
+	box(Vector3(0,1.247,-.052),Vector3(.59,.073,.36),BLUE,METAL,Basis(Vector3.RIGHT,.431))
+	return bake(true)
+
 func hoist() -> ArrayMesh:
 	lod_error = .084
 	for s: float in [-1.,1.]:

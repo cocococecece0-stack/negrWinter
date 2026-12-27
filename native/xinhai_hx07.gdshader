@@ -44,18 +44,22 @@ void fragment(){
 	bool rubber = finish==10. || finish==1.;
 	bool bare = rolled;
 	bool lit = finish==6. || finish==8.;
-	float wear = smoothstep(.56,.84,orm.g+.34*(1.-orm.r));
+	// The enamel scan has median linear roughness .28. Reserve the
+	// upper tail for scuffs. A rolled plate has a different distribution.
+	float wear = smoothstep(.35,.49,orm.g+.46*(1.-orm.r));
 	float exposed = (finish==0. || finish==11.) ? .18*wear : 0.;
 	vec3 pigment = mix(enamel,vec3(.39,.36,.31),exposed);
-	ALBEDO = pigment * mix(1.,clamp(.69+2.25*coat.g,.68,1.41),rubber ? .31 : .87);
+	float grain = clamp(rolled ? .15+12.*coat.g : .19+16.*coat.g,.46,1.58);
+	ALBEDO = pigment * mix(1.,grain,rubber ? .21 : .87);
 	NORMAL_MAP = rolled ? texture(mill_n,uv).rgb : texture(steel_n,uv).rgb;
-	NORMAL_MAP_DEPTH = (lit || finish==7.) ? .03 : (rubber ? .18 : .48);
+	NORMAL_MAP_DEPTH = (lit || finish==7.) ? .03 : (rubber ? .18 : .93);
 	AO = orm.r*cavity;
 	// Drainage at the sill and under the gland. Exposed steel stays
 	// smooth except where a chipped seam has trapped water.
 	float foot = 1.-smoothstep(.10,.34,local_pos.y);
 	float drain = (1.-smoothstep(.016,.077,abs(local_pos.z-.214)))*step(local_pos.x,-.96);
-	float rust = finish==0. ? wear*max(foot,drain)*.69 : 0.;
+	float jamb = 1.-smoothstep(.006,.046,abs(abs(local_pos.x)-.875));
+	float rust = finish==0. ? wear*max(max(foot,drain),.48*jamb)*.76 : 0.;
 	ALBEDO = mix(ALBEDO,vec3(.23,.063,.014),rust);
 	ALBEDO *= mix(.5,1.,cavity)*(1.-.3*foot);
 	METALLIC = bare ? .81 : .015 + exposed;
@@ -69,16 +73,30 @@ void fragment(){
 		bool warning = artwork.y>.86 || (artwork.x>.61 && artwork.y>.52);
 		vec3 pigment_ink = warning ? vec3(1.,.53,.042) : vec3(.91,.884,.725);
 		if (finish==3.) {
-			ALBEDO *= .6;
+			ALBEDO *= .85;
 			// Rubber boots, raised meter frame and mushroom seats.
 			vec2 m = (artwork-vec2(.5,.21875))*2.;
 			float boot = length(vec2(abs(m.x)-.513,m.y-.125))-.131;
 			float meter = length(max(abs(m-vec2(0.,-.123))-vec2(.326,.211),vec2(0.)));
-			float shade = 1.-smoothstep(0.,.042,min(boot,meter));
+			float estop = length(m-vec2(.817,.132))-.116;
+			float seat = min(min(boot,meter),estop);
+			float shade = 1.-smoothstep(0.,.049,seat);
+			vec2 margin = vec2(.996,.41)-abs(m);
+			float edge = 1.-smoothstep(.0,.024,min(margin.x,margin.y));
+			float scrub = smoothstep(.72,.9,orm.g+.35*(1.-orm.r));
+			chips = max(chips,edge*scrub*.84);
+			polish = max(polish,(1.-smoothstep(.03,.124,seat))*.17);
 			ALBEDO *= 1.-.54*shade;
 			AO *= 1.-.68*shade;
 		}
 		if (finish==7.) ALBEDO = vec3(.012,.033,.036);
+		if (finish==0.) {
+			// Ground the slotted vents and cabinet pulls on the access doors.
+			vec2 delta = vec2(abs(local_pos.x),local_pos.y);
+			float grille = length(max(abs(delta-vec2(.535,.385))-vec2(.26,.094),vec2(0.)));
+			float pull = length(max(abs(delta-vec2(.162,.59))-vec2(.012,.07),vec2(0.)));
+			ALBEDO *= .46+.54*smoothstep(.0,.052,min(grille,pull));
+		}
 		ALBEDO = mix(ALBEDO,pigment_ink,ink);
 		ALBEDO = mix(ALBEDO,vec3(.53,.49,.421),chips);
 		ROUGHNESS = clamp(mix(ROUGHNESS,.55,ink)-.72*polish-.17*chips,.15,.92);

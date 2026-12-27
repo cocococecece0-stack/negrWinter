@@ -45,6 +45,17 @@ jobs:
 
       - name: Import game and verify both console profiles and city integration
         run: |
+          # Match the main suite's deterministic physics step. The runner
+          # passes manifest args after --, so engine switches belong here.
+          export ENGINE=/tmp/author/tools/blender/.cache/godot-4.7.2/godot
+          cat > /tmp/godot-test <<'SH'
+          #!/bin/bash
+          case " $* " in
+            *" --script "*) exec "$ENGINE" --fixed-fps 60 "$@" ;;
+            *) exec "$ENGINE" "$@" ;;
+          esac
+          SH
+          chmod +x /tmp/godot-test
           python3 .agents/skills/godot-game-verification/scripts/run_checks.py \
-            --godot /tmp/author/tools/blender/.cache/godot-4.7.2/godot \
+            --godot /tmp/godot-test \
             --project . --manifest tools/shipyard/checks.json --timeout 540 --output /tmp/shipyard-checks

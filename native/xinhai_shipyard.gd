@@ -43,7 +43,7 @@ func install_console(at: Vector3):
 	asset.free()
 	var far_asset: Node = load(ART+"hx07_mobile_far.glb").instantiate()
 	distant_mesh = far_asset.find_child("HX07",true,false).mesh
-	var silhouette := Steel.place(panel,distant_mesh,"CabinetShadow",17.)
+	var silhouette := Steel.place(panel,Steel.new().console_shadow(),"CabinetShadow",17.)
 	silhouette.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	far_asset.free()
 
