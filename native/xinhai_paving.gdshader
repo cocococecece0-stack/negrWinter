@@ -89,11 +89,13 @@ void fragment(){
 				float z = abs(world.z);
 				float cut = abs(mod(world.x+1.075,2.15)-1.075);
 				float border = 1.-smoothstep(.59,.64,abs(z-17.65));
-				vec2 st = world.xz*.44;
-				float grain = texture(asphalt_r,st).r;
-				color = mix(color,texture(asphalt,st).rgb*.83,border);
-				bump = mix(bump,texture(asphalt_n,st).rgb,border*close_up);
-				rough = mix(rough,.42+.4*grain,border);
+				if(border>0.){
+					vec2 st = world.xz*.44;
+					float grain = texture(asphalt_r,st).r;
+					color = mix(color,texture(asphalt,st).rgb*.83,border);
+					bump = mix(bump,texture(asphalt_n,st).rgb,border*close_up);
+					rough = mix(rough,.42+.4*grain,border);
+				}
 				float joint = (1.-smoothstep(.006,.018+pixel.x,cut))*close_up;
 				float drain = 1.-smoothstep(.074,.092+pixel.y,abs(z-18.38));
 				float slots = .52+.43*cos(world.x*86.)*(1.-smoothstep(.018,.069,pixel.x));
@@ -101,6 +103,15 @@ void fragment(){
 				color = mix(color,vec3(.054,.063,.053)*slots,drain);
 				alloy = max(alloy,drain*.62);
 				arm.r *= 1.-.55*drain-.12*joint;
+				if(world.z<0. && abs(z-20.3)<1.48){
+					// Contact under the five cafe sets, including the shadow side.
+					float seat = clamp(round((world.x+33.)/3.3),0.,2.)*3.3-33.;
+					float dx = min(abs(world.x-seat),min(abs(world.x-18.),abs(world.x-32.)));
+					float r = length(vec2(dx*.83,z-20.3));
+					float contact_ao = 1.-smoothstep(.21,1.38,r);
+					color *= 1.-.36*contact_ao;
+					arm.r *= 1.-.54*contact_ao;
+				}
 				float recess = max(0.,25.-z);
 				float facade = (1.-smoothstep(12.9,14.,abs(block.x-26.)))*(1.-smoothstep(25.,25.2,z));
 				float contact = facade*(1.-smoothstep(0.,1.46,recess));

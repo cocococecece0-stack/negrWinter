@@ -98,6 +98,11 @@ func place(city, body, index: int):
 		var lock = preload("res://native/xinhai_lock.gd")
 		if not bridges.has("lock"): bridges["lock"] = lock.new().edgework()
 		var edge := Kit.place(body,bridges["lock"],"LockIronwork",0.)
+		# Keep the near index buffer of one bank independent of the other.
+		for bank in [-1,1]:
+			var rail := "bank"+str(bank)
+			if not bridges.has(rail): bridges[rail] = lock.new().edgework(bank)
+			Kit.place(edge,bridges[rail],"CastRail",0.)
 		body.set_meta("bund",[edge])
 		lock.plant(city,body)
 	Kit.place(body,bridges[key],"TiedArch",182.)

@@ -53,7 +53,7 @@ void fragment(){
 		arm.g = rough;
 		albedo *= .58+.19*bay;
 		glow = sky*edge*smoothstep(-.42,.26,reflected.y);
-		if(finish>=11.) {
+		if(finish>=11. && detail>0.) {
 			// Intersect the view ray with a recess behind the glass. The
 			// returns darken at the sides instead of wrapping the next room.
 			float id = finish-11.;
@@ -78,9 +78,11 @@ void fragment(){
 			float bars = smoothstep(.1,.3,fract(h/3.15))*smoothstep(.04,.17,fract(hit/2.15));
 			vec3 reflection = mix(sky,vec3(.028,.044,.046)+.19*sky*bars,opposite);
 			reflection = mix(vec3(.017,.061,.068),reflection,smoothstep(-4.,.5,h));
-			albedo *= .43;
-			glow = reflection*(.14+.83*edge)+tint*light*shade*energy*(1.-edge);
-			rough = .126+.048*id/16.;
+			albedo *= mix(1.,.43,detail);
+			vec3 close_glass = reflection*(.14+.83*edge)+tint*light*shade*energy*(1.-edge);
+			if(night && bay>.63) glow += vec3(.41,.19,.068)*(1.-edge)*.55;
+			glow = mix(glow,close_glass,detail);
+			rough = mix(rough,.126+.048*id/16.,detail);
 			arm.g = rough;
 		} else if (night && bay>.63) glow += vec3(.41,.19,.068)*(1.-edge)*.55;
 	} else if(finish==3.){

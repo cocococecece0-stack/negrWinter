@@ -41,6 +41,12 @@ func _run():
 		for item in parts: assert(item.visible==(distance<=135.))
 		assert(tile.get_node("CanalTowers").cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		assert(tile.get_node("CanalStreet").visible==(distance<=135.))
+	city.line.set_sky(1)
+	view.update(city.line,cam)
+	for light in tile.get_meta("market_lamps"): assert(light.visible)
+	city.line.set_sky(0)
+	view.update(city.line,cam)
+	for light in tile.get_meta("market_lamps"): assert(not light.visible)
 	cam.transform = original
 	p.position = Canal.HUB+Vector3(-43,1,-14)
 	await walk(X-10,-14)

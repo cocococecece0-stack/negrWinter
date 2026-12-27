@@ -7,6 +7,14 @@ const STONE_GREY := Color("acaa9b")
 const CELADON := Color("3c6960")
 const GLOW := Color("ffcb81")
 
+static func planting_sites() -> Array[Vector3]:
+	var sites: Array[Vector3] = []
+	for x: float in [-41.,-17.4,-12.,15.,36.,43.]:
+		for bank: float in [-1.,1.]:
+			if bank>0. and x< -12.: continue
+			sites.append(Vector3(x,-.09,bank*19.35))
+	return sites
+
 static func plant(city, body):
 	var tables: Array[Transform3D] = []
 	var trees: Array[Transform3D] = []
@@ -16,13 +24,26 @@ static func plant(city, body):
 		var at := Vector3(x,-.09,-20.3)
 		tables.append(Transform3D(Basis(Vector3.UP,x*.37),at))
 		city._solid(body,at+Vector3.UP*.47,Vector3(1.94,.94,1.94))
-	for x in [-41.,-21.,-12.,15.,36.,43.]:
-		for bank in [-1.,1.]:
-			if bank>0. and x< -12.: continue
-			var at := Vector3(x,-.09,bank*19.35)
-			var basis := Basis(Vector3.UP,x*1.91).scaled(Vector3.ONE*(.49+.12*sin(x*bank)))
-			trees.append(Transform3D(basis,at))
-			city._solid(body,at+Vector3.UP*1.24,Vector3(.42,2.48,.42))
+	for at in planting_sites():
+		var basis := Basis(Vector3.UP,at.x*1.91).scaled(Vector3.ONE*(.49+.12*sin(at.x*signf(at.z))))
+		trees.append(Transform3D(basis,at))
+		city._solid(body,at+Vector3.UP*1.24,Vector3(.42,2.48,.42))
+	# Two unshadowed fittings under the arcade, faded well before HLOD.
+	for x in [-32.45,-19.55]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(x,3.23,-23.17)
+		lamp.light_color = Color("ffbe82")
+		lamp.light_energy = 1.56
+		lamp.omni_range = 6.35
+		lamp.omni_attenuation = 1.63
+		lamp.shadow_enabled = false
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 24.
+		lamp.distance_fade_length = 9.
+		lamp.visible = false
+		body.add_child(lamp)
+		if not body.has_meta("market_lamps"): body.set_meta("market_lamps",[])
+		body.get_meta("market_lamps").append(lamp)
 	for area in [1,2]:
 		var transforms := tables if area==1 else trees
 		var path := "res://assets/streetscape/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf" if area==1 else "res://assets/environment/broadleaf_0_far.glb"
@@ -52,12 +73,24 @@ static func plant(city, body):
 			body.add_child(item)
 		source.free()
 
-func edgework() -> ArrayMesh:
-	lod_error = .052
+func edgework(section := 0) -> ArrayMesh:
+	lod_error = .039
+	for at in planting_sites():
+		if section!=0: break
+		# Flush iron grates with radial slots and a dark open tree pit.
+		for j in 16:
+			var a := Vector3(cos(j*TAU/16.),0,sin(j*TAU/16.))
+			var b := Vector3(cos((j+1)*TAU/16.),0,sin((j+1)*TAU/16.))
+			var foot := at+Vector3.UP*.017
+			face(foot,foot+b*.74,foot+a*.74,foot+a*.74,IRON,METAL)
+			fine_detail = true
+			strip(foot+a*.24+Vector3.UP*.008,foot+a*.72+Vector3.UP*.008,.029,Vector3.UP,BRONZE)
+			fine_detail = false
 	for side: float in [-1.,1.]:
 		pose = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(side*3.88,0,0))
-		_rail(10)
+		if section==0: _rail(10)
 		for bank: float in [-1.,1.]:
+			if section!=int(bank): continue
 			pose = Transform3D(Basis.IDENTITY,Vector3(side*27.,0,bank*10.2))
 			_rail(23)
 			pose = Transform3D.IDENTITY
@@ -86,11 +119,21 @@ func _rail(count: int):
 		for s in [-1.,1.]:
 			for t in [-1.,1.]:
 				beam(c+Vector3(.43*s,0,0),c+Vector3(0,.3*t,0),.034,.043,BRONZE)
-			box(c+Vector3(.45*s,0,0),Vector3(.039,.62,.04),IRON,METAL)
 			fine_detail = true
+			_stile(c+Vector3(.45*s,0,0),.039)
 			for dx in [.62,.79]:
-				box(c+Vector3(dx*s,0,0),Vector3(.028,.62,.036),IRON,METAL)
+				_stile(c+Vector3(dx*s,0,0),.028)
 			fine_detail = false
+
+func _stile(p: Vector3, width: float):
+	# Two folded faces on each side. Rail crossbars hide both end cuts.
+	var v := Vector3.UP*.31
+	for side in [-1.,1.]:
+		var a := p+Vector3(width*side*.67,0,0)
+		var b := p+Vector3(0,0,width*side*.67)
+		var c := p-Vector3(width*side*.67,0,0)
+		face(c-v,b-v,b+v,c+v,IRON,METAL)
+		face(b-v,a-v,a+v,b+v,IRON,METAL)
 
 func _lamp(p: Vector3):
 	taper(p,1.24,.233,.202,IRON,METAL,8)
