@@ -152,7 +152,10 @@ func verify_districts():
 		assert(Vector2(cover.x,cover.y).is_equal_approx(Vector2(stop.x,stop.z)))
 		for label in ["TransitShelter","PromenadeLamp","Boulevard","Venue/RoomJoinery"]:
 			assert(tile.has_node(label))
-		assert(chapter.skyline.horizon.multimesh.visible_instance_count>0)
+		var ring: MultiMesh = chapter.skyline.horizon.multimesh
+		assert(ring.mesh.surface_get_array_index_len(0)==30)
+		assert(ring.visible_instance_count>0 and ring.visible_instance_count<ring.instance_count)
+		assert(chapter.skyline.exterior.size()<=104 and chapter.skyline.plants.size()<=100)
 		var planting = tile.get_node("PlanterTrees").multimesh
 		assert(planting==chapter.street.trees and planting.mesh.get_surface_count()==2)
 		assert(planting.mesh.surface_get_array_index_len(0)+planting.mesh.surface_get_array_index_len(1)<3900)
@@ -175,6 +178,17 @@ func verify_districts():
 	assert(p.is_on_floor())
 	var gallery = chapter.nearby_gallery()
 	assert(gallery and gallery.exhibit==1)
+	# The same eye position must restore the skyline on rotation alone.
+	var eye: Transform3D = p.camera.global_transform
+	for direction in [Vector3.BACK,Vector3.FORWARD]:
+		p.camera.look_at(eye.origin+direction)
+		chapter.skyline.update_view(p.camera,city.tiles)
+		assert(chapter.skyline.sealed==(direction==Vector3.BACK))
+		assert(chapter.skyline.horizon.visible==(direction==Vector3.FORWARD))
+		assert(chapter.skyline.horizon.multimesh.visible_instance_count>0 or chapter.skyline.sealed)
+		assert(gallery.is_visible_in_tree())
+	p.camera.global_transform = eye
+	chapter.skyline.update_view(p.camera,city.tiles)
 	assert(chapter.status().contains("Макет"))
 	var sheltered := false
 	for roof in chapter.roofs:

@@ -15,6 +15,12 @@ var meshes := {}
 var horizon := MultiMeshInstance3D.new()
 var distance_material := ShaderMaterial.new()
 var cells := {}
+var mask := -1
+var last_view := Transform3D.IDENTITY
+var last_projection := Projection.IDENTITY
+var sealed := false
+var plants := {}
+var exterior: Array[MeshInstance3D] = []
 var last := Vector2i(-999,-999)
 
 static func lot(key: Vector2i, area: int, sx: int, sz: int, rng: RandomNumberGenerator) -> Vector4:
@@ -36,7 +42,9 @@ func setup(chapter):
 	horizon.multimesh = MultiMesh.new()
 	horizon.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	horizon.multimesh.use_colors = true
-	horizon.multimesh.mesh = chapter.city.cube
+	horizon.multimesh.mesh = _distant_lod(chapter.city.cube)
+	horizon.multimesh.instance_count = 56*9
+	horizon.multimesh.visible_instance_count = 0
 	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	distance_material.shader = preload("res://native/aurelia_distance.gdshader")
 	horizon.material_override = distance_material
@@ -46,7 +54,21 @@ func setup(chapter):
 	for area in 4:
 		var key: Vector2i = ANCHORS[area]
 		var peak := Kit.place(chapter,_landmark(area),"Summit%d"%area,0.)
+		exterior.append(peak)
 		peak.position = Vector3((key.x-80)*100.+29.,FLOORS[area]*3.15-.09,key.y*100.-29.)
+
+# Every distant box rests on solid ground or on a wider tier. Share the
+# original cube's positions/normals but omit the buried underside in this LOD.
+static func _distant_lod(cube: BoxMesh) -> ArrayMesh:
+	var data := cube.get_mesh_arrays()
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	var keep := PackedInt32Array()
+	for index in data[Mesh.ARRAY_INDEX]:
+		if normals[index].y > -.5: keep.append(index)
+	data[Mesh.ARRAY_INDEX] = keep
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
 
 func _proxy(key: Vector2i) -> Array:
 	var rng := RandomNumberGenerator.new()
@@ -66,28 +88,93 @@ func _proxy(key: Vector2i) -> Array:
 			out.append([p+Vector3.UP*(dims.z+extra*.5-.09),Vector3(dims.x*.54,extra,dims.y*.54),tint])
 	return out
 
+# Planes point out of the frustum. Test the innermost support point, never
+# just a tile centre, to keep edge and near-plane intersections intact.
+static func outside(planes: Array[Plane], center: Vector3, half: Vector3) -> bool:
+	for plane in planes:
+		if plane.distance_to(center)>plane.normal.abs().dot(half)+.05: return true
+	return false
+
 func stream(center: Vector2i):
-	if last==center: return
+	if last==center and mask!=-1: return
 	last = center
-	var rows := []
+	mask = -1
 	var keep := {}
 	for x in range(-4,5):
 		for z in range(-4,5):
 			if maxi(absi(x),absi(z))<=2: continue
 			var key := center+Vector2i(x,z)
-			if not cells.has(key): cells[key] = _proxy(key)
-			keep[key] = cells[key]
-			rows.append_array(cells[key])
+			keep[key] = cells[key] if cells.has(key) else _proxy(key)
 	cells = keep
+	for i in range(exterior.size()-1,-1,-1):
+		if not is_instance_valid(exterior[i]) or exterior[i].get_parent().is_queued_for_deletion():
+			exterior.remove_at(i)
+	for plant in plants.keys():
+		if not is_instance_valid(plant) or plant.get_parent().is_queued_for_deletion():
+			plants.erase(plant)
+
+func update_view(camera: Camera3D, tiles: Dictionary):
+	if not camera or cells.is_empty(): return
+	var view := camera.get_camera_transform()
+	var projection := camera.get_camera_projection()
+	if mask!=-1 and last_view==view and last_projection==projection: return
+	var moved := last_view.origin!=view.origin or last_projection!=projection or mask==-1
+	last_view = view
+	last_projection = projection
+	var planes := camera.get_frustum()
+	var eye := view.origin
+	var tile = tiles.get(Vector2i(roundi(eye.x*.01),roundi(eye.z*.01)))
+	var blocked := false
+	if tile and tile.has_meta("openings"):
+		for box: AABB in tile.get_meta("openings"):
+			if not box.has_point(eye): continue
+			# The entire front, including the glass, is a potential opening.
+			var half := Vector3(box.size.x*.5+1.,2.6,.4)
+			var front := Vector3(box.get_center().x,2.4,box.position.z-.35)
+			blocked = outside(planes,front,half)
+	# Project each plant's bounds onto its own opaque roof. From above,
+	# or for an orthographic view, leave the normal mesh LOD in charge.
+	if moved or sealed!=blocked:
+		for plant in plants:
+			var cone: AABB = plants[plant]
+			var offset := eye-cone.position
+			var hidden := (camera.projection==Camera3D.PROJECTION_PERSPECTIVE and offset.y<0.
+				and absf(offset.x) < -offset.y*cone.size.x and absf(offset.z) < -offset.y*cone.size.z)
+			var show := not (blocked or hidden)
+			if plant.visible!=show: plant.visible = show
+	if sealed!=blocked or mask==-1:
+		sealed = blocked
+		horizon.visible = not sealed
+		for node in exterior: node.visible = not sealed
+	if sealed:
+		if mask==0: return
+		mask = 0
+		horizon.multimesh.visible_instance_count = 0
+		return
+	# A 56-bit mask keeps one draw and avoids uploads while panning within
+	# the same visible set. Bounds cover the tallest tier and the ground.
+	var next := 0
+	var bit := 1
+	for key: Vector2i in cells:
+		var center := Vector3(key.x*100.,75.,key.y*100.)
+		if not outside(planes,center,Vector3(50.,76.,50.)): next |= bit
+		bit <<= 1
+	if mask==next: return
+	mask = next
 	var mm := horizon.multimesh
-	if mm.instance_count==0: mm.instance_count = 56*9
-	for i in rows.size():
-		var item: Array = rows[i]
-		mm.set_instance_transform(i,Transform3D(Basis.from_scale(item[1]),item[0]))
-		mm.set_instance_color(i,item[2])
-	mm.visible_instance_count = rows.size()
+	var count := 0
+	bit = 1
+	for key in cells:
+		if mask & bit:
+			for item: Array in cells[key]:
+				mm.set_instance_transform(count,Transform3D(Basis.from_scale(item[1]),item[0]))
+				mm.set_instance_color(count,item[2])
+				count += 1
+		bit <<= 1
+	mm.visible_instance_count = count
 
 func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Array, buildings: Array):
+	mask = -1
 	var sx := signi(int(p.x))
 	var sz := signi(int(p.z))
 	var variant := style(key,sx,sz)
@@ -104,7 +191,12 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 			if i==count-1 or area==0:
 				road.append([top+shift+Vector3.UP*3.15,size*Vector3(1.03,.07,1.03),BRONZE if area<2 else ALLOY,3])
 		if not meshes.has(variant): meshes[variant] = _plant(variant)
-		Kit.place(body,meshes[variant],"Mechanical",128.).position = top+Vector3.UP*count*3.15
+		var plant := Kit.place(body,meshes[variant],"Mechanical",128.)
+		plant.position = top+Vector3.UP*count*3.15
+		var bounds := plant.mesh.get_aabb()
+		var extent := bounds.position.abs().max(bounds.end.abs())
+		var clearance := Vector3(dims.x*.5,0,dims.y*.5)-Vector3(extent.x+.1,0,extent.z+.1)
+		plants[plant] = AABB(body.position+top,clearance/(3.15*count+extent.y))
 	# Keep the existing detailed podium and run the pilasters to the actual roof.
 	var h := dims.z-12.6
 	for j in [-1,1]:
@@ -115,6 +207,7 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 	var id := 10+area*4+variant
 	if not meshes.has(id): meshes[id] = _front(area,variant)
 	var node := Kit.place(body,meshes[id],"UpperFront",88.)
+	exterior.append(node)
 	var orient := (0 if sx<0 else 3) if sz<0 else (1 if sx<0 else 2)
 	node.transform = Transform3D(Basis.from_scale(Vector3(dims.x*.05,1.,dims.y*.05))*Basis(Vector3.UP,orient*PI*.5),p-Vector3.UP*.09)
 

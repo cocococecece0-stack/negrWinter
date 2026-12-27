@@ -84,6 +84,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				body.add_child(venue)
 				venue.position = base
 				venue.setup(manager,area,w,d)
+				_opening(body,base,w,venue.front,venue.back)
 				continue
 			# Low courtyards interrupt the skyline, with walkable pergolas.
 			if area == 2 and sx == sz:
@@ -311,9 +312,15 @@ func use(rewind: bool) -> bool:
 		return true
 	return false
 
+# Use the active view, including photo mode. Never hide the building shell,
+# gameplay nodes or shadow casters when the camera looks into a closed room.
+func _process(_dt: float):
+	if city and city.aurelia:
+		skyline.stream(city.center)
+		skyline.update_view(get_viewport().get_camera_3d(),city.tiles)
+
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
-	skyline.stream(city.center)
 	clock += -dt if pulse > 0 and ending=="rewind" else dt
 	_update_life(dt)
 	if raining:
@@ -658,6 +665,11 @@ func _exit_tree():
 		city.masonry.set_shader_parameter("echo_radius",-1.)
 		city.basic.set_shader_parameter("rain_wetness",0.0)
 
+static func _opening(body: Node3D, base: Vector3, width: float, front: float, back: float):
+	if not body.has_meta("openings"): body.set_meta("openings",[])
+	var start := body.global_position+base+Vector3(-width*.5+.35,.2,front+.35)
+	body.get_meta("openings").append(AABB(start,Vector3(width-.7,4.1,back-front-.7)))
+
 static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3, w: float, d: float, height: float, color: Color, area: int):
 	var upper := Vector3(w,height-5.0,d)
 	var upper_pos := base+Vector3.UP*(height*.5+2.41)
@@ -699,3 +711,4 @@ static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3
 	body.add_child(gallery)
 	gallery.position = base
 	gallery.setup(manager,area,w,d)
+	_opening(body,base,w,-d*.5,d*.5)
