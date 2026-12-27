@@ -75,7 +75,13 @@ func _mount(cell):
 	_retain_street(cell)
 	var yard = get_parent()
 	_skin(yard.machine.get_node("TravellingCrane"))
-	_skin(yard.get_node("Pendant"))
+	var controls := ShaderMaterial.new()
+	controls.shader = preload("res://native/xinhai_hx07.gdshader")
+	for suffix in ["","_n","_arm"]:
+		controls.set_shader_parameter("steel"+suffix,finish.get_shader_parameter("steel"+suffix))
+	var panel := yard.get_node("Pendant") as MeshInstance3D
+	panel.material_override = controls
+	if city.Visual.mobile(): panel.lod_bias = .75
 	var quay := cell.get_node("GantryWalk") as MeshInstance3D
 	var shop = preload("res://native/xinhai_shipyard_shop.gd")
 	if meshes.is_empty():

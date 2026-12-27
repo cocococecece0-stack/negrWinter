@@ -73,7 +73,12 @@ func setup(city, flag: int):
 		# pedestal collider, interaction distance, workers and cargo beds.
 		var iron = preload("res://native/xinhai_shipyard_steel.gd")
 		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
-		iron.place(self,iron.new().console(),"Pendant",58.).position = console-Vector3.UP*.54
+		var asset := preload("res://assets/shipyard/hx07.glb").instantiate()
+		var source := asset as MeshInstance3D
+		if not source:
+			source = asset.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+		iron.place(self,source.mesh,"Pendant",58.).position = console-Vector3.UP*.54
+		asset.free()
 		var port := preload("res://native/xinhai_shipyard.gd").new()
 		port.name = "Shipyard"
 		port.city = city
