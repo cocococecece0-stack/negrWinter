@@ -13,6 +13,27 @@ func _run() -> void:
 	var demo = Demo.instantiate()
 	demo.save_slot = "scene_test"
 	root.add_child(demo)
+	await physics_frame
+	await physics_frame
+	var interiors = demo.interiors
+	for key in ["flat01","flat02","shop","workshop"]:
+		var prefix := "morozov/north/demo/"+str(key)
+		var fittings: MeshInstance3D = interiors.suites[key]
+		var at: Vector3 = fittings.get_parent_node_3d().position
+		var ray := PhysicsRayQueryParameters3D.create(at+Vector3(0,1.6,1.),at+Vector3(-1.31,1.27,3.5))
+		var hit := fittings.get_world_3d().direct_space_state.intersect_ray(ray)
+		assert(hit.collider==interiors.plates[prefix+"/light"])
+		assert(fittings.mesh.get_surface_count()==1)
+		assert(fittings.mesh.surface_get_array_index_len(0)<19500)
+		assert(fittings.material_override.get_shader_parameter("ash").get_width()==1024)
+		assert(interiors.interact(prefix+"/light"))
+		assert(fittings.material_override.get_shader_parameter("service_power")==0.)
+		assert(demo.world.rewind_object(prefix+"/light"))
+		assert(fittings.material_override.get_shader_parameter("service_power")==1.)
+		assert(interiors.interact(prefix+"/door"))
+		assert(interiors.door_colliders[prefix+"/door"].position.x>1.)
+		assert(demo.world.rewind_object(prefix+"/door"))
+		assert(interiors.door_colliders[prefix+"/door"].position.x==0.)
 	assert(demo.structure.sections.size() == 15)
 	assert(demo.interiors.devices.size() == 9)
 	assert(demo.player is CharacterBody3D)

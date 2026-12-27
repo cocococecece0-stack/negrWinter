@@ -8,6 +8,9 @@ var devices: Dictionary = {}
 var visuals: Dictionary = {}
 var door_colliders: Dictionary = {}
 var powered := true
+var suites := {}
+var plates := {}
+const Joinery = preload("res://native/morozov_joinery.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 
 func build(state_manager: Node) -> void:
@@ -66,9 +69,16 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	_box(room, Vector3(2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
 	_box(room, Vector3(0, 3.15, 0), Vector3(8, .16, 7), tint, shell)
 	_box(room, Vector3(0, 4.3, 3.5), Vector3(2, 3.4, .25), tint, shell)
+	# The movable 1.4 m slab now seals the existing two-metre opening.
+	# The outer jambs leave a clear passage for the .76 m player capsule.
+	for side in [-1.,1.]:
+		_box(room,Vector3(side*.85,1.3,3.5),Vector3(.3,2.6,.232),Color("514338"),shell)
+	shell.box(Vector3(0,2.555,3.5),Vector3(1.42,.11,.232),Color("514338"),Kit.ASH)
 	var walls := Kit.place(room,shell.bake(),"RoomShell",0.)
 	walls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	preload("res://native/morozov_rooms.gd").new().build(room, label)
+	var key := label.to_lower().replace(" ","")
+	suites[key] = room.get_node("Fittings")
 
 func _register_device(id: String, kind: String, position: Vector3, initial_on: bool) -> void:
 	var node := Node3D.new()
@@ -79,16 +89,37 @@ func _register_device(id: String, kind: String, position: Vector3, initial_on: b
 	if kind == "light":
 		var lamp := OmniLight3D.new()
 		lamp.light_energy = 1.1
-		lamp.omni_range = 8.0
+		lamp.omni_range = 7.4
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 19.
+		lamp.distance_fade_length = 9.
 		lamp.light_color = Color(1.0, 0.79, 0.55)
 		node.add_child(lamp)
 		visuals[id] = lamp
+		# A raycast on this physical wall switch resolves to the existing
+		# registered light. No additional save keys or interaction bindings.
+		var plate := _box(node,Vector3(-1.31,-1.43,3.31),Vector3(.263,.31,.126),Color("e2d6b9"))
+		plate.name = "Switch"
+		var rocker := MeshInstance3D.new()
+		var button := BoxMesh.new()
+		button.size = Vector3(.15,.195,.047)
+		rocker.mesh = button
+		rocker.position.z = -.078
+		var enamel := StandardMaterial3D.new()
+		enamel.albedo_color = Color("354948")
+		rocker.material_override = enamel
+		rocker.name = "Rocker"
+		plate.add_child(rocker)
+		plates[id] = plate
 	else:
 		var shape_size := Vector3(1.4, 2.5, 0.18) if kind == "door" else Vector3(0.8, 1.0, 0.4)
 		var block := _box(node, Vector3.ZERO, shape_size, Color(0.40, 0.29, 0.22) if kind == "door" else Color(0.24, 0.32, 0.36))
 		visuals[id] = block
 		if kind == "door":
 			door_colliders[id] = block
+			var door_skin := block.get_child(0) as MeshInstance3D
+			door_skin.mesh = Joinery.slab(id.get_base_dir().get_file())
+			door_skin.material_override = null
 	world.register_object(id, node, 1.0)
 	if not world.states[id].has("active"):
 		world.states[id]["active"] = initial_on
@@ -113,6 +144,10 @@ func _update_device(id: String) -> void:
 	elif kind == "light":
 		var light: OmniLight3D = visuals[id]
 		light.visible = on and powered
+		var suite: MeshInstance3D = suites[id.get_base_dir().get_file()]
+		suite.material_override.set_shader_parameter("service_power",1. if light.visible else 0.)
+		var plate: StaticBody3D = plates[id]
+		plate.get_node("Rocker").rotation_degrees.x = -15. if on else 15.
 	else:
 		var box: Node3D = visuals[id]
 		box.rotation_degrees.z = 0 if on else 25
@@ -142,3 +177,22 @@ func get_device_ids() -> Array[String]:
 		result.append(id)
 	return result
 
+
+# All walls and ceilings are solid. The only sightline into these interiors
+# is the sliding doorway. Keep shadows and collisions on the shell at all times.
+func _process(_delta: float):
+	var camera := get_viewport().get_camera_3d()
+	if camera==null: return
+	var eye := to_local(camera.global_position)
+	for key in suites:
+		var detail: MeshInstance3D = suites[key]
+		var offset := eye-detail.get_parent_node_3d().position
+		var near_room := absf(offset.x)<4.2 and offset.z> -3.72 and offset.z<3.76 and offset.y<3.25
+		var through_door := offset.z>=3.25 and offset.y<3.3 and offset.length_squared()<1100.
+		var id := "morozov/north/demo/"+str(key)
+		var open: bool = door_colliders[id+"/door"].position.x>1.
+		var show_room := near_room or (open and through_door)
+		if detail.visible!=show_room:
+			detail.visible = show_room
+			plates[id+"/light"].get_child(0).visible = show_room
+			plates[id+"/light"].get_node("Rocker").visible = show_room

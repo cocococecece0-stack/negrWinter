@@ -6,18 +6,28 @@ const IRON = Color("39494e")
 const LINEN = Color("d6cdb6")
 const TEAL = Color("3e706d")
 const RED = Color("a04936")
-var surface := SurfaceTool.new()
+const Kit = preload("res://native/architecture_mesh.gd")
+var m := Kit.new()
 var cube := BoxMesh.new()
 var cushion := SphereMesh.new()
 var tin := CylinderMesh.new()
 var room: Node3D
 
 func piece(p: Vector3, size: Vector3, colour: Color, mesh: PrimitiveMesh = cube):
+	var finish := Kit.ASH if colour==OAK or colour==EDGE else Kit.METAL if colour==IRON else Kit.PAINT
+	if mesh==cube:
+		if size.y<.03 and size.x>2.: finish = Kit.CLOTH
+		if p.x>1. and absf(p.z+1.8)<.01 and size.y>.27 and colour!=EDGE: finish = Kit.CLOTH
+		m.box(p,size,colour,finish)
+		return
 	var data := mesh.get_mesh_arrays()
-	for idx in data[Mesh.ARRAY_INDEX]:
-		surface.set_color(colour.srgb_to_linear())
-		surface.set_normal((data[Mesh.ARRAY_NORMAL][idx] / size).normalized())
-		surface.add_vertex(p + data[Mesh.ARRAY_VERTEX][idx] * size)
+	var start := m.vertices.size()
+	for i in data[Mesh.ARRAY_VERTEX].size():
+		m.vertices.append(p+data[Mesh.ARRAY_VERTEX][i]*size)
+		m.normals.append((data[Mesh.ARRAY_NORMAL][i]/size).normalized())
+		m.colors.append(colour)
+		m.finishes.append(Vector2(Kit.CLOTH if mesh==cushion else Kit.METAL,0))
+	for index in data[Mesh.ARRAY_INDEX]: m.indices.append(start+index)
 
 func solid(p: Vector3, size: Vector3):
 	var body := StaticBody3D.new()
@@ -38,7 +48,7 @@ func table(x: float, z: float, width: float, height: float):
 
 func build(parent: Node3D, label: String):
 	room = parent
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	m.lod_error = .046
 	cushion.radial_segments = 12
 	cushion.rings = 6
 	cushion.height = 1
@@ -107,13 +117,9 @@ func build(parent: Node3D, label: String):
 			table(-1.83,1.08,2.7,.98)
 			piece(Vector3(-1.4,1.18,1.07),Vector3(.58,.31,.45),IRON)
 			piece(Vector3(-1.4,1.43,1.07),Vector3(.44,.23,.09),TEAL)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = .79
-	surface.set_material(mat)
-	surface.index()
-	var instance := MeshInstance3D.new()
-	instance.name = "Fittings"
-	instance.mesh = surface.commit()
-	instance.visibility_range_end = 31
-	room.add_child(instance)
+	preload("res://native/morozov_joinery.gd").dress(m,label,accent)
+	var instance := Kit.place(room,m.bake(),"Fittings",31.)
+	# Door and breaker state can be restored independently for each room.
+	instance.material_override = instance.mesh.surface_get_material(0).duplicate()
+	var zone := ["Flat 01","Flat 02","Shop","Workshop"].find(label)+1
+	instance.material_override.set_shader_parameter("suite",float(zone))

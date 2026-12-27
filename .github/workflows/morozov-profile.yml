@@ -44,8 +44,8 @@ jobs:
             for tree in before after; do
               echo "PROFILE $backend $tree"
               export XDG_DATA_HOME="$(mktemp -d)"
-              timeout 260 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method "$backend" --resolution 640x360 --script "$PWD/after/tools/city_profile.gd" -- --touch --winter-profile 2>&1 | tee /tmp/profile.log
-              test "$(grep -c ' draws=' /tmp/profile.log)" = 5
+              timeout 420 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method "$backend" --resolution 640x360 --script "$PWD/after/tools/city_profile.gd" -- --touch --winter-profile 2>&1 | tee /tmp/profile.log
+              test "$(grep -c ' draws=' /tmp/profile.log)" = 8
               if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' /tmp/profile.log; then exit 1; fi
             done
           done

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Indexed, flat-shaded joinery. All finishes share one opaque draw surface.
 ## Dimensions are metres. Faces are listed counterclockwise from the outside.
-enum { STONE, METAL, GLASS, LIGHT, SNOW, PAINT, OXIDE }
+enum { STONE, METAL, GLASS, LIGHT, SNOW, PAINT, OXIDE, ASH, PARQUET, TILE, CLOTH }
 var vertices := PackedVector3Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
