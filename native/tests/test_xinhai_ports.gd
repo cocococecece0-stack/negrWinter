@@ -6,7 +6,7 @@ func select_port(i: int):
 	await process_frame
 	await process_frame
 	assert(demo.transit.opened and demo.transit.local_row.visible)
-	assert(not demo.transit.local_stops[4].visible)
+	assert(demo.transit.local_stops[4].visible and demo.transit.local_stops[4].text.contains("Погода"))
 	if i%2:
 		var key := InputEventKey.new()
 		key.keycode = KEY_F2 if i==1 else KEY_F4

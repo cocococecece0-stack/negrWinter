@@ -27,8 +27,24 @@ var elapsed := 0.
 var aboard := false
 var error := 0.
 
+var sky := preload("res://native/xinhai_sky.gd").new()
+
+func set_sky(index: int):
+	sky.select(index)
+
+func cycle_time():
+	set_sky(sky.mode+1)
+
+func _unhandled_key_input(event: InputEvent):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F6 and not city.scene.transit.opened:
+		cycle_time()
+		get_viewport().set_input_as_handled()
+
 func setup(manager):
 	city = manager
+	add_child(sky)
+	sky.setup(manager)
+	view.setup(self)
 	var stored = city.scene.world.progress.get(KEY,0)
 	if stored is int or stored is float:
 		var bits := int(stored)
@@ -62,6 +78,7 @@ func setup(manager):
 		city._batch(gate,[[Vector3(1.45,.44,0),Vector3(.15,.88,1.),GOLD,3],
 			[Vector3(1.45,1.7,side*.45),Vector3(.13,2.2,.1),INK,3]],city.basic)
 	city._batch(car,frame,city.basic)
+	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
 	passenger.setup(city.canal.shape,city.canal.cloth,RED,7)
 	passenger.rotation.y = PI*.5
@@ -227,3 +244,9 @@ func _save(key: String, value: int) -> bool:
 		return false
 	error = 0.
 	return true
+
+var view := preload("res://native/xinhai_view.gd").new()
+
+func _process(_delta: float):
+	var camera := get_viewport().get_camera_3d()
+	if city and camera: view.update(self,camera)
