@@ -63,6 +63,13 @@ func _run():
 		var gables := 0
 		var service := 0
 		var tile: Node3D = city.tiles[city.center]
+		if i==5:
+			var kit = city.fronts.winter
+			assert(kit.court_hidden(Vector3(22,11,18),31.5))
+			assert(not kit.court_hidden(Vector3(-18,3,-11),31.5))
+			assert(not kit.court_hidden(Vector3(38,2,-6),31.5))
+			assert(not kit.court_hidden(Vector3(22,33,18),31.5))
+			assert(kit.courtyards.size()<=8 and not kit.courtyards.is_empty())
 		if i<8:
 			assert(tile.has_node("WaitingRoom"))
 			assert(tile.has_node("StationStreetScan"))
@@ -82,6 +89,7 @@ func _run():
 		else:
 			assert(city.fronts.winter.models.is_empty())
 			assert(city.fronts.winter.returns.is_empty())
+			assert(city.fronts.winter.courtyards.is_empty())
 		for batch in city.tiles[city.center].get_children():
 			if batch is MeshInstance3D and batch.mesh in city.fronts.winter.returns.values():
 				service += 1

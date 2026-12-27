@@ -369,6 +369,26 @@ func travel(i: int) -> bool:
 	seconds = 0
 	return true
 
+var _last_eye := Vector3.INF
+var _last_cell := Vector2i(-999,-999)
+
+func _process(_delta: float):
+	# Skip distant cells outside the render range plus a diagonal margin.
+	# Use the active camera (including photo mode), never a cached player pose.
+	if fronts.winter.courtyards.is_empty(): return
+	var camera := get_viewport().get_camera_3d()
+	if camera==null: return
+	var eye := camera.global_position
+	if _last_cell==center and eye.distance_squared_to(_last_eye)<.16: return
+	_last_cell = center
+	_last_eye = eye
+	var radius := 98. if fronts.winter.mobile else 148.
+	for back in get_tree().get_nodes_in_group("morozov_tower_courts"):
+		var offset: Vector3 = eye-back.global_position
+		if offset.length_squared()>radius*radius: continue
+		var local_eye: Vector3 = back.to_local(eye)
+		back.visible = not fronts.winter.court_hidden(local_eye,back.get_meta("roof_height"))
+
 func _physics_process(dt: float):
 	if not is_instance_valid(scene): return
 	if night_city:
