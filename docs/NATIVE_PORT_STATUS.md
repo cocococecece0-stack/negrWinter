@@ -21,3 +21,7 @@
 ## Four-city street architecture · 2026-12-27
 
 [PR #26](https://github.com/cocococecece0-stack/negrWinter/pull/26) merged as `004dec7b3fb352808db0e2df468644cca66e3701` after gameplay tests, software Vulkan Mobile and OpenGL checks, desktop exports and unsigned arm64 compilation. New street-corner meshes, weathered surfaces and city-specific silhouettes preserve the existing routes and save format. The courtyard test dropped from 309 to 96 visible draw calls. Software frame times rose in all five samples. The [handoff](handoff/CURRENT_STATE.md) records the exact views, costs and limits. Physical iPhone performance remains unverified.
+
+## 2026-12-27 — Photographic street surfaces, PR #37
+
+Open [PR #37](https://github.com/cocococece0-stack/negrWinter/pull/37) builds on `76ea81c`. Gameplay revision `c3dab7e` adds three CC0 models and seven 1K PBR surface sets. The electrical cabinet keeps its interactive ID, pivot and restoration state. Snow tracks, precast panels, Copper Quarter brick, venue marble, quay pavers and ferry wood use physical scale. No Noctis files, map extents, music, controls or save schemas changed. [Paired Mobile and GL measurements, CI runs and limitations](PHOTOGRAPHIC_STREETS.md) include additional memory, the café outlier and the intermediate macOS resource warning. Physical iPhone performance and independent acceptance remain open.
