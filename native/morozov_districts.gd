@@ -32,7 +32,7 @@ func _weather_light(mode: int):
 var tower_material := ShaderMaterial.new()
 var masonry := ShaderMaterial.new()
 var basic := ShaderMaterial.new()
-enum Finish { PAINT, ROAD, SNOW, METAL, CEMENT }
+enum Finish { PAINT, ROAD, SNOW, METAL, CEMENT, LAMP }
 var cube := BoxMesh.new()
 var fronts := preload("res://native/city_fronts.gd").new()
 var pin: Node3D
@@ -157,7 +157,8 @@ func _batch(parent: Node3D, items: Array, mat: Material, structure := false):
 		mm.set_instance_color(i,item[2])
 		if mm.use_custom_data:
 			var finish: int = item[3] if item.size() > 3 else Finish.METAL
-			mm.set_instance_custom_data(i,Color(float(finish) * .25,0,0,1))
+			var code := Color(0,1,0,1) if finish==Finish.LAMP else Color(float(finish)*.25,0,0,1)
+			mm.set_instance_custom_data(i,code)
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = mm
 	batch.material_override = mat
@@ -198,6 +199,11 @@ func _build(key: Vector2i):
 			if key == Vector2i.ZERO and absi(offset) < 22: continue
 			ground.append([Vector3(side*7.5,2.95,offset),Vector3(.14,6,.14),Color("465159")])
 			ground.append([Vector3(side*6.8,5.88,offset),Vector3(1.6,.16,.38),Color("cfac73")])
+			if id==8:
+				# A visible emitter under the existing arm, no extra OmniLights.
+				ground.append([Vector3(side*6.64,5.765,offset),Vector3(1.14,.084,.31),Color("ffb05f"),Finish.LAMP])
+				ground.append([Vector3(side*7.5,.37,offset),Vector3(.32,.95,.32),Color("344756"),Finish.METAL])
+				ground.append([Vector3(side*7.5,.91,offset),Vector3(.23,.13,.23),Color("bc8252"),Finish.METAL])
 		for offset in [-29,29]:
 			ground.append([Vector3(side*7.12,-.045,offset),Vector3(.22,.12,41),snow,Finish.CEMENT])
 	for i in 10:
