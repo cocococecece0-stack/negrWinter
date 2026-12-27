@@ -57,8 +57,6 @@ func _gate(body, items: Array, glow: Array, at: Vector3):
 	for side in [-1,1]:
 		_block(body,items,at+Vector3(side*3.,3.,0),Vector3(.9,6.,1.6),INK)
 		glow.append([at+Vector3(side*2.48,3.,0),Vector3(.13,6.,1.66),Color.WHITE])
-		for j in 5:
-			items.append([at+Vector3(side*(2.8-j*.55),6.+j*.59,0),Vector3(1.26,.76,1.58),BRASS,3])
 	items.append([at+Vector3.UP*9.,Vector3(1.,1.8,1.7),INK,4])
 	glow.append([at+Vector3.UP*9.,Vector3(.35,1.1,1.8),Color.WHITE])
 
@@ -75,15 +73,10 @@ func _build(i: int):
 			var base := Vector3(17.*edge,0,5.+11.*j)
 			var h := 12.+(j+i*2)%4*5.
 			_block(body,stone,base+Vector3.UP*(h*.5-3.),Vector3(3.,h+6.,4.),INK)
-			for k in 5:
-				var w := 4.-k*.82
-				stone.append([base+Vector3.UP*(h+k*1.7),Vector3(w,1.8,w),STONE,4])
 			glow.append([base+Vector3(-1.54*edge,h*.5,0),Vector3(.1,h*.72,.27),Color.WHITE])
-			# Inverted spires below the broken skyline.
-			for k in 4:
-				stone.append([base+Vector3(edge*17.,23.+k*4.,0),Vector3(1.+k*3.,4.,1.+k*3.),INK,4])
 		_block(body,stone,Vector3(edge*10.75,.58,.25),Vector3(16.5,1.35,.5),INK)
 		_block(body,stone,Vector3(edge*5.75,.58,-23.25),Vector3(6.5,1.35,.5),INK)
+	preload("res://native/noctis_architecture.gd").court(body,i)
 	_gate(body,stone,glow,EXIT)
 	if i>0: _gate(body,stone,glow,BACK)
 	var seal: Vector3 = SEALS[i]+Vector3(2. if i!=1 else -2.,0,0)

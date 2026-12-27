@@ -34,41 +34,23 @@ func _make_material(key: String, tint: Color) -> void:
 		preload("res://native/morozov_surface_detail.gd").apply(mat, key)
 	materials[key] = mat
 
-func _block(pos: Vector3, size: Vector3, material: String, collision := false) -> Node3D:
-	var root := StaticBody3D.new()
-	root.position = pos
-	var mesh := MeshInstance3D.new()
-	var shape := BoxMesh.new()
-	shape.size = size
-	mesh.mesh = shape
-	mesh.material_override = materials[material]
-	root.add_child(mesh)
-	if collision:
+func _build() -> void:
+	# Road, frost and painted markings share the district's pavement batch.
+	var sidewalks := preload("res://native/morozov_instancing.gd").new()
+	for side in [-1.,1.]:
+		var body := StaticBody3D.new()
+		body.position = Vector3(side*7.,-.08,0)
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = size
+		box.size = Vector3(4,.18,42)
 		col.shape = box
-		root.add_child(col)
-	add_child(root)
-	return root
-
-func _build() -> void:
-	_block(Vector3(0, -0.15, 0), Vector3(10, 0.12, 42), "asphalt")
-	for side in [-1, 1]:
-		_block(Vector3(side * 7, -0.08, 0), Vector3(4, 0.18, 42), "concrete", true)
-		for index in 7:
-			var z := -18.0 + index * 6.0
-			_block(Vector3(side * 9.0, 0.15, z), Vector3(1.5, 0.45, 1.6), "snow")
+		body.add_child(col)
+		add_child(body)
+		sidewalks.box(materials.concrete,body.position,box.size)
+	sidewalks.build(self)
 	lighting = preload("res://native/morozov_lighting.gd").new()
 	lighting.name = "Lighting"
 	add_child(lighting)
 	var cars := preload("res://native/morozov_parked_cars.gd").new()
 	cars.name = "ParkedCars"
 	add_child(cars)
-	for index in 8:
-		var z_ice := -17.0 + index * 4.7
-		var x_ice := -1.8 if index % 2 == 0 else 1.5
-		_block(Vector3(x_ice, -0.083, z_ice), Vector3(1.35, 0.015, 2.2), "ice")
-	for index in 12:
-		_block(Vector3(0, -0.075, -19 + index * 3.5), Vector3(0.15, 0.01, 1.6), "snow")
-

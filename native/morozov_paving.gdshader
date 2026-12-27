@@ -7,11 +7,12 @@ uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap_a
 uniform sampler2D asphalt_r : repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D metal_r : repeat_enable, filter_linear_mipmap;
+uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
 uniform float rain_wetness : hint_range(0.,1.) = 0.;
 uniform float frost = 0.;
 uniform bool obsidian = false;
@@ -38,6 +39,7 @@ void fragment(){
 	float near_detail = 1.-smoothstep(30.,92.,distance_m);
 	vec3 radiance = vec3(0.);
 	float metalness = 0.;
+	float occlusion = 1.;
 	vec3 colour = tint;
 	float rough = .84;
 	vec3 bump = vec3(.5,.5,1.);
@@ -52,11 +54,19 @@ void fragment(){
 		strength = .67;
 		float puddle = 0.;
 		if(rain_wetness>.0) {
-			puddle = smoothstep(.35,.68,texture(asphalt_r,metres*.035).r)*rain_wetness;
+			// The source map is mostly .69-.84. A wider low threshold
+			// floods the entire boulevard and turns asphalt into a mirror.
+			float basin = texture(asphalt_r,metres*vec2(.036,.021)).r;
+			puddle = smoothstep(.715,.829,basin)*rain_wetness*near_detail;
 		}
 		rough = mix(rough,.075,puddle);
 		colour *= mix(1.,.56,puddle);
 		strength *= 1.-.85*puddle;
+		if (night_rain) {
+			// Wet aggregate keeps a cool, broken reflection between the lamps.
+			rough = max(rough,.17+.19*(1.-puddle));
+			colour *= vec3(.61,.78,1.);
+		}
 		// Ripples are anchored in street metres. Suppress at grazing angles
 		// and in the distance so the rings never become a flickering grid.
 		if (puddle>.02 && length(VERTEX)<22.) {
@@ -82,20 +92,32 @@ void fragment(){
 			vec2 separation = (lamp-vec2(6.8,lamp.y<29.?19.:39.))*vec2(.95,.32);
 			float halo = 1./(1.+dot(separation,separation)*2.);
 			radiance += vec3(1.,.57,.23)*halo*puddle*(night_rain ? 1.3 : .24);
+			// Fixed 100 m blocks. Analytic ribbons, no framebuffer readback.
+			vec2 reflected = world.xz + ray.xz*(9./max(.12,ray.y));
+			vec2 shop = abs(mod(reflected+50.,100.)-50.);
+			float strip = 1.-smoothstep(.1,1.45,abs(min(shop.x,shop.y)-18.));
+			float ribs = smoothstep(.18,.48,fract(max(shop.x,shop.y)/3.2));
+			radiance += vec3(.09,.27,.37)*strip*ribs*puddle*visibility;
 		}
 		if(frost>0. && distance_m<92.) {
 			// Intersections use the closest of the two crossing streets.
 			vec2 road = abs(mod(world.xz+50.,100.)-50.);
-			float curb = min(road.x,road.y);
-			float tracks = abs(abs(curb-3.45)-.84);
-			float tread = 1.-smoothstep(.11,.27,tracks);
-			float grain = texture(snow,metres*.23).r;
-			float bank = smoothstep(4.7,6.99,curb+1.4*(grain-.77));
-			float slush = clamp(bank+frost*(.12+.24*grain),0.,1.)*(1.-.92*tread)*near_detail;
-			colour = mix(colour,vec3(.53,.63,.72)*grain,slush);
-			rough = mix(rough,.9,slush);
-			rough *= 1.-.25*tread*near_detail;
-			strength *= 1.-.5*slush;
+			bool yard = abs(world.x)<5.1 && abs(world.z)<21.;
+			float curb = yard ? road.x : min(road.x,road.y);
+			float grain = texture(snow,metres*.26).r;
+			float fleck = texture(asphalt_r,metres*vec2(.83,.47)).r;
+			float lane = yard ? 2.26 : 3.45;
+			float tracks = abs(abs(curb-lane+.065*sin(world.z*.32))-.84);
+			float tread = 1.-smoothstep(.09,.28,tracks+.12*(fleck-.5));
+			float rim = curb/(yard ? 5. : 7.);
+			float bank = smoothstep(.48,1.,rim+.55*(grain-.75));
+			float slush = smoothstep(.42,.91,grain*.47+fleck*.29+bank*.61+frost*.42);
+			slush *= (1.-.87*tread)*near_detail;
+			float ice = smoothstep(.42,.77,damp+.42*tread)*(1.-slush)*near_detail;
+			colour = mix(colour,vec3(.54,.65,.77)*grain,slush);
+			colour += vec3(.032,.049,.064)*ice;
+			rough = mix(mix(rough,.91,slush),.13,ice);
+			strength *= 1.-.4*slush-.68*ice;
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;
@@ -106,17 +128,24 @@ void fragment(){
 		rough = .76+.19*drift;
 		strength = .28;
 	} else if(kind > 2.5 && kind < 3.5){
-		vec2 st = metres*.56;
+		vec2 st = metres/2.5;
 		float grain = dot(texture(metal,st).rgb,vec3(.21,.72,.07));
 		colour *= .68 + 1.7*grain;
 		if(distance_m<92.) bump = texture(metal_n,st).rgb;
-		rough = .26+.55*texture(metal_r,st).r;
+		vec2 arm = texture(metal_arm,st).rg;
+		occlusion = arm.r;
+		rough = .26+.55*arm.g;
 		metalness = .28;
 	} else if(kind > 3.5){
-		vec2 st = metres*.48;
+		vec2 st = metres*(obsidian ? .5 : 1.);
 		colour *= .48+1.35*texture(cement,st).rgb;
-		if(distance_m<92.) bump = texture(cement_n,st).rgb;
 		rough = .79;
+		if(distance_m<92.) {
+			bump = texture(cement_n,st).rgb;
+			vec2 arm = texture(cement_arm,st).rg;
+			occlusion = arm.r;
+			rough = mix(rough,clamp(arm.g,.36,.96),near_detail);
+		}
 		if(obsidian) {
 			// Stagger courses on walls; use wider, square flags on the walkways.
 			vec2 tile = metres*(abs(top)>.5 ? vec2(.7) : vec2(.59,1.24));
@@ -125,7 +154,7 @@ void fragment(){
 			float bevel = 1.-smoothstep(.004,.024,min(edge.x,edge.y));
 			float joint = bevel*near_detail;
 			colour *= vec3(.81,.79,.96)*(1.-.58*joint);
-			rough = .46+.32*joint;
+			rough = .21+.42*rough+.28*joint;
 			metalness = .13;
 			if(top>.5) {
 				float pulse = .5+.5*sin(world.z*.38+world.x*.22-TIME*.82);
@@ -138,6 +167,7 @@ void fragment(){
 		}
 	}
 	ALBEDO = colour;
+	AO = mix(1.,occlusion,near_detail);
 	METALLIC = metalness;
 	EMISSION = radiance;
 	ROUGHNESS = rough;

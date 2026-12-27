@@ -6,22 +6,22 @@ var tree_count := 0
 const TREE_PATH := "res://assets/environment/"
 
 func _ready() -> void:
-	var snow := _mat(Color(0.78, 0.86, 0.93), 0.94)
+	var snow: Material = get_parent().get_node("WinterStreet").materials.snow
 	var metal := _mat(Color(0.20, 0.25, 0.30), 0.47)
 	var bark := _mat(Color(0.19, 0.16, 0.15), 0.96)
 	var needles := _mat(Color(0.10, 0.23, 0.22), 0.91)
 	var concrete := _mat(Color(0.39, 0.42, 0.45), 0.92)
-	var ice := _mat(Color(0.56, 0.69, 0.76), 0.19)
+	var ice: Material = get_parent().get_node("WinterStreet").materials.ice
 	# One MultiMesh draw per material and primitive type, no per-prop scripts.
 	var drift := SphereMesh.new()
 	drift.radius = .5
 	drift.height = 1.0
-	drift.radial_segments = 12
-	drift.rings = 6
+	drift.radial_segments = 9
+	drift.rings = 4
 	_add_batch(drift, snow, _snow_drifts())
 	_batch_boxes(_curbs(), concrete, Vector3.ONE)
 	_batch_boxes(_bollards(), metal, Vector3.ONE)
-	_batch_boxes(_icy_edges(), ice, Vector3.ONE)
+	_add_batch(drift,ice,_icy_edges())
 	if not _real_firs():
 		_batch_cylinders(_tree_trunks(), bark, 0.13, 2.3)
 		_batch_cones(_tree_canopies(), needles, 1.2, 3.1)
@@ -78,7 +78,8 @@ func _snow_drifts() -> Array[Transform3D]:
 		for i in 20:
 			var z := -19.0 + i * 2.0
 			var width := 0.42 + float((i * 7) % 6) * 0.12
-			items.append(_transform(Vector3(side * 9.8, 0.12, z), Vector3(width, 0.12, 0.9)))
+			items.append(_transform(Vector3(side*9.2,.015,z),Vector3(1.6+width,.4+width*.4,3.25)))
+			items.append(_transform(Vector3(side*4.95,-.06,z+.33),Vector3(width*1.4,width*.37,2.9)))
 	return items
 
 func _curbs() -> Array[Transform3D]:
@@ -99,8 +100,8 @@ func _icy_edges() -> Array[Transform3D]:
 	var items: Array[Transform3D] = []
 	for i in 17:
 		var z := -18.0 + i * 2.3
-		items.append(_transform(Vector3(-4.62, -0.082, z), Vector3(0.48, 0.015, 1.2)))
-		items.append(_transform(Vector3(4.62, -0.082, z + 0.5), Vector3(0.36, 0.015, 0.8)))
+		items.append(_transform(Vector3(-4.62, -0.082, z), Vector3(0.87, 0.017, 1.95)))
+		items.append(_transform(Vector3(4.62, -0.082, z + 0.5), Vector3(1.12, 0.017, 1.34)))
 	return items
 
 func _tree_trunks() -> Array[Transform3D]:

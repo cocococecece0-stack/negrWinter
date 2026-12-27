@@ -40,6 +40,7 @@ func build(state_manager: Node) -> void:
 			module.position = Vector3((column - 1) * 3.8, 1.5 + floor_index * 2.9, -1.18)
 			add_child(module)
 			modules[id] = module
+			_courtyard(module, floor_index, column)
 			# Facade is a frame, never a solid wall across the opening.
 			_box(module, Vector3(-1.36, 0, 0), Vector3(0.92, 2.72, 0.16), concrete)
 			_box(module, Vector3(1.36, 0, 0), Vector3(0.92, 2.72, 0.16), concrete)
@@ -74,6 +75,36 @@ func build(state_manager: Node) -> void:
 			module.visible = not world.states.get(id, {}).get("destroyed", false)
 	detail.build(self)
 	world.state_changed.connect(_state_changed)
+
+# The player first sees the positive-Z elevation. Retain the open stair
+# doorway and window voids. Every item here falls with its original support.
+func _courtyard(module: Node3D, level: int, column: int):
+	var z := 2.32
+	var side := column-1
+	for edge in [-1.,1.]:
+		_box(module,Vector3(edge*1.83,0,z-.13),Vector3(.13,2.85,.38),concrete)
+		_box(module,Vector3(edge*1.0,0,z),Vector3(.14,1.55,.23),trim)
+	_box(module,Vector3(0,1.39,z-.16),Vector3(3.77,.15,.56),concrete)
+	if level==4:
+		_box(module,Vector3(0,1.53,1.18),Vector3(3.8,.17,2.98),snow_cap)
+		_box(module,Vector3(.82,1.95,1.18),Vector3(.85,.78,.57),concrete)
+		_box(module,Vector3(.82,2.37,1.18),Vector3(1.,.1,.71),snow_cap)
+	if side==0: return
+	_box(module,Vector3(0,.77,z),Vector3(2.16,.13,.22),concrete)
+	_box(module,Vector3(0,-.63,z+.06),Vector3(2.2,.14,.46),concrete)
+	_box(module,Vector3(0,-.53,z+.12),Vector3(2.12,.08,.35),snow_cap)
+	_box(module,Vector3(.26*side,.04,z-.14),Vector3(.08,1.36,.09),trim)
+	_box(module,Vector3(0,.42,z-.14),Vector3(1.93,.07,.09),trim)
+	_box(module,Vector3(side*1.64,0,z+.1),Vector3(.11,2.91,.11),rust)
+	if level==0: return
+	_box(module,Vector3(0,-1.06,z+.45),Vector3(2.55,.16,1.09),concrete)
+	_box(module,Vector3(0,-.65,z+.96),Vector3(2.55,.78,.09),trim if level%2==0 else rust)
+	_box(module,Vector3(0,-.11,z+.96),Vector3(2.61,.08,.15),snow_cap)
+	for i in 7:
+		_box(module,Vector3(i*.4-1.2,-.56,z+1.02),Vector3(.045,.92,.055),trim)
+	for edge in [-1.,1.]:
+		_box(module,Vector3(edge*1.22,-.13,z+.46),Vector3(.075,.08,1.),trim)
+		_box(module,Vector3(edge*1.22,-.56,z+.46),Vector3(.055,.87,.055),rust)
 
 func _box(parent: Node3D, position: Vector3, size: Vector3, material: Material) -> void:
 	detail.box(material,position,size,parent)

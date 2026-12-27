@@ -3,22 +3,20 @@ extends Node3D
 ## Separate from the facade: walls use segmented pieces rather than solid panels.
 var plaster := StandardMaterial3D.new()
 var floor_mat := StandardMaterial3D.new()
+var detail := preload("res://native/morozov_instancing.gd").new()
 
 func _ready() -> void:
 	plaster.albedo_color = Color(0.55, 0.55, 0.51)
 	plaster.roughness = 0.94
+	preload("res://native/morozov_surface_detail.gd").apply(plaster,"concrete")
 	floor_mat.albedo_color = Color(0.29, 0.32, 0.34)
 	_build()
+	detail.build(self)
 
 func _piece(position: Vector3, size: Vector3, mat: Material) -> void:
 	var body := StaticBody3D.new()
 	body.position = position
-	var mesh := MeshInstance3D.new()
-	var cube := BoxMesh.new()
-	cube.size = size
-	mesh.mesh = cube
-	mesh.material_override = mat
-	body.add_child(mesh)
+	detail.box(mat,position,size)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size

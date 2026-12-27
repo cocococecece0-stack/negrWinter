@@ -125,6 +125,13 @@ func _shell():
 	_box(Vector3(0,4.04,front),Vector3(w,1.3,.35),accent,3,true)
 	_box(Vector3(0,3.48,-back+.25),Vector3(w-.6,.15,1.48),DARK)
 	_box(Vector3(0,4.05,-back+.25),Vector3(w-1.,1.05,.21),DARK)
+	# Brass valance with recessed, switchable lighting in the existing glow batch.
+	for i in 2:
+		_box(Vector3(0,3.56+i*.96,-back+.12),Vector3(w-.85,.064,.11),BRASS)
+	for i in 9:
+		var x := (i-4)*(w-1.8)/9.
+		_box(Vector3(x,3.37,-back+.1),Vector3(.95,.08,.34),BRASS)
+		_pane(self,Vector3(x,3.31,-back+.1),Vector3(.81,.045,.21),glow)
 	_label(Label3D.new(),SIGNS[district],Vector3(0,4.05,-back+.12),.012,80.)
 	_label(Label3D.new(),NAMES[district],Vector3(0,3.96,front-.21),.008,28.)
 
@@ -139,6 +146,10 @@ func _entry():
 			var px: float = side*(1.6+j*span*.25)
 			_box(Vector3(px,1.65,front),Vector3(.085,3.5,.18),BRASS)
 		_box(Vector3(x,2.8,front),Vector3(span,.08,.15),BRASS)
+		_box(Vector3(x,.66,front),Vector3(span,.08,.51),BRASS)
+		for bay in 4:
+			var center: float = side*(1.6+(bay+.5)*span*.25)
+			_pane(self,Vector3(center,3.26,front+.14),Vector3(span*.21,.07,.09),glow)
 		var door := AnimatableBody3D.new()
 		door.sync_to_physics = false
 		add_child(door)
@@ -155,6 +166,10 @@ func _entry():
 			frame.append([Vector3(edge*.765,0,0),Vector3(.07,3.43,.13),BRASS,3])
 			frame.append([Vector3(0,edge*1.65,0),Vector3(1.6,.12,.13),DARK,3])
 		frame.append([Vector3(0,-.48,0),Vector3(1.6,.08,.12),STONE,0])
+		# Pulls travel with each leaf, clear of the switch and the fixed jamb.
+		frame.append([Vector3(-side*.61,-.31,-.13),Vector3(.056,.86,.06),BRASS,3])
+		for h in [-.69,.07]:
+			frame.append([Vector3(-side*.61,h,-.08),Vector3(.07,.058,.15),BRASS,3])
 		city._batch(door,frame,city.basic)
 	_box(switch_position,Vector3(.4,.62,.22),DARK)
 	_pane(self,switch_position+Vector3(0,0,.12),Vector3(.21,.3,.04),glow)

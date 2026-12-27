@@ -127,6 +127,7 @@ func _terrace(i: int):
 	mat.emission_enabled = true
 	indicators.append(mat)
 	city._batch(body,glow,mat)
+	preload("res://native/noctis_architecture.gd").workshop(body)
 	_machine(i,body,a)
 	city._batch(body,a,city.basic,true)
 	_label(base+Vector3(9,2.9,45),"↓ "+ROOMS[i])

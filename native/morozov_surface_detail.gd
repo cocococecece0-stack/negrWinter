@@ -17,7 +17,13 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 			mat.albedo_color = mat.albedo_color.lightened(.40)
 			mat.uv1_triplanar = true
 			mat.uv1_world_triplanar = true
-			mat.uv1_scale = Vector3.ONE * (.82 if kind == "asphalt" else .62)
+			mat.uv1_scale = Vector3.ONE * (.44 if kind == "asphalt" else 1.)
+			if kind == "concrete":
+				var arm := preload("res://assets/architecture/grey_plaster_arm_1k.jpg")
+				mat.roughness_texture = arm
+				mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+				mat.ao_enabled = true
+				mat.ao_texture = arm
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			return
 	if not cache.has(kind):

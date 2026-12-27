@@ -35,10 +35,24 @@ void fragment() {
 	mask *= (1.-smoothstep(110.,175.,travel))*step(abs(block),4.);
 	vec3 sky = mix(horizon,zenith,smoothstep(.02,.68,ray.y));
 	float floors = smoothstep(.04,.14,fract(y/3.15));
-	float bay = smoothstep(.06,.14,fract(x*.625));
+	float bay = smoothstep(.06,.14,fract((local_x-sign(local_x)*26.)*12./26.));
 	vec3 facade = mix(vec3(.024,.082,.12),vec3(.07,.17,.19),floors*bay);
 	facade += vec3(.16,.33,.30)*(1.-smoothstep(.02,.13,abs(fract(y/12.6)-.5)))*detail;
 	vec3 mirror = mix(sky,facade,mask);
+	// Reflect the two static waterfront landmarks in front of the towers.
+	// The same tilted ray drives the roof and lanterns, including across cells.
+	float gate_t = (18.-p.y*shore)/max(abs(ray.z),.035);
+	float gate_x = abs(mod(p.x+ray.x*gate_t+50.,100.)-50.);
+	float gate_y = canal.y+gate_t*ray.y;
+	float gate_fade = (1.-smoothstep(38.,88.,gate_t))*step(0.,gate_y);
+	float post = 1.-smoothstep(.31,.55,abs(gate_x-4.));
+	float eave = 1.-smoothstep(6.1,6.7,gate_x);
+	float tile = pow(min(gate_x/6.7,1.),4.);
+	eave *= smoothstep(4.5,4.89,gate_y-tile)*(1.-smoothstep(6.7,7.,gate_y-.33*tile));
+	mirror = mix(mirror,vec3(.32,.045,.018),post*gate_fade*(1.-smoothstep(4.6,5.2,gate_y)));
+	mirror = mix(mirror,vec3(.024,.11,.12),eave*gate_fade);
+	vec2 lamp = vec2(gate_x-2.52,gate_y-3.7)*vec2(2.3,1.6);
+	mirror += vec3(1.7,.31,.06)*gate_fade/(1.+dot(lamp,lamp)*2.);
 	float fresnel = .16+.72*pow(1.-clamp(dot(view_world,n),0.,1.),4.);
 	float seam = 1.-smoothstep(0.,.65,10.-abs(p.y));
 	ALBEDO = mix(vec3(.009,.066,.081),vec3(.09,.26,.25),seam)*(.9+.09*large.y);

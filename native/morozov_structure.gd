@@ -18,11 +18,13 @@ var cascades := {}
 var rng := RandomNumberGenerator.new()
 var base_material := StandardMaterial3D.new()
 var damaged_material := StandardMaterial3D.new()
+var kit := preload("res://native/morozov_structural_kit.gd").new()
 
 func build(state_manager: Node) -> void:
 	world = state_manager
 	rng.seed = 2237
 	base_material.albedo_color = Color(0.63, 0.66, 0.69)
+	preload("res://native/morozov_surface_detail.gd").apply(base_material,"concrete")
 	damaged_material.albedo_color = Color(0.42, 0.38, 0.36)
 	world.state_changed.connect(_on_state_changed)
 	for floor_index in floors:
@@ -31,16 +33,19 @@ func build(state_manager: Node) -> void:
 			var section := StaticBody3D.new()
 			section.name = "Section_%d_%d" % [floor_index, column]
 			section.position = Vector3((column - 1) * 3.8, 1.5 + floor_index * 2.9, 0)
-			preload("res://native/morozov_structural_kit.gd").build_module(section, base_material, floor_index == 0, column == 1)
+			kit.build_module(section, base_material, floor_index == 0, column == 1)
+			# Rubble remains visible after the corresponding shell is hidden.
 			var fx := preload("res://native/morozov_damage_fx.gd").new()
-			fx.name = "DamageFX"
-			section.add_child(fx)
+			fx.name = "DamageFX_%d_%d" % [floor_index,column]
+			fx.position = section.position
+			add_child(fx)
 			effects[id] = fx
 			add_child(section)
 			sections.append(id)
 			nodes[id] = section
 			supports[id] = "" if floor_index == 0 else "morozov/north/demo/floor_%02d/section_%02d" % [floor_index - 1, column]
 			world.register_object(id, section)
+	kit.detail.build(self)
 	world.load_world()
 	var saved = world.progress.get("cascades", {})
 	if saved is Dictionary:
@@ -86,10 +91,10 @@ func _on_state_changed(id: String, state: Dictionary) -> void:
 		return
 	var section: StaticBody3D = nodes[id]
 	var destroyed: bool = state.get("destroyed", false)
-	section.visible = true
-	for child in section.get_children():
-		if child is MeshInstance3D:
-			child.visible = not destroyed
+	# WorldState has already applied visibility. The old collision layer
+	# distinguishes a collapse or restore from an ordinary health change.
+	if section.get_collision_layer_value(1) == destroyed:
+		kit.detail.refresh()
 	section.set_collision_layer_value(1, not destroyed)
 	section.set_collision_mask_value(1, not destroyed)
 	if destroyed:

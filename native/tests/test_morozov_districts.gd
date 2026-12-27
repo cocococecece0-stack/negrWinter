@@ -28,13 +28,15 @@ func _run():
 	root.add_child(demo)
 	var city = demo.districts
 	var map = demo.transit
-	for param in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_r","cement","cement_n","snow","snow_n"]:
+	for param in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_arm","cement","cement_n","cement_arm","snow","snow_n"]:
 		var texture = city.basic.get_shader_parameter(param)
 		assert(texture is Texture2D)
 		assert(texture.get_width() >= (256 if param.begins_with("snow") else 1024))
 	for mat in [city.masonry,city.tower_material]:
 		assert(mat.get_shader_parameter("wall") is Texture2D)
 		assert(mat.get_shader_parameter("wall_n") is Texture2D)
+		assert(mat.get_shader_parameter("wall_arm") is Texture2D)
+	assert(city.basic.get_shader_parameter("cement_arm")==city.tower_material.get_shader_parameter("wall_arm"))
 	assert(city.masonry.get_shader_parameter("wall") != city.tower_material.get_shader_parameter("wall"))
 	var touch = demo.get_node("TouchControls")
 	touch.set_enabled(true)
@@ -57,7 +59,14 @@ func _run():
 		assert(city.tiles.size() == 25)
 		var batches := 0
 		var furniture := 0
+		var corners := 0
 		for batch in city.tiles[city.center].get_children():
+			if batch is MeshInstance3D and batch.mesh in city.fronts.cache.values():
+				corners += 1
+				assert(batch.mesh.get_surface_count()==1)
+				assert(batch.mesh.surface_get_array_index_len(0)<16000)
+				assert(batch.visibility_range_end>0. and batch.visibility_range_end<90.)
+				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			if not batch is MultiMeshInstance3D: continue
 			if i == 8 and str(batch.name) in city.chapter.street.PROPS:
 				assert(batch.multimesh.mesh == city.chapter.street.meshes[str(batch.name)])
@@ -72,6 +81,7 @@ func _run():
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
+		assert(corners==(2 if i in [3,7] else 4))
 		assert(furniture == (3 if i == 8 else 0))
 		assert(demo.player.is_physics_processing())
 		demo.player.touch_move = Vector2(0,-1)

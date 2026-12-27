@@ -34,6 +34,7 @@ var masonry := ShaderMaterial.new()
 var basic := ShaderMaterial.new()
 enum Finish { PAINT, ROAD, SNOW, METAL, CEMENT }
 var cube := BoxMesh.new()
+var fronts := preload("res://native/city_fronts.gd").new()
 var pin: Node3D
 const Aurelia = preload("res://native/aurelia.gd")
 var chapter
@@ -65,18 +66,19 @@ func configure(owner_scene):
 	var plaster_n := preload("res://assets/grey_plaster_nor_gl_1k.jpg")
 	tower_material.set_shader_parameter("wall", plaster)
 	tower_material.set_shader_parameter("wall_n", plaster_n)
+	tower_material.set_shader_parameter("wall_arm", preload("res://assets/architecture/grey_plaster_arm_1k.jpg"))
 	masonry.set_shader_parameter("wall", preload("res://assets/environment/redbrick.jpg"))
 	masonry.set_shader_parameter("wall_n", preload("res://assets/environment/redbrick_normal.jpg"))
+	masonry.set_shader_parameter("wall_arm", preload("res://assets/architecture/brick_wall_006_arm_1k.jpg"))
 	masonry.set_shader_parameter("brick", true)
 	basic.shader = preload("res://native/morozov_paving.gdshader")
-	basic.set_shader_parameter("cement", plaster)
-	basic.set_shader_parameter("cement_n", plaster_n)
+	_set_stone(false)
 	basic.set_shader_parameter("asphalt", preload("res://assets/asphalt_02_diff_1k.jpg"))
 	basic.set_shader_parameter("asphalt_n", preload("res://assets/asphalt_02_nor_gl_1k.jpg"))
 	basic.set_shader_parameter("asphalt_r", preload("res://assets/asphalt_02_rough_1k.jpg"))
 	basic.set_shader_parameter("metal", preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	basic.set_shader_parameter("metal_n", preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
-	basic.set_shader_parameter("metal_r", preload("res://assets/blue_metal_plate_rough_1k.jpg"))
+	basic.set_shader_parameter("metal_arm", preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
 	var snow_material := StandardMaterial3D.new()
 	preload("res://native/morozov_surface_detail.gd").apply(snow_material,"snow")
 	basic.set_shader_parameter("snow",snow_material.albedo_texture)
@@ -105,6 +107,13 @@ func configure(owner_scene):
 	weather.weather_changed.connect(_weather_light)
 	_weather_light(weather.mode)
 	stream(Vector3.ZERO)
+
+func _set_stone(noctis: bool):
+	# Share the campaign's scanned 2 m courses. Release them on exit instead
+	# of keeping another three texture bindings in every street shader.
+	basic.set_shader_parameter("cement", load("res://assets/detail/white_sandstone_bricks_diff_2k.jpg") if noctis else tower_material.get_shader_parameter("wall"))
+	basic.set_shader_parameter("cement_n", load("res://assets/detail/white_sandstone_bricks_nor_gl_2k.jpg") if noctis else tower_material.get_shader_parameter("wall_n"))
+	basic.set_shader_parameter("cement_arm", load("res://assets/detail/white_sandstone_bricks_arm_2k.jpg") if noctis else tower_material.get_shader_parameter("wall_arm"))
 
 func _ground(pos: Vector3, width: float):
 	var body := StaticBody3D.new()
@@ -175,6 +184,9 @@ func _build(key: Vector2i):
 	var snow := Color("c7d4de") if id != 8 else Color("8f8c84")
 	ground.append([Vector3(0,-.14,0),Vector3(100,.098,100),snow,surface])
 	if key == Vector2i.ZERO:
+		ground.append([Vector3(0,-.145,0),Vector3(10,.12,42),asphalt,Finish.ROAD])
+		for stripe in 12:
+			ground.append([Vector3(0,-.078,-19+stripe*3.5),Vector3(.15,.008,1.6),Color("b6b5ae"),Finish.PAINT])
 		for side in [-1,1]:
 			ground.append([Vector3(0,-.12,35.5*side),Vector3(14,.069,29),asphalt,Finish.ROAD])
 			ground.append([Vector3(35.5*side,-.12,0),Vector3(29,.073,14),asphalt,Finish.ROAD])
@@ -197,6 +209,7 @@ func _build(key: Vector2i):
 		Aurelia.decorate(key,ground,buildings,body,self,rng)
 		if key == CENTERS[8]: _station(body,8,ground)
 		_batch(body,ground,basic)
+		fronts.decorate(body,buildings,id)
 		_batch(body,buildings,tower_material)
 		return
 	for x in [-1,1]:
@@ -226,6 +239,7 @@ func _build(key: Vector2i):
 		_landmark(id,ground)
 		_station(body,id,ground)
 	_batch(body,ground,basic)
+	fronts.decorate(body,buildings,id)
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
 func _landmark(id: int, items: Array):
@@ -288,6 +302,7 @@ func travel(i: int) -> bool:
 		remove_child(night_city)
 		night_city.queue_free()
 		night_city = null
+		if i!=10: _set_stone(false)
 	if is_instance_valid(line):
 		remove_child(line)
 		line.queue_free()
@@ -319,6 +334,7 @@ func travel(i: int) -> bool:
 		scene.player.look_at(Aurelia.HUB+chapter.goal(),Vector3.UP)
 	scene.player.camera.rotation = Vector3.ZERO
 	if i==10:
+		_set_stone(true)
 		night_city = Noctis.new()
 		add_child(night_city)
 		night_city.setup(self)
