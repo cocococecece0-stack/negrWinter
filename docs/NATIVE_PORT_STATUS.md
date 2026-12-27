@@ -16,3 +16,8 @@
 - Imported CC0 Poly Haven street lamps, cafe furniture and architectural facade modules. Day/night lamp state separate from story glow. Corrected Vulkan skin material color and overall image exposure.
 - Mesh inventory: 16,490,116 instanced triangles counting both tree tiers, excluding particle capacity. 7 native test scripts and mobile campaign smoke PASS. 9,430,848–15,069,264 triangles theoretical single tier per tree before frustum/mesh LOD. See MESH_INVENTORY.md.
 - CI saves actual renderer counter JSON per captured frame, optional silent native locomotion MP4 and desktop Forward+ 3840×2160 PNG. These are render QA, not a physical iPhone benchmark.
+
+
+## Four-city street architecture · 2026-12-27
+
+[PR #26](https://github.com/cocococecece0-stack/negrWinter/pull/26) merged as `004dec7b3fb352808db0e2df468644cca66e3701` after gameplay tests, software Vulkan Mobile and OpenGL checks, desktop exports and unsigned arm64 compilation. New street-corner meshes, weathered surfaces and city-specific silhouettes preserve the existing routes and save format. The courtyard test dropped from 309 to 96 visible draw calls. Software frame times rose in all five samples. The [handoff](handoff/CURRENT_STATE.md) records the exact views, costs and limits. Physical iPhone performance remains unverified.
