@@ -23,7 +23,7 @@ func setup(line):
 	Scan.bind(trim,"brick","factory_brick")
 	line.city.canal.water.set_shader_parameter("full_detail",ultra)
 	Scan.bind(paving,"cement","stone_pavers")
-	for key in ["metal","metal_n","metal_arm"]:
+	for key in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_arm"]:
 		paving.set_shader_parameter(key,line.city.basic.get_shader_parameter(key))
 	for batch in [skyline,streets]:
 		var mm := MultiMesh.new()

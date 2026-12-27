@@ -12,7 +12,7 @@ void vertex() {
 	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x;
 	world = origin + width + vec3(-.14,1.,-.05)*VERTEX.y;
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
-	opacity = .53*smoothstep(1.15,3.4,d)*(1.-smoothstep(9.,17.,d));
+	opacity = (.29+.22*fract(dot(origin.xz,vec2(.281,.613))))*smoothstep(1.15,3.4,d)*(1.-smoothstep(9.,17.,d));
 }
 void fragment() {
 	vec2 p = world.xz-vec2(12000.,0.);
@@ -24,7 +24,7 @@ void fragment() {
 	if (y < (canal && b.y<10. ? -.64 : -.085)) discard;
 	if (y<11.05 && abs(p.x-8.)<1.62 && abs(p.y-train_z)<5.) discard;
 	if (canal) {
-		if (y<2.84 && all(lessThan(abs(world.xz-boat),vec2(2.1,2.04)))) discard;
+		if (y<2.84 && all(lessThan(abs(world.xz-boat),vec2(2.19,2.07)))) discard;
 		if (y<0. && b.x<4.) discard;
 		if (y<5.95 && abs(b.x-26.)<13. && b.y>23. && b.y<45.) discard;
 		if (y<5.1 && b.x<5.6 && abs(b.y-18.)<2.5) discard;

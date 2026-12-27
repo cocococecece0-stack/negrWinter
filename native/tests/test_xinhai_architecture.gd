@@ -13,11 +13,17 @@ func _run():
 		assert(facades.trim.get_shader_parameter("timber"+suffix).get_width()==1024)
 	assert(facades.paving.get_shader_parameter("cement")!=city.basic.get_shader_parameter("cement"))
 	assert(facades.trim==load("res://native/xinhai_trim.tres"))
+	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
+	assert(facades.trim.get_shader_parameter("inlay").get_width()==(4096 if high else 1024))
+	assert(facades.paving.get_shader_parameter("asphalt")==city.basic.get_shader_parameter("asphalt"))
+	assert(facades.trim.get_shader_parameter("brick").get_width()==1024)
 	var roofs = city.canal.roofs
 	var rises: PackedVector4Array = city.canal.water.get_shader_parameter("rises")
 	var seen := {}
 	for dx in range(-2,3):
 		var tile = city.tiles[Vector2i(120+dx,0)]
+		assert(tile.get_node("LockLights").multimesh==roofs.quay.poles)
+		assert(roofs.quay.poles.instance_count==4)
 		assert(tile.get_node("TeaBenches").multimesh.instance_count==4)
 		assert(tile.get_node("TiedArch").mesh.get_surface_count()==1)
 		var count := 0

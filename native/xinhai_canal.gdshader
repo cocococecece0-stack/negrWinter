@@ -3,6 +3,7 @@ shader_type spatial;
 // One analytic ray against the waterfront. No scene copy or second viewport.
 uniform vec4 heights[9];
 uniform vec4 rises[9];
+uniform vec4 ferries = vec4(90.);
 uniform bool full_detail = false;
 uniform bool night = false;
 uniform float rain = 0.;
@@ -22,6 +23,24 @@ void fragment() {
 		cos(dot(p,vec2(-.58,2.1))-TIME*1.58));
 	vec2 fine = vec2(sin(p.y*8.+p.x*3.1-TIME*2.5),cos(p.x*5.1-p.y*5.3+TIME*2.2));
 	vec2 slope = .021*large + (.008+.013*rain)*fine*detail;
+	float cell = floor(p.x*.01+.5);
+	float boat_z = ferries[int(clamp(cell+1.,0.,3.))];
+	vec2 delta = vec2(p.x-cell*100.-26.,p.y-boat_z);
+	float valid = step(-1.,cell)*step(cell,2.)*step(abs(boat_z),9.);
+	float ring = length(max(abs(delta)-vec2(1.77,1.93),vec2(.0)));
+	float wake = valid*(1.-smoothstep(.0,3.4,ring))*detail;
+	slope += delta*.009*wake*sin(11.*ring-TIME*4.1);
+	if (full_detail && dist<55.) {
+		vec2 capillary = vec2(sin(33.*p.x+9.*p.y-TIME*3.8),cos(27.*p.y-4.*p.x+TIME*5.));
+		slope += .004*capillary*(1.-smoothstep(14.,55.,dist));
+	}
+	if (rain>.0 && dist<44.) {
+		vec2 grid = p*1.86;
+		vec2 q = fract(grid)-.5;
+		float age = fract(TIME*1.45+dot(floor(grid),vec2(.357,.726)));
+		float drop = length(q)-age*.48;
+		slope += q*(.24*(1.-age)*sin(drop*75.)*exp(-31.*abs(drop)))*(1.-smoothstep(19.,44.,dist));
+	}
 	vec3 n = normalize(vec3(slope.x,1.,slope.y));
 	vec3 view_world = mat3(INV_VIEW_MATRIX)*VIEW;
 	vec3 ray = reflect(-view_world,n);
@@ -76,6 +95,18 @@ void fragment() {
 	float style = mod(floor(p.x*.01+.5),3.);
 	vec3 lacquer = style<.5 ? vec3(.51,.073,.029) : (style<1.5 ? vec3(.035,.21,.16) : vec3(.012,.06,.099));
 	mirror = mix(mirror,lacquer,hit*(1.-smoothstep(.18,.35,abs(arch-by))));
+	// Sample the four real ferry positions at the deck and canopy planes.
+	// Analytic silhouettes keep the mobile renderer on a single pass.
+	float rise_inv = 1./max(.052,ray.y);
+	vec2 deck_hit = delta+ray.xz*(.62*rise_inv);
+	vec2 roof_hit = delta+ray.xz*(3.38*rise_inv);
+	float hull = 1.-smoothstep(.88,1.09,length(deck_hit/vec2(2.34,2.61)));
+	float roof_hit_mask = 1.-smoothstep(.91,1.08,max(abs(roof_hit.x)*.46,abs(roof_hit.y)*.48));
+	mirror = mix(mirror,vec3(.022,.128,.126),max(hull,roof_hit_mask)*valid*detail);
+	float lamp_t = (10.2-shore*p.y)/max(abs(ray.z),.035);
+	vec2 glow_pos = vec2(abs(mod(p.x+ray.x*lamp_t+50.,100.)-50.)-17.,canal.y+lamp_t*ray.y-4.1);
+	glow_pos *= vec2(1.9,.79);
+	mirror += vec3(1.36,.67,.18)*(night ? 1. : .23)*detail/(1.+dot(glow_pos,glow_pos)*2.7);
 	float fresnel = .16+.72*pow(1.-clamp(dot(view_world,n),0.,1.),4.);
 	float shore_dist = 10.-abs(p.y);
 	float seam = 1.-smoothstep(0.,.95,shore_dist+.08*fine.x);
@@ -87,5 +118,6 @@ void fragment() {
 	EMISSION += vec3(.045,.127,.112)*wash*(.62+.38*fine.y);
 	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
 	ROUGHNESS = .13+.13*seam+.06*(1.-detail);
-	METALLIC = .28;
+	EMISSION += wake*vec3(.055,.094,.082)*(1.-smoothstep(.02,.23,ring));
+	METALLIC = .045;
 }
