@@ -1,0 +1,52 @@
+name: HX07 production verification
+on:
+  push:
+    branches: [work/xinhai-shipyard-realism]
+    paths: [tools/shipyard/hx07.py, .github/workflows/hx07-realism.yml]
+permissions:
+  contents: read
+jobs:
+  author:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned toolchains into isolated worktrees
+        run: |
+          git fetch --depth=1 origin main work/blender-cloud-infrastructure work/negrwinter-agent-skills
+          git worktree add --detach /tmp/author 307e420fb37884ae3ef08ab542462d673dfc3b7a
+          git worktree add --detach /tmp/pack a75ba7577f4ec7a6f18e628ad166610334fcb1da
+          git status --short
+          git worktree list
+      - name: Install pinned project workflows in disposable checkout
+        run: |
+          game="$PWD"
+          (cd /tmp/pack && python3 tools/agent-skills/install.py --target "$game")
+          mkdir /tmp/manual
+          for s in .agents/skills/*; do
+            name=$(basename "$s")
+            case "$name" in
+              *model*|*uv*|*material*|*pbr*|*bak*|*lod*|*optimi*|godot-game-verification) cp "$s/SKILL.md" "/tmp/manual/$name.md" ;;
+            esac
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workflow-notes
+          path: /tmp/manual
+          retention-days: 1
+      - name: Verify Blender and Godot
+        working-directory: /tmp/author
+        run: bash tools/blender/cloud.sh smoke
+      - name: Export authored profiles
+        run: |
+          mkdir /tmp/models
+          cloud=/tmp/author/tools/blender/cloud.sh
+          for profile in mobile pc mobile_far; do
+            bash "$cloud" run "$PWD/tools/shipyard/hx07.py" -- "/tmp/$profile.blend" "$profile"
+            bash "$cloud" export "/tmp/$profile.blend" "/tmp/models/hx07_$profile.glb" --profile "$profile" --ratio 1
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hx07-models
+          path: /tmp/models
+          retention-days: 3

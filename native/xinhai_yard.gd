@@ -15,6 +15,7 @@ var workers: Array[Node3D] = []
 var goals := [1,2]
 var pauses := [0.,1.]
 var strides := [0.,0.]
+var powered := false
 var running := false
 var clock := 0.
 
@@ -93,9 +94,17 @@ func setup(city, flag: int):
 		add_child(gardens)
 
 func refresh(grid: int, mask: int):
+	powered = (grid & bit)!=0
 	running = (grid & mask & bit)!=0
+	if bit==2:
+		var panel := get_node("Pendant") as MeshInstance3D
+		if panel.material_override: sync_panel(panel.material_override)
 	machine.visible = running or bit==2
 	board.text = title+"\n"+("Нет питания" if (grid & bit)==0 else ("Работает" if running else "Остановлено"))
+
+func sync_panel(surface: ShaderMaterial):
+	surface.set_shader_parameter("powered",powered)
+	surface.set_shader_parameter("travelling",running)
 
 func near(p: Vector3) -> bool:
 	return p.y>=0. and p.y<2.5 and absf(p.x-DESK.x)<1.8 and absf(p.z)<2.

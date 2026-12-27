@@ -82,6 +82,7 @@ func _mount(cell):
 		controls.set_shader_parameter("steel"+suffix,finish.get_shader_parameter("steel"+suffix))
 	var panel := yard.get_node("Pendant") as MeshInstance3D
 	panel.material_override = controls
+	yard.sync_panel(controls)
 	if city.Visual.mobile(): panel.lod_bias = .75
 	var quay := cell.get_node("GantryWalk") as MeshInstance3D
 	var shop = preload("res://native/xinhai_shipyard_shop.gd")
