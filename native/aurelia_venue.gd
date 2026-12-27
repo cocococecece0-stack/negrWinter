@@ -101,7 +101,7 @@ func _shell():
 	var accent: Color = COLORS[district]
 	var floor_mat := ShaderMaterial.new()
 	floor_mat.shader = preload("res://native/aurelia_floor.gdshader")
-	floor_mat.set_shader_parameter("stone",city.basic.get_shader_parameter("cement"))
+	preload("res://native/street_finish.gd").bind(floor_mat,"stone","marble_01")
 	floor_mat.set_shader_parameter("accent",accent)
 	floor_mat.set_shader_parameter("diagonal",district==1 or district==3)
 	floor_mat.set_shader_parameter("tile_size",[1.25,.62,.85,1.55][district])

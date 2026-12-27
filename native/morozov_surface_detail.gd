@@ -2,12 +2,20 @@ extends RefCounted
 ## Reuse existing CC0 photographic PBR inputs where available.
 ## Snow is baked offline. Runtime noise is reserved for fallback and wet-road breakup.
 static var cache: Dictionary = {}
-const PHOTO_IDS := {"asphalt": "asphalt_02", "concrete": "grey_plaster"}
+const PHOTO_IDS := {"asphalt": "asphalt_02", "concrete": "streets/concrete_slab_wall_02"}
 
 # Software rasterizers decode BC7 blocks on the CPU for texture samples.
 # Decode once at scene load, preserving the original mip chain and pixels.
 # Hardware keeps the compressed image, including ASTC on iOS.
-static func vram_plate(path: String, normal := false) -> Texture2D:
+static var decoded := {}
+
+static func vram_plate(path: String, normal := false, occlusion_roughness := false) -> Texture2D:
+	# A weak cache avoids pinning plates from earlier cities. A greyscale
+	# roughness/occlusion pair can omit the unused metallic channel on CPU.
+	var key := path+("#rg" if normal or occlusion_roughness else "#rgba")
+	if decoded.has(key):
+		var resident = decoded[key].get_ref()
+		if resident: return resident
 	var plate := load(path) as Texture2D
 	var driver := RenderingServer.get_video_adapter_name().to_lower()
 	if "llvmpipe" in driver or "swiftshader" in driver or "softpipe" in driver:
@@ -15,8 +23,10 @@ static func vram_plate(path: String, normal := false) -> Texture2D:
 		if pixels and pixels.get_format()==Image.FORMAT_BPTC_RGBA and pixels.decompress()==OK:
 			# Godot reconstructs tangent-space Z from XY. Keep only the
 			# required channels on this uncompressed software fallback.
-			if normal: pixels.convert(Image.FORMAT_RG8)
-			return ImageTexture.create_from_image(pixels)
+			if normal or occlusion_roughness: pixels.convert(Image.FORMAT_RG8)
+			var image := ImageTexture.create_from_image(pixels)
+			decoded[key] = weakref(image)
+			return image
 	return plate
 
 static func apply(mat: StandardMaterial3D, kind: String) -> void:
@@ -35,8 +45,8 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 		var albedo_path := stem + "_diff_1k.jpg"
 		var normal_path := stem + "_nor_gl_1k.jpg"
 		if ResourceLoader.exists(albedo_path) and ResourceLoader.exists(normal_path):
-			mat.albedo_texture = load(albedo_path)
-			mat.normal_texture = load(normal_path)
+			mat.albedo_texture = vram_plate(albedo_path)
+			mat.normal_texture = vram_plate(normal_path,true)
 			mat.normal_enabled = true
 			mat.normal_scale = .62
 			mat.albedo_color = mat.albedo_color.lightened(.40)
@@ -44,7 +54,10 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 			mat.uv1_world_triplanar = true
 			mat.uv1_scale = Vector3.ONE * (.44 if kind == "asphalt" else 1.)
 			if kind == "concrete":
-				var arm := preload("res://assets/architecture/grey_plaster_arm_1k.jpg")
+				var arm := vram_plate(stem+"_arm_1k.jpg",false,true)
+				mat.uv1_scale = Vector3.ONE/2.1023
+				mat.normal_scale = .86
+				mat.albedo_color = mat.albedo_color.lightened(.22)
 				mat.roughness_texture = arm
 				mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 				mat.ao_enabled = true

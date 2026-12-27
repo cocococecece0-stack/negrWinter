@@ -7,6 +7,12 @@ func _run():
 	enter()
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send"},true)
 	assert(city.travel(9))
+	var facades = city.line.view
+	for suffix in ["","_n","_arm"]:
+		assert(facades.paving.get_shader_parameter("cement"+suffix).get_width()==1024)
+		assert(facades.trim.get_shader_parameter("timber"+suffix).get_width()==1024)
+	assert(facades.paving.get_shader_parameter("cement")!=city.basic.get_shader_parameter("cement"))
+	assert(facades.trim==load("res://native/xinhai_trim.tres"))
 	var roofs = city.canal.roofs
 	var rises: PackedVector4Array = city.canal.water.get_shader_parameter("rises")
 	var seen := {}

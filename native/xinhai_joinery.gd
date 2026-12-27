@@ -40,5 +40,5 @@ func taper(base: Vector3, height: float, bottom: float, top: float, color: Color
 func bake(shadow_only := false) -> ArrayMesh:
 	var mesh := super.bake(shadow_only)
 	if not shadow_only:
-		mesh.surface_set_material(0,preload("res://native/xinhai_trim.tres"))
+		mesh.surface_set_material(0,load("res://native/xinhai_trim.tres"))
 	return mesh

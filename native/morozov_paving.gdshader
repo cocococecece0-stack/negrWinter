@@ -10,6 +10,10 @@ uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D snow_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D ruts : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ruts_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ruts_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
@@ -131,41 +135,43 @@ void fragment(){
 			rough = mix(rough,.23,drain);
 		}
 		if(frost>0. && distance_m<92.) {
-			// Intersections use the closest of the two crossing streets.
-			vec2 road = abs(mod(world.xz+50.,100.)-50.);
+			// Snow 05 is a 3 m scan with *both* truck tracks in the plate.
+			// Rotate the local tangent frame at cross streets. Fade the pair
+			// through intersections instead of mirroring a rut at the centre.
+			vec2 road = mod(world.xz+50.,100.)-50.;
 			bool yard = abs(world.x)<5.1 && abs(world.z)<21.;
-			float curb = yard ? road.x : min(road.x,road.y);
-			float along = yard || road.x<road.y ? world.z : world.x;
-			// Broad wind bands survive the mip chain. Let the scanned fine
-			// aggregate break up their edges instead of covering the whole road.
-			vec2 lane_uv = vec2(curb,along);
-			float grain = texture(snow,metres*.137).r;
-			float band = textureLod(snow,lane_uv*vec2(.051,.018),1.65).r;
-			float fleck = texture(asphalt_r,metres*vec2(.83,.47)).r;
+			bool north = yard || abs(road.x)<abs(road.y);
+			float across = north ? road.x : road.y;
+			float along = north ? -world.z : world.x;
+			float curb = abs(across);
 			float lane = yard ? 2.26 : 3.45;
-			float tracks = abs(abs(curb-lane+.075*sin(along*.32))-.84);
-			float tread = 1.-smoothstep(.10,.27,tracks+.07*(fleck-.6));
+			float offset = curb-lane;
+			vec2 uv = vec2(.5+sign(across)*offset/3.,along/3.);
 			float rim = curb/(yard ? 5. : 7.);
-			float bank = smoothstep(.59,.985,rim+.46*(band-.66)+.13*(grain-.65));
-			float salt = smoothstep(.43,.85,band+.36*(grain-.7));
-			float slush = smoothstep(.4,.84,.23*grain+.43*band+.09*fleck+bank*.42+frost*.32);
-			slush *= (1.-.86*tread)*near_detail;
-			float ice = (.32*damp+.61*tread)*(1.-slush)*near_detail;
-			float grime = smoothstep(.56,.87,rim)*(1.-.72*salt);
-			vec3 packed = mix(vec3(.42,.52,.64),vec3(.27,.218,.178),grime);
-			colour = mix(colour,packed*(.55+.39*grain+.18*salt),slush);
-			colour += vec3(.032,.049,.064)*ice;
-			rough = mix(mix(rough,.91,slush),.13,ice);
-			strength *= 1.-.61*slush-.52*ice;
-			// A split tread and salt rim in the contact band. Fade before
-			// the pattern becomes sub-pixel. No second road overlay.
-			float salt_edge = (1.-smoothstep(.025,.09,abs(tracks-.254)))*salt;
-			float pattern = abs(fract(along*5.4+tracks*2.)-.5);
-			float groove = (1.-smoothstep(.075,.18,pattern))*tread;
-			float resolve = (1.-smoothstep(5.,16.,distance_m))*(1.-smoothstep(.04,.12,fwidth(along)));
-			colour += vec3(.077,.068,.055)*salt_edge*near_detail;
-			colour *= 1.-.24*groove*resolve;
-			rough = mix(rough,.52,groove*resolve);
+			float grain = texture(snow,metres*.137).r;
+			float bank = smoothstep(.56,1.,rim+.57*(grain-.47));
+			float cover = smoothstep(.18,.97,grain+.22*aggregate+.32*frost-.25);
+			float crossing = yard ? 1. : smoothstep(0.,3.,abs(abs(road.x)-abs(road.y)));
+			float lane_mix = (1.-smoothstep(1.22,1.5,abs(offset)))*crossing;
+			float slush = clamp(.24*cover+.67*bank+.28*frost,0.,1.)*near_detail;
+			colour = mix(colour,vec3(.43,.49,.54)*(.64+.8*grain),slush);
+			rough = mix(rough,.88,slush);
+			float ice = damp*(1.-slush)*near_detail*.53;
+			if (lane_mix>0.) {
+				vec3 track = texture(ruts,uv).rgb;
+				vec2 relief = texture(ruts_n,uv).xy-.5;
+				vec2 wear = texture(ruts_arm,uv).rg;
+				if (!north) relief = vec2(relief.y,-relief.x);
+				float packed = 1.-smoothstep(.07,.43,track.g);
+				float weight = lane_mix*near_detail*(.58+.39*frost);
+				ice = mix(ice,packed*(.86-.29*frost),weight);
+				colour = mix(colour,track*vec3(.8,.91,1.04),weight);
+				bump.xy = mix(bump.xy,.5+relief,weight);
+				rough = mix(rough,wear.g,weight);
+				occlusion = mix(1.,wear.r,weight);
+			}
+			rough = mix(rough,.15,ice);
+			strength *= 1.-.45*ice;
 			if (winter_night && distance_m<32.) {
 				// Reflected lamp centres on the ice. Use the actual Y and
 				// omit the missing inner pair beside the starting courtyard.
@@ -180,10 +186,16 @@ void fragment(){
 			}
 		}
 	} else if(kind > 1.5 && kind < 2.5){
-		vec2 st = metres*.52;
+		vec2 st = metres*(frost>0. ? .5 : .52);
 		colour *= .63 + .56*texture(snow,st).rgb;
 		if(distance_m<92.) bump = texture(snow_n,st).rgb;
 		float drift = texture(snow,metres*.037).r;
+		if(frost>0. && distance_m<92.) {
+			vec2 tread = texture(snow_arm,st).rg;
+			rough = tread.g;
+			occlusion = tread.r;
+			colour *= .7+.9*drift;
+		}
 		colour *= .62+.53*drift;
 		if (top>.5 && world.y<0. && distance_m<64.) {
 			vec2 block = abs(mod(world.xz+50.,100.)-50.);
@@ -196,7 +208,7 @@ void fragment(){
 			rough -= .28*compact;
 		}
 		rough += .19*drift-.08;
-		strength = .28;
+		strength = frost>0. ? .67 : .28;
 	} else if(kind > 2.5 && kind < 3.5){
 		vec2 st = metres/2.5;
 		float grain = dot(texture(metal,st).rgb,vec3(.21,.72,.07));
@@ -210,7 +222,7 @@ void fragment(){
 		radiance = (winter_night || boulevard_night) ? vec3(1.9,.89,.27) : vec3(0.);
 		rough = .32;
 	} else if(kind > 3.5){
-		vec2 st = metres*(obsidian ? .5 : 1.);
+		vec2 st = metres*(obsidian ? .5 : frost>0. ? 1./2.1023 : 1.);
 		vec3 stone = texture(cement,st).rgb;
 		colour *= .48+1.35*stone;
 		rough = .79;

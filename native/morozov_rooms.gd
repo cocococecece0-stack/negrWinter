@@ -113,14 +113,18 @@ func build(parent: Node3D, label: String):
 				piece(Vector3(x,1.70,-3.16),Vector3(.05,.54,.05),IRON)
 				piece(Vector3(x,1.95,-3.16),Vector3(.22,.09,.08),LINEN)
 				piece(Vector3(x,1.49,-3.16),Vector3(.083,.21,.08),accent)
-			piece(Vector3(2.6,1.13,-2.46),Vector3(.89,.37,.48),RED)
-			piece(Vector3(2.6,1.21,-2.46),Vector3(.90,.035,.49),IRON)
 		else:
 			table(-1.83,1.08,2.7,.98)
 			piece(Vector3(-1.4,1.18,1.07),Vector3(.58,.31,.45),IRON)
 			piece(Vector3(-1.4,1.43,1.07),Vector3(.44,.23,.09),TEAL)
 	preload("res://native/morozov_joinery.gd").dress(m,label,accent)
 	var instance := Kit.place(room,m.bake(),"Fittings",31.)
+	if label=="Workshop":
+		# The vice handle hangs past the front edge of the .91 m worktop.
+		# Parenting under Fittings keeps the closed-room cull for both tools.
+		var prop = preload("res://native/street_prop.gd")
+		prop.mount(instance,"bench_vice_01",Vector3(1.22,.953,-2.27),14.,1.38)
+		prop.mount(instance,"metal_toolbox",Vector3(2.67,.953,-2.47),16.,1.34,-.11)
 	# Door and breaker state can be restored independently for each room.
 	instance.material_override = instance.mesh.surface_get_material(0).duplicate()
 	var zone := ["Flat 01","Flat 02","Shop","Workshop"].find(label)+1

@@ -6,7 +6,9 @@ uniform sampler2D plaster_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D metal : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D metal_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D metal_arm : filter_linear_mipmap, repeat_enable;
-uniform sampler2D ash : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D timber : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D timber_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D timber_arm : filter_linear_mipmap, repeat_enable;
 // Same PBR response as architecture_trim for the seven finishes present
 // here. No suite contact masks, floor grout, snow or corrosion branches.
 varying flat float finish;
@@ -47,12 +49,15 @@ void fragment(){
 			arm = texture(metal_arm,st).rg;
 		}
 	} else if(finish==7.){
-		vec2 st = uv_m/1.8;
-		vec3 oak = textureLod(ash,st,clamp(log2(max(.001,length(fwidth(st))*1024.)),0.,9.)).rgb;
-		albedo *= .47+.8*oak.r;
-		n = vec3(oak.gb,1.);
-		rough = .63-.32*oak.r;
-		arm.y = rough;
+		vec2 st = uv_m*.5;
+		vec3 wood = texture(timber,st).rgb;
+		// Retain lacquer and hull colours in the far index buffer.
+		albedo = mix(base,wood*mix(vec3(.77),base*3.,.41),detail*.86);
+		rough = .54;
+		if(detail>0.) {
+			n = texture(timber_n,st).rgb;
+			arm = texture(timber_arm,st).rg;
+		}
 	} else if(finish==10.){
 		vec2 thread = uv_m*270.;
 		float visible = 1.-smoothstep(.14,.55,length(fwidth(thread)));

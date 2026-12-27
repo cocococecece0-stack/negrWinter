@@ -37,6 +37,15 @@ func _run():
 		assert(mat.get_shader_parameter("wall_n") is Texture2D)
 		assert(mat.get_shader_parameter("wall_arm") is Texture2D)
 	assert(city.basic.get_shader_parameter("cement_arm")==city.tower_material.get_shader_parameter("wall_arm"))
+	assert(is_equal_approx(city.tower_material.get_shader_parameter("plate_m"),2.1023))
+	var photos = preload("res://native/morozov_surface_detail.gd")
+	for slot in ["snow","ruts"]:
+		for suffix in ["","_n","_arm"]:
+			var scan: Texture2D = city.basic.get_shader_parameter(slot+suffix)
+			assert(scan.get_width()==1024 and scan.get_height()==1024)
+			var file := "snow_01" if slot=="snow" else "snow_05"
+			var channel: String = {"":"diff", "_n":"nor_gl", "_arm":"arm"}[suffix]
+			assert(scan==photos.vram_plate("res://assets/streets/%s_%s_1k.jpg" % [file,channel],suffix=="_n",suffix=="_arm"))
 	assert(city.masonry.get_shader_parameter("wall") != city.tower_material.get_shader_parameter("wall"))
 	var touch = demo.get_node("TouchControls")
 	touch.set_enabled(true)
@@ -152,10 +161,15 @@ func _run():
 			tap(root.get_visible_rect().size * touch.ACTIONS["SKY"])
 		else:
 			assert(city.aurelia and city.found_aurelia)
+			assert(city.basic.get_shader_parameter("ruts")==null)
+			assert(city.basic.get_shader_parameter("snow_arm")==null)
+			assert(city.tower_material.get_shader_parameter("plate_m")==1.)
 			assert(not demo.get_node("Snowfall").visible)
 	assert(city.travel(1))
 	assert(demo.get_node("Snowfall").visible)
 	assert(city.basic.get_shader_parameter("snow").get_width()==1024)
+	assert(city.basic.get_shader_parameter("ruts_arm")==photos.vram_plate("res://assets/streets/snow_05_arm_1k.jpg",false,true))
+	assert(city.tower_material.get_shader_parameter("wall")==photos.vram_plate("res://assets/streets/concrete_slab_wall_02_diff_1k.jpg"))
 	demo.player.rotation = Vector3.ZERO
 	demo.player.touch_move = Vector2(0,1)
 	for tick in 152:

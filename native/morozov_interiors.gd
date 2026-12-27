@@ -10,6 +10,9 @@ var door_colliders: Dictionary = {}
 var powered := true
 var suites := {}
 var plates := {}
+var cabinet_door: MeshInstance3D
+var close_models: Array[Node3D] = []
+var models_resident := true
 const Joinery = preload("res://native/morozov_joinery.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 
@@ -31,6 +34,8 @@ func build(state_manager: Node) -> void:
 	_register_device("morozov/north/demo/flat02/light", "light", Vector3(-15, 2.7, 5), true)
 	_register_device("morozov/north/demo/workshop/light", "light", Vector3(15, 2.7, 5), true)
 	_update_power()
+	for model in find_children("*","Node3D",true,false):
+		if model.has_meta("street_asset"): close_models.append(model)
 
 func _box(parent: Node3D, position: Vector3, size: Vector3, color: Color, shell: Kit = null) -> Node3D:
 	var root := StaticBody3D.new()
@@ -120,6 +125,9 @@ func _register_device(id: String, kind: String, position: Vector3, initial_on: b
 			var door_skin := block.get_child(0) as MeshInstance3D
 			door_skin.mesh = Joinery.slab(id.get_base_dir().get_file())
 			door_skin.material_override = null
+		else:
+			block.get_child(0).hide()
+			cabinet_door = preload("res://native/morozov_switchgear.gd").install(node)
 	world.register_object(id, node, 1.0)
 	if not world.states[id].has("active"):
 		world.states[id]["active"] = initial_on
@@ -151,6 +159,7 @@ func _update_device(id: String) -> void:
 	else:
 		var box: Node3D = visuals[id]
 		box.rotation_degrees.z = 0 if on else 25
+		cabinet_door.rotation_degrees.y = 0. if on else -109.
 
 func _update_power() -> void:
 	var id := "morozov/north/demo/power/main"
@@ -184,6 +193,13 @@ func _process(_delta: float):
 	var camera := get_viewport().get_camera_3d()
 	if camera==null: return
 	var eye := to_local(camera.global_position)
+	# The cabinet disappears at 38 m. Stream its maps before the camera
+	# reaches the court and keep hysteresis on the approach to the boundary.
+	var inside := eye.length_squared() < (112.*112. if models_resident else 82.*82.)
+	if inside!=models_resident:
+		models_resident = inside
+		for model in close_models:
+			preload("res://native/street_prop.gd").resident(model,inside)
 	for key in suites:
 		var detail: MeshInstance3D = suites[key]
 		var offset := eye-detail.get_parent_node_3d().position

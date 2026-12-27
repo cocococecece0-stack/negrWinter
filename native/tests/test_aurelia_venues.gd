@@ -24,6 +24,16 @@ func _run():
 		chapter.visit(i)
 		var room = chapter.nearby_venue()
 		assert(room and room.district==i and room.lit and room.aperture==0.)
+		assert(is_equal_approx(city.masonry.get_shader_parameter("plate_m"),1.5))
+		var floors := 0
+		for part in room.get_children():
+			if not part is MeshInstance3D or not part.material_override is ShaderMaterial: continue
+			var mat: ShaderMaterial = part.material_override
+			if mat.shader!=preload("res://native/aurelia_floor.gdshader"): continue
+			for channel in ["stone","stone_n","stone_arm"]:
+				assert(mat.get_shader_parameter(channel).get_width()==1024)
+			floors += 1
+		assert(floors==1)
 		var origin: Vector3 = room.global_position-Chapter.HUB
 		var x := origin.x
 		var z := origin.z
