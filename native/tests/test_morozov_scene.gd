@@ -37,6 +37,9 @@ func _run() -> void:
 	assert(demo.get_node("Stairwell").step_count == 72)
 	assert(demo.get_node("Stairwell").ramp_count == 8)
 	assert(demo.structure.effects.size() == 15)
+	for effect in demo.structure.effects.values():
+		assert(not effect.dust.visible)
+		assert(effect.dust.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	assert(demo.facades.modules.size() == 15)
 	var shell = demo.structure.kit.detail
 	var intact: int = shell.visible_count
@@ -96,6 +99,7 @@ func _run() -> void:
 			if piece[0].visible: expected += 1
 	assert(expected<full and expected==detail.visible_count)
 	assert(demo.structure.effects[section].fragments.size() == 12)
+	assert(demo.structure.effects[section].dust.visible)
 	var above: String = demo.structure.sections[3]
 	assert(demo.world.states[above]["destroyed"])
 	demo.structure.rewind_all()
@@ -104,6 +108,7 @@ func _run() -> void:
 	assert(shell.visible_count==intact and demo.structure.nodes[section].visible)
 	assert(detail.visible_count==full)
 	assert(demo.structure.effects[section].fragments.is_empty())
+	assert(not demo.structure.effects[section].dust.visible)
 	assert(not demo.world.states[above]["destroyed"])
 	var device_id: String = demo.device_ids[0]
 	var initial: bool = demo.world.states[device_id].get("active", demo.interiors.devices[device_id]["default"])
