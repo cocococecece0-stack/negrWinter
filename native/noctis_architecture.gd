@@ -120,13 +120,18 @@ static func _skyline(body: Node3D, index: int):
 	var m := Kit.new()
 	for j in 13:
 		var h := 9.+posmod(17*j+index*5,31)
+		# Low central saddle behind the rose, stepped choir and a split ridge.
+		match index:
+			0: h += absf(j-6)*2.4
+			1: h += (6.-absf(j-6))*4.2
+			2: h += 22. if j in [2,3,9,10] else -4.
 		var r := 2.4+posmod(3*j+index,4)
 		var foot := Vector3(7.*(j-6),-13.,-54.-posmod(13*j+index*7,34))
 		m.taper(foot-Vector3.UP*18.,18.,.05,r,INK)
 		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
 		var crown := foot+Vector3.UP*(h+10.)
 		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL)
-		m.taper(crown+Vector3.UP*.83,r*3.4,r*1.13,.02,INK)
+		m.taper(crown+Vector3.UP*.83,r*(2.1+posmod(j+index,4)),r*1.13,.02,INK)
 		for k in [-1.,0.,1.]:
 			# Follow the sloped face even on the shortest towers.
 			var slope := r*.19*cos(PI/8.)/(h+10.)

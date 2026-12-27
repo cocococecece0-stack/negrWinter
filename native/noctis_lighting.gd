@@ -1,9 +1,9 @@
 extends Node3D
 ## Local spill from seals, workshops and tower machinery. Only nearby anchors
 ## get real light nodes. Emissive geometry stays visible beyond the light budget.
-const COOL := Color("58e5ef")
+const COOL := Color("6bbace")
 const WARM := Color("ffa354")
-const PINK := Color("ef82aa")
+const PINK := Color("d3839f")
 var host
 var anchors: Array[Vector3] = []
 var colours: Array[Color] = []
@@ -13,6 +13,7 @@ var delay := 0.
 
 func setup(owner_city):
 	host = owner_city
+	host.city.scene.get_node("Weather").weather_changed.connect(_night)
 	var profile = preload("res://native/morozov_visual_profile.gd")
 	var count := 3 if profile.mobile() else 6
 	for i in count:
@@ -26,6 +27,20 @@ func setup(owner_city):
 		slots.append(lamp)
 		selected.append(-1)
 	rebuild()
+
+# Districts applies the shared preset first. Only tint this visit, including
+# same-frame journeys where the previous city is detached pending deletion.
+func _night(_mode: int):
+	if not is_inside_tree() or host.city.night_city!=host: return
+	var env: Environment = host.city.scene.weather_environment.environment
+	var sky := env.sky.sky_material as ProceduralSkyMaterial
+	sky.sky_top_color = Color("060922")
+	sky.sky_horizon_color = Color("394571")
+	sky.ground_horizon_color = sky.sky_horizon_color
+	env.fog_light_color = Color("2e3058")
+	env.fog_density = .0063
+	env.ambient_light_color = Color("828abb")
+	env.ambient_light_energy = .46
 
 func _add(p: Vector3, colour: Color):
 	anchors.append(p)
