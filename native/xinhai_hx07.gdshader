@@ -27,11 +27,12 @@ void vertex(){
 	// Undo the workplane transform in tools/shipyard/hx07.py.
 	float deck_y = -VERTEX.z*cos(.431)+(VERTEX.y-1.101)*sin(.431);
 	artwork = vec2(-1.);
+	// The broad door bevel drops corner normals to .97 on PC.
 	if ((finish==3. || finish==7. || finish==12.) && NORMAL.y>.8 && VERTEX.y>.93) {
 		artwork = vec2(.5+VERTEX.x*.5,.21875-.5*deck_y);
-	} else if (finish==0. && NORMAL.z>.98 && VERTEX.z>.365) {
+	} else if (finish==0. && NORMAL.z>.945 && VERTEX.z>.365) {
 		artwork = vec2(.5+.5*VERTEX.x,.955-.5*VERTEX.y);
-	} else if (finish==0. && NORMAL.x<-.98 && VERTEX.x<-.95) {
+	} else if (finish==0. && NORMAL.x<-.945 && VERTEX.x<-.95) {
 		artwork = vec2(.5+1.5*VERTEX.z,.94+1.1*(.374-VERTEX.y));
 	}
 }
@@ -65,7 +66,8 @@ void fragment(){
 	METALLIC = bare ? .81 : .015 + exposed;
 	ROUGHNESS = clamp((rubber ? .69 : (bare ? .31 : .43)) + .59*(orm.g-.5)+rust*.33,.19,.88);
 	if (finish==7.) ROUGHNESS = .14;
-	if (artwork.x>=0. && artwork.y<=1. && (finish!=0. || artwork.y>=.49)) {
+	bool side_panel = finish==0. && local_pos.x<-.95;
+	if (artwork.x>=0. && artwork.y<=1. && (finish!=0. || artwork.y>=(side_panel ? .89 : .49))) {
 		vec3 masks = texture(legends,artwork).rgb;
 		float ink = masks.r;
 		float polish = masks.g;
@@ -90,7 +92,7 @@ void fragment(){
 			AO *= 1.-.68*shade;
 		}
 		if (finish==7.) ALBEDO = vec3(.012,.033,.036);
-		if (finish==0.) {
+		if (finish==0. && !side_panel) {
 			// Ground the slotted vents and cabinet pulls on the access doors.
 			vec2 delta = vec2(abs(local_pos.x),local_pos.y);
 			float grille = length(max(abs(delta-vec2(.535,.385))-vec2(.26,.094),vec2(0.)));
