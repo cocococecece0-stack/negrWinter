@@ -36,6 +36,21 @@ func _run() -> void:
 		assert(interiors.door_colliders[prefix+"/door"].position.x==0.)
 	assert(demo.structure.sections.size() == 15)
 	assert(demo.interiors.devices.size() == 9)
+	var workshop = interiors.suites.workshop
+	var props = workshop.find_children("*","MeshInstance3D",true,false)
+	assert(props.size()==2)
+	for prop in props:
+		assert(prop.mesh.get_surface_count()==1 and prop.mesh.surface_get_array_index_len(0)<=10500)
+		assert(prop.material_override is ORMMaterial3D)
+		assert(prop.material_override.orm_texture.get_width()==1024)
+		assert(prop.material_override.normal_texture and prop.material_override.normal_enabled)
+		assert(prop.visibility_range_end<=16. and prop.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var hinge = interiors.cabinet_door
+	assert(is_zero_approx(hinge.rotation.y))
+	assert(interiors.interact(demo.mission.POWER_ID))
+	assert(hinge.rotation_degrees.y< -100.)
+	assert(demo.world.rewind_object(demo.mission.POWER_ID))
+	assert(is_zero_approx(hinge.rotation.y))
 	assert(demo.player is CharacterBody3D)
 	var weather = demo.get_node("Weather")
 	weather.set_weather(1)

@@ -10,6 +10,7 @@ var door_colliders: Dictionary = {}
 var powered := true
 var suites := {}
 var plates := {}
+var cabinet_door: MeshInstance3D
 const Joinery = preload("res://native/morozov_joinery.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 
@@ -120,6 +121,9 @@ func _register_device(id: String, kind: String, position: Vector3, initial_on: b
 			var door_skin := block.get_child(0) as MeshInstance3D
 			door_skin.mesh = Joinery.slab(id.get_base_dir().get_file())
 			door_skin.material_override = null
+		else:
+			block.get_child(0).hide()
+			cabinet_door = preload("res://native/morozov_switchgear.gd").install(node)
 	world.register_object(id, node, 1.0)
 	if not world.states[id].has("active"):
 		world.states[id]["active"] = initial_on
@@ -151,6 +155,7 @@ func _update_device(id: String) -> void:
 	else:
 		var box: Node3D = visuals[id]
 		box.rotation_degrees.z = 0 if on else 25
+		cabinet_door.rotation_degrees.y = 0. if on else -109.
 
 func _update_power() -> void:
 	var id := "morozov/north/demo/power/main"

@@ -135,14 +135,7 @@ static func _grocery(m: Kit):
 
 static func _workbench(m: Kit):
 	m.lettering("РЕМОНТ",Vector3(0,2.48,-3.287),1.25,.3,CREAM)
-	# Bench vise with guides and screw, a spare pulley and a cable reel.
-	m.taper(Vector3(1.19,.953,-2.36),.18,.26,.19,IRON,Kit.METAL)
-	m.box(Vector3(1.19,1.19,-2.36),Vector3(.77,.176,.259),GLASS,Kit.PAINT)
-	for s in [-1.,1.]:
-		m.box(Vector3(1.19+.193*s,1.31,-2.36),Vector3(.147,.251,.289),GLASS,Kit.PAINT)
-		m.box(Vector3(1.19+.193*s,1.44,-2.36),Vector3(.144,.043,.31),STEEL,Kit.METAL)
-	m.box(Vector3(1.62,1.21,-2.36),Vector3(.21,.055,.063),STEEL,Kit.METAL)
-	m.beam(Vector3(1.71,.995,-2.23),Vector3(1.71,1.425,-2.49),.038,.038,IRON)
+	# The imported vice and tool chest share this top with the pulley and reel.
 	_wheel(m,Vector3(3.04,1.83,-3.16),.306)
 	for layer in 7:
 		m.taper(Vector3(1.93,.97+.039*layer,-2.73),.037,.193,.193,RED,Kit.OXIDE,12)

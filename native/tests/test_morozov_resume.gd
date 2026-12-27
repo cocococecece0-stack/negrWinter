@@ -36,6 +36,7 @@ func _run():
 	demo.mission._process(.016)
 	reopen()
 	assert(demo.mission.stage == 2 and not demo.interiors.powered)
+	assert(demo.interiors.cabinet_door.rotation_degrees.y< -100.)
 	var id: String = demo.structure.sections[0]
 	demo.structure.damage_section(id)
 	demo.mission._process(.016)
