@@ -100,6 +100,12 @@ void fragment(){
 		vec3 reflected = mix(horizon,zenith,smoothstep(-.08,.54,elevation));
 		reflected = mix(vec3(.035,.048,.066),reflected,smoothstep(-.36,.02,elevation));
 		glass = mix(glass,reflected,.38+.24*pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.));
+		if(world.x<10000.){
+			// Facet tint stays constant for a whole floor on a single elevation.
+			float pane_hue = fract(plane*.173+floor(cell.y)*.021);
+			vec3 cool = mix(vec3(.68,.82,.94),vec3(.94,.98,1.),pane_hue);
+			glass *= brick ? vec3(.89,.77,.66) : cool;
+		}
 		glass *= .77+.23*light;
 		if(after_dark){glass = mix(glass*vec3(.08,.14,.29),reflected,.55);}
 	}
@@ -153,6 +159,12 @@ void fragment(){
 		float band = 1.-smoothstep(.012,.026,abs(fract((world.y-.25)/12.6)-.5));
 		vec3 neon = mix(vec3(.08,.73,.76),vec3(1.,.29,.09),step(tint.b,tint.r));
 		EMISSION += neon*band*fade*.86;
+	}
+	if(tower && world.x<10000.){
+		// Group some lights by floor, keeping the office parallax visible.
+		float office_wing = fract(floor(cell.y)*.437+floor(plane)*.115);
+		EMISSION *= mix(vec3(.82,.94,1.22),vec3(1.09,.81,.59),smoothstep(.2,.8,office_wing));
+		EMISSION *= mix(.27,1.,smoothstep(.13,.28,office_wing));
 	}
 	if(tower && echo_radius >= 0.){
 		float radius = reverse_echo ? 224.-echo_radius : echo_radius;

@@ -59,6 +59,7 @@ func setup(manager, area: int, width: float, depth: float):
 		1: _cafe()
 		2: _garden()
 		3: _observatory()
+	city.chapter.fittings.interior(self,area,back,half_width)
 	city._batch(self,parts,city.basic)
 	parts.clear()
 	city._batch(self,fixtures,glow)
@@ -374,15 +375,15 @@ func _refresh():
 			(feature as GPUParticles3D).emitting = mode==1 and to_local(city.scene.player.global_position).length_squared()<900.
 		3:
 			mode = int(city.chapter.raining)
-			last_weather = mode+2*int(city.chapter.night)
-			display.text = ("НОЧЬ" if city.chapter.night else "ЗАКАТ")+"   /   "+("ДОЖДЬ" if mode else "ЯСНО")
+			last_weather = mode+2*int(city.chapter.night)+4*int(city.chapter.daytime)
+			display.text = ("НОЧЬ" if city.chapter.night else ("ДЕНЬ" if city.chapter.daytime else "ЗАКАТ"))+"   /   "+("ДОЖДЬ" if mode else "ЯСНО")
 			feature.rotation.z = -.88 if mode else .88
 
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
 	var p := to_local(city.scene.player.global_position)
 	if not placements.is_empty() and p.length_squared()<8100.: _furnish()
-	if district==3 and last_weather!=int(city.chapter.raining)+2*int(city.chapter.night): _refresh()
+	if district==3 and last_weather!=int(city.chapter.raining)+2*int(city.chapter.night)+4*int(city.chapter.daytime): _refresh()
 	if district==2:
 		var spray := feature as GPUParticles3D
 		var active := mode==1 and p.length_squared()<900.

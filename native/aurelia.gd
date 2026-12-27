@@ -11,6 +11,10 @@ const GOLD := Color("dca261")
 const STONE := Color("c3b9a7")
 const LIGHT := Color("82ece2")
 const Skyline = preload("res://native/aurelia_skyline.gd")
+var fittings := preload("res://native/aurelia_fittings.gd").new()
+var attire := {}
+var daytime := false
+var headlamp: StandardMaterial3D
 var skyline := Skyline.new()
 var previous_far := 235.
 var city
@@ -137,6 +141,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			road.append([p+Vector3.UP*.51,Vector3(2.5,.09,2.5),Color("475446"),0])
 			road.append([p-Vector3.UP*.32,Vector3(2.86,.2,2.86),STEEL,3])
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
+	manager.chapter.fittings.street(body,manager,area,local==PLAZAS[area])
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)
 
@@ -162,6 +167,7 @@ func setup(manager):
 	city.scene.player.camera.far = 398.
 	skyline.setup(self)
 	var data = city.scene.world.progress
+	daytime = data.get("aurelia_day",false)==true
 	stage = clampi(int(data.get("aurelia_stage",0)),0,3)
 	ending = str(data.get("aurelia_ending",""))
 	if stage == 3 and ending not in ["send","rewind"]: stage = 2
@@ -386,24 +392,38 @@ func visit(i: int):
 	city.scene.player.camera.rotation = Vector3.ZERO
 	if i==0: city.scene.player.look_at(HUB+goal(),Vector3.UP)
 
+func cycle_time():
+	# Sunset -> night -> day -> sunset. F6 retains its original toggle.
+	var next_night := not daytime and not night
+	daytime = night
+	lighting(next_night)
+
 func lighting(dark: bool, persist := true):
+	if dark: daytime = false
 	night = dark
 	skyline.distance_material.set_shader_parameter("night",dark)
 	var env: Environment = city.scene.weather_environment.environment
 	var sun: DirectionalLight3D = city.scene.weather_sun
 	sun.light_color = Color("9ab8ec") if night else Color("ffdaac")
-	sun.light_energy = .31 if night else 2.1
-	env.fog_density = .007 if night else .005
-	env.fog_light_color = Color("192740") if night else Color("e3b998")
-	env.sky.sky_material.sky_horizon_color = Color("213259") if night else Color("feb77e")
-	env.sky.sky_material.sky_top_color = Color("080e22") if night else Color("406784")
-	env.ambient_light_color = Color("657da7") if night else Color("95adc2")
-	env.ambient_light_energy = .62 if night else .82
+	sun.light_energy = .18 if night else (1.54 if daytime else 1.95)
+	env.fog_density = .0034 if night else (.0024 if daytime else .0037)
+	env.fog_light_color = Color("0c152c") if night else (Color("b4cddf") if daytime else Color("e3b998"))
+	env.sky.sky_material.sky_horizon_color = Color("101d3c") if night else (Color("c3d8e4") if daytime else Color("feb77e"))
+	env.sky.sky_material.sky_top_color = Color("030713") if night else (Color("326699") if daytime else Color("406784"))
+	env.ambient_light_color = Color("4a6389") if night else Color("95adc2")
+	env.ambient_light_energy = .47 if night else .82
 	for lamp in get_children():
 		if lamp is OmniLight3D: lamp.visible = night
 	if raining: _rain_atmosphere()
 	city.Visual.atmosphere(city,0)
+	if daytime:
+		sun.rotation_degrees = Vector3(-54,-38,0)
+		if not raining: sun.light_color = Color("fff1dd")
+		env.fog_sun_scatter = .075
+	fittings.bulb.emission_energy_multiplier = 2.8 if night else (.63 if raining else .025)
+	headlamp.emission_energy_multiplier = 3.1 if night else (1.55 if raining else .34)
 	if persist:
+		city.scene.world.progress["aurelia_day"] = daytime
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
 
@@ -415,6 +435,8 @@ func _build_life():
 	var builder := preload("res://native/morozov_parked_cars.gd").new()
 	var axle := preload("res://native/morozov_parked_cars.gd").new()
 	builder.bake_model(false,axle)
+	headlamp = builder.light_material
+	builder.glass.roughness = .112
 	axle._bake()
 	var tail := -1
 	for surface in builder.shared_mesh.get_surface_count():
@@ -436,11 +458,15 @@ func _build_life():
 		actors.append(actor)
 		var parts := []
 		if i % 3 == 0:
-			var paint: Color = TONES[i % 4]
+			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
 			var coupe := MeshInstance3D.new()
 			coupe.mesh = builder.shared_mesh
 			var finish := builder.paint.duplicate() as StandardMaterial3D
 			finish.albedo_color = paint
+			finish.clearcoat_enabled = true
+			finish.clearcoat = .77
+			finish.clearcoat_roughness = .18
+			finish.roughness = .29
 			coupe.set_surface_override_material(builder.paint_surface,finish)
 			actor.add_child(coupe)
 			cars[i] = coupe
@@ -489,6 +515,7 @@ func _build_life():
 			actor.add_child(walker)
 			walker.setup(shape,cloth,TONES[i%4],i)
 			walkers[i] = walker
+			attire[i] = fittings.wardrobe(walker,i)
 	builder.free()
 	axle.free()
 
@@ -547,6 +574,9 @@ func _update_life(dt: float):
 				tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
+			if distance<29.:
+				var stride := .43*sin(motion.z*TAU/1.52)*clampf(motion.y/1.55,0.,1.)
+				attire[i].position.y = .75*(cos(stride)-1.)
 	for id in beams:
 		var beam: SpotLight3D = beams[id]
 		beam.visible = id==first or (beam_limit>1 and id==second)
@@ -597,8 +627,8 @@ func _build_rain():
 
 func _rain_atmosphere():
 	var env: Environment = city.scene.weather_environment.environment
-	env.fog_density = .014
-	env.fog_light_color = Color("28394e") if night else Color("7d8c9c")
+	env.fog_density = .0064
+	env.fog_light_color = Color("111e31") if night else Color("7d8c9c")
 	city.scene.weather_sun.light_energy = .22 if night else .68
 	env.sky.sky_material.sky_top_color = Color("111b2d") if night else Color("657687")
 	env.sky.sky_material.sky_horizon_color = env.fog_light_color
@@ -617,7 +647,7 @@ func set_rain(enabled: bool, persist := true):
 
 func _exit_tree():
 	if is_instance_valid(city):
-		if is_instance_valid(city.scene.player): city.scene.player.camera.far = previous_far
+		if is_instance_valid(city.scene) and is_instance_valid(city.scene.player): city.scene.player.camera.far = previous_far
 		city.basic.set_shader_parameter("rain_wetness",0.0)
 
 static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3, w: float, d: float, height: float, color: Color, area: int):
