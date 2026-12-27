@@ -2,7 +2,7 @@ name: HX07 production verification
 on:
   pull_request:
     branches: [work/xinhai-hx07-material-polish]
-    paths: [tools/shipyard/hx07.py, .github/workflows/hx07-realism.yml]
+    paths: ['tools/shipyard/**', 'native/xinhai_shipyard*', 'native/xinhai_hx07.gdshader', 'native/xinhai_yard.gd', 'native/tests/test_xinhai_shipyard.gd', 'assets/shipyard/**', '.github/workflows/hx07-realism.yml']
 permissions:
   contents: read
 jobs:
@@ -25,21 +25,9 @@ jobs:
         run: |
           game="$PWD"
           (cd /tmp/pack && python3 tools/agent-skills/install.py --target "$game")
-          mkdir /tmp/manual
-          for s in .agents/skills/*; do
-            name=$(basename "$s")
-            case "$name" in
-              *model*|*uv*|*material*|*pbr*|*bak*|*lod*|*optimi*|godot-game-verification) cp "$s/SKILL.md" "/tmp/manual/$name.md" ;;
-            esac
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: workflow-notes
-          path: /tmp/manual
-          retention-days: 1
       - name: Verify pinned installation
         working-directory: /tmp/author
-        run: bash tools/blender/cloud.sh install
+        run: bash tools/blender/cloud.sh smoke
       - name: Export authored profiles
         run: |
           mkdir /tmp/models
@@ -54,3 +42,9 @@ jobs:
           if-no-files-found: error
           path: /tmp/models
           retention-days: 3
+
+      - name: Import game and verify both console profiles and city integration
+        run: |
+          python3 .agents/skills/godot-game-verification/scripts/run_checks.py \
+            --godot /tmp/author/tools/blender/.cache/godot-4.7.2/godot \
+            --project . --manifest tools/shipyard/checks.json --timeout 540 --output /tmp/shipyard-checks

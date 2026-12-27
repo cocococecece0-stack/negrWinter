@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "name": "xinhai_shipyard",
+      "script": "res://native/tests/test_xinhai_shipyard.gd",
+      "success_marker": "PASS: south shipyard streaming, surface bindings, sky and isolation",
+      "timeout": 240
+    },
+    {
+      "name": "touch",
+      "script": "res://native/tests/test_xinhai_shipyard.gd",
+      "success_marker": "PASS: south shipyard streaming, surface bindings, sky and isolation",
+      "timeout": 240,
+      "args": [
+        "--touch"
+      ]
+    },
+    {
+      "name": "xinhai_line",
+      "script": "res://native/tests/test_xinhai_line.gd",
+      "success_marker": "PASS: Xinhai express, passenger, streaming, substations, remote call, signal and resume",
+      "timeout": 240
+    },
+    {
+      "name": "xinhai_ports",
+      "script": "res://native/tests/test_xinhai_ports.gd",
+      "success_marker": "PASS: four halls, persisted machines, ferry calls, eight crossings, transit locks, walkers and city return",
+      "timeout": 240
+    },
+    {
+      "name": "world_state",
+      "script": "res://native/tests/test_world_state.gd",
+      "success_marker": "PASS: persistence, local rewind, sector rewind, checkpoint, interactive state and backup recovery",
+      "timeout": 240
+    },
+    {
+      "name": "xinhai",
+      "script": "res://native/tests/test_xinhai.gd",
+      "success_marker": "PASS: Xinhai bridges, travel, both archive outcomes, resume and return",
+      "timeout": 240
+    },
+    {
+      "name": "xinhai_architecture",
+      "script": "res://native/tests/test_xinhai_architecture.gd",
+      "success_marker": "PASS: Xinhai roof plans, reflected profiles, tea promenade climb, sky cycle, terminals and cache teardown",
+      "timeout": 240
+    },
+    {
+      "name": "xinhai_lock",
+      "script": "res://native/tests/test_xinhai_lock.gd",
+      "success_marker": "PASS: lock storefronts, canopy, ferry, two promenades, HLOD boundaries and cell reuse",
+      "timeout": 240
+    },
+    {
+      "name": "xinhai_gardens",
+      "script": "res://native/tests/test_xinhai_gardens.gd",
+      "success_marker": "PASS: Xinhai Gardens clearance, bridges, sky, irrigation, near and far batches, streaming and exit",
+      "timeout": 240
+    }
+  ]
+}

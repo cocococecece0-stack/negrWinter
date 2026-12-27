@@ -1,4 +1,7 @@
 shader_type spatial;
+uniform sampler2D mill : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D mill_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D mill_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D steel : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D steel_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D steel_arm : repeat_enable, filter_linear_mipmap;
@@ -39,7 +42,7 @@ void fragment(){
 	vec3 bump = vec3(.5,.5,1.);
 	if(kind==16.) {
 		// Longitudinal polishing along the crane's wheel path.
-		vec2 grain = texture(steel_arm,metres*vec2(.32,6.)).rg;
+		vec2 grain = texture(mill_arm,metres*vec2(.32,6.)).rg;
 		rgb = vec3(.43,.46,.48)*(.64+.38*grain.x);
 		metal = .92;
 		rough = clamp(.12+.28*grain.y,.17,.39);
@@ -51,9 +54,12 @@ void fragment(){
 		rgb = mix(paint*.67,sky,.29+.63*pow(grazing,4.));
 		rough = .17;
 		metal = .23;
-		if(night) glow = vec3(.81,.48,.21)*.41;
+		if(night) {
+			float occupied = step(.54,fract(floor((site.x+2.15)/4.3)*.381+floor(site.y/3.)*.73));
+			glow = vec3(.81,.48,.21)*mix(.028,.29,occupied);
+		}
 	} else if(kind==3.) {
-		glow = paint*(night ? 1.75 : .42);
+		glow = paint*(night ? .78 : .08);
 		rough = .32;
 	} else if(kind==0. || kind==15.) {
 		bool apron = kind==15.;
@@ -101,15 +107,17 @@ void fragment(){
 			}
 		}
 	} else {
-		metal = kind==5. ? .13 : .51;
+		metal = kind==5. || kind==6. ? .02 : .24;
 		rough = .48;
 		if(near_m>0.){
 			vec2 st = metres*.4;
-			vec3 coat = texture(steel,st).rgb;
-			vec3 arm = texture(steel_arm,st).rgb;
-			bump = texture(steel_n,st).rgb;
+			bool iron = kind==6. || (kind==1. && max(paint.r,paint.b)-min(paint.r,paint.b)<.12);
+			vec3 coat = iron ? texture(mill,st).rgb : texture(steel,st).rgb;
+			vec3 arm = iron ? texture(mill_arm,st).rgb : texture(steel_arm,st).rgb;
+			bump = iron ? texture(mill_n,st).rgb : texture(steel_n,st).rgb;
+			if(iron && kind==1.) metal = .82;
 			ao = arm.r;
-			float wear = smoothstep(.42,.89,arm.g+.38*(1.-ao));
+			float wear = smoothstep(.61,.93,arm.g+.38*(1.-ao));
 			float oxide = kind==6. ? wear*(.34+.58*(1.-smoothstep(.0,2.1,site.y))) : 0.;
 			rgb *= mix(1.,.57+2.35*coat.g,near_m);
 			rgb = mix(rgb,vec3(.31,.087,.028)*ao,oxide*near_m);

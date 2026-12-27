@@ -32,9 +32,25 @@ func _run():
 	assert(yard.machine.get_node("TravellingCrane").material_override==port.finish)
 	var pendant := yard.get_node("Pendant") as MeshInstance3D
 	assert(pendant.mesh.get_surface_count()==1)
-	assert(pendant.mesh.surface_get_array_index_len(0)==6212*3)
+	var mobile: bool = city.Visual.mobile()
+	assert(pendant.mesh==port.close_mesh)
+	assert(pendant.mesh.surface_get_array_index_len(0)==(9692 if mobile else 18764)*3)
+	assert(pendant.get_node("Lens").mesh.surface_get_array_index_len(0)==(12 if mobile else 24)*3)
+	assert(port.distant_mesh.surface_get_array_index_len(0)==2056*3)
 	assert(pendant.mesh.get_aabb().size.distance_to(Vector3(2.249,1.585,.882))<.012)
-	assert(pendant.material_override.get_shader_parameter("steel_n")==port.finish.get_shader_parameter("steel_n"))
+	var controls := pendant.material_override as ShaderMaterial
+	for slot in ["steel","steel_n","steel_arm","legends"]:
+		var map := controls.get_shader_parameter(slot) as Texture2D
+		assert(map and map.get_width()==(1024 if mobile else 2048))
+	for slot in ["mill","mill_n","mill_arm"]:
+		assert(controls.get_shader_parameter(slot) is Texture2D)
+		assert(controls.get_shader_parameter(slot)==port.finish.get_shader_parameter(slot))
+	yard.refresh(2,0)
+	assert(controls.get_shader_parameter("powered") and not controls.get_shader_parameter("travelling"))
+	yard.refresh(2,2)
+	assert(controls.get_shader_parameter("travelling"))
+	yard.refresh(0,0)
+	assert(not controls.get_shader_parameter("powered"))
 	assert(port.finish.get_shader_parameter("steel_n") is Texture2D)
 	assert(port.finish.get_shader_parameter("slab_arm") is Texture2D)
 	for mode in [1,3,2,0]:
@@ -47,10 +63,12 @@ func _run():
 	await process_frame
 	await process_frame
 	for item in port.tools: assert(item.visible)
+	assert(pendant.mesh==port.distant_mesh)
 	await _visit(0.)
 	assert(not port.finish and port.lights.is_empty())
 	await _visit(300.)
 	assert(port.lights.size()==2 and port.finish and port.meshes.shed==cached)
+	assert(pendant.mesh==port.close_mesh)
 	assert(city.travel(8))
 	clear_slot()
 	print("PASS: south shipyard streaming, surface bindings, sky and isolation")

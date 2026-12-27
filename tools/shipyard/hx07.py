@@ -13,9 +13,9 @@ out.parent.mkdir(parents=True, exist_ok=True)
 profile = sys.argv[-1] if sys.argv[-1] in ("mobile", "mobile_far", "pc") else "mobile"
 far = profile=="mobile_far"
 pc = profile=="pc"
-paint, black, chrome, zinc, yellow, red, green, lens, cyan, ivory, rubber, lip = range(12)
+paint, black, chrome, zinc, yellow, red, green, lens, cyan, ivory, rubber, lip, tag = range(13)
 palette = ["25555c","192126","b3b2a8","596568","d89927","b42817",
-           "39bf75","14272d","5ac9ba","efe5c9","242426","35666c"]
+           "39bf75","14272d","5ac9ba","efe5c9","242426","35666c","1b2324"]
 objects = []
 frame = Matrix.Identity(4)
 deg = pi / 180
@@ -205,7 +205,7 @@ disc("Emergency field",(.817,-.132,.106),.117,.027,yellow,n=24)
 disc("Stop stem",(.817,-.132,.151),.053,.09,black)
 disc("Stop",(.817,-.132,.218),.093,.075,red,n=20,top=.106)
 disc("Mushroom",(.817,-.132,.264),.106,.022,red,n=20,top=.085)
-box("ID plate",(-.819,-.143,.099),(.216,.219,.013),black,.005)
+box("ID plate",(-.819,-.143,.099),(.216,.219,.013),tag,.005)
 if not far:
     for x in (-.917,-.722):
         for y in (-.238,-.047):
@@ -232,6 +232,10 @@ for obj, tone in objects:
 mesh = bpy.data.meshes.new("HX07")
 mesh.from_pydata(verts,[],faces)
 mesh.update()
+# Preserve sharp stamped edges while rounding the turned shafts and cable sweeps.
+mesh.set_sharp_from_angle(angle=36*deg)
+for poly in mesh.polygons:
+    poly.use_smooth = True
 # Short-range, deterministic per-corner occlusion. Metric texture tiles
 # overlap by design, so store the bake in vertex alpha, never in that UV.
 from mathutils.bvhtree import BVHTree
