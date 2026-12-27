@@ -91,7 +91,19 @@ func _highrise(m: Kit, canal: bool, open: bool, variant: int):
 	for row in [2,3,4]:
 		m.box(Vector3(0,3.15*row,.17),Vector3(20.28,.31,.45),frame,Kit.METAL)
 		m.box(Vector3(0,3.15*row+.15,.39),Vector3(20.35,.07,.13),trim,Kit.METAL)
-	if open: return
+	if open:
+		if not canal:
+			# Recessed lighting and a folded fascia on the free edges of the
+			# covered walk. Keep the full height of the shop signs and doors.
+			m.box(Vector3(0,5.34,.19),Vector3(20.73,.67,.7),frame,Kit.METAL)
+			m.box(Vector3(0,5.04,.58),Vector3(20.84,.09,.14),trim,Kit.METAL)
+			for bay in 6:
+				var x := (bay-2.5)*20./6.
+				m.box(Vector3(x,4.86,-.17),Vector3(2.95,.09,.44),frame,Kit.METAL)
+				m.box(Vector3(x,4.8,-.17),Vector3(2.67,.04,.16),AMBER,Kit.LIGHT)
+				for j in 3:
+					m.box(Vector3(x+(j-1)*.83,5.37,.59),Vector3(.065,.56,.13),trim,Kit.METAL)
+		return
 	var lintel := 5.55 if canal else 4.4
 	m.box(Vector3(0,lintel-.5,.21),Vector3(20.1,.87,.56),frame,Kit.METAL)
 	m.box(Vector3(0,lintel-.96,.39),Vector3(20.15,.1,.79),trim,Kit.METAL)

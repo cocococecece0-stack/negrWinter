@@ -54,11 +54,19 @@ void fragment(){
 		strength = .67;
 		float puddle = 0.;
 		if(rain_wetness>.0) {
-			puddle = smoothstep(.35,.68,texture(asphalt_r,metres*.035).r)*rain_wetness;
+			// The source map is mostly .69-.84. A wider low threshold
+			// floods the entire boulevard and turns asphalt into a mirror.
+			float basin = texture(asphalt_r,metres*vec2(.036,.021)).r;
+			puddle = smoothstep(.715,.829,basin)*rain_wetness*near_detail;
 		}
 		rough = mix(rough,.075,puddle);
 		colour *= mix(1.,.56,puddle);
 		strength *= 1.-.85*puddle;
+		if (night_rain) {
+			// Wet aggregate keeps a cool, broken reflection between the lamps.
+			rough = max(rough,.17+.19*(1.-puddle));
+			colour *= vec3(.61,.78,1.);
+		}
 		// Ripples are anchored in street metres. Suppress at grazing angles
 		// and in the distance so the rings never become a flickering grid.
 		if (puddle>.02 && length(VERTEX)<22.) {
@@ -84,6 +92,12 @@ void fragment(){
 			vec2 separation = (lamp-vec2(6.8,lamp.y<29.?19.:39.))*vec2(.95,.32);
 			float halo = 1./(1.+dot(separation,separation)*2.);
 			radiance += vec3(1.,.57,.23)*halo*puddle*(night_rain ? 1.3 : .24);
+			// Fixed 100 m blocks. Analytic ribbons, no framebuffer readback.
+			vec2 reflected = world.xz + ray.xz*(9./max(.12,ray.y));
+			vec2 shop = abs(mod(reflected+50.,100.)-50.);
+			float strip = 1.-smoothstep(.1,1.45,abs(min(shop.x,shop.y)-18.));
+			float ribs = smoothstep(.18,.48,fract(max(shop.x,shop.y)/3.2));
+			radiance += vec3(.09,.27,.37)*strip*ribs*puddle*visibility;
 		}
 		if(frost>0. && distance_m<92.) {
 			// Intersections use the closest of the two crossing streets.

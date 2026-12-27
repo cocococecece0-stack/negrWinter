@@ -106,6 +106,10 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					for az in [-1,1]:
 						var pillar := base+Vector3(ax*(w*.5-1),2.45,az*(d*.5-1))
 						road.append([pillar,Vector3(.85,5,.85),STONE,4])
+						road.append([pillar-Vector3.UP*2.16,Vector3(1.03,.44,1.03),STEEL,3])
+						road.append([pillar+Vector3.UP*2.17,Vector3(1.44,.35,1.44),STEEL,3])
+						for h in [-1.89,1.94]:
+							road.append([pillar+Vector3.UP*h,Vector3(.98,.105,.98),GOLD,3])
 						manager._solid(body,pillar,Vector3(.85,5,.85))
 				for j in 3:
 					var bench := base+Vector3(j*4-4,.48,0)
