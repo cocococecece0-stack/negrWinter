@@ -190,6 +190,7 @@ func _crossing(i: int):
 	for j in 22:
 		a.append([Vector3(j*2.-21.,-.1,0),Vector3(1.86,.03,5.6),STONE,4])
 	city._batch(deck,a,city.basic)
+	preload("res://native/noctis_precinct.gd").deck(deck,44.,3.11,Vector3.ZERO,true)
 
 func refresh():
 	lanterns.visible = delivery==3

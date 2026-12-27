@@ -77,6 +77,7 @@ func _build(i: int):
 		_block(body,stone,Vector3(edge*10.75,.58,.25),Vector3(16.5,1.35,.5),INK)
 		_block(body,stone,Vector3(edge*5.75,.58,-23.25),Vector3(6.5,1.35,.5),INK)
 	preload("res://native/noctis_architecture.gd").court(body,i)
+	preload("res://native/noctis_precinct.gd").build(body,i)
 	_gate(body,stone,glow,EXIT)
 	if i>0: _gate(body,stone,glow,BACK)
 	var seal: Vector3 = SEALS[i]+Vector3(2. if i!=1 else -2.,0,0)
@@ -98,6 +99,7 @@ func _build(i: int):
 	for j in 23:
 		deck.append([Vector3(0,-.101,-j-.5),Vector3(4.5,.04,.88),STONE,4])
 	city._batch(bridge,deck,city.basic)
+	preload("res://native/noctis_precinct.gd").deck(bridge,23.,2.57,Vector3(0,0,-11.5))
 
 func _refresh():
 	streets.refresh()
