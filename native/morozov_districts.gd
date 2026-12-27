@@ -18,6 +18,7 @@ const HEIGHTS := [5,3,2,3,6,10,4,2,24]
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
 var tiles := {}
+var _last_eye := Vector3.INF
 var center := Vector2i(-999,-999)
 var district := 0
 var signals := 0
@@ -218,7 +219,8 @@ func _build(key: Vector2i):
 	for i in 10:
 		var offset := i*10.0-45
 		if key == Vector2i.ZERO and absf(offset)<22: continue
-		ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
+		if id>=8 or key!=CENTERS[id] or offset!=(35. if id==0 else 15.):
+			ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
 		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),Color("dedbd0"),Finish.PAINT])
 	if id == 8:
 		Aurelia.decorate(key,ground,buildings,body,self,rng)
@@ -257,6 +259,7 @@ func _build(key: Vector2i):
 				ground.append([Vector3(x,3,10),Vector3(.34,6,.34),Color("495963")])
 				ground.append([Vector3(x,6,9),Vector3(5.1,.46,5),Color("dce6e8")])
 		preload("res://native/morozov_landmarks.gd").build(body,id,self)
+		preload("res://native/morozov_street_kit.gd").crossing(body,ground,35. if id==0 else 15.,Finish.PAINT)
 		_station(body,id,ground)
 	_batch(body,ground,basic)
 	fronts.decorate(body,buildings,id)
@@ -272,6 +275,7 @@ func stream(p: Vector3):
 		fronts.roofs.clear()
 		fronts.winter.release()
 	center = next
+	_last_eye = Vector3.INF
 	for key in tiles.keys():
 		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
 			tiles[key].queue_free()
@@ -340,9 +344,6 @@ func travel(i: int) -> bool:
 	seconds = 0
 	return true
 
-var _last_eye := Vector3.INF
-var _last_cell := Vector2i(-999,-999)
-
 func _process(_delta: float):
 	# Skip distant cells outside the render range plus a diagonal margin.
 	# Use the active camera (including photo mode), never a cached player pose.
@@ -350,8 +351,7 @@ func _process(_delta: float):
 	var camera := get_viewport().get_camera_3d()
 	if camera==null: return
 	var eye := camera.global_position
-	if _last_cell==center and eye.distance_squared_to(_last_eye)<.16: return
-	_last_cell = center
+	if eye.distance_squared_to(_last_eye)<.16: return
 	_last_eye = eye
 	var radius := 98. if fronts.winter.mobile else 148.
 	for back in get_tree().get_nodes_in_group("morozov_tower_courts"):

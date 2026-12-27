@@ -131,10 +131,12 @@ static func _dish(m: Kit, height: float):
 		_ring(m,h,step,r,r+.58,IVORY,Kit.PAINT)
 		# Inner and outer faces have opposite winding.
 		_ring(m,h+step+.05,-step,r+.58,r,ICE,Kit.STONE)
+	m.fine_detail = true
 	for i in 3:
 		var a := i*TAU/3.
 		m.beam(Vector3(cos(a)*1.84,.72,sin(a)*1.84),Vector3.UP*1.64,.058,.058,STEEL)
 	_ring(m,1.59,.29,.19,.14,RED,Kit.PAINT,8)
+	m.fine_detail = false
 	m.pose = original
 
 static func _station(m: Kit):
@@ -169,7 +171,9 @@ static func _station(m: Kit):
 		m.lettering("СТАРЫЙ ВОКЗАЛ",Vector3(0,5.27,2.78),7.27,.52,GOLD)
 		for x in [-2.45,2.45]:
 			m.jamb(Vector3(x,7.93,2.23),Vector3(.86,2.31,.26),BASALT,Kit.METAL)
+			m.fine_detail = true
 			for j in 6: m.box(Vector3(x,7.22+.26*j,2.38),Vector3(.79,.082,.15),TEAL,Kit.METAL)
+			m.fine_detail = false
 		_clock(m)
 	m.pose = Transform3D.IDENTITY
 

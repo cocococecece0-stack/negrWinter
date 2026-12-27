@@ -76,6 +76,8 @@ func _run():
 			assert(feature.mesh.get_surface_count()==1 and feature.mesh.surface_get_array_index_len(0)<12000)
 			assert(feature.get_node("Silhouette").cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 			assert(feature.get_node("Silhouette").mesh.surface_get_array_index_len(0)<=144)
+			assert(tile.has_node("PedestrianCrossing"))
+			assert(tile.get_node("PedestrianCrossing").mesh.surface_get_array_index_len(0)<3000)
 			assert(tile.has_node("WaitingRoom"))
 			assert(tile.has_node("StationStreetScan"))
 			assert(tile.get_node("StationStreetScan").material_override.normal_enabled)

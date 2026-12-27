@@ -27,7 +27,9 @@ func piece(p: Vector3, size: Vector3, colour: Color, mesh: PrimitiveMesh = cube)
 		m.normals.append((data[Mesh.ARRAY_NORMAL][i]/size).normalized())
 		m.colors.append(colour)
 		m.finishes.append(Vector2(Kit.CLOTH if mesh==cushion else Kit.METAL,0))
-	for index in data[Mesh.ARRAY_INDEX]: m.indices.append(start+index)
+	for index in data[Mesh.ARRAY_INDEX]:
+		m.indices.append(start+index)
+		m.distant.append(start+index)
 
 func solid(p: Vector3, size: Vector3):
 	var body := StaticBody3D.new()

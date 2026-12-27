@@ -188,7 +188,9 @@ func _process(_delta: float):
 		var detail: MeshInstance3D = suites[key]
 		var offset := eye-detail.get_parent_node_3d().position
 		var near_room := absf(offset.x)<4.2 and offset.z> -3.72 and offset.z<3.76 and offset.y<3.25
-		var through_door := offset.z>=3.25 and offset.y<3.3 and offset.length_squared()<1100.
+		# A camera above the lintel can still see the floor through an
+		# open doorway. Only reject views behind the opaque outer walls.
+		var through_door := offset.z>=3.25 and offset.length_squared()<1100.
 		var id := "morozov/north/demo/"+str(key)
 		var open: bool = door_colliders[id+"/door"].position.x>1.
 		var show_room := near_room or (open and through_door)
