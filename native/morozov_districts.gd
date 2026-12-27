@@ -251,45 +251,16 @@ func _build(key: Vector2i):
 			if id == 8 or id == 5:
 				buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
 	if key == CENTERS[id]:
-		_landmark(id,ground)
+		if id==0 or id==7:
+			for i in 6:
+				var x := 9.0+i*5
+				ground.append([Vector3(x,3,10),Vector3(.34,6,.34),Color("495963")])
+				ground.append([Vector3(x,6,9),Vector3(5.1,.46,5),Color("dce6e8")])
+		preload("res://native/morozov_landmarks.gd").build(body,id,self)
 		_station(body,id,ground)
 	_batch(body,ground,basic)
 	fronts.decorate(body,buildings,id)
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
-
-func _landmark(id: int, items: Array):
-	var steel := Color("495963")
-	var rust := Color("bf5436")
-	var ice := Color("dce6e8")
-	var yellow := Color("e4ae53")
-	match id:
-		0,1,7:
-			for i in 6:
-				var x := 9.0+i*5
-				items.append([Vector3(x,3,10),Vector3(.34,6,.34),steel])
-				items.append([Vector3(x,6,9),Vector3(5.1,.46,5),ice])
-			if id == 7:
-				items.append([Vector3(23,12,21),Vector3(4,24,4),ice])
-				items.append([Vector3(23,24,21),Vector3(12,4,10),steel])
-				items.append([Vector3(23,27,21),Vector3(13,1,11),rust])
-		2,6:
-			for j in 3:
-				for k in 9+j:
-					items.append([Vector3(15+j*9,2+k*4,12),Vector3(3.2,4,3.2),rust if k%2 else ice])
-		3:
-			for x in [-18,18]:
-				items.append([Vector3(x,13,-12),Vector3(2,26,2),yellow])
-				items.append([Vector3(x,25,-19),Vector3(2,2,32),yellow])
-				items.append([Vector3(x,19,-32),Vector3(.16,12,.16),steel])
-		4:
-			for i in 8:
-				items.append([Vector3(11+i*3,5,12),Vector3(1,10,1),ice])
-			items.append([Vector3(21.5,10,12),Vector3(26,1.4,5),ice])
-		5,8:
-			for j in 15:
-				var w := 6.0-j*.34
-				items.append([Vector3(12,2+j*4,12),Vector3(w,4,w),steel if j%2 else ice])
-			items.append([Vector3(12,45,12),Vector3(12,4,12),rust if id==5 else yellow])
 
 func stream(p: Vector3):
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
