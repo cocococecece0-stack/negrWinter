@@ -227,3 +227,23 @@ func _save(key: String, value: int) -> bool:
 		return false
 	error = 0.
 	return true
+
+var last_eye := Vector3.INF
+var last_center := Vector2i(-999,-999)
+
+func _process(_delta: float):
+	if not city: return
+	var camera := get_viewport().get_camera_3d()
+	if not camera: return
+	var eye := camera.global_position
+	if last_center==city.center and last_eye.distance_squared_to(eye)<4.: return
+	last_eye = eye
+	last_center = city.center
+	# Switch only beyond the parallax range of every lot in the tile.
+	for tile in city.tiles.values():
+		var batch := tile.get_node_or_null("CanalTowers") as MultiMeshInstance3D
+		if not batch: continue
+		var d: Vector3 = (eye-tile.global_position).abs()
+		var close := Vector2(maxf(0.,d.x-41.),maxf(0.,d.z-46.)).length_squared()<90.*90.
+		var material: Material = city.tower_material if close else city.canal.roofs.blocks.distance_mat
+		if batch.material_override!=material: batch.material_override = material

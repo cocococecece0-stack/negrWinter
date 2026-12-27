@@ -55,12 +55,18 @@ func _init():
 	cloth.vertex_color_use_as_albedo = true
 	water.shader = preload("res://native/xinhai_canal.gdshader")
 	var heights := PackedVector4Array()
+	var rises := PackedVector4Array()
 	var rng := RandomNumberGenerator.new()
 	for cell in range(-4,5):
 		rng.seed = 8831 + (120+cell)*997
 		var row := Vector4.ZERO
 		for n in 4: row[n] = _tower_height(rng)
 		heights.append(row)
+		var extra := Vector4.ZERO
+		for n in 4:
+			extra[n] = roofs.blocks.rise(roofs.blocks.style(Vector2i(cell,0),n))
+		rises.append(extra)
+	water.set_shader_parameter("rises",rises)
 	water.set_shader_parameter("heights",heights)
 
 func _tower_height(rng: RandomNumberGenerator) -> float:
@@ -137,11 +143,13 @@ func status(player, city) -> String:
 	return "Синьхай · %d/3 · %s\n%s  %d м · Переход по мосту" % [step+1,STATIONS[step],arrow,delta.length()]
 
 func build(city, body, rng):
+	var cell := Vector2i(roundi((body.position.x-HUB.x)/100.),roundi(body.position.z/100.))
 	var street := []
 	var towers := []
 	var canal: bool = body.position.z==0.
 	if canal:
 		roofs.span(body)
+		roofs.quay.place(city,body,cell.x)
 		city._batch(body,[[Vector3(0,-.7,0),Vector3(100,.1,20),JADE]],water)
 		street.append([Vector3(0,-.18,0),Vector3(8,.18,20),Color("89928d"),4])
 		city._solid(body,Vector3(0,-.18,0),Vector3(8,.18,20))
@@ -174,32 +182,21 @@ func build(city, body, rng):
 		for edge in [-1,1]:
 			var center := Vector3(edge*26.,0,side*(35. if canal else 26.))
 			var height := _tower_height(rng)
-			var tint := JADE if side==edge else Color("506687")
+			var plan := roofs.blocks.style(cell,int(edge>0)+2*int(side>0))
 			var id := roundi((body.position.x-HUB.x)/100.)+1
-			if canal and edge==1 and id>=0 and id<4 and side==(1 if id%2==1 else -1):
+			var hall: bool = canal and edge==1 and id>=0 and id<4 and side==(1 if id%2==1 else -1)
+			if hall:
 				var room := Port.new()
 				room.name = "Port"
 				body.add_child(room)
 				room.position.x = 26.
 				room.setup(city,id)
 				roofs.hall(room,room.bank)
-				var upper := Vector3(26,height-6.,20)
-				var pos := center+Vector3.UP*(height*.5+2.91)
-				towers.append([pos,upper,tint])
-				city._solid(body,pos,upper)
-			else:
-				var size := Vector3(26,height,20)
-				towers.append([center+Vector3.UP*(height*.5-.09),size,tint])
-				city._solid(body,center+Vector3.UP*(height*.5-.09),size)
-			for k in 3:
-				var y := height+k*3.15
-				var w := 24.-k*5.
-				towers.append([center+Vector3.UP*(y+1.48),Vector3(w,3.15,w*.72),tint])
-				street.append([center+Vector3.UP*y,Vector3(w+1.,.3,w*.72+1.),GOLD,3])
+			roofs.blocks.block(city,body,towers,street,center,height,hall,plan)
 	_avenue(city,body,street)
 	city._batch(body,street,city.basic)
-	city.fronts.decorate(body,towers,9)
 	city._batch(body,towers,city.tower_material)
+	body.get_child(-1).name = "CanalTowers"
 
 func _avenue(city, body, items: Array):
 	var z: float = body.position.z

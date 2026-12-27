@@ -6,11 +6,16 @@ const JADE = Color("327975")
 const RED = Color("a93725")
 const GOLD = Color("dfaa52")
 const IVORY = Color("decda2")
+const Quay = preload("res://native/xinhai_quay.gd")
+var quay := Quay.new()
+var blocks := preload("res://native/xinhai_blocks.gd").new()
 var gates: ArrayMesh
 var silhouette: ArrayMesh
 var landing: ArrayMesh
 
 func release():
+	blocks.modules.clear()
+	quay = Quay.new()
 	gates = null
 	silhouette = null
 	landing = null

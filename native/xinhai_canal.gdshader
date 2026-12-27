@@ -2,6 +2,9 @@ shader_type spatial;
 // Four heights per 100 m cell: north-west, north-east, south-west, south-east.
 // One analytic ray against the waterfront. No scene copy or second viewport.
 uniform vec4 heights[9];
+uniform vec4 rises[9];
+uniform bool night = false;
+uniform float rain = 0.;
 uniform vec3 horizon : source_color = vec3(.94,.68,.50);
 uniform vec3 zenith : source_color = vec3(.15,.26,.46);
 varying vec3 canal;
@@ -17,7 +20,7 @@ void fragment() {
 	vec2 large = vec2(sin(dot(p,vec2(1.29,.76))+TIME*1.21),
 		cos(dot(p,vec2(-.58,2.1))-TIME*1.58));
 	vec2 fine = vec2(sin(p.y*8.+p.x*3.1-TIME*2.5),cos(p.x*5.1-p.y*5.3+TIME*2.2));
-	vec2 slope = .021*large + .008*fine*detail;
+	vec2 slope = .021*large + (.008+.013*rain)*fine*detail;
 	vec3 n = normalize(vec3(slope.x,1.,slope.y));
 	vec3 view_world = mat3(INV_VIEW_MATRIX)*VIEW;
 	vec3 ray = reflect(-view_world,n);
@@ -27,17 +30,25 @@ void fragment() {
 	float y = max(0.,canal.y+travel*ray.y);
 	float block = floor(x*.01+.5);
 	float local_x = x-100.*block;
-	vec4 row = heights[int(clamp(block+4.,0.,8.))];
+	int slot = int(clamp(block+4.,0.,8.));
+	vec4 row = heights[slot];
 	vec2 bank = mix(row.xy,row.zw,step(0.,shore));
 	float roof = mix(bank.x,bank.y,step(0.,local_x));
 	float edge = abs(abs(local_x)-26.);
-	float mask = (1.-smoothstep(12.,13.5,edge))*(1.-smoothstep(roof-1.,roof+1.,y));
+	vec2 step_heights = mix(rises[slot].xy,rises[slot].zw,step(0.,shore));
+	float rise = mix(step_heights.x,step_heights.y,step(0.,local_x));
+	float inset = 6.5*smoothstep(roof-.3,roof+rise,y);
+	float mask = (1.-smoothstep(12.,13.5,edge+inset))*(1.-smoothstep(roof+rise-1.,roof+rise+1.,y));
 	mask *= (1.-smoothstep(110.,175.,travel))*step(abs(block),4.);
 	vec3 sky = mix(horizon,zenith,smoothstep(.02,.68,ray.y));
 	float floors = smoothstep(.04,.14,fract(y/3.15));
 	float bay = smoothstep(.06,.14,fract((local_x-sign(local_x)*26.)*12./26.));
 	vec3 facade = mix(vec3(.024,.082,.12),vec3(.07,.17,.19),floors*bay);
 	facade += vec3(.16,.33,.30)*(1.-smoothstep(.02,.13,abs(fract(y/12.6)-.5)))*detail;
+	if (night) {
+		float seed = fract(dot(floor(vec2(local_x*12./26.,y/3.15)),vec2(.376,.719)));
+		facade = facade*.41+vec3(.86,.43,.17)*floors*bay*step(.56,seed)*detail;
+	}
 	vec3 mirror = mix(sky,facade,mask);
 	// Reflect the two static waterfront landmarks in front of the towers.
 	// The same tilted ray drives the roof and lanterns, including across cells.
@@ -53,6 +64,15 @@ void fragment() {
 	mirror = mix(mirror,vec3(.024,.11,.12),eave*gate_fade);
 	vec2 lamp = vec2(gate_x-2.52,gate_y-3.7)*vec2(2.3,1.6);
 	mirror += vec3(1.7,.31,.06)*gate_fade/(1.+dot(lamp,lamp)*2.);
+	// The arch is in front of the gate. Intersect its two lateral planes.
+	float sx = max(.015,abs(ray.x));
+	float bx = mod(p.x+50.,100.)-50.;
+	float bt = (abs(bx)-4.12)/sx;
+	float bz = p.y+ray.z*bt;
+	float by = canal.y+ray.y*bt;
+	float arch = 4.65*(1.-bz*bz*.01);
+	float hit = step(.0,bt)*step(ray.x*bx,0.)*step(abs(bz),10.)*(1.-smoothstep(28.,65.,bt));
+	mirror = mix(mirror,vec3(.58,.12,.043),hit*(1.-smoothstep(.18,.35,abs(arch-by))));
 	float fresnel = .16+.72*pow(1.-clamp(dot(view_world,n),0.,1.),4.);
 	float shore_dist = 10.-abs(p.y);
 	float seam = 1.-smoothstep(0.,.95,shore_dist+.08*fine.x);
