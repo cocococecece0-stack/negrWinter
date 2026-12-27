@@ -1,5 +1,12 @@
 # negrWinter — Час прилива
 
+## 27.12.2026 · Синьхай, центральный шлюз #41
+
+[U] [PR #41](https://github.com/cocococecece0-stack/negrWinter/pull/41) из work/xinhai-visual-rebuild направлен в work/xinhai-hero-street. База #40 `6315a98d4f20f4e747da642e8a76884b70844b56`. Код `5002acdda585eb65c8e245d0872d1c1ead8bdbdb`. Ветка не слита. По поручению владельца отдельная визуальная переработка 100 м Синьхая. Не менять main, PR #37–40 и Ноктис. Маршрут Dots, лицензии и измерения собраны в [XINHAI_LOCK](../XINHAI_LOCK.md).
+
+[T] [GitHub Actions](https://github.com/cocococecece0-stack/negrWinter/actions/runs/52153157364) на игровом SHA. Godot 4.7.2, 24 PASS, smoke touch и desktop, четыре города на Mobile Vulkan, экспорт Windows и Linux, запуск Linux. Восемь парных камер на llvmpipe для Mobile, Forward+ и OpenGL. Рост медианы примитивов Mobile с 45 311 до 87 556. Время кадра в этом прогоне с 52,09 до 72,83 мс. Физический iPhone 11 Pro не тестировался.
+
+
 [U] 27.12.2026. После PR #31–36 база main — `76ea81cc07f5de78a1b34597f31740f099132f3a`. Открытый [PR #37](https://github.com/cocococecece0-stack/negrWinter/pull/37) в `work/photographic-streets` ожидает независимой проверки Dots. Объединять самостоятельно нельзя. Файлы Ноктиса ведутся в другой ветке. Актуальные итоги и задачи в последних разделах CURRENT_STATE и NEXT_TASK.
 
 Снимок 26.12.2026, игровой main 3d47556c05f6afadca8775eab3e6deb0a7251344. Репозиторий https://github.com/cocococecece0-stack/negrWinter. Нативный Godot, ПК Windows/Linux и iOS, iPhone 11 Pro основной мобильный ориентир. Текущий город Аурелия, не переходить к третьему. Цель — фотореалистичный интерактивный мир, не просто процедурная карта.

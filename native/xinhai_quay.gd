@@ -14,7 +14,7 @@ var deck: ArrayMesh
 var bench: Mesh
 var varnish: StandardMaterial3D
 
-func _bridge(variant: int, roof) -> ArrayMesh:
+func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
 	preload("res://native/xinhai_craft.gd").waterfront(m)
@@ -45,6 +45,7 @@ func _bridge(variant: int, roof) -> ArrayMesh:
 		for bank in [-1.,1.]:
 			for k in 3:
 				m.box(Vector3(14.*side,-.67+.14*k,bank*(9.27+.23*k)),Vector3(16.,.16,.46),PEARL)
+			if lock: continue
 			for j in 4:
 				var at := Vector3((10.+j*11.)*side,0,bank*9.71)
 				m.box(at+Vector3.UP*.42,Vector3(.4,1.98,.52),INK,Kit.METAL)
@@ -91,8 +92,20 @@ func _terrace(roof) -> ArrayMesh:
 
 func place(city, body, index: int):
 	var style := posmod(index,3)
-	if not bridges.has(style): bridges[style] = _bridge(style,city.canal.roofs)
-	Kit.place(body,bridges[style],"TiedArch",182.)
+	var key := 3 if index==0 else style
+	if not bridges.has(key): bridges[key] = _bridge(style,city.canal.roofs,index==0)
+	if index==0:
+		var lock = preload("res://native/xinhai_lock.gd")
+		if not bridges.has("lock"): bridges["lock"] = lock.new().edgework()
+		var edge := Kit.place(body,bridges["lock"],"LockIronwork",0.)
+		# Keep the near index buffer of one bank independent of the other.
+		for bank in [-1,1]:
+			var rail := "bank"+str(bank)
+			if not bridges.has(rail): bridges[rail] = lock.new().edgework(bank)
+			Kit.place(edge,bridges[rail],"CastRail",0.)
+		body.set_meta("bund",[edge])
+		lock.plant(city,body)
+	Kit.place(body,bridges[key],"TiedArch",182.)
 	if not deck: deck = _terrace(city.canal.roofs)
 	var bank := 1. if index%2==0 else -1.
 	var origin := Vector3(-26,0,20*bank)

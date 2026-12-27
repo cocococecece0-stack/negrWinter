@@ -39,6 +39,7 @@ static func rise(plan: int) -> float:
 	return [5.,4.,2.,7.,3.,4.][plan]*3.15
 
 func block(city, body, towers: Array, street: Array, center: Vector3, height: float, open: bool, plan: int):
+	var lock: bool = body.position==Vector3(12000,0,0)
 	var base := 6. if open else 0.
 	var tone: Color = TONES[plan]
 	var p := center+Vector3.UP*((height+base)*.5-.09)
@@ -50,20 +51,13 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		var foot := top+Vector3(tier[0],tier[3]*3.15,0)
 		var h := float(tier[4])*3.15
 		towers.append([foot+Vector3.UP*h*.5,Vector3(tier[1],h,tier[2]),tone.lightened(.07)])
-		street.append([foot+Vector3.UP*.08,Vector3(tier[1]+.82,.25,tier[2]+.82),GOLD,3])
+		if not lock: street.append([foot+Vector3.UP*.08,Vector3(tier[1]+.82,.25,tier[2]+.82),GOLD,3])
 	# Full-height service spine on the outward flank, never over the line.
 	var width := 2.8+plan%3
 	var spine := center+Vector3(signf(center.x)*13.65,height*.5,(-1 if plan%2 else 1)*4.)
 	towers.append([spine,Vector3(1.3,height,width),tone.darkened(.28)])
 	city._solid(body,spine,Vector3(1.3,height,width))
 	var key := Vector3i(plan,int(open),int(center.x*center.z>0))
-	if not modules.has(key):
-		var m := Kit.new()
-		m.lod_error = .065
-		_front(m,plan,open)
-		m.pose = Transform3D(Basis(Vector3.UP,PI*.5 if key.z else -PI*.5),Vector3(13 if key.z else -13,0,-10))
-		city.fronts._highrise(m,true,open,plan%4)
-		modules[key] = m.bake()
 	if not open:
 		# Shared immutable collision shape, no per-post scene node.
 		for i in 7:
@@ -71,6 +65,27 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 			var owner_id: int = body.create_shape_owner(body)
 			body.shape_owner_set_transform(owner_id,Transform3D(Basis.IDENTITY,origin))
 			body.shape_owner_add_shape(owner_id,column)
+	if lock:
+		var lot := Vector2i(signi(int(center.x)),signi(int(center.z)))
+		if not modules.has(lot):
+			var river := preload("res://native/xinhai_riverfront.gd").new()
+			modules[lot] = river.build(plan,roundi(height/3.15),open,PLANS[plan],-lot.x*lot.y,lot.y)
+		if not modules.has("shades"):
+			modules["shades"] = preload("res://native/xinhai_riverfront.gd").shades()
+		var house := Kit.place(body,modules[lot],"BundHouse",0.,null if open else modules["shades"])
+		house.position = center-Vector3.UP*.09
+		if center.z>0.: house.rotation.y = PI
+		house.set_meta("plan",plan)
+		if not body.has_meta("bund"): body.set_meta("bund",[])
+		body.get_meta("bund").append(house)
+		return
+	if not modules.has(key):
+		var m := Kit.new()
+		m.lod_error = .065
+		_front(m,plan,open)
+		m.pose = Transform3D(Basis(Vector3.UP,PI*.5 if key.z else -PI*.5),Vector3(13 if key.z else -13,0,-10))
+		city.fronts._highrise(m,true,open,plan%4)
+		modules[key] = m.bake()
 	var facade := Kit.place(body,modules[key],"CanalFront",85.)
 	facade.position = center+Vector3(0,-.09,-signf(center.z)*10.)
 	if center.z>0.: facade.rotation.y = PI

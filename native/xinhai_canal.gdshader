@@ -69,6 +69,19 @@ void fragment() {
 		float seed = fract(dot(floor(vec2(local_x*12./26.,y/3.15)),vec2(.376,.719)));
 		facade = facade*.41+vec3(.86,.43,.17)*floors*bay*step(.56,seed)*detail;
 	}
+	if(abs(block)<.5){
+		float span = abs(mod(local_x-26.*sign(local_x),26./6.)-26./12.);
+		float reveal = 1.-smoothstep(1.65,1.92,span);
+		float masonry = max(step(local_x,0.)*step(shore,0.),step(0.,local_x)*step(0.,shore));
+		vec3 stone = mix(vec3(.32,.296,.22),vec3(.29,.098,.041),masonry);
+		vec3 panes = mix(vec3(.022,.047,.059),facade,.66);
+		facade = mix(stone*(night ? .14 : .83),panes,reveal*floors);
+		float arcade = (1.-smoothstep(6.,6.4,y))*(1.-smoothstep(1.64,1.94,length(vec2(span,max(0.,y-3.47)))));
+		float awning = 1.-smoothstep(.13,.43,abs(y-4.56));
+		facade = mix(facade,vec3(.083,.05,.036),arcade);
+		facade = mix(facade,mix(vec3(.026,.16,.12),vec3(.39,.049,.019),masonry),awning);
+		facade += vec3(1.,.44,.14)*arcade*(night ? .85 : .27)/(1.+6.*abs(y-2.94));
+	}
 	vec3 mirror = mix(sky,facade,mask);
 	// Reflect the two static waterfront landmarks in front of the towers.
 	// The same tilted ray drives the roof and lanterns, including across cells.
@@ -114,7 +127,7 @@ void fragment() {
 	float wash = 1.-smoothstep(.015,.09,abs(shore_dist-.28+.09*large.y));
 	float cover = 1.-smoothstep(4.,5.26,abs(mod(p.x+50.,100.)-50.));
 	ALBEDO = mix(vec3(.009,.077,.087),vec3(.012,.04,.038),seam)*(.9+.09*large.y);
-	EMISSION = mirror*fresnel*.55*(1.-.77*seam)*(1.-.87*cover);
+	EMISSION = mirror*fresnel*.72*(1.-.77*seam)*(1.-.87*cover);
 	EMISSION += vec3(.045,.127,.112)*wash*(.62+.38*fine.y);
 	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
 	ROUGHNESS = .13+.13*seam+.06*(1.-detail);

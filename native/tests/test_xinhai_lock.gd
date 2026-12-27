@@ -1,0 +1,65 @@
+extends "res://native/tests/test_aurelia.gd"
+const Canal = preload("res://native/xinhai.gd")
+const ORIGIN := Vector2i(120,0)
+const X := Canal.HUB.x-Chapter.HUB.x
+
+func _run():
+	clear_slot()
+	enter()
+	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"rewind"},true)
+	assert(city.travel(9))
+	var tile = city.tiles[ORIGIN]
+	var view = city.line.view
+	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
+	for uniform_name in ["rooms","formwork"]:
+		assert(view.trim.get_shader_parameter(uniform_name).get_width()==(4096 if high else 1024))
+	assert(tile.has_node("LockIronwork") and tile.has_node("QuayCanopy") and tile.has_node("QuayCafe"))
+	assert(tile.get_node("QuayCanopy").multimesh.instance_count==10)
+	assert(tile.get_node("QuayCafe").multimesh.instance_count==5)
+	assert(tile.get_node("Port").boat.has_node("Launch"))
+	var parts: Array = tile.get_meta("bund")
+	assert(parts.size()==5)
+	var saved: Mesh = parts[1].mesh
+	for lot in parts:
+		assert(lot.mesh.get_surface_count()==1)
+		assert(lot.mesh.surface_get_material(0)==view.trim)
+		if lot.has_meta("plan"):
+			var bounds: AABB = lot.mesh.get_aabb()
+			assert(bounds.size.x>26. and bounds.size.z>20.)
+			if lot.position.x>0. and lot.position.z>0.:
+				# The service riser descends outside the public room.
+				for v in lot.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					assert(absf(v.x)>=12.99 or v.y>=5.89)
+	for cell in city.tiles:
+		if cell!=ORIGIN: assert(not city.tiles[cell].has_meta("bund"))
+	var cam: Camera3D = p.camera
+	var original := cam.transform
+	for distance in [42.,137.,134.,142.,44.]:
+		cam.global_position = Canal.HUB+Vector3(-distance,1.56,-12)
+		cam.look_at(Canal.HUB+Vector3(-22,5,-25))
+		view.update(city.line,cam)
+		for item in parts: assert(item.visible==(distance<=135.))
+		assert(tile.get_node("CanalTowers").cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+		assert(tile.get_node("CanalStreet").visible==(distance<=135.))
+	city.line.set_sky(1)
+	view.update(city.line,cam)
+	for light in tile.get_meta("market_lamps"): assert(light.visible)
+	city.line.set_sky(0)
+	view.update(city.line,cam)
+	for light in tile.get_meta("market_lamps"): assert(not light.visible)
+	cam.transform = original
+	p.position = Canal.HUB+Vector3(-43,1,-14)
+	await walk(X-10,-14)
+	assert(p.is_on_floor())
+	await walk(X-10,-17)
+	await walk(X-43,-17)
+	assert(p.is_on_floor())
+	city.stream(Canal.HUB+Vector3(0,1,300))
+	assert(not city.tiles.has(ORIGIN))
+	city.stream(Canal.HUB)
+	assert(city.tiles[ORIGIN].get_meta("bund")[1].mesh==saved)
+	assert(city.travel(0))
+	assert(city.canal.roofs.blocks.modules.is_empty())
+	clear_slot()
+	print("PASS: lock storefronts, canopy, ferry, two promenades, HLOD boundaries and cell reuse")
+	quit()

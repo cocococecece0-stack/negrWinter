@@ -1,4 +1,9 @@
 # Архитектура [C]
+
+## 27.12.2026 · Синьхай, центральный шлюз #41
+
+[C] [PR #41](https://github.com/cocococecece0-stack/negrWinter/pull/41). Только (120, 0) формирует xinhai_riverfront и xinhai_lock. Старая группа CanalTowers используется для теней и силуэта за границей 85 м от ячейки. Ближние объекты переключаются списком bund. Сохранить четыре метки plan, открытую часть зала и связи с water.rises. Два боковых меша ограждения с независимым индексным LOD. Таблицы окон и рельефа бетона — 1K ASTC на телефоне и 4K BPTC на ПК Ultra, R8 для программной растеризации. При правках проверить native/tests/test_xinhai_lock.gd и workflow xinhai-lock.yml. [Размеры, камеры и результаты](../XINHAI_LOCK.md).
+
 ## Два игровых контура
 project.godot: main_scene native/main.tscn, Godot 4.7 Forward Plus, Mobile на iOS, viewport 1280×720, HiDPI, MSAA 4x desktop/2x mobile (enum 2/1), ASTC/ETC2, отключена эмуляция мыши касанием. README/CI 4.7.2; отдельный smoke 4.5. Старый локальный отчёт 4.8 не означает обязательную версию.
 Основная кампания: native/main.gd, city.gd, city_detail.gd, atlas.gd, chase.gd, leviathan.gd, spire.gd, retreat.gd, hud.gd. Персонаж courier.gd, courier_rig.gd, courier_motion.gd; wallwalk.gd; coupe.gd/coupe_model.gd; touch.gd. README описывает паутину R, E машина, G стена, B качество, M атлас, баня/зеркало. Не смешивать эти клавиши с отдельной сценой Морозова. Проверить фактическую связку атласа и демо перед правками.

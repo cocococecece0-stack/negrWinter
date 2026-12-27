@@ -169,6 +169,8 @@ func build(city, body, rng):
 	var cell := Vector2i(roundi((body.position.x-HUB.x)/100.),roundi(body.position.z/100.))
 	var street := []
 	var towers := []
+	var lock := cell==Vector2i.ZERO
+	var barriers := [] if lock else street
 	var canal: bool = body.position.z==0.
 	if canal:
 		roofs.span(body)
@@ -188,20 +190,20 @@ func build(city, body, rng):
 				var rail := Vector3(edge*27.,.47,side*10.2)
 				city._solid(body,rail,Vector3(46,1.2,.35))
 				for h in [.1,.98]:
-					street.append([rail+Vector3.UP*(h-.47),Vector3(46,.14,.26),GOLD,3])
+					barriers.append([rail+Vector3.UP*(h-.47),Vector3(46,.14,.26),GOLD,3])
 				for j in 23:
-					street.append([rail+Vector3(j*2.-22.,0,0),Vector3(.13,1,.13),RED,3])
+					barriers.append([rail+Vector3(j*2.-22.,0,0),Vector3(.13,1,.13),RED,3])
 			var fence := Vector3(side*3.88,.49,0)
 			city._solid(body,fence,Vector3(.24,1.15,20))
 			for h in [.12,.96]:
-				street.append([Vector3(fence.x,h,0),Vector3(.22,.12,20),GOLD,3])
+				barriers.append([Vector3(fence.x,h,0),Vector3(.22,.12,20),GOLD,3])
 			for j in 11:
-				street.append([Vector3(fence.x,.46,j*2-10),Vector3(.18,1.08,.18),RED,3])
+				barriers.append([Vector3(fence.x,.46,j*2-10),Vector3(.18,1.08,.18),RED,3])
 			# Layered eaves above the promenade. Clear span through the marker.
 			for edge in [-1,1]:
 				var post := Vector3(edge*4.,2.4,side*18.)
 				city._solid(body,post,Vector3(.55,5,.55))
-				street.append([post,Vector3(.55,5,.55),RED,3])
+				barriers.append([post,Vector3(.55,5,.55),RED,3])
 		for edge in [-1,1]:
 			var center := Vector3(edge*26.,0,side*(35. if canal else 26.))
 			var height := _tower_height(rng)
@@ -218,7 +220,7 @@ func build(city, body, rng):
 			roofs.blocks.block(city,body,towers,street,center,height,hall,plan)
 	_avenue(city,body,street)
 	if city.line:
-		city.line.view.store_cell(body,street,towers)
+		city.line.view.store_cell(body,street+barriers if lock else street,towers)
 	var outside := []
 	for part in body.get_children():
 		if part is GeometryInstance3D: outside.append(part)

@@ -1,0 +1,108 @@
+name: Xinhai lock checks
+on:
+  pull_request:
+    branches: ['work/xinhai-hero-street']
+    paths: ['native/xinhai*', 'assets/xinhai/**', 'native/tests/test_xinhai_lock.gd', 'tools/xinhai_lock_profile.gd', '.github/workflows/xinhai-lock.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [mobile, gl_compatibility, forward_plus]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: after
+          persist-credentials: false
+      - name: Install verified Godot and Mesa
+        run: |
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl -fsSL --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+      - name: Identical cameras, engine and software drivers
+        run: |
+          set -eo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          for tree in before after; do
+            git -C "$tree" rev-parse HEAD
+            (cd "$tree" && godot --headless --import >"/tmp/$tree.log" 2>&1)
+          done
+          backend="${{ matrix.backend }}"
+          args=()
+          if [[ "$backend" == mobile ]]; then args+=(--touch); fi
+          for tree in before after; do
+            echo "PROFILE $backend $tree"
+            export XDG_DATA_HOME="$(mktemp -d)"
+            timeout 420 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method "$backend" --resolution 640x360 --script "$PWD/after/tools/xinhai_lock_profile.gd" -- "${args[@]}" 2>&1 | tee /tmp/profile.log
+            test "$(grep -c ' draws=' /tmp/profile.log)" = 8
+            if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' /tmp/profile.log; then exit 1; fi
+          done
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot editor and export templates
+        run: |
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl --fail --location --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          curl --fail --location --retry 3 "${url}_export_templates.tpz" -o /tmp/templates.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  /tmp/templates.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          templates=~/.local/share/godot/export_templates/4.7.2.stable
+          mkdir -p "$templates"
+          unzip -jo /tmp/templates.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$templates"
+      - name: Import and test
+        run: |
+          set -eo pipefail
+          godot --headless --import
+          for spec in native/tests/*.gd; do
+            timeout 180 godot --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
+            if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/spec.log; then exit 1; fi
+          done
+          godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/touch.log
+          grep -q 'WINTER PASS' /tmp/touch.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error' /tmp/touch.log
+          godot --headless --quit-after 360 -- --smoke 2>&1 | tee /tmp/test.log
+          grep -q 'WINTER PASS' /tmp/test.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Shader error' /tmp/test.log
+      - name: Exercise four cities with Mobile renderer on software Vulkan
+        run: |
+          set -eo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$vulkan_icd"
+          export VK_ICD_FILENAMES="$vulkan_icd"
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout 300 xvfb-run -a godot --audio-driver Dummy --rendering-method mobile --display-driver x11 --resolution 640x360 --script res://native/morozov_capture.gd -- --touch --city-render-test 2>&1 | tee /tmp/city-mobile.log
+          grep -q 'CITY MOBILE PASS mobile' /tmp/city-mobile.log
+          if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:' /tmp/city-mobile.log; then exit 1; fi
+      - name: Export both desktop builds
+        run: |
+          mkdir -p build/windows build/linux
+          godot --headless --export-release Linux build/linux/negrWinter.x86_64
+          godot --headless --export-release Windows build/windows/negrWinter.exe
+          chmod +x build/linux/negrWinter.x86_64
+          build/linux/negrWinter.x86_64 --headless --quit-after 360 -- --smoke | grep 'WINTER PASS'
