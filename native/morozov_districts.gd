@@ -18,6 +18,7 @@ const HEIGHTS := [5,3,2,3,6,10,4,2,24]
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
 var tiles := {}
+var _last_eye := Vector3.INF
 var center := Vector2i(-999,-999)
 var district := 0
 var signals := 0
@@ -218,7 +219,8 @@ func _build(key: Vector2i):
 	for i in 10:
 		var offset := i*10.0-45
 		if key == Vector2i.ZERO and absf(offset)<22: continue
-		ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
+		if id>=8 or key!=CENTERS[id] or offset!=(35. if id==0 else 15.):
+			ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
 		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),Color("dedbd0"),Finish.PAINT])
 	if id == 8:
 		Aurelia.decorate(key,ground,buildings,body,self,rng)
@@ -251,45 +253,17 @@ func _build(key: Vector2i):
 			if id == 8 or id == 5:
 				buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
 	if key == CENTERS[id]:
-		_landmark(id,ground)
+		if id==0 or id==7:
+			for i in 6:
+				var x := 9.0+i*5
+				ground.append([Vector3(x,3,10),Vector3(.34,6,.34),Color("495963")])
+				ground.append([Vector3(x,6,9),Vector3(5.1,.46,5),Color("dce6e8")])
+		preload("res://native/morozov_landmarks.gd").build(body,id,self)
+		preload("res://native/morozov_street_kit.gd").crossing(body,ground,35. if id==0 else 15.,Finish.PAINT)
 		_station(body,id,ground)
 	_batch(body,ground,basic)
 	fronts.decorate(body,buildings,id)
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
-
-func _landmark(id: int, items: Array):
-	var steel := Color("495963")
-	var rust := Color("bf5436")
-	var ice := Color("dce6e8")
-	var yellow := Color("e4ae53")
-	match id:
-		0,1,7:
-			for i in 6:
-				var x := 9.0+i*5
-				items.append([Vector3(x,3,10),Vector3(.34,6,.34),steel])
-				items.append([Vector3(x,6,9),Vector3(5.1,.46,5),ice])
-			if id == 7:
-				items.append([Vector3(23,12,21),Vector3(4,24,4),ice])
-				items.append([Vector3(23,24,21),Vector3(12,4,10),steel])
-				items.append([Vector3(23,27,21),Vector3(13,1,11),rust])
-		2,6:
-			for j in 3:
-				for k in 9+j:
-					items.append([Vector3(15+j*9,2+k*4,12),Vector3(3.2,4,3.2),rust if k%2 else ice])
-		3:
-			for x in [-18,18]:
-				items.append([Vector3(x,13,-12),Vector3(2,26,2),yellow])
-				items.append([Vector3(x,25,-19),Vector3(2,2,32),yellow])
-				items.append([Vector3(x,19,-32),Vector3(.16,12,.16),steel])
-		4:
-			for i in 8:
-				items.append([Vector3(11+i*3,5,12),Vector3(1,10,1),ice])
-			items.append([Vector3(21.5,10,12),Vector3(26,1.4,5),ice])
-		5,8:
-			for j in 15:
-				var w := 6.0-j*.34
-				items.append([Vector3(12,2+j*4,12),Vector3(w,4,w),steel if j%2 else ice])
-			items.append([Vector3(12,45,12),Vector3(12,4,12),rust if id==5 else yellow])
 
 func stream(p: Vector3):
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
@@ -301,6 +275,7 @@ func stream(p: Vector3):
 		fronts.roofs.clear()
 		fronts.winter.release()
 	center = next
+	_last_eye = Vector3.INF
 	for key in tiles.keys():
 		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
 			tiles[key].queue_free()
@@ -368,6 +343,22 @@ func travel(i: int) -> bool:
 	if aurelia: chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
 	seconds = 0
 	return true
+
+func _process(_delta: float):
+	# Skip distant cells outside the render range plus a diagonal margin.
+	# Use the active camera (including photo mode), never a cached player pose.
+	if fronts.winter.courtyards.is_empty(): return
+	var camera := get_viewport().get_camera_3d()
+	if camera==null: return
+	var eye := camera.global_position
+	if eye.distance_squared_to(_last_eye)<.16: return
+	_last_eye = eye
+	var radius := 98. if fronts.winter.mobile else 148.
+	for back in get_tree().get_nodes_in_group("morozov_tower_courts"):
+		var offset: Vector3 = eye-back.global_position
+		if offset.length_squared()>radius*radius: continue
+		var local_eye: Vector3 = back.to_local(eye)
+		back.visible = not fronts.winter.court_hidden(local_eye,back.get_meta("roof_height"))
 
 func _physics_process(dt: float):
 	if not is_instance_valid(scene): return

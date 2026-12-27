@@ -28,10 +28,13 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		var family := 3 if district==9 else 2 if district==8 else 1 if brick else 0
 		var rows := mini(4,roundi((p.y+size.y*.5+.09)/3.15))
 		var variant := posmod(roundi(body.position.x*.01+body.position.z*.03)+int(p.x>0.)+2*int(p.z<0.),4)
-		var key := Vector4i(family,rows,int(open),variant)
+		# Distinguish the high-rise corner in the cache even on the
+		# walking seam between Telecentre and the residential streets.
+		var tower := district==5 and winter.mobile
+		var key := Vector4i(4 if tower else family,rows,int(open),variant)
 		if not cache.has(key):
 			var m := Kit.new()
-			m.lod_error = .105
+			m.lod_error = .069 if tower else .105
 			for face in 2:
 				var basis := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(basis,basis.z*10.)

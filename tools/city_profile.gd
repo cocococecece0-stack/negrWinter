@@ -15,6 +15,9 @@ const WINTER := [
 	["mill",2,Vector3(-4,4,-10),Vector3(-28,9,-28),2],
 	["stop",4,Vector3(-4,1.1,29),Vector3(-12,2.2,32),1],
 	["tower",5,Vector3(-7,11,-11),Vector3(-26,27,-29),0],
+	["spire",5,Vector3(0,1.1,38),Vector3(12,24,12),1],
+	["shop",0,Vector3(15.4,1.,-1.32),Vector3(14.86,1.27,-6.45),0],
+	["bench",0,Vector3(15.1,1.,7.1),Vector3(16.65,1.2,2.53),1],
 ]
 const SAMPLES := 31
 
