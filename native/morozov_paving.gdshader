@@ -61,6 +61,14 @@ void fragment(){
 			// Sample the same filtered basin as the camera moves up the street.
 			float basin = textureLod(asphalt_r,metres*vec2(.036,.021),4.).r;
 			float depth = smoothstep(.731,.803,basin);
+			// Wear follows the traffic axis; don't stretch one UV set across
+			// both lanes at an intersection.
+			vec2 road_pos = abs(mod(world.xz+50.,100.)-50.);
+			float lane = min(road_pos.x,road_pos.y);
+			float rubber = 1.-smoothstep(.11,.45,abs(abs(lane-3.1)-.81));
+			float runoff = smoothstep(5.65,6.86,lane);
+			depth = clamp(depth+.26*runoff-.18*rubber,0.,1.);
+			colour *= 1.-.095*rubber*near_detail;
 			puddle = (.32+.52*depth+.10*aggregate)*rain_wetness*near_detail;
 			rough = mix(rough,.215,puddle);
 			colour *= mix(1.,.57,puddle);
@@ -83,7 +91,7 @@ void fragment(){
 			float r = length(delta);
 			float age = fract(TIME*1.25+seed.x);
 			float ring = (r-.31*age)*22.;
-			float wave = ring*max(0.,1.-abs(ring))*(1.-age);
+			float wave = ring*max(0.,1.-abs(ring))*(1.-age)*smoothstep(0.,.085,age);
 			float visibility = (1.-smoothstep(8.,22.,distance_m))*smoothstep(.08,.36,dot(NORMAL,VIEW));
 			float ripple = wave*puddle*visibility;
 			bump.xy += delta/max(r,.001)*ripple*.22;
@@ -94,7 +102,7 @@ void fragment(){
 			vec3 eye = CAMERA_POSITION_WORLD-world;
 			vec2 slope = -eye.xz/max(.2,eye.y);
 			float grazing = smoothstep(.075,.22,eye.y/distance_m);
-			float breakup = texture(snow,metres*vec2(.135,.31)).r-.68;
+			float breakup = textureLod(snow,metres*vec2(.135,.31),2.).r-.68;
 			vec2 hit = world.xz+slope*5.96+vec2(breakup*1.36,breakup*2.7);
 			vec2 lamp = abs(mod(hit+50.,100.)-50.);
 			vec2 separation = vec2(lamp.x-6.8,abs(lamp.y-29.)-10.)*vec2(.83,.19);
@@ -104,6 +112,15 @@ void fragment(){
 			vec2 shop = abs(mod(world.xz+slope*4.4+50.,100.)-50.);
 			float strip = 1.-smoothstep(.2,3.3,abs(min(shop.x,shop.y)-18.));
 			float ribs = .73+.21*cos(max(shop.x,shop.y)*1.94);
+			// Broad reflection of the facade cornice, softened as the ray
+			// footprint grows. No stochastic jitter or screen-space sampling.
+			vec2 wall_hit = abs(mod(world.xz+slope*3.36+50.,100.)-50.);
+			float fascia = abs(min(wall_hit.x,wall_hit.y)-18.);
+			float window = smoothstep(12.,20.,max(wall_hit.x,wall_hit.y));
+			float band = (1.-smoothstep(.35,2.46,fascia))*window;
+			float swell = smoothstep(.38,.89,puddle)*visibility;
+			radiance += vec3(.51,.245,.102)*band*swell*(boulevard_night ? .57 : .12);
+			rough = mix(rough,.135,swell*.8);
 			radiance += vec3(.047,.155,.23)*strip*ribs*film*visibility;
 		}
 		if (rain_wetness>0.) {

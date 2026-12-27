@@ -217,6 +217,7 @@ func _build(key: Vector2i):
 		for offset in [-29,29]:
 			ground.append([Vector3(side*7.12,-.045,offset),Vector3(.22,.12,41),snow,Finish.CEMENT])
 	for i in 10:
+		if id==8: break # Double yellow lines are part of the Aurelia curb mesh.
 		var offset := i*10.0-45
 		if key == Vector2i.ZERO and absf(offset)<22: continue
 		if id>=8 or key!=CENTERS[id] or offset!=(35. if id==0 else 15.):
@@ -227,7 +228,7 @@ func _build(key: Vector2i):
 		if key == CENTERS[8]: _station(body,8,ground)
 		_batch(body,ground,basic)
 		fronts.decorate(body,buildings,id)
-		_batch(body,buildings,tower_material)
+		_batch(body,buildings,masonry if Aurelia.zone(body.position-Aurelia.HUB)==1 else tower_material)
 		return
 	for x in [-1,1]:
 		for z in [-1,1]:

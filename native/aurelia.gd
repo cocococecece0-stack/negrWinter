@@ -10,6 +10,13 @@ const STEEL := Color("304655")
 const GOLD := Color("dca261")
 const STONE := Color("c3b9a7")
 const LIGHT := Color("82ece2")
+const Skyline = preload("res://native/aurelia_skyline.gd")
+var fittings := preload("res://native/aurelia_fittings.gd").new()
+var attire := {}
+var daytime := false
+var headlamp: StandardMaterial3D
+var skyline := Skyline.new()
+var previous_far := 235.
 var city
 var stage := 0
 var ending := ""
@@ -58,15 +65,16 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 	for sx in [-1,1]:
 		for sz in [-1,1]:
 			var base := Vector3(sx*29,0,sz*29)
-			var color: Color = TONES[area].lightened(rng.randf_range(0,.22))
-			var height := 3.15*rng.randi_range([13,6,5,11][area],[34,15,13,25][area])
-			var w := rng.randf_range(18,25)
-			var d := rng.randf_range(17,24)
+			var dims := Skyline.lot(key,area,sx,sz,rng)
+			var color: Color = TONES[area].lightened(dims.w)
+			var height := dims.z
+			var w := dims.x
+			var d := dims.y
+			if area!=2 or sx!=sz:
+				manager.chapter.skyline.dress(body,key,base,area,dims,road,buildings)
 			# Each stop has one publicly accessible podium southwest of the junction.
 			if sx==-1 and sz==1 and local==PLAZAS[area]:
 				_roof(body,base,w,d)
-				if area!=1:
-					_crown(key,base,w,d,height,color,area,sx,sz,buildings,road,5.)
 				var podium := Vector3(w,height-5.,d)
 				var top := base+Vector3.UP*(height*.5+2.41)
 				buildings.append([top,podium,color])
@@ -76,6 +84,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				body.add_child(venue)
 				venue.position = base
 				venue.setup(manager,area,w,d)
+				_opening(body,base,w,venue.front,venue.back)
 				continue
 			# Low courtyards interrupt the skyline, with walkable pergolas.
 			if area == 2 and sx == sz:
@@ -124,7 +133,6 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			buildings.append([pos,size,color])
 			manager._solid(body,pos,size)
 			road.append([base+Vector3.UP*4.6,Vector3(w+3,.4,d+3),GOLD if area==1 else STEEL,3])
-			_crown(key,base,w,d,height,color,area,sx,sz,buildings,road,0.)
 	# Street furniture and planting stay in the existing material batch.
 	for side in [-1,1]:
 		for z in [-36,36]:
@@ -134,19 +142,9 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 			road.append([p+Vector3.UP*.51,Vector3(2.5,.09,2.5),Color("475446"),0])
 			road.append([p-Vector3.UP*.32,Vector3(2.86,.2,2.86),STEEL,3])
 			manager._solid(body,p,Vector3(2.8,.9,2.8))
+	manager.chapter.fittings.street(body,manager,area,local==PLAZAS[area])
 	manager.chapter.street.furnish(body,manager,local == Vector3.ZERO)
 	manager.chapter.street.crossing(body,road,local,manager.chapter.flow,manager)
-
-static func _crown(key: Vector2i, base: Vector3, w: float, d: float, height: float, color: Color, area: int, sx: int, sz: int, buildings: Array, road: Array, start: float):
-	for edge in [-1,1]:
-		road.append([base+Vector3(edge*(w*.5),(height+start)*.5,-sz*d*.5),Vector3(.56,height-start,.56),GOLD if area!=3 else STONE,3])
-	var tiers := 1 + posmod(key.x+key.y+sx+sz,3)
-	for tier in tiers:
-		var factor := .83-.19*tier
-		buildings.append([base+Vector3.UP*(height+3.15+tier*6.3),Vector3(w*factor,6.3,d*factor),color])
-		road.append([base+Vector3.UP*(height+6.3+tier*6.3),Vector3(w*factor+.4,.38,d*factor+.4),GOLD,3])
-	if height>82:
-		road.append([base+Vector3.UP*(height+tiers*6.3+6),Vector3(.35,12,.35),STEEL,3])
 
 static func _roof(body, base: Vector3, width: float, depth: float):
 	var pos: Vector3 = body.position+base
@@ -166,7 +164,11 @@ func nearby_gallery() -> Gallery:
 func setup(manager):
 	city = manager
 	position = HUB
+	previous_far = city.scene.player.camera.far
+	city.scene.player.camera.far = 398.
+	skyline.setup(self)
 	var data = city.scene.world.progress
+	daytime = data.get("aurelia_day",false)==true
 	stage = clampi(int(data.get("aurelia_stage",0)),0,3)
 	ending = str(data.get("aurelia_ending",""))
 	if stage == 3 and ending not in ["send","rewind"]: stage = 2
@@ -304,10 +306,18 @@ func use(rewind: bool) -> bool:
 		ending = "rewind" if rewind else "send"
 		stage = 3
 		pulse = 4.0
-		city.tower_material.set_shader_parameter("reverse_echo",rewind)
+		for mat in [city.tower_material,city.masonry]:
+			mat.set_shader_parameter("reverse_echo",rewind)
 		_save()
 		return true
 	return false
+
+# Use the active view, including photo mode. Never hide the building shell,
+# gameplay nodes or shadow casters when the camera looks into a closed room.
+func _process(_dt: float):
+	if city and city.aurelia:
+		skyline.stream(city.center)
+		skyline.update_view(get_viewport().get_camera_3d(),city.tiles)
 
 func _physics_process(dt: float):
 	if not city.aurelia or city.scene.transit.opened: return
@@ -318,7 +328,8 @@ func _physics_process(dt: float):
 		_update_roofs(city.scene.player.position)
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
-		city.tower_material.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
+		for mat in [city.tower_material,city.masonry]:
+			mat.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
 	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
 	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
 	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
@@ -390,23 +401,38 @@ func visit(i: int):
 	city.scene.player.camera.rotation = Vector3.ZERO
 	if i==0: city.scene.player.look_at(HUB+goal(),Vector3.UP)
 
+func cycle_time():
+	# Sunset -> night -> day -> sunset. F6 retains its original toggle.
+	var next_night := not daytime and not night
+	daytime = night
+	lighting(next_night)
+
 func lighting(dark: bool, persist := true):
+	if dark: daytime = false
 	night = dark
+	skyline.distance_material.set_shader_parameter("night",dark)
 	var env: Environment = city.scene.weather_environment.environment
 	var sun: DirectionalLight3D = city.scene.weather_sun
 	sun.light_color = Color("9ab8ec") if night else Color("ffdaac")
-	sun.light_energy = .31 if night else 2.1
-	env.fog_density = .007 if night else .005
-	env.fog_light_color = Color("192740") if night else Color("e3b998")
-	env.sky.sky_material.sky_horizon_color = Color("213259") if night else Color("feb77e")
-	env.sky.sky_material.sky_top_color = Color("080e22") if night else Color("406784")
-	env.ambient_light_color = Color("657da7") if night else Color("95adc2")
-	env.ambient_light_energy = .62 if night else .82
+	sun.light_energy = .18 if night else (1.54 if daytime else 1.95)
+	env.fog_density = .0034 if night else (.0024 if daytime else .0037)
+	env.fog_light_color = Color("0c152c") if night else (Color("b4cddf") if daytime else Color("e3b998"))
+	env.sky.sky_material.sky_horizon_color = Color("101d3c") if night else (Color("c3d8e4") if daytime else Color("feb77e"))
+	env.sky.sky_material.sky_top_color = Color("030713") if night else (Color("326699") if daytime else Color("406784"))
+	env.ambient_light_color = Color("4a6389") if night else Color("95adc2")
+	env.ambient_light_energy = .47 if night else .82
 	for lamp in get_children():
 		if lamp is OmniLight3D: lamp.visible = night
 	if raining: _rain_atmosphere()
 	city.Visual.atmosphere(city,0)
+	if daytime:
+		sun.rotation_degrees = Vector3(-54,-38,0)
+		if not raining: sun.light_color = Color("fff1dd")
+		env.fog_sun_scatter = .075
+	fittings.bulb.emission_energy_multiplier = 2.8 if night else (.63 if raining else .025)
+	headlamp.emission_energy_multiplier = 3.1 if night else (1.55 if raining else .34)
 	if persist:
+		city.scene.world.progress["aurelia_day"] = daytime
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
 
@@ -418,6 +444,8 @@ func _build_life():
 	var builder := preload("res://native/morozov_parked_cars.gd").new()
 	var axle := preload("res://native/morozov_parked_cars.gd").new()
 	builder.bake_model(false,axle)
+	headlamp = builder.light_material
+	builder.glass.roughness = .112
 	axle._bake()
 	var tail := -1
 	for surface in builder.shared_mesh.get_surface_count():
@@ -439,11 +467,15 @@ func _build_life():
 		actors.append(actor)
 		var parts := []
 		if i % 3 == 0:
-			var paint: Color = TONES[i % 4]
+			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
 			var coupe := MeshInstance3D.new()
 			coupe.mesh = builder.shared_mesh
 			var finish := builder.paint.duplicate() as StandardMaterial3D
 			finish.albedo_color = paint
+			finish.clearcoat_enabled = true
+			finish.clearcoat = .77
+			finish.clearcoat_roughness = .18
+			finish.roughness = .29
 			coupe.set_surface_override_material(builder.paint_surface,finish)
 			actor.add_child(coupe)
 			cars[i] = coupe
@@ -492,6 +524,7 @@ func _build_life():
 			actor.add_child(walker)
 			walker.setup(shape,cloth,TONES[i%4],i)
 			walkers[i] = walker
+			attire[i] = fittings.wardrobe(walker,i)
 	builder.free()
 	axle.free()
 
@@ -550,6 +583,9 @@ func _update_life(dt: float):
 				tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
+			if distance<29.:
+				var stride := .43*sin(motion.z*TAU/1.52)*clampf(motion.y/1.55,0.,1.)
+				attire[i].position.y = .75*(cos(stride)-1.)
 	for id in beams:
 		var beam: SpotLight3D = beams[id]
 		beam.visible = id==first or (beam_limit>1 and id==second)
@@ -571,6 +607,10 @@ func _update_roofs(player: Vector3):
 			for roof in tile.get_meta("roofs"):
 				if absf(grid.x*10.-roof.x)<roof.z+24. and absf(grid.y*10.-roof.y)<roof.w+24.:
 					roofs.append(roof)
+	# The nearest bus stop has a lower canopy than a podium. It never
+	# consumes one of the four arcade slots or clips rain above its roof.
+	var shelter: Vector3 = HUB+PLAZAS[zone(player-HUB)]+fittings.STOP
+	rain_material.set_shader_parameter("shelter",Vector4(shelter.x,shelter.z,1.16,3.05))
 	roofs.resize(4)
 	rain_material.set_shader_parameter("roofs",roofs)
 
@@ -600,8 +640,8 @@ func _build_rain():
 
 func _rain_atmosphere():
 	var env: Environment = city.scene.weather_environment.environment
-	env.fog_density = .014
-	env.fog_light_color = Color("28394e") if night else Color("7d8c9c")
+	env.fog_density = .0064
+	env.fog_light_color = Color("111e31") if night else Color("7d8c9c")
 	city.scene.weather_sun.light_energy = .22 if night else .68
 	env.sky.sky_material.sky_top_color = Color("111b2d") if night else Color("657687")
 	env.sky.sky_material.sky_horizon_color = env.fog_light_color
@@ -620,7 +660,15 @@ func set_rain(enabled: bool, persist := true):
 
 func _exit_tree():
 	if is_instance_valid(city):
+		if is_instance_valid(city.scene) and is_instance_valid(city.scene.player):
+			if is_instance_valid(city.scene.player.camera): city.scene.player.camera.far = previous_far
+		city.masonry.set_shader_parameter("echo_radius",-1.)
 		city.basic.set_shader_parameter("rain_wetness",0.0)
+
+static func _opening(body: Node3D, base: Vector3, width: float, front: float, back: float):
+	if not body.has_meta("openings"): body.set_meta("openings",[])
+	var start := body.global_position+base+Vector3(-width*.5+.35,.2,front+.35)
+	body.get_meta("openings").append(AABB(start,Vector3(width-.7,4.1,back-front-.7)))
 
 static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3, w: float, d: float, height: float, color: Color, area: int):
 	var upper := Vector3(w,height-5.0,d)
@@ -663,3 +711,4 @@ static func _gallery(body, manager, road: Array, buildings: Array, base: Vector3
 	body.add_child(gallery)
 	gallery.position = base
 	gallery.setup(manager,area,w,d)
+	_opening(body,base,w,-d*.5,d*.5)

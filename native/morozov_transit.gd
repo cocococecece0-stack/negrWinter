@@ -90,7 +90,7 @@ func toggle():
 	if city.aurelia:
 		for i in 4:
 			local_stops[i].text = city.chapter.NAMES[i]+"\n"+city.chapter.Venue.NAMES[i]
-		local_stops[4].text = "Закат" if city.chapter.night else "Ночь"
+		local_stops[4].text = "День" if city.chapter.night else ("Закат" if city.chapter.daytime else "Ночь")
 		local_stops[5].text = "Без дождя" if city.chapter.raining else "Дождь"
 	for i in 8:
 		var collected: bool = (city.signals & (1<<i)) != 0
@@ -124,7 +124,7 @@ func handle(pos: Vector2):
 					toggle()
 					return
 				var chapter = scene.districts.chapter
-				if i == 4: chapter.lighting(not chapter.night)
+				if i == 4: chapter.cycle_time()
 				elif i == 5: chapter.set_rain(not chapter.raining)
 				else: chapter.visit(i)
 				toggle()

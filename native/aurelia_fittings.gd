@@ -1,0 +1,181 @@
+extends RefCounted
+## Close-range assemblies, shared for the life of one Aurelia visit.
+const Kit = preload("res://native/architecture_mesh.gd")
+const INK := Color("182934")
+const STEEL := Color("536773")
+const COPPER := Color("be7845")
+const MILK := Color("ece1c8")
+const AMBER := Color("ffd596")
+const JADE := Color("187867")
+const STOP := Vector3(12.7,0,-27.8)
+var cache := {}
+var lamp_mesh: Mesh
+var bulb := StandardMaterial3D.new()
+
+func _lamp():
+	# Retain the original scan and all LODs. Never change a campaign material.
+	var src: Node = load("res://assets/streetscape/street_lamp_01/street_lamp_01.gltf").instantiate()
+	var model: MeshInstance3D = src if src is MeshInstance3D else src.find_children("*","MeshInstance3D",true,false)[0]
+	lamp_mesh = model.mesh.duplicate()
+	src.free()
+	bulb.albedo_color = MILK
+	bulb.emission_enabled = true
+	bulb.emission = AMBER
+	for i in lamp_mesh.get_surface_count():
+		var mat := lamp_mesh.surface_get_material(i)
+		if mat is StandardMaterial3D and (mat.resource_name.contains("bulb") or mat.emission_enabled):
+			lamp_mesh.surface_set_material(i,bulb)
+		elif mat and mat.resource_name.contains("glass"):
+			var glass := StandardMaterial3D.new()
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.albedo_color = Color(.59,.71,.77,.21)
+			glass.roughness = .16
+			lamp_mesh.surface_set_material(i,glass)
+
+func street(body, manager, district: int, plaza: bool):
+	if not cache.has(district): cache[district] = _curbs(district)
+	Kit.place(body,cache[district],"Boulevard",71.)
+	if not plaza: return
+	var slot := 4+district
+	if not cache.has(slot): cache[slot] = _shelter(district)
+	Kit.place(body,cache[slot],"TransitShelter",93.).position = STOP
+	manager._solid(body,STOP+Vector3(.81,1.41,0),Vector3(.16,3.,5.8))
+	manager._solid(body,STOP+Vector3(.22,.29,0),Vector3(.89,.75,3.4))
+	if not lamp_mesh: _lamp()
+	for x in [-1.,1.]:
+		var pole := Kit.place(body,lamp_mesh,"PromenadeLamp",53.)
+		pole.position = Vector3(x*14.,-.09,13.8)
+		pole.rotation.y = PI if x>0. else 0.
+		manager._solid(body,pole.position+Vector3.UP*1.5,Vector3(.32,3,.32))
+
+func _curbs(id: int) -> ArrayMesh:
+	var m := Kit.new()
+	m.lod_error = .09
+	for i in 4:
+		var frame := Basis(Vector3.UP,i*PI*.5)
+		m.pose = Transform3D(frame,Vector3.ZERO)
+		# Keep the zebra and dropped ends of the crossing unobstructed.
+		for x in [-1.,1.]:
+			m.box(Vector3(x*7.05,-.022,30.8),Vector3(.21,.13,38.4),MILK)
+			m.box(Vector3(x*8.04,-.062,11.07),Vector3(1.76,.047,.54),COPPER,Kit.PAINT)
+			m.box(Vector3(x*3.5,-.075,30.),Vector3(.097,.009,36.),MILK,Kit.PAINT)
+			m.box(Vector3(x*.117,-.074,30.),Vector3(.085,.01,36.),Color("d79b32"),Kit.PAINT)
+		m.box(Vector3(7.52,1.85,11.52),Vector3(.091,3.86,.091),STEEL,Kit.METAL)
+		m.box(Vector3(7.52,3.05,11.52),Vector3(2.63,.49,.105),JADE,Kit.PAINT)
+		m.box(Vector3(7.52,3.63,11.53),Vector3(2.41,.43,.105),INK,Kit.PAINT)
+		m.fine_detail = true
+		m.lettering(["WALL ST","COPPER ST","GARDEN AV","CAPE AV"][id],Vector3(7.52,3.05,11.59),2.36,.28,MILK,Kit.PAINT)
+		m.lettering("ONE WAY",Vector3(7.26,3.63,11.60),1.54,.23,MILK,Kit.PAINT)
+		for s in [-1.,1.]:
+			m.beam(Vector3(8.18,3.63+s*.12,11.6),Vector3(8.52,3.63,11.6),.055,.04,MILK,Kit.PAINT)
+		for j in 2:
+			var at := Vector3(6.54,-.072,15.3+j*29.)
+			m.box(at,Vector3(.65,.02,1.23),INK,Kit.METAL)
+			for k in 9: m.box(at+Vector3(0,.018,k*.13-.52),Vector3(.6,.02,.045),STEEL,Kit.METAL)
+		for j in 4:
+			var at := Vector3(5.65,-.069,16.+j*8.)
+			m.box(at,Vector3(2.,.012,.074),MILK,Kit.PAINT)
+		m.fine_detail = false
+	return m.bake()
+
+func _shelter(id: int) -> ArrayMesh:
+	var m := Kit.new()
+	m.lod_error = .13
+	m.pose = Transform3D(Basis(Vector3.UP,-PI*.5),Vector3.ZERO)
+	for x in [-2.8,0.,2.8]:
+		m.box(Vector3(x,1.48,-.8),Vector3(.14,3.14,.16),INK,Kit.METAL)
+		m.beam(Vector3(x,2.22,-.8),Vector3(x,3.,.86),.104,.105,STEEL)
+	for x in [-1.4,1.4]:
+		m.box(Vector3(x,1.52,-.85),Vector3(2.65,2.52,.08),Color("406778"),Kit.GLASS)
+		m.box(Vector3(x,.24,-.22),Vector3(.15,.55,.53),INK,Kit.METAL)
+	for i in 4: m.box(Vector3(0,.57,-.53+i*.18),Vector3(3.44,.11,.154),COPPER,Kit.ASH)
+	m.box(Vector3(0,3.03,0),Vector3(6.1,.16,2.32),INK,Kit.METAL)
+	m.box(Vector3(0,2.84,1.1),Vector3(6.,.54,.12),JADE,Kit.PAINT)
+	m.box(Vector3(0,2.92,.3),Vector3(4.65,.06,.21),AMBER,Kit.LIGHT)
+	m.fine_detail = true
+	m.lettering(["A1   EXCHANGE","C2   COPPER","G3   VIADUCT","P4   GLASS POINT"][id],Vector3(0,2.84,1.17),5.43,.36,MILK)
+	m.box(Vector3(1.48,1.79,-.77),Vector3(1.85,1.36,.05),MILK,Kit.PAINT)
+	for k in 4:
+		var y := 1.42+.24*k
+		m.box(Vector3(1.4,y,-.73),Vector3(1.51,.052,.025),JADE if k%2 else COPPER,Kit.PAINT)
+		for j in 5: m.box(Vector3(.86+j*.29,y,-.7),Vector3(.086,.11,.035),INK)
+	return m.bake()
+
+func interior(room, area: int, back: float, width: float):
+	var m := Kit.new()
+	m.lod_error = .07
+	for side in [-1.,1.]:
+		# Indirect ceiling coffers and inlaid wall courses above the counters.
+		m.box(Vector3(side*2.1,4.44,1.),Vector3(.115,.15,back*1.48),COPPER,Kit.METAL)
+		if side>0.:
+			for h in [1.25,4.04]:
+				m.box(Vector3(0,h,back-.25),Vector3(9.25,.075,.14),COPPER,Kit.METAL)
+		if area==1:
+			var x: float = side*(width-1.34)
+			m.box(Vector3(x,1.69,2.55),Vector3(1.25,1.04,1.68),STEEL,Kit.METAL)
+			m.box(Vector3(x-side*.64,1.69,2.55),Vector3(.1,.73,1.46),INK,Kit.GLASS)
+			for j in 3:
+				var at := Vector3(x-side*.73,1.3,2.1+j*.45)
+				m.box(at+Vector3.UP*.53,Vector3(.23,.13,.19),COPPER,Kit.METAL)
+				m.taper(at,.19,.087,.112,MILK,Kit.PAINT,10)
+			for j in 3:
+				var pos := Vector3(side*4.45,3.5,-2.8+3.25*j)
+				m.box(pos+Vector3.UP*.57,Vector3(.026,1.25,.026),INK,Kit.METAL)
+				m.taper(pos-Vector3.UP*.32,.35,.39,.12,COPPER,Kit.METAL,12)
+				m.box(pos-Vector3.UP*.32,Vector3(.57,.04,.57),MILK,Kit.PAINT)
+		if area==0:
+			for j in 4:
+				var pos := Vector3(side*4.42,.816,-1.66+j*.84)
+				m.box(pos,Vector3(.65,.055,.46),MILK,Kit.PAINT,Basis(Vector3.UP,j*.12))
+				m.box(pos+Vector3.UP*.032,Vector3(.66,.016,.47),JADE,Kit.CLOTH,Basis(Vector3.UP,j*.12))
+		if area==2:
+			for j in 9:
+				var x: float = side*(2.9+.62*j)
+				m.box(Vector3(x,4.42,1),Vector3(.09,.13,back*1.6),JADE,Kit.METAL)
+		if area==3:
+			for k in 7:
+				var z := k*1.08-2.7
+				m.box(Vector3(side*5.43,1.07,z),Vector3(1.25,.09,.76),INK,Kit.METAL)
+				for j in 4: m.box(Vector3(side*5.4,1.14,z-.25+j*.16),Vector3(.65,.06,.09),STEEL,Kit.PAINT)
+	Kit.place(room,m.bake(),"RoomJoinery",36.)
+
+func gallery(room, width: float):
+	if not cache.has(12):
+		var m := Kit.new()
+		m.lod_error = .1
+		for j in 3:
+			var center := Vector3((j-1)*4.,2.51,0.)
+			m.box(center,Vector3(2.82,2.04,.08),COPPER,Kit.METAL)
+			m.box(center+Vector3.BACK*.06,Vector3(2.63,1.87,.07),INK,Kit.PAINT)
+			for k in 9:
+				var h := .21+.18*posmod(k*7+j*5,8)
+				m.box(center+Vector3(k*.25-1.,h*.5-.81,.16),Vector3(.218,h,.15),JADE if k%2 else MILK,Kit.METAL)
+		cache[12] = m.bake()
+	for side in [-1.,1.]:
+		var node := Kit.place(room,cache[12],"GalleryRelief",32.)
+		node.position.x = side*(width*.5-.45)
+		node.rotation.y = -side*PI*.5
+
+func wardrobe(rig: Node3D, id: int):
+	var variant := id%4
+	var key := 20+variant
+	if not cache.has(key):
+		var m := Kit.new()
+		var fabric: Color = [COPPER,JADE,INK,Color("a94149")][variant]
+		m.taper(Vector3(0,1.295,0),.115,.191,.153,fabric,Kit.CLOTH,12)
+		for side in [-1.,1.]:
+			m.box(Vector3(side*.075,1.25,-.131),Vector3(.053,.26,.043),fabric,Kit.CLOTH,Basis(Vector3.BACK,-side*.42))
+		if variant%2:
+			m.box(Vector3(0,1.09,.19),Vector3(.36,.44,.18),fabric,Kit.CLOTH)
+			m.box(Vector3(0,1.02,.294),Vector3(.29,.16,.049),INK,Kit.CLOTH)
+			for side in [-1.,1.]:
+				m.beam(Vector3(side*.14,1.31,.22),Vector3(side*.16,1.41,-.09),.038,.041,INK)
+		if variant!=1:
+			m.taper(Vector3(0,1.68,0),.126,.159,.093,fabric,Kit.CLOTH,10)
+			m.box(Vector3(0,1.79,0),Vector3(.17,.034,.18),fabric,Kit.CLOTH)
+			m.box(Vector3(0,1.69,-.14),Vector3(.25,.028,.15),fabric,Kit.CLOTH)
+		for side in [-1.,1.]:
+			m.box(Vector3(side*.059,1.60,-.145),Vector3(.094,.05,.018),INK,Kit.GLASS)
+		m.box(Vector3(0,1.61,-.146),Vector3(.035,.014,.014),INK,Kit.METAL)
+		cache[key] = m.bake()
+	return Kit.place(rig,cache[key],"Wardrobe",22.)
