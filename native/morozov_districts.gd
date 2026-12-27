@@ -145,8 +145,6 @@ func relay(i: int) -> Vector3:
 
 func _batch(parent: Node3D, items: Array, mat: Material, structure := false):
 	if items.is_empty(): return
-	if mat==tower_material or mat==masonry:
-		fronts.decorate(parent,items,region(parent.position))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -211,6 +209,7 @@ func _build(key: Vector2i):
 		Aurelia.decorate(key,ground,buildings,body,self,rng)
 		if key == CENTERS[8]: _station(body,8,ground)
 		_batch(body,ground,basic)
+		fronts.decorate(body,buildings,id)
 		_batch(body,buildings,tower_material)
 		return
 	for x in [-1,1]:
@@ -240,6 +239,7 @@ func _build(key: Vector2i):
 		_landmark(id,ground)
 		_station(body,id,ground)
 	_batch(body,ground,basic)
+	fronts.decorate(body,buildings,id)
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
 func _landmark(id: int, items: Array):

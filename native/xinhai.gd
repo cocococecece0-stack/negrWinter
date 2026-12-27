@@ -197,6 +197,7 @@ func build(city, body, rng):
 				street.append([center+Vector3.UP*y,Vector3(w+1.,.3,w*.72+1.),GOLD,3])
 	_avenue(city,body,street)
 	city._batch(body,street,city.basic)
+	city.fronts.decorate(body,towers,9)
 	city._batch(body,towers,city.tower_material)
 
 func _avenue(city, body, items: Array):

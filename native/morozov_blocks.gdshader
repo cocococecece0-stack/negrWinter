@@ -16,8 +16,10 @@ varying vec3 facing;
 varying vec4 tint;
 varying vec2 bays;
 varying flat float frontage;
+varying flat float plane;
 void vertex(){
 	world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+	plane = abs(NORMAL.x)>.5 ? world.x : world.z;
 	facing = normalize(mat3(MODEL_MATRIX)*NORMAL);
 	tint = COLOR;
 	vec3 axis = abs(NORMAL.y) > .5 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
@@ -60,7 +62,6 @@ void fragment(){
 	vec2 uv = fract(cell);
 	vec2 px = clamp(.65*fwidth(cell),vec2(.002),vec2(.22));
 	// Independent room patterns on parallel facades. Avoid high-frequency sin hashes.
-	float plane = abs(facing.x)>.5 ? world.x : world.z;
 	vec3 seed3 = fract(vec3(floor(cell),floor(plane*2.))*vec3(.1031,.1030,.0973));
 	seed3 += dot(seed3,seed3.yzx+33.33);
 	float light = fract((seed3.x+seed3.y)*seed3.z);
