@@ -118,6 +118,7 @@ static func _viaduct(stop: int) -> ArrayMesh:
 static func _plaza(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .083
+	preload("res://native/xinhai_ateliers.gd").workshops(m,stop)
 	for s in [-1.,1.]:
 		# Leave the centre aisle, irrigation frame, hoist and worker loops clear.
 		if stop==0:

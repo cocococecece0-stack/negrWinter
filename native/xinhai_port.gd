@@ -79,9 +79,6 @@ func _hall():
 			var bench := center+Vector3(side*8.,.32,(j-1)*5.)
 			_part(bench,Vector3(4,.8,1.2),DARK,true)
 			_part(bench+Vector3.UP*.46,Vector3(4.1,.12,1.3),IVORY)
-			for n in 4:
-				var h := .4+.15*((index+j+n)%4)
-				_part(bench+Vector3(n-1.5,.52+h*.5,0),Vector3(.55,h,.6),tint)
 		for z in [27.,42.]:
 			_part(Vector3(side*4.6,2.55,z*bank),Vector3(.46,5.35,.46),BRASS,true)
 			lit.append([Vector3(side*4.6,4.,z*bank),Vector3(.56,.55,.56),IVORY])

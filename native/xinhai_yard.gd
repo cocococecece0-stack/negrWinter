@@ -52,9 +52,6 @@ func setup(city, flag: int):
 			var at := bed+Vector3(row*2.-5.,.5,0)
 			if bit==1:
 				parts.append([at,Vector3(1.8,.3,3.6),GOLD,3])
-				for j in 4:
-					var leaf := at+Vector3(0,.4+.1*(j%2),j*.82-1.23)
-					parts.append([leaf,Vector3(1.35,.65,.65),Color("629348") if row%2 else JADE,0])
 			else:
 				parts.append([at+Vector3.UP*.7,Vector3(1.9,1.55,3.5),GOLD if row%2 else RUST,3])
 		cargo.append([Vector3(0,5.8,side*6.),Vector3(1.,.7,.85),accent,3])

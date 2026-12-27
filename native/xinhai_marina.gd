@@ -70,6 +70,7 @@ func _pier(roofs) -> ArrayMesh:
 func _hall(index: int, paint: Color, roofs) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .063
+	preload("res://native/xinhai_ateliers.gd").exhibits(m,index)
 	# A recessed timber ceiling and a light well around the moving machine.
 	for j in 9:
 		var z := (j-4)*2.16
