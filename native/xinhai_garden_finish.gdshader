@@ -103,12 +103,21 @@ void fragment(){
 	} else if (kind==1.) {
 		metal = .62;
 		rough = .33;
+	} else if (kind==14.) {
+		// Backlit thin leaves and petals keep some colour inside a shaded pool.
+		glow = c*(night ? .16 : .31);
+		rough = .52;
 	} else if (pool) {
 		vec2 waves = texture(stone_n,p.xz*.24+TIME*vec2(.018,.011)).rg-.5;
 		if (ultra) waves += texture(stone_n,p.zx*.57-TIME*.012).rg-.5;
 		n.xy += waves*(wet ? .34 : .14);
 		float depth = texture(stone,p.xz*.35+waves*.14).g;
 		c = mix(vec3(.019,.082,.067),vec3(.076,.244,.167),depth);
+		float fringe = abs(mod(p.x+23.,6.)-3.);
+		float ledge = min(1.67-abs(z-7.),2.4-fringe);
+		if (p.x>15.) ledge = min(1.96-abs(z-6.),6.96-abs(p.x-32.));
+		dark = .44+.56*smoothstep(.03,.34,ledge);
+		c *= dark;
 		rough = .21;
 	}
 	if ((floor_tile && damp>.1) || pool || kind==9.){
@@ -126,7 +135,7 @@ void fragment(){
 			sky += vec3(1.,.37,.085)*(night ? 3. : 1.1)*(1.-smoothstep(.08,.63,glint));
 		}
 		float grazing = pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.);
-		glow += sky*(.09+.79*grazing)*(pool ? .43 : (kind==9. ? .29 : .37*damp));
+		glow += sky*dark*(.09+.79*grazing)*(pool ? .31 : (kind==9. ? .29 : .37*damp));
 	}
 	if (kind!=3. && !pool){
 		c *= 1.-.25*damp;

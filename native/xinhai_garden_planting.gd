@@ -16,11 +16,11 @@ func _spray(p: Vector3, angle: float, height: float):
 		var mid := a+dir*.5+Vector3.UP*.092
 		var wing := turn*Vector3(-.031*s,.034*s,.044)
 		var leaf := Color("80ab52").lerp(Color("2c6939"),t)
-		face(a,mid+wing,a+dir,mid-wing,leaf,PAINT)
-		face(a,mid-wing,a+dir,mid+wing,leaf.darkened(.16),PAINT)
+		face(a,mid+wing,a+dir,mid-wing,leaf,14)
+		face(a,mid-wing,a+dir,mid+wing,leaf.darkened(.16),14)
 
 func culms() -> ArrayMesh:
-	lod_error = .034
+	lod_error = .021
 	for i in 4:
 		var turn := Basis(Vector3.UP,i*2.4)
 		var a := turn.x*.165
@@ -59,7 +59,7 @@ static func _rockery(parent: Node3D):
 		var slab := place(parent,rock,"PondStone%d"%int(side),24.)
 		slab.material_override = finish
 		slab.lod_bias = .21
-		slab.transform = Transform3D(Basis(Vector3.UP,side*.18)*Basis.from_scale(Vector3(3.49,1.13,2.49)/rock.get_aabb().size),Vector3(-20+side*6.,.714,-7.24))
+		slab.transform = Transform3D(Basis(Vector3.UP,side*.18)*Basis.from_scale(Vector3(3.24,.856,2.3)/rock.get_aabb().size),Vector3(-20+side*6.,.465,-7.24))
 
 static func plant(parent: Node3D, material: ShaderMaterial, bamboo: Mesh):
 	_rockery(parent)
@@ -67,7 +67,7 @@ static func plant(parent: Node3D, material: ShaderMaterial, bamboo: Mesh):
 	var tree: Mesh = source.find_children("*","MeshInstance3D",true,false)[0].mesh.duplicate()
 	source.free()
 	preload("res://native/aurelia_venue.gd")._tree_materials(tree)
-	tree.surface_get_material(1).albedo_color = Color("c4de83")
+	tree.surface_get_material(1).albedo_color = Color("e8ffb6")
 	var west: Array[Transform3D] = []
 	var east: Array[Transform3D] = []
 	var shrub: Array[Transform3D] = []
@@ -83,7 +83,7 @@ static func plant(parent: Node3D, material: ShaderMaterial, bamboo: Mesh):
 				shrub.append(Transform3D(bush,Vector3(x-.5*s,.734,s*6.47)))
 		for x: float in [26.12,37.88]:
 			# The irrigation head stops at x = 26.5/37.5, y = 4.
-			east.append(Transform3D(Basis(Vector3.UP,x*s).scaled(Vector3(.68,.83,.7)),Vector3(x,.88,7.32*s)))
+			east.append(Transform3D(Basis(Vector3.UP,x*s).scaled(Vector3(.68,.83,.7)),Vector3(x,1.022,7.32*s)))
 	Groups.batch(parent,"CloudShrubs",tree,null,shrub,45.).lod_bias = .53
 	Groups.batch(parent,"BambooGrove",bamboo,material,west,53.)
 	Groups.batch(parent,"Reeds",bamboo,material,east,43.)

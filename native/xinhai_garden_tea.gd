@@ -48,6 +48,12 @@ func _tea_counter():
 			var tint: Color = [IVORY,JADE,VERMILION][(i+int(4.*y))%3]
 			Craft.lathe(self,p,[Vector2(0,.13),Vector2(.27,.171),Vector2(.37,.094),Vector2(.406,.001)],tint,PAINT)
 			taper(p+Vector3.UP*.36,.049,.125,.123,GOLD,METAL)
+			fine_detail = true
+			for h: float in [.083,.231]:
+				var r := .131+h*.15
+				taper(p+Vector3.UP*h,.023,r,r+.004,GOLD,METAL)
+			box(p+Vector3(0,.168,.155),Vector3(.093,.118,.018),IVORY,PARQUET)
+			fine_detail = false
 	for x: float in [-2.19,0.,2.19]:
 		box(Vector3(x,1.63,-.64),Vector3(.09,1.41,.38),BLACK,ASH)
 	box(Vector3(0,3.64,.96),Vector3(3.52,.86,.16),JADE,PARQUET)
@@ -56,7 +62,7 @@ func _tea_counter():
 		lantern(Vector3(x,4.55,1.09),.78)
 
 func pavilion() -> ArrayMesh:
-	lod_error = .065
+	lod_error = .038
 	roof(Vector3(-20,5.35,0),7.33,7.52,3.24,2.54)
 	for s: float in [-1.,1.]:
 		var axis := Basis(Vector3.UP,PI*.5*s)
