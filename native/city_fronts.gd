@@ -2,6 +2,7 @@ extends RefCounted
 ## One reusable mesh per street corner style. Two elevations share a draw.
 ## Base meshes, active interiors, colliders and the skyline survive the LOD.
 const Kit = preload("res://native/architecture_mesh.gd")
+const North = preload("res://native/north/street.gd")
 const IVORY = Color("d5cdbb")
 const STEEL = Color("334654")
 const COPPER = Color("c28b54")
@@ -31,11 +32,14 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		# Distinguish the high-rise corner in the cache even on the
 		# walking seam between Telecentre and the residential streets.
 		var tower := district==5 and winter.mobile
-		var key := Vector4i(4 if tower else family,rows,int(open),variant)
+		var omit := North.side(body,p) if district==0 else -1
+		if omit>=0: North.new().build(body,p,size,winter.mobile)
+		var key := Vector4i(4 if tower else family,rows,int(open),variant+4*(omit+1))
 		if not cache.has(key):
 			var m := Kit.new()
 			m.lod_error = .069 if tower else .105
 			for face in 2:
+				if face==omit: continue
 				var basis := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(basis,basis.z*10.)
 				if district<8: _winter(m,rows,brick,(variant+face)%4)
