@@ -25,6 +25,12 @@ static func _plate(path: String) -> Texture2D:
 		var cached = plates[path].get_ref()
 		if cached: return cached
 	var plate := preload("res://native/morozov_surface_detail.gd").vram_plate(path,"nor_gl" in path)
+	# Drop unused channels from the software fallback, never recompress
+	# or resize imported mobile plates.
+	if plate is ImageTexture and path.get_file() in ["snow_02_arm.jpg","asphalt_snow_arm.jpg","water_spots.jpg"]:
+		var pixels := plate.get_image()
+		pixels.convert(Image.FORMAT_R8 if "spots" in path else Image.FORMAT_RG8)
+		plate = ImageTexture.create_from_image(pixels)
 	plates[path] = weakref(plate)
 	return plate
 
@@ -56,6 +62,12 @@ func build(body: Node3D, p: Vector3, size: Vector3, mobile: bool):
 	body.add_child(self)
 	position = Vector3(p.x-signf(p.x)*size.x*.5,-.09,p.z)
 	rotation.y = -signf(p.x)*PI*.5
+	# Thin decorative skin and projecting vestibule. These three shapes
+	# belong to the static block, never to a destructible or an active entry.
+	var city = body.get_parent()
+	city._solid(body,position+transform.basis*Vector3(0,1.34,.15),Vector3(.30,2.68,size.z))
+	for x in [-1.12,1.12]:
+		city._solid(body,position+transform.basis*Vector3(x,1.34,.54),Vector3(.58,2.68,.23))
 	finishes.append(_finish(style=="Brick",false))
 	if first: finishes.append(_finish(false,true))
 	for profile in ["mobile" if mobile else "pc","mobile_far"]:
@@ -75,6 +87,12 @@ func build(body: Node3D, p: Vector3, size: Vector3, mobile: bool):
 			_station_signs(wing)
 		model.free()
 	var sign := Kit.new()
+	# Attach the notice board to the side facing the entrance camera.
+	sign.box(Vector3(-1.64,1.35,.35),Vector3(.62,.76,.071),Color("334449"),Kit.METAL)
+	for k in 3:
+		sign.box(Vector3(-1.82+.18*k,1.49-.035*k,.393),Vector3(.154,.32,.015),Color("e4e0cd") if k!=1 else Color("96b3b2"),Kit.PAINT)
+		for line in 4:
+			sign.box(Vector3(-1.82+.18*k,1.56-.035*k-.041*line,.405),Vector3(.109,.009,.009),Color("495154"),Kit.PAINT)
 	sign.box(Vector3(-1.57,2.03,.35),Vector3(.49,.38,.068),Color("223953"),Kit.PAINT)
 	sign.lettering(number,Vector3(-1.57,2.03,.391),.39,.27,Color.WHITE,Kit.PAINT)
 	Kit.place(self,sign.bake(),"Address",25.)
@@ -131,7 +149,7 @@ static func _walk(body: Node3D, first: bool):
 	walk.material_override = mat
 
 static func _strip(st: SurfaceTool, origin: int, side: float, start: int, end: int, edge: float, offset: float) -> int:
-	var xs := [7.24,7.55,7.94,8.44,10.,11.8,14.,edge-1.,edge]
+	var xs := [6.58,6.94,7.24,7.55,7.94,8.44,10.,11.8,14.,edge-1.,edge]
 	for z in range(start,end+1):
 		for j in xs.size():
 			var x: float = xs[j]
@@ -139,8 +157,17 @@ static func _strip(st: SurfaceTool, origin: int, side: float, start: int, end: i
 			var base := maxf(0.,1.-absf(x-edge)*.93)
 			var ridges := .68+.21*cos(z*1.69)+.11*sin(z*3.13+x)
 			var path := minf(absf(z-35.),absf(z-71.))
-			var h := (bank*.34+base*.26)*ridges*smoothstep(1.6,2.9,path)
+			var fade := smoothstep(0.,2.,minf(z-start,end-z))
+			var h := (bank*.34+base*.26)*ridges*smoothstep(1.6,2.9,path)*fade
 			var shade := 1.-.34*base-.16*bank
+			# A broken lip of ploughed slush. Taper into the existing lane,
+			# leaving the crossing, painted stops and wheel tracks exposed.
+			if j==0:
+				x += .24*sin(z*1.43)+.08*sin(z*3.1)
+				h = -.023
+			elif j==1:
+				h = .041*bank+.062*fade*ridges*smoothstep(2.6,4.7,path)
+			if j<3 and path<3.24: h = -.041
 			st.set_color(Color(shade,shade,shade))
 			st.set_uv(Vector2(side*x,z))
 			st.add_vertex(Vector3(side*x,-.061+h,z-offset))

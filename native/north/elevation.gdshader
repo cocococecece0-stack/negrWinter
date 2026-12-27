@@ -37,7 +37,11 @@ void fragment(){
 			normal = texture(render_map_n,uv).rgb;
 			arm = texture(render_arm,uv).rgb;
 		}
+		float drips = texture(water_spots,uv*vec2(1.3,.61)).r;
 		float dirt = (1.-smoothstep(.0,.96,pos.y))*(.36+.4*arm.g);
+		dirt += .19*drips*(1.-smoothstep(.0,2.6,pos.y));
+		float under = 1.-smoothstep(0.,.35,abs(mod(pos.y,3.15)-.045));
+		tint *= 1.-.18*under*drips;
 		tint *= mix(vec3(1.03,.98,.87),vec3(.28,.235,.21),dirt);
 		arm.g = max(.67,arm.g);
 	} else if (slot==1){
@@ -55,7 +59,7 @@ void fragment(){
 		vec2 room = uv + .11*VIEW.xy;
 		float folds = .83+.17*sin(room.x*39.+UV2.y*14.)+.08*cos(room.x*7.);
 		float blind = smoothstep(.94,1.01,fract(room.y/3.15)+.25);
-		float sky = smoothstep(-.3,.38,reflect(-VIEW,NORMAL).y);
+		float sky = smoothstep(-.3,.38,(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).y);
 		tint = mix(vec3(.036,.054,.067),vec3(.235,.33,.41),sky);
 		float marks = texture(water_spots,uv*.8).r;
 		tint *= .86+.29*marks;

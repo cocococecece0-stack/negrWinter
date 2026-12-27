@@ -41,3 +41,7 @@ d873459d9752377688fd14e0e4f4b813fc787e66880ce7d06ada07831be048f0  steel_diff.jpg
 a593cb938647b2e3b95103f362f577b61b9834e7c6535b1807a85d46073ccf59  water_spots.jpg
 6604595a1846e4c018acf4bb2cd744d97ac66343d42300080e2a42751db35092  steel_arm.png
 ```
+
+Painted Wooden Bench by Kirill Sannikov (Poly Haven CC0), reused from
+assets/scans. The original Steel ARM packing takes the red channel from
+each upstream map in AmbientOcclusion, Roughness, Metalness order.
