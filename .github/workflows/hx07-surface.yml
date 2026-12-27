@@ -1,0 +1,43 @@
+name: HX07 surface registration
+on:
+  pull_request:
+    branches: ['work/xinhai-blender-pendant']
+    paths: ['assets/shipyard/hx07*','tools/shipyard/**','native/xinhai_hx07.gdshader','.github/workflows/hx07-surface.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/shipyard
+            assets/shipyard
+      - uses: actions/checkout@v4
+        with:
+          ref: 307e420fb37884ae3ef08ab542462d673dfc3b7a
+          path: .author
+          persist-credentials: false
+          sparse-checkout: tools/blender
+      - name: Check the original HX07 workplane and print mask in Blender
+        run: |
+          set -eo pipefail
+          echo '7f1f7ebcc2f16b0e78f47ce928973ebf99cf8e9efa22571e1187544d22a4be84  assets/shipyard/hx07.glb' | sha256sum -c -
+          cat > /tmp/check.py <<'PY'
+          import bpy, runpy, sys, pathlib
+          root = pathlib.Path(sys.argv[-1])
+          sys.argv = ['hx07.py','--','/tmp/hx07.blend']
+          source = runpy.run_path(str(root/'tools/shipyard/hx07.py'))
+          mesh = source['mesh']
+          mesh.calc_loop_triangles()
+          assert len(mesh.loop_triangles)==6212 and len(mesh.materials)==1
+          assert abs(source['frame'].translation.z-1.101)<.0001
+          assert abs(source['frame'].to_euler().x-.431)<.0001
+          mask = bpy.data.images.load(str(root/'assets/shipyard/hx07_masks.png'))
+          assert tuple(mask.size)==(1024,1024)
+          print('HX07_PASS', bpy.app.version_string, tuple(mask.size))
+          PY
+          bash .author/tools/blender/cloud.sh run /tmp/check.py -- "$PWD"

@@ -4,6 +4,9 @@ shader_type spatial;
 uniform sampler2D steel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D steel_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D steel_arm : repeat_enable, filter_linear_mipmap;
+// Linear atlas channels: screen print, handling polish, exposed steel.
+uniform sampler2D legends : repeat_disable, filter_linear_mipmap_anisotropic;
+varying vec2 artwork;
 varying flat float finish;
 varying vec2 plate;
 varying vec3 enamel;
@@ -12,6 +15,16 @@ void vertex(){
 	finish = floor(UV.x);
 	plate = vec2(fract(UV.x),UV.y) / (.29 * 2.5);
 	enamel = COLOR.rgb;
+	// Undo the workplane transform in tools/shipyard/hx07.py.
+	float deck_y = -VERTEX.z*cos(.431)+(VERTEX.y-1.101)*sin(.431);
+	artwork = vec2(-1.);
+	if ((finish==3. || finish==7.) && NORMAL.y>.8 && VERTEX.y>.93) {
+		artwork = vec2(.5+VERTEX.x*.5,.21875-.5*deck_y);
+	} else if (finish==0. && NORMAL.z>.98 && VERTEX.z>.365) {
+		artwork = vec2(.5+.5*VERTEX.x,.955-.5*VERTEX.y);
+	} else if (finish==0. && NORMAL.x<-.98 && VERTEX.x<-.95) {
+		artwork = vec2(.5+1.5*VERTEX.z,.94+1.1*(.374-VERTEX.y));
+	}
 }
 
 void fragment(){
@@ -30,5 +43,20 @@ void fragment(){
 	METALLIC = rubber ? .015 : (bare ? .79 : .18 + exposed);
 	ROUGHNESS = clamp((rubber ? .69 : (bare ? .31 : .43)) + .49*(orm.g-.5),.19,.88);
 	if (finish==7.) ROUGHNESS = .14;
+	if (artwork.x>=0. && artwork.y<=1. && (finish!=0. || artwork.y>=.49)) {
+		vec3 masks = texture(legends,artwork).rgb;
+		float ink = masks.r;
+		float polish = masks.g;
+		float chips = masks.b;
+		bool warning = artwork.y>.86 || (artwork.x>.61 && artwork.y>.52);
+		vec3 pigment_ink = warning ? vec3(1.,.53,.042) : vec3(.91,.884,.725);
+		if (finish==3.) ALBEDO *= .55;
+		if (finish==7.) ALBEDO = vec3(.012,.033,.036);
+		ALBEDO = mix(ALBEDO,pigment_ink,ink);
+		ALBEDO = mix(ALBEDO,vec3(.53,.49,.421),chips);
+		ROUGHNESS = clamp(mix(ROUGHNESS,.55,ink)-.72*polish-.17*chips,.15,.92);
+		METALLIC = mix(mix(METALLIC,.06,ink),.86,chips);
+		EMISSION = pigment_ink*ink*(finish==7. ? .31 : .075);
+	}
 	if (lit) EMISSION = enamel * 1.7;
 }

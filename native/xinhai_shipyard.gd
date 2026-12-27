@@ -77,6 +77,7 @@ func _mount(cell):
 	_skin(yard.machine.get_node("TravellingCrane"))
 	var controls := ShaderMaterial.new()
 	controls.shader = preload("res://native/xinhai_hx07.gdshader")
+	controls.set_shader_parameter("legends",preload("res://assets/shipyard/hx07_masks.png"))
 	for suffix in ["","_n","_arm"]:
 		controls.set_shader_parameter("steel"+suffix,finish.get_shader_parameter("steel"+suffix))
 	var panel := yard.get_node("Pendant") as MeshInstance3D
