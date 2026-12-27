@@ -124,10 +124,16 @@ func _mount(cell):
 		lights.append(lamp)
 	weather = -1
 
+# A dummy renderer has no particle simulation. In particular, allocating
+# a second collision shader on the macOS headless driver can leave a
+# DummyShader RID pending at shutdown. Compatibility has no 3D GPU masks.
+static func particle_cover_available() -> bool:
+	return RenderingServer.get_rendering_device()!=null
+
 # Particle-only boxes, never physics shapes. Keep the original process
 # material for every location outside the Gardens, including the train.
 func _cover(parent: Node3D, at: Vector3, area: Vector3):
-	if RenderingServer.get_current_rendering_method()=="gl_compatibility": return
+	if not particle_cover_available(): return
 	var mask := GPUParticlesCollisionBox3D.new()
 	mask.position = at
 	mask.size = area
@@ -135,7 +141,7 @@ func _cover(parent: Node3D, at: Vector3, area: Vector3):
 
 func _rain(cell):
 	var sky = city.line.sky
-	if not sky.rain or RenderingServer.get_current_rendering_method()=="gl_compatibility": return
+	if not sky.rain or not particle_cover_available(): return
 	var near: bool = cell!=null and sky.mode==3 and city.center==CELL
 	if near and not sheltered:
 		rain_source = sky.rain.process_material

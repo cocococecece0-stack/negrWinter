@@ -40,7 +40,9 @@ func _run():
 		assert(garden.finish.get_shader_parameter("wet")== (mode==3))
 		assert(garden.finish.get_shader_parameter("night")== (mode==1))
 		assert(garden.lights[0].visible== (mode==1 or mode==0))
-		if mode==3 and RenderingServer.get_current_rendering_method()!="gl_compatibility":
+		if mode==3 and DisplayServer.get_name()=="headless":
+			assert(not garden.sheltered and not garden.rain_source)
+		if mode==3 and RenderingServer.get_rendering_device()!=null:
 			assert(city.line.sky.rain.process_material==garden.sheltered)
 			assert(garden.sheltered!=garden.rain_source)
 		if mode==2 and garden.rain_source:
