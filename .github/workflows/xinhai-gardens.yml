@@ -1,0 +1,49 @@
+name: Xinhai Gardens device checks
+on:
+  pull_request:
+    branches: ['work/xinhai-visual-rebuild']
+    paths: ['native/xinhai_garden*', 'native/xinhai_yard.gd', 'native/tests/test_xinhai_gardens.gd', '.github/workflows/xinhai-gardens.yml']
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot 4.7.2 and iOS template
+        run: |
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl -fsSL --retry 3 "${url}_macos.universal.zip" -o /tmp/editor.zip
+          curl -fsSL --retry 3 "${url}_export_templates.tpz" -o /tmp/templates.zip
+          echo 'c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  /tmp/editor.zip' | shasum -a 256 -c -
+          echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  /tmp/templates.zip' | shasum -a 256 -c -
+          ditto -xk /tmp/editor.zip /tmp/editor
+          echo /tmp/editor/Godot.app/Contents/MacOS >> "$GITHUB_PATH"
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest"
+          unzip -jo /tmp/templates.zip templates/ios.zip -d "$dest"
+          xcodebuild -version
+      - name: Test the Gardens and both ends of the line
+        run: |
+          set -eo pipefail
+          Godot --headless --import
+          for spec in native/tests/test_xinhai*.gd; do
+            Godot --headless --fixed-fps 60 --script "$spec" -- --touch 2>&1 | tee /tmp/gardens.log
+            grep 'PASS' /tmp/gardens.log
+            if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' /tmp/gardens.log; then exit 1; fi
+          done
+      - name: Export iOS project
+        run: |
+          mkdir -p build/ios
+          touch build/.gdignore
+          Godot --headless --export-release iOS build/ios/negrWinter.ipa
+          sed -i '' '/Team = XXXXXXXXXX;/d; /DEVELOPMENT_TEAM = XXXXXXXXXX;/d' build/ios/negrWinter.xcodeproj/project.pbxproj
+      - name: Compile iPhone and iPad arm64 without private signing credentials
+        run: |
+          xcodebuild -project build/ios/negrWinter.xcodeproj -scheme negrWinter -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
+          app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/negrWinter.app"
+          test -s "$app/negrWinter.pck"
+          lipo "$app/negrWinter" -verify_arch arm64
