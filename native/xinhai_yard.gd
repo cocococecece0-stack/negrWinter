@@ -66,14 +66,18 @@ func setup(city, flag: int):
 		worker.position = _point(0 if side<0 else 1,side)
 		workers.append(worker)
 	cargo.append([Vector3(0,6.2,0),Vector3(.6,.46,13.),accent,3])
-	if bit==2:
-		for side in [-1,1]:
-			cargo.append([Vector3(0,5.,side*1.2),Vector3(.07,2.,.07),STEEL,3])
-		cargo.append([Vector3(0,3.6,0),Vector3(2.,1.1,3.2),GOLD,3])
 	add_child(machine)
 	machine.position.x = 32.
-	city._batch(machine,cargo,city.basic)
-	city._batch(self,parts,city.basic)
+	if bit==2:
+		# The moving bridge follows the existing actuator. Keep the original
+		# pedestal collider, interaction distance, workers and cargo beds.
+		var iron = preload("res://native/xinhai_shipyard_steel.gd")
+		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
+		iron.place(self,iron.new().console(),"Pendant",58.).position = console
+		city._batch(self,parts.slice(2),city.basic)
+	else:
+		city._batch(machine,cargo,city.basic)
+		city._batch(self,parts,city.basic)
 	if bit==1:
 		var gardens := preload("res://native/xinhai_gardens.gd").new()
 		gardens.name = "Gardens"
