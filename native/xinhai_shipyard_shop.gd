@@ -6,6 +6,31 @@ const GREY := Color("aaa99c")
 const LAMP := Color("ffd18b")
 const GLINT := Color("95cede")
 const TRACK := 15
+const RAIL_HEAD := 16
+const FLANGEWAY := 17
+
+# Recessed tramway rail. A dark resilient insert separates the steel
+# from the pour. Keep a continuous running surface in the distant LOD.
+func _rail(at: Vector3, length_m: float):
+	var run := Vector3.RIGHT*length_m*.5
+	strip(at-run,at+run,.169,Vector3.UP,CHARCOAL,FLANGEWAY)
+	var lengths := 6 if length_m>30. else 5
+	var pitch := length_m/lengths
+	var crown := at+Vector3.UP*.015
+	for j in lengths:
+		var a := crown-run+Vector3.RIGHT*(j*pitch+.006)
+		var b := a+Vector3.RIGHT*(pitch-.012)
+		strip(a,b,.048,Vector3.UP,STEEL,RAIL_HEAD)
+		fine_detail = true
+		for side: float in [-1.,1.]:
+			var inner := Vector3.BACK*.024*side
+			var outer := Vector3.BACK*.038*side-Vector3.UP*.014
+			var start := a if side>0 else b
+			var end := b if side>0 else a
+			face(start+inner,start+outer,end+outer,end+inner,STEEL,METAL)
+			var joint := a+Vector3.BACK*.058*side-Vector3.UP*.011
+			strip(joint,joint+Vector3.RIGHT*.275,.036,Vector3.UP,RED,OXIDE)
+		fine_detail = false
 
 func apron() -> ArrayMesh:
 	lod_error = .078
@@ -16,10 +41,9 @@ func apron() -> ArrayMesh:
 		var a := Vector3(d,-.074,0)
 		box(a,Vector3(w,.019,20.8),GREY,TRACK)
 		for edge: float in [-1.,1.]:
-			for off: float in [1.31,2.08]:
+			for off: float in [2.13,2.9]:
 				var line := a+Vector3(0,.014,edge*off)
-				box(line,Vector3(w,.012,.13),CHARCOAL,METAL)
-				box(line+Vector3.UP*.008,Vector3(w,.012,.058),STEEL,METAL)
+				_rail(line,w)
 			for i in 11:
 				box(a+Vector3((i-5)*w/11.,.017,3.78*edge),Vector3(w/11.-.33,.014,.107),SAFETY,PAINT)
 	for side: float in [-1.,1.]:
@@ -62,12 +86,27 @@ func _crate(at: Vector3, width: float, height: float, depth: float, paint: Color
 	fine_detail = true
 	box(plaque+Vector3.BACK*.015,Vector3(.145,.145,.012),SAFETY,PAINT,Basis(Vector3.BACK,PI*.25))
 	fine_detail = false
+	if width<2.:
+		# Raised shipping codes are part of the close index buffer only.
+		lettering("XH %02d" % (uid+21),face_at+Vector3(-.47,.415,.076),.54,.097,WHITE,PAINT)
+		for sign_x: float in [-1.,1.]:
+			var pivot := face_at+Vector3(sign_x*.37,-.235,.077)
+			tube(pivot,pivot+Vector3.BACK*.059,.048,CHARCOAL,8)
+			tube(pivot+Vector3.BACK*.062,pivot+Vector3(sign_x*.238,-.039,.062),.023,STEEL,6)
 	if width>4.:
 		lettering("HX   0%d" % uid,face_at+Vector3(-x*.68,.33,.055),1.14,.239,WHITE,PAINT)
 
+func rack_shadow() -> ArrayMesh:
+	# Solid cargo and the crane runway, without the latches and corrugations.
+	box(Vector3(0,1.1,0),Vector3(12.,2.32,3.48),GREY)
+	box(Vector3(0,5.67,0),Vector3(14.,.45,.52),RED)
+	for side: float in [-1.,1.]:
+		box(Vector3(side*6.65,2.76,0),Vector3(.35,5.4,.52),RED)
+	return bake(true)
+
 func freight() -> ArrayMesh:
 	lod_error = .069
-	var paints := [BLUE,TEAL,RED,GREY,TEAL,RED]
+	var paints := [Color("304959"),Color("466761"),Color("824532"),GREY,TEAL,Color("734134")]
 	box(Vector3(0,.36,0),Vector3(14.,.9,4.),GREY)
 	for j in 6:
 		_crate(Vector3(j*2.-5.,1.576,0),1.91,1.54,3.49,paints[j],j)
@@ -78,6 +117,13 @@ func freight() -> ArrayMesh:
 		for lip: float in [-1.,1.]:
 			box(foot+Vector3(0,2.4,.264*lip),Vector3(.43,4.8,.073),RED,METAL)
 		beam(foot+Vector3.UP*3.5,foot+Vector3(-1.31*s,4.68,0),.21,.23,SAFETY)
+		# Hold-down plate, anchor nuts and a cable riser along the web.
+		fine_detail = true
+		for dx: float in [-.243,.243]:
+			for dz: float in [-.237,.237]:
+				taper(foot+Vector3(dx,.18,dz),.068,.051,.051,CHARCOAL,METAL,6)
+		tube(foot+Vector3(.126,.18,.134),foot+Vector3(.126,4.61,.134),.033,CHARCOAL)
+		fine_detail = false
 		for i in 4:
 			box(foot+Vector3(0,.31+i*.228,.31),Vector3(.44,.186,.032),CHARCOAL if i%2 else SAFETY,PAINT)
 	for y: float in [5.48,5.87]:

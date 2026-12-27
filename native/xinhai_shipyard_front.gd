@@ -63,8 +63,21 @@ func _shutter(x: float, paint: Color):
 	box(Vector3(x,2.21,.183),Vector3(3.79,4.42,.152),paint,OXIDE)
 	for s: float in [-1.,1.]:
 		box(Vector3(x+1.8*s,2.19,.321),Vector3(.162,4.4,.24),CHARCOAL,METAL)
+	# Each folded shutter return catches a narrow highlight over a dark joint.
 	for j in 14:
-		jamb(Vector3(x,.17+j*.304,.285),Vector3(3.51,.046,.065),STEEL,OXIDE)
+		var lip := Vector3(x,.17+j*.304,.285)
+		var span := Vector3.RIGHT*1.755
+		var fold := Vector3(0,.038,-.029)
+		face(lip-span,lip+span,lip+span+fold,lip-span+fold,paint,METAL)
+		strip(lip-span,lip+span,.024,Vector3.DOWN,CHARCOAL,METAL)
+	fine_detail = true
+	for side: float in [-1.,1.]:
+		var pivot := Vector3(x+side*1.59,.54,.323)
+		tube(pivot,pivot+Vector3.UP*.29,.022,STEEL)
+		for h: float in [0.,.29]:
+			var end := pivot+Vector3.UP*h
+			tube(end,end-Vector3.BACK*.079,.036,CHARCOAL)
+	fine_detail = false
 	box(Vector3(x,.07,.312),Vector3(3.54,.14,.15),SAFETY,METAL)
 	for j in 3:
 		box(Vector3(x+(j-1)*1.04,1.874,.322),Vector3(.927,.44,.086),CHARCOAL,METAL)

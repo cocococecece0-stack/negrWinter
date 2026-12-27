@@ -18,6 +18,35 @@ var weather := -1
 var finish: ShaderMaterial
 var lights: Array[OmniLight3D] = []
 
+const Surface = preload("res://native/morozov_surface_detail.gd")
+const ART := "res://assets/shipyard/"
+var panel: MeshInstance3D
+var close_mesh: Mesh
+var distant_mesh: Mesh
+
+func install_console(at: Vector3):
+	# Only load the selected platform mesh. The imported glass has its own
+	# transparent pass, no shadows and no representation in the far model.
+	var path := "hx07.glb" if city.Visual.mobile() else "hx07_pc.glb"
+	var asset: Node = load(ART+path).instantiate()
+	close_mesh = asset.find_child("HX07",true,false).mesh
+	panel = Steel.place(get_parent(),close_mesh,"Pendant",58.)
+	panel.position = at
+	var lens := Steel.place(panel,asset.find_child("GaugeGlass",true,false).mesh,"Lens",9.)
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(.56,.76,.82,.105)
+	glass.roughness = .115
+	glass.metallic_specular = .56
+	lens.material_override = glass
+	lens.visibility_range_end_margin = 1.
+	asset.free()
+	var far_asset: Node = load(ART+"hx07_mobile_far.glb").instantiate()
+	distant_mesh = far_asset.find_child("HX07",true,false).mesh
+	var silhouette := Steel.place(panel,Steel.new().console_shadow(),"CabinetShadow",17.)
+	silhouette.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	far_asset.free()
+
 func _process(_dt: float):
 	var cell = city.tiles.get(CELL)
 	_shelter(cell)
@@ -25,7 +54,7 @@ func _process(_dt: float):
 		if cell_id:
 			cell_id = 0
 			get_parent().machine.get_node("TravellingCrane").material_override = null
-			get_parent().get_node("Pendant").material_override = null
+			panel.material_override = null
 			finish = null
 			lights.clear()
 			tools.clear()
@@ -35,6 +64,9 @@ func _process(_dt: float):
 		_mount(cell)
 		weather = -1
 	var eye: Vector3 = city.scene.player.global_position
+	var distance := eye.distance_squared_to(panel.global_position)
+	if distance>16.*16. and panel.mesh!=distant_mesh: panel.mesh = distant_mesh
+	elif distance<12.*12. and panel.mesh!=close_mesh: panel.mesh = close_mesh
 	for item in tools:
 		var d := eye.distance_squared_to(item.global_position)
 		if d<16.*16. and not item.visible: Prop.resident(item,true)
@@ -51,7 +83,7 @@ func _lamp(parent: Node3D, at: Vector3, tint: Color):
 	var lamp := OmniLight3D.new()
 	lamp.omni_range = 7.
 	lamp.light_color = tint
-	lamp.light_energy = 1.75
+	lamp.light_energy = 2.65
 	lamp.position = at
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = 24.
@@ -77,11 +109,18 @@ func _mount(cell):
 	_skin(yard.machine.get_node("TravellingCrane"))
 	var controls := ShaderMaterial.new()
 	controls.shader = preload("res://native/xinhai_hx07.gdshader")
-	controls.set_shader_parameter("legends",preload("res://assets/shipyard/hx07_masks.png"))
+	var mobile: bool = city.Visual.mobile()
+	controls.set_shader_parameter("legends",Surface.vram_plate(ART+("hx07_masks.png" if mobile else "hx07_masks_pc.png")))
 	for suffix in ["","_n","_arm"]:
-		controls.set_shader_parameter("steel"+suffix,finish.get_shader_parameter("steel"+suffix))
-	var panel := yard.get_node("Pendant") as MeshInstance3D
+		var map: String = {"":"diff","_n":"nor_gl","_arm":"arm"}[suffix]
+		var paint := finish.get_shader_parameter("steel"+suffix) as Texture2D
+		if not mobile: paint = Surface.vram_plate(ART+"blue_metal_plate_"+map+"_2k.jpg",suffix=="_n")
+		controls.set_shader_parameter("steel"+suffix,paint)
+		var mill: Texture2D = Surface.vram_plate(ART+"metal_plate_02_"+map+"_1k.jpg",suffix=="_n")
+		controls.set_shader_parameter("mill"+suffix,mill)
+		finish.set_shader_parameter("mill"+suffix,mill)
 	panel.material_override = controls
+	yard.sync_panel(controls)
 	if city.Visual.mobile(): panel.lod_bias = .75
 	var quay := cell.get_node("GantryWalk") as MeshInstance3D
 	var shop = preload("res://native/xinhai_shipyard_shop.gd")
@@ -93,6 +132,7 @@ func _mount(cell):
 		meshes["bench"] = Fit.new().workbench()
 		meshes["truck"] = Fit.new().forklift()
 		meshes["rack"] = shop.new().freight()
+		meshes["rack_shadow"] = shop.new().rack_shadow()
 		meshes["office"] = Front.new().build(true)
 		meshes["fabrication"] = Front.new().build(false)
 		meshes["crane"] = preload("res://native/xinhai_shipyard_crane.gd").new().build()
@@ -129,8 +169,8 @@ func _mount(cell):
 			var bin := Steel.place(shed,meshes.load_bay,"Reserve",68.)
 			bin.position.x = -3.
 			_skin(bin)
-		_lamp(shed,Vector3(0,4.42,1.56),Color("ffc485"))
-		var stack := Steel.place(quay,meshes.rack,"SteelBins",77.)
+		_lamp(shed,Vector3(-3. if s>0. else 3.,3.94,1.74),Color("ffdaa9"))
+		var stack := Steel.place(quay,meshes.rack,"SteelBins",77.,meshes.rack_shadow)
 		stack.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(32,0,s*6.))
 		_skin(stack)
 

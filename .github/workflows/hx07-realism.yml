@@ -1,0 +1,61 @@
+name: HX07 production verification
+on:
+  pull_request:
+    branches: [work/xinhai-hx07-material-polish]
+    paths: ['tools/shipyard/**', 'native/xinhai_shipyard*', 'native/xinhai_hx07.gdshader', 'native/xinhai_yard.gd', 'native/tests/test_xinhai_shipyard.gd', 'assets/shipyard/**', '.github/workflows/hx07-realism.yml']
+permissions:
+  contents: read
+jobs:
+  author:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/xinhai-shipyard-realism'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Fetch pinned toolchains into isolated worktrees
+        run: |
+          git fetch --depth=1 origin main work/blender-cloud-infrastructure work/negrwinter-agent-skills
+          git worktree add --detach /tmp/author 307e420fb37884ae3ef08ab542462d673dfc3b7a
+          git worktree add --detach /tmp/pack a75ba7577f4ec7a6f18e628ad166610334fcb1da
+          git status --short
+          git worktree list
+      - name: Install pinned project workflows in disposable checkout
+        run: |
+          game="$PWD"
+          (cd /tmp/pack && python3 tools/agent-skills/install.py --target "$game")
+      - name: Verify pinned installation
+        working-directory: /tmp/author
+        run: bash tools/blender/cloud.sh smoke
+      - name: Export authored profiles
+        run: |
+          mkdir /tmp/models
+          cloud=/tmp/author/tools/blender/cloud.sh
+          for profile in mobile pc mobile_far; do
+            bash "$cloud" run "$PWD/tools/shipyard/hx07.py" -- "/tmp/$profile.blend" "$profile"
+            bash "$cloud" export "/tmp/$profile.blend" "/tmp/models/hx07_$profile.glb" --profile "$profile" --ratio 1
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hx07-models
+          if-no-files-found: error
+          path: /tmp/models
+          retention-days: 3
+
+      - name: Import game and verify both console profiles and city integration
+        run: |
+          # Match the main suite's deterministic physics step. The runner
+          # passes manifest args after --, so engine switches belong here.
+          export ENGINE=/tmp/author/tools/blender/.cache/godot-4.7.2/godot
+          cat > /tmp/godot-test <<'SH'
+          #!/bin/bash
+          case " $* " in
+            *" --script "*) exec "$ENGINE" --fixed-fps 60 "$@" ;;
+            *) exec "$ENGINE" "$@" ;;
+          esac
+          SH
+          chmod +x /tmp/godot-test
+          python3 .agents/skills/godot-game-verification/scripts/run_checks.py \
+            --godot /tmp/godot-test \
+            --project . --manifest tools/shipyard/checks.json --timeout 540 --output /tmp/shipyard-checks
