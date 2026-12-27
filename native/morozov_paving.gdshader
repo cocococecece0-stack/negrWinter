@@ -138,7 +138,8 @@ void fragment(){
 		metalness = .28;
 	} else if(kind > 3.5){
 		vec2 st = metres*(obsidian ? .5 : 1.);
-		colour *= .48+1.35*texture(cement,st).rgb;
+		vec3 stone = texture(cement,st).rgb;
+		colour *= .48+1.35*stone;
 		rough = .79;
 		if(distance_m<92.) {
 			bump = texture(cement_n,st).rgb;
@@ -147,18 +148,26 @@ void fragment(){
 			rough = mix(rough,clamp(arm.g,.36,.96),near_detail);
 		}
 		if(obsidian) {
-			// Stagger courses on walls; use wider, square flags on the walkways.
-			vec2 tile = metres*(abs(top)>.5 ? vec2(.7) : vec2(.59,1.24));
-			if(abs(top)<.5) tile.x += .5*mod(floor(tile.y),2.);
-			vec2 edge = .5-abs(fract(tile)-.5);
-			float bevel = 1.-smoothstep(.004,.024,min(edge.x,edge.y));
-			float joint = bevel*near_detail;
-			colour *= vec3(.81,.79,.96)*(1.-.58*joint);
-			rough = .21+.42*rough+.28*joint;
-			metalness = .13;
-			if(top>.5) {
-				float pulse = .5+.5*sin(world.z*.38+world.x*.22-TIME*.82);
-				radiance += vec3(.044,.14,.20)*joint*pulse;
+			// Keep the scanned mortar. Only the processional path carries inlay.
+			colour *= vec3(.83,.81,.96)*(.56+.91*stone.g)*occlusion;
+			rough = .15+.61*rough;
+			strength = .76;
+			if(top>.5 && world.y<.05 && world.z>0. && world.z<46.) {
+				float aisle = abs(mod(world.x+50.,100.)-50.);
+				float border = abs(aisle-2.72);
+				float diamond = abs(fract((world.z+1.)/5.5)-.5)*1.18;
+				float fillet = min(abs(border-.42),abs(border+diamond-.55));
+				float px = max(.005,.65*fwidth(aisle)+.15*fwidth(world.z));
+				float gilt = (1.-smoothstep(.024,.043+px,fillet))*.045/(.045+px);
+				float wear = clamp(stone.r*1.5,.25,1.);
+				float edge = 1.-smoothstep(.48,.54,border);
+				colour *= mix(vec3(1.),vec3(.37,.46,.61),edge);
+				colour *= 1.-.53*smoothstep(10.,16.,aisle);
+				colour = mix(colour,vec3(.57,.32,.09)*wear,gilt);
+				metalness = .57*gilt;
+				rough -= .15*gilt;
+				vec2 lamp = vec2(aisle-5.25,mod(world.z+.5,11.)-5.5);
+				radiance = vec3(.16,.06,.014)*wear/(1.+dot(lamp,lamp)*.22);
 			}
 		} else if(rain_wetness>0. && top>.5 && world.y<.03) {
 			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*rain_wetness;
