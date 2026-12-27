@@ -49,7 +49,7 @@ void fragment(){
 		vec3 scan = texture(stone,st).rgb;
 		vec2 arm = texture(stone_arm,st).rg;
 		n = texture(stone_n,st).rgb;
-		c *= .24+1.57*scan;
+		c *= .37+1.82*scan;
 		rough = clamp(arm.g,.55,.94);
 		dark = arm.r;
 		float bed = min(footprint(vec2(x-6.*clamp(round(x/6.),-2.,2.),z-7.),vec2(2.42,1.74)),
@@ -60,7 +60,7 @@ void fragment(){
 		float stain = texture(stone_arm,p.xz*.114+uv_m*.23).g;
 		float moss = smoothstep(.59,.94,stain+.62*(1.-arm.r))*(floor_tile ? joint : 1.-smoothstep(.05,.61,p.y));
 		c = mix(c,vec3(.058,.12,.031),moss*.85);
-		dark *= 1.-.49*joint;
+		dark *= 1.-.39*joint;
 		if (floor_tile){
 			float line = abs(z-(p.x>15. ? 3.21 : 3.84));
 			float aa = clamp(fwidth(z),.007,.17);
@@ -73,7 +73,7 @@ void fragment(){
 			float roof = min(footprint(vec2(x,z),vec2(6.6,6.9)),footprint(vec2(abs(x)-12.,z-7.),vec2(2.9,2.3)));
 			dark *= .56+.44*smoothstep(-.8,1.4,roof);
 		}
-		c *= mix(.58,1.,dark);
+		c *= mix(.71,1.,dark);
 	} else if (kind==7.){
 		vec2 st = uv_m*vec2(.48,.61);
 		vec3 grain = texture(wood,st).rgb;
@@ -95,7 +95,7 @@ void fragment(){
 		float fade = 1.-smoothstep(.11,.51,fwidth(rib));
 		float flute = cos(6.28318*rib);
 		float joint = smoothstep(.88,.99,fract(st.y*2.85));
-		c *= .93+fade*(.29*flute-.42*joint);
+		c *= 1.28+fade*(.29*flute-.42*joint);
 		n.x += .29*fade*sin(6.28318*rib);
 		rough = .31-.14*damp;
 	} else if (kind==3.) {
@@ -107,7 +107,9 @@ void fragment(){
 		vec2 waves = texture(stone_n,p.xz*.24+TIME*vec2(.018,.011)).rg-.5;
 		if (ultra) waves += texture(stone_n,p.zx*.57-TIME*.012).rg-.5;
 		n.xy += waves*(wet ? .34 : .14);
-		rough = .13;
+		float depth = texture(stone,p.xz*.35+waves*.14).g;
+		c = mix(vec3(.019,.082,.067),vec3(.076,.244,.167),depth);
+		rough = .21;
 	}
 	if ((floor_tile && damp>.1) || pool || kind==9.){
 		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
@@ -124,7 +126,7 @@ void fragment(){
 			sky += vec3(1.,.37,.085)*(night ? 3. : 1.1)*(1.-smoothstep(.08,.63,glint));
 		}
 		float grazing = pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.);
-		glow += sky*(.09+.79*grazing)*(pool ? .94 : (kind==9. ? .29 : .37*damp));
+		glow += sky*(.09+.79*grazing)*(pool ? .43 : (kind==9. ? .29 : .37*damp));
 	}
 	if (kind!=3. && !pool){
 		c *= 1.-.25*damp;

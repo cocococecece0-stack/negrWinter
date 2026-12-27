@@ -82,7 +82,7 @@ func lantern(p: Vector3, drop: float):
 	fine_detail = false
 
 func pagoda() -> ArrayMesh:
-	lod_error = .105
+	lod_error = .048
 	# Preserve the train clearance under the suspended gallery.
 	box(Vector3(0,14.19,0),Vector3(26,.73,5.1),BLACK,ASH)
 	for s: float in [-1.,1.]:

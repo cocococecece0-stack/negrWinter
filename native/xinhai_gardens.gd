@@ -2,6 +2,7 @@ extends Node
 ## Only the north yard owns this cache. The generated pieces follow the cell
 ## through visibility changes and a return train need not rebake the roofs.
 const Roof = preload("res://native/xinhai_garden_roofs.gd")
+const Planting = preload("res://native/xinhai_garden_planting.gd")
 const Tea = preload("res://native/xinhai_garden_tea.gd")
 const Groups = preload("res://native/xinhai_lantern_hall.gd")
 const CELL := Vector2i(120,-3)
@@ -9,6 +10,7 @@ var city
 var current := 0
 var weather := -1
 var tower: ArrayMesh
+var bamboo: ArrayMesh
 var pavilion: ArrayMesh
 var court: ArrayMesh
 var nursery: ArrayMesh
@@ -24,6 +26,7 @@ func _build():
 	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	finish.set_shader_parameter("filigree",view._mask("res://assets/xinhai/river_inlay_4k.png" if high else "res://assets/xinhai/river_inlay_1k.png"))
 	finish.set_shader_parameter("ultra",high)
+	bamboo = Planting.new().culms()
 	tower = Roof.new().pagoda()
 	var tea := Tea.new()
 	pavilion = tea.pavilion()
@@ -87,6 +90,7 @@ func _mount(cell):
 	tea.mesh = pavilion
 	_thin(cell)
 	_objects(tea)
+	Planting.plant(tea,finish,bamboo)
 	Roof.place(tea,court,"LilyBridges",71.)
 	Roof.place(cell,nursery,"IrrigationBeds",74.)
 	var shade := Roof.new()

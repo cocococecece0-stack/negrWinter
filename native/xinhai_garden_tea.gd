@@ -43,6 +43,7 @@ func _tea_counter():
 	for y: float in [1.,1.61,2.25]:
 		box(Vector3(0,y,-.64),Vector3(4.58,.084,.48),TEAK,ASH)
 		for i in 8:
+			if int(y*3.+i)%5==2: continue
 			var p := Vector3(.53*(i-3.5),y+.04,-.64)
 			var tint: Color = [IVORY,JADE,VERMILION][(i+int(4.*y))%3]
 			Craft.lathe(self,p,[Vector2(0,.13),Vector2(.27,.171),Vector2(.37,.094),Vector2(.406,.001)],tint,PAINT)
@@ -85,6 +86,9 @@ func pavilion() -> ArrayMesh:
 	# The electrical sign and its active indicator stay in front of the case.
 	for s: float in [-1.,1.]:
 		box(Vector3(-20+s*1.24,1.39,-1.31),Vector3(.134,2.96,.46),TEAK,ASH)
+	box(Vector3(-20,1.42,-1.511),Vector3(2.41,2.99,.053),TEAK,ASH)
+	for y: float in [.18,2.54]:
+		box(Vector3(-20,y,-1.549),Vector3(2.43,.106,.067),GOLD,PARQUET)
 	roof(Vector3(-20,3.04,-1.31),1.72,.79,.69,1.03)
 	for j in 11:
 		box(Vector3(-25.+j,5.09,0),Vector3(.172,.191,12.4),TEAK,ASH)

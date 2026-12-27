@@ -39,7 +39,7 @@ func _bridge(x: float, z: float):
 		var t := (i-7)/7.
 		box(p+Vector3(0,.009-.01*t*t,t*.255),Vector3(1.19,.026,.24),TEAK.lightened(.07*absf(sin(i*7.))),ASH)
 	for s: float in [-1.,1.]:
-		var q := p+Vector3(.77*s,0,0)
+		var q := p+Vector3(.71*s,0,0)
 		for j in 5:
 			var at := q+Vector3(0,.846,(j-2)*.767)
 			taper(at,.42,.084,.073,MIST,STONE,6)
@@ -92,7 +92,11 @@ func court() -> ArrayMesh:
 			_bridge(x,side*7.)
 		for j in 5:
 			var p := Vector3(-32.+6.*j,0,side*7.)
-			if j==2 and side>0.: continue
+			if j==2 and side>0.:
+				box(p+Vector3.UP*.36,Vector3(4.82,.86,3.421),TEAK,ASH)
+				for dx: float in [-2.42,2.42]:
+					box(p+Vector3(dx,.365,0),Vector3(.06,.86,3.44),BLACK,PARQUET)
+				continue
 			_rim(p,4.8,3.4,.89)
 			_plane(p+Vector3.UP*.791,4.78,3.38,INK,WATER)
 			for i in 9:
@@ -138,11 +142,23 @@ func nursery() -> ArrayMesh:
 			bracket(at+Vector3.UP*4.15)
 			lantern(at+Vector3(0,4.51,-1.06*side),.74)
 			beam(at+Vector3(0,4.53,0),at+Vector3(0,4.5,-1.2*side),.147,.17,TEAK,ASH)
+		# Brass feed lines and valves clear the overhead moving carriage.
+		var rung := p+Vector3(0,5.28,-.2*side)
+		box(rung,Vector3(13.3,.144,.17),SLATE,PAINT)
+		for k in 12:
+			box(rung+Vector3(k-5.5,.179,0),Vector3(.121,.26,.105),GOLD,METAL)
 		for i in 7:
 			var at := p+Vector3(1.8*(i-3),.919,-1.92*side)
 			box(at,Vector3(1.77,.14,.18),SLATE,PAINT)
 			taper(at,.177,.072,.084,GOLD,METAL)
 	# Turned brass switch rims stay below the live status text.
+	box(Vector3(24,.5,-1.35),Vector3(2.059,1.156,.794),TEAK,ASH)
+	for h: float in [.04,1.124]:
+		box(Vector3(24,h,-1.35),Vector3(2.105,.125,.839),SLATE,PARQUET)
+	for s: float in [-1.,1.]:
+		box(Vector3(24+1.034*s,.57,-1.35),Vector3(.066,.95,.68),BLACK,PARQUET)
+		for i in 5:
+			box(Vector3(24+1.073*s,.361+.093*i,-1.35),Vector3(.026,.042,.449),GOLD,METAL)
 	box(Vector3(24,.641,-.952),Vector3(2.034,1.12,.084),TEAK,ASH)
 	for x: float in [23.47,24.,24.53]:
 		pose = Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3(x,.67,-.899))
