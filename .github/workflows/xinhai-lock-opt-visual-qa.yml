@@ -1,0 +1,61 @@
+name: Xinhai Lock optimization visual QA
+on:
+  push:
+    branches: ['qa/xinhai-lock-opt-20261227']
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c226888fc23f0ffce88c628b8a20a2f81714064b
+          path: before
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: adaa1ba6f6f258120da979a22336b5a0f06472fc
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - name: Install verified Godot and software drivers
+        run: |
+          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl -fsSL --retry 3 "${url}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+      - name: Capture eight identical camera views
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          for tree in before after; do
+            export CAPTURE_DIR="$PWD/results/$tree"
+            mkdir -p "$CAPTURE_DIR"
+            git -C "$tree" rev-parse HEAD | tee "$CAPTURE_DIR/revision.txt"
+            (cd "$tree" && godot --headless --import >"/tmp/$tree.log" 2>&1)
+            export XDG_DATA_HOME="$(mktemp -d)"
+            timeout 480 xvfb-run -a godot --path "$tree" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method mobile --resolution 1218x562 --script "$PWD/harness/tools/qa_capture_xinhai_lock.gd" -- --touch 2>&1 | tee "$CAPTURE_DIR/capture.log"
+            test "$(grep -c ' draws=' "$CAPTURE_DIR/capture.log")" = 8
+            test "$(find "$CAPTURE_DIR" -name '*.png' | wc -l)" = 8
+            if grep -Ei 'shader error|shader compilation failed|script error|^ERROR:| draws=0 ' "$CAPTURE_DIR/capture.log"; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xinhai-opt-before
+          path: results/before
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xinhai-opt-after
+          path: results/after
