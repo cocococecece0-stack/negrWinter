@@ -1,0 +1,49 @@
+shader_type spatial;
+// Four heights per 100 m cell: north-west, north-east, south-west, south-east.
+// One analytic ray against the waterfront. No scene copy or second viewport.
+uniform vec4 heights[9];
+uniform vec3 horizon : source_color = vec3(.94,.68,.50);
+uniform vec3 zenith : source_color = vec3(.15,.26,.46);
+varying vec3 canal;
+
+void vertex() {
+	canal = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz-vec3(12000.,0.,0.);
+}
+
+void fragment() {
+	vec2 p = canal.xz;
+	float dist = length(VERTEX);
+	float detail = 1.-smoothstep(22.,110.,dist);
+	vec2 large = vec2(sin(dot(p,vec2(1.29,.76))+TIME*1.21),
+		cos(dot(p,vec2(-.58,2.1))-TIME*1.58));
+	vec2 fine = vec2(sin(p.y*8.+p.x*3.1-TIME*2.5),cos(p.x*5.1-p.y*5.3+TIME*2.2));
+	vec2 slope = .031*large + .013*fine*detail;
+	vec3 n = normalize(vec3(slope.x,1.,slope.y));
+	vec3 view_world = mat3(INV_VIEW_MATRIX)*VIEW;
+	vec3 ray = reflect(-view_world,n);
+	float shore = sign(ray.z);
+	float travel = (25.-p.y*shore)/max(abs(ray.z),.035);
+	float x = p.x+ray.x*travel;
+	float y = max(0.,canal.y+travel*ray.y);
+	float block = floor(x*.01+.5);
+	float local_x = x-100.*block;
+	vec4 row = heights[int(clamp(block+4.,0.,8.))];
+	vec2 bank = mix(row.xy,row.zw,step(0.,shore));
+	float roof = mix(bank.x,bank.y,step(0.,local_x));
+	float edge = abs(abs(local_x)-26.);
+	float mask = (1.-smoothstep(12.,13.5,edge))*(1.-smoothstep(roof-1.,roof+1.,y));
+	mask *= (1.-smoothstep(110.,175.,travel))*step(abs(block),4.);
+	vec3 sky = mix(horizon,zenith,smoothstep(.02,.68,ray.y));
+	float floors = smoothstep(.04,.14,fract(y/3.15));
+	float bay = smoothstep(.06,.14,fract(x*.625));
+	vec3 facade = mix(vec3(.024,.082,.12),vec3(.07,.17,.19),floors*bay);
+	facade += vec3(.16,.33,.30)*(1.-smoothstep(.02,.13,abs(fract(y/12.6)-.5)))*detail;
+	vec3 mirror = mix(sky,facade,mask);
+	float fresnel = .16+.72*pow(1.-clamp(dot(view_world,n),0.,1.),4.);
+	float seam = 1.-smoothstep(0.,.65,10.-abs(p.y));
+	ALBEDO = mix(vec3(.009,.066,.081),vec3(.09,.26,.25),seam)*(.9+.09*large.y);
+	EMISSION = mirror*fresnel*.68 + seam*.024;
+	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
+	ROUGHNESS = .13+.13*seam+.06*(1.-detail);
+	METALLIC = .28;
+}

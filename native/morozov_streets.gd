@@ -12,6 +12,17 @@ func _ready() -> void:
 	_make_material("ice", Color(0.53, 0.63, 0.70))
 	materials["ice"].roughness = 0.16
 	materials["ice"].metallic = 0.22
+	var ice: StandardMaterial3D = materials["ice"]
+	ice.normal_enabled = true
+	ice.normal_texture = materials["snow"].normal_texture
+	ice.normal_scale = .16
+	ice.uv1_scale = Vector3(1.8,2.4,1.)
+	ice.clearcoat_enabled = true
+	ice.clearcoat = .55
+	ice.clearcoat_roughness = .19
+	var road: StandardMaterial3D = materials["asphalt"]
+	road.roughness_texture = preload("res://assets/asphalt_02_rough_1k.jpg")
+	road.roughness = .7
 	_build()
 
 func _make_material(key: String, tint: Color) -> void:

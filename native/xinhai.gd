@@ -46,15 +46,24 @@ func visit(city, id: int):
 
 var step := 0
 var failed := false
-var water := StandardMaterial3D.new()
+var water := ShaderMaterial.new()
 
 func _init():
 	shape.radial_segments = 10
 	shape.rings = 5
 	cloth.vertex_color_use_as_albedo = true
-	water.albedo_color = Color("185667")
-	water.roughness = .13
-	water.metallic = .35
+	water.shader = preload("res://native/xinhai_canal.gdshader")
+	var heights := PackedVector4Array()
+	var rng := RandomNumberGenerator.new()
+	for cell in range(-4,5):
+		rng.seed = 8831 + (120+cell)*997
+		var row := Vector4.ZERO
+		for n in 4: row[n] = _tower_height(rng)
+		heights.append(row)
+	water.set_shader_parameter("heights",heights)
+
+func _tower_height(rng: RandomNumberGenerator) -> float:
+	return rng.randi_range(8,26)*3.15
 
 func restore(world):
 	var bits = world.progress.get("xinhai_ports",0)
@@ -164,7 +173,7 @@ func build(city, body, rng):
 				street.append([Vector3(0,5+k*.54,side*18.),Vector3(12-k*2.,.44,4.-k*.75),JADE if k!=1 else GOLD,3])
 		for edge in [-1,1]:
 			var center := Vector3(edge*26.,0,side*(35. if canal else 26.))
-			var height: float = rng.randi_range(8,26)*3.15
+			var height := _tower_height(rng)
 			var tint := JADE if side==edge else Color("506687")
 			var id := roundi((body.position.x-HUB.x)/100.)+1
 			if canal and edge==1 and id>=0 and id<4 and side==(1 if id%2==1 else -1):

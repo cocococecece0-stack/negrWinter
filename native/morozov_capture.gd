@@ -117,5 +117,42 @@ func _capture() -> void:
 		if root.get_texture().get_image().save_png(OUTPUT + "/" + shot[0] + ".png") != OK:
 			quit(1)
 			return
+	# Internal render checks only. Do not persist extra images.
+	root.size = Vector2i(640,360)
+	demo.world.progress["aurelia_stage"] = 3
+	demo.world.progress["aurelia_ending"] = "send"
+	demo.world.progress["xinhai_canal"] = 3
+	demo.world.progress["xinhai_grid"] = 7
+	for sample in [[8,Vector3(0,1.65,-42),Vector3(1,0,-54)],
+		[9,Vector3(0,1.7,0),Vector3(24,-.6,3)],
+		[10,Vector3(0,2.,32),Vector3(0,3.,8)]]:
+		if not demo.districts.travel(sample[0]):
+			push_error("Cannot enter render check")
+			quit(1)
+			return
+		if sample[0]==8:
+			demo.districts.chapter.lighting(true,false)
+			demo.districts.chapter.set_rain(true,false)
+		var base: Vector3 = demo.districts.point(sample[0])
+		demo.player.position = base+sample[1]
+		demo.player.camera.look_at(base+sample[2])
+		for tick in 3: await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		if frame==null or frame.is_empty():
+			quit(1)
+			return
+		frame.resize(64,36,Image.INTERPOLATE_BILINEAR)
+		var low := 1.
+		var high := 0.
+		for y in range(4,32):
+			for x in range(4,60):
+				var value := frame.get_pixel(x,y).get_luminance()
+				low = minf(low,value)
+				high = maxf(high,value)
+		print("CITY LIGHT RANGE ",sample[0]," ",low," ",high)
+		if high-low<.03:
+			push_error("Flat city frame")
+			quit(1)
+			return
 	print("MOROZOV_CAPTURE PASS: seventeen Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)

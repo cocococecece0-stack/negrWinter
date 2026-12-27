@@ -34,6 +34,9 @@ func _ready() -> void:
 			light.light_color = Color("ffca92")
 			light.omni_attenuation = 1.45
 			light.shadow_enabled = false
+			light.distance_fade_enabled = true
+			light.distance_fade_begin = 23. if preload("res://native/morozov_visual_profile.gd").mobile() else 42.
+			light.distance_fade_length = 9.
 			add_child(light)
 			lights.append(light)
 	var batch := MultiMeshInstance3D.new()

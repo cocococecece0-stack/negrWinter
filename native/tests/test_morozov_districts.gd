@@ -67,7 +67,9 @@ func _run():
 			batches += 1
 			if batch.material_override == city.basic:
 				assert(batch.multimesh.use_custom_data)
+				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			else:
+				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
 		assert(furniture == (3 if i == 8 else 0))
