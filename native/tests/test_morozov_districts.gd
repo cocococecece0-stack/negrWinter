@@ -31,7 +31,7 @@ func _run():
 	for param in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_arm","cement","cement_n","cement_arm","snow","snow_n"]:
 		var texture = city.basic.get_shader_parameter(param)
 		assert(texture is Texture2D)
-		assert(texture.get_width() >= (256 if param.begins_with("snow") else 1024))
+		assert(texture.get_width() >= 1024)
 	for mat in [city.masonry,city.tower_material]:
 		assert(mat.get_shader_parameter("wall") is Texture2D)
 		assert(mat.get_shader_parameter("wall_n") is Texture2D)
@@ -61,7 +61,34 @@ func _run():
 		var furniture := 0
 		var corners := 0
 		var gables := 0
+		var service := 0
+		var tile: Node3D = city.tiles[city.center]
+		if i<8:
+			assert(tile.has_node("WaitingRoom"))
+			assert(tile.has_node("StationStreetScan"))
+			assert(tile.get_node("StationStreetScan").material_override.normal_enabled)
+			assert(tile.get_node("WaitingRoom").mesh.get_surface_count()==1)
+			assert(tile.has_node("Rooflines")==(i!=1))
+			if i!=1:
+				var crowns: MultiMesh = tile.get_node("Rooflines").get_child(0).multimesh
+				assert(crowns.instance_count==(2 if i in [3,7] else 4))
+				assert(crowns.mesh==city.fronts.winter.models[i])
+				if city.fronts.winter.mobile:
+					var proxy: MultiMesh = tile.get_node("Rooflines/RoofShadow").multimesh
+					assert(proxy.instance_count==crowns.instance_count)
+					assert(proxy.mesh.surface_get_array_index_len(0)<=108)
+				assert(crowns.mesh.surface_get_array_index_len(0)<4300)
+				assert(crowns.mesh.get_aabb().size.y>2.)
+		else:
+			assert(city.fronts.winter.models.is_empty())
+			assert(city.fronts.winter.returns.is_empty())
 		for batch in city.tiles[city.center].get_children():
+			if batch is MeshInstance3D and batch.mesh in city.fronts.winter.returns.values():
+				service += 1
+				assert(batch.mesh.get_surface_count()==1)
+				assert(batch.mesh.surface_get_array_index_len(0)<17500)
+				assert(batch.mesh.get_aabb().size.y>6.)
+				assert(batch.visibility_range_end<=115.)
 			if batch is MeshInstance3D and batch.mesh in city.fronts.roofs.values():
 				gables += 1
 				assert(batch.mesh.get_surface_count()==1)
@@ -92,6 +119,7 @@ func _run():
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
+		assert(service==(corners if i<8 else 0))
 		assert(corners==(2 if i in [3,7] else 4))
 		if i==1: assert(gables==3)
 		if i not in [1,2,3,6]: assert(gables==0)
@@ -112,6 +140,7 @@ func _run():
 			assert(not demo.get_node("Snowfall").visible)
 	assert(city.travel(1))
 	assert(demo.get_node("Snowfall").visible)
+	assert(city.basic.get_shader_parameter("snow").get_width()==1024)
 	demo.player.rotation = Vector3.ZERO
 	demo.player.touch_move = Vector2(0,1)
 	for tick in 152:

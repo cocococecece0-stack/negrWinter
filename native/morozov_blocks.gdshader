@@ -73,6 +73,8 @@ void fragment(){
 	vec2 joint = smoothstep(vec2(.001),px+.009,min(uv,1.-uv));
 	float frame = joint.x*joint.y;
 	vec2 st = metres / (brick ? 3.0 : 1.0);
+	// Offset the scanned plate without breaking horizontal mortar courses.
+	if(!tower) st.x += fract(plane*.731);
 	vec3 photo = texture(wall,st).rgb;
 	vec3 stone = brick ? photo*mix(vec3(1.),tint.rgb,.33) : tint.rgb*(.45+1.45*photo);
 	stone *= .68+.32*frame;
@@ -115,6 +117,12 @@ void fragment(){
 	}
 	float relief = (1.-aperture)*(1.-roof)*close_up;
 	AO = mix(1.,arm.r,relief);
+	if(!tower) {
+		float seal = 1.-smoothstep(.01,.16,abs(border));
+		float wear = (1.-smoothstep(.03,1.16,world.y))*(.32+.58*photo.r);
+		AO *= 1.-relief*(.24*seal+.38*wear);
+		ALBEDO *= 1.-wear*relief*vec3(.15,.23,.27);
+	}
 	ROUGHNESS = mix(mix(.87,clamp(arm.g,.42,.97),relief),.19,aperture);
 	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*relief;
 	EMISSION = vec3(.96,.53,.22)*step(after_dark ? .56 : .81,light)*aperture*(after_dark ? 1.35 : .75);
@@ -127,6 +135,19 @@ void fragment(){
 		float lit = step(after_dark ? .56 : .81,light);
 		EMISSION = mix(EMISSION,room*lit*(after_dark ? 1.35 : .75),clear);
 		ALBEDO = mix(ALBEDO,room*.27,clear*.32);
+	}
+	if (!tower && aperture>0. && detail_m<51.) {
+		// Curtain planes behind the sash shift against the outer frame.
+		vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
+		float angle = max(.18,dot(eye,facing));
+		vec2 room = uv-.094*vec2(dot(cross(vec3(0.,1.,0.),facing),eye),eye.y)/angle;
+		float pleat = .47+.12*cos(room.x*65.);
+		float fabric = 1.-smoothstep(.02,.06,min(room.x-.16-.21*light,.79-room.x+.067*light));
+		float inner = smoothstep(.19,.31,room.y)*(1.-smoothstep(.74,.82,room.y));
+		float close = (1.-smoothstep(23.,51.,detail_m))*aperture;
+		float shade = mix(.24+.76*inner,pleat,fabric);
+		EMISSION *= mix(vec3(1.),mix(vec3(1.05,.87,.68),vec3(.68,1.04,1.42),step(.79,light))*shade,close);
+		ALBEDO = mix(ALBEDO,vec3(.14,.128,.105)*shade,close*fabric*.65);
 	}
 	if(canal_city && roof<.5){
 		float band = 1.-smoothstep(.012,.026,abs(fract((world.y-.25)/12.6)-.5));

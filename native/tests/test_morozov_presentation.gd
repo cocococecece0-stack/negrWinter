@@ -53,15 +53,22 @@ func _run() -> void:
 	if profile.mobile():
 		assert(not weather.environment.ssr_enabled and not weather.environment.ssao_enabled)
 	var frost: float = demo.districts.basic.get_shader_parameter("frost")
+	var snow = demo.get_node("Snowfall").particles
+	assert(snow.draw_pass_1.material.albedo_texture is GradientTexture2D)
+	assert(snow.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var breeze: float = snow.process_material.gravity.x
 	weather.set_weather(2)
+	assert(snow.process_material.gravity.x>breeze)
 	assert(demo.districts.basic.get_shader_parameter("frost")>frost)
 	var day: float = street.lighting.lights[0].light_energy
 	weather.set_weather(1)
+	assert(demo.districts.basic.get_shader_parameter("winter_night"))
 	assert(street.lighting.lights[0].light_energy > day)
 	assert(weather.environment.sky.sky_material.sky_top_color.b < .1)
 	assert(demo.districts.masonry.get_shader_parameter("after_dark"))
 	assert(demo.districts.tower_material.get_shader_parameter("after_dark"))
 	weather.set_weather(0)
+	assert(not demo.districts.basic.get_shader_parameter("winter_night"))
 	var player = demo.player
 	var hands = player.viewmodel
 	assert(hands.arms.size() == 2)

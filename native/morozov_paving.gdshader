@@ -17,6 +17,7 @@ uniform float rain_wetness : hint_range(0.,1.) = 0.;
 uniform float frost = 0.;
 uniform bool obsidian = false;
 uniform bool canal = false;
+uniform bool winter_night = false;
 uniform bool boulevard_night = false;
 varying flat float kind;
 varying flat float top;
@@ -139,6 +140,27 @@ void fragment(){
 			colour += vec3(.032,.049,.064)*ice;
 			rough = mix(mix(rough,.91,slush),.13,ice);
 			strength *= 1.-.61*slush-.52*ice;
+			// A split tread and salt rim in the contact band. Fade before
+			// the pattern becomes sub-pixel. No second road overlay.
+			float salt_edge = (1.-smoothstep(.025,.09,abs(tracks-.254)))*salt;
+			float pattern = abs(fract(along*5.4+tracks*2.)-.5);
+			float groove = (1.-smoothstep(.075,.18,pattern))*tread;
+			float resolve = (1.-smoothstep(5.,16.,distance_m))*(1.-smoothstep(.04,.12,fwidth(along)));
+			colour += vec3(.077,.068,.055)*salt_edge*near_detail;
+			colour *= 1.-.24*groove*resolve;
+			rough = mix(rough,.52,groove*resolve);
+			if (winter_night && distance_m<32.) {
+				// Reflected lamp centres on the ice. Use the actual Y and
+				// omit the missing inner pair beside the starting courtyard.
+				vec3 eye = CAMERA_POSITION_WORLD-world;
+				vec2 hit = world.xz-eye.xz*(5.85/max(.2,eye.y));
+				vec2 lamp = abs(mod(hit+50.,100.)-50.);
+				float dz = abs(abs(lamp.y-29.)-10.);
+				if (max(abs(hit.x),abs(hit.y))<50.) dz = abs(lamp.y-39.);
+				vec2 d = vec2((lamp.x-6.8)*.92,dz*.22);
+				float visibility = smoothstep(.075,.22,eye.y/distance_m);
+				radiance += vec3(1.,.46,.13)*ice*visibility*(.52+grain)/(1.+dot(d,d));
+			}
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;
@@ -168,7 +190,7 @@ void fragment(){
 		rough = .26+.55*arm.g;
 		metalness = .28;
 	} else if(kind > 4.5){
-		radiance = boulevard_night ? vec3(1.9,.89,.27) : vec3(0.);
+		radiance = (winter_night || boulevard_night) ? vec3(1.9,.89,.27) : vec3(0.);
 		rough = .32;
 	} else if(kind > 3.5){
 		vec2 st = metres*(obsidian ? .5 : 1.);
@@ -253,6 +275,14 @@ void fragment(){
 		float wear = smoothstep(.65,.84,scuff)*near_detail;
 		colour *= (.78-.57*wear);
 		rough = .73+.19*wear;
+	}
+	if (winter_night && top>.5 && world.y<.03 && distance_m<85.) {
+		vec2 block = abs(mod(world.xz+50.,100.)-50.);
+		float dz = abs(abs(block.y-29.)-10.);
+		if(max(abs(world.x),abs(world.z))<50.) dz = abs(block.y-39.);
+		vec2 d = vec2(block.x-6.8,dz);
+		float pool = 1.-smoothstep(.4,7.8,length(d));
+		radiance += vec3(.215,.105,.033)*pool*near_detail*(.26+colour.r);
 	}
 	ALBEDO = colour;
 	AO = mix(1.,occlusion,near_detail);

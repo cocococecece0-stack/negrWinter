@@ -9,7 +9,14 @@ const VIEWS := [
 	["arch",9,Vector3(0,1,1),Vector3(0,4.7,21)],
 	["court",10,Vector3(0,1,32),Vector3(0,6,8)],
 ]
-const SAMPLES := 21
+const WINTER := [
+	["entry",0,Vector3(0,1.1,19),Vector3(-1.5,1.7,6),0],
+	["brick",1,Vector3(-11,1.1,14),Vector3(-26,6,25),0],
+	["mill",2,Vector3(-4,4,-10),Vector3(-28,9,-28),2],
+	["stop",4,Vector3(-4,1.1,29),Vector3(-12,2.2,32),1],
+	["tower",5,Vector3(-7,11,-11),Vector3(-26,27,-29),0],
+]
+const SAMPLES := 31
 
 func _initialize():
 	call_deferred("_run")
@@ -30,7 +37,8 @@ func _run():
 	demo.player.viewmodel.hide()
 	demo.get_node("MissionHUD").hide()
 	demo.get_node("TouchControls").hide()
-	for view in VIEWS:
+	var winter := OS.get_cmdline_user_args().has("--winter-profile")
+	for view in (WINTER if winter else VIEWS):
 		demo.transit.toggle()
 		demo.transit.choose(view[1])
 		if demo.transit.opened or demo.districts.district!=view[1]:
@@ -38,6 +46,7 @@ func _run():
 			quit(1)
 			return
 		demo.player.set_physics_process(false)
+		if winter: demo.get_node("Weather").set_weather(view[4])
 		if view[0]=="rain":
 			demo.districts.chapter.lighting(true,false)
 			demo.districts.chapter.set_rain(true,false)
@@ -45,7 +54,7 @@ func _run():
 		demo.player.position = home+view[2]
 		demo.districts.stream(demo.player.position)
 		demo.player.camera.look_at(home+view[3])
-		for i in 7: await RenderingServer.frame_post_draw
+		for i in 12: await RenderingServer.frame_post_draw
 		var samples := PackedFloat64Array()
 		for i in SAMPLES:
 			var start := Time.get_ticks_usec()

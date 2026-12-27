@@ -24,7 +24,7 @@ void fragment() {
 	vec2 arm = vec2(1.,rough);
 	float shiny = 0.;
 	vec3 light = vec3(0.);
-	if (finish == 1.) {
+	if (finish == 1. || finish == 6.) {
 		vec2 st = metres*.4;
 		shiny = .48;
 		rough = .39;
@@ -32,6 +32,12 @@ void fragment() {
 			tint *= mix(1.,.72+1.6*texture(metal,st).g,detail);
 			normal = texture(metal_n,st).rgb;
 			arm = texture(metal_arm,st).rg;
+			if (finish == 6.) {
+				float corrosion = smoothstep(.36,.77,arm.g+.18*(1.-arm.r));
+				tint = mix(tint,vec3(.28,.072,.022)*arm.r,corrosion*detail);
+				rough = mix(.41,.94,corrosion);
+				shiny *= 1.-corrosion;
+			}
 		}
 	} else if (finish == 2.) {
 		rough = .15;

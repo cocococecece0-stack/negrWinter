@@ -13,8 +13,10 @@ const SNOW = Color("e6edf5")
 const AMBER = Color("ffc87e")
 var cache := {}
 var roofs := {}
+var winter := preload("res://native/morozov_rooflines.gd").new()
 
 func decorate(body: Node3D, blocks: Array, district: int):
+	if district<8: winter.build(body,blocks,district)
 	for block in blocks:
 		var p: Vector3 = block[0]
 		var size: Vector3 = block[1]
@@ -41,7 +43,7 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		# Scale in parent axes after rotating, so a rectangular footprint fits
 		# exactly even if the short elevation faces the other street.
 		node.transform = Transform3D(Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*Basis(Vector3.UP,orient*PI*.5),Vector3(p.x,-.09,p.z))
-		if brick and variant!=3:
+		if district==1 and variant!=3:
 			if not roofs.has(variant): roofs[variant] = _gable(variant)
 			var roof := Kit.place(body,roofs[variant],"SnowRoof",155.)
 			roof.transform = node.transform.translated(Vector3.UP*(size.y+.25))

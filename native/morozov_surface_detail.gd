@@ -1,10 +1,32 @@
 extends RefCounted
 ## Reuse existing CC0 photographic PBR inputs where available.
-## Shared deterministic procedural maps remain the snow/fallback material.
+## Snow is baked offline. Runtime noise is reserved for fallback and wet-road breakup.
 static var cache: Dictionary = {}
 const PHOTO_IDS := {"asphalt": "asphalt_02", "concrete": "grey_plaster"}
 
+# Software rasterizers decode BC7 blocks on the CPU for texture samples.
+# Decode once at scene load, preserving the original mip chain and pixels.
+# Hardware keeps the compressed image, including ASTC on iOS.
+static func _snow_plate(path: String) -> Texture2D:
+	var plate := load(path) as Texture2D
+	var driver := RenderingServer.get_video_adapter_name().to_lower()
+	if "llvmpipe" in driver or "swiftshader" in driver or "softpipe" in driver:
+		var pixels := plate.get_image()
+		if pixels and pixels.get_format()==Image.FORMAT_BPTC_RGBA and pixels.decompress()==OK:
+			return ImageTexture.create_from_image(pixels)
+	return plate
+
 static func apply(mat: StandardMaterial3D, kind: String) -> void:
+	if kind=="snow":
+		mat.albedo_texture = _snow_plate("res://assets/morozov/windcrust_diff_1k.jpg")
+		mat.normal_texture = _snow_plate("res://assets/morozov/windcrust_nor_gl_1k.jpg")
+		mat.normal_enabled = true
+		mat.normal_scale = .48
+		mat.uv1_triplanar = true
+		mat.uv1_world_triplanar = true
+		mat.uv1_scale = Vector3.ONE*.52
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		return
 	if PHOTO_IDS.has(kind):
 		var stem := "res://assets/" + str(PHOTO_IDS[kind])
 		var albedo_path := stem + "_diff_1k.jpg"
@@ -28,7 +50,7 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 			return
 	if not cache.has(kind):
 		var noise := FastNoiseLite.new()
-		noise.seed = 2237 + kind.hash() % 1000
+		noise.seed = 2237 + ("snow" if kind=="rain_breakup" else kind).hash() % 1000
 		noise.frequency = 0.075 if kind == "concrete" else 0.16
 		noise.fractal_octaves = 3
 		var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
