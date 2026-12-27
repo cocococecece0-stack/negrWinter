@@ -96,5 +96,79 @@
         "metal_toolbox_nor_gl_1k.jpg": "7ba19a233bcfff9c3d95b62c3a992c8e19cb2d6355c98d6e12bdc756a8af44cf"
       }
     }
+  },
+  "surfaces": {
+    "concrete_slab_wall_02": {
+      "page": "https://polyhaven.com/a/concrete_slab_wall_02",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "size_m": [
+        2.1023,
+        2.1023
+      ],
+      "maps": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_slab_wall_02/concrete_slab_wall_02_diff_1k.jpg",
+          "sha256": "9a8fa0596f3df64ed18f4e0b90c9fbb52af9ab189081fd91c4aaabda0a672724"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_slab_wall_02/concrete_slab_wall_02_nor_gl_1k.jpg",
+          "sha256": "11d235fe63e790f07c489530f3b8a7232dcfbfbaf46c6165923d71d03914d3e2"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_slab_wall_02/concrete_slab_wall_02_arm_1k.jpg",
+          "sha256": "fd5a4999800ee8b631a42bd5f5b579be6cb89211eea63abeb905165de3daffa4"
+        }
+      ]
+    },
+    "snow_01": {
+      "page": "https://polyhaven.com/a/snow_01",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "size_m": [
+        2.0,
+        2.0
+      ],
+      "maps": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_01/snow_01_diff_1k.jpg",
+          "sha256": "bf71d93b7e47fe29bfb6ae11626439535b647da041b979ba5303ce8b0a862d53"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_01/snow_01_nor_gl_1k.jpg",
+          "sha256": "ce806bc45cae729a211b16c94239018d58570b9a796a8cc890cf8cbce2c8f050"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_01/snow_01_arm_1k.jpg",
+          "sha256": "6e25d932538b97dbccf3c6f267588cc59cb749e6845dcde74441a9c58fd615ce"
+        }
+      ]
+    },
+    "snow_05": {
+      "page": "https://polyhaven.com/a/snow_05",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "size_m": [
+        3.0,
+        3.0
+      ],
+      "maps": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_05/snow_05_diff_1k.jpg",
+          "sha256": "8247e4c21ee18ca02228507abef97f5b3064a92c1ea323986d2a32add1ffa2eb"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_05/snow_05_nor_gl_1k.jpg",
+          "sha256": "7c1f11ada89f35b46a8df4ec1c94d535c20f00755d2bb5dcb6d52c8f53df58ee"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_05/snow_05_arm_1k.jpg",
+          "sha256": "f928410c709ff8da431e01b39b0b5dc999d86dd21398dcdd2f9891444dfbcdb6"
+        }
+      ]
+    }
   }
 }

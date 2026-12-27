@@ -2,6 +2,7 @@ shader_type spatial;
 uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_arm : filter_linear_mipmap, repeat_enable;
+uniform float plate_m = 1.;
 uniform float echo_radius = -1.0;
 uniform bool reverse_echo = false;
 uniform bool after_dark = false;
@@ -72,7 +73,7 @@ void fragment(){
 	float aperture = mask.x*mask.y*bar.x*bar.y;
 	vec2 joint = smoothstep(vec2(.001),px+.009,min(uv,1.-uv));
 	float frame = joint.x*joint.y;
-	vec2 st = metres / (brick ? 3.0 : 1.0);
+	vec2 st = metres / (brick ? 3.0 : plate_m);
 	// Offset the scanned plate without breaking horizontal mortar courses.
 	if(!tower) st.x += fract(plane*.731);
 	vec3 photo = texture(wall,st).rgb;

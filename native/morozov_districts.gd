@@ -58,29 +58,24 @@ func canal_open() -> bool:
 
 var active := false
 var found_aurelia := false
+const Scan = preload("res://native/street_finish.gd")
 
 func configure(owner_scene):
 	scene = owner_scene
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
 	masonry.shader = tower_material.shader
-	var plaster := preload("res://assets/grey_plaster_diff_1k.jpg")
-	var plaster_n := preload("res://assets/grey_plaster_nor_gl_1k.jpg")
-	tower_material.set_shader_parameter("wall", plaster)
-	tower_material.set_shader_parameter("wall_n", plaster_n)
-	tower_material.set_shader_parameter("wall_arm", preload("res://assets/architecture/grey_plaster_arm_1k.jpg"))
 	masonry.set_shader_parameter("wall", preload("res://assets/environment/redbrick.jpg"))
 	masonry.set_shader_parameter("wall_n", preload("res://assets/environment/redbrick_normal.jpg"))
 	masonry.set_shader_parameter("wall_arm", preload("res://assets/architecture/brick_wall_006_arm_1k.jpg"))
 	masonry.set_shader_parameter("brick", true)
 	basic.shader = preload("res://native/morozov_paving.gdshader")
-	_set_stone(false)
 	basic.set_shader_parameter("asphalt", preload("res://assets/asphalt_02_diff_1k.jpg"))
 	basic.set_shader_parameter("asphalt_n", preload("res://assets/asphalt_02_nor_gl_1k.jpg"))
 	basic.set_shader_parameter("asphalt_r", preload("res://assets/asphalt_02_rough_1k.jpg"))
 	basic.set_shader_parameter("metal", preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	basic.set_shader_parameter("metal_n", preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
 	basic.set_shader_parameter("metal_arm", preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
-	_set_snow(false)
+	_street_surfaces(0)
 	signals = int(scene.world.progress.get("relays",0)) & 255
 	_ground(Vector3(1000,-.34,2000),8000)
 	_ground(Aurelia.HUB-Vector3.UP*.34,2000)
@@ -106,8 +101,23 @@ func configure(owner_scene):
 	_weather_light(weather.mode)
 	stream(Vector3.ZERO)
 
+func _street_surfaces(index: int) -> void:
+	# Same batch and hit bodies through a transfer, different plates. Never
+	# retain the tyre and footpath sets after leaving the winter districts.
+	if index<8:
+		Scan.bind(tower_material,"wall","concrete_slab_wall_02")
+		tower_material.set_shader_parameter("plate_m",2.1023)
+		Scan.bind(basic,"ruts","snow_05")
+		Scan.bind(basic,"snow","snow_01")
+	else:
+		Scan.plaster(tower_material,"wall")
+		tower_material.set_shader_parameter("plate_m",1.)
+		Scan.bind(basic,"ruts","")
+		basic.set_shader_parameter("snow_arm",null)
+		_set_snow(index==8)
+	_set_stone(index==10)
+
 func _set_snow(rain: bool):
-	# Aurelia uses the original noise field for the wet-road reflection.
 	var snow_material: StandardMaterial3D = scene.get_node("WinterStreet").materials.snow
 	if rain:
 		snow_material = StandardMaterial3D.new()
@@ -299,15 +309,14 @@ func travel(i: int) -> bool:
 		remove_child(night_city)
 		night_city.queue_free()
 		night_city = null
-		if i!=10: _set_stone(false)
 	if is_instance_valid(line):
 		remove_child(line)
 		line.queue_free()
 		line = null
 		if i!=9: canal.roofs.release()
 	active = true
+	if i!=district and (i>=8 or district>=8): _street_surfaces(i)
 	district = i
-	if aurelia!=(i==8): _set_snow(i==8)
 	aurelia = i == 8
 	xinhai = i == 9
 	if xinhai:
@@ -333,7 +342,6 @@ func travel(i: int) -> bool:
 		scene.player.look_at(Aurelia.HUB+chapter.goal(),Vector3.UP)
 	scene.player.camera.rotation = Vector3.ZERO
 	if i==10:
-		_set_stone(true)
 		night_city = Noctis.new()
 		add_child(night_city)
 		night_city.setup(self)
