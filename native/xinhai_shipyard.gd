@@ -3,6 +3,9 @@ extends Node
 ## cell is in the streamed grid. Never modify the shared station cache.
 const Steel = preload("res://native/xinhai_shipyard_steel.gd")
 const CELL := Vector2i(120,3)
+# Own generated buffers for one Xinhai visit. Streamed nodes and their
+# texture bindings can disappear without rebuilding trusses on a return.
+var meshes := {}
 var city
 var cell_id := 0
 var weather := -1
@@ -60,14 +63,23 @@ func _mount(cell):
 	_skin(yard.get_node("Pendant"))
 	var quay := cell.get_node("GantryWalk") as MeshInstance3D
 	var shop = preload("res://native/xinhai_shipyard_shop.gd")
-	quay.mesh = shop.new().apron()
+	if meshes.is_empty():
+		meshes["apron"] = shop.new().apron()
+		meshes["shed"] = shop.new().shed()
+		meshes["shade"] = shop.new().shade()
+		meshes["rack"] = shop.new().freight()
+		meshes["crane"] = preload("res://native/xinhai_shipyard_crane.gd").new().build()
+	var crane := cell.get_node("DockCrane") as MeshInstance3D
+	crane.mesh = meshes.crane
+	_skin(crane)
+	quay.mesh = meshes.apron
 	_skin(quay)
 	for s: float in [-1.,1.]:
-		var shed := Steel.place(quay,shop.new().shed(),"LoadingBay",91.,shop.new().shade())
+		var shed := Steel.place(quay,meshes.shed,"LoadingBay",91.,meshes.shade)
 		shed.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(-20,0,7*s))
 		_skin(shed)
 		_lamp(shed,Vector3(0,4.42,1.56),Color("ffc485"))
-		var stack := Steel.place(quay,shop.new().freight(),"SteelBins",77.)
+		var stack := Steel.place(quay,meshes.rack,"SteelBins",77.)
 		stack.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(32,0,s*6.))
 		_skin(stack)
 
