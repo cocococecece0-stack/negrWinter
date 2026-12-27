@@ -88,6 +88,16 @@ func _verify(night, state: int):
 					total += 6*other.multimesh.mesh.surface_get_array_index_len(0)
 			assert(parts==(3 if group=="DistantGuild" else 2))
 			assert(node.mesh.surface_get_array_index_len(0)*3<total)
+	for room in street.workshops:
+		var at := Vector3(room.center_x,1.65,86.)
+		room.update_view(at,Vector3.BACK)
+		assert(room.interior_visible and not room.exterior_visible)
+		room.update_view(at,Vector3.FORWARD)
+		assert(room.interior_visible and room.exterior_visible)
+		room.update_view(at+Vector3.UP*32.,Vector3.DOWN)
+		assert(not room.interior_visible and room.exterior_visible)
+		room.update_view(at-Vector3.BACK*10.,Vector3.BACK)
+		assert(room.interior_visible and room.exterior_visible)
 	if state==0: return true
 	for j in 6:
 		var actor = street.actors[j]

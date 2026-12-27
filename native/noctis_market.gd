@@ -264,3 +264,34 @@ static func distant(body: Node3D, i: int):
 			m.panel(Vector3(x,3.46,-.51),1.42,3.28,Color("ab723a"),M.LIGHT)
 			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),CLOTH[i],M.CLOTH,Basis(Vector3.BACK,side*.23))
 	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,175.)
+
+# A workshop has opaque side walls, back and ceiling, with a single north
+# opening. Only suppress trim without shadows. Never touch a gameplay parent.
+var outside: Array[GeometryInstance3D] = []
+var inside: Array[GeometryInstance3D] = []
+var center_x := 0.
+var exterior_visible := true
+var interior_visible := true
+
+func bind(body: Node3D, pivot: Node3D):
+	center_x = body.position.x
+	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild"]:
+		outside.append(body.get_node(part))
+	inside.append(body.get_node("GuildTools"))
+	inside.append(pivot.get_node("MovingWorks"))
+
+func update_view(eye: Vector3, forward: Vector3):
+	var x := eye.x-center_x
+	var within := absf(x)<11.35 and eye.y>0. and eye.y<7.7 and eye.z>80.35 and eye.z<97.7
+	# The support point of the doorway rectangle gives the greatest depth
+	# of any point in the opening, even with a rolled or pitched camera.
+	var depth := -forward.x*x+absf(forward.x)*3.1+forward.z*(80.3-eye.z)
+	depth += forward.y*(3.86-eye.y)+absf(forward.y)*4.01
+	var show_front := not within or depth>-.1
+	if exterior_visible!=show_front:
+		exterior_visible = show_front
+		for part in outside: part.visible = show_front
+	var show_tools := eye.z<80.35 or (absf(x)<12.1 and eye.z<98.4 and eye.y<8.4 and eye.y>-.25)
+	if interior_visible!=show_tools:
+		interior_visible = show_tools
+		for part in inside: part.visible = show_tools

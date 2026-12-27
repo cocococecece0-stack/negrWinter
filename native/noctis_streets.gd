@@ -27,6 +27,7 @@ var bridges: Array[StaticBody3D] = []
 var barriers: Array[StaticBody3D] = []
 var signs: Array[Label3D] = []
 var indicators: Array[StandardMaterial3D] = []
+var workshops: Array[Market] = []
 var machines: Array[Node3D] = []
 var actors: Array[MultiMeshInstance3D] = []
 var steps := [0.,0.,0.,0.,0.,0.]
@@ -120,6 +121,9 @@ func _terrace(i: int):
 	preload("res://native/noctis_architecture.gd").workshop(body)
 	Market.distant(body,i)
 	_machine(i,body,a)
+	var workshop := Market.new()
+	workshop.bind(body,machines[i])
+	workshops.append(workshop)
 	city._batch(body,a,city.basic,true)
 	_label(base+Vector3(9,2.9,45),"↓ "+ROOMS[i])
 	_label(base+Vector3(0,3.,79.6),ROOMS[i])
@@ -315,6 +319,13 @@ func _advance(j: int):
 	else:
 		goals[j] = 1-goals[j]
 	pauses[j] = 1.
+
+func _process(_dt: float):
+	var camera := get_viewport().get_camera_3d()
+	if not camera: return
+	var eye := to_local(camera.global_position)
+	var forward := -camera.global_basis.z
+	for room in workshops: room.update_view(eye,forward)
 
 func _physics_process(dt: float):
 	if city.scene.transit.opened: return
