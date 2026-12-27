@@ -31,22 +31,95 @@ func workbench() -> ArrayMesh:
 		tube(a+Vector3.UP*.103-Vector3.RIGHT*.455,a+Vector3.UP*.103+Vector3.RIGHT*.455,.075,CHARCOAL)
 	return bake()
 
+# Cross sections of the cast rear counterweight. The cab narrows at the
+# waist and the wraparound shoulders leave room for the steering axle.
+func _counterweight():
+	var plan := [Vector3(-.28,0,-.7),Vector3(.49,0,-.7),Vector3(.49,0,.7),
+		Vector3(-.28,0,.7),Vector3(-.45,0,.625),Vector3(-.55,0,.462),
+		Vector3(-.55,0,-.462),Vector3(-.45,0,-.625)]
+	var sections := [Vector2(.92,.467),Vector2(1.,.612),Vector2(1.,.994),
+		Vector2(.966,1.087),Vector2(.884,1.133)]
+	var center := Vector3(-1.73,0,0)
+	for i in plan.size():
+		var a: Vector3 = plan[i]
+		var b: Vector3 = plan[(i+1)%plan.size()]
+		for j in range(1,sections.size()):
+			var lower: Vector2 = sections[j-1]
+			var upper: Vector2 = sections[j]
+			var lo := center+Vector3.UP*lower.y
+			var hi := center+Vector3.UP*upper.y
+			face(lo+a*lower.x,hi+a*upper.x,hi+b*upper.x,lo+b*lower.x,SAFETY,OXIDE)
+	var top := center+Vector3.UP*1.133
+	for i in [1,3,5]:
+		face(top+plan[0]*.884,top+plan[i+2]*.884,top+plan[i+1]*.884,top+plan[i]*.884,SAFETY,METAL)
+	# Vent returns and a recessed towing eye below the radiator.
+	for i in 6:
+		var edge := Vector3(-2.287,.656+.058*i,0)
+		strip(edge-Vector3.BACK*.386,edge+Vector3.BACK*.386,.031,Vector3.LEFT,CHARCOAL,METAL)
+		strip(edge-Vector3.BACK*.39,edge+Vector3.BACK*.39,.023,Vector3.UP,STEEL,METAL)
+	tube(Vector3(-2.22,.162,0),Vector3(-2.22,.449,0),.044,STEEL)
+
+# Revolve the tyre shoulders, sidewall and recessed pressed-steel rim.
+func _tyre(at: Vector3, side: float):
+	var profile := [Vector2(.22,-.149),Vector2(.338,-.149),Vector2(.372,-.109),
+		Vector2(.372,.107),Vector2(.337,.157),Vector2(.218,.157),
+		Vector2(.205,.179),Vector2(.178,.174),Vector2(.144,.137),Vector2(.073,.137)]
+	var axle := Vector3.BACK*side
+	for i in 16:
+		var angle := TAU*i/16.
+		var a := Vector3.RIGHT.rotated(axle,angle)
+		var b := Vector3.RIGHT.rotated(axle,angle+TAU/16.)
+		for j in range(1,profile.size()):
+			var inner: Vector2 = profile[j-1]
+			var outer: Vector2 = profile[j]
+			var lo := at+axle*inner.y
+			var hi := at+axle*outer.y
+			face(lo+a*inner.x,lo+b*inner.x,hi+b*outer.x,hi+a*outer.x,
+				CHARCOAL if j<6 else STEEL,18 if j<6 else METAL)
+		fine_detail = true
+		var tread := at+a*.374
+		strip(tread-axle*.104,tread+axle*.104,.033,a,Color("111519"),18)
+		fine_detail = false
+	wheel(at+axle*.15,axle,.079,.09,RED)
+	fine_detail = true
+	for j in 6:
+		var nut := at+axle*.137+Vector3.UP.rotated(axle,j*TAU/6.)*.115
+		tube(nut,nut+axle*.031,.019,CHARCOAL,6)
+	fine_detail = false
+
 func forklift() -> ArrayMesh:
 	lod_error = .057
 	# Tines point along X. A short pallet occupies the remainder of the bay.
 	box(Vector3(-.8,.399,0),Vector3(2.62,.59,1.39),SAFETY,OXIDE)
 	box(Vector3(-.8,.075,0),Vector3(2.69,.183,1.22),CHARCOAL,METAL)
-	box(Vector3(-1.71,.799,0),Vector3(.932,.67,1.41),SAFETY,OXIDE)
-	box(Vector3(-2.155,.787,0),Vector3(.193,.628,1.12),SAFETY,METAL)
-	for j in 6:
-		box(Vector3(-2.261,.661+.065*j,0),Vector3(.03,.032,.794),CHARCOAL,METAL)
+	_counterweight()
 	for side: float in [-1.,1.]:
 		for x: float in [-1.68,.11]:
 			var p := Vector3(x,.291,.687*side)
-			wheel(p,Vector3.BACK,.372,.317,CHARCOAL)
-			wheel(p+Vector3.BACK*.153*side,Vector3.BACK,.217,.066,STEEL)
-			wheel(p+Vector3.BACK*.19*side,Vector3.BACK,.103,.069,RED)
+			_tyre(p,side)
 			box(p+Vector3.UP*.423,Vector3(.984,.101,.367),SAFETY,METAL)
+		# Tubular handhold, anti-slip access tread, ram and paired lift hoses.
+		var z := side*.702
+		var grab := Vector3(-1.348,1.02,z)
+		tube(grab,grab+Vector3(.086,.596,0),.024,CHARCOAL)
+		for h: float in [0.,1.]:
+			var end := grab+Vector3(.086,.596,0)*h
+			tube(end,end-Vector3.BACK*side*.14,.024,CHARCOAL)
+		for j in 6:
+			var step_at := Vector3(-1.12+.121*j,.319,z)
+			strip(step_at,step_at+Vector3.BACK*side*.135,.088,Vector3.UP,STEEL)
+		var ram := Vector3(.422,.47,.385*side)
+		tube(ram,ram+Vector3.UP*1.34,.075,CHARCOAL)
+		tube(ram+Vector3.UP*1.34,ram+Vector3.UP*1.94,.046,STEEL)
+		for j in 2:
+			var start := Vector3(.456,.56,side*(.24+.054*j))
+			for k in 9:
+				var a := (k-1)*PI/6.
+				var point := Vector3(.636-.18*cos(a),2.279+.18*sin(a),start.z)
+				if k==0: point = Vector3(.456,2.279,start.z)
+				if k==8: point = Vector3(.816,.88,start.z)
+				tube(start,point,.016,CHARCOAL,6)
+				start = point
 		beam(Vector3(-1.35,.84,.579*side),Vector3(-1.17,2.11,.58*side),.088,.098,BLUE)
 		beam(Vector3(.22,.66,.58*side),Vector3(.093,2.11,.58*side),.088,.098,BLUE)
 		var mast := Vector3(.616,-.032,side*.447)
@@ -55,7 +128,11 @@ func forklift() -> ArrayMesh:
 		box(mast+Vector3(.248,.647,0),Vector3(.131,1.31,.14),CHARCOAL,METAL)
 		box(mast+Vector3(.95,.068,0),Vector3(1.47,.076,.144),STEEL,METAL)
 		box(Vector3(.14,2.01,.47*side),Vector3(.18,.154,.23),WHITE,GLASS)
-		box(Vector3(-2.168,.95,.61*side),Vector3(.082,.106,.16),RED,GLASS)
+		var tail := Vector3(-2.177,.925,.613*side)
+		var outward := Vector3(-.7,0,.7*side)
+		var lens := Basis(Vector3.UP,side*.785)
+		box(tail,Vector3(.135,.172,.208),CHARCOAL,METAL,lens)
+		box(tail+outward*.077,Vector3(.029,.105,.164),RED,PAINT,lens)
 	for y: float in [.33,1.12,2.42]:
 		box(Vector3(.64,y,0),Vector3(.18,.13,1.07),BLUE,METAL)
 	for j in 5:

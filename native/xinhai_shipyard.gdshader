@@ -40,7 +40,10 @@ void fragment(){
 	float rough = .76;
 	float ao = 1.;
 	vec3 bump = vec3(.5,.5,1.);
-	if(kind==16.) {
+	if(kind==18.) {
+		rgb = paint*.44;
+		rough = .84;
+	} else if(kind==16.) {
 		// Longitudinal polishing along the crane's wheel path.
 		vec2 grain = texture(mill_arm,metres*vec2(.32,6.)).rg;
 		rgb = vec3(.43,.46,.48)*(.64+.38*grain.x);
