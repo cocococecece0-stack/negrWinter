@@ -29,6 +29,37 @@ func strip(a: Vector3, b: Vector3, width: float, normal: Vector3, color: Color, 
 	var edge := (b-a).cross(normal).normalized()*(.5*width)
 	face(a-edge,a+edge,b+edge,b-edge,color,kind)
 
+# Upright between two courses on a solid backing. Only three sides show.
+func jamb(p: Vector3, size: Vector3, color: Color, kind := STONE):
+	var x := Vector3.RIGHT*size.x*.5
+	var y := Vector3.UP*size.y*.5
+	var z := Vector3.BACK*size.z*.5
+	face(p-x-y+z,p+x-y+z,p+x+y+z,p-x+y+z,color,kind)
+	face(p+x-y+z,p+x-y-z,p+x+y-z,p+x+y+z,color,kind)
+	face(p-x-y-z,p-x-y+z,p-x+y+z,p-x+y-z,color,kind)
+
+# Tessellate the built-in font once per facade, not one transparent Label3D
+# per sign. Its strokes join the close index buffer of the existing surface.
+func lettering(caption: String, center: Vector3, width: float, height: float, color: Color, kind := LIGHT):
+	var letters := TextMesh.new()
+	letters.depth = 0.
+	letters.font_size = 48
+	letters.pixel_size = .01
+	letters.curve_step = 2.25
+	letters.text = caption
+	var data := letters.get_mesh_arrays()
+	var bounds := letters.get_aabb()
+	if bounds.size.x<=0. or bounds.size.y<=0.: return
+	var size := minf(width/bounds.size.x,height/bounds.size.y)
+	var start := vertices.size()
+	for p in data[Mesh.ARRAY_VERTEX]:
+		vertices.append(pose*(center+(p-bounds.get_center())*size))
+		normals.append(pose.basis.z)
+		colors.append(color)
+		finishes.append(Vector2(kind,0))
+	for index in data[Mesh.ARRAY_INDEX]:
+		indices.append(start+index)
+
 func box(p: Vector3, size: Vector3, color: Color, kind := STONE, rotation := Basis.IDENTITY):
 	var x := rotation.x*size.x*.5
 	var y := rotation.y*size.y*.5
