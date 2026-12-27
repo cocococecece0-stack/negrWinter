@@ -101,6 +101,7 @@ func _front(m: Kit, plan: int, open: bool):
 			m.jamb(Vector3((j-6)*2.14,y+1.58,1.38),Vector3(.12,3.15,.22),CREAM,Kit.METAL)
 		m.fine_detail = false
 	if open: return
+	preload("res://native/xinhai_craft.gd").shop(m,plan)
 	m.box(Vector3(0,4.87,.87),Vector3(26,.42,2.16),accent,Kit.PAINT)
 	m.box(Vector3(0,4.69,1.99),Vector3(26,.09,.13),lamp,Kit.LIGHT)
 	for i in 6:
@@ -153,6 +154,7 @@ const SIGNS := {
 func _shaft(plan: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .078
+	preload("res://native/xinhai_craft.gd").balcony(m,plan)
 	for s in [-1.,1.]:
 		var x: float = s*(9.-plan%3*2.)
 		m.jamb(Vector3(x,16,10.14),Vector3(.63,32,.45),INK,Kit.METAL)
