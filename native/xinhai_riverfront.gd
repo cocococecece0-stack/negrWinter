@@ -1,0 +1,182 @@
+extends "res://native/xinhai_joinery.gd"
+## Six structural bays, with reveals measured back from the outer wall.
+## Build once on streaming the lock. The port owns its own first six metres.
+const IRON := Color("282e30")
+const BRASS := Color("c59858")
+const TILE_RED := Color("ad4731")
+const BONE := Color("d1c1a0")
+const REED := Color("45635e")
+const NIGHT := Color("ffcf87")
+const PANE := Color("344a51")
+const PITCH := 26./6.
+
+func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank: float) -> ArrayMesh:
+	lod_error = .063
+	var wall: Color = {3:Color("e69267"),5:Color("f1dcc0"),4:Color("b9c0b6")}.get(plan,Color("bd7757"))
+	var brick := plan==3 or plan==0
+	var kind := BRICK if brick else STONE
+	var height := floors*3.15
+	for side in 4:
+		var basis := Basis(Vector3.UP,side*PI*.5)
+		var front := side==0
+		var bays := 6 if side%2==0 else 5
+		var span := 26. if bays==6 else 20.
+		pose = Transform3D(basis,basis.z*(10. if bays==6 else 13.))
+		if front and not open:
+			_market(wall,kind,plan)
+		var start := 2 if front or open else 0
+		# Window walls sit behind the projecting piers and floor edges.
+		for i in bays:
+			var w := span/bays
+			var x := (i+.5)*w-span*.5
+			var loggia := front and (i+plan)%3==0
+			var offset := -1.02 if loggia else (-.5 if brick else -.36)
+			var pier := .82 if brick else (.25 if plan==4 else .48)
+			var y := start*3.15
+			var tall := height-y
+			for sign_x in [-1.,1.]:
+				jamb(Vector3(x+sign_x*(w*.5-pier*.25),y+tall*.5,offset*.5),Vector3(pier*.5,tall,-offset),wall,kind)
+			for level in range(start,floors):
+				var low := level*3.15
+				var sill := .24 if loggia or not brick else .77
+				var gap := w-pier
+				var tint := PANE.lightened(.036*posmod(i*7+level*11+side,5))
+				var p := Vector3(x,low,offset)
+				_panel(p,gap,0.,3.15,tint,GLASS)
+				# Soffit and sill share their depth with the reveal.
+				var top := .34 if brick else .17
+				jamb(Vector3(x,low+(sill-top)*.5,offset*.5),Vector3(gap,sill+top,-offset),wall if brick else REED,kind if brick else METAL)
+				for h in [sill,3.15-top]:
+					var a := p+Vector3(-gap*.5,h,0)
+					var b := a+Vector3.RIGHT*gap
+					var d := Vector3.BACK*(-offset)
+					if h==sill: face(a,a+d,b+d,b,BONE,STONE)
+					else: face(a,b,b+d,a,IRON,METAL)
+				if front or level<4:
+					for j in [-1,0,1]:
+						fine_detail = j!=0
+						var u := p+Vector3(j*gap*.25,0,.012)
+						_panel(u,.056,sill,3.15-top,IRON,METAL)
+					fine_detail = false
+					_panel(p+Vector3.BACK*.019,gap,2.31,2.38,IRON,METAL)
+				if loggia and level%2==plan%2:
+					_balcony(x,low,gap)
+		for h in [6.3,height]:
+			box(Vector3(0,h,.04),Vector3(span+.57,.32,.7),BONE)
+		if front:
+			for i in 7:
+				var x := (i-3)*PITCH
+				jamb(Vector3(x,(height+6.3)*.5,.155),Vector3(.22,height-6.3,.31),BONE if brick else REED,STONE if brick else METAL)
+				if plan==4:
+					for d in [-.8,.8]:
+						if absf(x+d)<13.:
+							jamb(Vector3(x+d,(height+6.3)*.5,.34),Vector3(.12,height-6.3,.7),BRASS,METAL)
+	pose = Transform3D.IDENTITY
+	box(Vector3(0,height-.07,0),Vector3(26,.14,20),IRON,METAL)
+	if open: box(Vector3(0,6.15,0),Vector3(26,.3,20),BONE)
+	var z := (-1. if plan%2 else 1.)*4.*(-bank)
+	var depth := 2.8+plan%3
+	box(Vector3(flank*13.65,height*.5,z),Vector3(1.3,height,depth),wall,kind)
+	for i in floors:
+		box(Vector3(flank*14.31,i*3.15+1.7,z),Vector3(.09,2.15,depth*.52),PANE,GLASS)
+	for tier in tiers:
+		_lantern(tier,height,flank,plan,bank)
+	return bake()
+
+func _panel(p: Vector3, w: float, low: float, high: float, color: Color, kind: int):
+	var a := p+Vector3(-w*.5,low,0)
+	var b := a+Vector3.RIGHT*w
+	var d := Vector3.UP*(high-low)
+	face(a,b,b+d,a+d,color,kind)
+
+func _balcony(x: float, y: float, gap: float):
+	var p := Vector3(x,y,1.02)
+	box(p+Vector3(0,.06,-.97),Vector3(gap+.22,.2,2.16),BONE)
+	for j in [-1,0,1]:
+		var edge := p+Vector3(j*gap*.5,.69,0)
+		box(edge,Vector3(.055,1.13,.06),IRON,METAL)
+		if j: box(edge+Vector3(0,.52,-.51),Vector3(.083,.08,1.1),IRON,METAL)
+	for h in [.32,1.21]:
+		box(p+Vector3.UP*h,Vector3(gap,.075,.09),IRON,METAL)
+	fine_detail = true
+	for j in 19: _panel(p+Vector3((j-9)*gap*.05,0,0),.035,.32,1.21,IRON,METAL)
+	fine_detail = false
+
+func _market(wall: Color, kind: int, plan: int):
+	var trim := Color("86472e") if plan==3 else REED
+	for i in 7:
+		var x := (i-3)*4.3
+		box(Vector3(x,2.32,1.54),Vector3(.34,4.65,.41),IRON,METAL)
+		for h in [.21,4.41]:
+			box(Vector3(x,h,1.54),Vector3(.48,.42,.55),BONE)
+		box(Vector3(x,3.15,0),Vector3(.67,6.3,1.05),wall,kind)
+		for s in [-1,1]:
+			if absf(x+s)<13.:
+				beam(Vector3(x,3.65,1.54),Vector3(x+s*.91,4.58,1.54),.105,.14,BRASS)
+	for i in 6:
+		var x := (i-2.5)*4.3
+		var foot := Vector3(x,0,-.51)
+		_panel(foot,4.3,0.,6.3,PANE,GLASS)
+		# Recessed oak shopfront, two doors and transom.
+		for u in [-1.78,-.88,0.,.88,1.78]:
+			jamb(foot+Vector3(u,1.72,.075),Vector3(.095,3.44,.16),trim,ASH)
+			if u==0.:
+				for sign_x in [-1.,1.]:
+					taper(foot+Vector3(.145*sign_x,.9,.24),.67,.026,.026,BRASS,METAL)
+		for y in [.17,2.59,3.44]:
+			box(foot+Vector3(0,y,.095),Vector3(3.67,.33 if y<1. else .115,.18),trim,ASH)
+		for j in [-1,1]:
+			var p := foot+Vector3(j*1.32,.44,.19)
+			for shelf in 3:
+				box(p,Vector3(.81,.047,.25),BRASS,METAL)
+				taper(p+Vector3.UP*.025,.32,.11,.176,BONE if shelf!=1 else REED,STONE,10)
+				taper(p+Vector3.UP*.345,.14,.176,.066,BONE if shelf!=1 else REED,STONE,10)
+				p.y += .66
+		var hub := Vector3(x,3.47,.54)
+		for n in 16:
+			var a := Vector3(cos(n*PI/16.),sin(n*PI/16.),0)
+			var b := Vector3(cos((n+1)*PI/16.),sin((n+1)*PI/16.),0)
+			var u := hub+a*1.81
+			var v := hub+b*1.81
+			var d := Vector3.FORWARD*1.05
+			face(u,v,v+d,u+d,wall.darkened(.36),kind)
+			face(u,hub+a*2.12,hub+b*2.12,v,BONE.darkened(.036*(n%3)),STONE)
+			face(hub+a*2.12,Vector3(x+a.x*2.16,6.29,.54),Vector3(x+b.x*2.16,6.29,.54),hub+b*2.12,wall,kind)
+			if n%2==0:
+				strip(hub+d*.91,u+d*.91,.06,Vector3.BACK,BRASS)
+		box(hub+Vector3(0,-.5,-.77),Vector3(3.48,.54,.14),IRON,ASH)
+		var name: String = ["RIVER PRESS","JIN   TEA","STUDIO  09","LINEN","TIDAL BOOKS","PORCELAIN"][(i+plan)%6]
+		lettering(name,hub+Vector3(0,-.5,-.686),2.94,.27,NIGHT)
+		var canvas := TILE_RED if plan==3 else Color("276459")
+		box(Vector3(x,4.91,.83),Vector3(4.27,.105,2.29),canvas,CLOTH,Basis(Vector3.RIGHT,.26))
+		for j in 12:
+			var p := Vector3(x+(j-5.5)*.355,4.6,1.949)
+			_panel(p,.356,-.24-.05*sin(j*PI*.5),.07,canvas if j%4!=0 else BONE,CLOTH)
+		box(Vector3(x,4.47,1.02),Vector3(3.28,.07,.12),NIGHT,LIGHT)
+
+func _lantern(t: Array, roof: float, flank: float, plan: int, bank: float):
+	var p := Vector3(t[0]*(-bank),roof+t[3]*3.15,0)
+	var w := float(t[1])
+	var depth := float(t[2])
+	var h := float(t[4])*3.15
+	var cap := p+Vector3.UP*(h-1.45)
+	box(p+Vector3.UP*(h-1.45)*.5,Vector3(w,h-1.45,depth),PANE,GLASS)
+	for j in int(t[4]):
+		box(p+Vector3.UP*j*3.15,Vector3(w+.55,.28,depth+.55),BONE)
+	for j in 9:
+		for s in [-1.,1.]:
+			jamb(p+Vector3(w*(j*.125-.5),(h-1.45)*.5,s*depth*.5),Vector3(.16,h-1.45,.39),BRASS,METAL)
+	# Folded glass clerestory, solid gable cheeks and ridge seams.
+	for j in 3:
+		var a := cap+Vector3(w*(j/3.-.5),0,depth*.5)
+		var b := a+Vector3.RIGHT*w/3.
+		var peak := a+Vector3(w*.23,1.45,0)
+		var d := Vector3.FORWARD*depth
+		face(a,b,peak,peak,REED,METAL)
+		face(b+d,a+d,peak+d,peak+d,REED,METAL)
+		face(a,peak,peak+d,a+d,IRON,METAL)
+		face(peak,b,b+d,peak+d,PANE,GLASS)
+		beam(peak,peak+d,.125,.125,BRASS)
+		beam(a,peak,.13,.13,BONE)
+		beam(b,peak,.13,.13,BONE)
+	taper(cap+Vector3(flank*w*.36,-.1,-depth*.32),2.32,.42,.29,IRON,METAL,12)

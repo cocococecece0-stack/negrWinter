@@ -113,7 +113,7 @@ func update(line, camera: Camera3D):
 		bit <<= 1
 		# Do not remove a caster in a shadow cascade just because it is
 		# outside the visible frustum. Only its main pass goes to the ring.
-		var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if far or closed else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if far or closed or tile.has_meta("bund") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if batch.cast_shadow!=mode: batch.cast_shadow = mode
 		var street := tile.get_node("CanalStreet") as MultiMeshInstance3D
 		street.visible = not far and (not closed or tile==room)
@@ -121,6 +121,9 @@ func update(line, camera: Camera3D):
 		if streamed or interior!=closed:
 			for part in tile.get_meta("outside"):
 				part.visible = not closed
+		if tile.has_meta("bund"):
+			for house in tile.get_meta("bund"):
+				house.visible = not far and not closed
 		var row := tile.get_node_or_null("LockLights") as MultiMeshInstance3D
 		if row:
 			row.visible = not closed and lights_in_view(planes,center,city.canal.roofs.quay.lamp_bounds)
