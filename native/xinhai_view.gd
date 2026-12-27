@@ -142,6 +142,14 @@ func update(line, camera: Camera3D):
 				lamp.visible = last_sky==1 and not closed and not far
 			for house in tile.get_meta("bund"):
 				house.visible = not far and not closed
+				if house.visible and house.has_meta("walls"):
+					# Recesses sit behind a solid perimeter. Leave a full
+					# metre for returns at corners. Never cull projections.
+					var eye_local: Vector3 = house.global_transform.affine_inverse()*eye
+					var walls: Array = house.get_meta("walls")
+					walls[0].visible = not perspective or eye_local.x>12.
+					walls[1].visible = not perspective or eye_local.z< -9.
+					walls[2].visible = not perspective or eye_local.x< -12.
 		var row := tile.get_node_or_null("LockLights") as MultiMeshInstance3D
 		if row:
 			row.visible = not closed and lights_in_view(planes,center,city.canal.roofs.quay.lamp_bounds)

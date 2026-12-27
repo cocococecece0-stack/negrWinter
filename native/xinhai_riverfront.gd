@@ -10,7 +10,8 @@ const NIGHT := Color("ffcf87")
 const PANE := Color("344a51")
 const PITCH := 26./6.
 
-func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank: float) -> ArrayMesh:
+func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank: float) -> Dictionary:
+	var groups := {}
 	lod_error = .063
 	var wall: Color = {3:Color("e69267"),5:Color("f1dcc0"),4:Color("b9c0b6")}.get(plan,Color("bd7757"))
 	var brick := plan==3 or plan==0
@@ -25,6 +26,7 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 		if front and not open:
 			_market(wall,kind,plan)
 			_blade(8.6 if plan==3 else -8.6,plan==3)
+			groups["Arcade"] = _take()
 		var start := 2 if front or open else 0
 		# Window walls sit behind the projecting piers and floor edges.
 		for i in bays:
@@ -35,8 +37,18 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 			var pier := .82 if brick else (.25 if plan==4 else .48)
 			var y := start*3.15
 			var tall := height-y
-			for sign_x in [-1.,1.]:
-				jamb(Vector3(x+sign_x*(w*.5-pier*.25),y+tall*.5,offset*.5),Vector3(pier*.5,tall,-offset),wall,kind)
+			# A single pier spans the seam between adjacent bays. Returns
+			# follow the individual reveal depths. No buried dividing faces.
+			var edge := x-w*.5
+			var front_width := pier*.5 if i==0 else pier
+			_panel(Vector3(edge+(pier*.25 if i==0 else 0.),0,0),front_width,y,height,wall,kind)
+			if i==bays-1: _panel(Vector3(x+w*.5-pier*.25,0,0),pier*.5,y,height,wall,kind)
+			for s: float in [-1.,1.]:
+				var lip := Vector3(x+s*(w-pier)*.5,y,0)
+				var d := Vector3.BACK*offset
+				var up := Vector3.UP*tall
+				if s<0.: face(lip,lip+d,lip+d+up,lip+up,wall,kind)
+				else: face(lip+d,lip,lip+up,lip+d+up,wall,kind)
 			for level in range(start,floors):
 				var low := level*3.15
 				var sill := .24 if loggia or not brick else .77
@@ -49,7 +61,7 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 					continue
 				_window(p,gap,sill,3.15-top,tint,posmod(i+level*7+side*3+plan,16))
 				# Soffit and sill share their depth with the reveal.
-				jamb(Vector3(x,low+(sill-top)*.5,offset*.5),Vector3(gap,sill+top,-offset),wall if brick else REED,kind if brick else METAL)
+				_panel(Vector3(x,low,0),gap,-top,sill,wall if brick else REED,kind if brick else METAL)
 				for h in [sill,3.15-top]:
 					var a := p+Vector3(-gap*.5,h,0)
 					var b := a+Vector3.RIGHT*gap
@@ -65,8 +77,6 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 					_panel(p+Vector3.BACK*.019,gap,2.31,2.38,IRON,METAL)
 				if loggia and level%2==plan%2:
 					_balcony(x,low,gap)
-		for h in [6.3,height]:
-			box(Vector3(0,h,.04),Vector3(span+.57,.32,.7),BONE)
 		if front:
 			for i in 7:
 				var x := (i-3)*PITCH
@@ -75,6 +85,14 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 					for d in [-.8,.8]:
 						if absf(x+d)<13.:
 							jamb(Vector3(x+d,(height+6.3)*.5,.34),Vector3(.12,height-6.3,.7),BRASS,METAL)
+		groups[["Front","East","Rear","West"][side]] = _take()
+	# Projecting courses must survive even when the eye is behind a wall.
+	for side in 4:
+		var basis := Basis(Vector3.UP,side*PI*.5)
+		var span := 26. if side%2==0 else 20.
+		pose = Transform3D(basis,basis.z*(10. if side%2==0 else 13.))
+		for h in [6.3,height]:
+			box(Vector3(0,h,.04),Vector3(span+.57,.32,.7),BONE)
 		# Back the last reveal up to the coping at the roofline.
 		box(Vector3(0,height-.18,-.52),Vector3(span,.38,1.1),BONE)
 	pose = Transform3D.IDENTITY
@@ -86,9 +104,28 @@ func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank:
 	box(Vector3(flank*13.65,height*.5,z),Vector3(1.3,height,depth),wall,kind)
 	for i in floors:
 		box(Vector3(flank*14.31,i*3.15+1.7,z),Vector3(.09,2.15,depth*.52),PANE,GLASS)
+	groups["Shell"] = _take()
 	for tier in tiers:
 		_lantern(tier,height,flank,plan,bank)
-	return bake()
+	groups["Roof"] = _take()
+	return groups
+
+func _take() -> ArrayMesh:
+	var mesh := bake()
+	vertices.clear()
+	normals.clear()
+	colors.clear()
+	finishes.clear()
+	indices.clear()
+	distant.clear()
+	return mesh
+
+# A triangular gable or oriel cheek needs only the first triangle.
+func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, kind: int):
+	super.face(a,b,c,d,tint,kind)
+	if c==d:
+		indices.resize(indices.size()-3)
+		if lod_error>0. and not fine_detail: distant.resize(distant.size()-3)
 
 func _window(p: Vector3, w: float, low: float, high: float, tint: Color, room: int):
 	# Encode the four UV corners before interpolation. A single surface
@@ -139,7 +176,14 @@ func _market(wall: Color, kind: int, plan: int):
 				for sign_x in [-1.,1.]:
 					taper(foot+Vector3(.145*sign_x,.9,.24),.67,.026,.026,BRASS,METAL)
 		for y in [.17,2.59,3.44]:
-			box(foot+Vector3(0,y,.095),Vector3(3.67,.33 if y<1. else .115,.18),trim,ASH)
+			var h := .165 if y<1. else .0575
+			var a := foot+Vector3(-1.835,y,.185)
+			var b := a+Vector3.RIGHT*3.67
+			var v := Vector3.UP*h
+			var d := Vector3.FORWARD*.18
+			face(a-v,b-v,b+v,a+v,trim,ASH)
+			face(a+v,b+v,b+v+d,a+v+d,trim,ASH)
+			face(b-v,a-v,a-v+d,b-v+d,trim,ASH)
 		for j in [-1,1]:
 			var p := foot+Vector3(j*1.32,.44,.19)
 			for shelf in 3:
@@ -182,7 +226,7 @@ func _lantern(t: Array, roof: float, flank: float, plan: int, bank: float):
 	for j in int(t[4]):
 		box(p+Vector3.UP*j*3.15,Vector3(w+.55,.28,depth+.55),BONE)
 	for j in 9:
-		for s in [-1.,1.]:
+		for s: float in [-1.,1.]:
 			jamb(p+Vector3(w*(j*.125-.5),(h-1.45)*.5,s*depth*.5),Vector3(.16,h-1.45,.39),BRASS,METAL)
 	# Folded glass clerestory, solid gable cheeks and ridge seams.
 	for j in 3:
@@ -215,10 +259,23 @@ func _oriel(p: Vector3, w: float, tint: Color, room: int):
 		face(a-v*.17,b-v*.17,b+v*.24,a+v*.24,REED,METAL)
 		face(a+v*.24,b+v*.24,p+v*.24,p+v*.24,BONE,STONE)
 		face(b-v*.17,a-v*.17,p-v*.17,p-v*.17,IRON,METAL)
-		beam(a+v*.245,b+v*.245,.071,.09,BRASS)
-		beam(a+v*2.27,b+v*2.27,.06,.065,IRON)
+		_oriel_rail(a+v*.245,b+v*.245,.071,.09,BRASS)
+		_oriel_rail(a+v*2.27,b+v*2.27,.06,.065,IRON)
 		jamb(a+v*1.6,Vector3(.073,2.77,.08),IRON,METAL)
 		last = next
+
+func _oriel_rail(a: Vector3, b: Vector3, width: float, depth: float, tint: Color):
+	# The inner half lies inside an opaque pane. Fold the exterior strip
+	# around the corner with end caps at the two exposed jambs.
+	var n := (b-a).normalized().cross(Vector3.UP)*depth*.5
+	var v := Vector3.UP*width*.5
+	face(a+n-v,b+n-v,b+n+v,a+n+v,tint,METAL)
+	fine_detail = true
+	face(a+n+v,b+n+v,b+v,a+v,tint,METAL)
+	face(b+n-v,a+n-v,a-v,b-v,tint,METAL)
+	if a.z==0.: face(a-v,a+n-v,a+n+v,a+v,tint,METAL)
+	if b.z==0.: face(b+n-v,b-v,b+v,b+n+v,tint,METAL)
+	fine_detail = false
 
 func _blade(x: float, tea: bool):
 	var old := pose
@@ -227,7 +284,7 @@ func _blade(x: float, tea: bool):
 		box(p+Vector3(0,y,-.65),Vector3(.14,.13,2.16),IRON,METAL)
 		beam(p+Vector3(0,y,-1.56),p+Vector3(0,y+.63,-.45),.072,.085,IRON)
 	box(p,Vector3(.32,4.65,1.21),TILE_RED if tea else REED,PAINT)
-	for s in [-1.,1.]:
+	for s: float in [-1.,1.]:
 		pose = old*Transform3D(Basis(Vector3.UP,s*PI*.5),p+Vector3(s*.166,0,0))
 		for dx in [-.547,.547]:
 			box(Vector3(dx,0,0),Vector3(.045,4.53,.05),BRASS,METAL)
@@ -245,5 +302,15 @@ static func shades() -> ArrayMesh:
 	var m := preload("res://native/xinhai_joinery.gd").new()
 	m.box(Vector3(0,4.85,10.83),Vector3(25.8,.104,2.29),IRON,METAL,Basis(Vector3.RIGHT,.26))
 	for j in 7:
-		m.box(Vector3((j-3)*4.3,2.31,11.54),Vector3(.34,4.65,.41),IRON)
+		# The top is inside the canopy and the bottom is below grade.
+		var a := Vector3((j-3)*4.3,0,11.54)
+		var x := Vector3.RIGHT*.17
+		var z := Vector3.BACK*.205
+		var up := Vector3.UP*4.635
+		for s: float in [-1.,1.]:
+			var b := a+s*(z-x)
+			var c := a+s*(z+x)
+			var d := a+s*(x-z)
+			m.face(b,c,c+up,b+up,IRON,STONE)
+			m.face(c,d,d+up,c+up,IRON,STONE)
 	return m.bake(true)
