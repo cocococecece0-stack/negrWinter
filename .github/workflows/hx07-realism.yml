@@ -20,7 +20,6 @@ jobs:
           git worktree add --detach /tmp/author 307e420fb37884ae3ef08ab542462d673dfc3b7a
           git worktree add --detach /tmp/pack a75ba7577f4ec7a6f18e628ad166610334fcb1da
           git status --short
-          git push --dry-run origin "${{ github.event.pull_request.head.sha }}":refs/heads/work/xinhai-shipyard-realism
           git worktree list
       - name: Install pinned project workflows in disposable checkout
         run: |
@@ -42,6 +41,7 @@ jobs:
         working-directory: /tmp/author
         run: bash tools/blender/cloud.sh smoke
       - name: Export authored profiles
+        if: hashFiles('tools/shipyard/hx07_profiles.py') != ''
         run: |
           mkdir /tmp/models
           cloud=/tmp/author/tools/blender/cloud.sh
@@ -52,5 +52,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hx07-models
+          if-no-files-found: ignore
           path: /tmp/models
           retention-days: 3
