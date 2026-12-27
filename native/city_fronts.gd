@@ -168,13 +168,16 @@ func _door(m: Kit, x: float, accent: Color, shop: bool):
 		m.beam(Vector3(x+s*1.35,2.13,.04),Vector3(x+s*1.35,2.66,1.14),.08,.08,STEEL)
 
 func _highrise(m: Kit, canal: bool, open: bool, variant: int):
-	var trim := GOLD if canal else (COPPER if variant else IVORY)
-	var frame := RED if canal else STEEL
+	var trim := GOLD if canal else (COPPER if variant%2 else IVORY)
+	var frame: Color = RED if canal else [Color("275456"),Color("733a32"),Color("244961"),STEEL][variant]
 	# Vertical fins, deep spandrels and continuous bronze drip rails.
 	for i in 13:
 		var x := (i-6)*20./12.
-		var depth := .45 if i%3==0 else .17
-		m.box(Vector3(x,9.44,depth*.44),Vector3(.145 if i%3==0 else .076,6.3,depth),trim if i%3==0 else frame,Kit.METAL)
+		var major := i%(3 if canal or variant%2 else 4)==0
+		var depth := (.45 if canal else .54+.11*variant) if major else .17
+		m.fine_detail = not major
+		m.jamb(Vector3(x,9.44,depth*.44),Vector3(.145 if major else .076,6.3,depth),trim if major else frame,Kit.METAL)
+		m.fine_detail = false
 	for row in [2,3,4]:
 		m.box(Vector3(0,3.15*row,.17),Vector3(20.28,.31,.45),frame,Kit.METAL)
 		m.box(Vector3(0,3.15*row+.15,.39),Vector3(20.35,.07,.13),trim,Kit.METAL)
@@ -184,31 +187,69 @@ func _highrise(m: Kit, canal: bool, open: bool, variant: int):
 			# covered walk. Keep the full height of the shop signs and doors.
 			m.box(Vector3(0,5.34,.19),Vector3(20.73,.67,.7),frame,Kit.METAL)
 			m.box(Vector3(0,5.04,.58),Vector3(20.84,.09,.14),trim,Kit.METAL)
+			# Building numbers above the arcade, clear of venue signage below.
+			m.box(Vector3(0,5.41,.59),Vector3(2.18,.87,.25),frame,Kit.PAINT)
+			m.lettering(["118","206","324","410"][variant],Vector3(0,5.41,.732),1.86,.61,AMBER)
 			for bay in 6:
 				var x := (bay-2.5)*20./6.
 				m.box(Vector3(x,4.86,-.17),Vector3(2.95,.09,.44),frame,Kit.METAL)
 				m.box(Vector3(x,4.8,-.17),Vector3(2.67,.04,.16),AMBER,Kit.LIGHT)
-				for j in 3:
-					m.box(Vector3(x+(j-1)*.83,5.37,.59),Vector3(.065,.56,.13),trim,Kit.METAL)
+				if bay in [0,5]:
+					for j in 3:
+						m.jamb(Vector3(x+(j-1)*.83,5.37,.59),Vector3(.065,.56,.13),trim,Kit.METAL)
+				if variant%2==0:
+					m.box(Vector3(x,5.99,.32),Vector3(2.84,.093,.85),trim,Kit.METAL)
 		return
 	var lintel := 5.55 if canal else 4.4
 	m.box(Vector3(0,lintel-.5,.21),Vector3(20.1,.87,.56),frame,Kit.METAL)
 	m.box(Vector3(0,lintel-.96,.39),Vector3(20.15,.1,.79),trim,Kit.METAL)
+	if not canal: _marquee(m,variant,frame,trim)
 	for bay in 6:
 		var x := (bay-2.5)*20./6.
 		m.box(Vector3(x,.34,.095),Vector3(3.34,.69,.21),frame)
-		m.box(Vector3(x,lintel*.5-.12,.047),Vector3(3.33,lintel-1.52,.09),Color("213b49"),Kit.GLASS)
+		var pane := Color("213b49") if canal else Color("345266") if (bay+variant)%3 else Color("714333")
+		m.box(Vector3(x,lintel*.5-.12,.061),Vector3(3.33,lintel-1.52,.09),pane,Kit.GLASS)
 		m.box(Vector3(x,lintel-1.23,.13),Vector3(2.78,.08,.14),AMBER,Kit.LIGHT)
+		m.fine_detail = true
 		for j in 3:
 			var at := x+(j-1)*.91
 			var h := .47+posmod(bay+j+variant,3)*.34
-			m.box(Vector3(at,.67+h*.5,.145),Vector3(.68,h,.14),trim if j==1 else frame,Kit.METAL)
+			m.jamb(Vector3(at,.67+h*.5,.145),Vector3(.68,h,.14),trim if j==1 else frame,Kit.METAL)
 			m.box(Vector3(at,.7+h,.18),Vector3(.68,.06,.25),IVORY,Kit.PAINT)
 			if canal:
-				m.box(Vector3(at,2.48,.23),Vector3(.06,3.64,.08),trim,Kit.METAL)
+				m.jamb(Vector3(at,2.48,.23),Vector3(.06,3.64,.08),trim,Kit.METAL)
+			elif variant%2==0:
+				# Pendant lamps in the fitting showroom.
+				m.box(Vector3(at,2.71,.21),Vector3(.026,.91,.035),trim,Kit.METAL)
+				m.taper(Vector3(at,2.14,.21),.26,.31,.12,COPPER,Kit.METAL,6)
+				m.box(Vector3(at,2.13,.21),Vector3(.33,.052,.25),AMBER,Kit.LIGHT)
 			else:
-				m.taper(Vector3(at,.73+h,.21),.43,.19,.115,Color("73ada6") if j==variant else COPPER,Kit.METAL)
+				# Narrow-necked ceramic vessels on stepped display plinths.
+				m.taper(Vector3(at,.73+h,.23),.31,.12,.21,Color("73ada6") if j==1 else COPPER,Kit.PAINT,6)
+				m.taper(Vector3(at,1.04+h,.23),.17,.21,.076,Color("73ada6") if j==1 else COPPER,Kit.PAINT,6)
+		m.fine_detail = false
 		for s in [-1.,1.]:
-			m.box(Vector3(x+1.61*s,lintel*.5,.2),Vector3(.125,lintel,.51),trim,Kit.METAL)
+			m.jamb(Vector3(x+1.61*s,lintel*.5,.2),Vector3(.125,lintel,.51),trim,Kit.METAL)
 		m.box(Vector3(x,lintel-1.62,.21),Vector3(3.25,.079,.14),trim,Kit.METAL)
-		m.box(Vector3(x,1.88,.27),Vector3(.072,3.58,.17),frame,Kit.METAL)
+		m.jamb(Vector3(x,1.88,.27),Vector3(.072,3.58,.17),frame,Kit.METAL)
+
+func _marquee(m: Kit, variant: int, frame: Color, trim: Color):
+	var light: Color = [Color("7bdbc5"),AMBER,Color("a7d6fa"),Color("ff9d79")][variant]
+	m.box(Vector3(0,3.92,.67),Vector3(8.25,.87,.49),frame,Kit.PAINT)
+	m.lettering(["LUMEN","EMBER","ORBIT","KILN"][variant],Vector3(0,3.92,.94),6.9,.68,light)
+	m.box(Vector3(0,3.45,.75),Vector3(8.5,.1,1.58),trim,Kit.METAL)
+	m.box(Vector3(0,3.38,1.48),Vector3(8.37,.056,.073),light,Kit.LIGHT)
+	for side in [-1.,1.]:
+		for j in 3:
+			m.box(Vector3(side*6.97,3.75+.19*j,.56),Vector3(4.4-.84*j,.056,.16),trim,Kit.METAL)
+		m.box(Vector3(side*3.68,3.91,.96),Vector3(.35,.35,.07),light,Kit.LIGHT,Basis(Vector3.BACK,PI*.25))
+	# A projecting two-sided sign can be seen looking along the pavement.
+	var old := m.pose
+	var anchor := Vector3(7.84,3.23,1.88)
+	m.beam(Vector3(7.84,4.2,.39),Vector3(7.84,4.2,2.51),.11,.11,trim)
+	m.box(anchor,Vector3(.22,1.87,1.26),frame,Kit.PAINT)
+	for side in [-1.,1.]:
+		m.pose = old*Transform3D(Basis(Vector3.UP,side*PI*.5),anchor+Vector3.RIGHT*side*.133)
+		m.box(Vector3(0,-.73,0),Vector3(1.,.06,.043),light,Kit.LIGHT)
+		m.lettering(["L","E","O","K"][variant],Vector3(0,.06,.014),.91,1.12,light)
+	m.pose = old
