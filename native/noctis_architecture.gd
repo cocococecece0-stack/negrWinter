@@ -7,16 +7,46 @@ const CHALK = Color("92879e")
 const GOLD = Color("d7a35c")
 const FIRE = Color("ffc677")
 
-# Quadratic half arches, vertical at the springing, pointed at the apex.
-static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, depth: float, color: Color, kind: int, steps := 8):
+# Continuous arch: four exposed faces per segment, no buried box ends.
+# The inlaid bands share the supporting stone and need only the front face.
+static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, depth: float, color: Color, kind: int, steps := 7):
+	var back := Vector3.FORWARD*depth
+	var front := at-back*.5
 	for side in [-1.,1.]:
-		var prev := at+Vector3(side*span,0,0)
-		for i in range(1,steps+1):
-			var t := float(i)/steps
-			var next := at+Vector3(side*span*(1.-t*t),t*rise,0)
-			var overlap := (next-prev).normalized()*width*.12
-			m.beam(prev-overlap,next+overlap,width,depth,color,kind)
-			prev = next
+		var a := Vector3.ZERO
+		var b := Vector3.ZERO
+		for i in range(steps+1):
+			var t := float(i if side<0 else steps-i)/steps
+			var p := Vector3(side*span*(1.-t*t),t*rise,0)
+			var n := Vector3(side*rise,2.*span*t,0).normalized()
+			if is_equal_approx(t,1.): n = Vector3.UP*1.14
+			var c := front+p-n*width*.5
+			var d := front+p+n*width*.5
+			if i>0:
+				m.face(a,b,c,d,color,kind)
+				if depth>.4:
+					m.face(d+back,c+back,b+back,a+back,color,kind)
+					m.face(a,d,d+back,a+back,color,kind)
+					m.face(c,b,b+back,c+back,color,kind)
+			a = d
+			b = c
+
+static func _lanterns(m: Kit):
+	# Chains terminate inside existing piers. The lowest finial clears the player.
+	for z in [5.,16.,27.]:
+		for side in [-1.,1.]:
+			var hook := Vector3(side*5.25,5.47,z)
+			m.beam(Vector3(0,5.1,z),hook,.052,.052,GOLD)
+			m.beam(hook,Vector3(side*10.5,6.5,z),.052,.052,GOLD)
+			m.beam(Vector3(side*10.5,6.5,z),Vector3(side*15.8,8.6,z),.052,.052,GOLD)
+			var base := hook-Vector3.UP*2.59
+			m.taper(base,.48,.025,.35,GOLD,Kit.METAL,6)
+			m.taper(base+Vector3.UP*.48,.12,.47,.41,INK,Kit.METAL,6)
+			m.taper(base+Vector3.UP*.6,1.03,.31,.43,Color("f2994a"),Kit.LIGHT,6)
+			m.taper(base+Vector3.UP*1.63,.52,.58,.06,GOLD,Kit.METAL,6)
+			m.taper(base+Vector3.UP*2.15,.45,.045,.045,INK,Kit.METAL,4)
+			for edge in [-1.,1.]:
+				m.beam(base+Vector3(edge*.28,.55,.19),base+Vector3(edge*.39,1.65,.23),.064,.07,INK)
 
 static func _gate(m: Kit, at: Vector3):
 	for side in [-1.,1.]:
@@ -34,11 +64,13 @@ static func _gate(m: Kit, at: Vector3):
 
 static func court(body: Node3D, index: int):
 	var m := Kit.new()
+	m.lod_error = .13
 	var shadow := Kit.new()
 	for side in [-1.,1.]:
 		for j in 4:
 			var foot := Vector3(17.*side,0,5.+11.*j)
 			var h := 12.+(j+index*2)%4*5.
+			m.fine_detail = true
 			for z in [-1.82,1.82]:
 				var shaft := foot+Vector3(-1.45*side,0,z)
 				m.taper(shaft,h,.48,.32,ROCK)
@@ -46,6 +78,7 @@ static func court(body: Node3D, index: int):
 				for y in [1.33,5.6,h-.32]:
 					m.taper(shaft+Vector3.UP*y,.24,.58,.51,GOLD,Kit.METAL)
 				m.taper(shaft+Vector3.UP*h,3.7,.45,.02,CHALK)
+			m.fine_detail = false
 			m.taper(foot+Vector3.UP*(h-.7),1.,2.39,2.88,ROCK)
 			m.taper(foot+Vector3.UP*(h+.3),.32,2.91,2.63,GOLD,Kit.METAL)
 			m.taper(foot+Vector3.UP*(h+.62),6.8,2.64,.08,INK)
@@ -60,13 +93,18 @@ static func court(body: Node3D, index: int):
 		for j in 3:
 			var at := Vector3((10.5+11.*j)*side,5.8,0)
 			_rib(m,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE)
-			_rib(shadow,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE,4)
+			_rib(shadow,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE,3)
+			m.fine_detail = true
 			_rib(m,at+Vector3.BACK*1.29,4.3,6.85,.22,.32,GOLD,Kit.METAL)
 			_rib(m,at+Vector3.BACK*1.37,3.89,6.1,.11,.19,CHALK,Kit.STONE)
 			m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
 			m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
+			m.fine_detail = false
 		m.pose = Transform3D.IDENTITY
 		shadow.pose = Transform3D.IDENTITY
+	m.fine_detail = true
+	_lanterns(m)
+	m.fine_detail = false
 	_gate(m,Vector3(0,0,-31))
 	_rib(shadow,Vector3(0,5.2,-31),3.04,4.32,.82,1.62,ROCK,Kit.STONE,4)
 	if index>0:
@@ -90,8 +128,12 @@ static func _skyline(body: Node3D, index: int):
 		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL)
 		m.taper(crown+Vector3.UP*.83,r*3.4,r*1.13,.02,INK)
 		for k in [-1.,0.,1.]:
-			var slit := crown+Vector3(r*.36*k,-3.4,r*.76)
-			m.box(slit,Vector3(.24,3.3-absf(k),.16),Color("cc813e"),Kit.LIGHT)
+			# Follow the sloped face even on the shortest towers.
+			var slope := r*.19*cos(PI/8.)/(h+10.)
+			var slit := crown+Vector3(r*.27*k,-3.4,r*.81*cos(PI/8.)+3.4*slope+.028)
+			var x := Vector3.RIGHT*.12
+			var y := Vector3(0.,1.,-slope)*(1.65-absf(k)*.5)
+			m.face(slit-x-y,slit+x-y,slit+x+y,slit-x+y,Color("cc813e"),Kit.LIGHT)
 	Kit.place(body,m.bake(),"HangingCitadel",215.)
 
 static func workshop(body: Node3D):

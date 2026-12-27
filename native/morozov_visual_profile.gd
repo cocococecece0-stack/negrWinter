@@ -89,13 +89,18 @@ static func atmosphere(city, mode: int):
 		scatter = .04 if wet or dark else .29
 	elif kind==2:
 		angle = Vector3(-26,58,0)
-		tint = Color("ffdeb0")
-		sky.sky_top_color = Color("214972")
-		sky.sky_horizon_color = Color("f4b683")
-		env.fog_light_color = Color("879db1")
-		env.fog_density = .008
-		env.ambient_light_color = Color("95abca")
-		env.ambient_light_energy = .77
+		tint = Color("ffdea9")
+		sky.sky_top_color = Color("17416a")
+		sky.sky_horizon_color = Color("e4a672")
+		sky.sun_angle_max = 3.2
+		env.fog_light_color = Color("6e91aa")
+		env.fog_density = .0032
+		env.ambient_light_color = Color("a2b5ca")
+		env.ambient_light_energy = .62
+		# The compatibility path clips the sunlit promenade much earlier.
+		sun.light_energy = .63 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.16
+		scatter = .045
+		exposure = .94
 		city.canal.water.set_shader_parameter("horizon",sky.sky_horizon_color)
 		city.canal.water.set_shader_parameter("zenith",sky.sky_top_color)
 	else:
@@ -125,5 +130,6 @@ static func atmosphere(city, mode: int):
 		material.set_shader_parameter("frost",frost)
 	city.basic.set_shader_parameter("frost",frost)
 	city.basic.set_shader_parameter("obsidian",kind==3)
+	city.basic.set_shader_parameter("canal",kind==2)
 	city.basic.set_shader_parameter("rain_wetness",1. if kind==1 and city.chapter.raining else 0.)
 	city.basic.set_shader_parameter("night_rain",kind==1 and dark)

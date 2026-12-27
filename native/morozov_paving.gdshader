@@ -16,6 +16,7 @@ uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
 uniform float rain_wetness : hint_range(0.,1.) = 0.;
 uniform float frost = 0.;
 uniform bool obsidian = false;
+uniform bool canal = false;
 uniform bool night_rain = false;
 varying flat float kind;
 varying flat float top;
@@ -138,7 +139,8 @@ void fragment(){
 		metalness = .28;
 	} else if(kind > 3.5){
 		vec2 st = metres*(obsidian ? .5 : 1.);
-		colour *= .48+1.35*texture(cement,st).rgb;
+		vec3 stone = texture(cement,st).rgb;
+		colour *= .48+1.35*stone;
 		rough = .79;
 		if(distance_m<92.) {
 			bump = texture(cement_n,st).rgb;
@@ -147,19 +149,46 @@ void fragment(){
 			rough = mix(rough,clamp(arm.g,.36,.96),near_detail);
 		}
 		if(obsidian) {
-			// Stagger courses on walls; use wider, square flags on the walkways.
-			vec2 tile = metres*(abs(top)>.5 ? vec2(.7) : vec2(.59,1.24));
-			if(abs(top)<.5) tile.x += .5*mod(floor(tile.y),2.);
-			vec2 edge = .5-abs(fract(tile)-.5);
-			float bevel = 1.-smoothstep(.004,.024,min(edge.x,edge.y));
-			float joint = bevel*near_detail;
-			colour *= vec3(.81,.79,.96)*(1.-.58*joint);
-			rough = .21+.42*rough+.28*joint;
-			metalness = .13;
-			if(top>.5) {
-				float pulse = .5+.5*sin(world.z*.38+world.x*.22-TIME*.82);
-				radiance += vec3(.044,.14,.20)*joint*pulse;
+			// Keep the scanned mortar. Only the processional path carries inlay.
+			colour *= vec3(.83,.81,.96)*(.56+.91*stone.g)*occlusion;
+			rough = .15+.61*rough;
+			strength = .76;
+			if(top>.5 && world.y<.05 && world.z>0. && world.z<46.) {
+				float aisle = abs(mod(world.x+50.,100.)-50.);
+				float border = abs(aisle-2.72);
+				float diamond = abs(fract((world.z+1.)/5.5)-.5)*1.18;
+				float fillet = min(abs(border-.42),abs(border+diamond-.55));
+				float px = max(.005,.65*fwidth(aisle)+.15*fwidth(world.z));
+				float gilt = (1.-smoothstep(.024,.043+px,fillet))*.045/(.045+px);
+				float wear = clamp(stone.r*1.5,.25,1.);
+				float edge = 1.-smoothstep(.48,.54,border);
+				colour *= mix(vec3(1.),vec3(.37,.46,.61),edge);
+				colour *= 1.-.53*smoothstep(10.,16.,aisle);
+				colour = mix(colour,vec3(.57,.32,.09)*wear,gilt);
+				metalness = .57*gilt;
+				rough -= .15*gilt;
+				vec2 lamp = vec2(aisle-5.25,mod(world.z+.5,11.)-5.5);
+				radiance = vec3(.16,.06,.014)*wear/(1.+dot(lamp,lamp)*.22);
 			}
+		} else if(canal && top>.5 && world.y<.03) {
+			// River stone, staggered courses and bronze strips set into the bridge.
+			vec2 block = vec2(abs(mod(world.x+50.,100.)-50.),abs(world.z));
+			vec2 course = metres*vec2(.91,1.78);
+			vec2 pixel = max(fwidth(course),vec2(.009));
+			course.x += floor(course.y)*.5;
+			vec2 edge = .5-abs(fract(course)-.5);
+			vec2 seam = (1.-smoothstep(vec2(.006),.009+pixel,edge))*.018/(.018+pixel);
+			float joint = max(seam.x,seam.y)*near_detail;
+			colour *= mix(1.,.72+.53*stone.r,near_detail)*(1.-.65*joint);
+			if(block.y<=10. && block.x<4.02) {
+				float d = abs(block.x-2.93);
+				float trim = 1.-smoothstep(.012,.036+pixel.x,abs(d-.19));
+				colour = mix(colour,vec3(.04,.105,.117),1.-smoothstep(.17,.22,d));
+				colour = mix(colour,vec3(.47,.235,.065),trim);
+				metalness = .51*trim;
+				rough -= .24*trim;
+			}
+			colour *= 1.-.33*(1.-smoothstep(0.,.95,abs(block.y-10.)))*step(4.,block.x);
 		} else if(rain_wetness>0. && top>.5 && world.y<.03) {
 			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*rain_wetness;
 			colour *= 1.-.27*wet;

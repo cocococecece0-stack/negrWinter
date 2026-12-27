@@ -7,6 +7,10 @@ var normals := PackedVector3Array()
 var colors := PackedColorArray()
 var finishes := PackedVector2Array()
 var indices := PackedInt32Array()
+# Optional index-only mesh LOD. Keep the same vertices, UVs and draw surface.
+var lod_error := 0.
+var fine_detail := false
+var distant := PackedInt32Array()
 var pose := Transform3D.IDENTITY
 
 func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind: int):
@@ -17,7 +21,13 @@ func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind: in
 		normals.append(normal)
 		colors.append(color)
 		finishes.append(Vector2(kind,0))
-	indices.append_array(PackedInt32Array([start,start+2,start+1,start,start+3,start+2]))
+	var face_indices := PackedInt32Array([start,start+2,start+1,start,start+3,start+2])
+	indices.append_array(face_indices)
+	if lod_error>0. and not fine_detail: distant.append_array(face_indices)
+
+func strip(a: Vector3, b: Vector3, width: float, normal: Vector3, color: Color, kind := METAL):
+	var edge := (b-a).cross(normal).normalized()*(.5*width)
+	face(a-edge,a+edge,b+edge,b-edge,color,kind)
 
 func box(p: Vector3, size: Vector3, color: Color, kind := STONE, rotation := Basis.IDENTITY):
 	var x := rotation.x*size.x*.5
@@ -55,7 +65,10 @@ func bake(shadow_only := false) -> ArrayMesh:
 		data[Mesh.ARRAY_TEX_UV] = finishes
 	data[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	var levels := {}
+	if not distant.is_empty() and distant.size()<indices.size():
+		levels[lod_error] = distant
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],levels)
 	if not shadow_only:
 		mesh.surface_set_material(0,preload("res://native/architecture_trim.tres"))
 	return mesh

@@ -143,7 +143,7 @@ func build(city, body, rng):
 	if canal:
 		roofs.span(body)
 		city._batch(body,[[Vector3(0,-.7,0),Vector3(100,.1,20),JADE]],water)
-		street.append([Vector3(0,-.18,0),Vector3(8,.18,20),GOLD,4])
+		street.append([Vector3(0,-.18,0),Vector3(8,.18,20),Color("89928d"),4])
 		city._solid(body,Vector3(0,-.18,0),Vector3(8,.18,20))
 	else:
 		street.append([Vector3(0,-.18,0),Vector3(100,.18,100),Color("98abac"),4])
@@ -151,7 +151,7 @@ func build(city, body, rng):
 	for side in [-1,1]:
 		if canal:
 			var bank := Vector3(0,-.59,side*30.)
-			street.append([bank,Vector3(100,1,40),Color("b5bcb2"),4])
+			street.append([bank,Vector3(100,1,40),Color("929e98"),4])
 			city._solid(body,bank,Vector3(100,1,40))
 			for edge in [-1,1]:
 				var rail := Vector3(edge*27.,.47,side*10.2)

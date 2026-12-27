@@ -29,14 +29,20 @@ static func _roof(m: Kit):
 				var d := _point(v,low,side)
 				if side>0: m.face(a,b,c,d,TILE,Kit.PAINT)
 				else: m.face(d,c,b,a,TILE,Kit.PAINT)
-				m.beam(a,b,.085,.12,JADE,Kit.PAINT)
+				# Raised tile seams sit on the roof plane. The large outer
+				# ridge is still a full beam when seen against the sky.
+				m.fine_detail = true
+				m.strip(a+Vector3.UP*.045,b+Vector3.UP*.045,.11,Vector3.UP,JADE,Kit.PAINT)
+				m.fine_detail = false
 				if i==15: m.beam(d,c,.12,.16,GOLD)
 				if k==3:
 					m.beam(b,c,.19,.23,JADE,Kit.PAINT)
-					m.beam(b-Vector3.UP*.14,c-Vector3.UP*.14,.066,.12,GOLD)
+					m.strip(b-Vector3.UP*.125,c-Vector3.UP*.125,.073,Vector3.BACK*side,GOLD)
 				if k==0 and side>0: m.beam(a,d,.24,.24,GOLD)
 			var lip := _point(u,1.,side)
+			m.fine_detail = true
 			m.beam(Vector3(u*5.2,4.82,0),lip-Vector3.UP*.2,.13,.14,RED,Kit.PAINT)
+			m.fine_detail = false
 		m.box(Vector3(0,4.82,side*1.35),Vector3(10.73,.28,.27),JADE,Kit.PAINT)
 		m.box(Vector3(0,4.63,side*1.35),Vector3(10.68,.11,.3),GOLD,Kit.METAL)
 	m.box(Vector3(0,4.99,0),Vector3(10.6,.18,3.94),TILE,Kit.PAINT)
@@ -53,6 +59,7 @@ static func _lantern(m: Kit, p: Vector3):
 func span(body: Node3D):
 	if not gates:
 		var m := Kit.new()
+		m.lod_error = .12
 		var shadow := Kit.new()
 		for bank in [-1.,1.]:
 			m.pose = Transform3D(Basis.IDENTITY,Vector3(0,0,bank*18.))
@@ -68,19 +75,41 @@ func span(body: Node3D):
 					shadow.face(_point(a,0.,side),_point(a,1.,side),_point(b,1.,side),_point(b,0.,side),TILE,Kit.PAINT)
 				m.taper(p,.54,.55,.41,IVORY)
 				m.taper(p+Vector3.UP*.54,4.06,.41,.39,RED,Kit.PAINT)
+				m.fine_detail = true
 				for y in [.54,3.66,4.36]:
 					m.taper(p+Vector3.UP*y,.12,.45,.45,GOLD,Kit.METAL)
 				for tier in 3:
 					var length := 1.24+.73*tier
 					m.box(p+Vector3.UP*(3.93+.29*tier),Vector3(length,.23,.78),JADE if tier==1 else RED,Kit.PAINT)
 					m.box(p+Vector3.UP*(4.06+.29*tier),Vector3(.67,.18,length),GOLD,Kit.METAL)
+				m.fine_detail = false
 				_lantern(m,Vector3(2.52*side,3.25,-1.38*bank))
 				m.beam(p+Vector3.UP*3.12,Vector3(2.34*side,4.73,0),.19,.22,RED)
+			m.fine_detail = true
 			for j in 9:
 				m.box(Vector3((j-4)*.48,4.22,0),Vector3(.34,.34,.17),GOLD,Kit.METAL,Basis(Vector3.BACK,PI*.25))
-			m.box(Vector3(0,4.22,-.12*bank),Vector3(1.52,.68,.11),JADE,Kit.PAINT)
+			# Gold sunrise over two waves, facing the crossing on either bank.
+			m.pose = Transform3D(Basis(Vector3.UP,PI if bank>0. else 0.),Vector3(0.,4.22,17.83*bank))
+			m.box(Vector3.ZERO,Vector3(1.69,.82,.125),GOLD,Kit.METAL)
+			m.box(Vector3(0,0,.083),Vector3(1.58,.71,.082),TILE,Kit.PAINT)
+			m.box(Vector3(0,.11,.139),Vector3(.22,.22,.025),GOLD,Kit.LIGHT,Basis(Vector3.BACK,PI*.25))
+			for j in 2:
+				for i in 6:
+					var a := Vector3((i-3)*.22,-.21+.115*j,.144)
+					m.strip(a+Vector3.UP*(.077*(i%2)),a+Vector3(.22,.077*(1-i%2),0),.046,Vector3.BACK,GOLD,Kit.METAL)
+			m.fine_detail = false
 		m.pose = Transform3D.IDENTITY
+		m.fine_detail = true
 		for side in [-1.,1.]:
+			for bank in [-1.,1.]:
+				_bamboo(m,Vector3(side*5.52,-.1,bank*10.16),side*bank)
+				# Waterline cap and mooring posts stop short of the ferry.
+				m.box(Vector3(side*27.,-.26,bank*9.9),Vector3(46.,.22,.37),TILE)
+				for x in [7.,16.,34.,43.]:
+					var foot := Vector3(side*x,-.84,bank*9.79)
+					m.taper(foot,1.04,.28,.25,RED,Kit.PAINT,6)
+					m.taper(foot+Vector3.UP*.98,.18,.31,.26,GOLD,Kit.METAL,6)
+					m.taper(foot+Vector3.UP*1.16,.07,.26,.002,GOLD,Kit.METAL,6)
 			for i in 11:
 				var post := Vector3(side*3.88,.96,i*2.-10.)
 				m.taper(post,.26,.19,.07,IVORY)
@@ -91,6 +120,24 @@ func span(body: Node3D):
 		gates = m.bake()
 		silhouette = shadow.bake(true)
 	Kit.place(body,gates,"MoonGates",204.,silhouette)
+
+static func _bamboo(m: Kit, p: Vector3, lean: float):
+	# Pots straddle the existing shore rail, outside the walk and ferry stops.
+	m.taper(p,.78,.46,.62,TILE,Kit.PAINT)
+	m.taper(p+Vector3.UP*.76,.09,.65,.65,GOLD,Kit.METAL)
+	m.box(p+Vector3.UP*.8,Vector3(.85,.08,.85),Color("2e3728"))
+	for j in 5:
+		var root := p+Vector3((j-2)*.13,.82,.15*cos(j*2.))
+		var tip := root+Vector3((j-2)*.34*lean,1.82+posmod(j*13,7)*.32,.17*sin(j*4.))
+		m.beam(root,tip,.053,.05,Color("708042"),Kit.PAINT)
+		for k in 9:
+			var leaf := root.lerp(tip,.4+k*.071)
+			var end := leaf+Vector3((.35+.32*sin(k*1.37))*(-1. if k%2 else 1.),.38*cos(k*1.4),.25*sin(j+k))
+			var width := Vector3.UP*(.055+.023*(k%3))
+			var mid := leaf.lerp(end,.43)+Vector3.UP*.12
+			var green := Color("6a9141") if (k+j)%3 else Color("306442")
+			m.face(leaf,mid-width,end,mid+width,green,Kit.PAINT)
+			m.face(leaf,mid+width,end,mid-width,green,Kit.PAINT)
 
 func hall(parent: Node3D, bank: float):
 	if not landing:
