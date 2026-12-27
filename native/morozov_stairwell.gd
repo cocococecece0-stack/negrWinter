@@ -18,6 +18,7 @@ func _ready() -> void:
 	metal.roughness = .36
 	_build()
 	detail.build(self)
+	preload("res://native/morozov_courtyard.gd").stair(self)
 
 func _solid(position: Vector3, size: Vector3, material: Material, collidable := true) -> void:
 	detail.box(material,position,size)

@@ -88,16 +88,22 @@ void fragment(){
 		if(frost>0. && distance_m<92.) {
 			// Intersections use the closest of the two crossing streets.
 			vec2 road = abs(mod(world.xz+50.,100.)-50.);
-			float curb = min(road.x,road.y);
-			float tracks = abs(abs(curb-3.45)-.84);
-			float tread = 1.-smoothstep(.11,.27,tracks);
-			float grain = texture(snow,metres*.23).r;
-			float bank = smoothstep(4.7,6.99,curb+1.4*(grain-.77));
-			float slush = clamp(bank+frost*(.12+.24*grain),0.,1.)*(1.-.92*tread)*near_detail;
-			colour = mix(colour,vec3(.53,.63,.72)*grain,slush);
-			rough = mix(rough,.9,slush);
-			rough *= 1.-.25*tread*near_detail;
-			strength *= 1.-.5*slush;
+			bool yard = abs(world.x)<5.1 && abs(world.z)<21.;
+			float curb = yard ? road.x : min(road.x,road.y);
+			float grain = texture(snow,metres*.26).r;
+			float fleck = texture(asphalt_r,metres*vec2(.83,.47)).r;
+			float lane = yard ? 2.26 : 3.45;
+			float tracks = abs(abs(curb-lane+.065*sin(world.z*.32))-.84);
+			float tread = 1.-smoothstep(.09,.28,tracks+.12*(fleck-.5));
+			float rim = curb/(yard ? 5. : 7.);
+			float bank = smoothstep(.48,1.,rim+.55*(grain-.75));
+			float slush = smoothstep(.42,.91,grain*.47+fleck*.29+bank*.61+frost*.42);
+			slush *= (1.-.87*tread)*near_detail;
+			float ice = smoothstep(.42,.77,damp+.42*tread)*(1.-slush)*near_detail;
+			colour = mix(colour,vec3(.54,.65,.77)*grain,slush);
+			colour += vec3(.032,.049,.064)*ice;
+			rough = mix(mix(rough,.91,slush),.13,ice);
+			strength *= 1.-.4*slush-.68*ice;
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;

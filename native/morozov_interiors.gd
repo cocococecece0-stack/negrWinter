@@ -16,6 +16,7 @@ func build(state_manager: Node) -> void:
 	_make_room(Vector3(-15, 0, 5), "Flat 02", Color(0.58, 0.52, 0.45))
 	_make_room(Vector3(15, 0, -4), "Shop", Color(0.45, 0.52, 0.47))
 	_make_room(Vector3(15, 0, 5), "Workshop", Color(0.52, 0.49, 0.56))
+	preload("res://native/morozov_courtyard.gd").wings(self)
 	_register_device("morozov/north/demo/power/main", "power", Vector3(-5, 1.2, 12), true)
 	_register_device("morozov/north/demo/flat01/door", "door", Vector3(-15, 1.3, -0.5), false)
 	_register_device("morozov/north/demo/flat02/door", "door", Vector3(-15, 1.3, 8.5), false)

@@ -183,6 +183,9 @@ func _build(key: Vector2i):
 	var snow := Color("c7d4de") if id != 8 else Color("8f8c84")
 	ground.append([Vector3(0,-.14,0),Vector3(100,.098,100),snow,surface])
 	if key == Vector2i.ZERO:
+		ground.append([Vector3(0,-.145,0),Vector3(10,.12,42),asphalt,Finish.ROAD])
+		for stripe in 12:
+			ground.append([Vector3(0,-.078,-19+stripe*3.5),Vector3(.15,.008,1.6),Color("b6b5ae"),Finish.PAINT])
 		for side in [-1,1]:
 			ground.append([Vector3(0,-.12,35.5*side),Vector3(14,.069,29),asphalt,Finish.ROAD])
 			ground.append([Vector3(35.5*side,-.12,0),Vector3(29,.073,14),asphalt,Finish.ROAD])
