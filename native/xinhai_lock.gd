@@ -1,0 +1,117 @@
+extends "res://native/xinhai_joinery.gd"
+## Fittings for the central 100 m only. Local +X follows a railing.
+const Craft = preload("res://native/xinhai_craft.gd")
+const BRONZE := Color("ae7948")
+const IRON := Color("253a39")
+const STONE_GREY := Color("acaa9b")
+const CELADON := Color("3c6960")
+const GLOW := Color("ffcb81")
+
+static func plant(city, body):
+	var stock = preload("res://native/aurelia_venue.gd")
+	var tables: Array[Transform3D] = []
+	var trees: Array[Transform3D] = []
+	# Leave clear the terrace stairs, both berths, the path at 16 m
+	# and the entire 8 m approach to the gates.
+	for x in [-33.,-29.7,-26.4,18.,32.]:
+		var at := Vector3(x,-.09,-20.3)
+		tables.append(Transform3D(Basis(Vector3.UP,x*.37),at))
+		city._solid(body,at+Vector3.UP*.47,Vector3(1.94,.94,1.94))
+	for x in [-41.,-21.,-12.,15.,36.,43.]:
+		for bank in [-1.,1.]:
+			if bank>0. and x< -12.: continue
+			var at := Vector3(x,-.09,bank*19.35)
+			var basis := Basis(Vector3.UP,x*1.91).scaled(Vector3.ONE*(.49+.12*sin(x*bank)))
+			trees.append(Transform3D(basis,at))
+			city._solid(body,at+Vector3.UP*1.24,Vector3(.42,2.48,.42))
+	for area in [1,2]:
+		for group in stock._batches(area,tables if area==1 else trees):
+			var item := MultiMeshInstance3D.new()
+			item.multimesh = group
+			item.name = "QuayCafe" if area==1 else "QuayCanopy"
+			item.visibility_range_end = 47. if area==1 else 96.
+			item.visibility_range_end_margin = 4.
+			if area==1: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			body.add_child(item)
+
+func edgework() -> ArrayMesh:
+	lod_error = .052
+	for side: float in [-1.,1.]:
+		pose = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(side*3.88,0,0))
+		_rail(10)
+		for bank: float in [-1.,1.]:
+			pose = Transform3D(Basis.IDENTITY,Vector3(side*27.,0,bank*10.2))
+			_rail(23)
+			pose = Transform3D.IDENTITY
+			for i in 4: _lamp(Vector3((10.+11.*i)*side,-.99,9.71*bank))
+			var foot := Vector3(side*4.,-.09,bank*18.)
+			Craft.lathe(self,foot,[Vector2(0,.39),Vector2(.16,.39),Vector2(.37,.305),Vector2(.49,.362),Vector2(.62,.28)],STONE_GREY,STONE,12)
+			taper(foot+Vector3.UP*.61,4.67,.28,.235,Color("923d2c"),ASH,16)
+			for y in [.64,4.28,4.51]:
+				taper(foot+Vector3.UP*y,.109,.305,.32,BRONZE,INLAY,12)
+			for s in [-1.,1.]:
+				beam(foot+Vector3(0,3.96,0),foot+Vector3(0,5.22,s*1.34),.16,.19,IRON)
+	return bake()
+
+func _rail(count: int):
+	for h in [.21,.81,1.02]:
+		box(Vector3(0,h,0),Vector3(count*2.,.052,.078),IRON,METAL)
+	box(Vector3(0,1.067,0),Vector3(count*2.,.055,.113),BRONZE,ASH)
+	for i in count+1:
+		var p := Vector3(i*2.-count,0,0)
+		taper(p,1.066,.067,.054,IRON,METAL,8)
+		taper(p,.167,.13,.084,BRONZE,METAL,8)
+		if i==count: continue
+		box(p+Vector3(1,-.046,0),Vector3(1.988,.168,.422),STONE_GREY)
+		# A pierced diamond between paired pickets. Fine stiles drop first.
+		var c := p+Vector3(1,.51,0)
+		for s in [-1.,1.]:
+			for t in [-1.,1.]:
+				beam(c+Vector3(.43*s,0,0),c+Vector3(0,.3*t,0),.034,.043,BRONZE)
+			box(c+Vector3(.45*s,0,0),Vector3(.039,.62,.04),IRON,METAL)
+			fine_detail = true
+			for dx in [.62,.79]:
+				box(c+Vector3(dx*s,0,0),Vector3(.028,.62,.036),IRON,METAL)
+			fine_detail = false
+
+func _lamp(p: Vector3):
+	taper(p,1.24,.233,.202,IRON,METAL,8)
+	Craft.lathe(self,p,[Vector2(1.23,.235),Vector2(1.34,.25),Vector2(1.45,.148),Vector2(2.18,.103),Vector2(2.26,.254)],CELADON,METAL)
+	taper(p+Vector3.UP*2.26,.55,.207,.255,GLOW,LIGHT,8)
+	for i in 4:
+		var a := Vector3(cos(i*PI*.5),0,sin(i*PI*.5))
+		beam(p+a*.2+Vector3.UP*2.22,p+a*.248+Vector3.UP*2.82,.038,.041,BRONZE)
+	Craft.lathe(self,p,[Vector2(2.8,.342),Vector2(2.86,.347),Vector2(2.97,.126),Vector2(3.1,.031),Vector2(3.13,.001)],IRON,METAL)
+
+func launch() -> ArrayMesh:
+	lod_error = .055
+	# Loft the deck to the same superellipse as the cabin's flared hull.
+	var center := Vector3(0,-.098,0)
+	for j in 24:
+		var a := _rim(j)
+		var b := _rim(j+1)
+		var drop := Vector3.DOWN*.097
+		face(center,b,a,a,Color("99643e"),ASH)
+		face(b,a,a+drop,b+drop,BRONZE,METAL)
+	for s: float in [-1.,1.]:
+		pose = Transform3D(Basis(Vector3.UP,s*PI*.5),Vector3(1.83*s,0,0))
+		for x in [-1.6,1.6]:
+			taper(Vector3(x,-.09,0),2.84,.079,.056,BRONZE,METAL,10)
+			beam(Vector3(x,2.08,0),Vector3(x*.66,2.77,0),.075,.07,IRON)
+		for j in 6:
+			var p := Vector3((j-2.5)*.51,.32,-.26)
+			box(p,Vector3(.47,.76,.53),CELADON,ASH)
+			box(p+Vector3(0,.01,-.273),Vector3(.36,.53,.028),BRONZE,INLAY)
+		for h in [1.36,2.49]:
+			box(Vector3(0,h,0),Vector3(3.32,.064,.107),IRON,METAL)
+		for k in 12:
+			var x := (k-5.5)*.27
+			box(Vector3(x,2.68,.01),Vector3(.185,.32,.064),BRONZE,ASH)
+	pose = Transform3D.IDENTITY
+	return bake()
+
+func _rim(i: int) -> Vector3:
+	var angle := TAU*i/24.
+	var x := signf(cos(angle))*pow(absf(cos(angle)),.51)
+	var z := signf(sin(angle))*pow(absf(sin(angle)),.51)
+	return Vector3(x*2.046,-.098,z*2.31)

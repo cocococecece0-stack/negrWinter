@@ -140,6 +140,10 @@ func _docks():
 func _ferry():
 	add_child(boat)
 	boat.position.z = from_side*BERTH
+	if index==1:
+		var model := preload("res://native/xinhai_lock.gd").new()
+		preload("res://native/xinhai_joinery.gd").place(boat,model.launch(),"Launch",80.)
+		return
 	var hull := [
 		[Vector3(0,-.51,0),Vector3(2.7,.6,3.1),DARK,3],
 		[Vector3(0,-.16,0),Vector3(4,.14,4.55),BRASS,3],
