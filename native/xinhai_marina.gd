@@ -1,6 +1,6 @@
 extends RefCounted
 ## A common ferry fit-out, plus site-specific exhibits in the four halls.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/xinhai_joinery.gd")
 const INK := Color("17394a")
 const TEAK := Color("ad7248")
 const GOLD := Color("d6a35d")

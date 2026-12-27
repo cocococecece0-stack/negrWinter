@@ -4,6 +4,7 @@ const NAMES := ["Закат","Ночь","День","Дождь"]
 var mode := 0
 var city
 var rain: GPUParticles3D
+var streaks: ShaderMaterial
 
 func setup(manager):
 	city = manager
@@ -64,7 +65,14 @@ func _on_weather(preset: int):
 		if wet: rain.restart()
 
 func _process(_dt: float):
-	if rain and rain.emitting: rain.global_position = city.scene.player.global_position+Vector3.UP*7.
+	if not rain or not rain.emitting: return
+	rain.global_position = city.scene.player.global_position+Vector3.UP*7.
+	# Only one ferry can intersect the emitter. Use its actual position
+	# during calls and crossings. The train can move without the passenger.
+	var port = city.canal.port(city)
+	var boat: Vector3 = port.boat.global_position if port else Vector3.INF
+	streaks.set_shader_parameter("boat",Vector2(boat.x,boat.z) if port else Vector2(-100.,0.))
+	streaks.set_shader_parameter("train_z",city.line.car.position.z)
 
 func _shower():
 	rain = GPUParticles3D.new()
@@ -83,9 +91,9 @@ func _shower():
 	rain.process_material = motion
 	var streak := QuadMesh.new()
 	streak.size = Vector2(.027,.213)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://native/xinhai_rain.gdshader")
-	streak.material = material
+	streaks = ShaderMaterial.new()
+	streaks.shader = preload("res://native/xinhai_rain.gdshader")
+	streak.material = streaks
 	rain.draw_pass_1 = streak
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rain)

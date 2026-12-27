@@ -46,6 +46,7 @@ func setup(manager, id: int):
 	_people()
 	city._batch(self,fixed,city.basic)
 	city._batch(self,lit,glow)
+	get_child(-1).name = "InteriorLights"
 	fixed.clear()
 	lit.clear()
 	_refresh()

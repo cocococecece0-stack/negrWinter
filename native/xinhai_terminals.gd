@@ -1,6 +1,6 @@
 extends RefCounted
 ## Mesh origins follow the streamed cell, the train and the ferry respectively.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/xinhai_joinery.gd")
 const Roof = preload("res://native/xinhai_roofs.gd")
 const JADE := Color("26756c")
 const INK := Color("183445")
@@ -56,7 +56,7 @@ static func station(body, stop: int):
 static func viaduct(body, stop: int):
 	# The two transfer bridges cross above the full car envelope (11.31 m).
 	var m := Kit.new()
-	m.lod_error = .14
+	m.lod_error = .079
 	var frame := JADE if stop==0 else RED
 	m.box(Vector3(0,14.2,0),Vector3(26,.75,5.2),INK,Kit.METAL)
 	m.box(Vector3(0,18.1,0),Vector3(26,.32,5.37),frame,Kit.PAINT)
@@ -79,6 +79,9 @@ static func viaduct(body, stop: int):
 		m.pose = Transform3D.IDENTITY
 		m.taper(Vector3(0,28,0),4.,.93,.07,BRASS,Kit.METAL)
 	else:
+		# Swing the jib over the working square instead of burying its
+		# counterweight and hook in the two adjacent office towers.
+		m.pose = Transform3D(Basis(Vector3.UP,PI*.5),Vector3.ZERO)
 		for s in [-1.,1.]:
 			m.beam(Vector3(s*4.,18,0),Vector3(0,33,0),.85,1.58,RED)
 			m.beam(Vector3(-20,23,s*.91),Vector3(24,25,s*.91),.38,.36,BRASS)

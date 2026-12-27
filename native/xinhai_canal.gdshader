@@ -72,7 +72,9 @@ void fragment() {
 	float by = canal.y+ray.y*bt;
 	float arch = 4.65*(1.-bz*bz*.01);
 	float hit = step(.0,bt)*step(ray.x*bx,0.)*step(abs(bz),10.)*(1.-smoothstep(28.,65.,bt));
-	mirror = mix(mirror,vec3(.58,.12,.043),hit*(1.-smoothstep(.18,.35,abs(arch-by))));
+	float style = mod(floor(p.x*.01+.5),3.);
+	vec3 lacquer = style<.5 ? vec3(.51,.073,.029) : (style<1.5 ? vec3(.035,.21,.16) : vec3(.012,.06,.099));
+	mirror = mix(mirror,lacquer,hit*(1.-smoothstep(.18,.35,abs(arch-by))));
 	float fresnel = .16+.72*pow(1.-clamp(dot(view_world,n),0.,1.),4.);
 	float shore_dist = 10.-abs(p.y);
 	float seam = 1.-smoothstep(0.,.95,shore_dist+.08*fine.x);

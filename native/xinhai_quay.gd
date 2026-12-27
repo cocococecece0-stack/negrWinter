@@ -1,6 +1,6 @@
 extends RefCounted
 ## Quay furniture, tied arches and the public upper promenade.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/xinhai_joinery.gd")
 
 const INK := Color("173746")
 const BRASS := Color("d9a056")
@@ -57,7 +57,7 @@ func _bridge(variant: int, roof) -> ArrayMesh:
 
 func _terrace(roof) -> ArrayMesh:
 	var m := Kit.new()
-	m.lod_error = .14
+	m.lod_error = .079
 	# Local +X is the climb. Absolute z=18..22, never over a walker at z=16.
 	m.box(Vector3(0,3.35,0),Vector3(20,.32,4),JADE,Kit.PAINT)
 	m.box(Vector3(0,3.52,0),Vector3(20,.045,4),TEA,Kit.ASH)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Canal gateway and ferry hall. The same indexed meshes serve both banks.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/xinhai_joinery.gd")
 const TILE = Color("204954")
 const JADE = Color("327975")
 const RED = Color("a93725")
@@ -155,6 +155,7 @@ static func _bamboo(m: Kit, p: Vector3, lean: float):
 func hall(parent: Node3D, bank: float):
 	if not landing:
 		var m := Kit.new()
+		m.lod_error = .085
 		for side in [-1.,1.]:
 			for j in 5:
 				var x: float = side*(3.3+j*2.)

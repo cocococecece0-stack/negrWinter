@@ -39,7 +39,12 @@ func _run():
 		assert(city.tower_material.get_shader_parameter("after_dark")== (mode==1))
 		assert(roofs.blocks.distance_mat.get_shader_parameter("night")== (mode==1))
 		assert(city.canal.water.get_shader_parameter("rain")==float(mode==3))
-		if mode==3: assert(city.line.sky.rain.emitting)
+		if mode==3:
+			await process_frame
+			var sky = city.line.sky
+			assert(sky.rain.emitting)
+			assert(sky.streaks.get_shader_parameter("train_z")==32.)
+			assert(sky.streaks.get_shader_parameter("boat")==Vector2(12026.,7.))
 		assert(demo.weather_environment.environment.fog_density<.006)
 	var view = city.line.view
 	p.position = Canal.HUB+Vector3(26,1,27)

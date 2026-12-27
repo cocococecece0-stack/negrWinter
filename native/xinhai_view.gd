@@ -34,15 +34,29 @@ static func outside(planes: Array[Plane], p: Vector3, half: Vector3) -> bool:
 		if plane.distance_to(p)>plane.normal.abs().dot(half)+.05: return true
 	return false
 
-static func _copy(mm: MultiMesh, source: MultiMesh, origin: Vector3, n: int) -> int:
-	for i in source.instance_count:
-		var t := source.get_instance_transform(i)
-		t.origin += origin
-		mm.set_instance_transform(n,t)
-		mm.set_instance_color(n,source.get_instance_color(i))
-		if mm.use_custom_data: mm.set_instance_custom_data(n,source.get_instance_custom_data(i))
-		n += 1
-	return n
+# Prepare immutable instance data when streaming, never read MultiMesh back
+# from the rendering thread while the camera pans. Each cell owns its buffers.
+func store_cell(body: StaticBody3D, street: Array, towers: Array):
+	var offset := body.position-Vector3(12000.,0.,0.)
+	for key in ["distant_street","distant_towers"]:
+		var road: bool = key=="distant_street"
+		var data := PackedFloat32Array()
+		for item in (street if road else towers):
+			var p: Vector3 = item[0]+offset
+			var size: Vector3 = item[1]
+			var c: Color = item[2]
+			data.append_array(PackedFloat32Array([
+				size.x,0,0,p.x, 0,size.y,0,p.y, 0,0,size.z,p.z, c.r,c.g,c.b,c.a]))
+			if road: data.append_array(PackedFloat32Array([float(item[3])*.25,0,0,1]))
+		body.set_meta(key,data)
+
+static func _upload(mm: MultiMesh, data: PackedFloat32Array, stride: int):
+	var count := data.size()/stride
+	if count>mm.instance_count: mm.instance_count = count
+	if count:
+		data.resize(mm.instance_count*stride)
+		mm.buffer = data
+	mm.visible_instance_count = count
 
 func update(line, camera: Camera3D):
 	var city = line.city
@@ -93,20 +107,22 @@ func update(line, camera: Camera3D):
 			var door := outside(planes,hall.global_position+Vector3(0,2,25.*hall.bank),Vector3(2.15,2.2,.4))
 			var visible_inside: bool = not perspective or (not outside_room and absf(local.x)<13.2 and local.z*hall.bank<45.2 and local.y<5.6) or (outside_room and not door)
 			hall.get_node("Exhibit").visible = visible_inside
+			hall.get_node("InteriorLights").visible = visible_inside
+			hall.get_node("FerryScreens").visible = not closed
+			hall.get_node("WaitingRooms").visible = not closed
 			hall.machine.visible = visible_inside
 			hall.display.visible = visible_inside
 	interior = closed
 	if mask==last_mask: return
 	last_mask = mask
-	var n := 0
-	var k := 0
+	var high := PackedFloat32Array()
+	var low := PackedFloat32Array()
 	bit = 1
 	for tile in city.tiles.values():
 		if not tile.has_node("CanalTowers"): continue
 		if mask & bit:
-			var offset: Vector3 = tile.global_position-line.global_position
-			n = _copy(skyline.multimesh,tile.get_node("CanalTowers").multimesh,offset,n)
-			k = _copy(streets.multimesh,tile.get_node("CanalStreet").multimesh,offset,k)
+			high.append_array(tile.get_meta("distant_towers"))
+			low.append_array(tile.get_meta("distant_street"))
 		bit <<= 1
-	skyline.multimesh.visible_instance_count = n
-	streets.multimesh.visible_instance_count = k
+	_upload(skyline.multimesh,high,16)
+	_upload(streets.multimesh,low,20)

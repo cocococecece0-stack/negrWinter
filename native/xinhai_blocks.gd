@@ -1,6 +1,6 @@
 extends RefCounted
 ## Six roof plans on the original lots. All dimensions are in metres.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/xinhai_joinery.gd")
 const TONES := [Color("377674"),Color("4e6680"),Color("84635a"),Color("39576b"),Color("36857f"),Color("73596b")]
 const INK := Color("1e3846")
 const GOLD := Color("dbab62")
@@ -57,7 +57,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 	var key := Vector3i(plan,int(open),int(center.x*center.z>0))
 	if not modules.has(key):
 		var m := Kit.new()
-		m.lod_error = .10
+		m.lod_error = .065
 		_front(m,plan,open)
 		m.pose = Transform3D(Basis(Vector3.UP,PI*.5 if key.z else -PI*.5),Vector3(13 if key.z else -13,0,-10))
 		city.fronts._highrise(m,true,open,plan%4)
@@ -104,7 +104,7 @@ func _front(m: Kit, plan: int, open: bool):
 		m.jamb(Vector3(x,.28,.41),Vector3(4.19,.56,.81),CREAM)
 		m.fine_detail = true
 		if i%2==plan%2:
-			m.lettering(SHOP[(i+plan)%6],Vector3(x,3.91,.45),3.64,.53,lamp)
+			m.lettering(SHOP[((i>>1)+plan)%6],Vector3(x,3.91,.45),3.64,.53,lamp)
 		for j in 4:
 			var at := Vector3(x+(j-1.5)*.94,0,.44)
 			var h := .52+.19*posmod(plan+i+j,4)
@@ -124,13 +124,29 @@ func _front(m: Kit, plan: int, open: bool):
 	m.box(at,Vector3(.22,4.06,1.3),accent,Kit.PAINT)
 	for s in [-1.,1.]:
 		m.pose = Transform3D(Basis(Vector3.UP,s*PI*.5),at+Vector3.RIGHT*s*.12)
-		for j in 3:
-			m.box(Vector3(0,1.22*(j-1),0),Vector3(.69,.69,.05),lamp,Kit.LIGHT,Basis(Vector3.BACK,PI*.25))
+		for y in [-1.78,1.78]:
+			m.strip(Vector3(-.55,y,.012),Vector3(.55,y,.012),.048,Vector3.BACK,GOLD)
+		var words: String = ["茶山","山水","山川","江山","茶山","山水"][plan]
+		for j in 2:
+			var offset := Vector3(0,.76-j*1.52,.022)
+			for stroke in SIGNS[words[j]]:
+				var a := Vector3(stroke[0],stroke[1],0)*.11
+				var b := Vector3(stroke[2],stroke[3],0)*.11
+				m.strip(a+offset,b+offset,.089,Vector3.BACK,lamp,Kit.LIGHT)
 	m.pose = Transform3D.IDENTITY
+
+# Hand-drawn vertical shop lettering. No CJK font dependency on mobile.
+const SIGNS := {
+	"山":[[0,5,0,-4],[-4,2,-4,-4],[-4,-4,4,-4],[4,2,4,-5]],
+	"水":[[0,5,0,-5],[0,-5,-1.5,-4],[-4.5,1,-1.5,1],[-1.5,1,-2.5,-2],[-2.5,-2,-4.5,-4],[4,3,1,0],[0,2,2,-2],[2,-2,4.5,-4]],
+	"川":[[-3.3,4,-3.3,-1],[-3.3,-1,-4.4,-4.6],[0,3.6,0,-3],[3.6,4.5,3.6,-4.7]],
+	"江":[[-4.4,4,-3,3],[-4.7,1,-3.3,0],[-4.5,-4.5,-3,-1.6],[-1,3.5,4,3.5],[1.5,3.5,1.5,-3.3],[-2,-3.3,4.7,-3.3]],
+	"茶":[[-4,4,4,4],[-2,5,-2,2.7],[2,5,2,2.7],[0,2.8,-2.1,.8],[-2.1,.8,-4.6,-.3],[0,2.8,2.2,.8],[2.2,.8,4.6,-.3],[-3,-1,3,-1],[0,.5,0,-5],[-1,-2,-3.8,-4.2],[1,-2,3.8,-4.2]]
+}
 
 func _shaft(plan: int) -> ArrayMesh:
 	var m := Kit.new()
-	m.lod_error = .105
+	m.lod_error = .078
 	for s in [-1.,1.]:
 		var x: float = s*(9.-plan%3*2.)
 		m.jamb(Vector3(x,16,10.14),Vector3(.63,32,.45),INK,Kit.METAL)

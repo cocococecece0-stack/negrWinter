@@ -12,7 +12,7 @@ const Terminal = preload("res://native/xinhai_terminals.gd")
 const Port = preload("res://native/xinhai_port.gd")
 var riding := false
 var mask := 0
-var shape := SphereMesh.new()
+var shape: Mesh
 var cloth := StandardMaterial3D.new()
 var roofs := preload("res://native/xinhai_roofs.gd").new()
 
@@ -50,9 +50,31 @@ var step := 0
 var failed := false
 var water := ShaderMaterial.new()
 
+# Same smooth surface at arm's length. Share vertices between the two
+# index buffers, skipping the zero-area triangles on the poles.
+static func _walker_shape() -> Mesh:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 10
+	sphere.rings = 5
+	var data := sphere.get_mesh_arrays()
+	if data[Mesh.ARRAY_VERTEX].size()!=77: return sphere
+	var levels := {}
+	for step in [1,2]:
+		var indices := PackedInt32Array()
+		for j in range(0,6,step):
+			for i in range(0,10,step):
+				var a: int = j*11+i
+				var b: int = a+11*step
+				if j!=0: indices.append_array(PackedInt32Array([a,a+step,b]))
+				if j+step!=6: indices.append_array(PackedInt32Array([a+step,b+step,b]))
+		if step==1: data[Mesh.ARRAY_INDEX] = indices
+		else: levels[.099] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],levels)
+	return mesh
+
 func _init():
-	shape.radial_segments = 10
-	shape.rings = 5
+	shape = _walker_shape()
 	cloth.vertex_color_use_as_albedo = true
 	water.shader = preload("res://native/xinhai_canal.gdshader")
 	var heights := PackedVector4Array()
@@ -195,6 +217,8 @@ func build(city, body, rng):
 				roofs.hall(room,room.bank)
 			roofs.blocks.block(city,body,towers,street,center,height,hall,plan)
 	_avenue(city,body,street)
+	if city.line:
+		city.line.view.store_cell(body,street,towers)
 	var outside := []
 	for part in body.get_children():
 		if part is GeometryInstance3D: outside.append(part)
