@@ -154,25 +154,41 @@ static func _bamboo(m: Kit, p: Vector3, lean: float):
 			m.face(leaf,mid-width,end,mid+width,green,Kit.PAINT)
 			m.face(leaf,mid+width,end,mid-width,green,Kit.PAINT)
 
+func _screen_frame(carved: bool) -> ArrayMesh:
+	var m := Kit.new()
+	m.lod_error = .085
+	for side in [-1.,1.]:
+		for j in 5:
+			var x: float = side*(3.3+j*2.)
+			if carved:
+				for y in [.51,3.77]:
+					m.box(Vector3(x,y,.042),Vector3(1.95,.57 if y<1. else .38,.21),RED,Kit.ASH)
+				for y in [.82,3.58]:
+					m.box(Vector3(x,y,.124),Vector3(1.96,.105,.25),GOLD,Kit.METAL)
+				continue
+			m.box(Vector3(x,2.26,0),Vector3(1.7,2.69,.21),TILE,Kit.GLASS)
+			for k in 4:
+				m.box(Vector3(x+(k-1.5)*.39,2.26,.143),Vector3(.055,2.66,.065),GOLD,Kit.METAL)
+			for y in [1.34,2.78,3.26]:
+				m.box(Vector3(x,y,.144),Vector3(1.77,.06,.09),GOLD,Kit.METAL)
+		for x in [3.3,9.3]:
+			_lantern(m,Vector3(x*side,2.76,.89))
+	for i in 23:
+		m.box(Vector3(i*1.1-12.1,4.12,.62),Vector3(.15,.19,1.51),RED,Kit.PAINT)
+	m.box(Vector3(0,4.24,.63),Vector3(26.,.16,1.63),JADE,Kit.INLAY)
+	m.box(Vector3(0,4.14,1.42),Vector3(26.,.095,.08),GOLD,Kit.METAL)
+	return m.bake()
+
 func hall(parent: Node3D, bank: float):
-	if not landing:
-		var m := Kit.new()
-		m.lod_error = .085
-		for side in [-1.,1.]:
-			for j in 5:
-				var x: float = side*(3.3+j*2.)
-				m.box(Vector3(x,2.26,0),Vector3(1.7,2.69,.21),TILE,Kit.GLASS)
-				for k in 4:
-					m.box(Vector3(x+(k-1.5)*.39,2.26,.143),Vector3(.055,2.66,.065),GOLD,Kit.METAL)
-				for y in [1.34,2.78,3.26]:
-					m.box(Vector3(x,y,.144),Vector3(1.77,.06,.09),GOLD,Kit.METAL)
-			for x in [3.3,9.3]:
-				_lantern(m,Vector3(x*side,2.76,.89))
-		for i in 23:
-			m.box(Vector3(i*1.1-12.1,4.12,.62),Vector3(.15,.19,1.51),RED,Kit.PAINT)
-		m.box(Vector3(0,4.24,.63),Vector3(26.,.16,1.63),JADE,Kit.INLAY)
-		m.box(Vector3(0,4.14,1.42),Vector3(26.,.095,.08),GOLD,Kit.METAL)
-		landing = m.bake()
+	if not landing: landing = _screen_frame(false)
 	var node := Kit.place(parent,landing,"FerryScreens",98.)
 	node.position.z = 24.76*bank
 	node.rotation.y = PI if bank>0 else 0.
+	if parent.index==1:
+		# Keep the old screen as a far proxy. Godot selects the near
+		# children together, with one switch distance for the entire front.
+		node.visibility_range_begin = 44.
+		node.visibility_range_begin_margin = 2.
+		var close := Kit.place(node,_screen_frame(true),"CarvedFrame",0.)
+		close.visibility_parent = NodePath("..")
+		preload("res://native/xinhai_lantern_hall.gd").front(node)
