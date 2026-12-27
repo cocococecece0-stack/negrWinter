@@ -13,13 +13,20 @@ uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform float rain_wetness : hint_range(0.,1.) = 0.;
+uniform float frost = 0.;
+uniform bool obsidian = false;
+uniform bool night_rain = false;
 varying flat float kind;
+varying flat float top;
+varying vec3 world;
 varying vec2 metres;
 varying vec3 tint;
 void vertex(){
 	kind = round(INSTANCE_CUSTOM.r * 4.);
 	tint = COLOR.rgb;
 	vec3 pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	world = pos;
+	top = NORMAL.y;
 	vec3 axis = abs(NORMAL.y)>.5 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	vec3 across = cross(axis,NORMAL);
 	metres = vec2(dot(pos,across),dot(pos,axis));
@@ -27,7 +34,10 @@ void vertex(){
 	BINORMAL = axis;
 }
 void fragment(){
-	float near_detail = 1.-smoothstep(30.,92.,length(VERTEX));
+	float distance_m = length(VERTEX);
+	float near_detail = 1.-smoothstep(30.,92.,distance_m);
+	vec3 radiance = vec3(0.);
+	float metalness = 0.;
 	vec3 colour = tint;
 	float rough = .84;
 	vec3 bump = vec3(.5,.5,1.);
@@ -38,9 +48,12 @@ void fragment(){
 		float damp = smoothstep(.35,.74,texture(asphalt_r,metres*.071).r);
 		rough = mix(.21,.72,texture(asphalt_r,st).r) * mix(1.,.65,damp);
 		colour *= 1.-.23*damp;
-		bump = texture(asphalt_n,st).rgb;
+		if(distance_m<92.) bump = texture(asphalt_n,st).rgb;
 		strength = .67;
-		float puddle = smoothstep(.35,.68,texture(asphalt_r,metres*.035).r)*rain_wetness;
+		float puddle = 0.;
+		if(rain_wetness>.0) {
+			puddle = smoothstep(.35,.68,texture(asphalt_r,metres*.035).r)*rain_wetness;
+		}
 		rough = mix(rough,.075,puddle);
 		colour *= mix(1.,.56,puddle);
 		strength *= 1.-.85*puddle;
@@ -62,27 +75,71 @@ void fragment(){
 			bump.xy += delta/max(r,.001)*ripple*.86;
 			strength += abs(ripple);
 			rough += .19*abs(ripple);
+			// Stretch lamp colours along the viewing direction in wet patches.
+			vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+			vec2 hit = world.xz+ray.xz*(5.86/max(.18,ray.y))+delta*ripple*.27;
+			vec2 lamp = abs(mod(hit+50.,100.)-50.);
+			vec2 separation = (lamp-vec2(6.8,lamp.y<29.?19.:39.))*vec2(.95,.32);
+			float halo = 1./(1.+dot(separation,separation)*2.);
+			radiance += vec3(1.,.57,.23)*halo*puddle*(night_rain ? 1.3 : .24);
+		}
+		if(frost>0. && distance_m<92.) {
+			// Intersections use the closest of the two crossing streets.
+			vec2 road = abs(mod(world.xz+50.,100.)-50.);
+			float curb = min(road.x,road.y);
+			float tracks = abs(abs(curb-3.45)-.84);
+			float tread = 1.-smoothstep(.11,.27,tracks);
+			float grain = texture(snow,metres*.23).r;
+			float bank = smoothstep(4.7,6.99,curb+1.4*(grain-.77));
+			float slush = clamp(bank+frost*(.12+.24*grain),0.,1.)*(1.-.92*tread)*near_detail;
+			colour = mix(colour,vec3(.53,.63,.72)*grain,slush);
+			rough = mix(rough,.9,slush);
+			rough *= 1.-.25*tread*near_detail;
+			strength *= 1.-.5*slush;
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;
 		colour *= .63 + .56*texture(snow,st).rgb;
-		bump = texture(snow_n,st).rgb;
-		rough = .92;
+		if(distance_m<92.) bump = texture(snow_n,st).rgb;
+		float drift = texture(snow,metres*.037).r;
+		colour *= .84+.26*drift;
+		rough = .76+.19*drift;
 		strength = .28;
 	} else if(kind > 2.5 && kind < 3.5){
 		vec2 st = metres*.56;
 		float grain = dot(texture(metal,st).rgb,vec3(.21,.72,.07));
 		colour *= .68 + 1.7*grain;
-		bump = texture(metal_n,st).rgb;
+		if(distance_m<92.) bump = texture(metal_n,st).rgb;
 		rough = .26+.55*texture(metal_r,st).r;
-		METALLIC = .28;
+		metalness = .28;
 	} else if(kind > 3.5){
 		vec2 st = metres*.48;
 		colour *= .48+1.35*texture(cement,st).rgb;
-		bump = texture(cement_n,st).rgb;
+		if(distance_m<92.) bump = texture(cement_n,st).rgb;
 		rough = .79;
+		if(obsidian) {
+			// Stagger courses on walls; use wider, square flags on the walkways.
+			vec2 tile = metres*(abs(top)>.5 ? vec2(.7) : vec2(.59,1.24));
+			if(abs(top)<.5) tile.x += .5*mod(floor(tile.y),2.);
+			vec2 edge = .5-abs(fract(tile)-.5);
+			float bevel = 1.-smoothstep(.004,.024,min(edge.x,edge.y));
+			float joint = bevel*near_detail;
+			colour *= vec3(.81,.79,.96)*(1.-.58*joint);
+			rough = .46+.32*joint;
+			metalness = .13;
+			if(top>.5) {
+				float pulse = .5+.5*sin(world.z*.38+world.x*.22-TIME*.82);
+				radiance += vec3(.044,.14,.20)*joint*pulse;
+			}
+		} else if(rain_wetness>0. && top>.5 && world.y<.03) {
+			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*rain_wetness;
+			colour *= 1.-.27*wet;
+			rough = mix(rough,.2,wet);
+		}
 	}
 	ALBEDO = colour;
+	METALLIC = metalness;
+	EMISSION = radiance;
 	ROUGHNESS = rough;
 	NORMAL_MAP = bump;
 	NORMAL_MAP_DEPTH = strength*near_detail;

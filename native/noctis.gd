@@ -19,6 +19,7 @@ const Belfry = preload("res://native/noctis_belfry.gd")
 var tower: Belfry
 const Streets = preload("res://native/noctis_streets.gd")
 var streets := Streets.new()
+var spill := preload("res://native/noctis_lighting.gd").new()
 
 func visit(index: int):
 	if tower and tower.riding: return
@@ -32,6 +33,7 @@ func _ensure_tower():
 		tower.setup(self)
 	tower.sync_roof()
 	tower.visible = true
+	spill.rebuild()
 
 func setup(manager):
 	city = manager
@@ -42,6 +44,8 @@ func setup(manager):
 	for i in 3: _build(i)
 	add_child(streets)
 	streets.setup(self)
+	add_child(spill)
+	spill.setup(self)
 	_refresh()
 	_arrive(mini(progress,2),false)
 
@@ -86,7 +90,7 @@ func _build(i: int):
 	_block(body,stone,seal+Vector3(0,.45,-1.55),Vector3(1.6,1.1,1.),BRASS)
 	for k in 3:
 		glow.append([seal+Vector3(0,1.25+.36*k,-1.55),Vector3(1.1-k*.32,.19,.58),Color.WHITE])
-	city._batch(body,stone,city.basic)
+	city._batch(body,stone,city.basic,true)
 	var light := StandardMaterial3D.new()
 	light.emission_enabled = true
 	lights.append(light)
@@ -104,6 +108,7 @@ func _build(i: int):
 
 func _refresh():
 	streets.refresh()
+	spill.rebuild()
 	for i in 3:
 		var on := progress>i
 		bridges[i].visible = on
@@ -114,7 +119,9 @@ func _refresh():
 func _arrive(index: int, reverse: bool):
 	court = index
 	if court==1: _ensure_tower()
-	elif tower: tower.hide()
+	elif tower:
+		tower.hide()
+		spill.rebuild()
 	var p = city.scene.player
 	p.position = HUB+Vector3(100.*court,1.,-27. if reverse else 33.)
 	p.velocity = Vector3.ZERO
@@ -139,7 +146,9 @@ func update(player):
 		if district!=court:
 			court = district
 			if court==1: _ensure_tower()
-			elif tower: tower.hide()
+			elif tower:
+				tower.hide()
+				spill.rebuild()
 		city.pin.visible = false
 		return
 	if court==1 and player.position.x>HUB.x+118.:

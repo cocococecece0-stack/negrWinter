@@ -7,6 +7,15 @@ func open_city():
 	demo.world.progress["aurelia_stage"] = 3
 	demo.world.progress["aurelia_ending"] = "send"
 	assert(city.travel(9))
+	assert(city.tower_material.get_shader_parameter("canal_city"))
+	assert(is_zero_approx(city.basic.get_shader_parameter("frost")))
+	var heights: PackedVector4Array = city.canal.water.get_shader_parameter("heights")
+	assert(heights.size()==9)
+	for cell in range(-4,5):
+		var gen := RandomNumberGenerator.new()
+		gen.seed = 8831 + (120+cell)*997
+		for j in 4:
+			assert(is_equal_approx(heights[cell+4][j],gen.randi_range(8,26)*3.15))
 	demo.transit.toggle()
 	await process_frame
 	await process_frame
@@ -195,6 +204,13 @@ func noctis_route():
 	assert(entry.is_visible_in_tree())
 	demo.transit.handle(entry.get_global_rect().get_center())
 	assert(city.night_city and not city.line and not city.xinhai)
+	assert(city.basic.get_shader_parameter("obsidian"))
+	assert(not city.tower_material.get_shader_parameter("canal_city"))
+	await physics_frame
+	await physics_frame
+	var spill = city.night_city.spill
+	assert(spill.slots.size()==(3 if city.Visual.mobile() else 6))
+	assert(spill.slots[0].visible and not spill.slots[0].shadow_enabled)
 	assert(not demo.get_node("Snowfall").visible)
 	for i in 3:
 		var night = city.night_city
@@ -240,6 +256,7 @@ func noctis_route():
 	await belfry_route()
 	await lower_route()
 	assert(city.travel(9) and not city.night_city and city.line.grid==7)
+	assert(not city.basic.get_shader_parameter("obsidian"))
 	assert(city.line.machines==3)
 	print("PASS: Noctis unlock, fall, seals, solid spans, reverse passage, resume and return")
 

@@ -7,6 +7,8 @@ uniform bool after_dark = false;
 uniform vec3 horizon : source_color = vec3(0.996, 0.467, 0.494);
 uniform vec3 zenith : source_color = vec3(0.251, 0.404, 0.518);
 uniform bool brick = false;
+uniform float frost = 0.;
+uniform bool canal_city = false;
 varying vec2 metres;
 varying vec3 world;
 varying vec3 facing;
@@ -48,7 +50,11 @@ void fragment(){
 	float x = abs(facing.x) > .5 ? world.z : world.x;
 	vec2 cell = vec2(x / (tower ? 1.6 : 3.15), (world.y-.25)/3.15);
 	vec2 uv = fract(cell);
-	float light = fract(sin(dot(floor(cell),vec2(13.37,91.73)))*4375.51);
+	// Independent room patterns on parallel facades. Avoid high-frequency sin hashes.
+	float plane = abs(facing.x)>.5 ? world.x : world.z;
+	vec3 seed3 = fract(vec3(floor(cell),floor(plane*2.))*vec3(.1031,.1030,.0973));
+	seed3 += dot(seed3,seed3.yzx+33.33);
+	float light = fract((seed3.x+seed3.y)*seed3.z);
 	float pane = step(tower ? .065 : .21,abs(uv.x-.5));
 	float aperture = step(abs(uv.x-.5),tower ? .46 : .33)*step(abs(uv.y-.51),tower ? .405 : .275);
 	aperture *= step(.019,abs(uv.x-.5))*step(.018,abs(uv.y-.62));
@@ -57,6 +63,15 @@ void fragment(){
 	vec3 photo = texture(wall,st).rgb;
 	vec3 stone = brick ? photo*mix(vec3(1.),tint.rgb,.33) : tint.rgb*(.45+1.45*photo);
 	stone *= .76+.24*frame;
+	float detail_m = length(VERTEX);
+	float close_up = 1.-smoothstep(38.,85.,detail_m);
+	float ledge = smoothstep(.02,.13,uv.y)* (1.-smoothstep(.13,.22,uv.y));
+	float ambient = smoothstep(-.2,3.6,world.y);
+	stone *= (.72+.28*ambient)*(1.-.24*ledge*close_up);
+	if(frost>0.){
+		float snow_line = 1.-smoothstep(.009,.05,abs(uv.y-.214));
+		stone = mix(stone,vec3(.72,.81,.9),snow_line*frost*close_up);
+	}
 	vec3 glass = mix(vec3(.025,.056,.083),vec3(.19,.30,.36),clamp(VIEW.y+.45,0.,1.));
 	if(tower){
 		vec3 ray = reflect(-VIEW,NORMAL);
@@ -68,13 +83,15 @@ void fragment(){
 		if(after_dark){glass = mix(glass*vec3(.08,.14,.29),reflected,.55);}
 	}
 	glass *= .76+.24*pane;
-	float roof = step(.6,tower ? abs(facing.y) : facing.y);
+	float roof = step(.6,abs(facing.y));
 	float fade = 1.-smoothstep(100.,235.,length(VERTEX));
 	aperture *= (1.-roof)*fade;
 	ALBEDO = mix(mix(stone,glass,aperture),tower ? vec3(.16,.21,.24) : vec3(.67,.76,.83),roof);
 	ROUGHNESS = mix(.87,.19,aperture);
-	NORMAL_MAP = texture(wall_n,st).rgb;
-	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*(1.-aperture)*(1.-roof)*fade;
+	if(facing.y<-.6) ALBEDO = stone*.75;
+	NORMAL_MAP = vec3(.5,.5,1.);
+	if(detail_m<92. && aperture<.99) NORMAL_MAP = texture(wall_n,st).rgb;
+	NORMAL_MAP_DEPTH = (brick ? .76 : .44)*(1.-aperture)*(1.-roof)*close_up;
 	EMISSION = vec3(.96,.53,.22)*step(after_dark ? .56 : .81,light)*aperture*(after_dark ? 1.35 : .75);
 	if(tower && aperture>0. && length(VERTEX)<72.){
 		vec3 sight = mat3(INV_VIEW_MATRIX)*(-VIEW);
@@ -85,6 +102,11 @@ void fragment(){
 		float lit = step(after_dark ? .56 : .81,light);
 		EMISSION = mix(EMISSION,room*lit*(after_dark ? 1.35 : .75),clear);
 		ALBEDO = mix(ALBEDO,room*.27,clear*.32);
+	}
+	if(canal_city && roof<.5){
+		float band = 1.-smoothstep(.012,.026,abs(fract((world.y-.25)/12.6)-.5));
+		vec3 neon = mix(vec3(.08,.73,.76),vec3(1.,.29,.09),step(tint.b,tint.r));
+		EMISSION += neon*band*fade*.86;
 	}
 	if(tower && echo_radius >= 0.){
 		float radius = reverse_echo ? 224.-echo_radius : echo_radius;

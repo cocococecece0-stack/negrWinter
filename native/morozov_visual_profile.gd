@@ -1,39 +1,129 @@
-extends Node
-## Visual-first mobile quality configuration for iPhone 11 Pro / A13.
-## Never infer actual device FPS from desktop CI.
-const MOBILE_SCALE := 0.85
-const MOBILE_SHADOW_DISTANCE := 38.0
+extends RefCounted
+## Same explicit graphics choice as the campaign. Never change quality on an FPS estimate.
+const Quality = preload("res://native/quality.gd")
+
+static func mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("ios") or OS.get_cmdline_user_args().has("--touch")
+
+static func selected() -> int:
+	var fallback := Quality.SHARP if mobile() else Quality.ULTRA
+	var config := ConfigFile.new()
+	if config.load("user://tide.cfg")!=OK: return fallback
+	var choice = config.get_value("graphics","quality",fallback)
+	return choice if choice is int and choice in [0,1,2] else fallback
 
 static func apply(scene: Node3D, environment_node: WorldEnvironment, sun: DirectionalLight3D) -> void:
-	var mobile := OS.has_feature("mobile") or OS.has_feature("ios") or OS.get_cmdline_user_args().has("--touch")
 	var env := environment_node.environment
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128 if mobile() else Sky.RADIANCE_SIZE_256
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color(0.12, 0.19, 0.30)
-	sky.sky_horizon_color = Color(0.42, 0.52, 0.64)
-	sky.ground_bottom_color = Color(0.16, 0.19, 0.24)
-	sky.ground_horizon_color = sky.sky_horizon_color
-	sky.sun_angle_max = 12.0
+	sky.sky_curve = .22
+	sky.ground_curve = .13
 	env.sky.sky_material = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.background_color = Color(0.19, 0.25, 0.34)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.38, 0.47, 0.62)
-	env.ambient_light_energy = 0.65
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.47, 0.56, 0.67)
-	env.fog_density = 0.012
-	sun.light_color = Color(0.77, 0.85, 1.0)
-	sun.light_energy = 1.35
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = MOBILE_SHADOW_DISTANCE if mobile else 65.0
-	if mobile:
-		# Keep materials and atmosphere; reduce pixel cost instead of disabling effects.
-		var viewport := scene.get_viewport()
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		viewport.scaling_3d_scale = MOBILE_SCALE
+	sun.light_color = Color(.77,.85,1.)
+	sun.shadow_normal_bias = .85
+	sun.shadow_bias = .045
+	var mode := selected()
+	var viewport := scene.get_viewport()
+	var renderer := RenderingServer.get_current_rendering_method()
+	var spec: Dictionary = Quality.new().preset(mode,mobile(),renderer)
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_scale = spec.scale
+	viewport.msaa_3d = spec.msaa
+	sun.shadow_enabled = spec.shadow
+	sun.directional_shadow_max_distance = spec.shadow_distance
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if mobile() or mode!=Quality.ULTRA else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_split_1 = .24 if mobile() else .13
+	sun.directional_shadow_fade_start = .8
+	env.glow_enabled = spec.glow
+	env.glow_intensity = .46
+	env.glow_bloom = .035
+	env.glow_hdr_threshold = 1.12
+	env.ssr_enabled = spec.ssr and not mobile()
+	env.ssao_enabled = spec.ssao and not mobile()
+	env.ssao_radius = 1.45
+	env.ssao_intensity = 1.25
+	env.ssr_max_steps = 48
 
+# Reset every property owned here when crossing cities. The weather and chapter
+# own the base colours, which are already set before these accents are applied.
+static func atmosphere(city, mode: int):
+	var env: Environment = city.scene.weather_environment.environment
+	var sun: DirectionalLight3D = city.scene.weather_sun
+	var sky := env.sky.sky_material as ProceduralSkyMaterial
+	var kind := 3 if city.night_city else 2 if city.xinhai else 1 if city.aurelia else 0
+	var angle := Vector3(-23,-32,0)
+	var tint := Color("ffdbb3")
+	var exposure := 1.02
+	var scatter := .19
+	var frost := 0.
+	var dark := false
+	if kind==0:
+		frost = [.36,.53,.94][mode]
+		dark = mode==1
+		if dark:
+			angle = Vector3(-42,37,0)
+			tint = Color("accbff")
+			exposure = 1.12
+			scatter = .06
+		elif mode==2:
+			angle = Vector3(-52,-28,0)
+			tint = Color("cfe2f5")
+			scatter = .035
+		var lamps = city.scene.get_node("WinterStreet")
+		lamps.materials.ice.roughness = .23 if mode==2 else .135
+		lamps.materials.snow.roughness = .93 if mode==2 else .81
+		city.scene.facades.lit_glass.emission_energy_multiplier = [1.35,2.15,1.6][mode]
+	elif kind==1:
+		dark = city.chapter.night
+		var wet: bool = city.chapter.raining
+		angle = Vector3(-36,52,0) if dark else Vector3(-18,-57,0)
+		tint = Color("a1beeb") if dark else (Color("c5d4e3") if wet else Color("ffcd94"))
+		exposure = 1.06 if dark else (.96 if wet else .88)
+		scatter = .04 if wet or dark else .29
+	elif kind==2:
+		angle = Vector3(-26,58,0)
+		tint = Color("ffdeb0")
+		sky.sky_top_color = Color("214972")
+		sky.sky_horizon_color = Color("f4b683")
+		env.fog_light_color = Color("879db1")
+		env.fog_density = .008
+		env.ambient_light_color = Color("95abca")
+		env.ambient_light_energy = .77
+		city.canal.water.set_shader_parameter("horizon",sky.sky_horizon_color)
+		city.canal.water.set_shader_parameter("zenith",sky.sky_top_color)
+	else:
+		dark = true
+		angle = Vector3(-31,24,0)
+		tint = Color("b3c3ff")
+		sky.sky_top_color = Color("090821")
+		sky.sky_horizon_color = Color("635285")
+		env.fog_light_color = Color("493e6b")
+		env.fog_density = .009
+		env.ambient_light_color = Color("948dbe")
+		env.ambient_light_energy = .55
+		sun.light_energy = .58
+		scatter = .08
+		exposure = 1.14
+	sun.rotation_degrees = angle
+	sun.light_color = tint
+	env.fog_sun_scatter = scatter
+	env.tonemap_exposure = exposure
+	sky.ground_horizon_color = sky.sky_horizon_color
+	sky.ground_bottom_color = sky.sky_top_color.darkened(.42)
+	for material in [city.tower_material,city.masonry]:
+		material.set_shader_parameter("after_dark",dark)
+		material.set_shader_parameter("horizon",sky.sky_horizon_color)
+		material.set_shader_parameter("zenith",sky.sky_top_color)
+		material.set_shader_parameter("canal_city",kind==2)
+		material.set_shader_parameter("frost",frost)
+	city.basic.set_shader_parameter("frost",frost)
+	city.basic.set_shader_parameter("obsidian",kind==3)
+	city.basic.set_shader_parameter("rain_wetness",1. if kind==1 and city.chapter.raining else 0.)
+	city.basic.set_shader_parameter("night_rain",kind==1 and dark)

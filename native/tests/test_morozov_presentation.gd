@@ -36,10 +36,23 @@ func _run() -> void:
 	assert(street.materials["concrete"].normal_texture.get_width() == 1024)
 	var weather = demo.get_node("Weather")
 	assert(weather.environment.sky.sky_material is ProceduralSkyMaterial)
+	var profile = preload("res://native/morozov_visual_profile.gd")
+	var spec: Dictionary = profile.Quality.new().preset(profile.selected(),profile.mobile(),RenderingServer.get_current_rendering_method())
+	assert(is_equal_approx(root.scaling_3d_scale,spec.scale))
+	assert(root.msaa_3d==spec.msaa)
+	assert(street.materials.ice.normal_enabled and street.materials.ice.clearcoat_enabled)
+	assert(street.lighting.lights[0].distance_fade_enabled)
+	if profile.mobile():
+		assert(not weather.environment.ssr_enabled and not weather.environment.ssao_enabled)
+	var frost: float = demo.districts.basic.get_shader_parameter("frost")
+	weather.set_weather(2)
+	assert(demo.districts.basic.get_shader_parameter("frost")>frost)
 	var day: float = street.lighting.lights[0].light_energy
 	weather.set_weather(1)
 	assert(street.lighting.lights[0].light_energy > day)
 	assert(weather.environment.sky.sky_material.sky_top_color.b < .1)
+	assert(demo.districts.masonry.get_shader_parameter("after_dark"))
+	assert(demo.districts.tower_material.get_shader_parameter("after_dark"))
 	weather.set_weather(0)
 	var player = demo.player
 	var hands = player.viewmodel

@@ -24,6 +24,11 @@ var signals := 0
 var message := ""
 var seconds := 0.0
 var scene
+const Visual = preload("res://native/morozov_visual_profile.gd")
+
+func _weather_light(mode: int):
+	if not aurelia: Visual.atmosphere(self,mode)
+
 var tower_material := ShaderMaterial.new()
 var masonry := ShaderMaterial.new()
 var basic := ShaderMaterial.new()
@@ -96,6 +101,9 @@ func configure(owner_scene):
 	pin.add_child(beacon)
 	pin.hide()
 	scene.player.camera.far = 235
+	var weather = scene.get_node("Weather")
+	weather.weather_changed.connect(_weather_light)
+	_weather_light(weather.mode)
 	stream(Vector3.ZERO)
 
 func _ground(pos: Vector3, width: float):
@@ -126,7 +134,7 @@ func point(i: int) -> Vector3:
 func relay(i: int) -> Vector3:
 	return point(i) + STOPS[i]
 
-func _batch(parent: Node3D, items: Array, mat: Material):
+func _batch(parent: Node3D, items: Array, mat: Material, structure := false):
 	if items.is_empty(): return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -144,7 +152,8 @@ func _batch(parent: Node3D, items: Array, mat: Material):
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = mm
 	batch.material_override = mat
-	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not structure and mat!=tower_material and mat!=masonry:
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(batch)
 
 func _build(key: Vector2i):
@@ -316,20 +325,8 @@ func travel(i: int) -> bool:
 	scene.get_node("Snowfall").visible = not aurelia and not xinhai and i!=10
 	scene.get_node("Snowfall").particles.restart()
 	scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
-	if night_city:
-		scene.weather_sun.light_color = Color("d5c1ff")
-	elif xinhai:
-		tower_material.set_shader_parameter("after_dark",false)
-		var sky = scene.weather_environment.environment.sky.sky_material
-		tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
-		tower_material.set_shader_parameter("zenith",sky.sky_top_color)
-		scene.weather_sun.light_color = Color("ffeed5")
-		canal.update(self,p)
-	elif aurelia:
-		chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
-	else:
-		tower_material.set_shader_parameter("after_dark",false)
-		scene.weather_sun.light_color = Color(.77,.85,1)
+	if xinhai: canal.update(self,p)
+	if aurelia: chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
 	seconds = 0
 	return true
 

@@ -103,7 +103,7 @@ func _tower():
 	for y in [0.,UP]:
 		_stone(body,a,Vector3(-2,y+.8,0),Vector3(.15,1.8,4),BRASS)
 		_sign(Vector3(-2.3,y+2.6,0),"Спуск" if y>0 else "Подъём · 32 м")
-	city._batch(body,a,city.basic)
+	city._batch(body,a,city.basic,true)
 	add_child(lift)
 	var car := [[Vector3(0,-.24,0),Vector3(3.6,.28,3.6),BRASS,3],
 		[Vector3(0,3.1,0),Vector3(3.6,.25,3.6),INK,4]]
@@ -143,7 +143,7 @@ func _hall(side: int):
 	var trim := []
 	night._gate(body,a,trim,Vector3(0,0,10*side))
 	for bar in trim: a.append([bar[0],bar[1],BLUE if side<0 else ROSE,3])
-	city._batch(body,a,city.basic)
+	city._batch(body,a,city.basic,true)
 	if side<0: _library(body)
 	else: _sky(body)
 	_indicator(origin,side)
@@ -308,6 +308,7 @@ func _save(flag: int) -> bool:
 		failed = flag
 		return false
 	bits |= flag
+	night.spill.rebuild()
 	failed = -1
 	return true
 
@@ -479,7 +480,7 @@ func _roof():
 				var w := 2.-.45*k
 				a.append([foot+Vector3.UP*(6.+k),Vector3(w,1.,w),BRASS,3])
 	_stone(body,a,Vector3(0,.45,-8),Vector3(2.6,1.1,1),INK)
-	city._batch(body,a,city.basic)
+	city._batch(body,a,city.basic,true)
 	var threshold := _body(WEST)
 	var frame := []
 	for side in [-1,1]:

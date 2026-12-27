@@ -11,6 +11,27 @@ func _capture() -> void:
 		push_error("Morozov capture requires a real display renderer.")
 		quit(2)
 		return
+	if OS.get_cmdline_user_args().has("--city-render-test"):
+		var mobile_demo = Demo.instantiate()
+		mobile_demo.sandbox_run = true
+		root.add_child(mobile_demo)
+		mobile_demo.mission._set_stage(3)
+		mobile_demo.mission._process(.016)
+		mobile_demo.districts.signals = 255
+		mobile_demo.player.set_physics_process(false)
+		mobile_demo.player.viewmodel.hide()
+		mobile_demo.get_node("MissionHUD").hide()
+		mobile_demo.get_node("TouchControls").hide()
+		if RenderingServer.get_current_rendering_method()!="mobile" or not is_equal_approx(root.scaling_3d_scale,1.):
+			push_error("Expected Mobile renderer at native internal scale")
+			quit(1)
+			return
+		if await _measure(mobile_demo):
+			print("CITY MOBILE PASS ",RenderingServer.get_current_rendering_method())
+			quit(0)
+		else:
+			quit(1)
+		return
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
 	var demo = Demo.instantiate()
 	demo.sandbox_run = true
@@ -117,5 +138,49 @@ func _capture() -> void:
 		if root.get_texture().get_image().save_png(OUTPUT + "/" + shot[0] + ".png") != OK:
 			quit(1)
 			return
+	if not await _measure(demo):
+		quit(1)
+		return
 	print("MOROZOV_CAPTURE PASS: seventeen Godot viewport frames, ", RenderingServer.get_current_rendering_method())
 	quit(0)
+
+func _measure(demo) -> bool:
+	# Internal render checks only. Do not persist extra images.
+	root.size = Vector2i(640,360)
+	demo.world.progress["aurelia_stage"] = 3
+	demo.world.progress["aurelia_ending"] = "send"
+	demo.world.progress["xinhai_canal"] = 3
+	demo.world.progress["xinhai_grid"] = 7
+	for sample in [[0,Vector3(0,1.1,19),Vector3(-1.5,1.7,6)],
+		[8,Vector3(0,1.65,-42),Vector3(1,0,-54)],
+		[9,Vector3(0,1.7,0),Vector3(24,-.6,3)],
+		[10,Vector3(0,2.,32),Vector3(0,3.,8)]]:
+		if not demo.districts.travel(sample[0]):
+			push_error("Cannot enter render check")
+			return false
+		if sample[0]==0: demo.get_node("Weather").set_weather(2)
+		if sample[0]==8:
+			demo.districts.chapter.lighting(true,false)
+			demo.districts.chapter.set_rain(true,false)
+		var base: Vector3 = demo.districts.point(sample[0])
+		demo.player.position = base+sample[1]
+		demo.player.camera.look_at(base+sample[2])
+		for tick in 3: await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		if frame==null or frame.is_empty():
+			return false
+		frame.resize(64,36,Image.INTERPOLATE_BILINEAR)
+		var low := 1.
+		var high := 0.
+		for y in range(4,32):
+			for x in range(4,60):
+				var value := frame.get_pixel(x,y).get_luminance()
+				low = minf(low,value)
+				high = maxf(high,value)
+		print("CITY LIGHT RANGE ",sample[0]," ",low," ",high,
+			" draws=",root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			" shadow_primitives=",root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
+		if high-low<.03:
+			push_error("Flat city frame")
+			return false
+	return true

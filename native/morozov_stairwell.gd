@@ -1,10 +1,11 @@
 extends Node3D
 ## Traversable stairwell blockout: two flights and landing per floor.
-## All steps are static colliders. A later art pass should replace this geometry.
+## Shared step and rail meshes, independent collision ramps.
 @export var floors := 5
 @export var floor_height := 2.9
 var step_count := 0
 var ramp_count := 0
+var detail := preload("res://native/morozov_instancing.gd").new()
 var concrete := StandardMaterial3D.new()
 var metal := StandardMaterial3D.new()
 
@@ -12,23 +13,22 @@ func _ready() -> void:
 	concrete.albedo_color = Color(0.44, 0.46, 0.47)
 	concrete.roughness = 0.96
 	metal.albedo_color = Color(0.24, 0.27, 0.29)
+	preload("res://native/morozov_surface_detail.gd").apply(concrete,"concrete")
+	metal.metallic = .52
+	metal.roughness = .36
 	_build()
+	detail.build(self)
 
 func _solid(position: Vector3, size: Vector3, material: Material, collidable := true) -> void:
+	detail.box(material,position,size)
+	if not collidable: return
 	var body := StaticBody3D.new()
 	body.position = position
-	var visual := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	visual.mesh = mesh
-	visual.material_override = material
-	body.add_child(visual)
-	if collidable:
-		var collider := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		collider.shape = shape
-		body.add_child(collider)
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	body.add_child(collider)
 	add_child(body)
 
 func _ramp(start: Vector3, finish: Vector3, width: float) -> void:
@@ -71,3 +71,7 @@ func _build() -> void:
 			var t := float(i) / 5.0
 			_solid(Vector3(-2.1, base_y + t * half + 0.55, 3.3 + t * 3.5), Vector3(0.07, 1.1, 0.07), metal)
 			_solid(Vector3(2.1, base_y + half + t * half + 0.55, 6.8 - t * 3.5), Vector3(0.07, 1.1, 0.07), metal)
+		for side in [-1,1]:
+			var angle: float = side*atan2(half,3.5)
+			var y: float = base_y+half+(half*.5*side)+1.08
+			detail.box(metal,Vector3(2.1*side,y,5.05),Vector3(.096,.09,Vector2(half,3.5).length()+.08),null,Basis(Vector3.RIGHT,angle))

@@ -396,14 +396,10 @@ func lighting(dark: bool, persist := true):
 	env.sky.sky_material.sky_top_color = Color("080e22") if night else Color("406784")
 	env.ambient_light_color = Color("657da7") if night else Color("95adc2")
 	env.ambient_light_energy = .62 if night else .82
-	city.tower_material.set_shader_parameter("after_dark",night)
 	for lamp in get_children():
 		if lamp is OmniLight3D: lamp.visible = night
 	if raining: _rain_atmosphere()
-	var sky = env.sky.sky_material
-	sky.ground_horizon_color = sky.sky_horizon_color
-	city.tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
-	city.tower_material.set_shader_parameter("zenith",sky.sky_top_color)
+	city.Visual.atmosphere(city,0)
 	if persist:
 		city.scene.world.progress["aurelia_night"] = night
 		city.scene.world.save_world()
