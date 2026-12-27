@@ -42,6 +42,7 @@ func setup(manager, id: int):
 	_hall()
 	_docks()
 	_ferry()
+	city.canal.roofs.marina.dress(self,city.canal.roofs)
 	_people()
 	city._batch(self,fixed,city.basic)
 	city._batch(self,lit,glow)

@@ -7,6 +7,8 @@ const RED = Color("a93725")
 const GOLD = Color("dfaa52")
 const IVORY = Color("decda2")
 const Quay = preload("res://native/xinhai_quay.gd")
+const Marina = preload("res://native/xinhai_marina.gd")
+var marina := Marina.new()
 var quay := Quay.new()
 var blocks := preload("res://native/xinhai_blocks.gd").new()
 var gates: ArrayMesh
@@ -16,6 +18,7 @@ var landing: ArrayMesh
 func release():
 	blocks.modules.clear()
 	quay = Quay.new()
+	marina = Marina.new()
 	gates = null
 	silhouette = null
 	landing = null

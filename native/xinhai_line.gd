@@ -62,6 +62,7 @@ func setup(manager):
 		city._batch(gate,[[Vector3(1.45,.44,0),Vector3(.15,.88,1.),GOLD,3],
 			[Vector3(1.45,1.7,side*.45),Vector3(.13,2.2,.1),INK,3]],city.basic)
 	city._batch(car,frame,city.basic)
+	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
 	passenger.setup(city.canal.shape,city.canal.cloth,RED,7)
 	passenger.rotation.y = PI*.5

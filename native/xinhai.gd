@@ -8,6 +8,7 @@ const IVORY := Color("e0d7b9")
 const JADE := Color("327b80")
 const RED := Color("ae4236")
 const GOLD := Color("d9a352")
+const Terminal = preload("res://native/xinhai_terminals.gd")
 const Port = preload("res://native/xinhai_port.gd")
 var riding := false
 var mask := 0
@@ -212,6 +213,11 @@ func _avenue(city, body, items: Array):
 		items.append([post+Vector3.UP*3.48,Vector3(3.6,.53,1.),GOLD,3])
 		city._solid(body,post,Vector3(.84,7.1,.84))
 	if z==0. or absf(z)==300.:
+		var stop := 1 if z==0. else (0 if z<0 else 2)
+		Terminal.station(body,stop)
+		if stop!=1:
+			Terminal.viaduct(body,stop)
+			Terminal.plaza(body,stop)
 		var platform := 32. if z==0. else 0.
 		city._solid(body,Vector3(8 if z==0. else -20,1.4,platform-1.3),Vector3(2.4,3.,.38))
 		for side in [-1,1]:
