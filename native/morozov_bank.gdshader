@@ -27,12 +27,20 @@ void vertex() {
 	float rise = VERTEX.y*mix(.96,1.,ice)+(clamp(ridge-.56,-.24,.24)*.29+.28*(drift-.53))*(1.-ice);
 	// Melt scallops in both directions. The low edge stays below grade.
 	VERTEX.xz += vec2(ridge-.51,drift-.53)*.34*(1.-ice);
+	// The Blender skirt and both cut ends are at -40/-42 mm. Do not
+	// let the two height samples displace these open edges above grade.
+	float relief_weight = smoothstep(-.032,.064,VERTEX.y);
+	rise = mix(VERTEX.y,rise,relief_weight);
 	packed_height = max(0.,rise*scale_y);
 	// Sink below grade before refreshing the visible list. No alpha pass.
 	float close = 1.-smoothstep(16.,26.,distance(CAMERA_POSITION_WORLD,p));
-	VERTEX.y = mix(-.14/scale_y,rise*(.86+.34*frost),close);
+	float height = rise*scale_y*(.86+.34*frost);
+	// The same shader also draws thin ice and windrows on raised kerbs.
+	if (VERTEX.y<-.032) height = min(height,-.103-MODEL_MATRIX[3].y);
+	VERTEX.y = mix(-.14,height,close)/scale_y;
 	// Keep the world-aligned grain stable when rotating a cut by 90 degrees.
-	TANGENT = normalize(cross(vec3(0.,0.,-1.),NORMAL));
+	vec3 north = -vec3(MODEL_MATRIX[0].z/size_m.x,0.,MODEL_MATRIX[2].z/size_m.z);
+	TANGENT = normalize(cross(north,NORMAL));
 	BINORMAL = normalize(cross(NORMAL,TANGENT));
 }
 

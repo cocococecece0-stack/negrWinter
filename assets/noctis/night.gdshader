@@ -1,0 +1,208 @@
+shader_type spatial;
+// Noctis local metres. The three paths share one finish table:
+// architecture UV, structural box custom data, authored GLB UV2 + baked AO.
+uniform sampler2D wall_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wall_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wall_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D court_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D court_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D court_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paving_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paving_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paving_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D oak_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D oak_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D oak_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D trim_diff : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D trim_nor_gl : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform sampler2D trim_arm : filter_linear_mipmap, repeat_disable;
+
+varying vec3 site;
+varying flat float kind;
+varying vec3 dye;
+varying float cavity;
+varying float wear;
+varying flat float fitted;
+varying flat float charted;
+#include "res://assets/noctis/flux.gdshaderinc"
+uniform vec4 spill[6];
+
+void vertex() {
+	site = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz-vec3(16000.,0.,0.);
+	fitted = step(31.5,UV2.x);
+	kind = fitted>0.5 ? round(UV2.x)-32. : (INSTANCE_CUSTOM.b>0.5 ? round(INSTANCE_CUSTOM.r*16.) : round(UV.x));
+	charted = fitted<.5 && INSTANCE_CUSTOM.b<=.5 && UV.x-kind>.125 ? 1. : 0.;
+	dye = fitted>.5 ? sqrt(max(COLOR.rgb,vec3(0.))) : COLOR.rgb;
+	if (kind==15.) {
+		float lift = smoothstep(.92,1.55,VERTEX.y);
+		VERTEX.x += lift*.056*sin(6.3*TIME+site.x*4.1+site.z);
+		VERTEX.y += lift*.088*sin(8.1*TIME+site.z*3.3);
+	}
+	cavity = fitted>0.5 ? COLOR.a : 1.;
+	wear = fitted>0.5 ? UV2.y : 0.;
+}
+
+// Tile borders contain wrapped samples. The derivative precedes the wrap.
+vec2 footprint(vec2 slope) {
+	return slope*min(.484375,.007/max(.00001,length(slope)));
+}
+#define PLATE(tex,t,cell) textureGrad(tex,cell+0.0078125+0.484375*fract(t),footprint(dFdx(t)),footprint(dFdy(t))).rgb
+
+void fragment() {
+	vec3 n = normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+	vec3 a = abs(n);
+	bool horizontal = a.y>max(a.x,a.z);
+	vec3 u = horizontal ? vec3(sign(n.y),0.,0.) : (a.x>a.z ? vec3(0.,0.,-sign(n.x)) : vec3(sign(n.z),0.,0.));
+	if (charted>.5 && kind==11.) u = cross(n,vec3(0.,1.,0.));
+	u = normalize(u-n*dot(u,n));
+	vec3 v = cross(n,u);
+	vec2 p = vec2(dot(site,u),-dot(site,v));
+	if (charted>.5) p = vec2((UV.x-kind-.25)*128.,kind==11. ? UV.y : -UV.y);
+	float near = 1.-smoothstep(13.,37.,length(VERTEX));
+	vec3 base;
+	vec3 orm;
+	vec3 bump;
+	float relief = .82;
+	float damp = 0.;
+	vec3 glow = vec3(0.);
+	float polish = clamp(wear,0.,1.);
+	if (kind==15.) {
+		base = dye*dye;
+		bump = vec3(.5,.5,1.);
+		orm = vec3(1.,.96,0.);
+		glow = base*(2.4+.31*sin(TIME*7.+site.x*4.));
+	} else if (kind==7. || kind==8.) {
+		vec2 q = fitted>0.5 ? UV : p*0.5;
+		base = texture(oak_diffuse,q).rgb*(0.45+1.6*dye);
+		orm = texture(oak_arm,q).rgb;
+		orm.g = clamp(orm.g-.13*polish,.32,.68);
+		orm.b = 0.;
+		bump = texture(oak_nor_gl,q).rgb;
+	} else if (kind==1. || kind==10. || kind==11. || kind==3. || kind==2. || kind==12.) {
+		bool cloth = kind==10.;
+		bool roof = kind==11.;
+		vec2 cell = roof ? vec2(0.) : (cloth ? vec2(0.,.5) : vec2(.5,0.));
+		vec2 q = fitted>0.5 ? UV : p/(roof ? 3. : (cloth ? .271 : 2.));
+		base = PLATE(trim_diff,q,cell);
+		orm = PLATE(trim_arm,q,cell);
+		bump = PLATE(trim_nor_gl,q,cell);
+		if (roof) {
+			base *= vec3(.41,.49,.62);
+			orm = vec3(orm.r,clamp(orm.g,.55,.85),0.);
+		} else if (cloth) {
+			base = (base+.085)*dye*dye*1.67;
+			orm = vec3(orm.r,clamp(orm.g,.85,.95),0.);
+		} else if (kind==3. || kind==2. || kind==12.) {
+			// Backed leaded glass and soot darkened lantern panes.
+			float grime = smoothstep(.48,.9,orm.g)*(.17+.6*(1.-cavity));
+			float seeded = clamp(.57+base.r*1.6+.31*orm.r,.62,1.26);
+			base = dye*dye*(.37+.3*base.r);
+			orm = vec3(orm.r,.23+grime*.45,.0);
+			relief = .12;
+			float centre = clamp(dot(NORMAL,VIEW),0.,1.);
+			glow = dye*dye*(kind==12. ? 4.3 : 1.05)*(.69+.31*centre)*(1.-grime)*cavity*seeded;
+			if (charted>.5) {
+				// Lead shadows and transmitted colour stay attached to a lancet.
+				float rim = smoothstep(.12,.5,abs((UV.x-kind-.25)*128.));
+				float sill = 1.-smoothstep(.01,.24,UV.y);
+				glow *= (1.-.32*max(rim,sill))*(.81+.19*orm.r);
+			}
+			if (kind==12.) {
+				float soot = smoothstep(.68,1.,abs(UV.y*2.-1.));
+				glow *= (1.-.56*soot)*(.84+.14*base.r);
+				// Roll off hot panes without clipping the amber hue.
+				glow /= 1.+.091*max(glow.r,max(glow.g,glow.b));
+				if (abs(site.z-65.)<.6 || (site.z>81. && site.z<97. && site.y>5.9 && site.y<7.6)) {
+					int ward = clamp(int(round(site.x/100.)),0,2);
+					if ((guilds & (1<<ward))==0) glow *= .18;
+				}
+			}
+		} else {
+			float oxide = smoothstep(.53,.89,orm.g)*(1.-polish);
+			base = mix(dye*dye*(.37+.85*base),vec3(.101,.076,.048),oxide*.49);
+			orm = vec3(orm.r,clamp(.28+orm.g*.36-.17*polish,.25,.69),.94-.28*oxide);
+		}
+	} else if (kind>=13. && n.y>.72) {
+		vec2 q = p/(kind==13. ? 2. : 1.8);
+		if (kind==13.) {
+			base = texture(court_diff,q).rgb;
+			orm = texture(court_arm,q).rgb;
+			bump = texture(court_nor_gl,q).rgb;
+		} else {
+			base = texture(paving_diff,q).rgb;
+			orm = texture(paving_arm,q).rgb;
+			bump = texture(paving_nor_gl,q).rgb;
+		}
+		vec2 lot = vec2(mod(site.x+50.,100.)-50.,site.z);
+		float aisle = max(abs(lot.x)-11.42,abs(lot.y-89.)-8.7);
+		float edge = 1.-smoothstep(.0,1.25,abs(aisle));
+		float contact = max(edge,1.-smoothstep(0.,.48,max(abs(lot.x)-2.,abs(lot.y-90.)-.67)));
+		if (lot.y>60. && site.y<1.) {
+			vec2 stalls = vec2(abs(abs(lot.x)-19.),abs(mod(lot.y-74.,8.)-4.));
+			float bench = max(stalls.x-2.,stalls.y-2.9);
+			if (lot.y>74. && lot.y<98.) contact=max(contact,1.-smoothstep(0.,.56,bench));
+		}
+		// Low frequency drainage follows a second, oblique sample of
+		// photographed mortar relief. The local AO pits fill first.
+		vec2 macro = mat2(vec2(.082,.051),vec2(-.051,.082))*p;
+		vec3 field = texture(wall_arm,macro).rgb;
+		float joint = 1.-orm.r;
+		float water = (1.-field.r)*.92+field.g*.55+joint*.5+edge*.13;
+		damp = smoothstep(.735,1.015,water)*(aisle<0. ? .15 : 1.);
+		float pool = smoothstep(1.01,1.18,water)*damp;
+		base = mix(base,vec3(dot(base,vec3(.3,.58,.12))),.68)*vec3(.78,.79,.81);
+		base *= (1.-.36*damp)*(1.-.52*contact);
+		orm.r *= 1.-.5*contact;
+		orm.g = mix(clamp(orm.g,.70,.90),.135-.075*pool,damp);
+		orm.b = 0.;
+		relief = mix(.84,.06,pool)*mix(1.,.54,damp);
+		if (near>.01) {
+			bump.xy += (texture(wall_nor_gl,p*1.37).xy-.5)*.22*near;
+		}
+		// A finite vertical light reflected in a disturbed wet plane.
+		// Angular widths grow with roughness, no screen or reflection atlas.
+		if (damp>.045 && near>.01) {
+			vec3 ray = reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),normalize(n+vec3(bump.x-.5,0.,.5-bump.y)*relief*.6));
+			for(int j=0;j<6;j++) {
+				vec3 l = spill[j].xyz-site;
+				float d = max(1.,dot(l,l));
+				vec3 dir = l*inversesqrt(d);
+				float lateral = dot(ray.xz,vec2(dir.z,-dir.x));
+				float e = max(0.,1.-dot(ray,dir));
+				float shape = 1./(1.+e*53.+lateral*lateral*350.);
+				glow += vec3(1.,.415,.133)*damp*near*spill[j].w*shape*shape*21./(1.+.18*d);
+			}
+		}
+	} else {
+		// Continuous courses. Vary exposure with the existing patina plate.
+		vec2 q = p/2.5;
+		base = texture(wall_diff,q).rgb;
+		orm = texture(wall_arm,q).rgb;
+		bump = texture(wall_nor_gl,q).rgb;
+		relief = .32;
+		float grey = dot(base,vec3(.29,.6,.11));
+		float shade = clamp(dot(dye,vec3(.3,.56,.14)),.13,.82);
+		float floor_y = site.y>31.7 ? 31.9 : -.10;
+		float foot = (1.-smoothstep(.02,.76,site.y-floor_y))*step(floor_y-.1,site.y);
+		vec3 stain = PLATE(trim_diff,p*vec2(.127,.067),vec2(.5));
+		shade *= mix(.86,1.09,smoothstep(.032,.34,stain.g));
+		float moss = foot*clamp((1.-orm.r)*2.4+stain.g*1.9,.05,.96);
+		base = mix(vec3(.89,.875,.86)*grey,base,clamp(stain.r*2.4,.12,.62))*(.54+1.23*shade);
+		base = mix(base,stain*vec3(.42,.51,.31),moss);
+		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70,.9)-.21*moss,0.);
+		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.13*near;
+	}
+	vec2 slope = (bump.xy*2.-1.)*relief*mix(.28,1.,near);
+	vec3 surface = fitted>.5 ? normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y) :
+		normalize(mat3(VIEW_MATRIX)*(n+u*slope.x+v*slope.y));
+	NORMAL = surface;
+	ALBEDO = base;
+	AO = clamp(orm.r*cavity,.05,1.);
+	AO_LIGHT_AFFECT = .58;
+	ROUGHNESS = clamp(orm.g,.05,.96);
+	METALLIC = orm.b;
+	// Include the scan AO and the local Blender bake in diffuse transfer.
+	vec3 irradiance_rgb = amber_bounce(site,mat3(INV_VIEW_MATRIX)*surface);
+	glow += base*irradiance_rgb*mix(.19,1.,AO)*(1.-.68*orm.b);
+	EMISSION = glow;
+}

@@ -20,9 +20,10 @@ def running(m,s,z):
     axis = X*s
     at = (1.029*s,.438,z)
     n = m.steps(16,28,9)
-    tyre = [(-.14,.423),(.14,.423)] if m.far else [
+    tyre = [(-.14,.438),(.14,.438)] if m.far else [
         (-.148,.375),(-.111,.438),(.096,.438),(.142,.404),(.159,.33),(.142,.254)]
-    m.turn(at,tyre,BLACK,n,axis)
+    # Seat a vertex of the 9-sided proxy on the same contact plane as both hero tyres.
+    m.turn(at,tyre,BLACK,n,axis,phase=-pi*.5 if m.far else 0.)
     m.turn(at,[(.146,.258),(.168,.25)] if m.far else
            [(.143,.26),(.17,.258),(.167,.231),(.153,.213),(.154,.118),(.187,.102)],ZINC,n,axis)
     if m.far: return

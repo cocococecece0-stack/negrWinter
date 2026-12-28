@@ -108,6 +108,11 @@ void xh_tactile(inout Ground s, vec2 p, float width, bool warning) {
 	s.ao *= 1.-.35*bevel*detail;
 }
 
+vec3 xh_coarse(vec2 p, bool tar) {
+	return tar ? texture(asphalt,p/3.).rgb*vec3(.75,.83,.89) :
+		vec3(xh_luma(texture(cement,p/2.24).rgb))*vec3(1.38,1.42,1.47);
+}
+
 Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 	vec2 local = xh_cell(p);
 	vec2 b = abs(local);
@@ -119,9 +124,7 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 	bool turn = b.x<b.y;
 	if (close_up<=0.) {
 		// The distant ring needs only the dominant diffuse and its mip chain.
-		bool tar = road && lane<5.;
-		vec3 coarse = tar ? texture(asphalt,p/3.).rgb*vec3(.75,.83,.89) :
-			vec3(xh_luma(texture(cement,p/2.24).rgb))*vec3(1.38,1.42,1.47);
+		vec3 coarse = xh_coarse(p,road && lane<5.);
 		return Ground(coarse,vec2(0.),1.,.81,0.);
 	}
 	vec4 site = street_site(p);
@@ -138,19 +141,31 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		else s.tilt.y = side*(s.tilt.y-.56*lip);
 		s.albedo *= 1.-.44*lip;
 	} else {
-		bool rotated = bridge || (road && turn);
+		// Mitre just the edging. A diagonal UV cut through the entire
+		// courtyard splits photographed slabs and flips their normals.
+		bool border = road && lane<5.70;
+		bool rotated = bridge || (border && turn);
 		vec3 tint = vec3(1.92,2.12,2.16);
 		if (bridge) tint = vec3(1.21,1.45,1.52);
 		else if (road) {
 			float lot = xh_hash(floor(p*.01+.5));
 			tint = mix(vec3(1.54,1.73,1.87),vec3(2.07,2.,1.85),lot);
-			if (lane < 5.70) tint *= .64;
+			if (border) tint *= .64;
 		} else if (z<11.5 || (z>17. && z<18.5)) {
 			tint = vec3(.87,1.11,1.22);
 		} else if (z>18.5) {
 			tint = vec3(1.86,1.79,1.62);
 		}
 		s = xh_flags(p,dx,dy,rotated,tint,soak);
+		// Expansion joints at the mitred verge and abutment, filtered by footprint.
+		float gap = road ? abs(lane-5.70) : abs(z-10.);
+		if (border) gap = min(gap,abs(b.x-b.y)*.7071);
+		if (road || b.x<4.02) {
+			float joint = (1.-smoothstep(.003,.012+pixel,gap))*(1.-smoothstep(.01,.08,pixel));
+			s.albedo *= 1.-.36*joint;
+			s.ao *= 1.-.31*joint;
+			soak += .24*joint;
+		}
 		if (!road && !bridge && abs(z-15.65)<.15) {
 			xh_tactile(s,vec2(p.x,z-15.65),pixel,b.x<4.2);
 			s.tilt.y *= sign(p.y);
@@ -176,6 +191,13 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 			vec2 wet = xh_wetness(p,site.z+.21*soak,site.w,joint,max(spray,rain));
 			xh_dampen(s,wet*close_up,road && lane<5. ? .82 : 1.);
 		}
+	}
+	// Resolve to the exact distant sample over the last part of the transition.
+	if (close_up<.28) {
+		float weight = smoothstep(0.,.28,close_up);
+		vec3 coarse = xh_coarse(p,road && lane<5.);
+		s.albedo = mix(coarse,s.albedo,weight);
+		s.rough = mix(.81,s.rough,weight);
 	}
 	return s;
 }

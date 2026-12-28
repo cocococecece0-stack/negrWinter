@@ -47,7 +47,9 @@ void fragment(){
 	if(finish==2. || finish>=11.){
 		// Specular response comes from the sky, probes and (on PC) SSR.
 		SPECULAR = .55;
-		float bay = fract(dot(floor(world_pos.xz*.4),vec2(.279,.638))+floor(world_pos.y/3.15)*.831);
+		// The room ID stays constant across a pane, even at a 2.5 m grid crossing.
+		float bay = finish>=11. ? fract((finish-11.)*.613+.17) :
+			.5+.46*sin(dot(world_pos.xz,vec2(.68,.49))+world_pos.y*.33);
 		float f = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
 		float edge = .052+.82*f*f*f*f;
 		rough = .175+.091*bay;
@@ -64,7 +66,8 @@ void fragment(){
 			vec2 inset = min(back,1.-back);
 			float wall = smoothstep(-.024,.012,min(inset.x,inset.y));
 			vec2 plate = (room+clamp(back,.023,.977))*.25;
-			float light = texture(rooms,plate).r;
+			// Stop coarse mips bleeding the next room into the reveal.
+			float light = textureLod(rooms,plate,clamp(log2(max(1.,length(fwidth(plate)*vec2(textureSize(rooms,0))))),0.,3.)).r;
 			float shade = (.09+.91*wall)*(.29+.71*smoothstep(.02,.22,window_uv.y));
 			float active_room = max(step(id,1.),step(.44,fract(id*.613)));
 			vec3 tint = mix(vec3(.61,.78,.9),vec3(1.,.52,.21),active_room);
