@@ -135,8 +135,8 @@ void fragment() {
 		vec3 field = texture(wall_arm,macro).rgb;
 		float joint = 1.-orm.r;
 		float water = (1.-field.r)*.92+field.g*.55+joint*.5+edge*.13;
-		damp = smoothstep(.47,.655,water)*(aisle<0. ? .15 : 1.);
-		float pool = smoothstep(.72,.86,water);
+		damp = smoothstep(.79,1.045,water)*(aisle<0. ? .15 : 1.);
+		float pool = smoothstep(1.075,1.245,water)*damp;
 		base = mix(base,vec3(dot(base,vec3(.3,.58,.12))),.68)*vec3(.69,.77,.86);
 		base *= (1.-.36*damp)*(1.-.52*contact);
 		orm.r *= 1.-.5*contact;

@@ -98,9 +98,7 @@ func _terrace(i: int):
 		# Open-front stalls face the public lane.
 		for j in 3:
 			var pos := Vector3(side*19.,0,78.+j*8.)
-			night._block(body,a,pos+Vector3.UP*.45,Vector3(4,1.1,5.8),INK)
-			for end in [-1,1]:
-				a.append([pos+Vector3(side*1.8,2,end*2.6),Vector3(.19,4,.19),GOLD,3])
+			city._solid(body,pos+Vector3.UP*.45,Vector3(4,1.1,5.8))
 		for j in 5:
 			var post := Vector3(side*(6+j*4),2,65)
 			city._solid(body,post,Vector3(.22,4.2,.22))

@@ -16,8 +16,12 @@ func _run():
 		if tex is Texture2D:
 			assert(tex.get_width()==1024 and tex.get_image().has_mipmaps())
 			count += 1
-	assert(count==15)
-	for family in ["ironwork"]:
+	for channel in ["diff","nor_gl","arm"]:
+		var atlas: Texture2D = Kit.Finish.stock().get_shader_parameter(channel)
+		assert(atlas.get_width()==1024 and atlas.get_image().has_mipmaps())
+		count += 1
+	assert(count==18)
+	for family in ["ironwork","cargo"]:
 		var records := {}
 		for profile in Profiles:
 			var source := (load(Kit.Finish.ROOT+family+"_"+profile+".glb") as PackedScene).instantiate()

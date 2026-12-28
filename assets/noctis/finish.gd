@@ -39,3 +39,13 @@ static func batch(city, parent: Node3D, items: Array, structure := false):
 		elif size.y<3. and size.x>=2.8 and size.z>=1. and p.y>0.:
 			kind = 7
 		group.multimesh.set_instance_custom_data(i,Color(kind/16.,0.,1.,1.))
+
+static func stock() -> ShaderMaterial:
+	var owner := material()
+	if owner.has_meta("stock"): return owner.get_meta("stock")
+	var shared := ShaderMaterial.new()
+	shared.shader = preload("res://assets/noctis/cargo.gdshader")
+	for channel in ["diff","nor_gl","arm"]:
+		shared.set_shader_parameter(channel,Surface.vram_plate(ROOT+"cargo_"+channel+".jpg",channel=="nor_gl"))
+	owner.set_meta("stock",shared)
+	return shared

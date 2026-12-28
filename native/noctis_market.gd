@@ -29,14 +29,6 @@ static func procession(parent: Node3D):
 			poses.append(Transform3D(Basis.IDENTITY,p))
 		Kit.place(parent,"PR_Vesper","Procession%d"%start,poses,22.,111.)
 
-static func _cask(m: M, p: Vector3):
-	m.taper(p,.54,.36,.46,OAK,M.ASH,8)
-	m.taper(p+Vector3.UP*.54,.54,.46,.36,OAK,M.ASH,8)
-	for y: float in [.09,.51,.93]:
-		var r := .49 if y==.51 else .416
-		m.taper(p+Vector3.UP*y,.074,r,r,M.IRON,M.METAL,8)
-	m.box(p+Vector3.UP*1.07,Vector3(.52,.045,.52),WALNUT,M.ASH)
-
 static func _case(m: M, p: Vector3):
 	m.box(p+Vector3.UP*.36,Vector3(1.1,.72,.84),OAK,M.ASH)
 	for h: float in [.07,.65]:
@@ -54,22 +46,67 @@ static func _gear(m: M, p: Vector3, r: float, teeth: int):
 		m.face(p+a*r*.97-w,tip-w,tip+w,p+a*r*.97+w,M.BRONZE,M.METAL)
 		if j%3==0: m.strip(p+a*r*.23,p+a*r*.85,r*.096,Vector3.BACK,M.BRASS)
 
+# Warp follows two tensioned cross rails. Weft sags between the four uprights.
+static func _sail(u: float, t: float) -> Vector3:
+	var loose := sin(PI*u)
+	var sag := sin(PI*t)
+	var pleat := sin(u*TAU*8.-.46*t)*(.034+.044*t)
+	return Vector3((u-.5)*6.4,4.99-1.24*t-loose*(.31+.09*t)-.34*sag+pleat,5.18*t-2.54)
+
+static func _awning(m: M, i: int):
+	for j in 32:
+		var a := j/32.
+		var b := (j+1)/32.
+		var worn := .041*cos(j*.42+i)
+		var red: Color = [Color("ad4336"),Color("984232"),Color("87323b")][i]
+		var tint := (red if (j>>2)%2==0 else VELLUM).lightened(worn)
+		for k in 5:
+			var t := k*.2
+			var p := _sail(a,t)
+			var q := _sail(b,t)
+			var r := _sail(b,t+.2)
+			var s := _sail(a,t+.2)
+			m.face(p,q,r,s,tint,M.CLOTH)
+			m.face(s,r,q,p,tint,M.CLOTH)
+		var p := _sail(a,1.)
+		var q := _sail(b,1.)
+		var hem := p+Vector3(0,-.24-.19*absf(sin(8.*PI*a)),.058)
+		var rim := q+Vector3(0,-.24-.19*absf(sin(8.*PI*b)),.058)
+		m.face(hem,rim,q,p,tint,M.CLOTH)
+		m.face(p,q,rim,hem,tint,M.CLOTH)
+		m.fine_detail = true
+		m.strip(hem+Vector3.BACK*.012,rim+Vector3.BACK*.012,.033,Vector3.BACK,M.BRASS,M.CLOTH)
+		m.fine_detail = false
+
 static func _stall(i: int) -> M:
 	var m := M.new()
-	m.box(Vector3(0,1.,0),Vector3(5.94,.17,4.13),OAK,M.ASH)
+	# Joined counter occupies the original 5.8 by 4 collision footprint.
+	for j in 10:
+		m.box(Vector3(0,1.,(j-4.5)*.41),Vector3(5.94,.17,.404),OAK if j%3 else Color("895e41"),M.ASH)
 	for s: int in [-1,1]:
-		m.box(Vector3(s*2.75,2.53,-1.73),Vector3(.18,3.1,.2),WALNUT,M.ASH)
-		m.beam(Vector3(s*2.75,3.,-1.73),Vector3(s*2.75,4.15,1.75),.21,.18,OAK,M.ASH)
-		m.beam(Vector3(s*2.75,3.6,-1.63),Vector3(0,5.32,-1.63),.19,.18,M.BRONZE)
-	for k in 8:
-		var x := k*.84-2.94
-		var color: Color = CLOTH[i] if k%3 else VELLUM
-		m.box(Vector3(x,4.3,0),Vector3(.84,.08,5.46),color,M.CLOTH,Basis(Vector3.RIGHT,.23))
-		m.panel(Vector3(x,3.45,2.66),.83,.48,color,M.CLOTH)
-		m.face(Vector3(x,2.95,2.66),Vector3(x+.02,2.95,2.66),Vector3(x+.4,3.21,2.66),Vector3(x-.4,3.21,2.66),color,M.CLOTH)
+		var x := s*2.78
+		for z: float in [-1.86,1.86]:
+			var h := 4.76 if z<0 else 3.69
+			m.box(Vector3(x,h*.5-.1,z),Vector3(.173,h,.17),OAK,M.ASH)
+			m.box(Vector3(x,.082,z),Vector3(.237,.36,.25),M.IRON,M.METAL)
+			m.beam(Vector3(x,h-1.06,z),Vector3(x*.67,h-.26,z),.13,.13,WALNUT,M.ASH)
+		m.box(Vector3(0,.419,1.81*s),Vector3(5.52,.93,.091),WALNUT,M.ASH)
+		m.box(Vector3(x,.419,0),Vector3(.095,.93,3.57),WALNUT,M.ASH)
+		m.beam(Vector3(x,4.8,-2.55),Vector3(x,3.55,2.64),.11,.11,OAK,M.ASH)
+		m.fine_detail = true
+		for j in 9:
+			m.box(Vector3((j-4)*.593,.429,1.878*s),Vector3(.576,.89,.084),OAK if j%2 else Color("805038"),M.ASH)
+		for y: float in [.093,.806]:
+			m.box(Vector3(0,y,1.936*s),Vector3(5.65,.112,.073),WALNUT,M.ASH)
+		m.fine_detail = false
+	for t: float in [0.,1.]:
+		var at := _sail(0,t)-Vector3.UP*.114
+		for j in 8:
+			var to := _sail((j+1)/8.,t)-Vector3.UP*.114
+			m.beam(at,to,.119,.123,OAK,M.ASH)
+			at = to
+	_awning(m,i)
 	m.fine_detail = true
-	_cask(m,Vector3(-2.26,1.09,.88))
-	_case(m,Vector3(1.94,1.09,.65))
 	for j in 3:
 		var p := Vector3((j-1)*1.22,1.09,1.31)
 		if i==0: _lamp(m,p,M.AMBER)
@@ -80,6 +117,32 @@ static func _stall(i: int) -> M:
 			for k in 4:
 				m.box(p+Vector3.UP*(.08+k*.16),Vector3(.89,.15,.68),VELLUM if k%2 else CLOTH[i],M.CLOTH,Basis(Vector3.UP,.09*k))
 	return m
+
+static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
+	var coffers: Array[Transform3D] = []
+	var trays: Array[Transform3D] = []
+	var apples: Array[Transform3D] = []
+	var fruit: Array[Transform3D] = []
+	for j in poses.size():
+		var pose := poses[j]
+		var side := -1 if (i+j)%2 else 1
+		coffers.append(pose*Transform3D(Basis(Vector3.UP,.22*side),Vector3(-side*2.11,1.088,.58)))
+		if j%3==1:
+			coffers.append(pose*Transform3D(Basis(Vector3.UP,-.14*side),Vector3(-side*2.11,1.434,.58)))
+		var tray := pose*Transform3D(Basis(Vector3.UP,.16*j).scaled(Vector3.ONE*1.58),Vector3(side*2.1,1.087,1.38))
+		trays.append(tray)
+		for k in 8:
+			var top := k>4
+			var phi := TAU*k/(3. if top else 5.)
+			var offset := Vector3(cos(phi)*(.055 if top else .105),.092 if top else .029,sin(phi)*(.046 if top else .074))
+			var item := tray*Transform3D(Basis(Vector3.UP,k*2.4)*Basis(Vector3.RIGHT,.24*cos(k)).scaled(Vector3.ONE*.81),offset)
+			if (k+i+j)%4==0: fruit.append(item)
+			else: apples.append(item)
+	var stock := M.Surface.stock()
+	Kit.place(body,"PR_Coffer","Cases",coffers,24.,56.,"cargo",stock)
+	Kit.place(body,"PR_Pannier","Wicker",trays,18.,52.,"cargo",stock)
+	Kit.place(body,"PR_Apple","Apples",apples,16.,46.,"cargo",stock)
+	Kit.place(body,"PR_Grenade","Pomegranates",fruit,16.,46.,"cargo",stock)
 
 static func square(body: Node3D, i: int):
 	var m := M.new()
@@ -124,6 +187,7 @@ static func square(body: Node3D, i: int):
 			2:
 				m.panel(at+Vector3.BACK*.15,.89,1.2,VELLUM)
 				for j in 4: m.panel(at+Vector3(0,.36-j*.21,.18),.61,.062,M.IRON)
+	_stock(body,poses,i)
 	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
 	M.place(body,m.bake(),"GuildFront",161.)
 
@@ -294,7 +358,7 @@ var interior_visible := true
 
 func bind(body: Node3D, pivot: Node3D):
 	center_x = body.position.x
-	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets"]:
+	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets","Cases","Wicker","Apples","Pomegranates"]:
 		outside.append(body.get_node(part))
 	inside.append(body.get_node("GuildTools"))
 	inside.append(pivot.get_node("MovingWorks"))

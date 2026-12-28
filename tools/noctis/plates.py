@@ -34,3 +34,27 @@ for channel in ['diff','nor_gl','arm']:
 sky = source('kloofendal_48d_partly_cloudy_puresky','sky.hdr')
 subprocess.run(['convert',sky,'-colorspace','Gray','-auto-level','-level','3%,95%,0.78',
                 '-colorspace','sRGB','-quality','95',art/'overcast.jpg'],check=True)
+
+# The four public-domain models have unique UVs. Keep their original charts.
+cargo = ['food_pomegranate_01','wooden_crate_01','wicker_basket_01','food_apple_01']
+for channel in ['diff','nor_gl','arm']:
+    sheet = Image.new('RGB',(1024,1024))
+    for i,asset in enumerate(cargo):
+        for key in records[asset]['files']:
+            source(asset,key)
+        if i in (0,3) and channel=='arm':
+            rough = Image.open(source(asset,'rough_1k.jpg')).convert('L')
+            tile = Image.merge('RGB',(Image.new('L',rough.size,255),rough,Image.new('L',rough.size)))
+        else:
+            tile = Image.open(source(asset,channel+'_1k.jpg')).convert('RGB')
+        tile = tile.resize((496,496),Image.Resampling.LANCZOS)
+        cell = Image.new('RGB',(512,512))
+        cell.paste(tile,(8,8))
+        for edge in (0,504):
+            n = 8 if edge==0 else 503
+            cell.paste(cell.crop((n,8,n+1,504)).resize((8,496)),(edge,8))
+        for edge in (0,504):
+            n = 8 if edge==0 else 503
+            cell.paste(cell.crop((0,n,512,n+1)).resize((512,8)),(0,edge))
+        sheet.paste(cell,(512*(i%2),512*(i//2)))
+    sheet.save(art/f'cargo_{channel}.jpg',quality=97,subsampling=0)
