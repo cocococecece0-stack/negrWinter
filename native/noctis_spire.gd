@@ -21,7 +21,7 @@ static func tower(body: Node3D):
 			for j in 4:
 				m.lancet(Vector3(5.87*s,6.12+j*9.,13.08),3.64,8.,M.PANES[1] if j%2 else M.AMBER)
 		m.box(Vector3(0,44.65,13.86),Vector3(28.,.46,.85),M.ASHLAR)
-		m.face(Vector3(-14,44.5,14),Vector3(14,44.5,14),Vector3(7,54,7),Vector3(-7,54,7),M.BASALT,M.METAL)
+		m.face(Vector3(-14,44.5,14),Vector3(14,44.5,14),Vector3(7,54,7),Vector3(-7,54,7),M.BASALT,M.ROOF)
 		m.face(Vector3(-7,54,7),Vector3(7,54,7),Vector3(12,63,12),Vector3(-12,63,12),M.SLATE,M.STONE)
 		for j in 5:
 			var x := (j-2)*3.4
@@ -61,11 +61,13 @@ static func hall(body: Node3D, side: int):
 	# A pitched archive roof versus a faceted copper observatory dome.
 	if archive:
 		for s: int in [-1,1]:
-			m.face(Vector3(15*s,13.5,-15*s),Vector3(.06*s,24.,-15*s),Vector3(.06*s,24.,15*s),Vector3(15*s,13.5,15*s),M.SLATE,M.METAL)
+			m.face(Vector3(15*s,13.5,-15*s),Vector3(.06*s,24.,-15*s),Vector3(.06*s,24.,15*s),Vector3(15*s,13.5,15*s),M.SLATE,M.ROOF)
 			m.face(Vector3(-15*s,13.5,15*s),Vector3(15*s,13.5,15*s),Vector3(.06*s,24.,15*s),Vector3(-.06*s,24.,15*s),M.BASALT,M.STONE)
 			m.pose = Transform3D(Basis(Vector3.UP,PI if s<0 else 0.),Vector3.ZERO)
+			m.verge(15.,13.5,24.,15.,12)
 			m.rose(Vector3(0,17.8,15.1),3.72,glass)
 			m.pose = Transform3D.IDENTITY
+		m.crest(Vector3(0,24.,-15),30.,24)
 		for j in 7:
 			m.pinnacle(Vector3(0,23.82,j*4.7-14),.68,2.+(j%3)*1.35)
 	else:

@@ -127,23 +127,29 @@ static func square(body: Node3D, i: int):
 	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
 	M.place(body,m.bake(),"GuildFront",161.)
 
-static func _roof(m: M, i: int):
+static func _roof(m: M, i: int, far := false):
 	# Workshop local +Z faces the market. Each guild has a different roof.
 	for s: int in [-1,1]:
-		m.face(Vector3(13*s,8.22,-11*s-10),Vector3(.04*s,14.,-11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(13*s,8.22,11*s-10),M.SLATE,M.METAL)
+		m.face(Vector3(13*s,8.22,-11*s-10),Vector3(.04*s,14.,-11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(13*s,8.22,11*s-10),M.SLATE,M.ROOF)
 		m.face(Vector3(-13*s,8.22,11*s-10),Vector3(13*s,8.22,11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(-.04*s,14.,11*s-10),M.BASALT,M.STONE)
-		m.beam(Vector3(s*13.,8.22,1.1),Vector3(0,14.,1.1),.35,.36,M.BRONZE)
-		for k in 4:
-			var p := Vector3(12.12*s,0,-3.-4.*k)
-			m.taper(p,8.5,.62,.37,M.SLATE,M.STONE,5)
-			m.pinnacle(p+Vector3.UP*8.5,.61,2.31)
+		var x := s*13.
+		m.box(Vector3(x,8.19,-10),Vector3(.34,.38,22.13),M.SLATE)
+		if far: continue
+		m.verge(13.,8.29,14.,11.*s-10.,10)
+		m.fine_detail = true
+		for j in 11:
+			var z := -20.+j*2.
+			m.beam(Vector3(x,8.32,z),Vector3(0,14.13,z),.094,.11,M.BRONZE)
+			m.beam(Vector3(x,8.04,z),Vector3(11.93*s,7.18,z),.24,.31,M.ASHLAR,M.STONE)
+		m.fine_detail = false
+	if not far: m.crest(Vector3(0,14.07,-21),22.,22)
 	match i:
 		0:
 			for j in 5:
 				var p := Vector3(0,13.9,-j*4.)
 				m.taper(p,2.51,1.1,.87,M.AMBER,M.LIGHT)
 				m.pinnacle(p+Vector3.UP*2.51,1.66,4.+(j%2)*2.)
-			m.rose(Vector3(0,11.1,1.18),2.14,M.AMBER)
+			if not far: m.rose(Vector3(0,11.1,1.18),2.14,M.AMBER)
 		1:
 			m.box(Vector3(0,14.4,-4),Vector3(7.,12.,7.),M.SLATE)
 			m.pinnacle(Vector3(0,20.4,-4),5.51,10.4)
@@ -159,7 +165,7 @@ static func _roof(m: M, i: int):
 				var p := Vector3(6.,10.,-4.-5.*j)
 				m.taper(p,10.+j*2.,1.21,.82,M.BASALT)
 				m.taper(p+Vector3.UP*(10.+j*2.),.78,1.02,1.26,M.BRONZE,M.METAL)
-			for k in 5: m.lancet(Vector3((k-2)*1.6,9.,1.11),1.21,3.9-absf(k-2)*.71,M.PANES[2])
+			for k in (0 if far else 5): m.lancet(Vector3((k-2)*1.6,9.,1.11),1.21,3.9-absf(k-2)*.71,M.PANES[2])
 
 static func interior(body: Node3D, i: int, pivot: Node3D):
 	var m := M.new()
@@ -204,8 +210,21 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 			m.lancet(Vector3(s*(4.12+2.72*k),.46,0),2.11,6.74,M.PANES[i])
 		for j in 4:
 			m.beam(Vector3(s*11.41,4.61,j*4.5+1.8),Vector3(s*6,7.61,j*4.5+1.8),.32,.38,M.BRONZE)
+	var nave := m.pose
 	for j in 4:
-		m.box(Vector3(0,7.52,j*4.5+1.8),Vector3(22.8,.39,.43),WALNUT,M.ASH)
+		var z := j*4.2+2.35
+		for side: int in [-1,1]:
+			var base := Vector3(5.39*side,4.96,z-2.15)
+			m.taper(base,.38,.17,.47,M.BONE)
+			m.beam(base,Vector3(11.37*side,4.87,base.z),.21,.23,WALNUT,M.ASH)
+		m.beam(base+Vector3.UP*.23,base+Vector3(0,.23,4.32),.21,.28,WALNUT,M.ASH)
+			if j==3:
+				m.beam(base+Vector3(0,.23,4.32),Vector3(11.37*side,4.87,base.z+4.32),.21,.23,WALNUT,M.ASH)
+		for angle: float in [-.38,.38]:
+			m.pose = nave*Transform3D(Basis(Vector3.UP,angle),Vector3(0,0,z))
+			preload("res://native/noctis_architecture.gd")._rib(m,Vector3.UP*5.26,5.81,2.36,.23,.42,M.ASHLAR,M.STONE,5)
+		m.pose = nave
+		m.taper(Vector3(0,7.31,z),.44,.17,.44,M.BRASS,M.METAL)
 	for x in [-4,0,4]:
 		for z in [84,89,94]:
 			var p := Vector3(x,6.19,97.65-z)
@@ -256,7 +275,7 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 static func distant(body: Node3D, i: int):
 	var m := M.new()
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
-	_roof(m,i)
+	_roof(m,i,true)
 	m.fine_detail = false
 	for side: int in [-1,1]:
 		for j in 3:

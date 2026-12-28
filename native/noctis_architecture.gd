@@ -17,13 +17,22 @@ static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, de
 		var b := Vector3.ZERO
 		for i in range(steps+1):
 			var t := float(i if side<0 else steps-i)/steps
-			var p := Vector3(side*span*(1.-t*t),t*rise,0)
-			var n := Vector3(side*rise,2.*span*t,0).normalized()
+			var offset := (rise*rise-span*span)/(2.*span)
+			var x := sqrt(maxf(0.,pow(span+offset,2)-pow(t*rise,2)))-offset
+			var p := Vector3(side*x,t*rise,0)
+			var n := Vector3(side*(x+offset),t*rise,0).normalized()
 			if is_equal_approx(t,1.): n = Vector3.UP*1.14
 			var c := front+p-n*width*.5
 			var d := front+p+n*width*.5
 			if i>0:
-				m.face(a,b,c,d,color,kind)
+				m.face(a,b,c,d,color.lerp(Kit.BONE,.13) if kind==Kit.STONE and i%2 else color,kind)
+				if kind==Kit.STONE and steps>=5:
+					var save := m.fine_detail
+					m.fine_detail = true
+					var lip := Vector3.BACK*width*.076
+					m.face(b,c,c.lerp(d,.14)+lip,b.lerp(a,.14)+lip,Kit.BONE,kind)
+					m.strip(a+lip*.28,b+lip*.28,width*.042,Vector3.BACK,Kit.BASALT,kind)
+					m.fine_detail = save
 				if depth>.4:
 					m.face(d+back,c+back,b+back,a+back,color,kind)
 					m.face(a,d,d+back,a+back,color,kind)
@@ -137,18 +146,25 @@ static func _skyline(body: Node3D, index: int):
 			m.face(slit-x-y,slit+x-y,slit+x+y,slit-x+y,Color("cc813e"),Kit.LIGHT)
 	Kit.place(body,m.bake(),"HangingCitadel",215.)
 
-static func workshop(body: Node3D):
+static func workshop(body: Node3D, guild: int):
 	var m := Kit.new()
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.53))
 	for side in [-1.,1.]:
 		for j in 3:
 			var x: float = side*(4.36+3.*j)
-			m.box(Vector3(x,3.52,.05),Vector3(2.27,4.8,.23),INK)
-			for k in [-1.,0.,1.]:
-				m.box(Vector3(x+k*.56,3.46,.21),Vector3(.24,3.27,.15),Color("ab723a"),Kit.LIGHT)
-			_rib(m,Vector3(x,4.84,.29),1.18,2.11,.22,.43,CHALK,Kit.STONE)
-			m.taper(Vector3(x+side*1.34,0,.29),7.94,.32,.19,ROCK)
+			m.lancet(Vector3(x,.98,.023),2.15,6.33,Kit.PANES[guild])
+			m.buttress(Vector3(x+side*1.48,0,-.12),8.06)
 		m.taper(Vector3(side*3.13,0,.25),8.,.45,.34,GOLD,Kit.METAL)
 	_rib(m,Vector3(0,5.48,.23),3.15,3.74,.54,.69,ROCK,Kit.STONE)
 	_rib(m,Vector3(0,5.48,.61),3.16,3.78,.11,.22,GOLD,Kit.METAL)
+	# The outer return walls and rear have different bay counts.
+	for edge: int in [-1,0,1]:
+		m.pose = Transform3D(Basis(Vector3.UP,PI*.5*edge),Vector3(edge*12.024,0,89. if edge else 98.27))
+		var bays := 4 if edge else 5
+		for level: float in [.52,7.49,7.91]:
+			m.box(Vector3(0,level,.044),Vector3(18. if edge else 24.,.29,.28),Kit.ASHLAR)
+		for j in bays:
+			var x := (j-(bays-1)*.5)*4.42
+			m.lancet(Vector3(x,.94,0),2.32,6.03,Kit.PANES[(j+guild)%3])
+			if j>0: m.buttress(Vector3(x-2.21,0,0),7.97)
 	Kit.place(body,m.bake(),"LanternHall",108.)

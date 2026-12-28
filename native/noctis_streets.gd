@@ -119,7 +119,7 @@ func _terrace(i: int):
 	mat.emission_enabled = true
 	indicators.append(mat)
 	city._batch(body,glow,mat)
-	preload("res://native/noctis_architecture.gd").workshop(body)
+	preload("res://native/noctis_architecture.gd").workshop(body,i)
 	Market.distant(body,i)
 	_machine(i,body,a)
 	var workshop := Market.new()

@@ -2,15 +2,15 @@ extends "res://native/architecture_mesh.gd"
 ## Noctis masonry in local wall coordinates. Front faces point along +Z.
 const Surface = preload("res://assets/noctis/finish.gd")
 const ROOF := 11
-const BASALT := Color("38364d")
-const SLATE := Color("515572")
-const ASHLAR := Color("837b91")
+const BASALT := Color("363c48")
+const SLATE := Color("505969")
+const ASHLAR := Color("807d80")
 const BONE := Color("ada0a3")
 const BRONZE := Color("bb8649")
 const BRASS := Color("e4b86f")
 const IRON := Color("302837")
 const AMBER := Color("cf7832")
-const PANES := [Color("ce813e"),Color("579bab"),Color("ae5c83")]
+const PANES := [Color("ce813e"),Color("bb693d"),Color("9d3e42")]
 
 func _init():
 	lod_error = .105
@@ -36,45 +36,154 @@ func wheel(p: Vector3, r: float, width: float, tint: Color, kind := METAL, n := 
 		face(p+a*(r-width),p+a*r,p+b*r,p+b*(r-width),tint,kind)
 		a = b
 
+# Splayed reveals. The leading edge stands 20 cm proud of the glazing.
 func rose(p: Vector3, r: float, tint: Color, petals := 12):
-	wheel(p,r,r*.16,ASHLAR,STONE,petals*2)
-	wheel(p,r*.85,r*.64,BASALT,STONE,petals)
+	var at := p+Vector3.BACK*.018
+	var lip := Vector3.BACK*.2
+	var saved := fine_detail
+	wheel(at,r*.91,r*.90,BASALT,STONE,petals*2)
+	wheel(at+lip,r,r*.121,ASHLAR,STONE,petals*2)
 	for j in petals:
 		var spoke := radial(j*TAU/petals)
-		var wing := Vector3(-spoke.y,spoke.x,0)*r*1.75/petals
-		var at := p+Vector3.BACK*.024
-		var core := at+spoke*r*.54
-		face(at+spoke*r*.21,core-wing,at+spoke*r*.82,core+wing,tint if j%2 else AMBER,LIGHT)
-	wheel(p+Vector3.BACK*.031,r*.24,r*.19,BRASS,METAL,8)
+		var wing := Vector3(-spoke.y,spoke.x,0)*r*2.08/petals
+		var centre := at+Vector3.BACK*.019
+		var core := centre+spoke*r*.55
+		face(centre+spoke*r*.13,core-wing,centre+spoke*r*.842,core+wing,tint if j%2 else AMBER,LIGHT)
+		fine_detail = true
+		for k in 2:
+			var a := radial((2*j+k)*PI/petals)
+			var b := radial((2*j+k+1)*PI/petals)
+			face(at+a*r*.81,at+a*r*.88+lip,at+b*r*.88+lip,at+b*r*.81,BONE,STONE)
+			face(at+b*r,at+b*r+lip,at+a*r+lip,at+a*r,SLATE,STONE)
+		if r>1.:
+			strip(core-wing+lip*.27,core+wing+lip*.27,.045,Vector3.BACK,BRONZE)
+			var bar := centre+lip*.5
+			strip(bar+spoke*r*.14,core+wing+lip*.5,r*.034,Vector3.BACK,BONE,STONE)
+			strip(core+wing+lip*.5,bar+spoke*r*.84,r*.034,Vector3.BACK,BONE,STONE)
+		fine_detail = saved
+	wheel(at+lip,r*.222,r*.08,BRASS,METAL,petals)
+	wheel(at+lip*.62,r*.15,r*.149,tint,LIGHT,petals)
 
 func lancet(base: Vector3, w: float, h: float, tint: Color):
-	var x := Vector3.RIGHT*w*.5
-	var top := base+Vector3.UP*h
-	var spring := top-Vector3.UP*w*.78
+	var half := w*.5
+	var rise := minf(h*.41,w*.78)
+	var centre := (rise*rise-half*half)/w
+	var spring := base+Vector3.UP*(h-rise)
+	var glass := Vector3.BACK*.018
+	var lip := Vector3.BACK*.22
+	var thickness := clampf(w*.094,.092,.22)
+	var saved := fine_detail
+	var x := Vector3.RIGHT*half
 	face(base-x,base+x,spring+x,spring-x,IRON,STONE)
-	face(spring-x,spring+x,top+x*.015,top-x*.015,IRON,STONE)
-	var lower := base+Vector3.BACK*.023+Vector3.UP*w*.09
-	for sign_x: int in [-1,1]:
-		var a := lower+x*(sign_x*.45)
-		var b := a+Vector3.UP*(h-w*1.07)
-		face(a-x*.34,a+x*.34,b+x*.34,b-x*.34,tint,LIGHT)
-		face(b-x*.34,b+x*.34,b+Vector3.UP*w*.38+x*.04,b+Vector3.UP*w*.38-x*.04,tint,LIGHT)
-	var detail := fine_detail
+	var last := x
+	for k in range(1,7):
+		var t := k/6.
+		var reach := sqrt(maxf(0.,pow(half+centre,2)-pow(t*rise,2)))-centre
+		var next := Vector3(maxf(.003,reach),rise*t,0.)
+		var left := Vector3(-last.x,last.y,0)
+		var right := Vector3(-next.x,next.y,0)
+		face(spring+left,spring+last,spring+next,spring+right,IRON,STONE)
+		for side: int in [-1,1]:
+			var a := spring+(left if side<0 else next)
+			var b := spring+(right if side<0 else last)
+			var outer := (b-a).cross(Vector3.FORWARD).normalized()*thickness
+			var rim := BONE if k==6 else ASHLAR
+			face(a+lip,b+lip,b+lip+outer,a+lip+outer,rim,STONE)
+			fine_detail = true
+			face(b+glass,b+lip,a+lip,a+glass,SLATE,STONE)
+			face(a+lip+outer,b+lip+outer,b+outer,a+outer,SLATE,STONE)
+			strip(a+lip*1.02,b+lip*1.02,thickness*.19,Vector3.BACK,BRONZE)
+			fine_detail = saved
+		last = next
+	for side: int in [-1,1]:
+		var foot := base+glass+x*side*.48+Vector3.UP*.072
+		var head := spring+glass+x*side*.48
+		var wing := x*.402
+		var peak := head+Vector3.UP*rise*.52
+		var pane := tint if side>0 else tint.lerp(Color("9e3933"),.36)
+		face(foot-wing,foot+wing,head+wing,head-wing,pane,LIGHT)
+		face(head-wing,head+wing,peak+x*.013,peak-x*.013,pane,LIGHT)
+		jamb((base+spring)*.5+lip*.5+Vector3.RIGHT*side*(half+thickness*.46),Vector3(thickness,h-rise,.22),ASHLAR)
+		fine_detail = true
+		for s: int in [-1,1]:
+			strip(head+wing*s+glass,peak+glass,w*.044,Vector3.BACK,ASHLAR,STONE)
+		var count := clampi(roundi((h-rise)/(.49*w)),3,7)
+		for j in count:
+			var a := foot.lerp(head,float(j)/count)+glass*1.4
+			var b := foot.lerp(head,float(j+1)/count)+glass*1.4
+			var mid := (a+b)*.5
+			strip(a-wing,a+wing,.048,Vector3.BACK,IRON)
+			for s: int in [-1,1]:
+				strip(a,mid+wing*s,.026,Vector3.BACK,IRON)
+				strip(mid+wing*s,b,.026,Vector3.BACK,IRON)
+		fine_detail = saved
+	jamb((base+spring)*.5+glass*4.,Vector3(w*.078,h-rise,.126),BONE)
+	box(base+lip*.5,Vector3(w+thickness*3.,.14,.37),ASHLAR)
 	fine_detail = true
-	for s: int in [-1,1]:
-		var edge := spring+x*s
-		jamb((edge+base+x*s)*.5,Vector3(w*.11,h-w*.78,.24),ASHLAR)
-		beam(edge,top,w*.13,.24,BONE,STONE)
-	strip(lower+Vector3.BACK*.017-x,lower+Vector3.BACK*.017+x,w*.08,Vector3.BACK,BRASS)
-	for j in 2:
-		var rib := lower+Vector3.UP*(h-w)*(.36+.34*j)+Vector3.BACK*.02
-		strip(rib-x,rib+x,.069,Vector3.BACK,IRON)
-	fine_detail = detail
+	var at := spring+Vector3.UP*rise*.49+glass
+	wheel(at,w*.146,w*.142,AMBER,LIGHT,8)
+	wheel(at+lip*.48,w*.172,w*.045,BONE,STONE,8)
+	for j in 3:
+		var spoke := radial(j*PI/3.)*w*.133
+		strip(at+lip*.38-spoke,at+lip*.38+spoke,w*.017,Vector3.BACK,BRONZE)
+	box(base+Vector3(0,h,.113),Vector3(thickness*1.3,thickness*1.68,.28),BONE)
+	fine_detail = saved
 
 func pinnacle(p: Vector3, r: float, h: float, tint := BASALT):
 	taper(p,h*.11,r*.72,r,ASHLAR,STONE,6)
 	taper(p+Vector3.UP*h*.11,h*.07,r,r*.92,BRONZE,METAL,6)
-	taper(p+Vector3.UP*h*.18,h*.82,r*.92,.018,tint,STONE,6)
+	taper(p+Vector3.UP*h*.18,h*.82,r*.92,.018,tint,ROOF,6)
+	var saved := fine_detail
+	fine_detail = true
+	taper(p+Vector3.UP*h*.18,h*.09,r*1.04,r*.84,SLATE,ROOF,6)
+	taper(p+Vector3.UP*h*.87,h*.08,r*.185,r*.112,BRONZE,METAL,6)
+	taper(p+Vector3.UP*h*.95,h*.09,r*.112,.008,BRASS,METAL,6)
+	fine_detail = saved
+
+# Two weatherings, a plinth and a projecting capital on each wall pier.
+func buttress(p: Vector3, h: float):
+	var height := 0.
+	for level in 3:
+		var cap: float = h*[.19,.62,1.][level]
+		var r := .46-.081*level
+		var a := p+Vector3.UP*height
+		box(a+Vector3(0,(cap-height)*.5,r*.74),Vector3(r*1.63,cap-height,r*1.82),SLATE)
+		box(p+Vector3(0,cap,r*.8),Vector3(r*1.96,.17,2.*r),ASHLAR)
+		box(p+Vector3(0,cap+.17,r*.85),Vector3(r*1.83,.12,1.91*r),BONE,STONE,Basis(Vector3.RIGHT,.33))
+		height = cap+.09
+	pinnacle(p+Vector3(0,h+.24,.26),.47,1.94)
+
+# Crow-stepped verge wrapping the cut edge of the slate, on both ends.
+func verge(width: float, eaves: float, ridge: float, z: float, bays: int):
+	var saved := fine_detail
+	box(Vector3(0,eaves,z),Vector3(width*2.,.48,.61),ASHLAR)
+	for side: int in [-1,1]:
+		var toe := Vector3(side*width,eaves,z)
+		var peak := Vector3(0,ridge,z)
+		beam(toe,peak,.54,.52,SLATE,STONE)
+		fine_detail = true
+		for j in bays:
+			var a := toe.lerp(peak,float(j)/bays)
+			var b := toe.lerp(peak,float(j+1)/bays)
+			var level := (a+b)*.5
+			var w := width/bays
+			box(level+Vector3.UP*.24,Vector3(w,.47+b.y-a.y,.46),SLATE)
+			box(Vector3(level.x,b.y+.49,z),Vector3(w+.082,.14,.65),BONE)
+			if j%3==0: pinnacle(Vector3(level.x,b.y+.55,z),.29,1.48)
+		fine_detail = saved
+
+func crest(at: Vector3, length: float, count: int):
+	var saved := fine_detail
+	beam(at,at+Vector3.BACK*length,.24,.28,BRONZE)
+	fine_detail = true
+	for j in count:
+		var a := at+Vector3.BACK*(length*j/count)
+		var b := a+Vector3.BACK*(length/count)
+		var tip := (a+b)*.5+Vector3.UP*.51
+		beam(a,tip,.083,.087,IRON)
+		beam(b,tip,.083,.087,IRON)
+		taper(tip-Vector3.UP*.12,.48,.114,.012,BRASS,METAL,4)
+	fine_detail = saved
 
 # One instanced run per spatial cluster, never one city-wide bounding box.
 func repeat_on(parent: Node3D, poses: Array[Transform3D], label: String, limit: float):
