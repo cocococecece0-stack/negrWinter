@@ -21,6 +21,7 @@ static func _pane(m: Kit, p: Vector3, size: Vector3, kind: int, seed: int):
 		m.finishes[first+i] = Vector2(kind+u,16.*(10+posmod(seed,8))+v)
 
 static func finish(scene, mode: int):
+	preload("res://native/severnaya/portal.gd").weather(scene.get_node("Stairwell"),mode)
 	var stair_mesh := scene.get_node("Stairwell/StairEnclosure") as MeshInstance3D
 	var mat := stair_mesh.material_override as ShaderMaterial
 	if not mat:
@@ -40,109 +41,35 @@ static func finish(scene, mode: int):
 	mat.set_shader_parameter("night",float(mode==1))
 
 static func stair(parent: Node3D):
+	preload("res://native/severnaya/portal.gd").assemble(parent)
 	var m := Kit.new()
 	m.lod_error = .128
 	for side in [-1.,1.]:
 		for z in [3.08,7.67]:
 			m.box(Vector3(2.37*side,7.,z),Vector3(.27,14.2,.31),PANEL)
 			m.box(Vector3(2.37*side,.54,z),Vector3(.4,1.23,.44),GREEN,Kit.PAINT)
-		# Downspouts and clamps beside the opening.
-		m.taper(Vector3(2.36*side,.28,7.96),13.87,.076,.076,IRON,Kit.METAL)
-		m.beam(Vector3(2.36*side,.34,7.96),Vector3(2.36*side,.09,8.24),.14,.14,IRON)
 		for floor_id in 4:
 			var y := 1.45+floor_id*2.9
-			m.box(Vector3(2.36*side,y+.3,7.96),Vector3(.25,.06,.19),RUST,Kit.METAL)
 			m.box(Vector3(2.37*side,y+.34,5.38),Vector3(.17,.79,4.46),GREEN,Kit.PAINT)
 			m.box(Vector3(2.37*side,y+.76,5.38),Vector3(.23,.07,4.57),SNOW,Kit.SNOW)
 			for z in [4.18,5.36,6.54]:
 				m.box(Vector3(2.37*side,y+1.75,z),Vector3(.12,2.,.1),IRON,Kit.METAL)
 			m.beam(Vector3(side*2.34,y-.84,7.68),Vector3(side*1.32,y-.09,7.68),.14,.18,IRON)
-	for floor_id in 4:
-		var y := 1.45+floor_id*2.9
-		# Ribbed concrete string with a folded drip and dark joints.
-		_fascia(m,2.26,y+.747,7.951,PANEL)
-		m.box(Vector3(0,y+.39,7.84),Vector3(4.54,.89,.19),PANEL)
-		m.box(Vector3(0,y+.83,7.96),Vector3(4.74,.095,.32),IRON,Kit.METAL)
-		m.box(Vector3(0,y+.92,7.96),Vector3(4.69,.085,.31),SNOW,Kit.SNOW)
-		m.box(Vector3(0,y+2.7,7.86),Vector3(4.58,.24,.19),GREEN,Kit.PAINT)
-		for j in 5:
-			var x := (j-2)*.866
-			# A central open light and a band of green wired glass on either side.
-			if j!=2:
-				_pane(m,Vector3(x,y+1.74,7.74),Vector3(.84,1.65,.06),23,5*floor_id+j)
-				m.fine_detail = true
-				m.jamb(Vector3(x-.368,y+1.74,7.814),Vector3(.037,1.57,.08),RUST if j==1 and floor_id==1 else GREEN,Kit.PAINT)
-				m.jamb(Vector3(x,y+.987,7.82),Vector3(.74,.044,.11),IRON,Kit.METAL)
-				m.fine_detail = false
-			if j!=2:
-				m.fine_detail = true
-				m.jamb(Vector3(x+.364,y+1.74,7.819),Vector3(.039,1.57,.081),GREEN,Kit.PAINT)
-				m.fine_detail = false
-			m.box(Vector3(x-.43,y+1.74,7.87),Vector3(.069,1.72,.11),IRON,Kit.METAL)
-		m.box(Vector3(2.16,y+1.74,7.87),Vector3(.07,1.72,.11),IRON,Kit.METAL)
-		m.box(Vector3(0,y+2.03,7.87),Vector3(4.48,.07,.11),IRON,Kit.METAL)
-		# Pressed panel seams, visible fasteners and an ice-catching drip.
-		m.fine_detail = true
-		for j in [-1.,1.]:
-			m.box(Vector3(j*.729,y+.391,7.947),Vector3(.024,.875,.025),IRON,Kit.METAL)
-			m.box(Vector3(j*1.473,y+.297,7.95),Vector3(1.28,.092,.048),GREEN,Kit.PAINT)
-			for h in [.076,.694]:
-				m.box(Vector3(j*2.068,y+h,7.957),Vector3(.052,.05,.041),IRON,Kit.METAL)
-			for hinge in [1.26,2.28]:
-				m.taper(Vector3(j*1.296,y+hinge,7.93),.15,.035,.035,RUST,Kit.OXIDE,6)
-		m.box(Vector3(0,y+.774,7.964),Vector3(4.46,.041,.19),IRON,Kit.METAL)
-		m.fine_detail = false
-		m.box(Vector3(0,y+2.55,6.82),Vector3(1.12,.08,.24),LAMP,Kit.LIGHT)
 	# The old landings ended in mid-air. Tie them to the roof by a truss.
 	m.box(Vector3(0,13.33,4.73),Vector3(5.24,.32,7.32),GREEN,Kit.PAINT)
 	m.box(Vector3(0,13.56,4.73),Vector3(5.32,.15,7.41),SNOW,Kit.SNOW)
 	for side in [-1.,1.]:
 		m.beam(Vector3(2.36*side,12.63,7.75),Vector3(2.36*side,13.19,8.32),.1,.14,IRON)
-	_fascia(m,1.614,3.115,9.222,IRON)
-	m.box(Vector3(0,3.08,8.45),Vector3(3.13,.16,1.48),IRON,Kit.METAL)
-	m.box(Vector3(0,3.22,8.45),Vector3(3.21,.13,1.51),SNOW,Kit.SNOW)
-	m.box(Vector3(0,2.98,8.73),Vector3(1.52,.07,.15),LAMP,Kit.LIGHT)
-	m.fine_detail = true
-	# Standing seams on the soffit and a returned gutter under the lip.
-	for k in range(-3,4):
-		m.jamb(Vector3(k*.453,2.985,8.45),Vector3(.032,.052,1.44),IRON,Kit.METAL)
-	m.jamb(Vector3(0,2.981,9.174),Vector3(3.16,.054,.127),IRON,Kit.METAL)
-	for side in [-1.,1.]:
 		m.box(Vector3(2.37*side,.187,7.67),Vector3(.52,.55,.54),IRON,Kit.METAL)
 		m.box(Vector3(2.37*side,.48,7.67),Vector3(.5,.046,.52),PANEL)
-		for k in range(1,4):
-			var y := 1.45+k*2.9
-			m.jamb(Vector3(side*1.375,y+.72,8.019),Vector3(1.66,.054,.114),IRON,Kit.METAL)
-			m.jamb(Vector3(side*1.375,y+.051,8.019),Vector3(1.66,.073,.114),IRON,Kit.METAL)
-			m.jamb(Vector3(side*2.153,y+.38,8.018),Vector3(.067,.67,.115),IRON,Kit.METAL)
-	m.fine_detail = false
 	# A municipal plate on the concrete landing. Nothing across the opening.
-	m.box(Vector3(0,1.85,7.97),Vector3(3.01,.59,.11),SNOW,Kit.PAINT)
 	m.box(Vector3(0,1.85,8.036),Vector3(2.94,.52,.04),ENAMEL,Kit.PAINT)
 	m.lettering("СЕВЕРНАЯ  12",Vector3(0,1.85,8.067),2.69,.34,SNOW,Kit.PAINT)
-	for j in 6:
-		m.box(Vector3(j*.49-1.225,3.08,9.19),Vector3(.475,.18,.08),GREEN if j%2 else PANEL,Kit.PAINT)
-	for side in [-1.,1.]:
-		m.beam(Vector3(2.25*side,2.5,7.88),Vector3(1.36*side,3.05,8.85),.09,.1,IRON)
-		for floor_id in 3:
-			var y := 4.74+floor_id*2.9
-			m.box(Vector3(1.35*side,y,7.97),Vector3(1.56,.67,.095),GREEN if floor_id!=1 else RUST,Kit.PAINT)
-			m.fine_detail = true
-			for i in 4:
-				m.jamb(Vector3((.76+.39*i)*side,y,8.03),Vector3(.034,.66,.05),PANEL)
-			m.fine_detail = false
 	# Rolled edge at the landing and exposed runners under each flight.
 	for side in [-1.,1.]:
 		var root := Vector3(2.205*side,.122,7.91)
 		m.taper(root,.36,.093,.064,IRON,Kit.METAL)
 		m.beam(root+Vector3.UP*.318,root+Vector3(-.48*side,1.018,0),.075,.108,IRON)
-		for storey in 4:
-			var p := Vector3(2.196*side,1.14+storey*2.9,7.955)
-			m.jamb(p+Vector3.UP*1.447,Vector3(.106,2.89,.077),IRON,Kit.METAL)
-			m.fine_detail = true
-			for y in [.16,1.65,2.71]:
-				m.taper(p+Vector3(-.039*side,y,.059),.05,.023,.023,RUST,Kit.OXIDE,6)
-			m.fine_detail = false
 	_vestibule(m)
 	var shadow := Kit.new()
 	shadow.box(Vector3(0,13.42,4.73),Vector3(5.3,.46,7.4),GREEN)
