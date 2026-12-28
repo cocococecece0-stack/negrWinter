@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+court luma=0.171 (960, 540) draws=14 prim=25352 shadow=2412 static_MiB=77.4 video_MiB=429.2 median_ms=1117.301 p95_ms=1193.019
+rift luma=0.15 (960, 540) draws=12 prim=25030 shadow=1844 static_MiB=77.4 video_MiB=429.2 median_ms=175.079 p95_ms=263.164
+belfry luma=0.13 (960, 540) draws=47 prim=83432 shadow=9656 static_MiB=80.3 video_MiB=446.3 median_ms=285.478 p95_ms=305.498
+archive luma=0.143 (960, 540) draws=11 prim=68712 shadow=1400 static_MiB=80.3 video_MiB=446.3 median_ms=425.94 p95_ms=1182.816
+dome luma=0.174 (960, 540) draws=16 prim=35056 shadow=4616 static_MiB=80.3 video_MiB=446.3 median_ms=265.445 p95_ms=293.667
+crown luma=0.203 (960, 540) draws=19 prim=85470 shadow=3920 static_MiB=80.3 video_MiB=446.3 median_ms=137.26 p95_ms=137.862
+market luma=0.225 (960, 540) draws=33 prim=35114 shadow=5520 static_MiB=80.4 video_MiB=446.3 median_ms=211.037 p95_ms=245.181
+bridge luma=0.196 (960, 540) draws=43 prim=61718 shadow=5480 static_MiB=80.4 video_MiB=446.3 median_ms=207.716 p95_ms=207.926
+lamps luma=0.125 (960, 540) draws=16 prim=30282 shadow=480 static_MiB=80.4 video_MiB=446.3 median_ms=265.904 p95_ms=266.712
+clock luma=0.129 (960, 540) draws=19 prim=38362 shadow=3264 static_MiB=80.5 video_MiB=446.3 median_ms=271.551 p95_ms=272.025
+press luma=0.11 (960, 540) draws=15 prim=31080 shadow=2208 static_MiB=80.5 video_MiB=446.3 median_ms=251.788 p95_ms=254.573
