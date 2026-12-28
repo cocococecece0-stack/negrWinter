@@ -8,6 +8,29 @@ const ART := "res://assets/xinhai_facades/"
 func _initialize():
 	call_deferred("_run")
 
+func check_joinery(palette):
+	var near_count := 0
+	var far_count := 0
+	assert(palette.close.size()==6 and palette.far.size()==6)
+	for id in ["Pier","Lattice","Fanlight","Door","Eave","Balustrade"]:
+		for source in [palette.close,palette.far]:
+			var data: Array = source[id]
+			var size: int = data[Mesh.ARRAY_VERTEX].size()
+			for key in [Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2]:
+				assert(data[key].size()==size)
+			assert(data[Mesh.ARRAY_TANGENT].size()==size*4)
+			for uv in data[Mesh.ARRAY_TEX_UV]: assert(uv.is_finite())
+			for tag in data[Mesh.ARRAY_TEX_UV2]: assert(tag.y>=8. and tag.x<=31.)
+		near_count += palette.close[id][Mesh.ARRAY_INDEX].size()/3
+		far_count += palette.far[id][Mesh.ARRAY_INDEX].size()/3
+	assert(near_count>far_count and far_count<200)
+	assert(near_count<(2400 if Tier.mobile() else 6000))
+	assert(near_count>(1000 if Tier.mobile() else 3000))
+	for key in ["plate","finish_map","rooms"]:
+		assert(palette.joinery.get_shader_parameter(key)==palette.walls.get_shader_parameter(key))
+	assert(palette.joinery.get_shader_parameter("relief").get_width()==1024)
+	print("Exterior kit triangles ",near_count," / ",far_count)
+
 func _run():
 	var demo = Demo.instantiate()
 	demo.sandbox_run = true
@@ -22,6 +45,7 @@ func _run():
 	assert(city.travel(9))
 	var blocks = city.canal.roofs.blocks
 	var walls: ShaderMaterial = blocks.palette.walls
+	check_joinery(blocks.palette)
 	var tier := "mobile" if Tier.mobile() else "pc"
 	for key in ["plate","finish_map"]:
 		var array := walls.get_shader_parameter(key) as CompressedTexture2DArray
