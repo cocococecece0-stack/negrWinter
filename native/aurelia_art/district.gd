@@ -67,7 +67,11 @@ func release():
 	if is_instance_valid(sun):
 		for key in sun_saved: sun.set(key,sun_saved[key])
 
-func watch(tile: Node, city):
+var streets := preload("res://native/aurelia_art/street_batches.gd").new()
+
+func watch(tile: Node, city, road: Array = [], buildings: Array = []):
+	# Capture only the two original procedural batches, never venue panels.
+	if not road.is_empty(): tile.set_meta("street_source",[road,buildings])
 	tile.child_entered_tree.connect(_bind.bind(city))
 
 func _bind(node: Node, city):
@@ -80,6 +84,13 @@ func _bind(node: Node, city):
 	elif node.material_override==city.basic:
 		var p: Vector3 = node.get_parent().global_position
 		node.material_override = quay if p.x>=8200. else street
+	else: return
+	var tile := node.get_parent()
+	if not tile.has_meta("street_source"): return
+	var source: Array = tile.get_meta("street_source")
+	var shell: bool = node.material_override==wall
+	streets.capture(node,city.Finish,source[int(shell)],shell)
+	if shell: tile.remove_meta("street_source")
 
 func weather(city, night: bool, rain: bool, noon: bool):
 	var env := environment

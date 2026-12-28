@@ -24,6 +24,7 @@ var plants := {}
 var batches := preload("res://native/aurelia_art/batching.gd").new()
 var kit := preload("res://native/aurelia_art/plant.gd").new()
 var exterior: Array[MeshInstance3D] = []
+var streets
 var last := Vector2i(-999,-999)
 
 static func lot(key: Vector2i, area: int, sx: int, sz: int, rng: RandomNumberGenerator) -> Vector4:
@@ -43,6 +44,8 @@ static func style(key: Vector2i, sx: int, sz: int) -> int:
 func setup(chapter):
 	kit.setup(chapter.city.Visual.mobile())
 	batches.setup(chapter,kit)
+	streets = chapter.art.streets
+	streets.setup(chapter)
 	horizon.name = "DistantBlocks"
 	horizon.multimesh = MultiMesh.new()
 	horizon.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -163,6 +166,7 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 			var show := not (blocked or hidden)
 			if plant.visible!=show: plant.visible = show
 	batches.update(planes,eye,plants,outside,blocked)
+	streets.update(tiles,planes,eye,outside)
 	if sealed!=blocked or mask==-1:
 		sealed = blocked
 		horizon.visible = not sealed

@@ -64,7 +64,7 @@ static func zone(local: Vector3) -> int:
 static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
-	manager.chapter.art.watch(body,manager)
+	manager.chapter.art.watch(body,manager,road,buildings)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
 			var base := Vector3(sx*29,0,sz*29)

@@ -8,6 +8,7 @@ var lens_mesh := CylinderMesh.new()
 var gardens := preload("res://native/aurelia_art/gardens.gd").new()
 var branches := MultiMesh.new()
 var trees := MultiMesh.new()
+var planted: Array[Transform3D] = []
 
 func _init():
 	lens_mesh.top_radius = .136
@@ -59,7 +60,8 @@ func _planters():
 		var scale_value := .43+.04*posmod(i*3,4)
 		var basis := Basis(Vector3.UP,i*1.73).scaled_local(Vector3.ONE*scale_value)
 		var p := Vector3(-11 if i<2 else 11,.81,-36 if i%2 else 36)
-		trees.set_instance_transform(i,Transform3D(basis,p))
+		planted.append(Transform3D(basis,p))
+		trees.set_instance_transform(i,planted[i])
 
 	source = load(path+"broadleaf_0_near.glb").instantiate()
 	part = source as MeshInstance3D
@@ -71,7 +73,7 @@ func _planters():
 	branches.transform_format = MultiMesh.TRANSFORM_3D
 	branches.mesh = high
 	branches.instance_count = trees.instance_count
-	for i in trees.instance_count: branches.set_instance_transform(i,trees.get_instance_transform(i))
+	for i in trees.instance_count: branches.set_instance_transform(i,planted[i])
 
 func furnish(body: StaticBody3D, manager, station: bool):
 	var foliage := MultiMeshInstance3D.new()
@@ -82,12 +84,16 @@ func furnish(body: StaticBody3D, manager, station: bool):
 	foliage.visibility_range_begin_margin = 0.
 	foliage.visibility_range_end = 126.
 	foliage.visibility_range_end_margin = 8.
+	foliage.hide()
 	body.add_child(foliage)
 	var close := MultiMeshInstance3D.new()
 	close.name = "PlaneTrees"
 	close.multimesh = branches
 	close.visibility_range_end = 51.
+	close.hide()
 	body.add_child(close)
+	var sources := {"canopy":planted}
+	body.set_meta("street_props",sources)
 	gardens.finish(body)
 	for id in PROPS:
 		var placements: Array[Transform3D] = []
@@ -122,6 +128,8 @@ func furnish(body: StaticBody3D, manager, station: bool):
 		batch.material_override = finishes[id]
 		batch.visibility_range_end = 115
 		batch.visibility_range_end_margin = 8
+		sources[id] = placements
+		batch.hide()
 		body.add_child(batch)
 
 
