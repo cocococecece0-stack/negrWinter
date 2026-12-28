@@ -129,6 +129,8 @@ func build(plan: int, levels: int, palette) -> ArrayMesh:
 		pose = _side(side,0.)
 		var w := 26. if side%2==0 else 20.
 		var bays := roundi(w/PITCH[plan])
+		if side==2:
+			preload("res://native/facades/street_trade.gd").cooling(self,plan,levels,bays,w)
 		if plan in [1,3,4,5]:
 			for i in range(1,bays,2 if plan==1 else 3):
 				var x := (float(i)/bays-.5)*w

@@ -48,29 +48,25 @@ void fragment(){
 	float metal = 0.;
 	bool window = kind>=11. && kind<=26.;
 	if(kind==2. || window) {
-		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 		float grazing = 1.-clamp(dot(VIEW,NORMAL),0.,1.);
 		float fresnel = .08+.88*pow(grazing,4.);
 		float id = kind-11.;
 		float seed = fract(dot(floor(world.xz*.25),vec2(.395,.816))+floor(world.y/3.15)*.79);
-		vec3 reflected = opposite(world,outward,ray,horizon,zenith);
 		vec3 patina = texture(finish_map,vec3(metres/1.7,7.)).rgb;
 		bump.xy += (patina.xy-.5)*.08*close_view;
 		rough = mix(.154+.087*seed,patina.b,close_view);
-		glow = reflected*(.136+.84*fresnel);
 		albedo *= .41+.18*seed;
 		if(window) {
 			vec2 slope = vec2(-dot(VIEW,TANGENT),dot(VIEW,BINORMAL))/max(.18,dot(VIEW,NORMAL));
 			vec3 room = mix(vec3(.21),room_plate(pane,slope*vec2(.29,.354),id),detail);
 			float shade = .41+.59*smoothstep(.0,.18,pane.y);
-			float on = smoothstep(.36,.58,fract(id*.633+.27));
+			float on = smoothstep(.31,.72,fract(id*.633+.27+seed*.46));
 			if(world.y<5.8) on = max(.68,on);
 			vec3 tint = mix(vec3(.716,.861,.97),vec3(1.,.699,.407),on);
-			float energy = night ? mix(.058,1.74,on) : .41;
+			float energy = night ? mix(.058,1.62,on)*(.81+.31*seed) : .34+.13*seed;
 			float seal = smoothstep(.018,.123,min(pane.x,1.-pane.x));
 			float dust = (1.-seal)*(.1+.94*patina.b);
 			rough += dust*.43;
-			glow *= .86-.12*dust;
 			albedo += dust*vec3(.062,.058,.053);
 			glow += tint*room*shade*energy*(1.-fresnel);
 		}

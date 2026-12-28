@@ -10,7 +10,7 @@ func _run():
 	assert(city.travel(9))
 	var tile = city.tiles[ORIGIN]
 	var view = city.line.view
-	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
+	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	for uniform_name in ["rooms","formwork"]:
 		assert(view.trim.get_shader_parameter(uniform_name).get_width()==(4096 if high else 1024))
 	assert(tile.has_node("LockIronwork") and tile.has_node("QuayCanopy") and tile.has_node("QuayCafe"))

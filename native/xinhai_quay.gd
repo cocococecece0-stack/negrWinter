@@ -28,6 +28,13 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 			var tip := Vector3(x,4.65*(1.-b*b*.01),b)
 			m.beam(root,tip,.37,.41,paint,Kit.PAINT)
 			m.strip(root+Vector3(.22*side,0,0),tip+Vector3(.22*side,0,0),.088,Vector3.RIGHT*side,LAMP,Kit.LIGHT)
+			m.fine_detail = true
+			# Flanged hangers follow the curve. Close bolts remain outside the walk.
+			var plate := root+Vector3(side*.208,0,0)
+			m.jamb(plate,Vector3(.073,.367,.31),paint.darkened(.16),Kit.METAL)
+			for pin: float in [-1.,1.]:
+				m.box(plate+Vector3(side*.051,.114*pin,.077*pin),Vector3(.042,.068,.061),BRASS,Kit.METAL)
+			m.fine_detail = false
 			if k<2 or k>14: continue
 			var foot := Vector3(x,0,a)
 			if variant==0 or k%2==0:
@@ -36,6 +43,15 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 				m.beam(foot,tip,.078,.095,PEARL)
 			if variant==2 and k%3==1:
 				roof._lantern(m,root-Vector3(0,1.56,0))
+		m.fine_detail = true
+		for span in 5:
+			var start := Vector3(x+side*.234,.045,span*3.75-9.375)
+			for k in 5:
+				var t := k*.2
+				var a := start+Vector3(0,-.25*sin(t*PI),3.75*t)
+				var b := start+Vector3(0,-.25*sin((t+.2)*PI),3.75*(t+.2))
+				m.beam(a,b,.034,.041,BRASS)
+		m.fine_detail = false
 		m.box(Vector3(x,-.21,0),Vector3(.53,.44,20.3),INK,Kit.METAL)
 		for sign_x in [-1.,1.]:
 			var toe := Vector3(x,-.53,sign_x*9.48)

@@ -44,6 +44,12 @@ static func ferry(m: Kit):
 			Craft.lathe(m,p+Vector3(0,-1.38,.093),[Vector2(0,.048),Vector2(.12,.148),Vector2(.49,.148),Vector2(.57,.067)],DARK,Kit.PAINT)
 			m.box(Vector3(x*.84,1.89,-.19),Vector3(.061,1.31,.12),COPPER,Kit.METAL)
 			m.fine_detail = true
+			# Rolled gunwale cleats and the return leg of the fender line.
+			var post := Vector3(x*1.22,.869,.037)
+			m.beam(post-Vector3.RIGHT*.134,post+Vector3.RIGHT*.134,.046,.041,COPPER)
+			m.beam(post+Vector3(.098,0,0),post+Vector3(0,-.863,.062),.026,.021,WHITE,Kit.CLOTH)
+			for level: float in [-.357,-.083]:
+				Craft.lathe(m,Vector3(post.x,level,.093),[Vector2(0,.147),Vector2(.015,.155),Vector2(.047,.147)],JADE,Kit.PAINT)
 			for i in 6:
 				m.box(Vector3(x*.84,2.05+i*.074,-.117),Vector3(1.58,.039,.068),COPPER,Kit.ASH)
 			m.fine_detail = false
@@ -68,6 +74,17 @@ static func carriage(m: Kit):
 			var w := v*high+Vector3.UP*1.64
 			m.face(t,w,w*Vector3(1.,1.,.08)+Vector3.UP*.53,t*Vector3(1.,1.,.08)+Vector3.UP*.53,WHITE,Kit.METAL)
 			if k%3==0: m.beam(u,t,.059,.07,DARK)
+		m.fine_detail = true
+		for hand: float in [-1.,1.]:
+			var pivot := Vector3(hand*.73,.887,.558)
+			var tip := Vector3(hand*.32,1.18,.496)
+			m.beam(pivot,tip,.028,.026,COPPER,Kit.METAL)
+			m.beam(tip+Vector3(-.083,-.214,.088),tip+Vector3(.083,.214,-.088),.031,.027,DARK)
+			var vent := Vector3(.62*hand,3.104,-2.93)
+			m.box(vent,Vector3(.77,.129,1.48),WHITE,Kit.METAL)
+			for fin in 9:
+				m.jamb(vent+Vector3(0,.078,(fin-4)*.144),Vector3(.68,.034,.097),DARK,Kit.METAL)
+		m.fine_detail = false
 		m.pose = Transform3D(Basis(Vector3.UP,s*PI*.5),Vector3(s*1.56,0,0))
 		for i in 6:
 			var a := TAU*i/24.
