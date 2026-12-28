@@ -1,0 +1,1 @@
+Gameplay tree: 9696096cd98c40b00bc033269a9e2faa22e603ac; Godot 4.7.2 Mobile software Vulkan; simulated actual ScreenTouch/ScreenDrag events, fixed 15 fps simulation capture encoded at 30 fps; no physical iPhone benchmark; no audio.
