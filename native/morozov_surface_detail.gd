@@ -118,7 +118,10 @@ static func city_ground(city, active: bool, frost: float) -> void:
 				child.material_override = load("res://native/morozov_walk_surface.gd").new(street,true)
 			elif not active and child.material_override.get_script()==load("res://native/morozov_walk_surface.gd"):
 				child.material_override = street.materials.concrete
+	var dressing := city.scene.get_node("StreetDressing") as Node3D
 	if not active:
+		dressing.get_node("CurbSnow").material_override = street.materials.snow
+		dressing.get_node("CurbIce").material_override = street.materials.ice
 		if bank:
 			city.remove_child(bank)
 			bank.queue_free()
@@ -127,3 +130,5 @@ static func city_ground(city, active: bool, frost: float) -> void:
 		bank = preload("res://native/morozov_bank.gd").new(city.basic)
 		city.add_child(bank)
 	bank.material_override.set_shader_parameter("frost",frost)
+	dressing.get_node("CurbSnow").material_override = bank.material_override
+	dressing.get_node("CurbIce").material_override = bank.material_override

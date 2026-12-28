@@ -16,38 +16,41 @@ func _ready() -> void:
 	# One MultiMesh draw per material and primitive type, no per-prop scripts.
 	var drift := _windrow()
 	_add_batch(drift, snow, _snow_drifts())
+	get_child(-1).name = "CurbSnow"
 	_batch_boxes(_curbs(), concrete, Vector3.ONE)
 	_batch_boxes(_bollards(), metal, Vector3.ONE)
 	_add_batch(drift,ice,_icy_edges())
+	get_child(-1).name = "CurbIce"
 	if not _real_firs():
 		_batch_cylinders(_tree_trunks(), bark, 0.13, 2.3)
 		_batch_cones(_tree_canopies(), needles, 1.2, 3.1)
 		_batch_cones(_snowy_tree_tips(), snow, 0.63, 1.0)
 		tree_count = 16
 
-# A wind-blown crest and a skirt ending below grade. The same 30 triangles
-# serve snow and the much flatter ice edge. No buried half of a sphere.
+# Two smooth rings. The lowest one is buried, with the same footprint
+# and instance transforms as the old windrow. Ice shares the index buffer.
 func _windrow() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(.58,.44))
-	st.add_vertex(Vector3(.083,.52,-.06))
-	for i in 10:
-		var a := i*TAU*.1
-		var v := Vector3(cos(a),0.,sin(a))
-		var r := .49+.043*cos(3.*a)+.04*sin(4.*a)
-		st.set_normal((v*.62+Vector3.UP).normalized())
-		st.set_uv(Vector2(.54,.464)+Vector2(v.x,v.z)*r*.71)
-		st.add_vertex(v*(r*.71)+Vector3(.04,.308+.07*sin(3.*a),-.036))
-		st.set_normal((v+Vector3.UP*.21).normalized())
-		st.set_uv(Vector2(.5,.5)+Vector2(v.x,v.z)*r)
-		st.add_vertex(v*r-Vector3.UP*.29)
-	for i in 10:
-		var a := 1+i*2
-		var b := 1+(i+1)%10*2
-		for index in [0,a,b,a,a+1,b,b,a+1,b+1]:
-			st.add_index(index)
+	st.set_uv(Vector2(.54,.47))
+	st.add_vertex(Vector3(.04,.425,-.03))
+	const N := 10
+	for row in 2:
+		for i in N:
+			var a := i*TAU/N
+			var v := Vector3(cos(a),0.,sin(a))
+			var r := .48+.052*cos(3.*a)+.037*sin(4.*a)
+			var p: Vector3 = v*r*[.665,1.][row]
+			p.y = [.255,-.23][row]+.036*sin(3.*a+.51*row)
+			st.set_normal((Vector3.UP+v*[.59,1.23][row]).normalized())
+			st.set_uv(Vector2(.5+p.x,.5+p.z))
+			st.add_vertex(p)
+	for i in N:
+		var a := 1+i
+		var b := 1+(i+1)%N
+		for index in [0,a,b]: st.add_index(index)
+		for index in [a,a+N,b,b,a+N,b+N]: st.add_index(index)
 	st.generate_tangents()
 	return st.commit()
 

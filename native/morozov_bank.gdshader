@@ -5,14 +5,26 @@ uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform float frost = .36;
 varying vec2 planar;
 varying float packed_height;
+varying flat float ice;
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	planar = vec2(p.x,-p.z);
-	packed_height = max(0.,VERTEX.y);
+	vec3 size_m = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+	float scale_y = size_m.y;
+	// MultiMesh stretches the small hummocks along the kerb. Undo that
+	// stretch on the normals so the end caps do not shade like cliffs.
+	if (size_m.z>1.26) {
+		NORMAL = normalize(NORMAL/size_m*vec3(.78,1.,.44));
+	}
+	ice = 1.-step(.04,scale_y);
+	// Erode the toe in street metres, independently of instance rotation.
+	float ridge = textureLod(ground_ch,(16.+fract(planar/2.)*736.)/1536.,3.).a;
+	float rise = VERTEX.y*mix(.78,1.,ice)+clamp(ridge-.56,-.24,.24)*.19*(1.-ice);
+	packed_height = max(0.,rise*scale_y);
 	// Sink below grade before refreshing the visible list. No alpha pass.
 	float close = 1.-smoothstep(16.,26.,distance(CAMERA_POSITION_WORLD,p));
-	VERTEX.y = mix(-.035,VERTEX.y*(.86+.34*frost),close);
+	VERTEX.y = mix(-.14/scale_y,rise*(.86+.34*frost),close);
 	// Keep the world-aligned grain stable when rotating a cut by 90 degrees.
 	TANGENT = normalize(cross(vec3(0.,0.,-1.),NORMAL));
 	BINORMAL = normalize(cross(NORMAL,TANGENT));
@@ -25,11 +37,16 @@ void fragment() {
 	ground_plate(planar,vec2(0.),2.,px,salt,data);
 	vec3 fresh = texture(snow,planar*.52).rgb*vec3(.64,.73,.79);
 	vec3 grain = texture(snow_n,planar*.52).rgb;
-	float crest = smoothstep(.03,.20,packed_height+.12*(salt.a-.58)+.095*(frost-.36));
-	float wind = clamp(.21+.76*crest+.11*frost,0.,1.);
-	ALBEDO = mix(salt.rgb*vec3(1.04,1.01,.95),fresh,wind);
-	AO = data.b*(.71+.29*crest);
-	NORMAL_MAP = mix(vec3(data.rg,1.),grain,wind);
-	NORMAL_MAP_DEPTH = .57;
-	ROUGHNESS = mix(data.a*.78,.92,wind);
+	float storm = smoothstep(.54,.94,frost);
+	float crest = smoothstep(.016,.157,packed_height+.086*(salt.a-.55));
+	float splash = (1.-crest)*(.96-.57*storm);
+	float thaw = max(ice,splash*smoothstep(.21,.58,.71-salt.a));
+	vec3 slush = salt.rgb*mix(vec3(.92,.91,.87),vec3(.65,.545,.45),splash);
+	float cover = clamp(.05+.74*crest+.26*storm,0.,1.)*(1.-ice);
+	ALBEDO = mix(slush,fresh,cover)*(1.-.33*thaw);
+	AO = data.b*(.8+.2*crest);
+	NORMAL_MAP = mix(vec3(data.rg,1.),grain,cover);
+	NORMAL_MAP_DEPTH = .79-.48*thaw;
+	SPECULAR = .26;
+	ROUGHNESS = mix(mix(max(.51,data.a),.91,cover),.33,thaw);
 }
