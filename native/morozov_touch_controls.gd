@@ -59,7 +59,7 @@ func set_enabled(value: bool) -> void:
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(overlay)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		overlay.resized.connect(overlay.queue_redraw)
+		overlay.resized.connect(reset_touches)
 
 func stick_center(screen: Vector2) -> Vector2:
 	return screen * Vector2(.15, .78)
@@ -89,7 +89,7 @@ func handle_touch(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		var index: int = event.index
 		if not event.pressed or event.canceled:
-			_release(index)
+			_release(index, event.canceled)
 		elif not touches.has(index):
 			_press(index, event.position, screen)
 	elif event is InputEventScreenDrag and touches.has(event.index):
@@ -133,7 +133,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 						return
 					var weather = get_parent().get_node("Weather")
 					weather.set_weather(weather.mode + 1)
-				"JUMP": player.touch_jump = true
+				"JUMP": player.touch_jump = player.is_physics_processing()
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()
 				"BREAK": player.damage_aimed()
@@ -143,7 +143,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		look_index = index
 		touches[index] = "look"
 
-func _release(index: int) -> void:
+func _release(index: int, canceled: bool) -> void:
 	if not touches.has(index):
 		return
 	var role: String = touches[index]
@@ -155,7 +155,9 @@ func _release(index: int) -> void:
 			player.touch_move = Vector2.ZERO
 		"look": look_index = -1
 		"RUN": player.touch_sprint = touches.values().has("RUN")
-		"JUMP": player.touch_jump = touches.values().has("JUMP")
+		"JUMP":
+			if canceled and not touches.values().has("JUMP"):
+				player.touch_jump = false
 
 func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	stick = ((pos - stick_center(screen)) / maxf(1.0, stick_radius(screen))).limit_length(1.0)
@@ -175,5 +177,5 @@ func reset_touches() -> void:
 		overlay.queue_redraw()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		reset_touches()
