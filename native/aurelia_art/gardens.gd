@@ -7,6 +7,7 @@ func _init():
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://native/aurelia_canopy.gdshader")
 	leaves.set_shader_parameter("foliage",load("res://assets/environment/broadleaf_foliage.png"))
+	leaves.set_shader_parameter("small_plant",true)
 	var cards := SurfaceTool.new()
 	cards.begin(Mesh.PRIMITIVE_TRIANGLES)
 	cards.set_material(leaves)

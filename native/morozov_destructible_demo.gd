@@ -106,6 +106,9 @@ func _ready() -> void:
 	transit.name = "Transit"
 	add_child(transit)
 	transit.configure(self)
+	var wind := preload("res://native/vegetation/wind.gd").new()
+	wind.name = "VegetationWind"
+	add_child(wind)
 	hud.configure(player, mission, structure, interiors)
 	_refresh_status()
 

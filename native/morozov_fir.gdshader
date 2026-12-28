@@ -9,12 +9,16 @@ uniform sampler2D powder_diffuse : source_color, filter_linear_mipmap_anisotropi
 uniform sampler2D powder_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D powder_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float load_snow = .36;
+#include "res://native/vegetation/wind.gdshaderinc"
 varying vec3 st;
 varying float top;
 void vertex() {
 	vec3 world = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	st = vec3(world.xz+world.y*vec2(.38,.21),world.y);
 	top = abs(normalize(mat3(MODEL_MATRIX)*NORMAL).y);
+	float tip = (1.-smoothstep(.08,.99,UV.y))*smoothstep(.1,.8,VERTEX.y);
+	float load = 1.-.26*flora_weather.y;
+	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,tip*(.069+.084*smoothstep(.7,8.,VERTEX.y))*load,.13*tip);
 }
 void fragment() {
 	vec4 leaf = texture(needles,UV);
@@ -27,7 +31,7 @@ void fragment() {
 	// UV.y runs from 1 at the branch root to 0 at the tip. Use slope
 	// and exposure for accumulation, independently of alpha mip coverage.
 	float tip = 1.-smoothstep(.08,.92,UV.y);
-	float bed = .36*top+.32*crust+.15*shelter+.16*tip+.25*load_snow;
+	float bed = .36*top+.32*crust+.15*shelter+.16*tip+.25*load_snow+.046*flora_weather.y;
 	float cover = smoothstep(.64,.91,bed);
 	float shade = mix(.79,1.,shelter);
 	vec3 green = leaf.rgb*mix(vec3(1.),COLOR.rgb,.55)*vec3(.95,1.23,1.04);
