@@ -3,6 +3,8 @@
 // Blend the service regimes over 60 m to avoid a seam bisecting a crossroads.
 #include "res://native/morozov_walk.gdshaderinc"
 
+#include "res://native/severnaya/plough.gdshaderinc"
+
 vec4 service_area(vec2 xz) {
 	vec3 cut = smoothstep(vec3(-1030.,970.,2970.),vec3(-970.,1030.,3030.),vec3(xz.x));
 	vec4 a = mix(vec4(.23,.48,.23,.84),vec4(.48,.12,.10,.41),cut.x); // station / north
@@ -68,6 +70,11 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec2 watershed = mat2(vec2(.8,.6),vec2(-.6,.8))*uv_m;
 	vec2 tile = (16.+fract(watershed/11.7)*736.)/1536.;
 	float basin = textureLod(ground_ch,tile,clamp(log2(max(1.,footprint*63.)),0.,4.)).a;
+	if (yard && abs(pos.y)<21. && abs(pos.x)<5.) {
+		ploughed_lane(pos,uv_m,detail,scan,salt_ch,salt_xyar,storm,basin,slop,drift,
+			albedo,rough,normal_map,strength,ao);
+		return;
+	}
 	float broken = .69*(basin-.60)+.32*(grain-.62);
 	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
 	float clear = (.47*wheels.x+.47*wheels.y)*(1.-.37*storm);
