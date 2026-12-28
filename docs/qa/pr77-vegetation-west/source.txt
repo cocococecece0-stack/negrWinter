@@ -1,0 +1,1 @@
+Gameplay tree: ad9a0469275c4546f72a2d7d7fc9d2ead0d67ce0; Godot 4.7.2 Mobile software Vulkan; fixed 15fps simulation encoded 30fps; real game visuals with scripted weather and player position for grass test; no physical iPhone benchmark; silent.
