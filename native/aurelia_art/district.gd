@@ -37,7 +37,8 @@ func setup(city):
 	street.shader = preload("res://native/aurelia_art/avenue.gdshader")
 	street.set_shader_parameter("parcels",ImageTexture.create_from_image(preload("res://native/aurelia_art/parcels.gd").survey()))
 	wall.set_shader_parameter("parcels",street.get_shader_parameter("parcels"))
-	street.set_shader_parameter("macro_asphalt",load("res://assets/morozov_v3/road.png"))
+	var macro := "aurelia_art/asphalt_macro.png" if city.Visual.mobile() else "morozov_v3/road.png"
+	street.set_shader_parameter("macro_asphalt",load("res://assets/"+macro))
 	scan(street,"aggregate","aurelia_art/asphalt_05")
 	scan(street,"masonry","streets/concrete_slab_wall_02")
 	scan(street,"slab","aurelia_art/concrete_pavement_02")
@@ -67,7 +68,11 @@ func release():
 	if is_instance_valid(sun):
 		for key in sun_saved: sun.set(key,sun_saved[key])
 
-func watch(tile: Node, city):
+var streets := preload("res://native/aurelia_art/street_batches.gd").new()
+
+func watch(tile: Node, city, road: Array = [], buildings: Array = []):
+	# Capture only the two original procedural batches, never venue panels.
+	if not road.is_empty(): tile.set_meta("street_source",[road,buildings])
 	tile.child_entered_tree.connect(_bind.bind(city))
 
 func _bind(node: Node, city):
@@ -80,6 +85,13 @@ func _bind(node: Node, city):
 	elif node.material_override==city.basic:
 		var p: Vector3 = node.get_parent().global_position
 		node.material_override = quay if p.x>=8200. else street
+	else: return
+	var tile := node.get_parent()
+	if not tile.has_meta("street_source"): return
+	var source: Array = tile.get_meta("street_source")
+	var shell: bool = node.material_override==wall
+	streets.capture(node,city.Finish,source[int(shell)],shell)
+	if shell: tile.remove_meta("street_source")
 
 func weather(city, night: bool, rain: bool, noon: bool):
 	var env := environment
@@ -91,17 +103,17 @@ func weather(city, night: bool, rain: bool, noon: bool):
 	env.fog_depth_begin = 26.
 	env.fog_depth_end = 299. if rain else 393.
 	env.fog_depth_curve = 1.09 if rain else 1.45
-	env.fog_density = .9
+	env.fog_density = .68
 	env.fog_sky_affect = .19 if night else .29
 	env.fog_light_energy = .76 if night else .92
 	env.fog_light_color = Color("26374d" if night else ("a4afb8" if rain else ("c8ab88" if dusk else "bdcdd9")))
 	env.fog_sun_scatter = .083 if dusk else .018
 	env.ambient_light_color = Color("627897" if night else "c4d1df")
-	env.ambient_light_energy = .29 if night else (.56 if rain else .48)
+	env.ambient_light_energy = .41 if night else (.56 if rain else .48)
 	env.glow_bloom = .006
 	env.glow_intensity = .34
 	sun.light_color = Color("9fb4ce" if night else ("ffbe78" if dusk else ("c2d1db" if rain else "fff2e0")))
-	sun.light_energy = .14 if night else (.59 if rain else (2.18 if dusk else 1.54))
+	sun.light_energy = .19 if night else (.59 if rain else (2.18 if dusk else 1.54))
 	sun.shadow_bias = .026
 	sun.shadow_normal_bias = .48
 	sun.shadow_blur = 1.27

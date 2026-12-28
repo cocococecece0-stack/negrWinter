@@ -63,10 +63,17 @@ void fragment(){
 		inside = mix(inside,vec3(.19+.065*sin(p.y*96.)),blind);
 		float fresnel = pow(1.-f,4.);
 		glow = mix(vec3(1.,.669,.367),vec3(.73,.893,1.),step(.62,room))*inside*(.23+.84*night)*(.26+.74*step(.22,room))*(1.-fresnel);
-		glow += horizon*(.064+.34*fresnel);
+		vec2 border = min(p,1.-p)*vec2(4.9,3.65);
+		float reveal = smoothstep(.0,.19,min(border.x,border.y));
+		glow *= .19+.81*reveal;
+		glow += horizon*(.078+.31*fresnel);
+		shade = .61+.39*reveal;
 		base *= .25;
 		rough = .105+.068*room;
-		metal = .35;
+		metal = .035;
+	} else if(finish==10.) {
+		rough = .89-.19*wet;
+		base *= 1.-.17*wet;
 	} else if(finish==3.) {
 		glow = base*(.42+1.68*night);
 	} else if(finish==0.) {
@@ -83,7 +90,7 @@ void fragment(){
 		n = texture(alloy_nor_gl,uv).rgb;
 		rough = .21+.24*orm.g-.07*wet;
 		shade = orm.r;
-		metal = .72;
+		metal = mix(.72,.95,orm.b);
 	} else rough = .33-.077*wet;
 	ALBEDO = base;
 	EMISSION = glow;

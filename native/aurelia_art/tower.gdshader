@@ -2,12 +2,12 @@ shader_type spatial;
 #include "bays.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2DArray suites : source_color, filter_linear_mipmap, repeat_disable;
-uniform sampler2D brick_diff : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D brick_nor_gl : hint_normal, filter_linear_mipmap;
-uniform sampler2D brick_arm : filter_linear_mipmap;
-uniform sampler2D stone_diff : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D stone_nor_gl : hint_normal, filter_linear_mipmap;
-uniform sampler2D stone_arm : filter_linear_mipmap;
+uniform sampler2D brick_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D brick_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D brick_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D stone_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D stone_arm : filter_linear_mipmap, repeat_enable;
 uniform vec3 horizon : source_color;
 uniform vec3 zenith : source_color;
 uniform float night;
@@ -103,6 +103,7 @@ void fragment(){
 	vec3 base = masonry ? texture(brick_diff,st).rgb : texture(stone_diff,st).rgb;
 	if (lod>.0) {
 		normal = masonry ? texture(brick_nor_gl,st).rgb : texture(stone_nor_gl,st).rgb;
+		normal.y = 1.-normal.y;
 		orm = masonry ? texture(brick_arm,st).rgb : texture(stone_arm,st).rgb;
 	}
 	float rough = clamp(orm.g,.7,.9);
@@ -158,12 +159,15 @@ void fragment(){
 		float coat = .108+.36*fresnel;
 		vec3 reflection = sky*coat;
 		vec3 lamps = tenancy(cell,seed,night);
-		if(lobby) lamps = max(lamps,vec3(.62,.36,.181));
+		if(lobby) lamps = mix(lamps,vec3(.64,.377,.177),smoothstep(.24,.73,density));
+		// Recessed reveal and the projecting lintel shade the room, not the sky.
+		float reveal = smoothstep(.0,.14,depth)*(1.-.63*smoothstep(.72,.98,inset.y));
+		content *= mix(1.,.19+.81*reveal,lod);
 		if(area==3) glass *= vec3(.61,1.,1.43);
 		glass += content*(.093-.074*night)*(1.-fresnel);
 		colour = mix(colour,glass,pane);
-		lit = (lamps*content*(.29+1.59*night)*(1.-.74*fresnel)+reflection)*pane;
-		rough = mix(rough,.063+.045*density+.044*wet,pane);
+		lit = (lamps*content*(.26+1.31*night)*(1.-.74*fresnel)+reflection)*pane;
+		rough = mix(rough,.106+.072*density+.025*wet,pane);
 		metal = mix(metal,.052,pane);
 		normal = mix(normal,vec3(.5,.5,1.),pane);
 		orm.r = mix(orm.r,.57+.43*smoothstep(.0,.085,depth),pane);
