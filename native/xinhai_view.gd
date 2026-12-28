@@ -77,6 +77,7 @@ static func lights_in_view(planes: Array[Plane], origin: Vector3, bounds: Array[
 # Prepare immutable instance data when streaming, never read MultiMesh back
 # from the rendering thread while the camera pans. Each cell owns its buffers.
 func store_cell(body: StaticBody3D, street: Array, towers: Array):
+	preload("res://native/architecture_identity/river.gd").dress(body,towers,self)
 	var offset := body.position-Vector3(12000.,0.,0.)
 	for key in ["distant_street","distant_towers"]:
 		var road: bool = key=="distant_street"
