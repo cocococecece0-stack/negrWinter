@@ -1,0 +1,226 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "provider": "Poly Haven",
+  "assets": {
+    "rosewood_veneer_02": {
+      "url": "https://polyhaven.com/a/rosewood_veneer_02",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "dimensions_mm": [
+        1000,
+        1000
+      ],
+      "files": {
+        "rosewood_veneer_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rosewood_veneer_02/rosewood_veneer_02_diff_1k.jpg",
+          "sha256": "f4085bf7554ff14ed8b8a39154dbeef12c12b66f7ceec763963d7be0c7fd6a40"
+        },
+        "rosewood_veneer_02_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rosewood_veneer_02/rosewood_veneer_02_nor_gl_1k.jpg",
+          "sha256": "3d186abe4523a805172fb8417f46aab34edcd3d8f3546400bc3e567dd099b21e"
+        },
+        "rosewood_veneer_02_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rosewood_veneer_02/rosewood_veneer_02_arm_1k.jpg",
+          "sha256": "d59882820d77a3a180584b23d4b326bbf9152a2900045f4749a0fe30ab3ba8d5"
+        }
+      }
+    },
+    "lacquered_cherry_wood": {
+      "url": "https://polyhaven.com/a/lacquered_cherry_wood",
+      "authors": {
+        "Jenelle van Heerden": "Scanning",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        1000,
+        1000
+      ],
+      "files": {
+        "lacquered_cherry_wood_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lacquered_cherry_wood/lacquered_cherry_wood_diff_1k.jpg",
+          "sha256": "781a173cfbe1b11a00d2f73a7736b7db6f908e47bbad8eaaf9d59c36490ab857"
+        },
+        "lacquered_cherry_wood_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lacquered_cherry_wood/lacquered_cherry_wood_nor_gl_1k.jpg",
+          "sha256": "69ff5072f14469c391b5af28185cb3835b85858eff57e2d2902e1fbc9d882b68"
+        },
+        "lacquered_cherry_wood_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lacquered_cherry_wood/lacquered_cherry_wood_arm_1k.jpg",
+          "sha256": "cc1f03fa9bcb47a7e75b4c40f2e5bef234e0c34d436638a2b5c1991475918503"
+        }
+      }
+    },
+    "bamboo_veneer": {
+      "url": "https://polyhaven.com/a/bamboo_veneer",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "dimensions_mm": [
+        1000,
+        1000
+      ],
+      "files": {
+        "bamboo_veneer_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_veneer/bamboo_veneer_diff_1k.jpg",
+          "sha256": "903a46f3414355c62a6dab09d0c01b1d54cbefac09d6de1996030bc90f406115"
+        },
+        "bamboo_veneer_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_veneer/bamboo_veneer_nor_gl_1k.jpg",
+          "sha256": "8ff4be8cc818f151fdca4c27730dca24995cb8ad53688caa47792f464f42f281"
+        },
+        "bamboo_veneer_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_veneer/bamboo_veneer_arm_1k.jpg",
+          "sha256": "e4149f0d301bb57430a278ce1abb98c5a8d0243fab94122286dbd530d94ff0b0"
+        }
+      }
+    },
+    "marble_rock_02": {
+      "url": "https://polyhaven.com/a/marble_rock_02",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "dimensions_mm": [
+        2002.08,
+        2002.081
+      ],
+      "files": {
+        "marble_rock_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_rock_02/marble_rock_02_diff_1k.jpg",
+          "sha256": "2fa423b561fd6ce3782deb61de2c727821a128c2f5bdad552cba827cbe31c6d9"
+        },
+        "marble_rock_02_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_rock_02/marble_rock_02_nor_gl_1k.jpg",
+          "sha256": "480155a6c5ea3b21ce0a57cd9e3cd4c0d6a3e4609bd15a7ca3bbedee923e09be"
+        },
+        "marble_rock_02_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_rock_02/marble_rock_02_arm_1k.jpg",
+          "sha256": "e8a214943e57802cbe0f1d961a77bae3095ee699685ac86ea02dd248a492eb56"
+        }
+      }
+    },
+    "metal_plate_02": {
+      "url": "https://polyhaven.com/a/metal_plate_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "files": {
+        "metal_plate_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg",
+          "sha256": "6e80877d0e9d5973d96298c6091df7ace906b0a6760afc4f3592e4855f3f1d4c"
+        },
+        "metal_plate_02_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+          "sha256": "58736fbb8aa4fc6690cf8152b174db65caf22a766375b625fb0087e1bc955bc7"
+        },
+        "metal_plate_02_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_arm_1k.jpg",
+          "sha256": "e099a8385d53f4a515b7e0ce94f85d88657fcac49c23979474f5394b22dd550b"
+        }
+      }
+    },
+    "blue_metal_plate": {
+      "url": "https://polyhaven.com/a/blue_metal_plate",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        2500,
+        2500
+      ],
+      "files": {
+        "blue_metal_plate_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_diff_1k.jpg",
+          "sha256": "a0162bffce47d4a35613a12af22571b28c18412dc5805cbb69eac343554ef750"
+        },
+        "blue_metal_plate_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg",
+          "sha256": "970f0273c9e2e3b4fc8338bfd58a28c413b70ac4d1734d9dc8a136724bde56e6"
+        },
+        "blue_metal_plate_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_arm_1k.jpg",
+          "sha256": "9321b539fe9cf0136ea04c3405b95ae82383f31c258b9c0e37ff8a1e577b637f"
+        }
+      }
+    },
+    "brown_leather": {
+      "url": "https://polyhaven.com/a/brown_leather",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        400.0,
+        400.0
+      ],
+      "files": {
+        "brown_leather_albedo_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_albedo_1k.jpg",
+          "sha256": "7e9e1d6566d1fd91d4ceb4966c4820361e85d53a7a828b6bab3b2a093a876cd1"
+        },
+        "brown_leather_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_nor_gl_1k.jpg",
+          "sha256": "506a0b7650c2dea285e247f26ed2d0d6ec38fc10dd584359f0d203e9c082236d"
+        },
+        "brown_leather_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_arm_1k.jpg",
+          "sha256": "8f40d242830b2c1310470abfaf2df15f52658d01c21d97dd96f0679589677de1"
+        }
+      }
+    },
+    "rough_linen": {
+      "url": "https://polyhaven.com/a/rough_linen",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        270.708,
+        271.3
+      ],
+      "files": {
+        "rough_linen_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+          "sha256": "04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57"
+        },
+        "rough_linen_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg",
+          "sha256": "e2402166d1a489f7414814e69e1836ab672aa24e30bec2d41fea356f81687e53"
+        },
+        "rough_linen_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_arm_1k.jpg",
+          "sha256": "e1ca6b51ed62834063253e08f8f2e23836aa00d72675b960ddd8e608d9f0c7e6"
+        }
+      }
+    },
+    "quatrefoil_jacquard_fabric": {
+      "url": "https://polyhaven.com/a/quatrefoil_jacquard_fabric",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        280.119,
+        283.8
+      ],
+      "files": {
+        "quatrefoil_jacquard_fabric_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/quatrefoil_jacquard_fabric/quatrefoil_jacquard_fabric_diff_1k.jpg",
+          "sha256": "674e9d4c2c116099b79ab364eb04e2101031745f2eb27e4a9e198a81e31c8cd7"
+        },
+        "quatrefoil_jacquard_fabric_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/quatrefoil_jacquard_fabric/quatrefoil_jacquard_fabric_nor_gl_1k.jpg",
+          "sha256": "9320e4ce8f986d26d30711dbb654e8d88371dc1ea28337f7bb373b243ea30286"
+        },
+        "quatrefoil_jacquard_fabric_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/quatrefoil_jacquard_fabric/quatrefoil_jacquard_fabric_arm_1k.jpg",
+          "sha256": "fcd0915319a2792104d16c5a9ef049abe408319666fe505ab11c034f26001732"
+        }
+      }
+    }
+  }
+}

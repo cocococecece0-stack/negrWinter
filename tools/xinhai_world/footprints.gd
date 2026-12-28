@@ -45,7 +45,11 @@ func _run():
 					assert(shape)
 					surfaces.append(str(key,at,shape.size,tile.is_shape_owner_disabled(owner)))
 	surfaces.sort()
-	print("STATIC BOXES ",surfaces.size()," ",("\n".join(surfaces)).sha256_text())
+	var digest := ("\n".join(surfaces)).sha256_text()
+	print("STATIC BOXES ",surfaces.size()," ",digest)
+	# Sorted local transforms, dimensions and disabled flags in PR #50, Godot 4.7.2.
+	assert(surfaces.size()==1618)
+	assert(digest=="08c91a963a1a6f85c7e49fa18b4245ba7ecfcf31fc27a8cfe34ea96918128f0a")
 	print("SITES ",shops," regular shopfronts, ",floors," halls, ",stops," express stops")
 	assert(shops==133 and floors==4 and stops==3)
 	assert(city.travel(0))
