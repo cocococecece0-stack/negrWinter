@@ -18,7 +18,15 @@ func arrays(profile: String, name: String) -> Array:
 		sources[key] = mesh.surface_get_arrays(0)
 	return sources[key]
 
-func stamp(m: Kit, mobile: bool, name: String, at: Vector3, tint: Color):
+func stamp(m: Kit, mobile: bool, name: String, at: Vector3, tint: Color, simple := false):
+	if simple:
+		# High sills keep their silhouette in both index sets. Do not pay
+		# twice for their vertices or rebuild an unnecessary second mesh.
+		var first := m.indices.size()
+		_append(m,at,tint,arrays("mobile_far",name),false)
+		if m.lod_error>0. and not m.fine_detail:
+			m.distant.append_array(m.indices.slice(first))
+		return
 	var close := arrays("mobile" if mobile else "pc",name)
 	_append(m,at,tint,close,false)
 	if m.lod_error>0. and not m.fine_detail:
@@ -40,3 +48,26 @@ func _append(m: Kit, at: Vector3, tint: Color, part: Array, far: bool):
 		for index in indices: m.distant.append(first+index)
 	else:
 		for index in indices: m.indices.append(first+index)
+
+# V stays in the original UV frame on the imported pieces. The high bits
+# carry the elevation normal and the visibility range. The finish stays
+# independent, including on existing fixtures which move with the sill.
+const ROOF_TILE := 16
+const ZINC := 17
+const SHUTTER := 18
+const MULLION := 19
+const SANDSTONE := 20
+const SCREEN := 21
+const CANOPY := 22
+const STREET := 1
+const SERVICE_PC := 2
+const ROOF := 3
+
+static func tag(m: Kit, start: int, range_id: int):
+	var axis := m.pose.basis.z
+	var face := 0 if axis.z>.5 else 1 if axis.x>.5 else 2 if axis.z<-.5 else 3
+	var group := 9 if range_id==ROOF else 1+face+4*(range_id-1)
+	for i in range(start,m.finishes.size()):
+		var uv := m.finishes[i]
+		uv.y += float(group)*16.
+		m.finishes[i] = uv

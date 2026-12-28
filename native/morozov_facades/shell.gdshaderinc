@@ -19,7 +19,16 @@ void winter_vertex(mat4 model, vec3 v, vec3 n, vec3 along, vec4 colour, out vec4
 	vec3 size = vec3(length(model[0].xyz),length(model[1].xyz),length(model[2].xyz));
 	float offset = n.x>.5 ? size.x : n.z<-.5 ? size.x+size.z : n.x<-.5 ? 2.*size.x+size.z : 0.;
 	float seed = lot_noise(vec3(round(model[3].xz),float(code)));
-	params = vec4(float(code>>5),float((code>>2)&7),float(code&3),seed);
+	// Same rotation as CityFronts.decorate. 0/1 are the two street
+	// elevations and 2/3 are the service court. Never use world signs.
+	vec2 lot = model[3].xz - 100.*round(model[3].xz*.01);
+	int turn = lot.y<0. ? (lot.x<0. ? 0 : 3) : (lot.x<0. ? 1 : 2);
+	int cardinal = n.z>.5 ? 0 : n.x>.5 ? 1 : n.z<-.5 ? 2 : 3;
+	int side = (cardinal-turn+4)&3;
+	ivec2 cell = ivec2(round(model[3].xz*.01));
+	int layout_id = (cell.x+3*cell.y+int(lot.x>0.)+2*int(lot.y<0.))&3;
+	if (side>=2) layout_id = code&1;
+	params = vec4(float(code>>5),float((code>>2)&7),float(layout_id+4*side+16*(code&1)),seed);
 	dims = vec4(2.*(size.x+size.z),size.y,model[3].y-.5*size.y,
 		abs(n.x)>.5 ? size.z : size.x);
 	local_m = vec2(offset + (dot(v,along)+.5)*dims.w,(v.y+.5)*size.y);
@@ -42,6 +51,11 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	bool deck = id==5 || id==6;
 	bool panel = id==0 || id==3 || id==4;
 	bool setback = dimensions.z>1.;
+	int face = (int(parcel.z)>>2)&3;
+	int yard = int(parcel.z)>>4;
+	int scheme = int(parcel.z)&3;
+	int variant = (scheme+face)&3;
+	bool street = face<2 && !setback;
 	float night = after_dark ? 1. : 0.;
 	float wear = (recent ? .22 : .83) * (.73+.41*parcel.w);
 	if (id==2) wear = max(wear,.87);
@@ -97,6 +111,14 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float face_seed = fract(plane*.127+parcel.w);
 	float floor_seed = lot_noise(vec3(floor(bay.y),parcel.w,face_seed));
 	float visible = (1.-smoothstep(145.,229.,depth))*(1.-smoothstep(.11,.37,px.x));
+	int column = int(floor(bay.x));
+	int row = int(floor(bay.y));
+	bool loading = street && factory && row<2 && (column==2 || column==3);
+	int entrance = street ? (variant&1) : yard;
+	bool entry = !loading && !setback && row==0 && column==2+entrance;
+	bool balcony = (area==0 && row>0 && !setback) && (street && row<4 ?
+		(column==1 || column==4) : column==(((face+yard)&1)==0 ? 4 : 1));
+	balcony = balcony || (area==1 && street && row>0 && row<4 && variant==1 && column==1);
 	vec2 local = (uv-vec2(.5,.51))*bay_m;
 	vec2 opening = vec2(.33,.275)*bay_m;
 	vec2 delta = abs(local)-opening;
@@ -142,8 +164,6 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	// Contact is baked on a separate, uniquely unwrapped Cycles receiver.
 	// The 16 px bake margin isolates the four fields through mip 4.
 	if (near>0. && !setback) {
-		bool balcony = area==0 && bay.y>=1. && (floor(bay.x)==1. || floor(bay.x)==4.);
-		bool entry = bay.y<1. && floor(bay.x)==2.+mod(parcel.z,2.);
 		vec2 tile = vec2((balcony || entry) ? .5 : 0.,(factory || entry) ? .5 : 0.);
 		vec2 coord = tile + .015625 + .46875*vec2(uv.x,1.-uv.y);
 		float occ = textureLod(bay_ao,coord,clamp(log2(max(px.x,px.y)*480.),.0,4.)).r;
@@ -151,7 +171,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.colour *= 1.-.31*contact;
 		surface.ao *= 1.-.56*contact;
 	}
-	if (border<.02+w && visible>0.) {
+	if (border<.02+w && visible>0. && !loading && !entry) {
 		vec2 direction = vec2(dot(cross(vec3(0.,1.,0.),facing),eye),eye.y)/max(.21,incidence);
 		vec2 point = local - direction*(.145*near);
 		vec2 inside = abs(point)-opening+vec2(.064);
@@ -204,6 +224,42 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.rough = mix(surface.rough,mix(.55,.142+.29*stains,clear),opening_mask);
 		surface.metal *= 1.-opening_mask;
 		surface.ao *= 1.-.43*near*opening_mask*(1.-edge);
+	}
+	// Continuous backing under the opaque door, sill and pier meshes.
+	// Reuse the exact axes of front.gd as their depth approaches zero.
+	if (loading || entry) {
+		float half_width = loading ? (area==7 ? 3.09 : 2.855) : (area==4 || area==5 ? 1.38 : 1.19);
+		float top = loading ? (area==7 ? 5.64 : area==3 ? 5.16 : 4.88) : 2.69;
+		float x = loading ? (bay.x-3.)*20./6. : local.x*20./(6.*pitch);
+		float over = max(abs(x)-half_width,run_m.y-top);
+		vec3 enamel = mix(paint,area==6 ? vec3(.26,.093,.042) : vec3(.053,.108,.132),.71);
+		float pane = 1.-smoothstep(.29,.33+w,abs(run_m.y-top+.78));
+		float mullion = joint_coverage(abs(x),.056,footprint.x);
+		float rib = abs(fract(run_m.y*3.2)-.5);
+		vec3 steel = enamel*(.77+.17*smoothstep(.0,.13+footprint.y,rib));
+		steel = mix(steel,vec3(.065,.102,.13),pane);
+		steel *= 1.-.53*mullion;
+		float coverage = 1.-smoothstep(-.04-w,.04+w,over);
+		surface.colour = mix(surface.colour,steel,coverage);
+		surface.normal = mix(surface.normal,vec3(.5,.5,1.),coverage);
+		surface.rough = mix(surface.rough,.52,coverage);
+		surface.metal = mix(surface.metal,.24,coverage);
+		surface.colour *= 1.-.44*(1.-smoothstep(.0,.22,abs(over)));
+	}
+	if (balcony) {
+		float span_m = abs(uv.x-.5)*20./6.;
+		float rail = 1.-smoothstep(.047,.075+w,abs(uv.y*3.15-1.15));
+		float front = smoothstep(.0,.17,uv.y*3.15)*(1.-smoothstep(1.03,1.09+w,uv.y*3.15));
+		float mask = (1.-smoothstep(1.33,1.4+w,span_m))*max(rail,front);
+		vec3 panel_colour = (variant&1)==0 ? vec3(.163,.101,.074) : vec3(.073,.153,.171);
+		if (variant==2) panel_colour = vec3(.094,.154,.226);
+		surface.colour = mix(surface.colour,mix(panel_colour,vec3(.62,.69,.72),rail),mask);
+		surface.emission *= 1.-mask;
+		surface.ao *= 1.-.21*mask;
+	}
+	if (factory && !setback && !loading) {
+		float pilaster = 1.-smoothstep(.182,.229+w,edges.x*20./(pitch*6.));
+		surface.colour = mix(surface.colour,mix(vec3(.089,.126,.132),paint,.41),pilaster*.72);
 	}
 	return surface;
 }

@@ -1,0 +1,166 @@
+shader_type spatial;
+// Morozov only. Old mixed batches contain untagged fixtures. Those retain
+// the original material response and the exact shared architecture textures.
+#include "atlas.gdshaderinc"
+#include "glazing.gdshaderinc"
+uniform sampler2D plaster : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D plaster_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D plaster_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D joinery_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D joinery_nor_gl : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform sampler2D joinery_arm : filter_linear_mipmap, repeat_disable;
+uniform sampler2D cladding_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D cladding_nor_gl : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform sampler2D cladding_arm : filter_linear_mipmap, repeat_disable;
+uniform float night = 0.;
+varying flat float finish;
+varying flat float group_id;
+varying vec3 position_m;
+varying vec2 metres;
+varying vec2 mapped;
+
+void vertex() {
+	finish = floor(UV.x);
+	group_id = round(UV.y/16.);
+	mapped = vec2((fract(UV.x)-.5)*8.,UV.y-group_id*16.);
+	vec3 axis = abs(NORMAL.y)>.92 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
+	TANGENT = normalize(cross(axis,NORMAL));
+	BINORMAL = cross(NORMAL,TANGENT);
+	vec3 p = VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+	metres = vec2(dot(p,TANGENT),dot(p,BINORMAL));
+	position_m = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	// Retract only the depth component into the matching backing. UVs,
+	// sill position and trim width remain fixed. No alpha, noise or discard.
+	if (group_id>0. && group_id<9.) {
+		int face = (int(group_id)-1)&3;
+		vec3 outwards = face==0 ? vec3(0.,0.,1.) : face==1 ? vec3(1.,0.,0.) :
+			face==2 ? vec3(0.,0.,-1.) : vec3(-1.,0.,0.);
+		float d = length((MODELVIEW_MATRIX*vec4(0.,6.3,0.,1.)).xyz);
+		float fade = group_id<=4. ? smoothstep(37.,61.,d) : smoothstep(74.,100.,d);
+		vec3 target = VERTEX+outwards*(9.93-dot(outwards,VERTEX));
+		target.xz = clamp(target.xz,vec2(-9.95),vec2(9.95));
+		VERTEX = mix(VERTEX,target,fade);
+	}
+}
+
+void fragment() {
+	vec3 paint = COLOR.rgb*COLOR.rgb;
+	vec3 tint = paint;
+	float distance_m = length(VERTEX);
+	float detail = 1.-smoothstep(16.,48.,distance_m);
+	float rough = .77;
+	vec3 normal = vec3(.5,.5,1.);
+	vec3 arm = vec3(1.,rough,0.);
+	float shiny = 0.;
+	vec3 light = vec3(0.);
+	int slot = int(finish);
+	if (group_id==0. || slot==3 || slot==4) {
+		if (slot==1 || slot==6) {
+			vec2 st = metres*.4;
+			shiny = .48;
+			rough = .39;
+			if (detail>0.) {
+				tint *= mix(1.,.72+1.6*texture(metal,st).g,detail);
+				normal = texture(metal_n,st).rgb;
+				arm = texture(metal_arm,st).rgb;
+				if (slot==6) {
+					float rust = smoothstep(.36,.77,arm.g+.18*(1.-arm.r));
+					tint = mix(tint,vec3(.28,.072,.022)*arm.r,rust*detail);
+					rough = mix(.41,.94,rust);
+					shiny *= 1.-rust;
+				}
+			}
+		} else if (slot==2) {
+			rough = .15;
+			shiny = .2;
+			light = tint*(.27+.68*pow(1.-max(dot(NORMAL,VIEW),0.),3.));
+		} else if (slot==3) {
+			light = tint*1.8;
+			rough = .27;
+		} else if (slot==4) {
+			rough = .93;
+		} else if (detail>0.) {
+			tint *= mix(1.,.46+1.27*texture(plaster,metres).r,detail);
+			normal = texture(plaster_n,metres).rgb;
+			arm = texture(plaster_arm,metres).rgb;
+			if (slot==5) rough = .54;
+		}
+		rough = mix(rough,clamp(arm.g,.2,.94),detail*.6);
+	} else if (slot==2) {
+		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+		float side = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+		float dirt = texture(water_spots,metres*.64).r*detail;
+		vec3 image = winter_reflection(ray,night,clamp(log2(distance_m*.073)+dirt,.5,4.6));
+		float cell = lot_noise(vec3(floor(metres.x*.95),floor(position_m.y/3.15),floor(position_m.z)));
+		tint = mix(paint*.38,image,.36+.42*side)*(.7+.36*cell+.21*dirt);
+		light = image*(.21+.22*side)+vec3(.20,.113,.042)*night*step(.76,cell);
+		rough = .14+.31*dirt;
+		shiny = .09;
+	} else if (slot==14) {
+		tint = vec3(.018,.016,.014);
+		rough = .91;
+	} else {
+		bool imported = slot>=11 && slot<=15;
+		bool profile = slot==15 || slot==17 || slot==18 || slot==21 || slot==22;
+		bool tile = slot==16;
+		bool wood = slot==12;
+		bool stone = slot==0 || slot==11 || slot==20;
+		bool fresh = slot==19 || slot==22;
+		int cell = tile ? 0 : wood ? 2 : slot==17 || slot==18 ? 2 : slot==21 ? 0 : 1;
+		vec2 uv = imported ? mapped : vec2(metres.x,-metres.y)/(tile ? 3. : 2.);
+		if (slot==18) uv = uv.yx;
+		PlateUV addr = plate_uv(uv,cell);
+		detail = 1.-smoothstep(27.,79.,distance_m);
+		if (stone) {
+			vec2 st = vec2(metres.x,-metres.y)*.65;
+			if (imported) st = mapped*2.6;
+			vec3 grain = texture(plaster,st).rgb;
+			tint *= mix(vec3(.95),vec3(.30)+1.74*grain,detail);
+			if (detail>0.) {
+				normal = texture(plaster_n,st).rgb;
+				arm = texture(plaster_arm,st).rgb;
+			}
+			rough = clamp(arm.g,.66,.96);
+		} else {
+			vec3 photo = profile ? plate_colour(cladding_diffuse,addr) : plate_colour(joinery_diffuse,addr);
+			if (detail>0.) {
+				normal = profile ? plate_detail(cladding_nor_gl,addr) : plate_detail(joinery_nor_gl,addr);
+				arm = profile ? plate_detail(cladding_arm,addr) : plate_detail(joinery_arm,addr);
+				if (slot==18) normal.xy = normal.yx;
+			}
+			float luma = dot(photo,vec3(.34,.52,.14));
+			if (tile) {
+				tint = photo*(.48+1.82*paint);
+				rough = clamp(arm.g,.58,.94);
+			} else if (wood) {
+				tint = mix(paint*(.51+1.42*luma),photo,.31);
+				rough = .42+.43*arm.g;
+			} else if (profile) {
+				tint = paint*(.15+(cell==1 ? 4.26*photo.r : 3.6*luma));
+				rough = .23+.43*arm.g;
+				shiny = .14+.31*arm.b;
+			} else {
+				float wear = slot==6 ? .86 : slot==13 ? .54 : fresh ? .04 : .24;
+				float rust = smoothstep(.03,.24,photo.r-photo.b)*wear;
+				vec3 coat = paint*(.52+1.3*luma);
+				if (slot==13) coat = mix(coat,vec3(.21,.26,.28)*(.41+1.71*luma),.71);
+				tint = mix(coat,photo,rust);
+				rough = mix(fresh ? .32 : .39,.53*arm.g+.42,rust+.16);
+				shiny = (.28+.29*arm.b)*(1.-rust);
+			}
+		}
+		float wet = .31*(1.-smoothstep(.0,1.43,position_m.y))*detail;
+		tint *= 1.-wet*(.63+.37*arm.r);
+		arm.r *= .72+.28*smoothstep(.0,.37,position_m.y);
+	}
+	ALBEDO = tint;
+	ROUGHNESS = rough;
+	METALLIC = shiny;
+	AO = mix(1.,arm.r,detail);
+	NORMAL_MAP = normal;
+	NORMAL_MAP_DEPTH = detail*(group_id==0. ? .43 : .62);
+	EMISSION = light;
+}

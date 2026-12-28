@@ -88,11 +88,13 @@ func _measure(tile: StaticBody3D, cell: Vector2i, id: int):
 		var code := roundi(shell.get_instance_color(i).a*255.)
 		assert((code>>5)==id, str(cell))
 		var substrate := (code>>2)&7
-		var variant := code&3
+		var variant := Lib.scheme(cell,p)
+		var orient := (0 if p.x<0. else 3) if p.z<0. else (1 if p.x<0. else 2)
+		assert((code&1)==(hash(Vector3i(cell.x,cell.y,orient))&1),str(cell))
+		assert((code&2)==(variant&2),str(cell))
 		var omit := North.side(tile,p) if id==0 else -1
 		var key := Vector2i(roundi(p.x),roundi(p.z))
 		assert(front.has(key) and service.has(key),str(cell))
-		assert(variant==Lib.scheme(cell,p))
 		if omit<0: assert(substrate==Lib.DISTRICTS[id][variant][0])
 		if p.y-size.y*.5>1.:
 			assert(id==5 and is_equal_approx(size.y,8.))
