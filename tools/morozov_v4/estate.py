@@ -76,7 +76,14 @@ def build(profile):
         prev = None
         for i,(z,y,w) in enumerate(rows):
             a,h = shoulder(z)-.059,hood(z)+.012
-            roof = [(s*x,v,z) for x,v in [(a,h),(a-.011,h+.026),(w+.01,y-.061),
+            # Narrow the seals as the windscreen meets the scuttle. Every
+            # station stays ordered even where the aperture goes to zero.
+            lip = i in [0,len(rows)-1]
+            if lip:
+                h = hood(z)-.012
+                y,w = h+.042,a-.038
+            roof = [(s*x,v,z) for x,v in [(a,h),(a-.011,h+(.004 if lip else .026)),
+                   (w+.01,h+.009 if lip else y-.061),
                    (w,y-.027),(w-.039,y),(w*.81,y+.019),(0,y+.043)]]
             side = PANE if i in [5,7,9,10] else DISTRICT
             top = PANE if i in [1,2,11] else DISTRICT

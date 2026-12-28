@@ -40,6 +40,16 @@ def running(m,s,z):
         m.sheet([a,(.89*s,a[1],a[2]),(.89*s,b[1],b[2]),b][::s],DARK)
     m.pipe([(1.188*s,.304,z-.537)]+points+[(1.188*s,.304,z+.537)],.025,BLACK,6)
 
+def seat_grip(m,s,z):
+    # The middle tangents are perpendicular. A common binormal prevents a
+    # half-turn where transporting the previous frame would collapse it.
+    rings = []
+    for x,y,dx,dy in [(.58,1.97,0,1),(.58,2.056,s,1),(.989,2.056,s,-1),(.989,1.97,0,-1)]:
+        v = Vector((dy,-dx,0)).normalized()
+        centre = Vector((s*x,y,z))
+        rings.append(m.vertices(centre+.018*(Z*cos(tau*j/10)+v*sin(tau*j/10)) for j in range(10)))
+    m._loft(rings,ZINC,(True,True),True,True)
+
 def coach(profile):
     m = Part('coach',profile)
     pane = m if m.far else Part('windscreen',profile)
@@ -87,7 +97,7 @@ def coach(profile):
                 if s<0 and z< -2.: continue
                 m.stock((.788*s,1.724,z),(.658,.539,.117),cloth,.048 if m.pc else 0.,Matrix.Rotation(-.13,3,'X'))
                 m.stock((.788*s,1.514,z+.15),(.658,.087,.433),cloth,.021 if m.pc else 0.)
-                if m.pc: m.pipe([(.58*s,1.97,z),(.58*s,2.056,z),(.989*s,2.056,z),(.989*s,1.97,z)],.018,ZINC)
+                if m.pc: seat_grip(m,s,z)
             m.pipe([(.431*s,1.447,-2.966),(.431*s,2.334,-2.966),(.431*s,2.334,2.15),(.431*s,1.447,2.15)],.022,SIGNAL)
             m.pipe([(1.135*s,2.423,3.342),(1.365*s,2.423,3.557),(1.365*s,2.151,3.594)],.022,BLACK)
             m.stock((1.365*s,2.08,3.584),(.204,.364,.115),DARK,.034)
