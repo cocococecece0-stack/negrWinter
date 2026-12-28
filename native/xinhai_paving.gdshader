@@ -8,7 +8,7 @@ uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D asphalt_r : repeat_enable, filter_linear_mipmap;
+uniform sampler2D aggregate_arm : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.;
 uniform bool night = false;
 uniform bool economy = false;
@@ -58,7 +58,8 @@ Ground xh_road(vec2 p, float lane, float close_up, float width, bool along_x) {
 	vec2 uv = q/3.;
 	vec3 tar = texture(asphalt,uv).rgb;
 	vec2 tilt = xh_slope(texture(asphalt_n,uv).rg);
-	float grain = texture(asphalt_r,uv).r;
+	vec2 road_arm = texture(aggregate_arm,uv).rg;
+	float grain = road_arm.g;
 	float patch = xh_noise(q*vec2(.43,.23)+vec2(.347,-3.));
 	if (!economy && close_up>0.) {
 		mat2 rotation = mat2(vec2(.6,.8),vec2(-.8,.6));
@@ -66,7 +67,7 @@ Ground xh_road(vec2 p, float lane, float close_up, float width, bool along_x) {
 		float fade = smoothstep(.405,.594,patch+.19*(grain-.77))*close_up;
 		tar = mix(tar,texture(asphalt,fill_uv).rgb*.81,fade);
 		tilt = mix(tilt,transpose(rotation)*xh_slope(texture(asphalt_n,fill_uv).rg),fade);
-		grain = mix(grain,texture(asphalt_r,fill_uv).r,fade);
+		grain = mix(grain,texture(aggregate_arm,fill_uv).g,fade);
 	}
 	float fissure = smoothstep(.833,.97,grain)*(1.-smoothstep(.015,.09,xh_luma(tar)));
 	float track = 1.-smoothstep(.085,.49,abs(abs(lane-2.46)-.77));
@@ -79,7 +80,7 @@ Ground xh_road(vec2 p, float lane, float close_up, float width, bool along_x) {
 	tar = mix(tar,vec3(.49,.43,.285)*(.59+.57*grain),line);
 	float rough = .245+.69*grain-.108*track-.09*line;
 	tilt *= (.94-.22*track-.37*line);
-	return Ground(tar,along_x ? tilt.yx : tilt,1.-.4*fissure,rough,0.);
+	return Ground(tar,along_x ? tilt.yx : tilt,road_arm.r*(1.-.4*fissure),rough,0.);
 }
 
 // 30 cm tactile units. Ribs run along the route, warning studs replace
@@ -149,6 +150,13 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 	}
 	if (close_up>0.) {
 		float joint = 1.-smoothstep(.59,.89,s.ao);
+		if (!road && abs(z-18.38)<.57 && b.x>8.) {
+			float runoff = length(vec2(mod(local.x-.5*sign(p.y)+2.5,5.)-2.5,(z-18.38)*2.));
+			float rim = (1.-smoothstep(.27,.97,runoff))*close_up*step(b.x,46.);
+			site.x += .39*rim;
+			site.z -= .23*rim;
+			s.ao *= 1.-.5*rim;
+		}
 		float patch = xh_noise(p*.27+13.7);
 		s.albedo *= mix(1.,.83+.31*patch,close_up)*(1.-.27*site.y*close_up);
 		s.ao *= 1.-.55*site.y*close_up;

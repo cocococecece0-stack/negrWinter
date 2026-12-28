@@ -40,7 +40,7 @@ void xh_deposit(inout Ground stone, vec2 p, float trap, float joint, float near)
 void xh_dampen(inout Ground stone, vec2 wet, float porous) {
 	float liquid = wet.y;
 	stone.albedo *= 1.-porous*wet.x*vec3(.48,.46,.41);
-	stone.rough = mix(stone.rough,max(.235,stone.rough*.51),wet.x);
+	stone.rough = mix(stone.rough,max(.39,stone.rough*.54),wet.x);
 	stone.rough = mix(stone.rough,.103,liquid);
 	stone.tilt *= (1.-.33*wet.x)*(1.-.94*liquid);
 }

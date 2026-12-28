@@ -108,6 +108,21 @@ func forklift() -> ArrayMesh:
 		for j in 6:
 			var step_at := Vector3(-1.12+.121*j,.319,z)
 			strip(step_at,step_at+Vector3.BACK*side*.135,.088,Vector3.UP,STEEL)
+		fine_detail = true
+		# Hinge pins, cooling slots, mast clamps and reversing mirrors.
+		for vent in 6:
+			var slot := Vector3(-1.238+vent*.108,.579,side*.701)
+			jamb(slot,Vector3(.057,.144,.014),CHARCOAL,OXIDE)
+		var arm := Vector3(.106,1.935,.58*side)
+		var mirror := arm+Vector3(.116,.024,.24*side)
+		tube(arm,mirror,.019,BLUE,6)
+		jamb(mirror,Vector3(.041,.235,.143),CHARCOAL,METAL)
+		box(mirror-Vector3.RIGHT*.023,Vector3(.008,.206,.119),STEEL,GLASS)
+		for h: float in [.74,1.76]:
+			var clamp_at := Vector3(.422,h,.385*side)
+			taper(clamp_at,.051,.086,.086,STEEL,METAL,8)
+			tube(clamp_at,clamp_at+Vector3(.196,0,.061*side),.027,RED,6)
+		fine_detail = false
 		var ram := Vector3(.422,.47,.385*side)
 		tube(ram,ram+Vector3.UP*1.34,.075,CHARCOAL)
 		tube(ram+Vector3.UP*1.34,ram+Vector3.UP*1.94,.046,STEEL)

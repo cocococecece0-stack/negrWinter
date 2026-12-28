@@ -143,6 +143,7 @@ func _lantern(roof: float):
 
 func build(plan: int, tiers: Array, roof: float, palette) -> ArrayMesh:
 	lod_error = .162
+	preload("res://native/facades/street_trade.gd").roof_plant(self,plan)
 	_parapet(Vector3.UP*-.31,26.16,20.16,.697,FRAME)
 	for t in tiers:
 		var cap := Vector3(t[0],(t[3]+t[4])*3.15,0)

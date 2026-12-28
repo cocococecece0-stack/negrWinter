@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode unshaded;
 #include "res://native/facades/plan.gdshaderinc"
 
-// The distant batch has no texture bindings. Filter the same apertures down
+uniform sampler2DArray rooms : source_color, repeat_disable, filter_linear_mipmap;
+// Share the near interiors. Filter the same apertures down
 // to their mean coverage when a window becomes smaller than a pixel.
 void fragment() {
 	vec2 footprint = max(vec2(.006),fwidth(bay)*.63);
@@ -20,6 +21,12 @@ void fragment() {
 	if(opening.x==0.) masonry = vec3(.079,.095,.109);
 	float aspect = clamp(dot(outward,vec3(-.23,.37,.17))+.54,.22,.9);
 	vec3 glow = lamp_tint(light.y)*mix(.32,light.x,resolve);
+	if (resolve>.08 && light.x>.025 && night && area>.01) {
+		float layer = 8.+floor(7.99*fract(light.y*7.14+lot));
+		vec2 st = (fract(bay)-vec2(.5,.536))*vec2(.412,-.386)/max(opening,vec2(.06))+.5;
+		vec3 room = textureLod(rooms,vec3(st,layer),clamp(log2(max(1.,512.*max(footprint.x,footprint.y))),0.,9.)).rgb;
+		glow *= mix(vec3(1.),.28+1.84*room,resolve);
+	}
 	vec3 glass = night ? pane*.22+glow*.43 : pane+glow*.018;
 	vec3 wall = masonry * (night ? vec3(.032,.047,.071) : vec3(aspect));
 	ALBEDO = mix(wall,glass,area);

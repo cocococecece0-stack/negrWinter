@@ -10,6 +10,7 @@ var glass: ShaderMaterial
 var stock := {}
 var _cell := Vector2i(-999,-999)
 var _sky := -1
+var market := preload("res://native/facades/market.gd").new()
 
 func setup(line: Node):
 	name = "WorldAssets"
@@ -33,6 +34,8 @@ func _process(_dt: float):
 		for key in ["horizon","zenith"]:
 			for panel in [finish,glass]:
 				panel.set_shader_parameter(key,line.view.trim.get_shader_parameter(key))
+	var camera := get_viewport().get_camera_3d()
+	if camera: market.follow(self,line,camera.global_position,_cell!=line.city.center)
 	if _cell==line.city.center: return
 	_cell = line.city.center
 	# The cell builder creates its ArrayMesh before the port is attached.

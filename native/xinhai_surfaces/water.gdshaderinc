@@ -70,6 +70,8 @@ void fragment() {
 	// Schlick, air -> liquid water (IOR 1.333). More sediment at the toe.
 	float fresnel = .02037 + .97963*pow(1.-cos_i,5.);
 	float depth = mix(.32, 2.85,smoothstep(.05,3.1,bank));
+	float eddy = exp(-bank*.83)*(.5+.5*sin(p.x*.72+sin(p.y*1.36)+TIME*.18));
+	depth *= 1.-.19*eddy;
 	float path = depth / sqrt(.4372 + .5628*cos_i*cos_i);
 	// Grazing rays into the quay receive little open sky. Limit the bright
 	// horizon on screen exits, without reflecting fabricated colours.
@@ -97,13 +99,13 @@ void fragment() {
 		incident = mix(incident, hit.rgb, hit.a*(1.-smoothstep(48.,80.,dist)));
 	}
 #endif
-	vec3 transmission = exp(-vec3(1.56,.81,.67)*path);
+	vec3 transmission = exp(-vec3(1.56,.81,.67)*path*(1.+.21*rain+.26*eddy));
 	vec3 deep = vec3(.009,.064,.069);
 	vec3 bed = vec3(.079,.112,.081);
 	float shade = .47+.53*smoothstep(.0,1.17,bank);
 	ALBEDO = mix(deep,bed,transmission) * shade * (1.-fresnel);
 	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
-	ROUGHNESS = .105 + .073*rain + .13*(1.-near_wave);
+	ROUGHNESS = .094 + .071*rain + .098*(1.-near_wave) + .074*eddy;
 	SPECULAR = .36;
 	// Supply incident radiance to the BRDF, leaving specular highlights,
 	// directional shadows and the environment's exposure in the engine.

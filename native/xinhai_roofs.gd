@@ -20,6 +20,7 @@ func release():
 	stations.clear()
 	blocks.modules.clear()
 	blocks.palette = null
+	blocks.distance_mat.set_shader_parameter("rooms",null)
 	quay = Quay.new()
 	marina = Marina.new()
 	gates = null

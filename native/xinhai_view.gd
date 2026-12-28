@@ -31,7 +31,7 @@ func setup(line):
 	# boats stream. A runtime load lets the last tile release the timber.
 	trim = load("res://native/xinhai_trim.tres")
 	Scan.bind(trim,"timber","dark_wood")
-	var ultra: bool = not line.city.Visual.mobile() and line.city.Visual.selected()==2
+	var ultra: bool = not line.city.Visual.mobile() and line.city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	trim.set_shader_parameter("inlay",load("res://assets/xinhai/river_inlay_4k.png" if ultra else "res://assets/xinhai/river_inlay_1k.png"))
 	trim.set_shader_parameter("rooms",_mask("res://assets/xinhai/lock_rooms_4k.png" if ultra else "res://assets/xinhai/lock_rooms_1k.png"))
 	trim.set_shader_parameter("formwork",_mask("res://assets/xinhai/lock_cast_4k.png" if ultra else "res://assets/xinhai/lock_cast_1k.png"))
@@ -41,7 +41,7 @@ func setup(line):
 		trim.set_shader_parameter("brick"+suffix,line.city.masonry.get_shader_parameter("wall"+suffix))
 	line.city.canal.water.set_shader_parameter("full_detail",ultra)
 	Scan.bind(paving,"cement","stone_pavers")
-	for key in ["asphalt","asphalt_n","asphalt_r","metal","metal_n","metal_arm"]:
+	for key in ["asphalt","asphalt_n","metal","metal_n","metal_arm"]:
 		paving.set_shader_parameter(key,line.city.basic.get_shader_parameter(key))
 	for batch in [skyline,streets]:
 		var mm := MultiMesh.new()

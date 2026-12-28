@@ -18,7 +18,10 @@ func open_city():
 	assert(gate.mesh==city.canal.roofs.gates and gate.mesh.get_surface_count()==1)
 	assert(gate.mesh.surface_get_array_index_len(0)<3*8200)
 	assert(city.basic.get_shader_parameter("canal"))
-	assert(demo.weather_environment.environment.fog_density<.005)
+	var air: Environment = demo.weather_environment.environment
+	assert(air.fog_mode==Environment.FOG_MODE_DEPTH)
+	assert(air.fog_depth_begin>=21. and air.fog_depth_end>=227.)
+	assert(air.fog_depth_curve>1. and air.fog_density<=.72+1e-5)
 	assert(city.tiles[city.center+Vector2i.RIGHT].get_node("MoonGates").mesh==gate.mesh)
 	assert(city.canal.port(city).get_node("FerryScreens").mesh==city.canal.roofs.landing)
 	assert(city.tower_material.get_shader_parameter("canal_city"))
