@@ -47,7 +47,11 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 				else: fronts._door(m,x,accent,shop)
 				continue
 			# The scanned facade and the profile use the same six axes.
-			if factory or office:
+			var framed := row==0 and (bay==3-variant%2 if district==0 else bay in [1,4] or (shop and bay==3))
+			if framed:
+				var stone := district in [0,1,4]
+				parts.surround(m,Vector3(x,1.607,0.),casing if stone else frame,stone)
+			elif factory or office:
 				_grid(m,x,y,frame,district)
 			else:
 				parts.stamp(m,mobile or row>0,"reveal",Vector3(x,y,0),casing,row>=2)
