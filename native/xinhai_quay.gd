@@ -26,6 +26,7 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 		for end: float in [-1.,1.]:
 			var y := 1.067 if lock else .97
 			var start := Vector3(3.88*side,y,9.98*end)
+			preload("res://native/streetside/quay.gd").bridge(m,start,side)
 			m.beam(start,Vector3(4.06*side,y,10.2*end),.125,.105,BRASS,Kit.METAL)
 		for k in 16:
 			var a := k*1.25-10.
@@ -144,6 +145,7 @@ func place(city, body, index: int):
 		city._solid(body,origin+Vector3(-13.6,1.71+rise,side*1.35),Vector3(sqrt(64.8),1. if side else .24,.12 if side else 2.7))
 		body.get_child(-1).rotation.z = atan(.5)
 	_seating(city,body,origin)
+	if absi(index)<=1: preload("res://native/streetside/quay.gd").terrace(body,origin,index)
 	_lanterns(body)
 
 func _seating(city, body, origin: Vector3):

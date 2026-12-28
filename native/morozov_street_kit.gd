@@ -97,6 +97,7 @@ static func window(m: Kit, repair: bool):
 # imported origin from bounds instead of assuming the author pivot is at grade.
 static func roadside(body: StaticBody3D, origin: Vector3, district: int, manager):
 	preload("res://native/morozov_props/street_stream.gd").install(manager)
+	preload("res://native/streetside/winter.gd").station(body,origin,district)
 	var id := "metal_trash_can" if district in [0,1,4,5] else "fire_hydrant"
 	var source: Node = load("res://assets/scans/%s.glb" % id).instantiate()
 	var part: MeshInstance3D = source.find_children("*","MeshInstance3D",true,false)[0]
@@ -109,7 +110,7 @@ static func roadside(body: StaticBody3D, origin: Vector3, district: int, manager
 	finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	finish.roughness = .66
 	finish.metallic = .23
-	if district==0:
+	if id=="metal_trash_can":
 		var orm := Maps.vram_plate("res://assets/pbr_library/basket_arm_1k.jpg")
 		finish.ao_enabled = true
 		finish.ao_texture = orm
