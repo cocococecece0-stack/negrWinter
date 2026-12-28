@@ -1,5 +1,7 @@
 shader_type spatial;
 #include "bays.gdshaderinc"
+#include "fixtures.gdshaderinc"
+uniform sampler2D display : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray suites : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D stone_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stone_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -19,7 +21,7 @@ varying flat float finish;
 varying vec2 metres;
 varying flat float seed;
 void vertex(){
-	finish = UV.x;
+	finish = UV.x>=12. ? 12. : UV.x;
 	if(panel){
 		float code = round(INSTANCE_CUSTOM.r*4.);
 		finish = code==4. ? 0. : (code==3. ? 1. : 5.);
@@ -30,6 +32,11 @@ void vertex(){
 	vec3 pos = VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	metres = vec2(dot(pos,TANGENT),dot(pos,BINORMAL));
 	seed = lot_hash(floor(MODEL_MATRIX[3].xz*.0625));
+	if (!panel && UV.x<-.5){
+		TANGENT = normalize(COLOR.rgb*2.-1.);
+		BINORMAL = cross(NORMAL,TANGENT)*(COLOR.a*2.-1.);
+		finish = -1.;
+	}
 }
 void fragment(){
 	vec3 base = panel ? COLOR.rgb : COLOR.rgb*COLOR.rgb;
@@ -39,7 +46,42 @@ void fragment(){
 	float shade = 1.;
 	vec3 n = vec3(.5,.5,1.);
 	float detail = 1.-smoothstep(19.,63.,length(VERTEX));
-	if(finish==7.) {
+	if(finish==-1.) {
+		fixture(UV,wet,base,n,shade,rough,metal);
+	} else if(finish==12.) {
+		// Keep the projection continuous over two bays. Clamp the view ray
+		// to the side reveals before offsetting into the Cycles room sheet.
+		float f = max(.015,dot(NORMAL,VIEW));
+		vec2 slope = vec2(-dot(TANGENT,VIEW),dot(BINORMAL,VIEW))/max(.34,f);
+		vec2 pane = UV-vec2(12.,0.);
+		vec2 origin = .089+.822*pane;
+		vec2 ray = slope*vec2(.176,.201)*detail;
+		vec2 side = (.491-sign(ray)*(origin-.5))/max(abs(ray),vec2(.0001));
+		float travel = min(1.,min(side.x,side.y));
+		float room = round(COLOR.r*3.);
+		vec2 tile = vec2(mod(room,2.),floor(room*.5));
+		vec2 hit = clamp(origin+ray*travel,vec2(.026),vec2(.974));
+		float lod = clamp(log2(max(1.,length(VERTEX)*.166)),0.,4.);
+		// Alternate a district display with a neighbouring office or shop.
+		// Corner styles differ by one, so the two elevations never duplicate.
+		float style = round(COLOR.g*3.);
+		vec3 card;
+		if (mod(style,2.)<1.) {
+			card = textureLod(display,.5*(tile+hit),lod).rgb;
+		} else {
+			float suite = floor(fract(seed*19.+.173*style)*16.);
+			card = textureLod(suites,vec3(hit,suite),lod).rgb;
+			card *= mix(vec3(1.,.762,.493),vec3(.676,.864,1.),step(2.5,room));
+		}
+		float edge = min(min(pane.x,1.-pane.x),min(pane.y,1.-pane.y));
+		float reveal = (.24+.76*smoothstep(.04,.86,travel))*smoothstep(.0,.045,edge);
+		float fresnel = pow(1.-min(1.,f),4.);
+		vec3 reflection = horizon*(.095+.46*fresnel);
+		base = vec3(.017,.032,.039)+card*.13*reveal;
+		glow = card*reveal*(.49+night*.89)*(.79+.21*COLOR.g)*(1.-.89*fresnel)+reflection;
+		rough = .096+.053*COLOR.g+.037*wet;
+		shade = .6+.4*reveal;
+	} else if(finish==7.) {
 		vec2 st = metres.yx*.5;
 		vec3 orm = texture(oak_arm,st).rgb;
 		base = texture(oak_diff,st).rgb*(.77+1.84*base);
@@ -83,6 +125,15 @@ void fragment(){
 		n = texture(stone_nor_gl,uv).rgb;
 		rough = mix(.71+.16*orm.g,.49,wet);
 		shade = orm.r;
+		if (!panel && UV.y>.5) {
+			float y = (INV_VIEW_MATRIX*vec4(VERTEX,1.)).y;
+			float deposit = texture(stone_arm,uv*vec2(1.61,.116)).g;
+			float footing = 1.-smoothstep(.01,.61,y+.39*(deposit-.71));
+			float stain = wet*smoothstep(.58,.89,deposit)*detail;
+			base *= 1.-.34*footing-.18*stain;
+			shade *= 1.-.46*footing;
+			rough = mix(rough,.44,stain);
+		}
 	} else if(finish==1. || finish==6.) {
 		vec2 uv = metres*.4;
 		vec3 orm = texture(alloy_arm,uv).rgb;
@@ -98,5 +149,5 @@ void fragment(){
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = detail*(finish==0.?.73:.2);
+	NORMAL_MAP_DEPTH = detail*(finish==-1.?.94:(finish==0.?.73:.2));
 }
