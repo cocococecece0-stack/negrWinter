@@ -46,6 +46,11 @@ func _run():
 					_check_batch(wing,"BronzeFrames",2)
 					_check_batch(wing,"GlassPanels",2)
 					assert(wing.get_node("GlassPanels").material_override==city.line.get_node("WorldAssets").glass)
+			if inspect and key==Vector2i(120,-3):
+				var court := tile.get_node("BambooWalk")
+				for batch in [["CarvedPosts",12],["Openwork",18],["SilkPendants",16],["TeaCounter",1],
+						["Trays",3],["TeaPots",3],["TeaCaddies",14],["LacquerCaddies",6]]:
+					_check_batch(court,batch[0],batch[1])
 			if not tile.has_meta("bund"):
 				for part in tile.get_children():
 					if not part.has_meta("plan"): continue

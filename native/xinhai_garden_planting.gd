@@ -64,8 +64,7 @@ static func _rockery(parent: Node3D):
 static func plant(parent: MeshInstance3D, material: ShaderMaterial, bamboo: Mesh):
 	var tile := parent.get_parent()
 	var library := tile.get_parent().get_node("CanalExpress/WorldAssets")
-	var tones: Array[Color] = [Color(1.,.67,.48),Color(1.,1.,.88),Color(.96,.74,.62)]
-	library.place(parent,"lanterns","Pendant","SilkPendants",parent.mesh.get_meta("pendants"),tones,16.,59.)
+	preload("res://native/xinhai_garden_tea.gd").mount(library,parent)
 	_rockery(parent)
 	var source := (load("res://assets/environment/broadleaf_1_far.glb") as PackedScene).instantiate()
 	var tree: Mesh = source.find_children("*","MeshInstance3D",true,false)[0].mesh.duplicate()

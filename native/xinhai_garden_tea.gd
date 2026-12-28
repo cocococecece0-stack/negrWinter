@@ -1,6 +1,9 @@
 extends "res://native/xinhai_garden_roofs.gd"
 ## An open teahouse on the original pairs of stone benches.
 var pendants: Array[Transform3D] = []
+var openings: Array[Transform3D] = []
+var pillars: Array[Transform3D] = []
+var serving: Transform3D
 
 # Keep the drops measured from the original lintel or rail. Store their local
 # frames with the cached pavilion so a second visit needs no geometry rebuild.
@@ -29,42 +32,12 @@ func _arch(p: Vector3):
 		lantern(p+Vector3(3.65*s,1.41,.37),.18)
 
 func _pillar(p: Vector3, height: float):
-	Craft.lathe(self,p,[Vector2(0,.39),Vector2(.11,.39),Vector2(.18,.3),Vector2(.31,.34),Vector2(.47,.24)],IVORY,STONE,12)
-	taper(p+Vector3.UP*.42,height-.42,.246,.204,VERMILION,ASH,12)
-	for y: float in [.45,.6,height-.54]:
-		taper(p+Vector3.UP*y,.081,.257,.26,GOLD,METAL,12)
+	pillars.append(pose*Transform3D(Basis.from_scale(Vector3(1,height/4.08,1)),p))
 	bracket(p+Vector3.UP*(height-.48))
 
 func _tea_counter():
-	# Existing 4.8 x 3.4 planter stone is the cabinet plinth.
-	box(Vector3(0,.842,0),Vector3(4.74,.17,3.42),TEAK,ASH)
-	box(Vector3(0,.94,1.22),Vector3(4.77,.055,.87),BLACK,ASH)
-	for j in 3:
-		var p := Vector3(1.39*(j-1),.97,1.18)
-		box(p,Vector3(1.15,.034,.64),GOLD,PARQUET)
-		Craft.tea(self,p+Vector3(-.16,.02,-.052),j)
-		fine_detail = true
-		for k in 2:
-			var q := p+Vector3(.319,.02,.145-.31*k)
-			Craft.lathe(self,q,[Vector2(0,.07),Vector2(.13,.109),Vector2(.138,.088),Vector2(.036,.06)],IVORY,PAINT,10)
-			taper(q+Vector3.UP*.104,.001,.079,.002,TEAK,PAINT)
-		fine_detail = false
-	for y: float in [1.,1.61,2.25]:
-		box(Vector3(0,y,-.64),Vector3(4.58,.084,.48),TEAK,ASH)
-		for i in 8:
-			if int(y*3.+i)%5==2: continue
-			var p := Vector3(.53*(i-3.5),y+.04,-.64)
-			var tint: Color = [IVORY,JADE,VERMILION][(i+int(4.*y))%3]
-			Craft.lathe(self,p,[Vector2(0,.13),Vector2(.27,.171),Vector2(.37,.094),Vector2(.406,.001)],tint,PAINT)
-			taper(p+Vector3.UP*.36,.049,.125,.123,GOLD,METAL)
-			fine_detail = true
-			for h: float in [.083,.231]:
-				var r := .131+h*.15
-				taper(p+Vector3.UP*h,.023,r,r+.004,GOLD,METAL)
-			box(p+Vector3(0,.168,.155),Vector3(.093,.118,.018),IVORY,PARQUET)
-			fine_detail = false
-	for x: float in [-2.19,0.,2.19]:
-		box(Vector3(x,1.63,-.64),Vector3(.09,1.41,.38),BLACK,ASH)
+	# The original stone plinth and its solid footprint remain in the yard.
+	serving = pose
 	box(Vector3(0,3.64,.96),Vector3(3.52,.86,.16),JADE,PARQUET)
 	lettering("ЧАЙНАЯ",Vector3(0,3.64,1.06),2.97,.47,IVORY,LIGHT)
 	for x: float in [-1.98,1.98]:
@@ -84,8 +57,7 @@ func pavilion() -> ArrayMesh:
 		box(Vector3(0,4.55,1.27),Vector3(12.7,.17,.33),JADE,PARQUET)
 		for j in 9:
 			var x := (j-4)*1.27
-			box(Vector3(x,4.16,1.28),Vector3(.64,.64,.117),TEAK,ASH,Basis(Vector3.BACK,PI*.25))
-			box(Vector3(x,4.16,1.28),Vector3(.49,.49,.132),GOLD,PARQUET,Basis(Vector3.BACK,PI*.25))
+			openings.append(pose*Transform3D(Basis.IDENTITY,Vector3(x,4.16,1.28)))
 		if s>0.: _tea_counter()
 		else:
 			for dx: float in [-1.99,1.99]: lantern(Vector3(dx,4.46,1.19),.48)
@@ -109,4 +81,47 @@ func pavilion() -> ArrayMesh:
 		box(Vector3(-25.+j,5.09,0),Vector3(.172,.191,12.4),TEAK,ASH)
 	var pavilion_mesh := bake()
 	pavilion_mesh.set_meta("pendants",pendants)
+	pavilion_mesh.set_meta("openings",openings)
+	pavilion_mesh.set_meta("counter",serving)
+	pavilion_mesh.set_meta("pillars",pillars)
 	return pavilion_mesh
+
+static func mount(library, pavilion_node: MeshInstance3D):
+	var source := pavilion_node.mesh
+	var warm: Array[Color] = [Color(1.,.67,.48),Color(1.,1.,.88),Color(.96,.74,.62)]
+	library.place(pavilion_node,"lanterns","Pendant","SilkPendants",source.get_meta("pendants"),warm,16.,59.)
+	library.place(pavilion_node,"tea","PiercedDiamond","Openwork",source.get_meta("openings"),warm,14.,54.)
+	var lacquer: Array[Color] = [Color(.97,.167,.072),Color(.91,.123,.045)]
+	library.place(pavilion_node,"tea","CarvedPost","CarvedPosts",source.get_meta("pillars"),lacquer,18.,76.)
+	var base: Transform3D = source.get_meta("counter")
+	var counter: Array[Transform3D] = [base]
+	var trays: Array[Transform3D] = []
+	var pots: Array[Transform3D] = []
+	var jars: Array[Transform3D] = []
+	var tins: Array[Transform3D] = []
+	var cloth: Array[Color] = [Color(.024,.117,.119)]
+	var glaze: Array[Color] = [Color(.96,.965,.865),Color(.14,.52,.42),Color(.793,.213,.119)]
+	var colours: Array[Color] = []
+	var dyes: Array[Color] = []
+	for i in 3:
+		var p := Vector3(1.39*(i-1),.971,1.18)
+		trays.append(base*Transform3D(Basis.IDENTITY,p))
+		var kettle := p+Vector3(-.16,.048,-.052)
+		pots.append(base*Transform3D(Basis(Vector3.UP,(i-1)*.31),kettle))
+	for y: float in [1.,1.61,2.25]:
+		for i in 8:
+			if int(y*3.+i)%5==2: continue
+			var p := Vector3(.53*(i-3.5),y+.042,-.64)
+			var jar := base*Transform3D(Basis(Vector3.UP,.18*sin(3.*i+y)),p)
+			var tint := glaze[(i+int(4.*y))%3]
+			if (int(y*4.)+i)%3==2:
+				tins.append(jar)
+				dyes.append(tint*Color(.59,.6,.53))
+			else:
+				jars.append(jar)
+				colours.append(tint)
+	library.place(pavilion_node,"tea","TeaCase","TeaCounter",counter,cloth,16.,44.)
+	library.place(pavilion_node,"tea","ServingTray","Trays",trays,glaze,10.,32.)
+	library.place(pavilion_node,"tea","ScholarPot","TeaPots",pots,glaze,10.,32.)
+	library.place(pavilion_node,"tea","GlazedJar","TeaCaddies",jars,colours,9.,32.)
+	library.place(pavilion_node,"tea","LiddedCaddy","LacquerCaddies",tins,dyes,9.,32.)

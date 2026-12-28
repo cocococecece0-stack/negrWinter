@@ -206,7 +206,28 @@ class Model:
         self.pipe([V(center)+rot @ V((cos(i*tau/n)*radius,sin(i*tau/n)*radius,0))
                    for i in range(n+1)],section,mat,sides,wear=wear)
 
-    def bake(self, sharp=43., reach=.079):
+    def receiver(self, across, along):
+        """Subdivide the top of an axis-aligned board to catch baked shadows."""
+        if self.far:
+            return
+        ids = self.f.pop()
+        mat,_,wear,smooth = self.data.pop()
+        if len(ids)==8:
+            self.face([ids[i] for i in (5,6,7,0)],mat)
+            self.face([ids[i] for i in (1,2,3,4)],mat)
+            ids = [ids[i] for i in (0,1,4,5)]
+        a,b,c,d = [self.v[i] for i in ids]
+        assert abs(a.z-c.z)<1.e-6 and b.x>a.x and d.y>a.y
+        span = SPAN[mat[0]%16]
+        rows = [self.verts(a+(b-a)*(i/across)+(d-a)*(j/along) for i in range(across+1))
+                for j in range(along+1)]
+        for lo,hi in zip(rows,rows[1:]):
+            for i in range(across):
+                cell = [lo[i],lo[i+1],hi[i+1],hi[i]]
+                uv = [(self.v[k].x/span,self.v[k].y/span) for k in cell]
+                self.face(cell,mat,uv,wear[0],smooth)
+
+    def bake(self, sharp=43., reach=.079, occluders=None):
         """Ray integration is stored in vertex alpha, independent of tiled UVs."""
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.v,[],self.f)
@@ -218,7 +239,13 @@ class Model:
         uv = mesh.uv_layers.new(name='Surface')
         code = mesh.uv_layers.new(name='FinishWear')
         color = mesh.color_attributes.new(name='Pigment',type='BYTE_COLOR',domain='CORNER')
-        tree = BVHTree.FromPolygons(self.v,self.f)
+        if occluders and not self.far:
+            # Include the feet of separately instanced props in the bake.
+            # These triangles never enter the Blender or Godot meshes.
+            extra = [[i+len(self.v) for i in face] for face in occluders.f]
+            tree = BVHTree.FromPolygons(self.v+occluders.v,self.f+extra)
+        else:
+            tree = BVHTree.FromPolygons(self.v,self.f)
         hits = {}
         samples = self.lod(10,16,0)
         kernel = []
