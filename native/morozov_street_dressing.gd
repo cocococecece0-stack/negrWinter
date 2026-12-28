@@ -161,7 +161,12 @@ func _real_firs() -> bool:
 	var foliage_path := TREE_PATH + "fir_foliage.png"
 	if not ResourceLoader.exists(bark_path) or not ResourceLoader.exists(normal_path) or not ResourceLoader.exists(foliage_path):
 		return false
-	var bark := _mat(Color(0.82, 0.87, 0.9), 0.94)
+	var maps = preload("res://native/morozov_surface_detail.gd")
+	var bark := ORMMaterial3D.new()
+	bark.albedo_color = Color(.82,.87,.9)
+	bark.orm_texture = maps.vram_plate("res://assets/pbr_library/bark_arm_1k.jpg")
+	bark.ao_enabled = true
+	bark.normal_scale = 1.16
 	bark.albedo_texture = load(bark_path)
 	bark.normal_enabled = true
 	bark.normal_texture = load(normal_path)
@@ -169,7 +174,9 @@ func _real_firs() -> bool:
 	foliage = ShaderMaterial.new()
 	foliage.shader = preload("res://native/morozov_fir.gdshader")
 	foliage.set_shader_parameter("needles", load(foliage_path))
-	foliage.set_shader_parameter("powder", get_parent().get_node("WinterStreet").materials.snow.albedo_texture)
+	foliage.set_shader_parameter("needle_n",maps.vram_plate("res://assets/pbr_library/fir_nor_gl_1k.jpg",true))
+	foliage.set_shader_parameter("needle_arm",maps.vram_plate("res://assets/pbr_library/fir_arm_1k.jpg"))
+	preload("res://assets/pbr_library/catalog.gd").bind(foliage,"powder","snow")
 	var meshes := {}
 	for variant in 2:
 		for level in ["near", "far"]:

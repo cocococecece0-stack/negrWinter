@@ -92,6 +92,17 @@ static func roadside(body: StaticBody3D, origin: Vector3, district: int, manager
 	finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	finish.roughness = .66
 	finish.metallic = .23
+	if district==0:
+		var orm := Maps.vram_plate("res://assets/pbr_library/basket_arm_1k.jpg")
+		finish.ao_enabled = true
+		finish.ao_texture = orm
+		finish.roughness = 1.
+		finish.roughness_texture = orm
+		finish.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		finish.metallic = 1.
+		finish.metallic_texture = orm
+		finish.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		finish.normal_scale = 1.17
 	var model := Kit.place(body,mesh,"StationStreetScan",46.)
 	model.material_override = finish
 	var bounds := mesh.get_aabb()

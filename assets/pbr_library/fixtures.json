@@ -1,0 +1,34 @@
+{
+  "fir_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_sapling_medium/fir_sapling_medium_twigs_nor_gl_1k.jpg",
+    "md5": "1ef6c0d7c2dc74cc073a8c33f58f3795",
+    "size": 472604,
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling_medium",
+    "uv": "model"
+  },
+  "fir_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_sapling_medium/fir_sapling_medium_twigs_arm_1k.jpg",
+    "md5": "b0d09189350cb716533c1590fec8f8a4",
+    "size": 407309,
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling_medium",
+    "uv": "model"
+  },
+  "bark_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_arm_1k.jpg",
+    "md5": "44b6ed4bf32d7cd67cb3e9d5faeacc38",
+    "size": 708242,
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/tree_small_02",
+    "uv": "model"
+  },
+  "basket_arm_1k.jpg": {
+    "size": 731776,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_trash_can/metal_trash_can_arm_1k.jpg",
+    "md5": "af676572c13fae2bb584538f03175efc",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/metal_trash_can",
+    "uv": "model"
+  }
+}

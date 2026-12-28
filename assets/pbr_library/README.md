@@ -43,3 +43,9 @@ roughness, metallic). У диэлектриков B равен нулю. Для 
 (2048² цвет и NormalGL, 1024² ORM), [земли](../../tools/morozov_ground/sources.json)
 и [интерьеров](../streets/SOURCES.json). Библиотека использует уже импортированные
 ресурсы по ссылкам. У земли ORM-каналы диэлектриков уплотнены в XYAR.
+
+Файлы [fixtures.json](fixtures.json) дополняют существующие UV моделей.
+Карты веток Fir Sapling Medium, коры Tree Small 02 и Metal Trash Can — из
+тех же комплектов Poly Haven CC0, что уже используемые цвета. Применяются
+на елях у Северной и у остановки М10. Геометрия, UV2 и карты контактной
+окклюзии [входной группы](../../tools/severnaya/portal.py) — авторские.

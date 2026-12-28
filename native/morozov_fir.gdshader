@@ -3,7 +3,11 @@ render_mode cull_disabled;
 // The twig photograph supplies the branch pattern. Wind crust is in
 // world metres, so adjacent cards do not repeat the same snow islands.
 uniform sampler2D needles : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D powder : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D needle_n : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D needle_arm : filter_linear_mipmap_anisotropic;
+uniform sampler2D powder_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D powder_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D powder_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float load_snow = .36;
 varying vec3 st;
 varying float top;
@@ -14,13 +18,26 @@ void vertex() {
 }
 void fragment() {
 	vec4 leaf = texture(needles,UV);
-	float crust = texture(powder,st.xy*.67).g;
+	vec2 snow_st = st.xy*.5;
+	vec3 snow = texture(powder_diffuse,snow_st).rgb;
+	float crust = snow.g;
 	float bed = .59*crust+.33*top+.42*leaf.g+.28*load_snow;
 	float cover = smoothstep(.827,1.04,bed)*smoothstep(.14,.68,leaf.a);
 	float shade = .56+.44*smoothstep(.15,3.7,st.z);
-	vec3 green = leaf.rgb*COLOR.rgb*vec3(.47,.73,.66);
-	ALBEDO = mix(green,vec3(.67,.73,.78)*(.51+.43*crust),cover)*shade;
+	vec3 green = leaf.rgb*COLOR.rgb*vec3(.41,.68,.56);
+	vec3 orm = texture(needle_arm,UV).rgb;
+	vec3 relief = texture(needle_n,UV).rgb;
+	if (cover>.01) {
+		orm = mix(orm,texture(powder_arm,snow_st).rgb,cover);
+		relief = mix(relief,texture(powder_nor_gl,snow_st).rgb,cover);
+	}
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	NORMAL_MAP = relief;
+	NORMAL_MAP_DEPTH = 1.05*(1.-smoothstep(9.,24.,length(VERTEX)));
+	METALLIC = orm.b;
+	AO = orm.r*shade;
+	ALBEDO = mix(green,snow*vec3(.91,.955,.997),cover)*shade;
 	ALPHA = leaf.a;
 	ALPHA_SCISSOR_THRESHOLD = .245;
-	ROUGHNESS = .83+.12*cover;
+	ROUGHNESS = mix(.43+.37*orm.g,.85+.13*orm.g,cover);
 }
