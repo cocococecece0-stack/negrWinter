@@ -1,0 +1,297 @@
+extends RefCounted
+## All shop fittings stay on the old stalls, counter footprints and walls.
+const M = preload("res://native/noctis_masonry.gd")
+const OAK := Color("976643")
+const WALNUT := Color("503239")
+const VELLUM := Color("dbbe94")
+const CLOTH := [Color("943f39"),Color("356066"),Color("61375b")]
+
+static func _lamp(m: M, p: Vector3, tint: Color):
+	m.fine_detail = true
+	m.taper(p,.27,.035,.37,M.BRONZE,M.METAL,6)
+	m.fine_detail = false
+	m.taper(p+Vector3.UP*.27,.79,.29,.39,tint,M.LIGHT,6)
+	m.fine_detail = true
+	m.taper(p+Vector3.UP*1.06,.15,.48,.48,M.IRON,M.METAL,6)
+	m.taper(p+Vector3.UP*1.21,.37,.49,.065,M.BRONZE,M.METAL,6)
+	for x: int in [-1,1]:
+		m.beam(p+Vector3(x*.23,.24,.15),p+Vector3(x*.32,1.07,.21),.062,.068,M.IRON)
+	m.fine_detail = false
+
+static func procession(parent: Node3D):
+	var model := M.new()
+	_lamp(model,Vector3.DOWN*.7,Color("e48638"))
+	var mesh := model.bake()
+	# Five spatial batches, sharing a single hanging lamp model and bobbing root.
+	for start in range(0,41,9):
+		var lights := MultiMesh.new()
+		lights.transform_format = MultiMesh.TRANSFORM_3D
+		lights.mesh = mesh
+		lights.instance_count = mini(9,41-start)*2
+		for k in lights.instance_count:
+			var j := start+(k>>1)
+			var p := Vector3(j*5.,4.8+.85*cos(j*PI*.25),70.+(-2.65 if k%2 else 2.65))
+			lights.set_instance_transform(k,Transform3D(Basis.IDENTITY,p))
+		var batch := MultiMeshInstance3D.new()
+		batch.name = "Procession%d" % start
+		batch.multimesh = lights
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(batch)
+
+static func _cask(m: M, p: Vector3):
+	m.taper(p,.54,.36,.46,OAK,M.ASH,8)
+	m.taper(p+Vector3.UP*.54,.54,.46,.36,OAK,M.ASH,8)
+	for y: float in [.09,.51,.93]:
+		var r := .49 if y==.51 else .416
+		m.taper(p+Vector3.UP*y,.074,r,r,M.IRON,M.METAL,8)
+	m.box(p+Vector3.UP*1.07,Vector3(.52,.045,.52),WALNUT,M.ASH)
+
+static func _case(m: M, p: Vector3):
+	m.box(p+Vector3.UP*.36,Vector3(1.1,.72,.84),OAK,M.ASH)
+	for h: float in [.07,.65]:
+		m.box(p+Vector3.UP*h,Vector3(1.17,.11,.92),WALNUT,M.ASH)
+	m.beam(p+Vector3(-.49,.11,.45),p+Vector3(.49,.62,.45),.124,.08,VELLUM,M.ASH)
+
+static func _gear(m: M, p: Vector3, r: float, teeth: int):
+	m.wheel(p,r,r*.18,M.BRASS,M.METAL,teeth)
+	m.wheel(p,r*.26,r*.21,M.BRONZE,M.METAL,8)
+	for j in teeth:
+		var angle := TAU*j/teeth
+		var a := m.radial(angle)
+		var w := Vector3(-a.y,a.x,0)*r*1.42/teeth
+		var tip := p+a*r*1.14
+		m.face(p+a*r*.97-w,tip-w,tip+w,p+a*r*.97+w,M.BRONZE,M.METAL)
+		if j%3==0: m.strip(p+a*r*.23,p+a*r*.85,r*.096,Vector3.BACK,M.BRASS)
+
+static func _stall(i: int) -> M:
+	var m := M.new()
+	m.box(Vector3(0,1.,0),Vector3(5.94,.17,4.13),OAK,M.ASH)
+	for s: int in [-1,1]:
+		m.box(Vector3(s*2.75,2.53,-1.73),Vector3(.18,3.1,.2),WALNUT,M.ASH)
+		m.beam(Vector3(s*2.75,3.,-1.73),Vector3(s*2.75,4.15,1.75),.21,.18,OAK,M.ASH)
+		m.beam(Vector3(s*2.75,3.6,-1.63),Vector3(0,5.32,-1.63),.19,.18,M.BRONZE)
+	for k in 8:
+		var x := k*.84-2.94
+		var color: Color = CLOTH[i] if k%3 else VELLUM
+		m.box(Vector3(x,4.3,0),Vector3(.84,.08,5.46),color,M.CLOTH,Basis(Vector3.RIGHT,.23))
+		m.panel(Vector3(x,3.45,2.66),.83,.48,color,M.CLOTH)
+		m.face(Vector3(x,2.95,2.66),Vector3(x+.02,2.95,2.66),Vector3(x+.4,3.21,2.66),Vector3(x-.4,3.21,2.66),color,M.CLOTH)
+	m.fine_detail = true
+	_cask(m,Vector3(-2.26,1.09,.88))
+	_case(m,Vector3(1.94,1.09,.65))
+	for j in 3:
+		var p := Vector3((j-1)*1.22,1.09,1.31)
+		if i==0: _lamp(m,p,M.AMBER)
+		elif i==1:
+			m.box(p+Vector3.UP*.5,Vector3(1.,1.,.25),WALNUT,M.ASH)
+			_gear(m,p+Vector3(0,.5,.15),.39,12)
+		else:
+			for k in 4:
+				m.box(p+Vector3.UP*(.08+k*.16),Vector3(.89,.15,.68),VELLUM if k%2 else CLOTH[i],M.CLOTH,Basis(Vector3.UP,.09*k))
+	return m
+
+static func square(body: Node3D, i: int):
+	var m := M.new()
+	var poses: Array[Transform3D] = []
+	for s: int in [-1,1]:
+		for j in 3:
+			poses.append(Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*19,0,78.+j*8.)))
+		for j in 5:
+			var p := Vector3(s*(6+j*4),0,65)
+			m.taper(p,.84,.38,.21,M.SLATE,M.STONE,6)
+			m.taper(p+Vector3.UP*3.58,.18,.27,.56,M.BRONZE,M.METAL,6)
+			m.taper(p+Vector3.UP*4.72,.64,.62,.036,M.BRONZE,M.METAL,6)
+			for dx: int in [-1,1]:
+				m.beam(p+Vector3(dx*.33,3.72,-.34),p+Vector3(dx*.33,4.72,-.34),.064,.077,M.IRON)
+		m.box(Vector3(s*14,1.46,99.81),Vector3(28.,.18,.62),M.ASHLAR)
+		m.box(Vector3(s*27.8,1.46,86.5),Vector3(.62,.18,27.),M.ASHLAR)
+		for j in 7:
+			var p := Vector3(s*27.8,1.5,74.+4.*j)
+			m.taper(p,.62,.32,.21,M.BRONZE,M.METAL,5)
+	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
+	_roof(m,i)
+	# Double-sided iron trade sign hung clear of the six-metre doorway.
+	for s: int in [-1,1]:
+		var at := Vector3(s*5.,3.57,1.5)
+		m.beam(at+Vector3(0,1.75,-1.7),at+Vector3(0,1.75,.4),.13,.13,M.IRON)
+		m.beam(at+Vector3(0,2.5,-1.7),at+Vector3(0,1.75,.16),.095,.095,M.BRONZE)
+		m.beam(at+Vector3.UP,at+Vector3.UP*1.8,.08,.08,M.BRASS)
+		m.box(at,Vector3(2.02,2.02,.19),WALNUT,M.ASH)
+		m.wheel(at+Vector3.BACK*.13,.95,.076,M.BRASS)
+		match i:
+			0: _lamp(m,at+Vector3(0,-.8,.37),M.AMBER)
+			1: _gear(m,at+Vector3.BACK*.16,.68,15)
+			2:
+				m.panel(at+Vector3.BACK*.15,.89,1.2,VELLUM)
+				for j in 4: m.panel(at+Vector3(0,.36-j*.21,.18),.61,.062,M.IRON)
+	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
+	M.place(body,m.bake(),"GuildFront",161.)
+
+static func _roof(m: M, i: int):
+	# Workshop local +Z faces the market. Each guild has a different roof.
+	for s: int in [-1,1]:
+		m.face(Vector3(13*s,8.22,-11*s-10),Vector3(.04*s,14.,-11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(13*s,8.22,11*s-10),M.SLATE,M.METAL)
+		m.face(Vector3(-13*s,8.22,11*s-10),Vector3(13*s,8.22,11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(-.04*s,14.,11*s-10),M.BASALT,M.STONE)
+		m.beam(Vector3(s*13.,8.22,1.1),Vector3(0,14.,1.1),.35,.36,M.BRONZE)
+		for k in 4:
+			var p := Vector3(12.12*s,0,-3.-4.*k)
+			m.taper(p,8.5,.62,.37,M.SLATE,M.STONE,5)
+			m.pinnacle(p+Vector3.UP*8.5,.61,2.31)
+	match i:
+		0:
+			for j in 5:
+				var p := Vector3(0,13.9,-j*4.)
+				m.taper(p,2.51,1.1,.87,M.AMBER,M.LIGHT)
+				m.pinnacle(p+Vector3.UP*2.51,1.66,4.+(j%2)*2.)
+			m.rose(Vector3(0,11.1,1.18),2.14,M.AMBER)
+		1:
+			m.box(Vector3(0,14.4,-4),Vector3(7.,12.,7.),M.SLATE)
+			m.pinnacle(Vector3(0,20.4,-4),5.51,10.4)
+			var p := Vector3(0,16.37,-.39)
+			m.wheel(p,3.17,.34,M.BRASS)
+			for j in 12:
+				var a := m.radial(j*PI/6.)
+				m.strip(p+a*2.26,p+a*2.81,.18,Vector3.BACK,M.AMBER,M.LIGHT)
+			m.strip(p,p+Vector3(-1.81,.86,0),.2,Vector3.BACK,M.BRASS)
+			m.strip(p,p+Vector3(.84,1.45,0),.26,Vector3.BACK,M.BRASS)
+		2:
+			for j in 3:
+				var p := Vector3(6.,10.,-4.-5.*j)
+				m.taper(p,10.+j*2.,1.21,.82,M.BASALT)
+				m.taper(p+Vector3.UP*(10.+j*2.),.78,1.02,1.26,M.BRONZE,M.METAL)
+			for k in 5: m.lancet(Vector3((k-2)*1.6,9.,1.11),1.21,3.9-absf(k-2)*.71,M.PANES[2])
+
+static func interior(body: Node3D, i: int, pivot: Node3D):
+	var m := M.new()
+	# Workbenches share the old 3 x 11 m collision volumes.
+	for s: int in [-1,1]:
+		m.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(7*s,0,90))
+		m.box(Vector3(0,2.31,0),Vector3(11.2,.2,3.1),OAK,M.ASH)
+		for k in 7:
+			var front := Vector3(k*1.53-4.59,1.09,1.52)
+			m.jamb(front,Vector3(1.48,2.14,.09),WALNUT,M.ASH)
+			m.box(front+Vector3.UP*.52,Vector3(1.32,.63,.12),OAK,M.ASH)
+			m.box(front+Vector3(0,.51,.124),Vector3(.41,.11,.13),M.BRASS,M.METAL)
+		for k in 4:
+			m.box(Vector3(k*3.5-5.25,4.13,-1.2),Vector3(.17,3.76,.24),M.BRONZE,M.METAL)
+		for k in 3:
+			m.box(Vector3(0,3.82+k*1.06,-.86),Vector3(10.85,.12,.98),OAK,M.ASH)
+		for k in 6:
+			var p := Vector3(k*1.71-4.3,2.41,.44)
+			match i:
+				0: _lamp(m,p,M.AMBER if k%2 else M.PANES[2])
+				1:
+					m.box(p+Vector3.UP*.75,Vector3(1.42,1.5,.29),WALNUT,M.ASH)
+					_gear(m,p+Vector3(0,.78,.17),.6,12)
+				2: _case(m,p)
+			m.fine_detail = true
+			for tier in 2:
+				var q := Vector3(p.x,3.88+tier*1.06,-.76)
+				if (tier+k+i)%3==0:
+					m.box(q+Vector3.UP*.38,Vector3(1.2,.76,.6),CLOTH[i],M.CLOTH)
+					m.panel(q+Vector3(0,.42,.32),.55,.23,VELLUM)
+				else:
+					for j in 3:
+						var h := .45+.09*posmod(k+tier+j,5)
+						m.box(q+Vector3(j*.36-.36,h*.5,0),Vector3(.31,h,.52),CLOTH[(j+i)%3] if j else VELLUM,M.CLOTH)
+			# Hammers and chisels on the block.
+			m.beam(p+Vector3(-.46,.06,.56),p+Vector3(.24,.06,.8),.074,.09,OAK,M.ASH)
+			m.box(p+Vector3(.24,.11,.8),Vector3(.16,.18,.44),M.ASHLAR,M.METAL)
+			m.fine_detail = false
+	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,97.65))
+	for s: int in [-1,1]:
+		for k in 3:
+			m.lancet(Vector3(s*(4.12+2.72*k),.46,0),2.11,6.74,M.PANES[i])
+		for j in 4:
+			m.beam(Vector3(s*11.41,4.61,j*4.5+1.8),Vector3(s*6,7.61,j*4.5+1.8),.32,.38,M.BRONZE)
+	for j in 4:
+		m.box(Vector3(0,7.52,j*4.5+1.8),Vector3(22.8,.39,.43),WALNUT,M.ASH)
+	for x in [-4,0,4]:
+		for z in [84,89,94]:
+			var p := Vector3(x,6.19,97.65-z)
+			m.taper(p,.19,.09,.38,M.BRONZE,M.METAL,6)
+			m.taper(p+Vector3.UP*.82,.46,.61,.08,M.BRONZE,M.METAL,6)
+	# The counter lies between the worker and the live machinery.
+	m.box(Vector3(0,1.08,7.65),Vector3(3.22,.14,1.32),OAK,M.ASH)
+	m.panel(Vector3(0,.5,8.27),2.84,.87,WALNUT,M.ASH)
+	for k in 3:
+		m.box(Vector3(k*.71-.67,1.18,7.72),Vector3(.54,.045,.73),VELLUM,M.CLOTH,Basis(Vector3.UP,.17*k))
+	var machine := M.new()
+	m.pose.origin.z = 94.
+	match i:
+		0:
+			m.rose(Vector3(0,4.52,-3.5),2.82,M.PANES[0])
+			for j in 8:
+				var ray := Vector3(cos(j*PI*.25),0,sin(j*PI*.25))
+				for y: float in [-.95,.8]:
+					machine.taper(ray*2.+Vector3.UP*y,.16,.62,.44,M.BRONZE,M.METAL,6)
+				machine.taper(ray*2.+Vector3.UP*-.66,1.32,.48,.51,M.AMBER,M.LIGHT,6)
+		1:
+			var p := Vector3(0,4,-.36)
+			m.wheel(p,3.05,.32,M.BRASS,M.METAL,36)
+			m.wheel(p,2.76,2.69,M.BASALT,M.STONE,36)
+			m.wheel(p+Vector3.BACK*.05,2.16,.066,M.AMBER,M.LIGHT,36)
+			for j in 60:
+				var ray := m.radial(j*TAU/60.)
+				m.strip(p+ray*2.57+Vector3.BACK*.08,p+ray*2.7+Vector3.BACK*.08,.048,Vector3.BACK,M.BRASS)
+			for s: int in [-1,1]:
+				_gear(m,Vector3(s*2.,1.7,.49),.98,18)
+				m.beam(Vector3(3.*s,1.24,-.51),Vector3(2.6*s,4.,-.51),.25,.33,M.BRONZE)
+			machine.pose = Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
+			_gear(machine,Vector3.BACK*.18,.43,12)
+			machine.strip(Vector3.BACK*.13,Vector3(0,2.2,.13),.095,Vector3.BACK,M.AMBER,M.LIGHT)
+		2:
+			m.box(Vector3(0,1.55,0),Vector3(4.44,.16,3.52),WALNUT,M.ASH)
+			m.box(Vector3(0,1.67,.12),Vector3(2.88,.054,2.6),VELLUM,M.CLOTH)
+			m.box(Vector3(0,6.84,0),Vector3(4.83,.54,1.12),WALNUT,M.ASH)
+			_gear(m,Vector3(0,6.59,.68),.9,15)
+			for s: int in [-1,1]:
+				m.beam(Vector3(2*s,5.,.18),Vector3(s,6.7,.18),.24,.27,M.BRASS)
+				machine.box(Vector3(0,s*.36,0),Vector3(3.79,.11,3.08),M.BRONZE,M.METAL)
+			for j in 8:
+				machine.taper(Vector3.UP*(.43+j*.33),.14,.42,.39,M.BRONZE,M.METAL,6)
+	M.place(body,m.bake(),"GuildTools",32.)
+	M.place(pivot,machine.bake(),"MovingWorks",29.)
+
+static func distant(body: Node3D, i: int):
+	var m := M.new()
+	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
+	_roof(m,i)
+	m.fine_detail = false
+	for side: int in [-1,1]:
+		for j in 3:
+			var x := side*(4.36+3.*j)
+			m.panel(Vector3(x,3.46,-.51),1.42,3.28,Color("ab723a"),M.LIGHT)
+			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),CLOTH[i],M.CLOTH,Basis(Vector3.BACK,side*.23))
+	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,175.)
+
+# A workshop has opaque side walls, back and ceiling, with a single north
+# opening. Only suppress trim without shadows. Never touch a gameplay parent.
+var outside: Array[GeometryInstance3D] = []
+var inside: Array[GeometryInstance3D] = []
+var center_x := 0.
+var exterior_visible := true
+var interior_visible := true
+
+func bind(body: Node3D, pivot: Node3D):
+	center_x = body.position.x
+	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild"]:
+		outside.append(body.get_node(part))
+	inside.append(body.get_node("GuildTools"))
+	inside.append(pivot.get_node("MovingWorks"))
+
+func update_view(eye: Vector3, forward: Vector3):
+	var x := eye.x-center_x
+	var within := absf(x)<11.35 and eye.y>0. and eye.y<7.7 and eye.z>80.35 and eye.z<97.7
+	# The support point of the doorway rectangle gives the greatest depth
+	# of any point in the opening, even with a rolled or pitched camera.
+	var depth := -forward.x*x+absf(forward.x)*3.1+forward.z*(80.3-eye.z)
+	depth += forward.y*(3.86-eye.y)+absf(forward.y)*4.01
+	var show_front := not within or depth>-.1
+	if exterior_visible!=show_front:
+		exterior_visible = show_front
+		for part in outside: part.visible = show_front
+	var show_tools := eye.z<80.35 or (absf(x)<12.1 and eye.z<98.4 and eye.y<8.4 and eye.y>-.25)
+	if interior_visible!=show_tools:
+		interior_visible = show_tools
+		for part in inside: part.visible = show_tools
