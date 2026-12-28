@@ -1,6 +1,27 @@
 shader_type spatial;
 varying vec3 p;
-void vertex(){p=VERTEX;}
+instance uniform float steer = 0.;
+void vertex(){
+	p=VERTEX;
+	if (steer>.0001) {
+		// Undo the axle spin around X after yaw in car space. Each wheel
+		// turns about its own hub with a tighter angle on the inside.
+		float side = sign(VERTEX.x);
+		float a = steer*(1.-.145*side);
+		float c = MODEL_MATRIX[1].y;
+		float s = -MODEL_MATRIX[2].y;
+		mat2 spin = mat2(vec2(c,s),vec2(-s,c));
+		mat2 turn = mat2(vec2(cos(a),-sin(a)),vec2(sin(a),cos(a)));
+		VERTEX.x -= side*.83;
+		VERTEX.yz = spin*VERTEX.yz;
+		NORMAL.yz = spin*NORMAL.yz;
+		VERTEX.xz = turn*VERTEX.xz;
+		NORMAL.xz = turn*NORMAL.xz;
+		VERTEX.yz = transpose(spin)*VERTEX.yz;
+		NORMAL.yz = transpose(spin)*NORMAL.yz;
+		VERTEX.x += side*.83;
+	}
+}
 void fragment(){
 	float rubber = 1.-step(.23,UV.x);
 	float radius = length(p.yz);

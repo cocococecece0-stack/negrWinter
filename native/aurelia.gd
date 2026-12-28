@@ -544,6 +544,8 @@ func _update_life(dt: float):
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
 			cars[i].visible = close
 			proxies[i].visible = not close
+			if close:
+				preload("res://native/living/cabin.gd").tick(cars[i],axles[i][0],motion,flow.turns[i],dt,clock,raining)
 			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
 			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:

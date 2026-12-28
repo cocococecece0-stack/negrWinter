@@ -1,6 +1,7 @@
 extends RefCounted
 ## The hinged wheels and signal lenses stay independent of the painted body.
 ## All fastbacks share two chassis buffers and the same paired-axle mesh.
+var cabin := preload("res://native/living/cabin.gd").build()
 var near := ArrayMesh.new()
 var distant := ArrayMesh.new()
 var wheels := ArrayMesh.new()
@@ -46,10 +47,15 @@ func assemble(mesh: ArrayMesh, profile: String):
 	var car: Node = load("res://assets/morozov_v3/fastback_"+profile+".glb").instantiate()
 	var skin := SurfaceTool.new()
 	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var glazing := []
 	var lane := 0
 	for label in ["Body","Glass","Satin","Plate","Seal"]:
 		var piece := car.find_child(label,true,false) as MeshInstance3D
 		var data := piece.mesh.surface_get_arrays(0)
+		if label=="Glass" and profile!="mobile_far":
+			glazing = data
+			lane+=1
+			continue
 		var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 		for index in indices:
 			skin.set_normal(data[Mesh.ARRAY_NORMAL][index])
@@ -66,6 +72,15 @@ func assemble(mesh: ArrayMesh, profile: String):
 		mesh.surface_set_material(mesh.get_surface_count()-1,heads if label=="Optic" else stop)
 	car.free()
 
+	if not glazing.is_empty():
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(.113,.219,.285,.385)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.roughness = .115
+		glass.metallic = .29
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,glazing)
+		mesh.surface_set_material(3,glass)
+
 func mount(chapter, actor: Node3D, index: int, paint: Color):
 	var finish := coat.duplicate() as ShaderMaterial
 	finish.set_shader_parameter("enamel",paint)
@@ -77,7 +92,9 @@ func mount(chapter, actor: Node3D, index: int, paint: Color):
 		skin.set_surface_override_material(0,finish)
 		skin.set_surface_override_material(2,chapter.tails[index])
 		actor.add_child(skin)
-		if model==near: chapter.cars[index] = skin
+		if model==near:
+			chapter.cars[index] = skin
+			preload("res://native/architecture_mesh.gd").place(skin,cabin,"Cabin",18.)
 		else:
 			chapter.proxies[index] = skin
 			skin.visible = false
