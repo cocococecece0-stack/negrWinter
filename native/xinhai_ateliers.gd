@@ -1,34 +1,51 @@
 extends RefCounted
 const Kit = preload("res://native/xinhai_joinery.gd")
-const Craft = preload("res://native/xinhai_craft.gd")
 const INK := Color("20343e")
 const COPPER := Color("bb8050")
 const JADE := Color("25625e")
 const CREAM := Color("ead6ad")
-const GLASS := Color("537a90")
 const METAL := Color("657982")
 
+# Enamel tints are linear per-instance data. Iron, optics and brass retain
+# their own measured response. Floor switches never belong to these batches.
+const EXHIBITS := ["ScrewPress","","Refractor","Impeller"]
+const ENAMEL := [
+	[Color(.046,.252,.195),Color(.048,.194,.202),Color(.31,.075,.047),Color(.085,.274,.247)],
+	[Color(1.,.88,.71),Color(1.,.99,.87),Color(.97,.56,.51),Color(.79,.95,1.)],
+	[Color(.7,.64,.45),Color(.058,.096,.157),Color(.086,.157,.23),Color(.52,.42,.25)],
+	[Color(.016,.152,.16),Color(.042,.22,.23),Color(.34,.088,.06),Color(.051,.152,.186)]]
+
 static func mount(library, port):
-	if port.index!=1: return
 	var room := port.get_node("Exhibit") as Node3D
+	var index: int = port.index
 	for side: float in [-1.,1.]:
-		for kind in 2:
+		for kind in (2 if index==1 else 1):
 			var poses: Array[Transform3D] = []
 			var tones: Array[Color] = []
 			for row in 3:
 				for n in 4:
 					var seed := posmod(n+row+int(side>0.),4)
-					if (seed%2)!=kind: continue
-					var turn := Basis(Vector3.UP,(row-1)*.12+(seed-1)*.16)
-					var h := (.712+seed*.076)/(.81 if kind==0 else .813)
+					if index==1 and (seed%2)!=kind: continue
+					var turn := (row-1)*.12+(seed-1)*.16
+					var h := .53+.076*seed
+					match index:
+						0:
+							h = (h+.218)/.825
+							turn *= .36
+						1: h = (h+.182)/(.809 if kind==0 else .8195)
+						2:
+							h = (.89+.025*seed)/.956
+							turn += PI if port.bank<0. else 0.
+						3: h = (h+.11)/.68
 					var at := Vector3(side*8.+n-1.5,.84,(row-1)*5.)
-					poses.append(Transform3D(turn*Basis.from_scale(Vector3(1,h,1)),at))
-					tones.append([Color(1.,.88,.71),Color(1.,.99,.87),Color(.97,.56,.51),Color(.79,.95,1.)][seed])
-			var part := "PlumLamp" if kind==0 else "PorcelainLamp"
-			library.place(room,"lanterns",part,part+str(int(side>0)),poses,tones,9.,34.)
+					var axis := Basis(Vector3.UP,turn)*Basis.from_scale(Vector3(1,h,1))
+					poses.append(Transform3D(axis,at))
+					tones.append(ENAMEL[index][seed])
+			var part: String = EXHIBITS[index]
+			if index==1: part = "PlumLamp" if kind==0 else "PorcelainLamp"
+			var family := "lanterns" if index==1 else "instruments"
+			library.place(room,family,part,part+str(int(side>0)),poses,tones,9.,34.)
 
-# All four displays stand on the existing counter tops. Keep the centre
-# machine, display, interaction ray and complete 4 m door opening clear.
 static func exhibits(m: Kit, index: int):
 	for side: float in [-1.,1.]:
 		for row in 3:
@@ -36,36 +53,7 @@ static func exhibits(m: Kit, index: int):
 			if index==1:
 				m.box(bench-Vector3.UP*.066,Vector3(4.1,.12,1.3),CREAM,Kit.ASH)
 				continue
-			else:
-				m.box(bench-Vector3.UP*.45,Vector3(4.04,.067,1.26),COPPER,Kit.METAL)
-			for n in 4:
-				var p := bench+Vector3(n-1.5,0,0)
-				var seed := posmod(n+row+int(side>0),4)
-				var h := .53+seed*.076
-				match index:
-					0: # Small hand presses with a brass travel screw.
-						m.box(p+Vector3.UP*.06,Vector3(.68,.12,.61),JADE,Kit.METAL)
-						for x: float in [-.246,.246]:
-							m.taper(p+Vector3(x,.112,0),h,.042,.042,METAL,Kit.METAL,6)
-						m.box(p+Vector3.UP*h,Vector3(.68,.124,.21),JADE,Kit.METAL)
-						m.taper(p+Vector3.UP*.27,h-.05,.061,.061,COPPER,Kit.METAL)
-						m.box(p+Vector3.UP*.26,Vector3(.38,.08,.34),INK,Kit.METAL)
-						m.box(p+Vector3.UP*(h+.196),Vector3(.42,.043,.045),CREAM,Kit.ASH)
-					2: # Tabletop refractors, with tilted optical axes.
-						for k in 3:
-							var a := TAU*k/3.
-							m.beam(p+Vector3(cos(a)*.29,0,sin(a)*.29),p+Vector3.UP*h,.041,.06,COPPER)
-						m.pose = Transform3D(Basis(Vector3.RIGHT,.88+seed*.22),p+Vector3.UP*h)
-						Craft.lathe(m,Vector3.DOWN*.37,[Vector2(0,.081),Vector2(.19,.084),Vector2(.22,.138),Vector2(.62,.138),Vector2(.78,.176)],CREAM,Kit.METAL)
-						m.taper(Vector3.UP*.41,.044,.16,.006,GLASS,Kit.GLASS)
-						m.pose = Transform3D.IDENTITY
-					3: # Rotor assembly in a cutaway casing.
-						m.taper(p,.127,.33,.32,JADE,Kit.METAL)
-						m.taper(p,h,.083,.083,METAL,Kit.METAL)
-						for k in 8:
-							var rot := Basis(Vector3.UP,TAU*k/8.)
-							m.box(p+rot*Vector3(.19,h*.64,0),Vector3(.31,.054,.113),COPPER,Kit.METAL,rot*Basis(Vector3.RIGHT,.59))
-						m.taper(p+Vector3.UP*h,.11,.096,.01,CREAM,Kit.METAL)
+			m.box(bench-Vector3.UP*.45,Vector3(4.04,.067,1.26),COPPER,Kit.METAL)
 			m.fine_detail = true
 			for j in 3:
 				var base := bench+Vector3(0,-.21,(j-1)*.27)
