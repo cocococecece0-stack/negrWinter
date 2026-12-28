@@ -70,6 +70,32 @@ func _receiver_test(city,id: int):
 		shapes += 1
 	assert(shapes==6)
 
+func _cargo_test(stream,city,id: int):
+	if id!=3:
+		assert(stream._cargo==null)
+		return
+	var cargo = stream._cargo
+	assert(cargo.poses.size()==200 and cargo.colours.size()==200)
+	assert(cargo.batches.size()==2 and cargo.batches[0].multimesh.use_custom_data)
+	assert(cargo.shadow.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	assert(cargo.shadow.multimesh.visible_instance_count>0 and cargo.shadow.multimesh.visible_instance_count<200)
+	var records := Stream.Port.footprint()
+	var expected := {}
+	for tile in city.tiles.values():
+		assert(tile.has_meta("port_boxes"))
+		var count := 0
+		for shape in tile.get_children():
+			if not shape is CollisionShape3D or not shape.shape is BoxShape3D: continue
+			var key := Vector3i((shape.position*1000.).round())
+			if records.has(key):
+				assert(shape.shape.size==Vector3(3,3,12) and not shape.disabled)
+				expected[Vector3i((shape.global_position*1000.).round())] = true
+				count += 1
+		assert(count==8)
+	for pose in cargo.poses:
+		assert(expected.erase(Vector3i(((pose.origin+Vector3.UP*1.5)*1000.).round())))
+	assert(expected.is_empty())
+
 func _run():
 	_filter_test()
 	var demo = Demo.instantiate()
@@ -98,7 +124,8 @@ func _run():
 					assert(mm.visible_instance_count>0)
 					retired += mm.instance_count-mm.visible_instance_count
 		_receiver_test(city,id)
-		if rendered: assert(retired==count*4+16)
+		_cargo_test(stream,city,id)
+		if rendered: assert(retired==count*4+16+(200 if id==3 else 0))
 		var weather = demo.get_node("Weather")
 		for mode in [1,2,0]:
 			weather.set_weather(mode)

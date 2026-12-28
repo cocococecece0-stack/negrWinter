@@ -213,7 +213,23 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.colour *= 1.-vec3(.72,.87,.91)*min(.91,soot);
 		if (!deck) surface.colour = mix(surface.colour,vec3(.69,.65,.53),salt*wear*near*.22);
 		surface.rough = mix(surface.rough,.92,min(1.,soot+salt*.24*wear*near));
-		surface.ao *= 1.-.31*soot;
+		// Freeze-thaw loss along damp joints. The rotated plaster plate
+		// breaks up repetition without another atlas or random pixels.
+		vec2 diag = mat2(vec2(.8,.6),vec2(-.6,.8))*run_m;
+		vec3 pores = plate_colour(masonry_diffuse,plate_uv(diag*.73+parcel.w,2));
+		float chips = (1.-smoothstep(.105,.238,pores.g+.083*patch)) * wear * near;
+		float broken_edge = min(1.,base+.72*leak+.65*streak+joint);
+		float loss = chips*broken_edge;
+		float chalk = near*smoothstep(.26,.63,patch)*(.09+.16*floor_seed);
+		surface.colour = mix(surface.colour,vec3(.51,.463,.39),chalk*wear);
+		surface.colour = mix(surface.colour,deck ? vec3(.186,.069,.034) : pores*.72,loss);
+		float rime = frost*near*smoothstep(.29,.62,pores.r+.22*patch)
+				* (1.-smoothstep(.02,.29+w,abs(local.y+opening.y))) * outside;
+		surface.colour = mix(surface.colour,vec3(.67,.746,.81),.57*rime);
+		surface.rough = mix(surface.rough,.91,max(rime,loss));
+		surface.rough = mix(surface.rough,.43+.146*arm.g,damp*(1.-.71*frost));
+		surface.metal *= 1.-max(loss,rime);
+		surface.ao *= (1.-.31*soot)*(1.-.27*loss);
 	}
 	// Plinth and underside of projecting flashings persist in the shell.
 	// Contact darkening at the foot, below the snow-stained sill band.
@@ -267,7 +283,11 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float edge = 1.-smoothstep(-.23,-.035,seal);
 		// Neighbouring bays share a flat. Individual blinds and tasks may differ.
 		float home = lot_noise(vec3(floor(bay.x*.5),floor(bay.y),floor(plane*2.)+17.));
-		float occupied = mix(room,home,.42);
+		float occupied = mix(room,home,factory ? .22 : .58);
+		// Occupancy clusters by flat. Gallery and factory shifts have a
+		// different rhythm from the small flats of the northern blocks.
+		occupied += (area==5 ? .078 : area==7 ? -.11 : .0)*(floor_seed+.35);
+		if (balcony) occupied -= .052;
 		float lit = step((factory ? .627 : .536)+(1.-night)*.19,occupied);
 		if (street && row==0 && !factory) lit = max(lit,area==1 ? 1. : step(.31,run_seed));
 		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.85,fract(7.13*room+floor_seed)));
@@ -287,7 +307,11 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 			vec3 interior = interior_at(q,direction,street && row==0 ? -room : room+floor_seed,w,near);
 			float drape = clamp(curtain*.77+obscured*.52,.0,.93);
 			if (street && row==0 && area==1) drape *= .24;
-			vec3 transmission = mix(vec3(.087)+1.66*interior,vec3(.55,.494,.432),drape);
+			float shut = smoothstep(.65,.96,home)*smoothstep(.42,.71,room);
+			drape = max(drape,shut*curtain);
+			vec3 linen = mix(vec3(.41,.488,.497),vec3(.635,.491,.347),run_seed);
+			vec3 transmission = mix(vec3(.059)+1.83*interior,linen*folds,drape);
+			transmission *= .68+.42*smoothstep(.0,.43,q.y);
 			inside_light = mix(inside_light,transmission,near*(1.-.56*grazing));
 			glass = mix(glass,interior*vec3(.32,.35,.40),near*(1.-grazing)*(.31-.18*night));
 		}

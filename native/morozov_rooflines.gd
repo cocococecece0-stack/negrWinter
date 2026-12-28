@@ -1,6 +1,7 @@
 extends RefCounted
 ## Eaves and lanterns are built in a 20 m frame. The cell owns the instances,
 ## not the meshes. Keep RNG independent from lot dimensions and traffic.
+const Retrofit = preload("res://native/morozov_facades/retrofit.gd")
 const Parts = preload("res://native/morozov_facades/parts.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 const SNOW = Color("e1e9ee")
@@ -54,7 +55,7 @@ func build(body: Node3D, blocks: Array, district: int):
 		# The historic station already has pitched roofs on three of four lots.
 		if district==1: continue
 		var roof := base+Vector3.UP*(size.y+.25)
-		var scale_y := .94+.035*((seed>>2)%7)
+		var scale_y := .87+.046*((seed>>2)%7)
 		var shape := outline.scaled(Vector3(1.,scale_y,1.))
 		if district==5:
 			roof.y += 7.84
@@ -198,6 +199,10 @@ func _roof(district: int) -> ArrayMesh:
 					m.jamb(p+Vector3.UP*.51,Vector3(.069,1.02,.086),ZINC,Kit.METAL)
 				_ledge(m,Vector3(0,1.15,-.36),Vector3(19.74,.071,.089),ZINC,Kit.METAL)
 		m.pose = Transform3D.IDENTITY
+	if district in [0,4,5,6]:
+		Retrofit.vent(m,Vector3(5.7,0.,-5.63),district==6)
+	elif district==2:
+		Retrofit.vent(m,Vector3(-8.68,.72,-5.41),true)
 	Parts.tag(m,0,Parts.ROOF)
 	return library.assembled(m)
 
@@ -276,6 +281,7 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 			m.box(Vector3(x,2.83,.64),Vector3(3.17,.14,1.58),SNOW,Kit.SNOW)
 			m.box(Vector3(x,2.58,.83),Vector3(.83,.052,.24),BULB,Kit.LIGHT)
 			m.fine_detail = true
+			Retrofit.service(m,-6.31 if variant==1 else 6.31,district,enamel)
 			for step in 3:
 				m.box(Vector3(x,.05+step*.092,.85-step*.29),Vector3(2.77,.125,.39),STONE)
 			for side in [-1.,1.]:
@@ -327,6 +333,8 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 			for bay in 6:
 				if yard and row==0 and bay==2+variant: continue
 				var x := (bay-2.5)*20./6.
+				if row<4 or (not mobile and row<8) or (bay+variant)%3==0:
+					Retrofit.lining(m,x,y,factory,old,edge)
 				var a := Vector3(x-1.22,y+.72,.29)
 				var b := a+Vector3.RIGHT*2.44
 				m.face(a,b,b+Vector3.UP*.085,a+Vector3.UP*.085,edge,Kit.STONE)

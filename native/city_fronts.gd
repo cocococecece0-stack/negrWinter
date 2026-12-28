@@ -2,6 +2,7 @@ extends RefCounted
 ## One reusable mesh per street corner style. Two elevations share a draw.
 ## Base meshes, active interiors, colliders and the skyline survive the LOD.
 const Kit = preload("res://native/architecture_mesh.gd")
+const Yard = preload("res://native/morozov_facades/yard.gd")
 const WinterFront = preload("res://native/morozov_facades/front.gd")
 const Parts = preload("res://native/morozov_facades/parts.gd")
 const North = preload("res://native/north/street.gd")
@@ -89,18 +90,25 @@ func _gable(variant: int) -> ArrayMesh:
 	Parts.tag(m,0,Parts.ROOF)
 	return winter.library.assembled(m)
 
-func _stoop(m: Kit, accent: Color, x: float):
-	# Keep the furniture against the plinth, clear of the doors on both sides.
+func _stoop(m: Kit, accent: Color, x: float, district: int, face: int):
 	m.fine_detail = true
-	for s in [-1.,1.]:
-		m.box(Vector3(x+.94*s,.17,.55),Vector3(.09,.52,.61),STEEL,Kit.METAL)
-		m.beam(Vector3(x+.94*s,.31,.29),Vector3(x+.94*s,1.01,.15),.085,.075,STEEL)
-	for i in 3:
-		m.box(Vector3(x,.43,.39+.17*i),Vector3(2.6,.065,.15),accent,Kit.PAINT)
-		m.box(Vector3(x,.66+.13*i,.31-.024*i),Vector3(2.6,.105,.065),accent,Kit.PAINT)
-	m.box(Vector3(x,.99,.26),Vector3(2.62,.047,.09),SNOW,Kit.SNOW)
-	m.box(Vector3(x-.68,.49,.52),Vector3(1.2,.074,.58),SNOW,Kit.SNOW)
+	if district in [2,3,6,7]:
+		Yard.loading(m,x,district,face==1)
+		m.fine_detail = false
+		return
+	if face==0:
+		Yard.cast_seat(m,winter.library.parts,x)
+	else:
+		for s in [-1.,1.]:
+			m.box(Vector3(x+.94*s,.17,.55),Vector3(.09,.52,.61),STEEL,Kit.METAL)
+			m.beam(Vector3(x+.94*s,.31,.29),Vector3(x+.94*s,1.01,.15),.085,.075,STEEL)
+		for i in 3:
+			m.box(Vector3(x,.43,.39+.17*i),Vector3(2.6,.065,.15),accent,Kit.PAINT)
+			m.box(Vector3(x,.66+.13*i,.31-.024*i),Vector3(2.6,.105,.065),accent,Kit.PAINT)
+		m.box(Vector3(x,.99,.26),Vector3(2.62,.047,.09),SNOW,Kit.SNOW)
+		m.box(Vector3(x-.68,.49,.52),Vector3(1.2,.074,.58),SNOW,Kit.SNOW)
 	var bin := Vector3(x+1.95,-.08,.52)
+	if face==0: Yard.litter(m,bin+Vector3.UP*.08)
 	m.taper(bin,.85,.23,.31,STEEL,Kit.PAINT)
 	m.taper(bin+Vector3.UP*.78,.07,.326,.326,IVORY,Kit.METAL)
 	for sign_x in [-1.,1.]:
@@ -142,6 +150,19 @@ func _shop(m: Kit, accent: Color, variant: int):
 	m.fine_detail = true
 	for side in [-1.,1.]:
 		m.taper(Vector3(-1.045+.051*side,.863,.381),.533,.023,.023,COPPER,Kit.METAL,6)
+	# A cut brass light trough, a narrow display return and timber trays.
+	m.box(Vector3(1.66,2.042,.415),Vector3(2.21,.093,.26),STEEL,Kit.METAL)
+	m.box(Vector3(1.66,1.988,.46),Vector3(2.08,.024,.119),AMBER,Kit.LIGHT)
+	for rack in 2:
+		var shelf := .713+rack*.366
+		m.box(Vector3(1.66,shelf,.452),Vector3(2.29,.061,.283),COPPER,Kit.ASH)
+		for item in 4:
+			var x := .875+.519*item
+			if variant==0:
+				m.taper(Vector3(x,shelf+.025,.464),.119,.189,.121,Color("c07838"),Kit.ASH,7)
+				m.taper(Vector3(x,shelf+.144,.464),.036,.121,.004,Color("db9c52"),Kit.ASH,7)
+			else:
+				m.box(Vector3(x,shelf+.126,.457),Vector3(.382,.185,.19),accent if item%2 else IVORY,Kit.CLOTH)
 	m.fine_detail = false
 
 func _door(m: Kit, x: float, accent: Color, shop: bool):

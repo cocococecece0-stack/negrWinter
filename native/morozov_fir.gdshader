@@ -21,7 +21,8 @@ void fragment() {
 	vec2 snow_st = st.xy*.5;
 	vec3 snow = texture(powder_diffuse,snow_st).rgb;
 	float crust = snow.g;
-	float bed = .59*crust+.33*top+.42*leaf.g+.28*load_snow;
+	float shelter = smoothstep(.45,3.6,st.z);
+	float bed = .59*crust+.35*top+.42*leaf.g+.28*load_snow-.075*(1.-shelter);
 	float cover = smoothstep(.827,1.04,bed)*smoothstep(.14,.68,leaf.a);
 	float shade = .56+.44*smoothstep(.15,3.7,st.z);
 	vec3 green = leaf.rgb*COLOR.rgb*vec3(.41,.68,.56);

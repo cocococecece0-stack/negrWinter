@@ -19,6 +19,11 @@ uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform sampler2D town : source_color, filter_linear_mipmap, repeat_enable;
 uniform float night = -1.;
+uniform bool estate = false;
+uniform bool coach = false;
+uniform sampler2D die_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D die_orm : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool per_container = false;
 uniform float service_power = 1.;
 varying flat float kind;
 varying vec3 base_color;
@@ -28,6 +33,13 @@ void vertex() {
 	kind = floor(UV.x/32.);
 	UV.x -= 32.*kind+16.;
 	base_color = kind==11. ? enamel.rgb : COLOR.rgb*COLOR.rgb;
+	if (per_container && kind==11.) {
+		base_color = INSTANCE_CUSTOM.rgb;
+		// Self-occlusion in the pressed ribs and under the rolled angle.
+		float corrugation = abs(NORMAL.x)>.75 && abs(VERTEX.z)<5.87 ?
+				smoothstep(1.42,1.474,abs(VERTEX.x)) : 1.;
+		base_color *= (.72+.28*corrugation)*(.76+.24*smoothstep(0.,.48,VERTEX.y));
+	}
 	height = VERTEX.y;
 }
 
@@ -77,6 +89,13 @@ void fragment() {
 		color += vec3(.14,.2,.25)*(fresnel+.137*marks*detail);
 		rough = .193+.251*marks;
 		if (night>=0.) {
+			// Intersect the reflected ray with the block around the stop.
+			// Move the virtual eye along the kerb without a second viewport.
+			vec3 point = (INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+			vec2 grid = mod(point.xz+50.,100.)-50.;
+			vec3 eye = vec3(grid.x,point.y-1.65,grid.y-29.);
+			vec3 hit = (vec3(18.,12.,24.)-sign(sky)*eye)/max(abs(sky),vec3(.001));
+			sky = normalize(eye+sky*max(.1,min(hit.x,min(hit.y,hit.z))));
 			vec2 st = vec2(atan(sky.z,sky.x)*.159155+.5,.25-asin(clamp(sky.y,-.99,.99))*.159155);
 			st.y = clamp(st.y,.038,.462)+.5*night;
 			vec3 image = textureLod(town,st,1.15+2.3*marks+(1.-detail)*1.8).rgb;
@@ -102,6 +121,14 @@ void fragment() {
 		}
 	} else if (kind==10.) {
 		rough = .79;
+		if (coach) {
+			vec3 packed = texture(die_orm,UV).rgb;
+			n = texture(die_gl,UV).rgb;
+			occ = packed.r;
+			rough = clamp(.19+.5*packed.g,.28,.65);
+			metal = packed.b;
+			color = enamel.rgb;
+		}
 	} else if (kind==3.) {
 		// The grain, scuffed stain, normals and roughness use the same
 		// four UV islands of the photographed tabletop atlas.
@@ -129,8 +156,15 @@ void fragment() {
 		n = texture(plate_normal,uv).rgb;
 		float dirt = 1.-smoothstep(.0,.54,height);
 		float wear = smoothstep(.49,.78,arm.g+.29*(1.-arm.r)+.083*dirt);
+		if (per_container && kind==11.) {
+			// Re-use the photographed pitting to break up drip trails.
+			vec3 pits = texture(plate,uv*vec2(2.87,.67)+vec2(.43,.032)).rgb;
+			float oxide = smoothstep(.002,.056,pits.r-.46*pits.b);
+			wear = max(wear,oxide*(.48+.52*dirt));
+			color *= mix(1.,.71+clamp(5.*pits.g,.05,.83),detail);
+		}
 		float bare = kind==1. ? .86 : (kind==2. ? .49 : .025);
-		float rust = kind==1. ? .12 : kind==2. ? .81 : .39;
+		float rust = kind==1. ? .12 : kind==2. || per_container ? .81 : .39;
 		occ = arm.r;
 		rough = clamp(.21+.69*arm.g+.11*dirt,.24,.91);
 		metal = bare*(1.-wear);
@@ -142,6 +176,19 @@ void fragment() {
 			color = mix(color,vec3(.26,.083,.034)*occ,wear*rust*detail);
 			color *= 1.-.24*dirt;
 		}
+	}
+	if ((coach || estate) && (kind==11. || kind==0.)) {
+		float filth = 1.-smoothstep(.25,1.12,height+.3*(occ-.7));
+		color = mix(color,vec3(.195,.164,.133)*occ,.37*filth);
+		rough = .168+.129*rough+.33*filth;
+		metal = .13;
+	}
+	if (estate && kind==11.) {
+		float crust = texture(spots,UV*vec2(1.7,.37)).r;
+		float salt = smoothstep(.24,.67,crust)*(1.-smoothstep(.23,.67,height));
+		color = mix(color,vec3(.42,.423,.401),.51*salt);
+		rough = clamp(.178+.09*crust+.47*salt,.158,.81);
+		metal = .19;
 	}
 	if (m10 && kind==2.) {
 		PlateUV addr = plate_uv(UV*.5,1);
@@ -158,6 +205,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = detail*(kind==7. ? .13 : m10 ? (kind==6. ? .21 : 1.13) : .53);
+	NORMAL_MAP_DEPTH = detail*(coach && kind==10. ? 1. : kind==7. ? .13 : m10 ? (kind==6. ? .21 : 1.13) : .53);
 	EMISSION = light;
 }

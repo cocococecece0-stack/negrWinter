@@ -4,6 +4,10 @@ extends Node3D
 ## its RNG, surface data, lights and physical bodies under their original owner.
 const Kit = preload("res://native/morozov_props/kit.gd")
 const Transit = preload("res://native/morozov_props/transit.gd")
+const Coach = preload("res://native/morozov_props/coach.gd")
+const Port = preload("res://native/morozov_props/port.gd")
+const Instances = preload("res://native/morozov_props/instances.gd")
+var _cargo: Instances
 const STYLES := ["swan","gantry","gantry","gantry","swan","swan","gantry","gantry"]
 const STRIDE := 20 # Transform3D (12), color (4), custom data (4)
 var _centre_id := 0
@@ -11,6 +15,7 @@ var _poses := {}
 var _batches := {}
 var _light_eye := Vector3.INF
 var _verge := preload("res://native/morozov_winter/verge.gd").new()
+var _forecourt := preload("res://native/morozov_props/forecourt.gd").new()
 var _pool := preload("res://native/morozov_props/pools.gd").new()
 var _eye := Vector3.INF
 var _look := Vector3.ZERO
@@ -26,6 +31,7 @@ static func install(city):
 
 func _weather(mode: int):
 	_light_eye = Vector3.INF
+	_forecourt.sync(self,mode)
 	_pool.active = mode==1
 	if not _pool.active:
 		_pool.blackout()
@@ -100,9 +106,12 @@ static func layout(centre: bool) -> Array[Transform3D]:
 
 func _rebuild(city) -> void:
 	_poses.clear()
+	if _cargo: _cargo.clear()
+	var freight := Port.footprint()
 	for tile in city.tiles.values():
 		var id: int = city.region(tile.position)
 		if id>=8: continue
+		Coach.berth(city,tile,id)
 		var centre: bool = tile.position==Vector3.ZERO
 		var station: Node3D = tile.get_node_or_null("WaitingRoom")
 		if station and not station.has_node("Receiver"):
@@ -111,6 +120,12 @@ func _rebuild(city) -> void:
 		if station and not station.has_node("Shelter"):
 			if retire(tile,city.basic,Transit.panels(station.position)):
 				Transit.fit_panels(station,id)
+		if id==3 and (tile.has_meta("port_boxes") or retire(tile,city.basic,freight)):
+			if not _cargo:
+				_cargo = Instances.new(self,"freight",3,Kit.Library.FREIGHT,31. if Kit.Visual.mobile() else 46.)
+				_cargo.shadow_box(Vector3(2.61,2.87,11.29),Vector3.UP*1.416,78. if Kit.Visual.mobile() else 141.)
+			tile.set_meta("port_boxes",true)
+			Port.add_boxes(_cargo,tile.position,freight)
 		if not tile.has_meta("street_lamps"):
 			if not retire(tile,city.basic,_lamps(centre)): continue
 			tile.set_meta("street_lamps",true)
@@ -124,11 +139,15 @@ func _rebuild(city) -> void:
 	for id in _poses:
 		if not _batches.has(id):
 			_batches[id] = [Kit.batch(self,STYLES[id],id,false),Kit.batch(self,STYLES[id],id,true)]
+	if _cargo and _cargo.poses.is_empty():
+		_cargo.release()
+		_cargo = null
 	_verge.rebuild(self,city,_poses)
+	_forecourt.contact(city)
 	_weather(city.scene.get_node("Weather").mode)
 
-# Mirror only two emitter records, including on desktop. No probe or
-# viewport attachment. Inactive lights never leave a stale highlight.
+# Mirror only two emitter records, including on desktop. Independent of
+# the hub capture. Inactive lights never leave a stale highlight.
 func _reflect(material: ShaderMaterial):
 	for i in 2:
 		var socket := Vector4.ZERO
@@ -176,6 +195,7 @@ func _process(_dt: float):
 	# One near and one distant submission per district. A small guard
 	# band covers the pole top, bracket and any motion before this refresh.
 	var planes := cam.get_frustum()
+	if _cargo: _cargo.draw(planes,pos)
 	_verge.visible(pos,planes)
 	var limit := 22. if Kit.Visual.mobile() else 34.
 	for id in _poses:
