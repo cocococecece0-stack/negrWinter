@@ -102,7 +102,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 float parked_occlusion(vec2 pos) {
 	float index = clamp(round(pos.y*.125),-2.,2.);
 	float side = 2.*mod(index,2.)-1.;
-	vec2 p = vec2(pos.x-3.*side,(index*8.-pos.y)*side);
+	vec2 p = vec2(pos.x-3.*side,(index*8.-pos.y)*side)/.88;
 	vec2 wheel = vec2(abs(p.x)-.90,min(abs(p.y+1.35),abs(p.y-1.28)));
 	vec2 box = abs(p)-vec2(.77,1.84);
 	float hull = 1.-smoothstep(-.16,.58,length(max(box,vec2(0.)))+min(max(box.x,box.y),0.));
@@ -124,5 +124,6 @@ vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_
 	float cover = max(wall.x,wall.y);
 	vec2 uv = vec2(atan(ray.z,ray.x)*.15915494+.5,.25+dark*.5-.15*min(.9,ray.y));
 	vec3 town = textureLod(ice_town,uv,clamp(roughness*8.+distance_m*.052,1.,5.)).rgb;
-	return town*cover*mix(vec3(.38,.44,.48),vec3(.64,.55,.43),dark);
+	town = mix(town,vec3(dot(town,vec3(.28,.60,.12))),.36+.52*dark);
+	return town*cover*mix(vec3(.31,.34,.38),vec3(.42,.39,.35),dark);
 }

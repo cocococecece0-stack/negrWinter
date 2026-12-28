@@ -9,8 +9,8 @@ void fragment() {
 	// Soft in-scatter confined to the air beneath a lit luminaire.
 	// No screen copy, depth write, shadow pass or full-screen fog.
 	float edge = clamp(dot(NORMAL,VIEW),0.,1.);
-	float column = pow(edge,2.7)*pow(1.-fall,2.4);
+	float column = pow(edge,2.1)*pow(1.-fall,2.4);
 	float camera_fade = smoothstep(.45,2.6,length(VERTEX));
-	ALBEDO = vec3(.126,.061,.024);
+	ALBEDO = vec3(.32,.166,.069);
 	ALPHA = column*power*camera_fade;
 }

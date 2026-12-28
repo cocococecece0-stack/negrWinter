@@ -87,12 +87,12 @@ static func atmosphere(city, mode: int):
 	if kind==0:
 		if sky.sky_cover==null:
 			sky.sky_cover = preload("res://native/morozov_surface_detail.gd").vram_plate("res://assets/morozov_winter/overcast.png")
-		sky.sky_cover_modulate = [Color("cad5e1"),Color("364256"),Color("abb6bf")][mode]
+		sky.sky_cover_modulate = [Color("bfcedd"),Color("364256"),Color("abb6bf")][mode]
 		sky.sky_top_color = [Color("435569"),Color("090e17"),Color("637483")][mode]
 		sky.sky_horizon_color = [Color("8998aa"),Color("283244"),Color("9eabb6")][mode]
 		env.fog_light_color = [Color("b8c3d0"),Color("354057"),Color("b5c0cb")][mode]
 		env.fog_sky_affect = [.22,.14,.78][mode]
-		env.fog_light_energy = [.89,.92,.97][mode]
+		env.fog_light_energy = [.82,.83,.97][mode]
 		sun.shadow_normal_bias = .49
 		sun.shadow_bias = .026
 		sun.shadow_blur = 1.28 if mode!=2 else 1.52
@@ -109,7 +109,7 @@ static func atmosphere(city, mode: int):
 			exposure = .98
 			env.ambient_light_color = Color("bfcedd")
 			env.ambient_light_energy = .46
-			env.fog_density = .0041
+			env.fog_density = .00325
 			scatter = .052
 		if mode==2: env.fog_density = .055
 		if dark:

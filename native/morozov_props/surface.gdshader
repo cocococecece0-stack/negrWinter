@@ -36,7 +36,7 @@ void fragment() {
 	float metal = 0.;
 	float detail = 1.-smoothstep(12.,35.,length(VERTEX));
 	if (kind==8.) {
-		// A single frosted lamp envelope. No additive geometry or local lights.
+		// A single frosted lamp envelope. The nearby socket lights are pooled by street_stream.
 		light = color*1.52*service_power;
 		rough = .33;
 	} else if (kind==5.) {

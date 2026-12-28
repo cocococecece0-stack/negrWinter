@@ -123,7 +123,7 @@ func _rebuild(city) -> void:
 func _process(_dt: float):
 	var city = get_parent()
 	var tile: Node = city.tiles.get(city.center)
-	if not tile or city.district>=8 or not city.active:
+	if not tile:
 		if _pool.active and _light_eye.is_finite(): _pool.blackout()
 		_light_eye = Vector3.INF
 		_eye = Vector3.INF

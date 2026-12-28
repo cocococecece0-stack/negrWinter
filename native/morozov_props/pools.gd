@@ -62,10 +62,10 @@ func update(owner: Node, eye: Vector3, poses: Dictionary, styles: Array):
 			if d2>=radius*radius or absf(delta.y)>15.: continue
 			if lights.is_empty(): _allocate(owner)
 			if used==lights.size(): break
-			var weight := (1.-smoothstep(radius*.72,radius,sqrt(d2)))*(1.-smoothstep(9.,15.,absf(delta.y)))
+			var weight := (1.-smoothstep(radius*.875,radius,sqrt(d2)))*(1.-smoothstep(9.,15.,absf(delta.y)))
 			var lamp := lights[used]
 			lamp.position = source
-			lamp.light_energy = 13.6*weight
+			lamp.light_energy = 17.8*weight
 			lamp.get_child(0).material_override.set_shader_parameter("power",weight)
 			lamp.show()
 			used+=1
