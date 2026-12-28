@@ -20,6 +20,7 @@ var was_grounded := false
 var sway := Vector2.ZERO
 var action := ""
 var action_time := 0.0
+var gestures := Vector2.ZERO
 const ACTION_LENGTH := {"interact": .58, "break": .48, "rewind": .86}
 
 func _ready() -> void:
@@ -169,7 +170,11 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 	for i in arms.size():
 		var side := float(2 * i - 1)
 		var phase := stride_phase + float(i) * PI
-		var gesture := reach if i == 1 or action == "rewind" else 0.0
+		# Preserve the current reach when one interaction interrupts another.
+		# 7/s follows the fastest authored arc (PI / .48) without snapping.
+		var target := reach if i == 1 or action == "rewind" else 0.0
+		gestures[i] = move_toward(gestures[i], target, 7. * dt)
+		var gesture := gestures[i]
 		var arm := arms[i]
 		arm.position = base_positions[i] + Vector3(
 			side * sin(phase) * .016 * motion_blend - sway.x * .12 - side * gesture * .11,

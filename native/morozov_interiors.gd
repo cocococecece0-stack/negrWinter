@@ -7,6 +7,7 @@ var world: Node
 var devices: Dictionary = {}
 var visuals: Dictionary = {}
 var door_colliders: Dictionary = {}
+var pending_doors := {}
 var powered := true
 var suites := {}
 var floor_finishes := {}
@@ -157,6 +158,20 @@ func _state_changed(id: String, _state: Dictionary) -> void:
 		if devices[id]["kind"] == "power":
 			_update_power()
 
+# World state (including sector rewind) commits immediately. Delay only
+# the physical slab until the player capsule clears its destination.
+func _occupied(door: StaticBody3D, destination: Vector3) -> bool:
+	var player := get_parent().get_node_or_null("Player") as CharacterBody3D
+	if not player: return false # Initial restore precedes player creation.
+	var local: Vector3 = door.get_parent_node_3d().to_local(player.global_position) - destination
+	# Slab half extents (.70,1.25,.09), player radius .38 and half height .90.
+	return absf(local.x)<1.1 and absf(local.y)<2.17 and absf(local.z)<.49
+
+func _physics_process(_delta: float):
+	if pending_doors.is_empty(): return
+	for id in pending_doors.keys():
+		_update_device(id)
+
 func _update_device(id: String) -> void:
 	if not devices.has(id):
 		return
@@ -164,8 +179,12 @@ func _update_device(id: String) -> void:
 	var kind: String = devices[id]["kind"]
 	if kind == "door":
 		var door: StaticBody3D = door_colliders[id]
-		door.position.x = 1.52 if on else 0.0
-		door.position.z = -.25 if on else 0.0
+		var destination := Vector3(1.52,0,-.25) if on else Vector3.ZERO
+		if door.position != destination and _occupied(door,destination):
+			pending_doors[id] = true
+			return
+		pending_doors.erase(id)
+		door.position = destination
 		door.visible = true
 		if on: _floor_resident(id.get_base_dir().get_file(),true)
 	elif kind == "light":
