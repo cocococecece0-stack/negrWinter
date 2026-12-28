@@ -1,0 +1,201 @@
+[
+  {
+    "id": "comfy_cafe",
+    "authors": [
+      "Sergej Majboroda"
+    ],
+    "source": "https://polyhaven.com/a/comfy_cafe",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        0,
+        0.32
+      ],
+      [
+        1,
+        0.662
+      ]
+    ],
+    "file": {
+      "name": "comfy_cafe.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/comfy_cafe_4k.hdr",
+      "sha256": "a45928298c0c1eb8c4e9eae68136f92703b933b5a56091dafffd2eb41b3e0385"
+    }
+  },
+  {
+    "id": "witsand_woolshop",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "source": "https://polyhaven.com/a/witsand_woolshop",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        2,
+        0.284
+      ],
+      [
+        3,
+        0.838
+      ]
+    ],
+    "file": {
+      "name": "witsand_woolshop.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/witsand_woolshop_4k.hdr",
+      "sha256": "ed38e2ac0c702fabc8f548bab6309a392b18cb381dcfd1d2e22b47b96ecb7b06"
+    }
+  },
+  {
+    "id": "reading_room",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/reading_room",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        4,
+        0.696
+      ],
+      [
+        5,
+        0.975
+      ]
+    ],
+    "file": {
+      "name": "reading_room.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/reading_room_4k.hdr",
+      "sha256": "feadc340eb17d8e7db68aa12cd4e4ad328db6fefda2e649a42015fb2036b3912"
+    }
+  },
+  {
+    "id": "decor_shop",
+    "authors": [
+      "Sergej Majboroda"
+    ],
+    "source": "https://polyhaven.com/a/decor_shop",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        6,
+        0.15
+      ],
+      [
+        7,
+        0.746
+      ]
+    ],
+    "file": {
+      "name": "decor_shop.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/decor_shop_4k.hdr",
+      "sha256": "a000c2bef8e8e464be58eb82cf690fd21d32e722223b6e2a275dd37bd326e9bb"
+    }
+  },
+  {
+    "id": "wooden_lounge",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/wooden_lounge",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        8,
+        0.413
+      ],
+      [
+        9,
+        0.864
+      ]
+    ],
+    "file": {
+      "name": "wooden_lounge.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/wooden_lounge_4k.hdr",
+      "sha256": "52e7b08db95fa04ba4226d7b6897103a7d2897283c46fd0a3fd62c5c76ae6d6a"
+    }
+  },
+  {
+    "id": "kiara_interior",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/kiara_interior",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        10,
+        0.128
+      ],
+      [
+        11,
+        0.929
+      ]
+    ],
+    "file": {
+      "name": "kiara_interior.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kiara_interior_4k.hdr",
+      "sha256": "54101351092be744a2338ac7897b85a374c6ff2573388cbdb1f7027c9fab2938"
+    }
+  },
+  {
+    "id": "lythwood_lounge",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/lythwood_lounge",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        12,
+        0.195
+      ]
+    ],
+    "file": {
+      "name": "lythwood_lounge.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/lythwood_lounge_4k.hdr",
+      "sha256": "73eac612deceab404e268048c35db4b09d27d7142b5b63d11f811d6354b133c5"
+    }
+  },
+  {
+    "id": "hotel_room",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/hotel_room",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        13,
+        0.29
+      ],
+      [
+        14,
+        0.959
+      ]
+    ],
+    "file": {
+      "name": "hotel_room.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/hotel_room_4k.hdr",
+      "sha256": "a0deb966fae42dd6c7f069754b7102766bd083384cfd513122634ee38b01f88e"
+    }
+  },
+  {
+    "id": "artist_workshop",
+    "authors": [
+      "Oliksiy Yakovlyev"
+    ],
+    "source": "https://polyhaven.com/a/artist_workshop",
+    "spdx": "CC0-1.0",
+    "directions": [
+      [
+        15,
+        0.388
+      ]
+    ],
+    "file": {
+      "name": "artist_workshop.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/artist_workshop_4k.hdr",
+      "sha256": "a2f3e171d5817eca264688e051f98056a83595ebf3907f9c71685b6b16a0bb13"
+    }
+  }
+]

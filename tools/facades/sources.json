@@ -1,0 +1,215 @@
+[
+  {
+    "provider": "Poly Haven",
+    "licence": "https://polyhaven.com/license",
+    "spdx": "CC0-1.0",
+    "id": "brick_wall_08",
+    "source": "https://polyhaven.com/a/brick_wall_08",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "layer": 0,
+    "width_m": 1.9,
+    "files": [
+      {
+        "name": "brick_wall_08_Diffuse.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_08/brick_wall_08_diff_2k.jpg",
+        "sha256": "e115c64fe0d10393f3cb3bbc46121c180a82ce1a4f8d4be3e8321397385ba89b"
+      },
+      {
+        "name": "brick_wall_08_nor_gl.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_08/brick_wall_08_nor_gl_2k.jpg",
+        "sha256": "7e8404b29ef3af7b7cb949fee5441c48451bb21bf5bf24212c209262005f5604"
+      },
+      {
+        "name": "brick_wall_08_arm.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_08/brick_wall_08_arm_2k.jpg",
+        "sha256": "2f5d2b0e457b49886fc2d8ff0cdb5ed8857093b204650aeee00bb4acbb8a01bf"
+      }
+    ]
+  },
+  {
+    "provider": "Poly Haven",
+    "licence": "https://polyhaven.com/license",
+    "spdx": "CC0-1.0",
+    "id": "long_white_tiles",
+    "source": "https://polyhaven.com/a/long_white_tiles",
+    "authors": [
+      "Jenelle van Heerden",
+      "Sergej Majboroda"
+    ],
+    "layer": 1,
+    "width_m": 1.27,
+    "files": [
+      {
+        "name": "long_white_tiles_Diffuse.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/long_white_tiles/long_white_tiles_diff_2k.jpg",
+        "sha256": "476ccb9f93aa78dbf3be31a4de66a7b2a180c199c6ee18381498e3159d40655a"
+      },
+      {
+        "name": "long_white_tiles_nor_gl.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/long_white_tiles/long_white_tiles_nor_gl_2k.jpg",
+        "sha256": "df34d8a821182acff16a8c76e6149ab2d90fa23687893c2230273de2f8413d39"
+      },
+      {
+        "name": "long_white_tiles_arm.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/long_white_tiles/long_white_tiles_arm_2k.jpg",
+        "sha256": "2e0b91fe06ea2bb4ec3611d2c725d678698f3cd55a25988701b35032e339c6e8"
+      }
+    ]
+  },
+  {
+    "provider": "Poly Haven",
+    "licence": "https://polyhaven.com/license",
+    "spdx": "CC0-1.0",
+    "id": "white_plaster_02",
+    "source": "https://polyhaven.com/a/white_plaster_02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "layer": 2,
+    "width_m": 1.0,
+    "files": [
+      {
+        "name": "white_plaster_02_Diffuse.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_02/white_plaster_02_diff_2k.jpg",
+        "sha256": "0ca5245ba70777d3e41ff4566c9f8d363855461891802c55cb7dc0f6f85f084e"
+      },
+      {
+        "name": "white_plaster_02_nor_gl.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_02/white_plaster_02_nor_gl_2k.jpg",
+        "sha256": "083579b03a8f31ec1886512e5972f3b893610bf26a2098f97910e0f46745cdc9"
+      },
+      {
+        "name": "white_plaster_02_arm.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_02/white_plaster_02_arm_2k.jpg",
+        "sha256": "acdb65bfabb3613812bdad9156021400e518bdf4998c011921ce43695a5e24d4"
+      }
+    ]
+  },
+  {
+    "provider": "Poly Haven",
+    "licence": "https://polyhaven.com/license",
+    "spdx": "CC0-1.0",
+    "id": "stone_tile_wall",
+    "source": "https://polyhaven.com/a/stone_tile_wall",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "layer": 3,
+    "width_m": 2.0,
+    "files": [
+      {
+        "name": "stone_tile_wall_Diffuse.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/stone_tile_wall/stone_tile_wall_diff_2k.jpg",
+        "sha256": "755ee69100b468895a3f76b97657735f27424671ffe0a9b47f24fedba4d05cde"
+      },
+      {
+        "name": "stone_tile_wall_nor_gl.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/stone_tile_wall/stone_tile_wall_nor_gl_2k.jpg",
+        "sha256": "cdb3aba5ddf704f59d0540834e42995940a7cc6228a8059596847b2bf79aebf0"
+      },
+      {
+        "name": "stone_tile_wall_arm.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/stone_tile_wall/stone_tile_wall_arm_2k.jpg",
+        "sha256": "78e9982dbb07b14bb85c41e000612a24460135cd87cc78a88a4359a6ad1eb3d8"
+      }
+    ]
+  },
+  {
+    "provider": "Poly Haven",
+    "licence": "https://polyhaven.com/license",
+    "spdx": "CC0-1.0",
+    "id": "rosewood_veneer1",
+    "source": "https://polyhaven.com/a/rosewood_veneer1",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "layer": 4,
+    "width_m": 2.43,
+    "files": [
+      {
+        "name": "rosewood_veneer1_Diffuse.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rosewood_veneer1/rosewood_veneer1_diff_2k.jpg",
+        "sha256": "4aae1766165d5058ae0311d94d53fb0d5c7cb55d3314916e801b9505cf34ed8e"
+      },
+      {
+        "name": "rosewood_veneer1_nor_gl.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rosewood_veneer1/rosewood_veneer1_nor_gl_2k.jpg",
+        "sha256": "9ae97e960494ffc5cd948ad89225f694a4624a228418f107bd7145d020dd728d"
+      },
+      {
+        "name": "rosewood_veneer1_arm.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rosewood_veneer1/rosewood_veneer1_arm_2k.jpg",
+        "sha256": "ceca7e5c1f0093ba16ff42ea8667ee4b7c9d1600a185bd2464d0eefb131e6816"
+      }
+    ]
+  },
+  {
+    "provider": "Poly Haven",
+    "licence": "https://polyhaven.com/license",
+    "spdx": "CC0-1.0",
+    "id": "grey_roof_tiles",
+    "source": "https://polyhaven.com/a/grey_roof_tiles",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "layer": 5,
+    "width_m": 3.0,
+    "files": [
+      {
+        "name": "grey_roof_tiles_Diffuse.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grey_roof_tiles/grey_roof_tiles_diff_2k.jpg",
+        "sha256": "f0ccddb07c8b21cd7825fd2c4cdf04cff23ec9fc52a92578122036ccf22a8a90"
+      },
+      {
+        "name": "grey_roof_tiles_nor_gl.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grey_roof_tiles/grey_roof_tiles_nor_gl_2k.jpg",
+        "sha256": "e91134466a2aec440eae42ccef20f7055d87bf8caac208555eb1f069578eb29a"
+      },
+      {
+        "name": "grey_roof_tiles_arm.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grey_roof_tiles/grey_roof_tiles_arm_2k.jpg",
+        "sha256": "b13bc276160a321102626406b8404966aac81dacf3d6ecb775b1bd91bd4887a8"
+      }
+    ]
+  },
+  {
+    "provider": "ambientCG",
+    "licence": "https://docs.ambientcg.com/license/",
+    "spdx": "CC0-1.0",
+    "id": "Metal050A",
+    "source": "https://ambientcg.com/view?id=Metal050A",
+    "authors": [
+      "Lennart Demes"
+    ],
+    "layer": 6,
+    "width_m": 1.2,
+    "files": [
+      {
+        "name": "Metal050A.zip",
+        "url": "https://ambientcg.com/get?file=Metal050A_2K-JPG.zip",
+        "sha256": "c4d0ac0d0c87ae964f5740b24ff39bf708e3f1df56fe3bde873b53fd2f6f7bb2"
+      }
+    ]
+  },
+  {
+    "provider": "ambientCG",
+    "licence": "https://docs.ambientcg.com/license/",
+    "spdx": "CC0-1.0",
+    "id": "SurfaceImperfections011",
+    "source": "https://ambientcg.com/view?id=SurfaceImperfections011",
+    "authors": [
+      "Lennart Demes"
+    ],
+    "layer": 7,
+    "width_m": 1.7,
+    "files": [
+      {
+        "name": "SurfaceImperfections011.zip",
+        "url": "https://ambientcg.com/get?file=SurfaceImperfections011_2K-JPG.zip",
+        "sha256": "fbcae7daa93925c930d7e266357769b751ffe1e2695a14f90f05866f789e5f15"
+      }
+    ]
+  }
+]

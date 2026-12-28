@@ -19,6 +19,7 @@ var landing: ArrayMesh
 func release():
 	stations.clear()
 	blocks.modules.clear()
+	blocks.palette = null
 	quay = Quay.new()
 	marina = Marina.new()
 	gates = null
