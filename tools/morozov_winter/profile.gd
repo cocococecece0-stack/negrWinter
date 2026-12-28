@@ -4,6 +4,7 @@ extends SceneTree
 const REFERENCE := [
 	["01-snow",0,Vector3(0,1.1,19),Vector3(-1.5,1.7,6),0],
 	["02-tower",5,Vector3(-7,11,-11),Vector3(-26,27,-29),1],
+	["03-bakery",1,Vector3(-4.9,1.02,48),Vector3(-10,1.4,31),1],
 	["03-foundry",2,Vector3(-4.8,.95,48),Vector3(-7,.45,32),1],
 ]
 const STREET := [

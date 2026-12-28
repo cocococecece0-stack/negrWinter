@@ -136,6 +136,7 @@ void fragment(){
 			colour *= 1.-.41*drain;
 			rough = mix(rough,.23,drain);
 		}
+		if(frost>0. && top>.5 && world.y<0.) rough = max(rough,.52);
 		if(frost>0. && top>.5 && world.y<0. && distance_m<92.) {
 			road_frost(world.xz,metres,near_detail,aggregate,damp,colour,rough,bump,strength,occlusion);
 		}
@@ -306,6 +307,8 @@ void fragment(){
 			radiance += vec3(.19,.096,.037)*pool*near_detail*(.094+colour.r)*occlusion;
 		}
 	}
+	// Water/ice (IOR 1.31–1.33) returns about 2% at normal incidence.
+	SPECULAR = frost>0. && top>.5 && world.y<.03 ? .26 : .5;
 	ALBEDO = colour;
 	AO = mix(1.,occlusion,near_detail);
 	METALLIC = metalness;
