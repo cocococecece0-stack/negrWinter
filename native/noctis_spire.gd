@@ -204,38 +204,46 @@ static func carriage(lift: Node3D):
 		m.strip(r*.624,r*1.36,.051,Vector3.BACK,M.BRONZE)
 	M.place(lift,m.bake(),"Carriage",52.)
 
-# A two-sided cabinet uses the inversion transform of the archive. The
-# spine tools and bindings are only present in the close index buffer.
+# The brass carriage and both CC0 cabinets inherit the same inversion.
+# Shelf heights are measured from the original cabinet mesh in metres.
 static func library(stacks: Node3D):
 	var m := M.new()
 	var poses: Array[Transform3D] = []
-	var leather := [Color("843e2c"),Color("59322e"),Color("434e43"),Color("4b3741"),Color("9b7346")]
+	var cabinets: Array[Transform3D] = []
+	var books: Array[Transform3D] = []
 	for s: int in [-1,1]:
 		for z: int in [-7,0,7]:
-			poses.append(Transform3D(Basis(Vector3.UP,s*PI*.5),Vector3(s*8,0,z)))
-		m.box(Vector3(2.68*s,2.,0),Vector3(.14,4.,1.46),Color("55382c"),M.ASH)
+			var bay := Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*8,0,z))
+			poses.append(bay)
+			for edge: int in [-1,1]:
+				var foot := Vector3(1.326*edge,0,0)
+				cabinets.append(bay*Transform3D(Basis.from_scale(Vector3.ONE*1.92),foot))
+				for shelf in 6:
+					var y: float = 1.92*[.107,.392,.672,.961,1.276,1.664][shelf]
+					var offset := .59*cos(shelf*1.7+z+edge)
+					var at := foot+Vector3(offset,y,.255)
+					books.append(bay*Transform3D(Basis.from_scale(Vector3(3.06,1.77,1.87)),at))
+		m.box(Vector3(s*2.718,2.,0),Vector3(.116,4.,1.46),Color("55382c"),M.ASH)
 		for depth: float in [-.665,.665]:
 			m.taper(Vector3(2.68*s,0,depth),4.,.102,.085,M.BRONZE,M.METAL)
-	for shelf in 5:
-		var y := shelf*.83
-		m.box(Vector3(0,y,0),Vector3(5.5,.13,1.49),Color("86583e"),M.ASH)
-		for j in 21:
-			var h := .395+.047*posmod(11*j+3*shelf,7)
-			var x := (j-10)*.242
-			var tint: Color = leather[posmod(3*j+shelf,5)]
-			var p := Vector3(x,y+.067+h*.5,0)
-			var depth := 1.18+.074*sin(j*4.+shelf)
-			m.box(p,Vector3(.232,h,depth),tint,M.CLOTH)
-			m.fine_detail = true
-			for s: int in [-1,1]:
-				var at := p+Vector3(0,0,depth*.5*s)
-				m.box(at,Vector3(.207,h*.99,.052),tint,M.ASH)
-				for k: float in [-.33,.24,.34]:
-					m.box(at+Vector3.UP*h*k,Vector3(.218,.023,.071),M.BRONZE,M.METAL)
-				m.box(at+Vector3.UP*.027,Vector3(.138,.089,.064),M.BONE,M.CLOTH)
-			m.fine_detail = false
+			for h: float in [.09,1.82,3.88]:
+				m.taper(Vector3(2.68*s,h,depth),.091,.145,.133,M.BRASS,M.METAL)
+		m.box(Vector3(0,2.,s*.02),Vector3(5.37,3.93,.038),Color("523327"),M.ASH)
 	m.box(Vector3(0,4.,0),Vector3(5.59,.125,1.53),M.BRONZE,M.METAL)
+	# The rear face remains visible after inversion. Bound runs share the
+	# simple backs and gilt title bands in the same draw as the carriage.
+	for height: float in [.107,.392,.672,.961,1.276,1.664]:
+		for j in 13:
+			var h := .29+.036*posmod(j*7+int(height*10),5)
+			var p := Vector3((j-6)*.396,height*1.92+h*.5,-.28)
+			m.box(p,Vector3(.385,h,.444),Color("59322e") if j%3 else M.SLATE,M.CLOTH)
+			m.fine_detail = true
+			m.box(p+Vector3(0,.054,-.227),Vector3(.25,.071,.018),M.BONE,M.CLOTH)
+			m.fine_detail = false
 	m.repeat_on(stacks,poses,"Bindings",65.)
+	var kit = preload("res://assets/noctis/kit.gd")
+	kit.furnish(stacks,"Cabinet",cabinets,18.,65.)
+	kit.furnish(stacks,"Codices",books,10.,35.)
 
 static func firmament(orbits: Node3D):
 	var m := M.new()

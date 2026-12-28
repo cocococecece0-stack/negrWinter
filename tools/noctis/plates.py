@@ -58,3 +58,24 @@ for channel in ['diff','nor_gl','arm']:
             cell.paste(cell.crop((0,n,512,n+1)).resize((512,8)),(0,edge))
         sheet.paste(cell,(512*(i%2),512*(i//2)))
     sheet.save(art/f'cargo_{channel}.jpg',quality=97,subsampling=0)
+
+# Static shelf inventory shares an atlas across all districts. Source and
+# target chart order must match atelier.py. Data channels stay linear.
+slots = ['bench_vice_01','cross_pein_hammer','jug_01','brass_pot_02','wooden_bookshelf_worn',
+         'gothic_coffee_table','book_encyclopedia_set_01','book_encyclopedia_set_01']
+for channel in ['diff','nor_gl','arm']:
+    sheet = Image.new('RGB',(2048,1024))
+    for i,asset in enumerate(slots):
+        for key in records[asset]['files']: source(asset,key)
+        prefix = ['cover_','paper_'][i-6] if i>=6 else ''
+        if i==7 and channel=='arm':
+            rough = Image.open(source(asset,'paper_roughness_1k.jpg')).convert('L')
+            tile = Image.merge('RGB',(Image.new('L',rough.size,255),rough,Image.new('L',rough.size)))
+        else:
+            tile = Image.open(source(asset,prefix+channel+'_1k.jpg')).convert('RGB')
+        t = tile.resize((496,496),Image.Resampling.LANCZOS)
+        cell = Image.new('RGB',(512,512))
+        for x in (-488,8,504):
+            for y in (-488,8,504): cell.paste(t,(x,y))
+        sheet.paste(cell,(512*(i%4),512*(i//4)))
+    sheet.save(art/f'atelier_{channel}.jpg',quality=97,subsampling=0)

@@ -42,3 +42,8 @@ static func place(parent: Node3D, part: String, label: String, poses: Array[Tran
 	var high := _group(low,part,"Near",poses,false,family,finish)
 	high.visibility_parent = NodePath("..")
 	return low
+
+# One material for eight chart regions. Keep the LOD bounds local to the room.
+static func furnish(parent: Node3D, id: String, poses: Array[Transform3D], near := 13., end := 38.):
+	if poses.is_empty(): return
+	place(parent,"PR_"+id,id,poses,near,end,"atelier",Finish.stock("atelier"))

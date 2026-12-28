@@ -108,7 +108,7 @@ func _terrace(i: int):
 	night._block(body,a,Vector3(0,.65,99.8),Vector3(56,1.5,.4),INK)
 	night._block(body,a,Vector3(0,4,98),Vector3(24,8.2,.5),INK)
 	night._block(body,a,Vector3(0,8,89),Vector3(25,.5,20),INK)
-	night._block(body,a,Vector3(0,.48,90),Vector3(3,1.15,1.2),GOLD)
+	city._solid(body,Vector3(0,.48,90),Vector3(3,1.15,1.2))
 	Market.square(body,i)
 	for x in [-4,0,4]:
 		for z in [84,89,94]:
@@ -169,7 +169,8 @@ func _crossing(i: int):
 func refresh():
 	lanterns.visible = delivery==3
 	Finishes.material().set_shader_parameter("guilds",bits)
-	Finishes.stock().set_shader_parameter("guilds",bits)
+	for family in ["cargo","atelier"]:
+		Finishes.stock(family).set_shader_parameter("guilds",bits)
 	for i in 3:
 		var color: Color = COLORS[i]
 		indicators[i].emission = color*(.92 if bits & (1<<i) else .12)

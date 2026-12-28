@@ -89,19 +89,19 @@ static func _stall(i: int) -> M:
 			at = to
 	_awning(m,i)
 	m.fine_detail = true
-	for j in 3:
+	for j in (0 if i==2 else 3):
 		var p := Vector3((j-1)*1.22,1.09,1.31)
 		if i==0: m.taper(p,.063,.155,.123,M.BRONZE,M.METAL,8)
 		elif i==1:
 			m.box(p+Vector3.UP*.5,Vector3(1.,1.,.25),WALNUT,M.ASH)
 			_gear(m,p+Vector3(0,.5,.15),.39,12)
-		else:
-			for k in 4:
-				m.box(p+Vector3.UP*(.08+k*.16),Vector3(.89,.15,.68),VELLUM if k%2 else CLOTH[i],M.CLOTH,Basis(Vector3.UP,.09*k))
 	return m
 
 static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
 	var samples: Array[Transform3D] = []
+	var ewers: Array[Transform3D] = []
+	var basins: Array[Transform3D] = []
+	var books: Array[Transform3D] = []
 	var casks: Array[Transform3D] = []
 	var sacks: Array[Transform3D] = []
 	var coffers: Array[Transform3D] = []
@@ -111,6 +111,12 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
 	for j in poses.size():
 		var pose := poses[j]
 		var side := -1 if (i+j+row)%2 else 1
+		var at_edge := Vector3(-side*2.12,1.086,1.62)
+		ewers.append(pose*Transform3D(Basis(Vector3.UP,.56*j).scaled(Vector3.ONE*1.4),at_edge))
+		basins.append(pose*Transform3D(Basis(Vector3.UP,.34*side).scaled(Vector3.ONE*1.25),at_edge+Vector3(.48*side,0,-.41)))
+		if i==2:
+			for k in 3:
+				books.append(pose*Transform3D(Basis.from_scale(Vector3.ONE*1.47),Vector3(1.22*(k-1),1.086,1.42)))
 		if i==0:
 			for k in 3:
 				var scale := .59+.14*posmod(j+k,3)
@@ -133,6 +139,9 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
 			var item := tray*Transform3D(Basis(Vector3.UP,k*2.4)*Basis(Vector3.RIGHT,.24*cos(k)).scaled(Vector3.ONE*.81),offset)
 			if (k+i+j)%4==0: fruit.append(item)
 			else: apples.append(item)
+	Kit.furnish(body,"Basin",basins)
+	Kit.furnish(body,"Ewer",ewers)
+	Kit.furnish(body,"Codices",books)
 	if not samples.is_empty(): Kit.place(body,"PR_Vesper","Samples",samples,15.,40.)
 	Kit.place(body,"PR_Cask","Casks",casks,16.,52.,"benches")
 	Kit.place(body,"PR_Sack","Sacks",sacks,13.,41.,"benches")
@@ -261,6 +270,11 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	var tools: Array[Transform3D] = []
 	var cases: Array[Transform3D] = []
 	var examples: Array[Transform3D] = []
+	var clamps: Array[Transform3D] = []
+	var hammers: Array[Transform3D] = []
+	var books: Array[Transform3D] = []
+	var bowls: Array[Transform3D] = []
+	var tables: Array[Transform3D] = []
 	var fixtures := Node3D.new()
 	fixtures.name = "Implements"
 	body.add_child(fixtures)
@@ -313,9 +327,7 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 				tools.append(m.pose*Transform3D(Basis(Vector3.UP,-.78+.24*k),p+Vector3(-.31,0,.77)))
 				m.fine_detail = false
 				continue
-			# Hammers and chisels on the block.
-			m.beam(p+Vector3(-.46,.06,.56),p+Vector3(.24,.06,.8),.074,.09,OAK,M.ASH)
-			m.box(p+Vector3(.24,.11,.8),Vector3(.16,.18,.44),M.ASHLAR,M.METAL)
+			hammers.append(m.pose*Transform3D(Basis(Vector3.UP,.95+.08*k),p+Vector3(.33,0,.85)))
 			m.fine_detail = false
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,97.65))
 	for s: int in [-1,1]:
@@ -344,8 +356,24 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 			m.taper(p,.19,.09,.38,M.BRONZE,M.METAL,6)
 			m.taper(p+Vector3.UP*.82,.46,.61,.08,M.BRONZE,M.METAL,6)
 	# The counter lies between the worker and the live machinery.
-	m.box(Vector3(0,1.08,7.65),Vector3(3.22,.14,1.32),OAK,M.ASH)
-	m.panel(Vector3(0,.5,8.27),2.84,.87,WALNUT,M.ASH)
+	for side: int in [-1,1]:
+		var foot := Vector3(.779*side,-.1,7.65)
+		tables.append(m.pose*Transform3D(Basis.from_scale(Vector3(1.08,2.24,.889)),foot))
+	# Fit the fixtures to the working edge, including the hanging vise handle.
+	match i:
+		0:
+			bowls.append(m.pose*Transform3D(Basis.IDENTITY,Vector3(.46,1.153,8.01)))
+			examples.append(m.pose*Transform3D(Basis.from_scale(Vector3.ONE*.55),Vector3(-1.19,1.538,7.68)))
+		1:
+			clamps.append(m.pose*Transform3D(Basis.IDENTITY,Vector3(.39,1.153,8.16)))
+			hammers.append(m.pose*Transform3D(Basis(Vector3.UP,-.5),Vector3(-.065,1.153,8.04)))
+		2:
+			books.append(m.pose*Transform3D(Basis.from_scale(Vector3.ONE*1.49),Vector3(-1.084,1.153,8.05)))
+	Kit.furnish(fixtures,"Taboret",tables,16.,34.)
+	Kit.furnish(fixtures,"Hammer",hammers)
+	Kit.furnish(fixtures,"Vice",clamps)
+	Kit.furnish(fixtures,"Codices",books)
+	Kit.furnish(fixtures,"Basin",bowls)
 	volumes.append(m.pose*Transform3D(Basis(Vector3.UP,-.18),Vector3(-.58,1.152,7.93)))
 	tools.append(m.pose*Transform3D(Basis(Vector3.UP,1.28),Vector3(.98,1.152,7.96)))
 	Kit.place(fixtures,"PR_Folio","Registers",volumes,16.,32.,"benches")
@@ -354,9 +382,9 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	if not cases.is_empty():
 		Kit.place(fixtures,"PR_Coffer","TypeCases",cases,14.,32.,"cargo",M.Surface.stock())
 	for j in 4:
-		m.box(Vector3(.27,1.159+j*.013,7.75),Vector3(.39,.012,.52),VELLUM,M.CLOTH,Basis(Vector3.UP,.052*j))
-	m.taper(Vector3(-1.2,1.15,7.64),.13,.093,.06,M.IRON,M.METAL)
-	m.beam(Vector3(-1.2,1.21,7.64),Vector3(-1.09,1.61,7.67),.019,.019,M.BRASS)
+		m.box(Vector3(.135,1.159+j*.013,7.41),Vector3(.39,.012,.52),VELLUM,M.CLOTH,Basis(Vector3.UP,.052*j))
+	m.taper(Vector3(-1.38,1.15,8.115),.13,.093,.06,M.IRON,M.METAL)
+	m.beam(Vector3(-1.38,1.21,8.115),Vector3(-1.31,1.61,8.115),.019,.019,M.BRASS)
 	var machine := M.new()
 	m.pose.origin.z = 94.
 	match i:
