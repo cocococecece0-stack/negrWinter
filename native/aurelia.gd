@@ -10,6 +10,7 @@ const STEEL := Color("304655")
 const GOLD := Color("dca261")
 const STONE := Color("c3b9a7")
 const LIGHT := Color("82ece2")
+var art := preload("res://native/aurelia_art/district.gd").new()
 const Skyline = preload("res://native/aurelia_skyline.gd")
 var fittings := preload("res://native/aurelia_fittings.gd").new()
 var attire := {}
@@ -63,6 +64,7 @@ static func zone(local: Vector3) -> int:
 static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
+	manager.chapter.art.watch(body,manager)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
 			var base := Vector3(sx*29,0,sz*29)
@@ -168,6 +170,7 @@ func setup(manager):
 	previous_far = city.scene.player.camera.far
 	city.scene.player.camera.far = 398.
 	Venue.prepare(self)
+	art.setup(city)
 	skyline.setup(self)
 	var data = city.scene.world.progress
 	daytime = data.get("aurelia_day",false)==true
@@ -208,6 +211,7 @@ func setup(manager):
 		metal.append([Vector3(side*2,24,-96.7),Vector3(.32,48,.45),GOLD,3])
 	metal.append([Vector3(100,48.7,-102),Vector3(2,1.4,.6),STEEL,3])
 	metal.append([Vector3(100,49.2,-101.67),Vector3(1.7,.6,.06),LIGHT,0])
+	art.watch(body,city)
 	city._batch(body,metal,city.basic)
 	city._batch(body,glass,city.tower_material)
 	_sign("A U R E L I A    /    22 : 37",Vector3(0,6,-97.6))
@@ -308,7 +312,7 @@ func use(rewind: bool) -> bool:
 		ending = "rewind" if rewind else "send"
 		stage = 3
 		pulse = 4.0
-		for mat in [city.tower_material,city.masonry]:
+		for mat in [city.tower_material,city.masonry,art.wall]:
 			mat.set_shader_parameter("reverse_echo",rewind)
 		_save()
 		return true
@@ -330,7 +334,7 @@ func _physics_process(dt: float):
 		_update_roofs(city.scene.player.position)
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
-		for mat in [city.tower_material,city.masonry]:
+		for mat in [city.tower_material,city.masonry,art.wall]:
 			mat.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
 	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
 	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
@@ -431,6 +435,7 @@ func lighting(dark: bool, persist := true):
 		sun.rotation_degrees = Vector3(-54,-38,0)
 		if not raining: sun.light_color = Color("fff1dd")
 		env.fog_sun_scatter = .075
+	art.weather(city,night,raining,daytime)
 	fittings.bulb.emission_energy_multiplier = 2.8 if night else (.63 if raining else .025)
 	headlamp.emission_energy_multiplier = 3.1 if night else (1.55 if raining else .34)
 	if persist:
@@ -661,6 +666,7 @@ func set_rain(enabled: bool, persist := true):
 		city.scene.world.save_world()
 
 func _exit_tree():
+	art.release()
 	if is_instance_valid(city):
 		if is_instance_valid(city.scene) and is_instance_valid(city.scene.player):
 			if is_instance_valid(city.scene.player.camera): city.scene.player.camera.far = previous_far

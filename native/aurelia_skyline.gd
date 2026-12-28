@@ -43,7 +43,7 @@ func setup(chapter):
 	horizon.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	horizon.multimesh.use_colors = true
 	horizon.multimesh.mesh = _distant_lod(chapter.city.cube)
-	horizon.multimesh.instance_count = 56*9
+	horizon.multimesh.instance_count = 56*21
 	horizon.multimesh.visible_instance_count = 0
 	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	distance_material.shader = preload("res://native/aurelia_distance.gdshader")
@@ -83,9 +83,12 @@ func _proxy(key: Vector2i) -> Array:
 			var p := origin+Vector3(sx*29.,0,sz*29.)
 			var tint: Color = TONES[area].lightened(dims.w)
 			out.append([p+Vector3.UP*(dims.z*.5-.09),Vector3(dims.x,dims.z,dims.y),tint])
-			var extra := 3.15*(1+style(key,sx,sz))
+			var count := 1+style(key,sx,sz)
 			if key==ANCHORS[area] and sx==1 and sz==-1: continue
-			out.append([p+Vector3.UP*(dims.z+extra*.5-.09),Vector3(dims.x*.54,extra,dims.y*.54),tint])
+			for i in count:
+				var k := .82-.145*i
+				var at := p+Vector3(sx*.55*i,dims.z+3.15*i+1.485,sz*.46*i)
+				out.append([at,Vector3(dims.x*k,3.15,dims.y*k),tint])
 	return out
 
 # Planes point out of the frustum. Test the innermost support point, never
@@ -204,9 +207,10 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 		var span := .62 if area<2 else .32
 		road.append([p+Vector3(j*dims.x*.48,12.51+h*.5,-sz*dims.y*.5),Vector3(span,h,.62),tint,3])
 		road.append([p+Vector3(-sx*dims.x*.5,12.51+h*.5,j*dims.y*.46),Vector3(.52,h,span),tint,3])
-	var id := 10+area*4+variant
-	if not meshes.has(id): meshes[id] = _front(area,variant)
-	var node := Kit.place(body,meshes[id],"UpperFront",88.)
+	var floors := roundi(dims.z/3.15)
+	var id := 10+area*4+variant+floors*16
+	if not meshes.has(id): meshes[id] = _front(area,variant,floors)
+	var node := Kit.place(body,meshes[id],"UpperFront",132.)
 	exterior.append(node)
 	var orient := (0 if sx<0 else 3) if sz<0 else (1 if sx<0 else 2)
 	node.transform = Transform3D(Basis.from_scale(Vector3(dims.x*.05,1.,dims.y*.05))*Basis(Vector3.UP,orient*PI*.5),p-Vector3.UP*.09)
@@ -239,9 +243,10 @@ func _plant(variant: int) -> ArrayMesh:
 	for j in 6: m.box(Vector3(-1,.45+j*.32,2.44),Vector3(3.,.14,.17),ALLOY,Kit.METAL)
 	return m.bake()
 
-func _front(area: int, variant: int) -> ArrayMesh:
+func _front(area: int, variant: int, floors: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
+	preload("res://native/aurelia_art/envelope.gd").apply(m,area,variant,floors)
 	for face in 2:
 		var b := Basis(Vector3.UP,face*PI*.5)
 		m.pose = Transform3D(b,b.z*10.)
