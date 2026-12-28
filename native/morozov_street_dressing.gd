@@ -103,10 +103,10 @@ func _snow_drifts() -> Array[Transform3D]:
 	for side in [-1, 1]:
 		for i in 20:
 			var z := -19.0+i*2.0+.24*sin(i*7.7+side)
-			var width := .74+.31*cos(i*2.1+side)+.10*sin(i*9.1)
+			var width := .97+.33*cos(i*2.1+side)+.17*sin(i*9.1)
 			var yaw := .18*cos(i*3.8)
 			items.append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3(1.6+width,.4+width*.4,3.25)),Vector3(side*9.2,.015,z)))
-			items.append(Transform3D(Basis(Vector3.UP,-yaw).scaled_local(Vector3(width*1.53,width*.41,3.5)),Vector3(side*4.95,-.067,z+.33)))
+			items.append(Transform3D(Basis(Vector3.UP,-yaw).scaled_local(Vector3(width*1.23,width*.56,3.97)),Vector3(side*5.01,-.047,z+.33)))
 	return items
 
 func _curbs() -> Array[Transform3D]:
@@ -200,7 +200,7 @@ func _real_firs() -> bool:
 				var transforms: Array[Transform3D] = []
 				for j in 2:
 					var i := cell * 4 + j * 2 + variant
-					var scale_value := .47 + float((i * 7 + side + 4) % 5) * .035
+					var scale_value := .51 + float((i * 7 + side + 4) % 5) * .041
 					var yaw := float(i * 3 + side) * .89
 					var pos := Vector3(side * (9.95 if i in [2,3,4,5] else 12.4), -.12, -17.5 + i * 5.0)
 					transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * scale_value), pos))

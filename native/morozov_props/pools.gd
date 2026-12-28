@@ -17,8 +17,8 @@ func blackout():
 
 func _allocate(owner: Node):
 	beam = CylinderMesh.new()
-	beam.top_radius = .38
-	beam.bottom_radius = 2.92
+	beam.top_radius = .79
+	beam.bottom_radius = 3.18
 	beam.height = 4.75
 	beam.radial_segments = 16
 	beam.rings = 1
@@ -30,7 +30,7 @@ func _allocate(owner: Node):
 		var lamp := SpotLight3D.new()
 		lamp.name = "Downlight%d" % i
 		lamp.rotation.x = -PI*.5
-		lamp.light_color = Color("ffcc96")
+		lamp.light_color = Color("ffbd83")
 		lamp.light_specular = .57
 		lamp.spot_range = 11.8
 		lamp.spot_angle = 54.

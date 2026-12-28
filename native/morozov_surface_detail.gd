@@ -107,6 +107,7 @@ static func city_ground(city, active: bool, frost: float) -> void:
 	winter_ground(city.basic,active)
 	if (city.basic.get_shader_parameter("ice_town")!=null)!=active:
 		var north = load("res://native/north/street.gd")
+		city.basic.set_shader_parameter("aggregate_scan",vram_plate("res://assets/morozov_v3/road.png") if active else null)
 		city.basic.set_shader_parameter("ice_town",north._plate("res://assets/morozov/facades/reflection.svg") if active else null)
 	var bank: MultiMeshInstance3D = city.get_node_or_null("MorozovSnowBanks")
 	# Replace just the two original 4 x 42 m starter slabs. They have

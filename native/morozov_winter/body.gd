@@ -24,8 +24,10 @@ func assemble(vehicle: Node3D, wheel: Mesh, far := false):
 	vehicle.material(plate,Color("bcb9ad"),.46,.24)
 	var materials := {"Body":vehicle.paint,"Glass":vehicle.glass,"Seal":seal,"Plate":plate,
 		"Optic":vehicle.light_material,"Tail":vehicle.tail_material,"Satin":vehicle.metal}
-	for piece in source.find_children("*","MeshInstance3D",true,false):
-		vehicle.mesh_piece(piece.mesh,materials[String(piece.name)],Vector3.ZERO)
+	# Use the same order for both LODs even if an exporter sorts by name.
+	for key in materials:
+		var piece := source.find_child(key,true,false) as MeshInstance3D
+		vehicle.mesh_piece(piece.mesh,materials[key],Vector3.ZERO)
 	source.free()
 	for side in [-1.,1.]:
 		for axle in WHEEL_Z:

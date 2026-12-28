@@ -39,8 +39,12 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 	material(glass, Color("293a47"), .18, .05)
 	material(rubber, Color("1d2328"), .9, .0)
 	material(metal, Color("929da7"), .4, .65)
-	material(light_material, Color("899498"), .17, .67)
-	material(tail_material, Color("922335"), .20, .32)
+	if with_snow:
+		material(light_material, Color("899498"), .17, .67)
+		material(tail_material, Color("922335"), .20, .32)
+	else:
+		material(light_material, Color("c0cbd0"), .32, .16)
+		material(tail_material, Color("762c33"), .36, .1)
 	material(snow, Color("cbd9e0"), .88, .0)
 	var wheel: Mesh
 	if with_snow and not axle:
