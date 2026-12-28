@@ -180,6 +180,7 @@ static func atmosphere(city, mode: int):
 		material.set_shader_parameter("canal_city",kind==2)
 		material.set_shader_parameter("frost",frost)
 	if kind==0:
+		preload("res://native/morozov_courtyard.gd").finish(city.scene,mode)
 		var dressing = city.scene.get_node_or_null("StreetDressing")
 		if dressing and dressing.foliage: dressing.foliage.set_shader_parameter("load_snow",frost)
 	var fleet = city.scene.get_node_or_null("WinterStreet/ParkedCars")

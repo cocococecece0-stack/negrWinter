@@ -57,7 +57,29 @@ void fragment() {
 	float shiny = 0.;
 	vec3 light = vec3(0.);
 	int slot = int(finish);
-	if (group_id==0. || slot==3 || slot==4) {
+	if (slot>=23 && slot<=25) {
+		vec2 q = vec2(mapped.x/6.+.5,mapped.y);
+		vec2 gap = min(q,1.-q);
+		float edge = min(gap.x,gap.y);
+		float seed = (group_id-9.)*.117;
+		float side = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+		float spots = texture(water_spots,metres*.82).r;
+		float frost = (1.-smoothstep(.0,.126,edge))*(.23+.77*spots);
+		vec3 image = winter_reflection(ray,night,clamp(.55+spots*1.7+distance_m*.036,.5,4.4));
+		vec2 slope = vec2(dot(TANGENT,VIEW),dot(BINORMAL,VIEW))/max(.35,abs(dot(NORMAL,VIEW)));
+		vec3 room = interior_at(q,slope,seed,distance_m*.002,detail);
+		vec3 back = slot==23 ? vec3(.019,.057,.062)*(.36+.86*seed+.56*q.y) : room*.28;
+		tint = mix(back,image,.25+.56*side);
+		light = image*(.105+.22*side);
+		if (slot==25) light += vec3(1.,.58,.25)*(.16+room*1.36)*(.68+.64*night);
+		if (slot==23) light += vec3(.34,.21,.09)*night*smoothstep(.65,1.,q.y);
+		float seal = smoothstep(.004,.038,edge);
+		tint = mix(vec3(.012),mix(tint,vec3(.48,.59,.64),frost*.46),seal);
+		light *= seal*(1.-.72*frost);
+		rough = .115+.43*frost+.17*spots;
+		arm.r = .48+.52*smoothstep(.0,.17,edge);
+	} else if (group_id==0. || slot==3 || slot==4) {
 		if (slot==1 || slot==6) {
 			vec2 st = metres*.4;
 			shiny = .48;
@@ -86,7 +108,11 @@ void fragment() {
 			tint *= mix(1.,.46+1.27*texture(plaster,metres).r,detail);
 			normal = texture(plaster_n,metres).rgb;
 			arm = texture(plaster_arm,metres).rgb;
-			if (slot==5) rough = .54;
+			if (slot==5) {
+				float wear = texture(water_spots,metres*vec2(.86,.39)).r;
+				tint *= mix(1.,.59+.7*wear,detail);
+				rough = .39+.31*wear;
+			}
 		}
 		rough = mix(rough,clamp(arm.g,.2,.94),detail*.6);
 	} else if (slot==2) {
@@ -162,6 +188,11 @@ void fragment() {
 		float wet = .31*(1.-smoothstep(.0,1.43,position_m.y))*detail;
 		tint *= 1.-wet*(.63+.37*arm.r);
 		arm.r *= .72+.28*smoothstep(.0,.37,position_m.y);
+	}
+	if (group_id==0. && slot!=3 && slot!=4) {
+		float grime = 1.-smoothstep(.0,.64,position_m.y);
+		tint *= 1.-.43*grime*detail;
+		arm.r *= 1.-.54*grime;
 	}
 	ALBEDO = tint;
 	ROUGHNESS = rough;
