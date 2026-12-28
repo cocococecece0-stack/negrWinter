@@ -60,12 +60,23 @@ func _area():
 		capture.update_mode = ReflectionProbe.UPDATE_ONCE
 
 
+# The first ReflectionProbe reserves the entire scenario atlas, even for
+# a single box. Do not resize the shared project atlas from an individual city.
+static func atlas_fits(size: int, count: int) -> bool:
+	# RGBA16F, six cube faces, mip chain. Excludes temporary filter targets.
+	return size>0 and count>0 and size*size*count*6*8*4 <= 64*1024*1024*3
+
+static func local_probe_allowed() -> bool:
+	var path := "rendering/reflections/reflection_atlas/"
+	return atlas_fits(ProjectSettings.get_setting_with_override(path+"reflection_size"),
+		ProjectSettings.get_setting_with_override(path+"reflection_count"))
+
 func setup(manager):
 	city = manager
 	var env: Environment = city.scene.weather_environment.environment
 	for key in ENV_KEYS: previous[key] = env.get(key)
 	for key in SUN_KEYS: previous[key] = city.scene.weather_sun.get(key)
-	if not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA and RenderingServer.get_current_rendering_method()=="forward_plus":
+	if not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA and RenderingServer.get_current_rendering_method()=="forward_plus" and local_probe_allowed():
 		capture = ReflectionProbe.new()
 		capture.box_projection = true
 		capture.enable_shadows = false

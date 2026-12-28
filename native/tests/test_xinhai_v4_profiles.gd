@@ -12,7 +12,10 @@ func _run():
 	var renderer := RenderingServer.get_current_rendering_method()
 	var selected: int = city.Visual.selected()
 	var mobile: bool = city.Visual.mobile()
-	var advanced := selected==Quality.ULTRA and not mobile and renderer=="forward_plus"
+	var lighting = preload("res://native/xinhai_sky.gd")
+	assert(not lighting.atlas_fits(256,64))
+	assert(lighting.atlas_fits(128,8))
+	var advanced := selected==Quality.ULTRA and not mobile and renderer=="forward_plus" and lighting.local_probe_allowed()
 	var cheap := selected==Quality.FAST or renderer=="gl_compatibility"
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send"},true)
 	assert(city.travel(9))
