@@ -28,6 +28,8 @@ varying flat float top;
 varying vec3 world;
 varying vec2 metres;
 varying vec3 tint;
+#include "res://native/morozov_ground.gdshaderinc"
+
 void vertex(){
 	kind = round(dot(INSTANCE_CUSTOM.rg,vec2(4.,5.)));
 	tint = COLOR.rgb;
@@ -51,7 +53,7 @@ void fragment(){
 	vec3 bump = vec3(.5,.5,1.);
 	float strength = .48;
 	if(kind > .5 && kind < 1.5){
-		vec2 st = metres * .44;
+		vec2 st = metres * (frost>0. && top>.5 && world.y<0. ? 1./3. : .44);
 		colour = texture(asphalt,st).rgb * vec3(.81,.89,.96);
 		float damp = smoothstep(.35,.74,texture(asphalt_r,metres*.071).r);
 		float aggregate = texture(asphalt_r,st).r;
@@ -134,56 +136,8 @@ void fragment(){
 			colour *= 1.-.41*drain;
 			rough = mix(rough,.23,drain);
 		}
-		if(frost>0. && distance_m<92.) {
-			// Snow 05 is a 3 m scan with *both* truck tracks in the plate.
-			// Rotate the local tangent frame at cross streets. Fade the pair
-			// through intersections instead of mirroring a rut at the centre.
-			vec2 road = mod(world.xz+50.,100.)-50.;
-			bool yard = abs(world.x)<5.1 && abs(world.z)<21.;
-			bool north = yard || abs(road.x)<abs(road.y);
-			float across = north ? road.x : road.y;
-			float along = north ? -world.z : world.x;
-			float curb = abs(across);
-			float lane = yard ? 2.26 : 3.45;
-			float offset = curb-lane;
-			vec2 uv = vec2(.5+sign(across)*offset/3.,along/3.);
-			float rim = curb/(yard ? 5. : 7.);
-			float grain = texture(snow,metres*.137).r;
-			float bank = smoothstep(.56,1.,rim+.57*(grain-.47));
-			float cover = smoothstep(.18,.97,grain+.22*aggregate+.32*frost-.25);
-			float crossing = yard ? 1. : smoothstep(0.,3.,abs(abs(road.x)-abs(road.y)));
-			float lane_mix = (1.-smoothstep(1.22,1.5,abs(offset)))*crossing;
-			float slush = clamp(.24*cover+.67*bank+.28*frost,0.,1.)*near_detail;
-			colour = mix(colour,vec3(.43,.49,.54)*(.64+.8*grain),slush);
-			rough = mix(rough,.88,slush);
-			float ice = damp*(1.-slush)*near_detail*.53;
-			if (lane_mix>0.) {
-				vec3 track = texture(ruts,uv).rgb;
-				vec2 relief = texture(ruts_n,uv).xy-.5;
-				vec2 wear = texture(ruts_arm,uv).rg;
-				if (!north) relief = vec2(relief.y,-relief.x);
-				float packed = 1.-smoothstep(.07,.43,track.g);
-				float weight = lane_mix*near_detail*(.58+.39*frost);
-				ice = mix(ice,packed*(.86-.29*frost),weight);
-				colour = mix(colour,track*vec3(.8,.91,1.04),weight);
-				bump.xy = mix(bump.xy,.5+relief,weight);
-				rough = mix(rough,wear.g,weight);
-				occlusion = mix(1.,wear.r,weight);
-			}
-			rough = mix(rough,.15,ice);
-			strength *= 1.-.45*ice;
-			if (winter_night && distance_m<32.) {
-				// Reflected lamp centres on the ice. Use the actual Y and
-				// omit the missing inner pair beside the starting courtyard.
-				vec3 eye = CAMERA_POSITION_WORLD-world;
-				vec2 hit = world.xz-eye.xz*(5.85/max(.2,eye.y));
-				vec2 lamp = abs(mod(hit+50.,100.)-50.);
-				float dz = abs(abs(lamp.y-29.)-10.);
-				if (max(abs(hit.x),abs(hit.y))<50.) dz = abs(lamp.y-39.);
-				vec2 d = vec2((lamp.x-6.8)*.92,dz*.22);
-				float visibility = smoothstep(.075,.22,eye.y/distance_m);
-				radiance += vec3(1.,.46,.13)*ice*visibility*(.52+grain)/(1.+dot(d,d));
-			}
+		if(frost>0. && top>.5 && world.y<0. && distance_m<92.) {
+			road_frost(world.xz,metres,near_detail,aggregate,damp,colour,rough,bump,strength,occlusion);
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*(frost>0. ? .5 : .52);
@@ -197,7 +151,10 @@ void fragment(){
 			colour *= .7+.9*drift;
 		}
 		colour *= .62+.53*drift;
-		if (top>.5 && world.y<0. && distance_m<64.) {
+		if (frost>0. && top>.5 && world.y<0.) {
+			float px = max(length(dFdx(metres)),length(dFdy(metres)));
+			winter_path(world.xz,px,distance_m,frost,service_area(world.xz),drift,false,colour,rough,bump,occlusion);
+		} else if (top>.5 && world.y<0. && distance_m<64.) {
 			vec2 block = abs(mod(world.xz+50.,100.)-50.);
 			vec2 foot = abs(block-vec2(12.));
 			float path = min(foot.x,foot.y);
@@ -208,7 +165,7 @@ void fragment(){
 			rough -= .28*compact;
 		}
 		rough += .19*drift-.08;
-		strength = frost>0. ? .67 : .28;
+		strength = frost>0. && top>.5 && world.y<0. ? .71 : .28;
 	} else if(kind > 2.5 && kind < 3.5){
 		vec2 st = metres/2.5;
 		float grain = dot(texture(metal,st).rgb,vec3(.21,.72,.07));
@@ -231,6 +188,24 @@ void fragment(){
 			vec2 arm = texture(cement_arm,st).rg;
 			occlusion = arm.r;
 			rough = mix(rough,clamp(arm.g,.36,.96),near_detail);
+		}
+		if (frost>0. && world.y<.02 && distance_m<72.) {
+			// One-metre precast kerbstones. The same joint turns down
+			// both faces. Snow only caps the upper edge of the kerb.
+			float width = max(.001,fwidth(world.z));
+			float seam = abs(fract(world.z)-.5);
+			float joint = (1.-smoothstep(.003,.01+width,seam))*.016/(.016+width);
+			vec4 slab;
+			vec4 data;
+			float px = max(length(dFdx(metres)),length(dFdy(metres)));
+			ground_plate(metres,vec2(0.,1.),2.,px,slab,data);
+			float salt = smoothstep(.39,.59,slab.a+.2*stone.r+.27*(frost-.36));
+			float foot = smoothstep(-.08,.007,world.y);
+			vec3 block = mix(slab.rgb*vec3(.84,.96,1.09),vec3(.54,.63,.68),foot*salt*.81);
+			colour = mix(colour,block*(.60+.40*foot)*(1.-.69*joint),near_detail);
+			bump.xy = mix(bump.xy,data.rg,.64);
+			occlusion = data.b*(1.-.51*joint);
+			rough = mix(.58,data.a,foot);
 		}
 		if(obsidian) {
 			// Keep the scanned mortar. Only the processional path carries inlay.
