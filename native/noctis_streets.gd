@@ -1,5 +1,7 @@
 extends Node3D
+const Finishes = preload("res://assets/noctis/finish.gd")
 ## Three southern terraces. Public crossings require both adjacent workshops.
+const Market = preload("res://native/noctis_market.gd")
 const Walker = preload("res://native/aurelia_walker.gd")
 const KEY := "noctis_streets"
 const ROOMS := ["Фонарная","Часовая","Печатный двор"]
@@ -26,6 +28,7 @@ var bridges: Array[StaticBody3D] = []
 var barriers: Array[StaticBody3D] = []
 var signs: Array[Label3D] = []
 var indicators: Array[StandardMaterial3D] = []
+var workshops: Array[Market] = []
 var machines: Array[Node3D] = []
 var actors: Array[MultiMeshInstance3D] = []
 var steps := [0.,0.,0.,0.,0.,0.]
@@ -53,15 +56,7 @@ func setup(owner_city):
 	if bits==7 and (stage is int or stage is float):
 		if stage>=0 and stage<=3 and int(stage)==stage: delivery = int(stage)
 	add_child(lanterns)
-	var flames := []
-	for j in 41:
-		for side in [-1,1]:
-			var y := 4.8+.85*cos(j*PI*.25)
-			flames.append([Vector3(j*5.,y,70.+side*2.65),Vector3(.42,.9,.42),Color.WHITE])
-	var amber := StandardMaterial3D.new()
-	amber.emission_enabled = true
-	amber.emission = Color("ff9144")*2.
-	city._batch(lanterns,flames,amber)
+	Market.procession(lanterns)
 	for i in 3:
 		_terrace(i)
 		if i<2: _crossing(i)
@@ -103,33 +98,32 @@ func _terrace(i: int):
 		# Open-front stalls face the public lane.
 		for j in 3:
 			var pos := Vector3(side*19.,0,78.+j*8.)
-			night._block(body,a,pos+Vector3.UP*.45,Vector3(4,1.1,5.8),INK)
-			for end in [-1,1]:
-				a.append([pos+Vector3(side*1.8,2,end*2.6),Vector3(.19,4,.19),GOLD,3])
-			a.append([pos+Vector3.UP*4,Vector3(5.4,.36,6.6),COLORS[i],0])
-			for k in 6:
-				a.append([pos+Vector3(.5,1.32,k*.77-2.),Vector3(1.6,.66,.65),GOLD if k%2 else STONE,3])
+			city._solid(body,pos+Vector3.UP*.45,Vector3(4,1.1,5.8))
 		for j in 5:
 			var post := Vector3(side*(6+j*4),2,65)
-			night._block(body,a,post,Vector3(.22,4.2,.22),INK)
-			glow.append([post+Vector3.UP*2.2,Vector3(.68,1,.68),Color.WHITE])
+			city._solid(body,post,Vector3(.22,4.2,.22))
+			glow.append([post+Vector3.UP*1.18,Vector3(.213,.061,.213),Color.WHITE])
 	night._block(body,a,Vector3(-11,.65,60.2),Vector3(34,1.5,.4),INK)
 	night._block(body,a,Vector3(20,.65,60.2),Vector3(16,1.5,.4),INK)
 	night._block(body,a,Vector3(0,.65,99.8),Vector3(56,1.5,.4),INK)
 	night._block(body,a,Vector3(0,4,98),Vector3(24,8.2,.5),INK)
 	night._block(body,a,Vector3(0,8,89),Vector3(25,.5,20),INK)
-	night._block(body,a,Vector3(0,.48,90),Vector3(3,1.15,1.2),GOLD)
-	for k in 4:
-		a.append([Vector3(0,8.6+k*.8,89),Vector3(26-k*3.,.85,21-k*4.),STONE if k%2 else GOLD,4])
-	for j in 7:
-		glow.append([Vector3(j*3.-9.,6.6,89),Vector3(.18,.23,16.),Color.WHITE])
+	city._solid(body,Vector3(0,.48,90),Vector3(3,1.15,1.2))
+	Market.square(body,i)
+	for x in [-4,0,4]:
+		for z in [84,89,94]:
+			glow.append([Vector3(x,6.07,z),Vector3(.18,.066,.18),Color.WHITE])
 	var mat := StandardMaterial3D.new()
 	mat.emission_enabled = true
 	indicators.append(mat)
 	city._batch(body,glow,mat)
-	preload("res://native/noctis_architecture.gd").workshop(body)
+	preload("res://native/noctis_architecture.gd").workshop(body,i)
+	Market.distant(body,i)
 	_machine(i,body,a)
-	city._batch(body,a,city.basic,true)
+	var workshop := Market.new()
+	workshop.bind(body,machines[i])
+	workshops.append(workshop)
+	Finishes.batch(city,body,a,true)
 	_label(base+Vector3(9,2.9,45),"↓ "+ROOMS[i])
 	_label(base+Vector3(0,3.,79.6),ROOMS[i])
 	_label(base+Vector3(9,2.9,59),"К площади")
@@ -145,33 +139,15 @@ func _machine(i: int, body, a: Array):
 	body.add_child(pivot)
 	machines.append(pivot)
 	pivot.position = Vector3(0,4,94)
-	var parts := []
 	for side in [-1,1]:
 		var p := Vector3(side*7,1.1,90)
-		night._block(body,a,p,Vector3(3,2.4,11),INK)
-		for j in 6:
-			var at := p+Vector3(0,1.8,j*1.8-4.5)
-			a.append([at,Vector3(2,1.,1.5),COLORS[i] if j%2 else GOLD,0])
+		city._solid(body,p,Vector3(3,2.4,11))
+	Market.interior(body,i,pivot)
 	night._block(body,a,Vector3(0,.7,94),Vector3(5,1.6,5),STONE)
-	match i:
-		0:
-			parts.append([Vector3.ZERO,Vector3(.24,6,.24),GOLD,3])
-			for k in 8:
-				var radial := Vector3(cos(k*PI/4.),0,sin(k*PI/4.))
-				parts.append([radial*2.,Vector3(.68,1.6,.68),COLORS[i],0])
-				parts.append([radial*2.+Vector3.UP*1.5,Vector3(.1,1.5,.1),GOLD,3])
-			parts.append([Vector3.UP*2.3,Vector3(4.7,.2,4.7),INK,3])
-		1:
-			for k in 12:
-				a.append([pivot.position+Vector3(sin(k*PI/6.),cos(k*PI/6.),0)*2.5,Vector3(.32,.48,.4),GOLD,3])
-			parts.append([Vector3.UP,Vector3(.18,2.3,.2),COLORS[i],0])
-			parts.append([Vector3(-.64,0,0),Vector3(1.4,.28,.2),GOLD,3])
-		2:
-			for side in [-1,1]:
-				a.append([pivot.position+Vector3(side*2,0,0),Vector3(.34,6,.4),GOLD,3])
-			parts.append([Vector3.ZERO,Vector3(3.7,.7,3),COLORS[i],0])
-			parts.append([Vector3.UP*1.4,Vector3(.5,3,.5),GOLD,3])
-	city._batch(pivot,parts,city.basic)
+	# Geometry is built by Market on the same three animated pivots.
+	if i==2:
+		for side in [-1,1]:
+			a.append([pivot.position+Vector3(side*2,0,0),Vector3(.34,6,.4),GOLD,3])
 
 func _crossing(i: int):
 	var at := Vector3(50.+100*i,0,70)
@@ -185,17 +161,19 @@ func _crossing(i: int):
 		barriers.append(gate)
 		var bars := []
 		night._block(gate,bars,Vector3.UP*1.15,Vector3(.35,2.5,6),STONE)
-		city._batch(gate,bars,city.basic)
+		Finishes.batch(city,gate,bars)
 		signs.append(_label(gate.position+Vector3.UP*3.2,""))
-	for j in 22:
-		a.append([Vector3(j*2.-21.,-.1,0),Vector3(1.86,.03,5.6),STONE,4])
-	city._batch(deck,a,city.basic)
+	Finishes.batch(city,deck,a)
+	preload("res://native/noctis_precinct.gd").deck(deck,44.,3.11,Vector3.ZERO,true)
 
 func refresh():
 	lanterns.visible = delivery==3
+	Finishes.material().set_shader_parameter("guilds",bits)
+	for family in ["cargo","atelier"]:
+		Finishes.stock(family).set_shader_parameter("guilds",bits)
 	for i in 3:
 		var color: Color = COLORS[i]
-		indicators[i].emission = color*(1.7 if bits & (1<<i) else .12)
+		indicators[i].emission = color*(.92 if bits & (1<<i) else .12)
 		indicators[i].albedo_color = color
 	for i in 2:
 		var pair := 3<<i
@@ -325,6 +303,13 @@ func _advance(j: int):
 	else:
 		goals[j] = 1-goals[j]
 	pauses[j] = 1.
+
+func _process(_dt: float):
+	var camera := get_viewport().get_camera_3d()
+	if not camera: return
+	var eye := to_local(camera.global_position)
+	var forward := -camera.global_basis.z
+	for room in workshops: room.update_view(eye,forward)
 
 func _physics_process(dt: float):
 	if city.scene.transit.opened: return
