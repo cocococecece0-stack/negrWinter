@@ -5,7 +5,7 @@ const ROOT := "res://assets/xinhai_world/"
 const Surface = preload("res://native/morozov_surface_detail.gd")
 const Ateliers = preload("res://native/xinhai_ateliers.gd")
 var mobile := false
-var finish := ShaderMaterial.new()
+var finish: ShaderMaterial
 var stock := {}
 var _cell := Vector2i(-999,-999)
 var _sky := -1
@@ -15,7 +15,9 @@ func setup(line: Node):
 	line.add_child(self)
 	mobile = line.city.Visual.mobile()
 	var resolution := "1024" if mobile else "2048"
-	finish.shader = preload("res://assets/xinhai_world/loom.gdshader")
+	# F2 can replace the line while leaving adjacent cells intact. Load the
+	# same resource as those retained cells and release it on the last exit.
+	finish = load(ROOT+"loom.tres")
 	var ids := {"pigment":"base","weave":"normal","packed_orm":"orm"}
 	for key in ids:
 		var path: String = ROOT+"loom_"+ids[key]+"_"+resolution+".jpg"
@@ -81,3 +83,38 @@ func place(parent: Node3D, family: String, part: String, label: String, poses: A
 	high.visibility_parent = NodePath("..")
 	low.lod_bias = .66 if mobile else 1.
 	return low
+
+# A few original visual blocks share a draw with their room or carriage.
+# Remove complete records, preserving every other transform, colour and finish.
+# Match the whole set before writing. Never change a collider or a shared mesh.
+func remove_boxes(parent: Node3D, expected: Array[Transform3D]) -> bool:
+	var city = get_parent().city
+	for node in parent.get_children():
+		if not node is MultiMeshInstance3D or node.material_override!=city.basic: continue
+		var mm: MultiMesh = node.multimesh
+		if mm.mesh!=city.cube or not mm.use_colors or not mm.use_custom_data: continue
+		var pending := expected.duplicate()
+		var remove := PackedInt32Array()
+		for i in mm.instance_count:
+			var pose := mm.get_instance_transform(i)
+			for j in pending.size():
+				if pose.is_equal_approx(pending[j]):
+					pending.remove_at(j)
+					remove.append(i)
+					break
+		if remove.size()!=expected.size(): continue
+		# Godot Transform3D (12), instance colour (4), custom data (4).
+		var raw := mm.buffer
+		if raw.size()!=20*mm.instance_count: continue
+		var smaller := PackedFloat32Array()
+		var start := 0
+		for i in remove:
+			smaller.append_array(raw.slice(start,20*i))
+			start = 20*(i+1)
+		smaller.append_array(raw.slice(start))
+		mm.instance_count -= remove.size()
+		mm.buffer = smaller
+		return true
+	# The headless dummy renderer has no instance transforms. Keep the
+	# original batch if a renderer or a future layout cannot be identified.
+	return false

@@ -12,6 +12,7 @@ varying flat float flags;
 varying vec3 dye;
 varying float contact;
 varying float polish;
+varying flat float room;
 
 void vertex() {
 	float code = floor(UV2.x + 0.5);
@@ -22,15 +23,17 @@ void vertex() {
 		dye *= INSTANCE_CUSTOM.rgb;
 	}
 	contact = COLOR.a;
+	room = INSTANCE_CUSTOM.a;
 	polish = clamp(UV2.y, 0.0, 1.0);
 }
 
 void fragment() {
 	vec2 slot = vec2(mod(swatch, 4.0), floor(swatch / 4.0));
-	vec2 q = 0.25 * (slot + 0.03125 + fract(UV) * 0.9375);
+	vec2 tile_uv = flags == 6.0 ? UV * 0.5 : UV;
+	vec2 q = 0.25 * (slot + 0.03125 + fract(tile_uv) * 0.9375);
 	// Differentiate before fract to avoid the blurry ring at each wrap.
-	vec2 du = dFdx(UV) * 0.234375;
-	vec2 dv = dFdy(UV) * 0.234375;
+	vec2 du = dFdx(tile_uv) * 0.234375;
+	vec2 dv = dFdy(tile_uv) * 0.234375;
 	// Limit the filter footprint to the wrapped guard on either side.
 	du *= min(1.0, 0.0075 / max(1e-6, length(du)));
 	dv *= min(1.0, 0.0075 / max(1e-6, length(dv)));
@@ -54,7 +57,26 @@ void fragment() {
 	NORMAL_MAP_DEPTH = (1.0 - far_view * 0.88) * (1.0 - wear * 0.46);
 	// Opaque, backed optical elements only. The station windbreak has a
 	// distinct transparent material and never enters this branch.
-	if (flags >= 4.0) {
+	if (flags == 6.0) {
+		// Distance to the four supports in metres on the stone insert.
+		vec2 p = abs(vec2(fract(UV.x)-0.5, UV.y-1.0));
+		float d = length(p);
+		float r = 0.262;
+		float strength = 0.66;
+		if (room < 0.5) {
+			d = max(p.x, p.y*1.06);
+			r = 0.296;
+		} else if (room < 1.5) {
+			r = 0.145;
+			EMISSION = vec3(1.0,0.41,0.11)*(night ? 0.32 : 0.11)
+					* (1.0-smoothstep(0.13,0.52,d));
+		} else if (room < 2.5) {
+			strength = 0.22;
+		}
+		float shade = 1.0-strength*(1.0-smoothstep(r-0.06,r+0.14,d));
+		AO *= shade;
+		ALBEDO *= mix(0.4,1.0,shade);
+	} else if (flags >= 4.0) {
 		float glint = pow(1.0 - max(0.0, dot(NORMAL,VIEW)),4.0);
 		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW,NORMAL);
 		vec3 sky = mix(horizon, zenith, smoothstep(0.0,0.78,r.y));

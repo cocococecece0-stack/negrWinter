@@ -16,6 +16,8 @@ func _run():
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7},true)
 	assert(city.travel(9))
 	demo.player.set_physics_process(false)
+	var inspect := "--check-assets" in OS.get_cmdline_user_args()
+	if inspect: assert(DisplayServer.get_name()!="headless","Provide a renderer with MultiMesh data")
 	var surfaces := PackedStringArray()
 	var shops := 0
 	var floors := 0
@@ -32,6 +34,7 @@ func _run():
 			if port:
 				assert(port.walkers.size()==2 and port.machine and port.display)
 				floors += 1
+				if inspect: _check_hall(port)
 			if tile.has_node("WingStation"): stops += 1
 			if not tile.has_meta("bund"):
 				for part in tile.get_children():
@@ -52,8 +55,37 @@ func _run():
 	assert(digest=="08c91a963a1a6f85c7e49fa18b4245ba7ecfcf31fc27a8cfe34ea96918128f0a")
 	print("SITES ",shops," regular shopfronts, ",floors," halls, ",stops," express stops")
 	assert(shops==133 and floors==4 and stops==3)
+	if inspect:
+		var prior = city.line.get_node("WorldAssets").finish
+		assert(city.travel(9))
+		await process_frame
+		await process_frame
+		assert(city.line.get_node("WorldAssets").finish==prior)
+		city.line.set_sky(1)
+		await process_frame
+		await process_frame
+		assert(prior.get_shader_parameter("night"))
 	assert(city.travel(0))
 	await process_frame
 	await process_frame
 	print("PASS: Xinhai footprints")
 	quit()
+
+func _check_hall(port):
+	var room = port.get_node("Exhibit")
+	var top := "MarbleLid" if port.index==1 else "ExhibitionCase"
+	assert(room.get_node(top).multimesh.instance_count==6)
+	var total := 0
+	for item in room.get_children():
+		if not item.has_node("Near"): continue
+		assert(item.multimesh.instance_count==item.get_node("Near").multimesh.instance_count)
+		assert(item.get_node("Near").visibility_parent==NodePath(".."))
+		assert(item.material_override==port.city.line.get_node("WorldAssets").finish)
+		total += item.multimesh.instance_count
+	assert(total==30)
+	for part in port.get_children():
+		if not part is MultiMeshInstance3D or part.material_override!=port.city.basic: continue
+		var mm: MultiMesh = part.multimesh
+		for i in mm.instance_count:
+			var t := mm.get_instance_transform(i)
+			assert(not (absf(t.origin.x)==8. and t.origin.y<.9 and t.basis.x.x>=4.))

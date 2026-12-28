@@ -18,6 +18,7 @@ const ENAMEL := [
 static func mount(library, port):
 	var room := port.get_node("Exhibit") as Node3D
 	var index: int = port.index
+	_counters(library,port,room,index)
 	for side: float in [-1.,1.]:
 		for kind in (2 if index==1 else 1):
 			var poses: Array[Transform3D] = []
@@ -46,19 +47,28 @@ static func mount(library, port):
 			var family := "lanterns" if index==1 else "instruments"
 			library.place(room,family,part,part+str(int(side>0)),poses,tones,9.,34.)
 
-static func exhibits(m: Kit, index: int):
+static func _counters(library, port, room: Node3D, index: int):
+	var poses: Array[Transform3D] = []
+	var blocks: Array[Transform3D] = []
 	for side: float in [-1.,1.]:
 		for row in 3:
-			var bench := Vector3(side*8.,.846,5.*(row-1))
-			if index==1:
-				m.box(bench-Vector3.UP*.066,Vector3(4.1,.12,1.3),CREAM,Kit.ASH)
-				continue
-			m.box(bench-Vector3.UP*.45,Vector3(4.04,.067,1.26),COPPER,Kit.METAL)
-			m.fine_detail = true
-			for j in 3:
-				var base := bench+Vector3(0,-.21,(j-1)*.27)
-				m.box(base,Vector3(4.041,.033,1.295),INK,Kit.ASH)
-			m.fine_detail = false
+			var at := Vector3(side*8.,0,5.*(row-1))
+			poses.append(Transform3D(Basis.IDENTITY,at))
+			var p := at+Vector3(0,.32,port.bank*35.)
+			blocks.append(Transform3D(Basis.from_scale(Vector3(4,.8,1.2)),p))
+			blocks.append(Transform3D(Basis.from_scale(Vector3(4.1,.12,1.3)),p+Vector3.UP*.46))
+	# Six existing sets of four carved commodes support the lamp hall lids.
+	if index!=1 and not library.remove_boxes(port,blocks): return
+	var dye: Color = [Color(.32,.54,.44),Color.WHITE,Color(.27,.46,.66),Color(.91,.38,.18)][index]
+	dye.a = float(index)
+	var part := "MarbleLid" if index==1 else "ExhibitionCase"
+	var tones: Array[Color] = [dye]
+	library.place(room,"counters",part,part,poses,tones,13.,43.)
+
+# Kept for the shared marina mesh builder. Exhibits now mount as complete
+# instances under Exhibit, outside its permanently cached architectural shell.
+static func exhibits(_mesh: Kit, _index: int):
+	pass
 
 static func _lotus(m: Kit, p: Vector3, seed: int):
 	# Folded leaf blades with a raised midrib. Double-sided at walking range.
