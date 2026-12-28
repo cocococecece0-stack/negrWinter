@@ -3,9 +3,9 @@ extends SceneTree
 ## Eye and target are metres relative to the canal, not player coordinates.
 const HUB := Vector3(12000, 0, 0)
 const VIEWS := [
-	["lock_day", Vector3(17, 1.54, 10.76), Vector3(10, .35, -7), 2],
-	["lock_night", Vector3(17, 1.54, 10.76), Vector3(10, .35, -7), 1],
-	["lock_rain", Vector3(17, 1.54, 10.76), Vector3(10, .35, -7), 3],
+	["lock_day", Vector3(16.25, 1.54, 9.05), Vector3(10, .35, -7), 2],
+	["lock_night", Vector3(16.25, 1.54, 9.05), Vector3(10, .35, -7), 1],
+	["lock_rain", Vector3(16.25, 1.54, 9.05), Vector3(10, .35, -7), 3],
 	["waterline", Vector3(-20, .31, 6.6), Vector3(-25, -.59, -1), 0],
 	["west_bridge", Vector3(-86, 1.04, -5), Vector3(-99, 1.05, 0), 2],
 	["east_dock", Vector3(118, 1.55, -10.7), Vector3(125, .33, 5), 3],
@@ -13,7 +13,7 @@ const VIEWS := [
 	["drain", Vector3(-19.5, .63, -17), Vector3(-23.1, -.09, -18.67), 3],
 	["crossing", Vector3(.3, 1.55, -6), Vector3(-1.4, -.08, 2), 1],
 	["market", Vector3(-37, 1.53, -21), Vector3(-25, .34, -22.7), 3],
-	["pavers", Vector3(131, .57, 15.9), Vector3(129.5, -.08, 14.8), 2],
+	["pavers", Vector3(136, .77, 17.3), Vector3(134.5, -.08, 16.4), 2],
 	["asphalt", Vector3(-98, .62, 123), Vector3(-97, -.09, 119), 3],
 	["kerb", Vector3(106.6, .52, -172), Vector3(104.9, -.06, -174), 2],
 	["junction", Vector3(206, 1.54, 194), Vector3(201, -.05, 204), 3],

@@ -1,0 +1,66 @@
+extends Node
+## All resources and per-frame work belong to a single Xinhai visit.
+const Grid = preload("res://native/xinhai_surfaces/water_grid.gd")
+const Quality = preload("res://native/quality.gd")
+const DEMO := "res://native/morozov_destructible_demo.tscn"
+var grid: Grid
+var city
+
+# The garden water builder is preloaded with the district scene. Observe
+# that scene's Districts child only. No autoload, node_added scan or change
+# to the shared world, scene files, transit and district manager.
+static func register():
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree or not tree.root or Engine.is_editor_hint():
+		return
+	if not tree.root.child_entered_tree.is_connected(_scene_entered):
+		tree.root.child_entered_tree.connect(_scene_entered)
+	for scene in tree.root.get_children():
+		_scene_entered(scene)
+
+static func _scene_entered(scene: Node):
+	if scene.scene_file_path != DEMO:
+		return
+	if scene.is_node_ready():
+		_watch(scene)
+	else:
+		scene.ready.connect(_watch.bind(scene), CONNECT_ONE_SHOT)
+
+static func _watch(scene: Node):
+	var districts := scene.get_node_or_null("Districts")
+	if not districts or districts.child_entered_tree.is_connected(_district_child):
+		return
+	districts.child_entered_tree.connect(_district_child)
+	var line := districts.get_node_or_null("CanalExpress")
+	if line:
+		_district_child(line)
+
+static func _district_child(child: Node):
+	if child.name == &"CanalExpress":
+		# Districts.travel() sets up the materials after adding this node.
+		_mount.call_deferred(child)
+
+static func _mount(line: Node):
+	if not is_instance_valid(line) or not line.is_inside_tree() or line.has_node("Surfaces"):
+		return
+	var visit := new()
+	visit.name = "Surfaces"
+	visit.city = line.get_parent()
+	line.add_child(visit)
+
+func _ready():
+	var quality: int = city.Visual.selected()
+	var mobile: bool = city.Visual.mobile()
+	var renderer := RenderingServer.get_current_rendering_method()
+	var fast := quality == Quality.FAST or renderer == "gl_compatibility"
+	var detailed := not mobile and quality == Quality.ULTRA and renderer == "forward_plus"
+	var water: ShaderMaterial = city.canal.water
+	water.shader = preload("res://native/xinhai_surfaces/water_fast.gdshader") if fast else preload("res://native/xinhai_canal.gdshader")
+	water.set_shader_parameter("full_detail", detailed)
+	grid = Grid.new(water, 2. if fast else (.5 if detailed else 1.))
+	_process(0.)
+
+func _process(_delta: float):
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		grid.update(city, camera.global_position)
