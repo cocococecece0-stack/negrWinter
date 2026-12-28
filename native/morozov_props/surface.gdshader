@@ -1,0 +1,114 @@
+shader_type spatial;
+// One opaque pass for Morozov fittings only. The OBJ contains UVs in
+// metres, in 32-metre strips, and an sRGB tint per vertex.
+uniform sampler2D plate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plate_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plate_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D timber : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D timber_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D timber_arm : filter_linear_mipmap, repeat_disable;
+uniform sampler2D cover_diff : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cover_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cover_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D cement : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cement_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cement_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
+uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
+uniform float service_power = 1.;
+varying flat float kind;
+varying vec3 base_color;
+varying float height;
+
+void vertex() {
+	kind = floor(UV.x/32.);
+	UV.x -= 32.*kind+16.;
+	base_color = kind==11. ? enamel.rgb : COLOR.rgb*COLOR.rgb;
+	height = VERTEX.y;
+}
+
+void fragment() {
+	vec3 color = base_color;
+	vec3 n = vec3(.5,.5,1.);
+	vec3 light = vec3(0.);
+	float occ = 1.;
+	float rough = .52;
+	float metal = 0.;
+	float detail = 1.-smoothstep(12.,35.,length(VERTEX));
+	if (kind==8.) {
+		// A single frosted lamp envelope. No additive geometry or local lights.
+		light = color*1.52*service_power;
+		rough = .33;
+	} else if (kind==5.) {
+		// Chipped cast concrete with a dusty plaster coat. Exposed mineral
+		// and trapped dust use the scan's luminance as their blend mask.
+		vec2 uv = UV*.53;
+		vec3 chips = texture(cement,uv).rgb;
+		vec2 arm = texture(cement_arm,UV).rg;
+		float sand = smoothstep(.17,.59,chips.g);
+		float damp = 1.-smoothstep(-.06,.32,height);
+		color *= mix(.64+.61*chips,vec3(1.26*arm.r),.31*sand);
+		color *= 1.-.29*damp;
+		rough = clamp(.61+.3*arm.g+.09*(1.-sand)-.19*damp,.48,.96);
+		occ = arm.r*(.74+.26*sand);
+		n = texture(cement_normal,uv).rgb;
+	} else if (kind==6.) {
+		// Opaque safety glass over a dark cavity. Micro-scratches and
+		// mineral deposits soften highlights without a screen texture.
+		float marks = texture(spots,UV*.8).r;
+		vec3 sky = (INV_VIEW_MATRIX*vec4(reflect(-VIEW,NORMAL),0.)).xyz;
+		float fresnel = pow(1.-max(dot(VIEW,NORMAL),0.),4.);
+		color *= .43+.73*smoothstep(-.32,.64,sky.y);
+		color += vec3(.14,.2,.25)*(fresnel+.137*marks*detail);
+		rough = .193+.251*marks;
+	} else if (kind==10.) {
+		rough = .79;
+	} else if (kind==3.) {
+		// The grain, scuffed stain, normals and roughness use the same
+		// four UV islands of the photographed tabletop atlas.
+		vec3 arm = texture(timber_arm,UV).rgb;
+		vec3 grain = texture(timber,UV).rgb;
+		vec3 grain_tint = clamp(grain*vec3(2.13,5.72,11.12),vec3(.28),vec3(1.68));
+		color *= mix(vec3(1.),grain_tint,detail);
+		// Weathering greys the softer fibres between the latewood bands.
+		float grey = dot(color,vec3(.27,.57,.16));
+		color = mix(color,vec3(grey),.13+.24*arm.g);
+		n = texture(timber_normal,UV).rgb;
+		occ = arm.r;
+		rough = clamp(.21+.68*arm.g,.36,.84);
+	} else if (kind==4.) {
+		vec2 uv = UV*.5;
+		vec2 arm = texture(cover_arm,uv).rg;
+		n = texture(cover_nor_gl,uv).rgb;
+		color *= .52+.68*texture(cover_diff,uv).rgb;
+		occ = arm.r;
+		rough = clamp(.45+.51*arm.g,.67,.95);
+	} else {
+		vec2 uv = UV*.4;
+		vec3 arm = texture(plate_arm,uv).rgb;
+		vec3 scan = texture(plate,uv).rgb;
+		n = texture(plate_normal,uv).rgb;
+		float dirt = 1.-smoothstep(.0,.54,height);
+		float wear = smoothstep(.49,.78,arm.g+.29*(1.-arm.r)+.083*dirt);
+		float bare = kind==1. ? .86 : (kind==2. ? .49 : .025);
+		float rust = kind==1. ? .12 : kind==2. ? .81 : .39;
+		occ = arm.r;
+		rough = clamp(.21+.69*arm.g+.11*dirt,.24,.91);
+		metal = bare*(1.-wear);
+		color *= mix(1.,clamp(.62+scan.g*5.1,.38,1.78),detail);
+		if (kind==7.) {
+			metal = 0.;
+			rough = .62+.18*arm.g;
+		} else {
+			color = mix(color,vec3(.26,.083,.034)*occ,wear*rust*detail);
+			color *= 1.-.24*dirt;
+		}
+	}
+	ALBEDO = color;
+	AO = mix(1.,occ,detail);
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	NORMAL_MAP = n;
+	NORMAL_MAP_DEPTH = detail*(kind==7. ? .13 : .53);
+	EMISSION = light;
+}

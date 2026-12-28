@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bshclel2uqh1t"
+path="res://.godot/imported/seat.obj-394426a88cedb9d419bbc7172471273b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/seat.obj-394426a88cedb9d419bbc7172471273b.mesh"]
+
+source_file="res://assets/morozov_props/mobile_far/seat.obj"
+dest_files=["res://.godot/imported/seat.obj-394426a88cedb9d419bbc7172471273b.mesh", "res://.godot/imported/seat.obj-394426a88cedb9d419bbc7172471273b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=true
