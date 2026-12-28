@@ -82,6 +82,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		house.position = center-Vector3.UP*.09
 		if center.z>0.: house.rotation.y = PI
 		house.set_meta("plan",plan)
+		if not open: house.set_meta("arcade",true)
 		if not body.has_meta("bund"): body.set_meta("bund",[])
 		body.get_meta("bund").append(house)
 		return

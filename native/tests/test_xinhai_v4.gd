@@ -9,6 +9,11 @@ func _run():
 	assert(city.travel(9))
 	p.set_physics_process(false)
 	var blocks = city.canal.roofs.blocks
+	var library = city.line.get_node("WorldAssets")
+	var stock := {}
+	var arcades := 0
+	var outlets := 0
+	var exhibits := {}
 	var before := {}
 	var totals := [0,0]
 	var plans := {}
@@ -23,6 +28,31 @@ func _run():
 				var cell: Vector2i = key-Vector2i(120,0)
 				if before.has(cell): continue
 				var tile: Node = city.tiles[key]
+				if cell==Vector2i.ZERO:
+					assert(tile.get_node("QuayService").multimesh.instance_count==3)
+				if tile.has_node("Port"):
+					var port = tile.get_node("Port")
+					assert(port.get_meta("world_assets",false))
+					var quantity := 0
+					for item in port.get_node("Exhibit").get_children():
+						if item is MultiMeshInstance3D and item.material_override==library.finish:
+							if item.name.begins_with("MarbleLid") or item.name.begins_with("ExhibitionCase"): continue
+							quantity += item.multimesh.instance_count
+					exhibits[port.index] = quantity
+					assert(quantity==24)
+				for front in tile.get_children():
+					if front.has_meta("arcade"): arcades += 1
+					if not front.has_meta("market_bay"): continue
+					outlets += 1
+					var plan_id: int = front.get_meta("market_bay")
+					if stock.has(plan_id): continue
+					var x_bay := (posmod(-plan_id,6)-2.5)*4.3
+					for distance: float in [5.,24.]:
+						library.market.follow(library,city.line,front.to_global(Vector3(x_bay,1.5,distance)),true)
+						var lod := int(distance>20.)
+						for k in [0,2]:
+							assert(library.market.batches[k+lod].multimesh.visible_instance_count>0)
+					stock[plan_id] = true
 				var row: PackedFloat32Array = tile.get_meta("distant_towers")
 				assert(tile.get_node("CanalTowers").material_override==blocks.palette.walls)
 				assert(tile.get_node("CanalStreet").material_override==city.line.view.paving)
@@ -36,6 +66,9 @@ func _run():
 				assert(count==4)
 				totals[int(absi(cell.x)>2 or absi(cell.y)>3)] += count
 				before[cell] = true
+	print("V4_FITTINGS shops ",outlets," arcade ",arcades," galleries ",exhibits)
+	assert(outlets==385 and arcades==3)
+	assert(stock.size()==6 and exhibits.size()==4 and library.market.batches.size()==6)
 	assert(totals==[140,256] and plans.size()==6 and before.size()==99)
 	assert(blocks.distance_mat.get_shader_parameter("rooms")==blocks.palette.walls.get_shader_parameter("rooms"))
 	assert(city.travel(0))

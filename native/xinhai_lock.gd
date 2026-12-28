@@ -24,6 +24,18 @@ static func plant(city, body):
 		var at := Vector3(x,-.09,-20.3)
 		tables.append(Transform3D(Basis(Vector3.UP,x*.37),at))
 		city._solid(body,at+Vector3.UP*.47,Vector3(1.94,.94,1.94))
+	# Model-space tabletop is 725.92 mm above the paving. Keep the pots
+	# inside the existing table footprint, stagger two empty places.
+	var library = city.line.get_node("WorldAssets")
+	var trays: Array[Transform3D] = []
+	var pots: Array[Transform3D] = []
+	for n in [0,2,3]:
+		var serving := tables[n].translated_local(Vector3(0,.727,0)).scaled_local(Vector3.ONE*.69)
+		trays.append(serving)
+		pots.append(serving.translated_local(Vector3(-.16,.048,-.052)))
+	var glazes: Array[Color] = [Color(.86,.81,.62),Color(.09,.34,.25),Color(.72,.21,.09)]
+	library.place(body,"tea","ServingTray","QuayService",trays,glazes,9.,22.)
+	library.place(body,"tea","ScholarPot","QuayTea",pots,glazes,9.,22.)
 	for at in planting_sites():
 		var basis := Basis(Vector3.UP,at.x*1.91).scaled(Vector3.ONE*(.49+.12*sin(at.x*signf(at.z))))
 		trees.append(Transform3D(basis,at))

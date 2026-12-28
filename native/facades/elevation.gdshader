@@ -93,8 +93,6 @@ void fragment() {
 			float transom = 1.-smoothstep(.01-aa.y,.014+aa.y,abs(back.y-(plan==2. ? .48 : .245)));
 			float bar = max(stiles,transom);
 			float glass = glazing*(1.-bar);
-			vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-			vec3 reflected = opposite(world,outward,ray,horizon,zenith);
 			float grazing = 1.-clamp(dot(VIEW,NORMAL),0.,1.);
 			float fresnel = .097+.82*pow(grazing,4.);
 			vec3 tint = mix(vec3(.019,.043,.052),vec3(.033,.048,.054),id.y);
@@ -117,8 +115,8 @@ void fragment() {
 			float active = night ? id.x*mix(.63,1.49,occupancy) : .037+id.x*.054;
 			float shade = .56+.44*smoothstep(.0,.22,inset.y);
 			vec3 transmission = light*room*active*shade*(1.-fresnel);
-			vec3 spec = reflected*(.134+fresnel)*(.9+.2*id.y);
-			glow = aperture*glass*(spec+transmission);
+			// Only the room emits. The renderer resolves incident light on the pane.
+			glow = aperture*glass*transmission;
 			vec3 lining = mix(mean*.35,bronze*(.7+.49*bar),glazing);
 			base = mix(base,mix(lining,tint*(.39+room),glass),aperture);
 			rough = mix(rough,mix(.43,film,glass),aperture);

@@ -1,6 +1,6 @@
 shader_type spatial;
 // Only used while it rains and the viewport has no screen-space reflections.
-// One mesh, one colour tap, no depth copy, no new lights or shadow casters.
+// Street and optional raised deck, one colour tap, no depth copy, no new lights or shadow casters.
 render_mode unshaded, depth_draw_never, fog_disabled, shadows_disabled;
 #define XH_COLOR_ONLY
 #include "res://native/xinhai_surfaces/screen_ray.gdshaderinc"
