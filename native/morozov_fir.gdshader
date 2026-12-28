@@ -20,29 +20,35 @@ void fragment() {
 	vec4 leaf = texture(needles,UV);
 	vec2 snow_st = st.xy*.5;
 	vec3 snow = texture(powder_diffuse,snow_st).rgb;
-	float crust = snow.g;
+	// Both photographs are sampled in linear light. The snow scan's
+	// middle 80% is ~0.38..0.56, not the 0.65..0.77 of the source JPG.
+	float crust = smoothstep(.35,.62,snow.g);
 	float shelter = smoothstep(.45,3.6,st.z);
-	// Thin tips shed snow. Dense overlapping shoots hold a layer in
-	// the forks while the lower shaded sprays stay green.
-	float fork = smoothstep(.34,.86,leaf.a);
-	float bed = .56*crust+.34*top+.28*leaf.g+.31*load_snow+.092*fork-.093*(1.-shelter);
-	float cover = smoothstep(.827,1.04,bed)*smoothstep(.14,.68,leaf.a);
-	float shade = .56+.44*smoothstep(.15,3.7,st.z);
-	vec3 green = leaf.rgb*COLOR.rgb*vec3(.55,.77,.69);
+	// UV.y runs from 1 at the branch root to 0 at the tip. Use slope
+	// and exposure for accumulation, independently of alpha mip coverage.
+	float tip = 1.-smoothstep(.08,.92,UV.y);
+	float bed = .36*top+.32*crust+.15*shelter+.16*tip+.25*load_snow;
+	float cover = smoothstep(.64,.91,bed);
+	float shade = mix(.79,1.,shelter);
+	vec3 green = leaf.rgb*mix(vec3(1.),COLOR.rgb,.55)*vec3(.95,1.23,1.04);
 	vec3 orm = texture(needle_arm,UV).rgb;
 	vec3 relief = texture(needle_n,UV).rgb;
 	if (cover>.01) {
 		orm = mix(orm,texture(powder_arm,snow_st).rgb,cover);
 		relief = mix(relief,texture(powder_nor_gl,snow_st).rgb,cover);
 	}
-	if (!FRONT_FACING) NORMAL = -NORMAL;
+	// Branch cards represent a volume of needles. Bias even the shaded
+	// underside towards the sky, preserving the actual needle relief.
+	vec3 up = VIEW_MATRIX[1].xyz;
+	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
+	NORMAL = normalize(face+up*(.36+.42*cover));
 	NORMAL_MAP = relief;
-	NORMAL_MAP_DEPTH = 1.05*(1.-smoothstep(9.,24.,length(VERTEX)));
-	METALLIC = orm.b;
-	AO = orm.r*shade;
-	ALBEDO = mix(green,snow*vec3(.91,.955,.997),cover)*shade;
+	NORMAL_MAP_DEPTH = .76*(1.-smoothstep(9.,24.,length(VERTEX)));
+	METALLIC = 0.;
+	AO = mix(1.,orm.r,.78)*shade;
+	ALBEDO = mix(green,snow*vec3(.91,.955,.997),cover);
 	ALPHA = leaf.a;
 	ALPHA_SCISSOR_THRESHOLD = mix(.34,.21,smoothstep(9.,32.,length(VERTEX)));
-	BACKLIGHT = green*.18*(1.-cover);
+	BACKLIGHT = mix(green*.32,snow*.087,cover);
 	ROUGHNESS = mix(.43+.37*orm.g,.85+.13*orm.g,cover);
 }

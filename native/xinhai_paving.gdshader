@@ -37,29 +37,25 @@ Ground xh_flags(vec2 p, vec2 dx, vec2 dy, bool turn, vec3 tint, out float soak) 
 	float flip = xh_hash(vec2(row,3.))>.5 ? 1. : -1.;
 	vec2 scale = vec2(flip,1.)/2.24;
 	vec2 uv = a*scale;
-	uv.x += .25*floor(4.*xh_hash(vec2(row,15.)));
+	// Half-bond the courses without stretching or splitting a slab.
+	uv.x += .25*floor(4.*xh_hash(vec2(row,15.)))+.125*mod(row,2.);
 	vec2 du = (turn ? dx.yx : dx)*scale;
 	vec2 dv = (turn ? dy.yx : dy)*scale;
 	vec3 scan = textureGrad(cement,uv,du,dv).rgb;
 	vec4 armh = textureGrad(cement_arm,uv,du,dv);
 	vec2 tilt = xh_slope(textureGrad(cement_n,uv,du,dv).rg);
 	tilt.x *= flip;
-	float width = max(length(dx),length(dy));
-	vec2 bed = fract(a/.56)-.5;
-	vec2 dist = (.5-abs(bed))*.56;
-	float edge = min(dist.x,dist.y);
-	float lip = (1.-smoothstep(.003,.016+width*.5,edge))*(1.-smoothstep(.012,.07,width));
-	float pore = 1.-smoothstep(.607,.708,armh.a);
-	float cut = max(lip*.91,pore*(1.-smoothstep(.74,.928,armh.r)));
-	float seed = xh_hash(floor(a/.56));
-	vec2 axis = dist.x<dist.y ? vec2(sign(bed.x),0.) : vec2(0.,sign(bed.y));
-	tilt = tilt*1.46+axis*lip*.29;
+	// Grout is already present in all four maps. A second analytic
+	// bevel and cavity mask used to darken every edge a second time.
+	float pore = 1.-smoothstep(.615,.704,armh.a);
+	float seam = smoothstep(.765,.894,armh.g);
+	float seed = xh_hash(floor(uv*4.));
 	vec3 stone = scan*vec3(.58,.69,1.02)*tint;
-	stone *= mix(vec3(.83,.87,.94),vec3(1.14,1.06,.98),seed);
-	stone *= (1.-.51*cut)*(.93+.09*armh.r);
-	soak = max(pore*.64,cut);
-	return Ground(stone,turn ? tilt.yx : tilt,armh.r*(1.-.52*cut),
-		clamp(armh.g+.095*(seed-.5)-.12*soak,.46,.96),0.);
+	stone *= mix(vec3(.91,.93,.96),vec3(1.09,1.06,1.02),seed);
+	soak = pore*(.49+.35*seam);
+	// Dry grout stays chalky. xh_dampen handles the actual water film.
+	float rough = clamp(armh.g+.064*(seed-.5),.46,.96);
+	return Ground(stone,turn ? tilt.yx : tilt,armh.r,rough,0.);
 }
 
 // A second, oblique repair course interrupts the repeated longitudinal
