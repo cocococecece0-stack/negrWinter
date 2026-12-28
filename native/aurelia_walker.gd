@@ -1,56 +1,133 @@
-extends MultiMeshInstance3D
-## A single instanced mesh per walking rig, including head, coat, shoes
-## and jointed arms and legs. Distance drives the stride even under rewind.
-var knee_flex := 0.
-var last_distance := -1.
-var last_strength := -1.
+extends Node3D
+## The controller owns navigation, including reverse playback. The body consumes
+## travelled metres. Never apply root motion to a path, hitbox or interaction.
+const Motion = preload("res://native/courier_motion.gd")
+const Visual = preload("res://native/morozov_visual_profile.gd")
+const BONES = ["hips","chest","head","thigh_l","shin_l","boot_l","thigh_r","shin_r","boot_r","arm_l","fore_l","arm_r","fore_r"]
+static var models := {}
+var rig: Skeleton3D
+var garment: MeshInstance3D
+var outfit: String
+var joints := PackedInt32Array()
+var basis_to_clip: Quaternion
+var clock := 0.
+var stride := 0.
+var pace := 0.
+var blend := 0.
+var work := 0.
+var seated := false
+var busy := false
+var looking := 0.
+var lag := 0.
+var previous := INF
+var tick := 0.
+var current_lod := ""
+var motion := Motion.new()
+var coat_material := ShaderMaterial.new()
 
-func setup(shape: Mesh, cloth: Material, coat: Color, index: int):
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = shape
-	multimesh.instance_count = 14
-	material_override = cloth
-	var skin: Color = [Color("bd886f"),Color("92654d"),Color("dfb699")][floori(index/2.)%3]
-	var shoe := Color("25242a")
-	var pants := Color("303947")
-	var hair: Color = [Color("3a2821"),Color("c99b73"),Color("212127")][floori(index/4.)%3]
-	var colors := [coat,skin,hair,coat,pants,pants,shoe,coat,skin,pants,pants,shoe,coat,skin]
-	for j in colors.size(): multimesh.set_instance_color(j,colors[j])
-	pose(0.,0.)
+static func source(profile: String) -> Dictionary:
+	if not models.has(profile):
+		var node: Node = load("res://assets/living/people_"+profile+".glb").instantiate()
+		var sk: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
+		var data := {}
+		for child: MeshInstance3D in sk.get_children():
+			data[str(child.name)] = [child.mesh,child.skin]
+		models[profile] = data
+		node.free()
+	return models[profile]
 
-func part(id: int, center: Vector3, size: Vector3, angle := 0.):
-	multimesh.set_instance_transform(id,Transform3D(Basis(Vector3.RIGHT,angle)*Basis.from_scale(size),center))
+func setup(color: Color, index: int, role: String):
+	outfit = role
+	clock = .81*index
+	scale = Vector3.ONE*(.953+.018*posmod(index*3,6))
+	var profile := "mobile" if Visual.mobile() else "pc"
+	var scene: Node = load("res://assets/living/people_"+profile+".glb").instantiate()
+	rig = scene.find_children("*","Skeleton3D",true,false)[0]
+	rig.get_parent().remove_child(rig)
+	scene.free()
+	for child in rig.get_children(): child.free()
+	add_child(rig)
+	for label in BONES: joints.append(rig.find_bone(label))
+	basis_to_clip = rig.get_bone_rest(joints[0]).basis.get_rotation_quaternion()
+	coat_material.shader = preload("res://native/living/cloth.gdshader")
+	coat_material.set_shader_parameter("weave",load("res://assets/denim_fabric_diff_1k.jpg"))
+	coat_material.set_shader_parameter("fibres",load("res://assets/denim_fabric_nor_gl_1k.jpg"))
+	coat_material.set_shader_parameter("orm",load("res://assets/living/denim_arm.jpg"))
+	coat_material.set_shader_parameter("coat",color)
+	coat_material.set_shader_parameter("skin",Color(["c89276","905d48","d1a185","b77a5f"][posmod(index,4)]))
+	coat_material.set_shader_parameter("hair",Color(["422e27","241f20","6b5041","343132"][posmod(index*3,4)]))
+	garment = MeshInstance3D.new()
+	garment.material_override = coat_material
+	garment.custom_aabb = AABB(Vector3(-.78,-.25,-.95),Vector3(1.56,2.35,1.86))
+	rig.add_child(garment)
+	garment.skeleton = ^".."
+	_lod("mobile_far")
+	_apply(.016)
+
+func _lod(profile: String):
+	if profile==current_lod: return
+	var data: Array = source(profile)[outfit]
+	garment.mesh = data[0]
+	garment.skin = data[1]
+	current_lod = profile
+	garment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if profile=="mobile_far" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func pose(distance: float, speed: float):
-	var strength := clampf(speed/1.55,0.,1.)
-	if is_equal_approx(distance,last_distance) and strength==last_strength: return
-	last_distance = distance
-	last_strength = strength
-	var phase := distance*TAU/1.52
-	# Lower the hips by the lost vertical reach of the planted leg.
-	var bob := .75*(cos(.43*sin(phase)*strength)-1.)
-	part(0,Vector3(0,1.10+bob,0),Vector3(.49,.77,.34))
-	part(1,Vector3(0,1.57+bob,-.022),Vector3(.25,.33,.265))
-	part(2,Vector3(0,1.676+bob,.012),Vector3(.265,.19,.29))
-	part(3,Vector3(0,1.39+bob,0),Vector3(.35,.15,.33))
-	for side in 2:
-		var sign_x := side*2.-1.
-		var j := 4+side*5
-		var swing := sin(phase)*strength*sign_x
-		var bend := maxf(0.,cos(phase)*sign_x)*strength
-		var hip := Vector3(sign_x*.115,.83+bob,0)
-		var thigh := swing*.43+bend*.28
-		var shin := swing*.43-bend*.54
-		if side==0: knee_flex = thigh-shin
-		var knee := hip+Vector3(0,-.38,0).rotated(Vector3.RIGHT,thigh)
-		var ankle := knee+Vector3(0,-.37,0).rotated(Vector3.RIGHT,shin)
-		part(j,(hip+knee)*.5,Vector3(.19,.48,.21),thigh)
-		part(j+1,(knee+ankle)*.5,Vector3(.15,.44,.17),shin)
-		part(j+2,ankle+Vector3(0,-.01,-.062),Vector3(.17,.14,.315))
-		var shoulder := Vector3(sign_x*.245,1.355+bob,0)
-		var elbow := shoulder+Vector3(0,-.34,0).rotated(Vector3.RIGHT,-swing*.47)
-		part(j+3,(shoulder+elbow)*.5,Vector3(.145,.43,.16),-swing*.47)
-		var forearm := .25-swing*.43
-		part(j+4,elbow+Vector3(0,-.137,0).rotated(Vector3.RIGHT,forearm),Vector3(.115,.34,.13),forearm)
+	stride = distance
+	pace = absf(speed)
+
+func _process(dt: float):
+	if not is_visible_in_tree(): return
+	var camera := get_viewport().get_camera_3d()
+	if not camera: return
+	var dist := camera.global_position.distance_to(global_position)
+	rig.visible = dist<78.
+	if not rig.visible: return
+	tick+=dt
+	var interval := 0. if dist<12. else (.05 if dist<29. else .13)
+	if tick<interval: return
+	_lod("mobile_far" if dist>23. else ("pc" if not Visual.mobile() and dist<10. else "mobile"))
+	var yaw := global_rotation.y
+	if is_finite(previous):
+		lag = clampf(lag+angle_difference(yaw,previous),-1.8,1.8)*exp(-10.*tick)
+	previous = yaw
+	rig.rotation.y = lag
+	var gaze := to_local(camera.global_position)
+	looking = lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
+	_apply(minf(.18,tick))
+	tick = 0.
+
+func _apply(dt: float):
+	clock+=dt
+	var weight := 1.-exp(-13.*dt)
+	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
+	work = lerpf(work,float(busy and pace<.16),weight)
+	var jog := smoothstep(1.85,3.85,pace)
+	var phase := stride/lerpf(1.306,3.45,jog)
+	var sample := motion.sample(&"idle",clock)
+	if blend>.001:
+		var walk := motion.sample_phase(&"walk",phase)
+		if jog>0.: walk = motion.blend(walk,motion.sample_phase(&"jog",phase),jog)
+		sample = motion.blend(sample,walk,blend)
+	sample[2] = Quaternion(Vector3.UP,looking-.27*lag)*sample[2]
+	if work>.001:
+		sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,.62+.34*sin(clock*2.1)),work)
+		sample[12] = sample[12].slerp(Quaternion(Vector3.RIGHT,.96+.39*cos(clock*2.1)),work)
+	if seated:
+		for leg in [3,6]:
+			sample[leg] = Quaternion(Vector3.RIGHT,1.54)
+			sample[leg+1] = Quaternion(Vector3.RIGHT,-1.54)
+		sample[13] = Vector3(0,.555,.0)
+		for a in [9,11]: sample[a] = Quaternion(Vector3.RIGHT,.36)
+		for a in [10,12]: sample[a] = Quaternion(Vector3.RIGHT,1.16)
+	var inverse := basis_to_clip.inverse()
+	for i in 13:
+		var q: Quaternion = sample[i]*basis_to_clip
+		rig.set_bone_pose_rotation(joints[i],q if i==0 else inverse*q)
+	rig.set_bone_pose_position(joints[0],sample[13])
+	if not seated:
+		var low := 1.
+		for foot in [5,8]:
+			var ankle := rig.get_bone_global_pose(joints[foot])
+			for toe in [-.18,.076]: low=minf(low,(ankle*(inverse*Vector3(0,-.105,toe))).y)
+		rig.position.y = clampf(-low,-.045,.124)

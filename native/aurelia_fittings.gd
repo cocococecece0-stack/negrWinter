@@ -180,27 +180,3 @@ func gallery(room, width: float, material: ShaderMaterial):
 		node.material_override = material
 		node.position.x = side*(width*.5-.45)
 		node.rotation.y = -side*PI*.5
-
-func wardrobe(rig: Node3D, id: int):
-	var variant := id%4
-	var key := 20+variant
-	if not cache.has(key):
-		var m := Kit.new()
-		var fabric: Color = [COPPER,JADE,INK,Color("a94149")][variant]
-		m.taper(Vector3(0,1.295,0),.115,.191,.153,fabric,Kit.CLOTH,12)
-		for side in [-1.,1.]:
-			m.box(Vector3(side*.075,1.25,-.131),Vector3(.053,.26,.043),fabric,Kit.CLOTH,Basis(Vector3.BACK,-side*.42))
-		if variant%2:
-			m.box(Vector3(0,1.09,.19),Vector3(.36,.44,.18),fabric,Kit.CLOTH)
-			m.box(Vector3(0,1.02,.294),Vector3(.29,.16,.049),INK,Kit.CLOTH)
-			for side in [-1.,1.]:
-				m.beam(Vector3(side*.14,1.31,.22),Vector3(side*.16,1.41,-.09),.038,.041,INK)
-		if variant!=1:
-			m.taper(Vector3(0,1.68,0),.126,.159,.093,fabric,Kit.CLOTH,10)
-			m.box(Vector3(0,1.79,0),Vector3(.17,.034,.18),fabric,Kit.CLOTH)
-			m.box(Vector3(0,1.69,-.14),Vector3(.25,.028,.15),fabric,Kit.CLOTH)
-		for side in [-1.,1.]:
-			m.box(Vector3(side*.059,1.60,-.145),Vector3(.094,.05,.018),INK,Kit.GLASS)
-		m.box(Vector3(0,1.61,-.146),Vector3(.035,.014,.014),INK,Kit.METAL)
-		cache[key] = m.bake()
-	return Kit.place(rig,cache[key],"Wardrobe",22.)

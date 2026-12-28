@@ -63,8 +63,9 @@ func setup(city, flag: int):
 				cargo.append([Vector3(0,2.8,side*6.+jet*.44-1.54),Vector3(.035,2.2,.035),Color("74dedb"),3])
 		var worker := Walker.new()
 		add_child(worker)
-		worker.setup(city.canal.shape,city.canal.cloth,accent if side<0 else GOLD,workers.size()+bit)
+		worker.setup(accent if side<0 else GOLD,workers.size()+bit,"Dock")
 		worker.position = _point(0 if side<0 else 1,side)
+		worker.busy = true
 		workers.append(worker)
 	cargo.append([Vector3(0,6.2,0),Vector3(.6,.46,13.),accent,3])
 	add_child(machine)

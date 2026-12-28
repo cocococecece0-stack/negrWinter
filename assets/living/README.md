@@ -1,0 +1,6 @@
+# Street assets
+
+* The signal assemblies, workwear, winter coat, guild apron, office suit, rig and custom pose layers are project work. Blender 5.3.1 sources live in `tools/living`. Run each builder through PR46 cloud.sh run with absolute scratch .blend and profile (mobile, mobile_far or pc), then cloud.sh export with that profile. Keep source assets and .blend outside the game.
+* Face and hand topology use [MakeHuman base.obj and default_weights.mhw](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) under CC0, Data Collection AB, Joel Palmius and Jonas Hauquier. Place 3dobjs/base.obj as makehuman-base.obj and rigs/default_weights.mhw next to the output .blend. The script checks the source digest and weights license. No likeness or identifying scan. The four outfits share a base face.
+* Motion uses the existing [Quaternius Universal Animation Library](../animations/LICENSE.txt) (CC0, Quaternius with Gonzalo Furnier). Courier tracks drive the 13-joint rig in place. Gaze, counter work, sitting and turn follow-through are authored pose layers.
+* [Denim Fabric](https://polyhaven.com/a/denim_fabric) by Rob Tuytel, Poly Haven, [CC0](https://polyhaven.com/license). denim_arm.jpg is the 1K ARM map paired with the existing diffuse and OpenGL normal. ARM and normals are sampled as data.

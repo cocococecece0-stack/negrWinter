@@ -66,6 +66,12 @@ func _sign(label: Label3D, caption: String, p: Vector3, side: float):
 	add_child(label)
 
 func _hall():
+	var vendor := Walker.new()
+	vendor.setup(PALETTE[index],index+3,"Dock")
+	vendor.busy = true
+	vendor.position = Vector3(8.,-.08,36.12*bank)
+	vendor.rotation.y = 0. if bank>0. else PI
+	add_child(vendor)
 	var tint: Color = PALETTE[index]
 	var center := Vector3(0,0,35.*bank)
 	_part(center+Vector3(0,2.7,9.8*bank),Vector3(26,5.6,.4),DARK,true)
@@ -159,7 +165,7 @@ func _people():
 	for i in 2:
 		var rig := Walker.new()
 		add_child(rig)
-		rig.setup(city.canal.shape,city.canal.cloth,PALETTE[(index+i)%4],2*index+i)
+		rig.setup(PALETTE[(index+i)%4],2*index+i,"Office" if i==0 else "Dock")
 		walkers.append(rig)
 		strides[i] = float(index*5+i*9)
 

@@ -1,0 +1,175 @@
+"""Clothed city cast. Supply the CC0 MakeHuman base.obj and default_weights.mhw
+beside the output .blend. Dimensions follow the game's Quaternius retarget."""
+import bpy,bmesh,sys,hashlib,json
+from pathlib import Path
+from mathutils import Vector as V
+from math import pi,cos,sin
+dst,profile=sys.argv[-2:]
+root=Path(dst).parent
+base=root/'makehuman-base.obj'
+assert hashlib.sha256(base.read_bytes()).hexdigest()=='8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c'
+src=json.loads((root/'default_weights.mhw').read_text());assert src['license']=='CC0'
+far=profile=='mobile_far';pc=profile=='pc'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+# Godot coordinates to Blender, then exported Y-up through glTF.
+def B(p):return V((p[0],-p[2],p[1]))
+names=['hips','chest','head','thigh_l','shin_l','boot_l','thigh_r','shin_r','boot_r','arm_l','fore_l','arm_r','fore_r']
+parents=[-1,0,1,0,3,4,0,6,7,1,9,1,11]
+centres=[(0,.918,0),(0,.998,0),(0,1.508,0)]
+for s in [-1,1]:centres.extend([(s*.112,.918,0),(s*.112,.496,-.02),(s*.112,.108,-.014)])
+for s in [-1,1]:centres.extend([(s*.247,1.372,0),(s*.282,1.08,.02)])
+bones=bpy.data.armatures.new('Street')
+arm=bpy.data.objects.new('Street',bones)
+bpy.context.collection.objects.link(arm);bpy.context.view_layer.objects.active=arm
+bpy.ops.object.mode_set(mode='EDIT')
+for j,name in enumerate(names):
+    bone=bones.edit_bones.new(name)
+    bone.head=B(centres[j]);bone.tail=bone.head+V((0,.063,0))
+    if j:bone.parent=bones.edit_bones[names[parents[j]]]
+bpy.ops.object.mode_set(mode='OBJECT')
+verts=[];uvs=[];faces=[];group=''
+for l in base.read_text().splitlines():
+    a=l.split()
+    if not a:continue
+    if a[0]=='v':verts.append(V(tuple(map(float,a[1:4]))))
+    if a[0]=='vt':uvs.append(tuple(map(float,a[1:3])))
+    if a[0]=='g':group=a[1]
+    if a[0]=='f' and group=='body':faces.append([tuple(int(v)-1 for v in x.split('/')[:2]) for x in a[1:]])
+hands=set()
+for k,values in src['weights'].items():
+    if k.startswith(('finger','wrist')): hands.update(i for i,w in values if w>.025)
+def add(points,polys,uv,joints,mat,ratio=1,smooth=True):
+    mesh=bpy.data.meshes.new('Cut')
+    mesh.from_pydata([B(p) for p in points],[],polys);mesh.update()
+    layer=mesh.uv_layers.new()
+    for i,loop in enumerate(mesh.loops):
+        u,v=uv[i]
+        layer.data[i].uv=(2*mat+.05+u*.86,v)
+    for f in mesh.polygons:f.use_smooth=smooth
+    obj=bpy.data.objects.new('Pattern',mesh);bpy.context.collection.objects.link(obj)
+    for j in names:obj.vertex_groups.new(name=j)
+    for i,weights in enumerate(joints):
+        for k,w in weights.items():
+            if w>.0001:obj.vertex_groups[k].add([i],w,'REPLACE')
+    bpy.context.view_layer.objects.active=obj
+    obj.select_set(True)
+    if ratio<1:
+        dec=obj.modifiers.new('Surface reduction','DECIMATE');dec.ratio=ratio
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+    obj.select_set(False)
+    pieces.append(obj)
+def human(head):
+    points=[];ids={};polys=[];uv=[];weights=[]
+    for poly in faces:
+        if head:
+            if not all(verts[v].y>5.53 and abs(verts[v].x)<1.61 for v,t in poly):continue
+        elif not all(v in hands for v,t in poly):continue
+        face=[]
+        for v,t in poly:
+            if v not in ids:
+                ids[v]=len(points)
+                x,y,z=verts[v]
+                if head:
+                    p=(-x*.109,1.517+(y-6.22)*.105,-(z-.46)*.109)
+                    bone=2
+                else:
+                    s=-1 if x>0 else 1
+                    wrist=V((4.31,2.45,1.756))
+                    axis=V((.47,-1.11,1.25)).normalized()
+                    offset=axis.rotation_difference(V((0,-1,0)))@(V((abs(x),y,z))-wrist)
+                    p=(s*(.294+.094*offset.x),.834+.092*offset.y,-.032-.092*offset.z)
+                    bone=10 if s<0 else 12
+                points.append(p);weights.append({bone:1})
+            uv.append(uvs[t]);face.append(ids[v])
+        polys.append(face)
+    add(points,polys,uv,weights,1,(.052 if far else (.56 if pc else .242)) if head else (.07 if far else (.39 if pc else .16)))
+def sew(rows,slot,bone,n=12,square=1):
+    # Cross sections follow body measurements. Smooth weights across each hinge.
+    pts=[];uv=[];polys=[];weights=[]
+    def power(v):return (1 if v>=0 else -1)*abs(v)**square
+    for level,(h,x,z,a,b) in enumerate(rows):
+        for k in range(n):
+            t=(k+.5)*2*pi/n
+            pts.append((x+a*power(cos(t)),h,z+b*power(sin(t))))
+            weights.append(bone(h) if callable(bone) else {bone:1})
+            if level:
+                i=(level-1)*n+k;j=(level-1)*n+(k+1)%n
+                polys.append((i,i+n,j+n,j))
+                for r,yy in [(k,rows[level-1][0]),(k,h),(k+1,h),(k+1,rows[level-1][0])]:
+                    uv.append((r/n,yy*1.65))
+    for off,order in [(0,range(n)),(len(pts)-n,reversed(range(n)))]:
+        polys.append([off+i for i in order]);uv.extend([(0,0)]*n)
+    add(pts,polys,uv,weights,slot)
+def mix(k,h,hinge,span):
+    w=max(0,min(1,.5+(h-hinge)/span))
+    return {k:w,k+1:1-w}
+def patch(poly,mat,bone):
+    add(poly,[list(range(len(poly)))],[(.5+x,y)for x,y,z in poly],[{bone:1}]*len(poly),mat)
+for style,label in enumerate(['Office','Dock','Winter','Guild']):
+    pieces=[]
+    human(True)
+    if not far:human(False)
+    n=8 if far else (20 if pc else 14)
+    cold=style==2
+    width=[1.,1.07,1.12,1.03][style]
+    # Scalp follows the brow line and falls behind both ears.
+    rings=[(1.637,.085,.101),(1.693,.091,.108),(1.74,.075,.09),(1.767,.043,.054),(1.777,.008,.015)]
+    sew([(h,0,.009,x,z)for h,x,z in rings],2,2,n)
+    sew([(1.559,0,.06,.061,.026),(1.62,0,.05,.085,.061),(1.69,0,.034,.086,.081)],2,2,n)
+    if style in (1,2):
+        sew([(1.666,0,0,.095,.112),(1.68,0,0,.113,.128),(1.699,0,.003,.108,.125),
+             (1.754,0,.004,.092,.111),(1.79,0,0,.062,.072),(1.795,0,0,.025,.03)],6 if style==1 else 5,2,n)
+        if style==1:sew([(1.678,0,-.069,.112,.09),(1.69,0,-.069,.11,.09)],6,2,n)
+    if style==3:
+        sew([(1.656,0,0,.149,.168),(1.667,0,0,.149,.169),(1.682,0,0,.101,.123),
+             (1.783,0,0,.094,.111),(1.791,0,0,.084,.09)],5,2,n)
+    for s in (-1,1):
+        if not far:
+            for mat,rad,d,z in [(7,.014,.011,-.086),(2,.006,.004,-.097)]:
+                sew([(1.629+t*rad,.034*s,z,rad*f,d*f)for t,f in [(-.92,.31),(-.3,.96),(.3,.96),(.92,.31)]],mat,2,8)
+            sew([(1.646,.036*s,-.095,.023,.004),(1.651,.036*s,-.094,.021,.004)],2,2,7)
+    if not far:sew([(1.556,0,-.108,.018,.003),(1.562,0,-.108,.021,.004)],8,2,8)
+    hem=[.894,.919,.765,.833][style]
+    torso=lambda h:{0:1} if h<.92 else ({1:1} if h>1.17 else {0:(1.17-h)/.25,1:(h-.92)/.25})
+    sew([(y,0,z,a*width,b*width) for y,a,b,z in [(hem,.218,.151,.0),(hem+.035,.215,.149,.0),(.971,.194,.144,0),
+        (1.043,.181,.128,0),(1.078,.189,.129,0),(1.23,.208,.141,-.009),(1.35,.243,.139,0),
+        (1.39,.243,.113,0),(1.436,.129,.093,.0),(1.45,.086,.082,0)]],0,torso,n)
+    sew([(1.414,0,0,.098,.1),(1.46,0,0,.094,.087),(1.49 if cold else 1.468,0,0,.093,.084)],5,1,n)
+    if style==0:
+        patch([(-.113,1.424,-.102),(.113,1.424,-.102),(0,1.171,-.167)],7,1)
+        patch([(-.027,1.432,-.112),(.027,1.432,-.112),(.014,1.381,-.148),(.024,1.27,-.164),(0,1.197,-.175),(-.024,1.27,-.164)],5,1)
+    if style==1:
+        for y in [1.123,1.277]:
+            sew([(y,0,-.005,.251,.164),(y+.033,0,-.005,.25,.165)],7,1,n)
+    if style==3:
+        sew([(.905,0,0,.225,.166),(.978,0,0,.219,.158)],4,0,n)
+        patch([(-.142,.951,-.174),(.142,.951,-.174),(.185,.579,-.167),(-.185,.579,-.167)],5,0)
+    for side,s in enumerate([-1,1]):
+        arm_id=9+side*2;leg=3+side*3
+        if style==0:
+            patch([(s*.083,1.453,-.1),(s*.163,1.355,-.122),(s*.116,1.332,-.152),
+                   (s*.141,1.317,-.144),(0,1.13,-.159)],5,1)
+        sew([(y,s*x,z,a*width,b*width) for y,x,z,a,b in [
+          (.809,.294,-.026,.047,.051),(.865,.293,-.02,.058,.063),(.997,.288,.01,.068,.074),
+          (1.064,.284,.02,.073,.081),(1.087,.281,.021,.073,.082),(1.122,.279,.015,.071,.083),
+          (1.26,.262,.004,.081,.093),(1.372,.229,0,.081,.103),(1.409,.21,0,.061,.077)]],0,lambda h:mix(arm_id,h,1.08,.14),n)
+        sew([(.798,.294*s,-.031,.055,.057),(.838,.294*s,-.025,.059,.06)],5,arm_id+1,8)
+        if far:sew([(.699,s*.3,-.053,.037,.039),(.81,s*.294,-.03,.049,.05)],1,arm_id+1,6)
+        sew([(h,x*s,z,rx,rz)for h,x,z,rx,rz in [(.1,.112,-.01,.074,.073),(.16,.112,-.009,.083,.083),
+          (.20,.112,0,.075,.081),(.335,.112,.008,.082,.088),(.465,.112,-.012,.085,.092),(.495,.112,-.02,.09,.098),
+          (.531,.112,-.012,.089,.094),(.71,.11,.006,.101,.117),(.868,.104,.015,.113,.139),(.968,.101,0,.106,.132)]],
+          3,lambda h:mix(leg,h,.496,.164),n)
+        for mat,cut in [(4,[(.005,.074,.14,-.061),(.027,.078,.142,-.06),(.041,.076,.142,-.06)]),
+                        (5,[(.032,.075,.138,-.06),(.066,.074,.135,-.062),(.091,.069,.115,-.049),(.125,.067,.081,-.018),(.165,.068,.079,-.016)])]:
+            sew([(h,s*.112,z,x,b) for h,x,b,z in cut],mat,leg+2,n,.67)
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in pieces:ob.select_set(True)
+    bpy.context.view_layer.objects.active=pieces[0];bpy.ops.object.join()
+    ob=bpy.context.object;ob.name=label
+    bm=bmesh.new();bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    bm.to_mesh(ob.data);bm.free()
+    ob.parent=arm
+    ob.modifiers.new('Weighted clothing','ARMATURE').object=arm
+    print(label,sum(len(f.vertices)-2 for f in ob.data.polygons),'tris')
+bpy.ops.wm.save_as_mainfile(filepath=dst)

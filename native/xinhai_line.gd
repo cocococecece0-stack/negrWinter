@@ -80,7 +80,7 @@ func setup(manager):
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
-	passenger.setup(city.canal.shape,city.canal.cloth,RED,7)
+	passenger.setup(RED,7,"Office")
 	passenger.rotation.y = PI*.5
 	for i in 3: _station(i)
 	_refresh()
