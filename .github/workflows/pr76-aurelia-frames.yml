@@ -42,7 +42,7 @@ jobs:
             ["glass_cape",Vector3(400,1,412),Vector3(430,24,430),false,false],
           ]'''
           s=re.sub(r'const VIEWS := \[.*?\n\]',views,s,count=1,flags=re.S)
-          assert 'copper_street' in s
+          assert 'copper_night' in s
           marker='\tquit(0)'
           assert marker in s
           extra='\t\tvar frame := root.get_texture().get_image()\n\t\tvar result := frame.save_jpg(OS.get_environment("WINTER_CAPTURES").path_join(str(view[0])+".jpg"),.94)\n\t\tassert(result == OK)\n'
