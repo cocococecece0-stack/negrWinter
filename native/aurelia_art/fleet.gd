@@ -20,7 +20,7 @@ func _init(mobile: bool):
 	stop.emission = Color("fb2816")
 	stop.albedo_color = Color("971721")
 	coat.shader = preload("res://native/aurelia_art/automotive.gdshader")
-	coat.set_shader_parameter("stamp",load("res://assets/morozov_v3/registration.png"))
+	coat.set_shader_parameter("stamp",load("res://assets/aurelia_art/tags.png"))
 	coat.set_shader_parameter("deposits",load("res://assets/north/water_spots.jpg"))
 	assemble(near,"mobile" if mobile else "pc")
 	assemble(distant,"mobile_far")
