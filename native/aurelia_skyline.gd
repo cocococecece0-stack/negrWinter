@@ -12,7 +12,6 @@ const TONES := [Color("598498"),Color("ad8060"),Color("53766c"),Color("746e89")]
 const ANCHORS := [Vector2i(80,0),Vector2i(84,0),Vector2i(80,4),Vector2i(84,4)]
 const FLOORS := [39,17,16,34]
 var meshes := {}
-var service: Array[MultiMeshInstance3D] = []
 var horizon := MultiMeshInstance3D.new()
 var distance_material := ShaderMaterial.new()
 var cells := {}
@@ -57,16 +56,6 @@ func setup(chapter):
 	distance_material.shader = preload("res://native/aurelia_distance.gdshader")
 	horizon.material_override = distance_material
 	chapter.add_child(horizon)
-	for i in 2:
-		var group := MultiMeshInstance3D.new()
-		group.multimesh = MultiMesh.new()
-		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		group.multimesh.mesh = kit.skyline(i==1)
-		group.multimesh.instance_count = 56*4
-		group.multimesh.visible_instance_count = 0
-		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		service.append(group)
-		chapter.add_child(group)
 	# The four silhouettes stay continuous when a detailed tile is exchanged
 	# for its impostor. The frustum culls them independently from the ring.
 	for area in 4:
@@ -165,18 +154,15 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 				and absf(offset.x) < -offset.y*cone.size.x and absf(offset.z) < -offset.y*cone.size.z)
 			var show := not (blocked or hidden)
 			if plant.visible!=show: plant.visible = show
-	batches.update(planes,eye,plants,outside,blocked)
 	streets.update(tiles,planes,eye,outside)
 	if sealed!=blocked or mask==-1:
 		sealed = blocked
 		horizon.visible = not sealed
-		for group in service: group.visible = not sealed
 		for node in exterior: node.visible = not sealed
-	if sealed:
-		if mask==0: return
-		mask = 0
-		horizon.multimesh.visible_instance_count = 0
-		return
+	if not sealed: _update_ring(planes)
+	batches.update(planes,eye,plants,outside,blocked)
+
+func _update_ring(planes: Array[Plane]):
 	# A 56-bit mask keeps one draw and avoids uploads while panning within
 	# the same visible set. Bounds cover the tallest tier and the ground.
 	var next := 0
@@ -189,7 +175,7 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 	mask = next
 	var mm := horizon.multimesh
 	var count := 0
-	var units := [0,0]
+	var units := [[],[]]
 	bit = 1
 	for key in cells:
 		if mask & bit:
@@ -199,12 +185,11 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 				if item.size()==4:
 					var model: int = item[3]
 					var at := Transform3D(Basis.IDENTITY,item[0]+Vector3.UP*1.575)
-					service[model].multimesh.set_instance_transform(units[model],at)
-					units[model]+=1
+					units[model].append(at)
 				count += 1
 		bit <<= 1
 	mm.visible_instance_count = count
-	for i in 2: service[i].multimesh.visible_instance_count = units[i]
+	batches.ring = units
 
 func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Array, buildings: Array):
 	mask = -1
@@ -273,10 +258,16 @@ func _front(area: int, variant: int, floors: int) -> ArrayMesh:
 				var x := (k-1)*5.65
 				var y := 9.94+3.15*((k+variant+face)%2)
 				m.box(Vector3(x,y,.71),Vector3(4.53,.44,1.28),ALLOY,Kit.METAL)
-				m.jamb(Vector3(x,y+.216,.71),Vector3(4.45,.035,1.16),Color("544537"),Kit.STONE)
+				m.box(Vector3(x,y+.216,.71),Vector3(4.45,.035,1.16),Color("544537"),Kit.STONE)
 		elif area==3:
+			# Each brace terminates on a shoe anchored back into the spandrel.
 			for j in 4:
-				m.beam(Vector3(-10+j*5.,6.3,.72),Vector3(-5+j*5.,15.6,.72),.26,.32,tint)
+				var start := Vector3(-10+j*5.,6.3,.72)
+				var end := start+Vector3(5.,9.3,0.)
+				if variant%2: start.y = 15.6; end.y = 6.3
+				m.beam(start,end,.26,.32,tint)
+				for pin in [start,end]:
+					m.box(pin-Vector3.BACK*.36,Vector3(.46,.39,.97),INK,Kit.METAL)
 		else:
 			for j in 5:
 				m.jamb(Vector3(j*5.-10.,14.1,.24),Vector3(.57,3.,.62),tint)

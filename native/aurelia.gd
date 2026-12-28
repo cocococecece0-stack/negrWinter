@@ -64,6 +64,18 @@ static func zone(local: Vector3) -> int:
 static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
+	# The generic east/west deck crossed the entire north/south one
+	# with 2 mm depth separation. Cut at its edges and use one elevation.
+	for i in road.size():
+		if road[i].size()<4: continue
+		if road[i][3]==manager.Finish.ROAD and road[i][1].x==100.:
+			var half := Vector3(43.,road[i][1].y,14.)
+			road[i][0] = Vector3(-28.5,-.12,0)
+			road[i][1] = half
+			road.append([Vector3(28.5,-.12,0),half,road[i][2],manager.Finish.ROAD])
+			break
+		elif road[i][3]==manager.Finish.ROAD:
+			road[i][1].y = .073
 	manager.chapter.art.watch(body,manager,road,buildings)
 	for sx in [-1,1]:
 		for sz in [-1,1]:

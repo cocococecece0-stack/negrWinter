@@ -71,6 +71,9 @@ void fragment(){
 		base *= .25;
 		rough = .105+.068*room;
 		metal = .035;
+	} else if(finish==10.) {
+		rough = .89-.19*wet;
+		base *= 1.-.17*wet;
 	} else if(finish==3.) {
 		glow = base*(.42+1.68*night);
 	} else if(finish==0.) {

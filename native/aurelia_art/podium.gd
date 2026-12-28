@@ -39,10 +39,16 @@ static func build(area: int, arcade: bool, variant: int) -> Mesh:
 			center = (door+.5)*spacing-10.
 			for k in bays:
 				var x := (k+.5)*spacing-10.
-				var z := .041 if k==door else .163
-				m.jamb(Vector3(x,1.942,z),Vector3(spacing,3.82,.033),Color("547581"),Kit.GLASS)
+				var z := .066 if k==door else .163
+				# One plane per bay. Recesses end behind the pier rather
+				# than producing coplanar end caps between adjacent panes.
+				var left := Vector3(x-.5*spacing,.031,z+.0165)
+				var right := left+Vector3.RIGHT*spacing
+				var rise := Vector3.UP*3.82
+				m.face(left,right,right+rise,left+rise,Color("547581"),Kit.GLASS)
 				m.jamb(Vector3(x,2.67,z+.033),Vector3(spacing,.103,.103),RAIL,Kit.METAL)
 				if k==door:
+					m.box(Vector3(x,.031,.151),Vector3(spacing,.062,.316),trim,Kit.METAL)
 					m.jamb(Vector3(x,1.34,z+.05),Vector3(.085,2.63,.104),trim,Kit.METAL)
 					for sign_x in [-1.,1.]:
 						var pull := Vector3(x+sign_x*.126,1.19,z+.155)
@@ -54,8 +60,30 @@ static func build(area: int, arcade: bool, variant: int) -> Mesh:
 			for k in bays+1:
 				var solid := (k+style)%3==0 or k==0 or k==bays
 				Profile.pier(m,spacing*k-10.,.02,3.97,.14 if solid else .044,.43 if solid else .243,trim if solid else RAIL,Kit.STONE if solid and area!=3 else Kit.METAL)
+		if arcade:
+			# Lamps suspended from the soffit leave both paths unobstructed.
+			for x in [-6.35,0.,6.35]:
+				m.box(Vector3(x,4.69,-1.47),Vector3(.093,.49,.093),RAIL,Kit.METAL)
+				m.taper(Vector3(x,4.24,-1.47),.224,.49,.126,trim,Kit.METAL)
+				m.box(Vector3(x,4.226,-1.47),Vector3(.554,.044,.554),LAMP,Kit.LIGHT)
 		m.box(Vector3(center,head-.388,.71),Vector3(width*2.,.128,1.45),RAIL,Kit.METAL)
 		m.fine_detail = true
+		if area==1 or area==2:
+			# Shallow folded fabric over the copper arcade and garden shops.
+			var dye := Color("803e31") if area==1 else Color("286056")
+			var edge := Vector3(center-width,head-.414,1.48)
+			for k in 12:
+				var color := dye if (style+k)%3 else Color("eed9b1")
+				var a := edge+Vector3.RIGHT*k*width/6.
+				var tip := a+Vector3.RIGHT*width/6.
+				var slope := Vector3(0,.34,-1.04)
+				m.face(a,tip,tip+slope,a+slope,color,Kit.CLOTH)
+				m.face(a-Vector3.UP*.177,tip-Vector3.UP*.177,tip,a,color,Kit.CLOTH)
+		elif area==0:
+			for k in 7:
+				m.jamb(Vector3(center+(k-3)*.26,head-.518,1.416),Vector3(.104,.157,.089),trim,Kit.METAL)
+		else:
+			m.box(Vector3(center,head-.475,1.314),Vector3(width*1.82,.041,.114),Color("b9dfe6"),Kit.LIGHT)
 		m.lettering(NAMES[area][style],Vector3(center,head,.402),width*1.39,.33,LAMP)
 		for s in [-1.,1.]:
 			var q := Vector3(center+s*(width-.22),head-.351,1.25)
