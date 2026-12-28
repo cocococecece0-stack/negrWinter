@@ -1,6 +1,6 @@
 extends RefCounted
 ## Exact footprint data for reflective rays. Four texels per 100 m cell.
-## 24 KiB RGBA16F includes the 5-cell apron beyond the playable square.
+## 30 KiB RGBA16F includes the 5-cell apron beyond the playable square.
 static func survey() -> Image:
 	var skyline = load("res://native/aurelia_skyline.gd")
 	var result := Image.create(62,62,false,Image.FORMAT_RGBAH)

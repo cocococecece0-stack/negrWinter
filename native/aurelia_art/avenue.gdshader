@@ -108,12 +108,16 @@ void fragment(){
 		vec2 column = abs(side-(29.+sign(side-29.)*(dims.xy-1.)));
 		float foot = (1.-smoothstep(.42,1.31,length(column)))*step(1.,dims.a);
 		float viaduct = abs(world.x+10.);
-		float cap = (1.-smoothstep(.53,1.29,viaduct))*step(abs(world.z),232.);
+		float cap = (1.-smoothstep(1.48,2.36,viaduct))*step(abs(world.z),230.);
+		vec2 platform = abs(world.xz-vec2(-13.25,26.))-vec2(1.23,9.85);
+		cover = max(cover,1.-smoothstep(-.38,.61,max(platform.x,platform.y)));
+		vec2 kiosk = abs(world.xz-vec2(-11.,26.));
+		cover = max(cover,1.-smoothstep(3.,3.54,max(kiosk.x,kiosk.y)));
 		float pier = length(vec2(viaduct,mod(world.z+10.,20.)-10.));
 		foot = max(foot,cap*(1.-smoothstep(.38,1.17,pier)));
 		float water = wet*(1.-.935*max(roof,max(cover,cap*.82)));
 		float shadow = 1.-.65*foot-.18*roof;
-		vec2 uv = metres*.5;
+		vec2 uv = metres*(road || line ? .5 : 1./1.8);
 		vec3 arm;
 		float pond = 0.;
 		if(road || line) {

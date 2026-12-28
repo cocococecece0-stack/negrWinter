@@ -262,24 +262,9 @@ func _sign(caption: String,p: Vector3):
 	add_child(label)
 
 func _build_line():
-	var track := []
-	for x in [-3,3]:
-		track.append([Vector3(-10+x,8,0),Vector3(.4,.7,470),STEEL,3])
-	for i in 23:
-		track.append([Vector3(-10,4,i*20-220),Vector3(.85,8,1.1),STONE,4])
-		track.append([Vector3(-10,7.6,i*20-220),Vector3(7,.5,1.1),STEEL,3])
-	city._batch(self,track,city.basic)
 	train = Node3D.new()
 	add_child(train)
-	var cars := []
-	for car in 4:
-		var z := car*12.0
-		cars.append([Vector3(0,0,z),Vector3(4,3.2,11.6),STONE,3])
-		for side in [-1,1]:
-			cars.append([Vector3(side*2.03,-.7,z),Vector3(.09,.23,11.6),GOLD,3])
-			for i in 5:
-				cars.append([Vector3(side*2.05,.36,z+i*2.1-4.2),Vector3(.1,1.15,1.77),STEEL,3])
-	city._batch(train,cars,city.basic)
+	preload("res://native/aurelia_art/elevated.gd").build(self,train)
 
 func _save():
 	city.scene.world.progress["aurelia_stage"] = stage
