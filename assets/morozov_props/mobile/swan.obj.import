@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://7t6oi4esxwhx"
+path="res://.godot/imported/swan.obj-2e4740b114f423fa96e259e01162299e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/swan.obj-2e4740b114f423fa96e259e01162299e.mesh"]
+
+source_file="res://assets/morozov_props/mobile/swan.obj"
+dest_files=["res://.godot/imported/swan.obj-2e4740b114f423fa96e259e01162299e.mesh", "res://.godot/imported/swan.obj-2e4740b114f423fa96e259e01162299e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=true
