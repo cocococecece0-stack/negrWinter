@@ -26,6 +26,7 @@ func setup(city):
 	scan(wall,"stone","streets/concrete_slab_wall_02")
 	lobby.shader = preload("res://native/aurelia_art/lobby.gdshader")
 	lobby.set_shader_parameter("suites",wall.get_shader_parameter("suites"))
+	lobby.set_shader_parameter("display",load("res://assets/aurelia_art/display.png"))
 	scan(lobby,"stone","streets/concrete_slab_wall_02")
 	for ch in ["diff","nor_gl","arm"]:
 		lobby.set_shader_parameter("alloy_"+ch,load("res://assets/"+("architecture/" if ch=="arm" else "")+"blue_metal_plate_"+ch+"_1k.jpg"))

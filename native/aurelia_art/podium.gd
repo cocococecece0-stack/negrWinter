@@ -1,6 +1,7 @@
 extends RefCounted
 ## Both street elevations share one surface. Keep through-arcades clear.
 const Kit = preload("res://native/architecture_mesh.gd")
+const Shops = preload("res://native/aurelia_art/storefront.gd")
 const Profile = preload("res://native/aurelia_art/envelope.gd")
 const RAIL := Color("303c43")
 const LAMP := Color("ffdda3")
@@ -38,6 +39,9 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 			var spacing := 20./bays
 			var door := clampi(roundi((center+10.)/spacing-.5),1,bays-2)
 			center = (door+.5)*spacing-10.
+			var window := door+1 if door<bays/2 else door-2
+			var display := Vector3(window*spacing-10.,.337,.18)
+			Shops.window(m,area,style,display,display+Vector3.RIGHT*2.*spacing,Vector3.UP*3.513)
 			for k in bays:
 				var x := (k+.5)*spacing-10.
 				var z := .066 if k==door else .163
@@ -46,9 +50,11 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 				var left := Vector3(x-.5*spacing,.031,z+.0165)
 				var right := left+Vector3.RIGHT*spacing
 				var rise := Vector3.UP*3.82
-				m.face(left,right,right+rise,left+rise,Color("547581"),Kit.GLASS)
+				if k!=window and k!=window+1:
+					m.face(left,right,right+rise,left+rise,Color("547581"),Kit.GLASS)
 				m.jamb(Vector3(x,2.67,z+.033),Vector3(spacing,.103,.103),RAIL,Kit.METAL)
 				if k==door:
+					Shops.portal(m,x,spacing,area,style,trim)
 					m.box(Vector3(x,.031,.151),Vector3(spacing,.062,.316),trim,Kit.METAL)
 					m.jamb(Vector3(x,1.34,z+.05),Vector3(.085,2.63,.104),trim,Kit.METAL)
 					for sign_x in [-1.,1.]:
@@ -62,6 +68,7 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 				var solid := (k+style)%3==0 or k==0 or k==bays
 				Profile.pier(m,spacing*k-10.,.02,3.97,.14 if solid else .044,.43 if solid else .243,trim if solid else RAIL,Kit.STONE if solid and area!=3 else Kit.METAL)
 		if arcade:
+			Shops.transom(m,area,style,center,trim)
 			# Lamps suspended from the soffit leave both paths unobstructed.
 			for x in [-6.35,0.,6.35]:
 				m.box(Vector3(x,4.69,-1.47),Vector3(.093,.49,.093),RAIL,Kit.METAL)
@@ -70,6 +77,9 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 		m.box(Vector3(center,head-.388,.71),Vector3(width*2.,.128,1.45),RAIL,Kit.METAL)
 		m.fine_detail = true
 		if side==variant%2:
+			var blade_x := -7.74 if center>0. else 7.74
+			Shops.blade(m,Vector3(blade_x,4.59 if arcade else 3.725,.498 if arcade else .215),area,style,trim)
+			Shops.pipe(m,-9. if arcade else -9.73,arcade,trim)
 			var service_x := 7.44 if center<0. else -7.44
 			if area in [1,2] or style==2:
 				fixtures.condenser(m,service_x,5.89 if not arcade else 6.67)
@@ -92,7 +102,9 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 				m.jamb(Vector3(center+(k-3)*.26,head-.518,1.416),Vector3(.104,.157,.089),trim,Kit.METAL)
 		else:
 			m.box(Vector3(center,head-.475,1.314),Vector3(width*1.82,.041,.114),Color("b9dfe6"),Kit.LIGHT)
-		m.lettering(NAMES[area][style],Vector3(center,head,.402),width*1.39,.33,LAMP)
+		var type_size: float = [.331,.376,.31,.294][area]
+		var color := Color("c7ebf9") if area==3 else LAMP
+		m.lettering(NAMES[area][style],Vector3(center,head,.402),width*1.39,type_size,color)
 		for s in [-1.,1.]:
 			var q := Vector3(center+s*(width-.22),head-.351,1.25)
 			m.beam(q,q+Vector3(0,1.04,-1.09),.041,.043,trim)
