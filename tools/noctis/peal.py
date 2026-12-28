@@ -20,8 +20,8 @@ def build(profile):
             m.pipe([(0,0,-.67),(.48*s,0,-.47),(.51*s,0,-.24),(.42*s,0,-.12),(0,0,-.15)],.068,BRASS,8)
         for j in range(m.lod(12,18,6)):
             angle = tau*j/m.lod(12,18,6)
-            orient = rz(angle) @ rx(.185)
-            base = rz(angle) @ V((0,-1.22,-1.85))
+            orient = rz(angle) @ rx(-.185)
+            base = rz(angle) @ V((0,-1.204,-1.85))
             m.pipe([base+orient@V((x,0,z)) for x,z in [(0,-.45),(-.19,0),(0,.43),(.19,0),(0,-.45)]],.028,BRASS,m.lod(4,6,4))
             m.cyl(base,.071,.088,BRASS,6,orient@rx(pi/2),wear=.52)
     m.bake(sharp=35,reach=.27)
