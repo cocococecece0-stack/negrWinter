@@ -293,18 +293,37 @@ func _landmark(area: int) -> ArrayMesh:
 				m.box(Vector3.UP*(j*6.+6.),Vector3(size+.6,.3,size+.6),WARM,Kit.LIGHT)
 			m.taper(Vector3.UP*24.,10.,4.,.6,BRONZE,Kit.METAL)
 			m.taper(Vector3.UP*34.,16.,.55,.07,WARM,Kit.LIGHT)
+			for i in 4:
+				var side := Basis(Vector3.UP,i*PI*.5).z
+				m.beam(side*4.41+Vector3.UP*24.,side*.49+Vector3.UP*36.,.19,.22,LIME)
+			for h in [33.86,37.3,41.9]:
+				m.taper(Vector3.UP*h,.26,.95,.79,BRONZE,Kit.METAL)
 		1: # Copper clock tower
 			m.box(Vector3.UP*5.,Vector3(12,10,12),COPPER,Kit.OXIDE)
 			m.taper(Vector3.UP*10.,6.,9.,.02,GREEN,Kit.OXIDE,8)
+			m.taper(Vector3.UP*15.23,1.53,1.12,.54,BRONZE,Kit.METAL)
+			m.taper(Vector3.UP*16.76,4.28,.32,.062,GREEN,Kit.OXIDE)
 			for face in 4:
 				var b := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(b,b.z*6.1+Vector3.UP*5.6)
+				# Patinated dial and bronze bezel behind the twelve markers.
+				for k in 24:
+					var a := k*TAU/24.
+					var u := Vector3(sin(a),cos(a),0)
+					var v := Vector3(sin(a+TAU/24.),cos(a+TAU/24.),0)
+					var back := Vector3.FORWARD*.062
+					m.face(back+u*.2,back+v*.2,back+v*3.51,back+u*3.51,GREEN,Kit.OXIDE)
+					m.face(u*3.51,v*3.51,v*3.83,u*3.83,BRONZE,Kit.METAL)
 				for k in 12:
 					var a := k*PI/6.
 					m.box(Vector3(3.*sin(a),3.*cos(a),0),Vector3(.35,.84,.23),WARM,Kit.LIGHT,Basis(Vector3.BACK,-a))
 				m.beam(Vector3.ZERO,Vector3(-1.35,1.1,0),.24,.26,INK)
 				m.beam(Vector3.ZERO,Vector3(-1.68,-1.91,0),.21,.28,INK)
 		2: # Barrel-vaulted winter conservatory
+			m.box(Vector3(0,10.1,0),Vector3(1.13,.42,14.63),BRONZE,Kit.METAL)
+			for j in [-1.,1.]:
+				m.beam(Vector3(0,10.21,7.26*j),Vector3(0,12.43,7.26*j),.145,.145,BRONZE)
+				m.taper(Vector3(0,12.19,7.26*j),.85,.41,.02,GREEN,Kit.OXIDE)
 			for k in 12:
 				var a := k*PI/12.
 				var b := a+PI/12.
@@ -322,6 +341,9 @@ func _landmark(area: int) -> ArrayMesh:
 				for z in [-6.55,6.55]:
 					m.beam(Vector3(side*3.3,0,z),Vector3(side*7.95,height,z),.31,.32,ALLOY)
 					m.box(Vector3(side*7.96,height*.5,z),Vector3(.16,height,.16),Color("8ce2ff"),Kit.LIGHT)
+			for z in [-3.59,3.59]:
+				m.beam(Vector3(3.64,28.2,z),Vector3(-2.29,18.56,z),.154,.14,ALLOY)
+				m.box(Vector3(0,18.49,z),Vector3(16.21,.19,.26),INK,Kit.METAL)
 			m.box(Vector3.UP*17.,Vector3(16.,3.,7.),ALLOY,Kit.GLASS)
 			m.box(Vector3.UP*15.5,Vector3(16.4,.35,7.5),BRONZE,Kit.METAL)
 	return m.bake()

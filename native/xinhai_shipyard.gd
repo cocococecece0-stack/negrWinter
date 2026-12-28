@@ -157,6 +157,7 @@ func _mount(cell):
 		shed.transform = Transform3D(Basis(Vector3.UP,PI if s>0. else 0.),Vector3(-20,0,7*s))
 		_skin(shed)
 		_cover(shed)
+		preload("res://native/streetside/quay.gd").bay(shed,s<0.)
 		# One bay for machinery, the opposite bay remains cargo.
 		var bench := Steel.place(shed,meshes.bench,"FittingBench",68.)
 		bench.position.x = 3.

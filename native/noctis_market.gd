@@ -103,6 +103,7 @@ static func _stall(i: int) -> M:
 	return m
 
 static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
+	preload("res://native/streetside/guild.gd").market(body,poses,i,row)
 	var samples: Array[Transform3D] = []
 	var ewers: Array[Transform3D] = []
 	var basins: Array[Transform3D] = []
@@ -283,6 +284,7 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	var fixtures := Node3D.new()
 	fixtures.name = "Implements"
 	body.add_child(fixtures)
+	preload("res://native/streetside/guild.gd").workshop(fixtures,i)
 	# Workbenches share the old 3 x 11 m collision volumes.
 	for s: int in [-1,1]:
 		m.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(7*s,0,90))
