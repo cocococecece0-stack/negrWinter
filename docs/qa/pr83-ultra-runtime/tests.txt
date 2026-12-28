@@ -1,0 +1,13 @@
+TEST native/tests/test_climate.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS climate storm mm/h=34.9999966640225 peak flash=0.97670924117243 first second film=0.14453518277909 thaw=0.93330451177192
+TEST native/tests/test_world_props.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+district 0 registered 5 hit ServiceLeaf
+district 8 registered 10 hit painted_wooden_bench
+district 9 registered 12 hit Seat
+district 10 registered 105 hit PR_Ewer
+district 0 registered 5 hit ServiceLeaf
+PASS: contact, recovery, rewind, saturation and teardown across four cities
