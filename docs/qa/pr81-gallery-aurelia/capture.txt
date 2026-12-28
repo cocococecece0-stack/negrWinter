@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+GALLERY exchange-avenue (1440, 810) (7997.4, 1.0, 25.0)
+GALLERY copper-evening (1440, 810) (8405.0, 1.0, 39.0)
+GALLERY glass-skyline (1440, 810) (8393.0, 61.35, 352.0)
+GALLERY monorail-rain (1440, 810) (8001.8, 0.999998, -40.0)
+GALLERY garden-city (1440, 810) (7990.0, 4.449998, 415.0)
