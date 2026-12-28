@@ -145,12 +145,26 @@ func _run():
 				furniture += 1
 				continue
 			batches += 1
-			if batch.material_override == (city.chapter.art.street if i==8 else city.basic):
+			if i==8:
+				# PR71 draws the combined stream once. Only shell shadows stay on tiles.
+				var art = city.chapter.art
+				var mat: Material = batch.material_override
+				assert(mat==art.street or mat==art.wall)
+				var shell: bool = mat==art.wall
+				var stream: MultiMesh = art.streets.groups[mat]
+				assert(stream.mesh==batch.multimesh.mesh and stream.use_custom_data!=shell)
+				assert(batch.visible==shell)
+				assert(batch.cast_shadow==(GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shell else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+				var packed := 0
+				for section in tile.get_meta("street_sections"):
+					if section.material==mat: packed += section.packed.size()
+				assert(packed==batch.multimesh.instance_count*(16 if shell else 20))
+			elif batch.material_override == city.basic:
 				assert(batch.multimesh.use_custom_data)
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			else:
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-				assert(batch.material_override == (city.chapter.art.wall if i==8 else city.masonry if i in [1,2,3,6] else city.tower_material))
+				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
 		assert(service==(corners if i<8 else 0))
 		assert(corners==(2 if i in [3,7] else 4))
