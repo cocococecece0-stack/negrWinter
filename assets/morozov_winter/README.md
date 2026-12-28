@@ -32,3 +32,9 @@ UV.x selects the casing, bevel and rubber seal. Parts.surround transforms
 normals by inverse scale and maps the strips to existing Morozov materials
 in the opaque facade batch. The shell underneath keeps its own reveal in
 the distant index set. Both device profiles share this GLB.
+
+The GLB SHA-256 is `c21be96ad5d7fcb59509fd2134edae65915a56eb2b3334e4844f975d6dfd722b`.
+The plinths, civic tile courses and shelter glass use [existing Poly Haven CC0
+records](../morozov/facades/SOURCES.json). Casing, glazing and wet road
+response reuse the same imported texture resources. No reference image or
+new external photograph is embedded in the geometry.

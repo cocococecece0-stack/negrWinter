@@ -27,7 +27,7 @@ def pair(before, after, output):
     if info!=same or list(a)!=list(b) or not a:
         raise ValueError('Different driver, profile, view order or count')
     columns = [('draws',0),('prim',0),('shadow',0),('video_MiB',1),('median_ms',1),('p95_ms',1)]
-    rows = [f'# {info}', '', 'База 41902a8 → версия PR 59. Разрешение '+next(iter(a.values()))[0]+'.',
+    rows = [f'# {info}', '', 'Первый лог → второй лог. Разрешение '+next(iter(a.values()))[0]+'.',
             '', '| Камера | Вызовы | Примитивы | Теневые | Видео, МиБ | Медиана, мс | p95, мс |',
             '|---|---:|---:|---:|---:|---:|---:|']
     for name,(size,left) in a.items():
