@@ -48,8 +48,8 @@ func _run():
 	quit()
 
 const BOXES := [
-	"187/d367dc9fcfbc4b3a420025f7aee5a4679c1567fe22d8cdf9370921ff6e0a73b2",
-	"282/7a6db8e8be5bd22a25a6ff7b5ab25fba8a22242642d81b3b498e069e96eb7374",
+	"256/9ba77c2c05985707c37cc918ee80d4ab1f19524ec06ee56c1e1d15c3c6aac6a6",
+	"351/1ac58d824f93ae4c9309ec6ae12fd263a9caabc330e32243049ae35702805b18",
 ]
 
 func _verify(night, state: int):

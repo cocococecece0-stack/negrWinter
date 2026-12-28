@@ -109,6 +109,7 @@ func _terrace(i: int):
 	night._block(body,a,Vector3(0,4,98),Vector3(24,8.2,.5),INK)
 	night._block(body,a,Vector3(0,8,89),Vector3(25,.5,20),INK)
 	city._solid(body,Vector3(0,.48,90),Vector3(3,1.15,1.2))
+	_workshop_collisions(body)
 	Market.square(body,i)
 	for x in [-4,0,4]:
 		for z in [84,89,94]:
@@ -133,6 +134,23 @@ func _terrace(i: int):
 		actor.setup(shape,cloth,COLORS[i] if job==0 else Color("9a94be"),i*2+job)
 		actor.position = base+Vector3(-2,-.09,84) if job==0 else base+Vector3(-15,-.09,69+i)
 		actors.append(actor)
+
+# LanternHall projects beyond the original boxes at z=79.7 and x=±12.
+# Preserve their interior faces, the centre aisle and all machine triggers.
+func _workshop_collisions(body: StaticBody3D):
+	for side in [-1.,1.]:
+		# Front glazing, door jamb, and three stepped stone buttresses.
+		city._solid(body,Vector3(side*7.5,4,79.46),Vector3(9.,8.2,.52))
+		city._solid(body,Vector3(side*3.13,4,79.28),Vector3(.9,8.2,.9))
+		for bay in 3:
+			city._solid(body,Vector3(side*(5.84+3.*bay),4,79.25),Vector3(.91,8.2,.9))
+		# Side lancets and the projecting caps between them.
+		city._solid(body,Vector3(side*12.13,4,89),Vector3(.28,8.2,18.))
+		for bay in [-1,0,1]:
+			city._solid(body,Vector3(side*12.56,4,89.+4.42*bay),Vector3(.68,8.2,.91))
+	city._solid(body,Vector3(0,4,98.39),Vector3(24.,8.2,.3))
+	for bay in [-1.5,-.5,.5,1.5]:
+		city._solid(body,Vector3(4.42*bay,4,98.84),Vector3(.91,8.2,.66))
 
 func _machine(i: int, body, a: Array):
 	var pivot := Node3D.new()
