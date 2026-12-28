@@ -13,21 +13,21 @@ CINNABAR = (ROSE,'bc5c39')
 HOLLOW = (ROSE,'391f1b')
 
 
-def pot(m):
-    n = m.lod(22,36,10)
+def pot(m, display=False):
+    n = m.lod(12,18,6) if display else m.lod(22,36,10)
     m.lathe((0,0,0),[(0,.099),(.015,.107),(.033,.106)],CELADON,n)
     curve = [(.024,.103),(.042,.143),(.081,.178),(.133,.2),(.183,.204),(.23,.188),
              (.268,.155),(.29,.114),(.302,.11),(.314,.119)]
     if m.pc:
         curve[3:3] = [(.105,.19)]
     if m.far:
-        curve = curve[::2]
+        curve = [curve[i] for i in (0,3,5,9)] if display else curve[::2]
     m.lathe((0,0,0),curve,INK_WASH,n,wrap=2)
     m.lathe((0,0,0),[(.304,.115),(.324,.122),(.33,.114),(.35,.078),(.36,.034)],
             CELADON,n)
     m.lathe((0,0,0),[(.358,.023),(.376,.017),(.388,.033),(.404,.026),(.412,.014)],
             CELADON,m.lod(12,18,6))
-    if not m.far:
+    if not m.far and not display:
         m.ring((0,0,.314),.121,.005,BRASS,n,sides=5,wear=.94)
         m.cyl((0,0,.364),.026,.011,BRASS,12)
         m.cyl((0,0,.023),.111,.01,BRASS,n,wear=.53)
@@ -39,8 +39,10 @@ def pot(m):
     if m.far:
         points,radii = points[::2],radii[::2]
     route = [V((x,0,z)) for x,z in points]
-    m.pipe(route,radii,CELADON,m.lod(10,16,6),cap=m.far)
-    if not m.far:
+    m.pipe(route,radii,CELADON,m.lod(6,8,4) if display else m.lod(10,16,6),cap=m.far)
+    if display and not m.far:
+        m.pipe([route[-1],route[-2]],[.035,.018],HOLLOW,6,cap=False)
+    elif not m.far:
         d = (route[-1]-route[-2]).normalized()
         m.pipe([route[-1]-d*.002,route[-1]+d*.005,route[-1]+d*.007,route[-1]],
                [.035,.035,.028,.023],BRASS,12,cap=False,wear=.92)
@@ -48,10 +50,10 @@ def pot(m):
     handle = [(-.146,.256),(-.211,.286),(-.262,.297),(-.3,.285),(-.325,.254),
               (-.328,.218),(-.316,.181),(-.283,.144),(-.238,.117),(-.166,.094)]
     path = [V((x,0,z)) for x,z in handle]
-    if m.far:
+    if m.far or display:
         path = path[::2]+[path[-1]]
     m.pipe(path,.019,CELADON,m.lod(8,12,4),wear=.42)
-    if not m.far:
+    if not m.far and not display:
         for u,v in ((0,1),(-1,-2)):
             m.pipe([path[u],path[u].lerp(path[v],.74)],[.039,.021],BRONZE,10,wear=.49)
         if m.pc:

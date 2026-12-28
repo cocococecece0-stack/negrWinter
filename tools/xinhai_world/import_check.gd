@@ -1,7 +1,7 @@
 extends SceneTree
 ## Validate the actual reimported Godot arrays, not just the glTF manifest.
 const ROOT := "res://assets/xinhai_world/"
-const FAMILIES := ["lanterns","instruments","counters","station","express","tea"]
+const FAMILIES := ["lanterns","instruments","counters","station","express","tea","market"]
 
 func _initialize():
 	call_deferred("_run")
