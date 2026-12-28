@@ -8,7 +8,9 @@ float lot_hash(vec2 p) {
 vec3 tenancy(vec2 cell, float seed, float dark) {
 	float suite = lot_hash(vec2(floor((cell.x+mod(cell.y,2.))*.33334),cell.y)+seed*51.);
 	float occupant = lot_hash(cell+seed*87.);
-	float active_room = step(.745-dark*.213,suite*.72+.28*occupant);
+	// Entire office floors close at different hours. Keep a few desks lit.
+	float floor_use = lot_hash(vec2(seed,cell.y));
+	float active_room = step(.73-dark*.15,suite*.54+.21*occupant+.25*floor_use);
 	vec3 lamp = mix(vec3(1.,.508,.196),vec3(.586,.818,1.),step(.69,fract(31.*suite)));
-	return lamp*active_room*(.49+.51*fract(occupant*17.));
+	return lamp*active_room*(.28+.65*fract(occupant*17.));
 }

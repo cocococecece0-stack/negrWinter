@@ -64,7 +64,19 @@ static func zone(local: Vector3) -> int:
 static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
-	manager.chapter.art.watch(body,manager)
+	# The generic east/west deck crossed the entire north/south one
+	# with 2 mm depth separation. Cut at its edges and use one elevation.
+	for i in road.size():
+		if road[i].size()<4: continue
+		if road[i][3]==manager.Finish.ROAD and road[i][1].x==100.:
+			var half := Vector3(43.,road[i][1].y,14.)
+			road[i][0] = Vector3(-28.5,-.12,0)
+			road[i][1] = half
+			road.append([Vector3(28.5,-.12,0),half,road[i][2],manager.Finish.ROAD])
+			break
+		elif road[i][3]==manager.Finish.ROAD:
+			road[i][1].y = .073
+	manager.chapter.art.watch(body,manager,road,buildings)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
 			var base := Vector3(sx*29,0,sz*29)
@@ -125,7 +137,12 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 						manager._solid(body,pillar,Vector3(.85,5,.85))
 				for j in 3:
 					var bench := base+Vector3(j*4-4,.48,0)
-					manager.chapter.street.arcade.append(Transform3D(Basis.from_scale(Vector3(2.32,1.,1.39)),bench-Vector3.UP*.394))
+					var seat := bench-Vector3.UP*.394
+					if area==1 and j==posmod(key.x+key.y+sx,3):
+						# Fold-out seats fit the existing 2.8 x .8 m seating bay.
+						manager.chapter.street.tables.append(Transform3D(Basis(Vector3.UP,sz*PI*.5),seat))
+					else:
+						manager.chapter.street.arcade.append(Transform3D(Basis.from_scale(Vector3(2.32,1.,1.39)),seat))
 					manager._solid(body,bench,Vector3(2.8,.5,.8))
 				road.append([base+Vector3.UP*.025,Vector3(w,.12,d),STONE,4])
 				road.append([base+Vector3.UP*4.9,Vector3(w+1,.18,d+1),GOLD,3])

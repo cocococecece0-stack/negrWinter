@@ -90,6 +90,12 @@ void fragment(){
 	} else if (kind==7.){
 		bool vertical = abs(wn.y)<.24;
 		vec2 st = (vertical ? uv_m.yx : uv_m)*vec2(.49,.85);
+		// Independent saw starts on the eight short timber crossings.
+		// Use one offset for colour, normal and ORM, constant within each board.
+		if (!vertical && p.y<.0 && abs(abs(p.z)-7.)<1.9 && abs(p.x+20.)<9.5) {
+			float board = round((abs(p.z)-7.)/.252);
+			st.x += fract(board*.618+round((p.x+29.)/6.)*.37);
+		}
 		vec3 grain = texture(wood,st).rgb;
 		vec2 arm = texture(wood_arm,st).rg;
 		n = texture(wood_n,st).rgb;

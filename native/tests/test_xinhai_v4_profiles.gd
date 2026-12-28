@@ -6,6 +6,11 @@ func _run():
 	clear_slot()
 	enter()
 	var air: Environment = demo.weather_environment.environment
+	# Both cities use the same cloud photograph, with different weather tints.
+	var previous_cover: Texture2D = air.sky.sky_material.sky_cover
+	var previous_tint: Color = air.sky.sky_material.sky_cover_modulate
+	var previous_white := air.tonemap_agx_white
+	assert(previous_cover==load("res://assets/morozov_winter/overcast.png"))
 	var previous_mode := air.tonemap_mode
 	var previous_fog := air.fog_mode
 	var previous_bias: float = demo.weather_sun.shadow_bias
@@ -46,7 +51,9 @@ func _run():
 	assert(not is_instance_valid(visit))
 	assert(air.tonemap_mode==previous_mode and air.fog_mode==previous_fog)
 	assert(is_equal_approx(previous_bias,demo.weather_sun.shadow_bias))
-	assert(air.sky.sky_material.sky_cover==null)
+	assert(air.sky.sky_material.sky_cover==previous_cover)
+	assert(air.sky.sky_material.sky_cover_modulate.is_equal_approx(previous_tint))
+	assert(is_equal_approx(air.tonemap_agx_white,previous_white))
 	assert(city.travel(0))
 	await process_frame
 	assert(air.tonemap_mode==Environment.TONE_MAPPER_AGX)

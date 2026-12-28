@@ -64,6 +64,19 @@ func rose(p: Vector3, r: float, tint: Color, petals := 12):
 	wheel(at+lip,r*.222,r*.08,BRASS,METAL,petals)
 	wheel(at+lip*.62,r*.15,r*.149,tint,LIGHT,petals)
 
+# Store a metric chart in the unused fractional part of the finish tag.
+# Disjoint from integer tags and from the authored GLB UV2 path.
+func _chart(points: Array[Vector2], back := 4):
+	var start := finishes.size()-back
+	for j in 4:
+		finishes[start+j] += Vector2(.25+points[j].x/128.,points[j].y)
+
+func _rim_point(p: Vector3, centre: float, width: float) -> Vector3:
+	var normal := Vector3(absf(p.x)+centre,p.y,0).normalized()
+	if absf(p.x)<.004:
+		return Vector3(0.,p.y+width/maxf(.1,normal.y),0.)
+	return p+Vector3(signf(p.x)*normal.x,normal.y,0)*width
+
 func lancet(base: Vector3, w: float, h: float, tint: Color):
 	var half := w*.5
 	var rise := minf(h*.41,w*.78)
@@ -86,12 +99,13 @@ func lancet(base: Vector3, w: float, h: float, tint: Color):
 		for side: int in [-1,1]:
 			var a := spring+(left if side<0 else next)
 			var b := spring+(right if side<0 else last)
-			var outer := (b-a).cross(Vector3.FORWARD).normalized()*thickness
+			var oa := spring+_rim_point(a-spring,centre,thickness)
+			var ob := spring+_rim_point(b-spring,centre,thickness)
 			var rim := BONE if k==6 else ASHLAR
-			face(a+lip,b+lip,b+lip+outer,a+lip+outer,rim,STONE)
+			face(a+lip,b+lip,ob+lip,oa+lip,rim,STONE)
 			fine_detail = true
 			face(b+glass,b+lip,a+lip,a+glass,SLATE,STONE)
-			face(a+lip+outer,b+lip+outer,b+outer,a+outer,SLATE,STONE)
+			face(oa+lip,ob+lip,ob,oa,SLATE,STONE)
 			strip(a+lip*1.02,b+lip*1.02,thickness*.19,Vector3.BACK,BRONZE)
 			fine_detail = saved
 		last = next
@@ -100,9 +114,15 @@ func lancet(base: Vector3, w: float, h: float, tint: Color):
 		var head := spring+glass+x*side*.48
 		var wing := x*.402
 		var peak := head+Vector3.UP*rise*.52
+		var dx := Vector2(wing.x,0)
+		var dy := Vector2(0,head.y-foot.y)
+		var top := Vector2(0,peak.y-foot.y)
+		var tip := Vector2(x.x*.013,0)
 		var pane := tint if side>0 else tint.lerp(Color("9e3933"),.36)
 		face(foot-wing,foot+wing,head+wing,head-wing,pane,LIGHT)
+		_chart([-dx,dx,dy+dx,dy-dx])
 		face(head-wing,head+wing,peak+x*.013,peak-x*.013,pane,LIGHT)
+		_chart([dy-dx,dy+dx,top+tip,top-tip])
 		jamb((base+spring)*.5+lip*.5+Vector3.RIGHT*side*(half+thickness*.46),Vector3(thickness,h-rise,.22),ASHLAR)
 		fine_detail = true
 		for s: int in [-1,1]:
@@ -132,13 +152,16 @@ func lancet(base: Vector3, w: float, h: float, tint: Color):
 func pinnacle(p: Vector3, r: float, h: float, tint := BASALT):
 	taper(p,h*.11,r*.72,r,ASHLAR,STONE,6)
 	taper(p+Vector3.UP*h*.11,h*.07,r,r*.92,BRONZE,METAL,6)
-	taper(p+Vector3.UP*h*.18,h*.82,r*.92,.018,tint,ROOF,6)
-	var saved := fine_detail
-	fine_detail = true
-	taper(p+Vector3.UP*h*.18,h*.09,r*1.04,r*.84,SLATE,ROOF,6)
+	# Joined courses. Keep the full silhouette at either index LOD.
+	taper(p+Vector3.UP*h*.18,h*.09,r*.92,r*.84,SLATE,ROOF,6)
+	taper(p+Vector3.UP*h*.27,h*.60,r*.84,r*.185,tint,ROOF,6)
+	var run := Vector2(0,sqrt(pow(h*.6,2)+pow(r*.655*cos(PI/6.),2)))
+	var base := Vector2(r*.42,0)
+	var cap := Vector2(r*.0925,0)
+	for j in 6:
+		_chart([-base,run-cap,run+cap,base],24-4*j)
 	taper(p+Vector3.UP*h*.87,h*.08,r*.185,r*.112,BRONZE,METAL,6)
 	taper(p+Vector3.UP*h*.95,h*.09,r*.112,.008,BRASS,METAL,6)
-	fine_detail = saved
 
 # Two weatherings, a plinth and a projecting capital on each wall pier.
 func buttress(p: Vector3, h: float):
@@ -168,7 +191,10 @@ func verge(width: float, eaves: float, ridge: float, z: float, bays: int):
 			var level := (a+b)*.5
 			var w := width/bays
 			box(level+Vector3.UP*.24,Vector3(w,.47+b.y-a.y,.46),SLATE)
-			box(Vector3(level.x,b.y+.49,z),Vector3(w+.082,.14,.65),BONE)
+			if j<bays-1:
+				box(Vector3(level.x,b.y+.49,z),Vector3(w+.082,.14,.65),BONE)
+			elif side>0:
+				box(Vector3(0,b.y+.49,z),Vector3(2.*w+.082,.14,.65),BONE)
 			if j%3==0: pinnacle(Vector3(level.x,b.y+.55,z),.29,1.48)
 		fine_detail = saved
 

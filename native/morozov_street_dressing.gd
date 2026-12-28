@@ -213,10 +213,16 @@ func _real_firs() -> bool:
 					var pos := Vector3(side * (9.95 if i in [2,3,4,5] else 12.4), -.12, -17.5 + i * 5.0)
 					transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * scale_value), pos))
 					tree_count += 1
+				# Both levels must switch around the same centre, including
+				# asymmetric boughs and the rotation of each individual tree.
+				var bounds: AABB = meshes["%d_near"%variant].get_aabb().merge(meshes["%d_far"%variant].get_aabb())
+				var box: AABB = transforms[0]*bounds
+				box = box.merge(transforms[1]*bounds)
 				for level in ["near", "far"]:
 					var key := "%d_%s" % [variant, level]
 					_add_batch(meshes[key], null, transforms)
 					var batch := get_child(get_child_count() - 1) as MultiMeshInstance3D
+					batch.custom_aabb = box
 					batch.name = "Fir_%d_%d_%s" % [side, cell, key]
 					batch.visibility_range_begin = 0.0 if level == "near" else 27.0
 					batch.visibility_range_end = 27.0 if level == "near" else 95.0

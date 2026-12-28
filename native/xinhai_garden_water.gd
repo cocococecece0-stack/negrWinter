@@ -44,14 +44,16 @@ func _rim(p: Vector3, w: float, d: float, h: float):
 func _bridge(x: float, z: float):
 	var p := Vector3(x,-.06,z)
 	# A narrow slatted crossing, over dark water visible through the slots.
-	_plane(p,1.19,3.4,INK,WATER)
+	# Clear the protruding 125.5 mm plinths on both sides. The path
+	# below is at -.067, so leave 4 mm beneath the lowest board top.
+	_plane(p-Vector3.UP*.003,.94,3.4,INK,WATER)
 	for i in 15:
 		var t := (i-7)/7.
 		var plank := p+Vector3(0,.009-.01*t*t,(i-7)*.252)
-		box(plank,Vector3(1.19,.026,.233),TEAK.lightened(.13*absf(sin(i*7.))),ASH)
+		box(plank,Vector3(.94,.026,.233),TEAK.lightened(.13*absf(sin(i*7.))),ASH)
 		fine_detail = true
-		for dx: float in [-.51,.51]:
-			_plane(plank+Vector3(dx,.016,0),.043,.043,GOLD,METAL)
+		for dx: float in [-.39,.39]:
+			_plane(plank+Vector3(dx,.014,0),.043,.043,GOLD,METAL)
 		fine_detail = false
 	for s: float in [-1.,1.]:
 		var q := p+Vector3(.79*s,0,0)
