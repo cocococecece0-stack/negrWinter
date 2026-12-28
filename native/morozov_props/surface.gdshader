@@ -10,6 +10,9 @@ uniform sampler2D timber_arm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cover_diff : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cover_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cover_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D cement : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cement_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cement_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform float service_power = 1.;
@@ -36,15 +39,28 @@ void fragment() {
 		// A single frosted lamp envelope. No additive geometry or local lights.
 		light = color*1.52*service_power;
 		rough = .33;
+	} else if (kind==5.) {
+		// Chipped cast concrete with a dusty plaster coat. Exposed mineral
+		// and trapped dust use the scan's luminance as their blend mask.
+		vec2 uv = UV*.53;
+		vec3 chips = texture(cement,uv).rgb;
+		vec2 arm = texture(cement_arm,UV).rg;
+		float sand = smoothstep(.17,.59,chips.g);
+		float damp = 1.-smoothstep(-.06,.32,height);
+		color *= mix(.64+.61*chips,vec3(1.26*arm.r),.31*sand);
+		color *= 1.-.29*damp;
+		rough = clamp(.61+.3*arm.g+.09*(1.-sand)-.19*damp,.48,.96);
+		occ = arm.r*(.74+.26*sand);
+		n = texture(cement_normal,uv).rgb;
 	} else if (kind==6.) {
 		// Opaque safety glass over a dark cavity. Micro-scratches and
 		// mineral deposits soften highlights without a screen texture.
 		float marks = texture(spots,UV*.8).r;
 		vec3 sky = (INV_VIEW_MATRIX*vec4(reflect(-VIEW,NORMAL),0.)).xyz;
 		float fresnel = pow(1.-max(dot(VIEW,NORMAL),0.),4.);
-		color *= .52+.62*smoothstep(-.25,.68,sky.y);
-		color += vec3(.14,.2,.25)*(fresnel+.36*marks*detail);
-		rough = .13+.46*marks;
+		color *= .43+.73*smoothstep(-.32,.64,sky.y);
+		color += vec3(.14,.2,.25)*(fresnel+.137*marks*detail);
+		rough = .193+.251*marks;
 	} else if (kind==10.) {
 		rough = .79;
 	} else if (kind==3.) {

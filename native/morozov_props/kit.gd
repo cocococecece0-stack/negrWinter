@@ -25,6 +25,10 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 	mat.set_shader_parameter("plate",preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	mat.set_shader_parameter("plate_normal",preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
 	mat.set_shader_parameter("plate_arm",preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
+	if library in [Library.STOP,Library.WORKS]:
+		mat.set_shader_parameter("cement",load("res://assets/cracked_concrete_wall_diff_1k.jpg"))
+		mat.set_shader_parameter("cement_normal",load("res://assets/cracked_concrete_wall_nor_gl_1k.jpg"))
+		mat.set_shader_parameter("cement_arm",load("res://assets/architecture/grey_plaster_arm_1k.jpg"))
 	if library in [Library.STOP,Library.ROOM]:
 		var spots = load("res://native/north/street.gd")._plate("res://assets/north/water_spots.jpg")
 		mat.set_shader_parameter("spots",spots)

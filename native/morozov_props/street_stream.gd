@@ -96,6 +96,9 @@ func _rebuild(city) -> void:
 		if station and not station.has_node("Receiver"):
 			if retire(tile,city.basic,Transit.receiver(station.position)):
 				Transit.fit_receiver(station,id)
+		if station and not station.has_node("Shelter"):
+			if retire(tile,city.basic,Transit.panels(station.position)):
+				Transit.fit_panels(station,id)
 		if not tile.has_meta("street_lamps"):
 			if not retire(tile,city.basic,_lamps(centre)): continue
 			tile.set_meta("street_lamps",true)

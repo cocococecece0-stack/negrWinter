@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lamps
 import furniture
 import relay
+import shelter
 
 out = Path(sys.argv[sys.argv.index("--")+1]).resolve()
 assert bpy.app.version == (5,3,1)
@@ -19,4 +20,5 @@ for profile in ("mobile","pc","mobile_far"):
     lamps.build(profile)
     furniture.build(profile)
     relay.build(profile)
+    shelter.build(profile)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(profile+".blend")))

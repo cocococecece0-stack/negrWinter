@@ -10,8 +10,8 @@ const VIEWS := [
 	["05_station",1,Vector3(6.05,1.62,29.83),Vector3(12,1.84,25.86),0,55.],
 	["06_foundry",2,Vector3(15.4,1.65,18.22),Vector3(20,2.24,12),DAY,54.],
 	["07_port",3,Vector3(17,1.62,-17.66),Vector3(24.3,2.39,-24.6),0,59.],
-	["08_academy",4,Vector3(-6.52,1.7,40.2),Vector3(-10.9,2.1,30),DAY,56.],
-	["09_telecentre",5,Vector3(4.55,1.59,26.57),Vector3(10.78,2.04,21.4),1,52.],
+	["08_academy",4,Vector3(6.2,1.65,31.1),Vector3(13.4,3.44,14.8),DAY,51.],
+	["09_telecentre",5,Vector3(5.21,1.59,25.62),Vector3(10.78,2.04,21.4),1,56.],
 	["10_heat",6,Vector3(-9.59,1.57,37.29),Vector3(-12.56,1.45,35.69),0,59.],
 	["11_airfield",7,Vector3(-1.3,2.3,47.6),Vector3(13.54,5.33,24.99),1,54.],
 	["12_avenue",1,Vector3(-4.2,4.5,132),Vector3(3.36,3.8,56),0,43.],
@@ -25,10 +25,10 @@ func _initialize():
 func _daylight(demo):
 	var env: Environment = demo.weather_environment.environment
 	env.ambient_light_color = Color("ccdef0")
-	env.ambient_light_energy = .85
+	env.ambient_light_energy = .61
 	demo.weather_sun.rotation_degrees = Vector3(-41,26,0)
 	demo.weather_sun.light_color = Color("fff4df")
-	demo.weather_sun.light_energy = 1.87
+	demo.weather_sun.light_energy = 1.17
 
 func _run():
 	if DisplayServer.get_name()=="headless":

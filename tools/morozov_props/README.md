@@ -45,3 +45,22 @@ JSON reports next to the exported files for diagnostics, including stacked
 UVs on tiling scans, flat cap polygons triangulated by the GLB exporter,
 internal contact surfaces and footings sunk to street level at −0.09 m.
 The engine check then tests every imported triangle, tangent and UV.
+
+## Stop assembly
+
+The existing overhead cap, soffit, ceiling collider, district label, point
+light, interactive marker and M10 north panel keep their original owner.
+The three screens and central tube fixture replace four more records in
+the tile's shared batch. The single structural mesh is reflected for
+west-facing stops. Lettering, seat and instrument panel use independent
+right-handed frames. A printed network diagram lists the other three
+districts in the same row of the map. It adds no travel actions or times.
+
+Each contact surface has an explicit finish in the Blender source. The
+local material samples metric UVs for the reused metal maps, the actual
+tabletop UV islands for wood and Snow 02 for small deposits on objects.
+Glass is an opaque safety pane with a directional tint and ambientCG
+SurfaceImperfections011 modulating its roughness. For the cast base the
+colour and normal are Cracked Concrete Wall, with Grey Plaster ARM for
+the powdery outer coat. See the project credits and north source manifest
+for the existing CC0 scans. No screen copy or additional light is used.

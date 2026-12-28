@@ -52,6 +52,14 @@ func _receiver_test(city,id: int):
 	assert(receiver.get_node("Distant").custom_aabb==receiver.custom_aabb)
 	var records := Stream.Transit.receiver(origin)
 	assert(records.size()==12)
+	var walls := Stream.Transit.panels(origin)
+	assert(walls.size()==4)
+	records.merge(walls)
+	var frame: MeshInstance3D = station.get_node("Shelter")
+	var board: MeshInstance3D = station.get_node("Timetable")
+	assert(station.has_node("Bench") and board.has_node("Routes"))
+	assert(board.global_basis.z.dot(Vector3.BACK)>.999)
+	assert(frame.global_basis.x.dot(Vector3.BACK)>.999)
 	var shapes := 0
 	for child in tile.get_children():
 		if not child is CollisionShape3D or not child.shape is BoxShape3D: continue
@@ -60,7 +68,7 @@ func _receiver_test(city,id: int):
 		assert(not child.disabled)
 		assert(Vector3i((child.shape.size*1000.).round())==records[key])
 		shapes += 1
-	assert(shapes==3)
+	assert(shapes==6)
 
 func _run():
 	_filter_test()
@@ -90,7 +98,7 @@ func _run():
 					assert(mm.visible_instance_count>0)
 					retired += mm.instance_count-mm.visible_instance_count
 		_receiver_test(city,id)
-		if rendered: assert(retired==count*4+12)
+		if rendered: assert(retired==count*4+16)
 		var weather = demo.get_node("Weather")
 		for mode in [1,2,0]:
 			weather.set_weather(mode)
