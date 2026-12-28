@@ -280,13 +280,31 @@ void fragment(){
 		colour *= (.78-.57*wear);
 		rough = .73+.19*wear;
 	}
-	if (winter_night && top>.5 && world.y<.03 && distance_m<85.) {
-		vec2 block = abs(mod(world.xz+50.,100.)-50.);
-		float dz = abs(abs(block.y-29.)-10.);
-		if(max(abs(world.x),abs(world.z))<50.) dz = abs(block.y-39.);
-		vec2 d = vec2(block.x-6.8,dz);
-		float pool = 1.-smoothstep(.4,7.8,length(d));
-		radiance += vec3(.215,.105,.033)*pool*near_detail*(.26+colour.r);
+	if (frost>0. && top>.5 && world.y<.03 && distance_m<85.) {
+		if (abs(world.x)<5. && abs(world.z)<20.) {
+			float shadow = parked_occlusion(world.xz);
+			colour *= 1.-.65*shadow;
+			occlusion *= 1.-shadow;
+			rough = mix(rough,.86,shadow);
+		}
+		if (rough<.38 && distance_m<37.) {
+			vec3 eye = normalize(CAMERA_POSITION_WORLD-world);
+			vec3 n = normalize(vec3((bump.x-.5)*strength,1.,(.5-bump.y)*strength));
+			vec3 ray = reflect(-eye,n);
+			float f = .036+.68*pow(1.-clamp(dot(n,eye),0.,1.),5.);
+			float smooth_ice = (1.-smoothstep(.18,.38,rough))*(1.-smoothstep(22.,37.,distance_m));
+			radiance += ice_image(ray,world.xz,float(winter_night),rough,distance_m)*f*smooth_ice;
+		}
+		if (winter_night) {
+			// Broad indirect bounce. Direct and specular are evaluated by
+			// the streamed spotlights at the lamp sockets, including on props.
+			vec2 block = abs(mod(world.xz+50.,100.)-50.);
+			float dz = abs(abs(block.y-29.)-10.);
+			if(max(abs(world.x),abs(world.z))<50.) dz = abs(block.y-39.);
+			vec2 d = vec2(block.x-6.1,dz);
+			float pool = 1.-smoothstep(1.2,8.6,length(d));
+			radiance += vec3(.19,.096,.037)*pool*near_detail*(.094+colour.r)*occlusion;
+		}
 	}
 	ALBEDO = colour;
 	AO = mix(1.,occlusion,near_detail);
