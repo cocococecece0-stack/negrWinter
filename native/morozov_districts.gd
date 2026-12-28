@@ -62,6 +62,7 @@ const Scan = preload("res://native/street_finish.gd")
 
 func configure(owner_scene):
 	scene = owner_scene
+	add_child(preload("res://native/living/residents.gd").new())
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
 	masonry.shader = tower_material.shader
 	masonry.set_shader_parameter("brick", true)

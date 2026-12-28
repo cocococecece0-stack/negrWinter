@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## First-person controller for Morozov. WASD, Shift, Space, E, F, R.
+## First-person controller for Morozov. WASD, Shift, Space, E, F, R, X to change view.
 @export var speed := 5.0
 @export var sprint_speed := 8.0
 @export var mouse_sensitivity := 0.0025
@@ -14,6 +14,15 @@ var touch_sprint := false
 var touch_jump := false
 var last_breach := ""
 var viewmodel: Node3D
+var shoulder: Node3D
+
+func toggle_view():
+	if not is_physics_processing(): return
+	if not shoulder:
+		shoulder = preload("res://native/living/shoulder.gd").new()
+		add_child(shoulder)
+	shoulder.toggle()
+
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(stair_floor_angle)
@@ -61,6 +70,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+			KEY_X: toggle_view()
 			KEY_E:
 				interact_aimed()
 			KEY_F:

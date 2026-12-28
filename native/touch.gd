@@ -110,6 +110,7 @@ func refresh():
 		var first_action := buttons.size()
 		var driving: bool = is_instance_valid(game.car) and game.car.occupied
 		if driving:
+			add(KEY_C,"Камера",right-226,bottom-112,108,108,cyan)
 			add(KEY_SPACE,"Тормоз",right-112,bottom-112,108,108,amber)
 		else:
 			add(KEY_F,"Огонь",right-108,bottom-108,104,104,amber)
@@ -310,6 +311,10 @@ func glyph(k: int, p: Vector2, color: Color) -> void:
 			draw_arc(p,11,.15,PI*1.48,20,color,2.1,true)
 			draw_arc(p+Vector2(5,-6),8,PI,TAU*1.18,26,color,1.9,true)
 			path(p,[Vector2(-9,8),Vector2(-15,14)],color)
+		KEY_C:
+			draw_rect(Rect2(p-Vector2(15,10),Vector2(30,20)),color,false,2.)
+			draw_circle(p,6,color,false,2.)
+			draw_line(p+Vector2(-8,-13),p+Vector2(8,-13),color,3.)
 		KEY_Q:
 			path(p,[Vector2(2,-15),Vector2(-8,1),Vector2(1,1),Vector2(-2,15),Vector2(11,-4),Vector2(2,-4),Vector2(2,-15)],color)
 		KEY_V:

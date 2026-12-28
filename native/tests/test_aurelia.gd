@@ -99,6 +99,20 @@ func verify_flow():
 	assert(absf(group.state[2].x-Flow.WALK_STOP)<.02)
 	for tick in 120: group.advance(1./60.,20.+tick/60.,high,false,false)
 	assert(group.state[2].x<Flow.WALK_STOP-1.)
+	# A person sharing the pavement must not force a pedestrian into traffic.
+	var bypass := Flow.new(2)
+	bypass.state[1] = Vector4(32.,1.4,0.,0.)
+	var witness := Vector3(-8.8,1,36.)
+	var mid := Vector4.ZERO
+	for tick in 240:
+		bypass.advance(1./60.,tick/60.,witness,false,false)
+		var walker := bypass.positions[1]
+		assert(walker.x<=-8.79 and walker.distance_to(Vector2(witness.x,witness.z))>.8)
+		if tick==119: mid = bypass.state[1]
+	print("Sidewalk clearance ",mid," ",bypass.state[1])
+	assert(bypass.state[1].x>36. and mid.w<-.6)
+	for tick in 120: bypass.advance(1./60.,4.-tick/60.,witness,false,true)
+	assert(bypass.state[1]==mid)
 	var turn := Flow.new(1)
 	turn.state[0] = Vector4(-65.,7.,0.,0.)
 	for tick in 480:
@@ -148,7 +162,11 @@ func verify_districts():
 		for key in city.tiles: assert(not chapter.skyline.cells.has(key))
 		assert(chapter.has_node("Summit%d"%i))
 		var cover: Vector4 = chapter.rain_material.get_shader_parameter("shelter")
-		var stop: Vector3 = tile.get_node("TransitShelter").global_position
+		var shelter = tile.get_node("TransitShelter")
+		var stop: Vector3 = shelter.global_position
+		assert(shelter.get_node("Canopy").mesh.get_aabb().size.x>6.)
+		assert(shelter.get_node("SafetyGlass").mesh.surface_get_material(0).transparency==BaseMaterial3D.TRANSPARENCY_ALPHA)
+		assert(shelter.find_children("*","Skeleton3D",true,false).size()==1)
 		assert(Vector2(cover.x,cover.y).is_equal_approx(Vector2(stop.x,stop.z)))
 		for label in ["TransitShelter","PromenadeLamp","Boulevard","Venue/RoomJoinery"]:
 			assert(tile.has_node(label))
@@ -223,16 +241,21 @@ func verify_districts():
 	var car = chapter.actors[0]
 	var before: Vector3 = car.position
 	assert(chapter.cars[0].visible and not chapter.proxies[0].visible)
+	assert(chapter.cars[0].has_node("Cabin") and not chapter.proxies[0].has_node("Cabin"))
+	assert(chapter.cars[0].mesh.surface_get_material(3).transparency==BaseMaterial3D.TRANSPARENCY_ALPHA)
 	p.position.z = 50.1
 	chapter._update_life(0.)
 	assert(car.position.is_equal_approx(before))
 	assert(chapter.axles[0].size()==2 and chapter.tails[0].emission_energy_multiplier>4.)
 	var rig = chapter.walkers[1]
-	assert(rig.multimesh.instance_count==14)
+	assert(rig.rig.get_bone_count()==13 and rig.garment.skin.get_bind_count()==13)
+	var knee: int = rig.rig.find_bone("shin_l")
 	rig.pose(.76,1.55)
-	assert(rig.knee_flex>.7)
+	rig._apply(.18)
+	var moving: Quaternion = rig.rig.get_bone_pose_rotation(knee)
 	rig.pose(.76,0.)
-	assert(is_zero_approx(rig.knee_flex))
+	rig._apply(.18)
+	assert(moving.angle_to(rig.rig.get_bone_pose_rotation(knee))>.01)
 	assert(city.tiles[city.center].get_node("Crossing").get_child(0).multimesh.instance_count==16)
 	for tick in 24: chapter._update_life(1./60.)
 	assert(chapter.axles[0][0].rotation.x<0. and chapter.tails[0].emission_energy_multiplier<1.)

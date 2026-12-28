@@ -80,7 +80,7 @@ func setup(manager):
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
-	passenger.setup(city.canal.shape,city.canal.cloth,RED,7)
+	passenger.setup(RED,7,"Office")
 	passenger.rotation.y = PI*.5
 	for i in 3: _station(i)
 	_refresh()
@@ -145,7 +145,8 @@ func _pose(t: float):
 	var walk := smoothstep(0.,1.,t)-smoothstep(TIME-1.,TIME,t)
 	passenger.position = Vector3(3.2-3.85*walk,0,0)
 	passenger.rotation.y = PI*.5 if t<TIME*.5 else -PI*.5
-	passenger.pose(3.85*walk,1.5 if walk>0. and walk<1. else 0.)
+	var metres := 3.85*(walk if t<TIME*.5 else 2.-walk)
+	passenger.pose(metres,1.5 if walk>0. and walk<1. else 0.)
 
 func _physics_process(dt: float):
 	if city.scene.transit.opened: return

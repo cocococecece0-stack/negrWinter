@@ -1,6 +1,7 @@
 extends RefCounted
 ## Signed world coordinates in the chapter's XZ plane. One state per pooled
-## actor: longitudinal position, speed, distance travelled, brake lamps.
+## actor: longitudinal position, speed, distance travelled, brake lamps
+## (lateral avoidance in metres for walkers, dwell time for the visitor).
 const GREEN := 0
 const AMBER := 1
 const RED := 2
@@ -101,6 +102,7 @@ func advance(dt: float, time: float, player: Vector3, wet: bool, reverse: bool):
 			state[i] = s
 		if vertical and is_equal_approx(lane,-8.8) and absf(s.x-26.)<6.:
 			lane += 1.05*(1.-smoothstep(3.5,6.,absf(s.x-26.)))
+		if i%3!=0: lane+=s.w
 		positions[i] = Vector2(lane,s.x) if vertical else Vector2(s.x,lane)
 	if reverse or dt<=0.: return
 	# All decisions see the same position snapshot, independent of loop order.
@@ -132,7 +134,8 @@ func _step(i: int, dt: float, time: float, player: Vector3, wet: bool):
 	var road := roundf((pos.x if vertical else pos.y)/100.)*100.
 	var gap := 100.
 	var decel := (3.8 if wet else 5.2) if car else 3.
-	var cruise := (6.8 if wet else 8.5) if car else 1.55
+	var cruise := (6.8 if wet else 8.5) if car else 1.36+.072*(i%6)
+	if not car and wet: cruise+=.24
 	var stop := CAR_STOP if car else WALK_STOP
 	var crossing := roundf(s.x/100.)*100.
 	var to_center := (crossing-s.x)*direction
@@ -149,8 +152,24 @@ func _step(i: int, dt: float, time: float, player: Vector3, wet: bool):
 		if car and phase(time,vertical)==AMBER and s.y*s.y>2.*decel*(to_center-stop+.2):
 			red = false
 		if red: gap = maxf(0.,to_center-stop)
+	# Once a walker has entered the crossing, speed up to clear the
+	# conflicting lane before the other direction gets green.
+	var side_step := 0.
+	if not car and absf(to_center)<WALK_STOP-.01:
+		var left := 2.*HALF-fposmod(time+(0. if vertical else HALF),2.*HALF)-HALF
+		if left>0.: cruise = maxf(cruise,clampf((to_center+WALK_STOP)/maxf(left-2.,.1),1.4,2.94))
 	if player.y<2.5:
 		var delta := Vector2(player.x,player.z)-pos
+		if not car and absf(to_center)>15.:
+			var outward := signf((pos.x if vertical else pos.y)-road)
+			var distance := delta.dot(forward)
+			var offset := (delta.x if vertical else delta.y)+s.w
+			# Only step away from the kerb, never into the next traffic lane.
+			# At the stop shelter and above the station throat, wait instead.
+			var shelter := vertical and is_equal_approx(road,0.) and absf(s.x-26.)<6.
+			if not shelter and absf(offset)<.81 and distance> -1.35 and distance<4.4:
+				side_step = outward*clampf(1.04+offset*outward,.42,1.29)
+				side_step *= 1.-smoothstep(2.15,4.4,distance)
 		if absf(delta.cross(forward))<(1.6 if car else .78) and delta.dot(forward)>0.:
 			gap = minf(gap,maxf(0.,delta.dot(forward)-(3.35 if car else 1.05)))
 	for j in positions.size():
@@ -170,7 +189,9 @@ func _step(i: int, dt: float, time: float, player: Vector3, wet: bool):
 	var speed := move_toward(s.y,target,dt*(decel if target<s.y else (2.6 if car else 2.)))
 	var travel := minf(gap,speed*dt)
 	if travel>=gap: speed = 0.
-	state[i] = Vector4(s.x+travel*direction,speed,s.z+travel,float(speed<s.y-.001 or speed<.05))
+	var aux := float(speed<s.y-.001 or speed<.05)
+	if not car: aux = move_toward(s.w,side_step,dt*.87)
+	state[i] = Vector4(s.x+travel*direction,speed,s.z+travel,aux)
 
 func _turn(i: int, dt: float, initial: float, player: Vector3):
 	# Dead ends by the two archive towers. Cars follow a half circle between

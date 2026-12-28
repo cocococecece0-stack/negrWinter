@@ -453,12 +453,6 @@ func _build_life():
 	var mobile := OS.has_feature("mobile") or OS.has_feature("ios")
 	var fleet := preload("res://native/aurelia_art/fleet.gd").new(city.Visual.mobile())
 	headlamp = fleet.heads
-	var shape := SphereMesh.new()
-	shape.radial_segments = 10
-	shape.rings = 5
-	var cloth := StandardMaterial3D.new()
-	cloth.vertex_color_use_as_albedo = true
-	cloth.roughness = .86
 	flow = Flow.new(12 if mobile else 24)
 	flow.enable_visits()
 	beam_limit = 1 if mobile else 2
@@ -495,9 +489,9 @@ func _build_life():
 		else:
 			var walker := Walker.new()
 			actor.add_child(walker)
-			walker.setup(shape,cloth,TONES[i%4],i)
+			walker.setup(TONES[i%4],i,"Office")
 			walkers[i] = walker
-			attire[i] = fittings.wardrobe(walker,i)
+			attire[i] = walker.rig
 
 
 func _update_life(dt: float):
@@ -550,13 +544,12 @@ func _update_life(dt: float):
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
 			cars[i].visible = close
 			proxies[i].visible = not close
+			if close:
+				preload("res://native/living/cabin.gd").tick(cars[i],axles[i][0],motion,flow.turns[i],dt,clock,raining)
 			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
 			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
-			if distance<29.:
-				var stride := .43*sin(motion.z*TAU/1.52)*clampf(motion.y/1.55,0.,1.)
-				attire[i].position.y = .75*(cos(stride)-1.)
 	for id in beams:
 		var beam: SpotLight3D = beams[id]
 		beam.visible = id==first or (beam_limit>1 and id==second)

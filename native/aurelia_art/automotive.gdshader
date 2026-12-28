@@ -2,6 +2,8 @@ shader_type spatial;
 uniform vec3 enamel : source_color;
 uniform float number;
 uniform float rain;
+uniform float sweep;
+uniform float indicator;
 uniform sampler2D stamp : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D deposits : filter_linear_mipmap, repeat_enable;
 varying vec3 p;
@@ -9,6 +11,15 @@ varying flat float kind;
 void vertex(){
 	kind = UV2.x;
 	p = VERTEX;
+	// Sweep only the two wiper linkages from fastback.py on the inclined glass.
+	if(kind==4. && p.z<-.85 && p.z> -1.09 && p.y>1.011 && abs(p.x)<.702) {
+		vec3 root = vec3(sign(p.x)*.365+.196,1.052,-1.056);
+		vec3 tangent = normalize(vec3(0.,.576,1.));
+		float a = -sweep*.83;
+		vec2 local = vec2(p.x-root.x,dot(p-root,tangent));
+		vec2 shift = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*local-local;
+		VERTEX += vec3(shift.x,0.,0.)+tangent*shift.y;
+	}
 }
 void fragment(){
 	float side = smoothstep(.66,.89,abs(p.x));
@@ -53,6 +64,10 @@ void fragment(){
 		metal = 0.;
 		rough = .687;
 	}
+	float lens = smoothstep(.715,.81,-p.x)*(1.-smoothstep(.85,.902,-p.x));
+	float edge = step(1.93,abs(p.z))*step(.54,p.y)*step(p.y,1.03);
+	float repeat_lamp = step(1.01,-p.x)*step(.975,p.y)*step(p.z,-.36);
+	EMISSION = vec3(2.8,.62,.019)*indicator*max(lens*edge,repeat_lamp);
 	ALBEDO = base;
 	METALLIC = metal;
 	ROUGHNESS = rough;

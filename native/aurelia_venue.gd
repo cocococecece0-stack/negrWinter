@@ -233,6 +233,15 @@ func _cafe():
 			_box(counter+Vector3(0,.88,j*.68-.9),Vector3(.4,.5,.42),DARK)
 	# Seating from the arcade continues along the back of the room.
 	for x in [-4,0,4]:
+		if x!=0:
+			var guest := preload("res://native/aurelia_walker.gd").new()
+			guest.seated = true
+			guest.setup(Color("786050") if x<0 else Color("263347"),7+x,"Office")
+			guest.position = Vector3(x,.595-.454*guest.scale.y,back-1.31)
+			_box(Vector3(x,guest.position.y-.034,back-1.792),Vector3(1.28,.054,.34),DARK,3)
+			for axis in [-.56,.56]:
+				_box(Vector3(x+axis,guest.position.y*.5-.055,back-1.792),Vector3(.059,guest.position.y+.05,.269),BRASS)
+			add_child(guest)
 		_box(Vector3(x,.27,back-1.1),Vector3(2.8,.65,.84),COLORS[1],0,true)
 		_box(Vector3(x,.79,back-.77),Vector3(2.8,.48,.17),DARK)
 	var speaker := AudioStreamPlayer3D.new()

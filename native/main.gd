@@ -400,6 +400,7 @@ func goal():
 
 
 func travel(n):
+	car.cockpit = false
 	car.occupied = false
 	hero.show()
 	var p = retreat.BATH_ENTRANCE if n == 6 else (points[n] if n < 5 else city.gates[next_gate] + Vector3(0, 1, 7))
@@ -541,6 +542,10 @@ func command(key):
 		return
 	if key == KEY_G and ui.menu == "":
 		use_wall()
+		return
+	if key == KEY_C and ui.menu == "" and car.occupied:
+		car.cockpit = not car.cockpit
+		camera_ready = false
 		return
 	if key == KEY_E and ui.menu == "":
 		use_car()
@@ -712,6 +717,7 @@ func use_car():
 			exit = car.position - side * 2.35
 		if car.blocked(exit, .39):
 			return
+		car.cockpit = false
 		car.occupied = false
 		car.velocity = 0.0
 		for l in car.head:
@@ -737,11 +743,18 @@ func use_car():
 
 
 func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
-	car.step(dt, direction, brake, boost)
+	car.step(dt, direction, brake, boost, weather!=1)
 	hero.position = car.position
 	yaw = car.heading
 	pitch = -.10
 	var front := Vector3(-sin(yaw), 0, -cos(yaw))
+	light.position = car.position + Vector3.UP * 4.
+	rain.position = car.position + Vector3.UP * 14.
+	if car.cockpit:
+		cam.position = car.to_global(Vector3(-.35,1.302,.065))
+		cam.rotation = Vector3(-.081,yaw,0.)
+		camera_ready = true
+		return
 	var base: Vector3 = car.position + Vector3.UP * 1.15
 	var end: Vector3 = base - front * (5.7 + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
 	for entry in city.solids:
@@ -757,8 +770,6 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 		cam.position = cam.position.lerp(end, 1.0 - exp(-11.0 * dt))
 	cam.look_at(base + front * 3.0, Vector3.UP)
 	camera_ready = true
-	light.position = car.position + Vector3.UP * 4.
-	rain.position = car.position + Vector3.UP * 14.
 
 
 func move(dt):

@@ -327,9 +327,38 @@ func build(vehicle:Node3D)->void:
 	wheel.inner_radius=.125
 	wheel.rings=40
 	wheel.ring_segments=12
-	var steering:MeshInstance3D=car.mesh_piece(wheel,trim,Vector3(-.35,1.09,-.46),car)
-	steering.rotation.x=PI*.42
-	oval(Vector3(-.35,1.09,-.45),Vector3(.12,.10,.06),interior,car)
+	car.add_child(car.column)
+	car.column.position = Vector3(-.35,1.075,-.452)
+	car.column.rotation.x = -.266
+	var steering: MeshInstance3D = car.mesh_piece(wheel,trim,Vector3.ZERO,car.column)
+	steering.rotation.x = PI*.5
+	for j in [-1,0,1]:
+		var v := Vector3(.136*j,-.127 if j==0 else -.012,0.)
+		rod([Vector3.ZERO,v],.012,trim,car.column)
+		rod([v*.43,v*.92],.006,car.metal,car.column)
+	oval(Vector3.ZERO,Vector3(.12,.10,.062),interior,car.column)
+	batch_materials(car.column,[])
+	var pod := Vector3(-.35,1.119,-.586)
+	oval(pod,Vector3(.206,.174,.068),trim,car)
+	for j in 21:
+		var axis := Vector3.UP.rotated(Vector3.BACK,2.18-4.36*j/20.)
+		var at := pod+Vector3.BACK*.039
+		rod([at+axis*(.048 if j%5==0 else .055),at+axis*.063],.0017,car.light_material,car)
+	car.add_child(car.gauge)
+	car.gauge.position = pod+Vector3.BACK*.043
+	rod([Vector3.DOWN*.009,Vector3.UP*.052],.003,car.tail_material,car.gauge)
+	# Hinge in the windshield plane so the sweep clears the dashboard.
+	for side in [-1.,1.]:
+		var hinge := Node3D.new()
+		hinge.position = Vector3(side*.317+.153,1.068,-.916)
+		hinge.rotation.x = .766
+		car.add_child(hinge)
+		var blade := Node3D.new()
+		hinge.add_child(blade)
+		car.blades.append(blade)
+		rod([Vector3.ZERO,Vector3(-.175,.066,0.)],.009,trim,blade)
+		rod([Vector3(-.427,.056,0.),Vector3(.077,.072,0.)],.011,trim,blade)
+		batch_materials(blade,[])
 	var grille:=box(Vector3(0,.53,-2.207),Vector3(.91,.19,.025),trim,car)
 	grille.rotation.x=-.06
 	for k in 7:rod([Vector3(-.41,.458+k*.023,-2.225),Vector3(.41,.458+k*.023,-2.225)],.007,car.metal,car)

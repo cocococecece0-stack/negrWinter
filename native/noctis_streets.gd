@@ -30,7 +30,7 @@ var signs: Array[Label3D] = []
 var indicators: Array[StandardMaterial3D] = []
 var workshops: Array[Market] = []
 var machines: Array[Node3D] = []
-var actors: Array[MultiMeshInstance3D] = []
+var actors: Array[Node3D] = []
 var steps := [0.,0.,0.,0.,0.,0.]
 var goals := [1,1,1,1,1,1]
 var pauses := [0.,0.,1.,1.,2.,2.]
@@ -39,15 +39,10 @@ var speech := ""
 var speaker := -1
 var remaining := 0.
 var clock := 0.
-var shape := SphereMesh.new()
-var cloth := StandardMaterial3D.new()
 
 func setup(owner_city):
 	night = owner_city
 	city = night.city
-	shape.radial_segments = 10
-	shape.rings = 5
-	cloth.vertex_color_use_as_albedo = true
 	var value = city.scene.world.progress.get(KEY,0)
 	if value is int or value is float:
 		if value>=0 and value<=7 and int(value)==value:
@@ -132,8 +127,9 @@ func _terrace(i: int):
 	for job in 2:
 		var actor := Walker.new()
 		add_child(actor)
-		actor.setup(shape,cloth,COLORS[i] if job==0 else Color("9a94be"),i*2+job)
+		actor.setup(COLORS[i] if job==0 else Color("9a94be"),i*2+job,"Guild")
 		actor.position = base+Vector3(-2,-.09,84) if job==0 else base+Vector3(-15,-.09,69+i)
+		actor.busy = job==0
 		actors.append(actor)
 
 # LanternHall projects beyond the original boxes at z=79.7 and x=±12.
