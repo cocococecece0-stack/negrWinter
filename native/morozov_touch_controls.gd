@@ -5,6 +5,7 @@ var player: CharacterBody3D
 var enabled := false
 var finished := false
 var touches: Dictionary = {}
+var menu_presses := {}
 var stick_index := -1
 var look_index := -1
 var stick := Vector2.ZERO
@@ -89,11 +90,22 @@ func handle_touch(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		var index: int = event.index
 		if not event.pressed or event.canceled:
+			var key: String = touches.get(index, "")
+			var tap: bool = menu_presses.has(index) and not event.canceled and event.position.distance_to(menu_presses[index]) <= 20.
+			menu_presses.erase(index)
 			_release(index, event.canceled)
+			if tap:
+				_menu_action(key)
 		elif not touches.has(index):
 			_press(index, event.position, screen)
 	elif event is InputEventScreenDrag and touches.has(event.index):
 		var role: String = touches[event.index]
+		if menu_presses.has(event.index) and event.position.distance_to(menu_presses[event.index]) > 20.:
+			menu_presses.erase(event.index)
+			if look_index == -1:
+				look_index = event.index
+				touches[event.index] = "look"
+				role = "look"
 		if role == "stick":
 			_move_stick(event.position, screen)
 		elif role == "look":
@@ -126,13 +138,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		if pos.distance_to(screen * ACTIONS[key]) <= button_radius(screen) * 1.25:
 			touches[index] = key
 			match key:
-				"CITY": get_parent().call_deferred("return_to_city")
-				"SKY":
-					if scene.districts.active:
-						scene.transit.toggle()
-						return
-					var weather = get_parent().get_node("Weather")
-					weather.set_weather(weather.mode + 1)
+				"CITY", "SKY": menu_presses[index] = pos
 				"JUMP": player.touch_jump = player.is_physics_processing()
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()
@@ -142,6 +148,16 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 	if look_index == -1 and pos.x > screen.x * .40:
 		look_index = index
 		touches[index] = "look"
+
+func _menu_action(key: String) -> void:
+	var scene = get_parent()
+	if key == "CITY":
+		scene.call_deferred("return_to_city")
+	elif scene.districts.active:
+		scene.transit.toggle()
+	else:
+		var weather = scene.get_node("Weather")
+		weather.set_weather(weather.mode + 1)
 
 func _release(index: int, canceled: bool) -> void:
 	if not touches.has(index):
@@ -165,6 +181,7 @@ func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
 
 func reset_touches() -> void:
+	menu_presses.clear()
 	touches.clear()
 	stick_index = -1
 	look_index = -1

@@ -6,6 +6,7 @@ var ui
 var pad = Vector2.ZERO
 var center = Vector2.ZERO
 var hands = {}
+var atlas_presses := {}
 var buttons = []
 var size = Vector2.ZERO
 var inset = 0.
@@ -76,6 +77,7 @@ func layout():
 func reset():
 	pad = Vector2.ZERO
 	hands.clear()
+	atlas_presses.clear()
 	queue_redraw()
 
 
@@ -214,6 +216,12 @@ func handle(e):
 			if hands.get(e.index, 0) == -2:
 				pad = Vector2.ZERO
 			hands.erase(e.index)
+			if atlas_presses.has(e.index):
+				var start: Vector2 = atlas_presses[e.index]
+				atlas_presses.erase(e.index)
+				if not e.canceled and ui.menu == "" and start.distance_to(e.position) <= 20.:
+					game.command(KEY_M)
+					update_state()
 			queue_redraw()
 			return
 		if hands.has(e.index):
@@ -223,7 +231,9 @@ func handle(e):
 				continue
 			var action = b[1]
 			hands[e.index] = action
-			if action == -4:
+			if action == KEY_M:
+				atlas_presses[e.index] = e.position
+			elif action == -4:
 				stick_on_right = not stick_on_right
 				save_input_prefs()
 				layout()
@@ -249,6 +259,10 @@ func handle(e):
 		elif not held(-3) and e.position.distance_to(center) >= 155:
 			hands[e.index] = -3
 	elif e is InputEventScreenDrag:
+		if atlas_presses.has(e.index) and e.position.distance_to(atlas_presses[e.index]) > 20.:
+			atlas_presses.erase(e.index)
+			if not held(-3):
+				hands[e.index] = -3
 		var mode = hands.get(e.index, 0)
 		if mode == -2:
 			stick(e.position)
@@ -359,7 +373,7 @@ func _draw():
 
 
 func _notification(what):
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		reset()
 
 

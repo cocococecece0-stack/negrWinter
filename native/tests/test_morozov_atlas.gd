@@ -12,7 +12,18 @@ func _run():
 	await process_frame
 	await process_frame
 	var game = current_scene
-	game.command(KEY_M)
+	var pad = game.ui.touch
+	var atlas: Vector2 = pad.buttons[0][0].get_center()
+	assert(pad.buttons[0][1]==KEY_M)
+	pad.simulate(1,atlas,true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.relative = Vector2(0,96)
+	drag.position = atlas+drag.relative
+	pad.handle(drag)
+	pad.simulate(1,atlas,false)
+	assert(game.ui.menu=="" and pad.hands.is_empty())
+	pad.press(KEY_M)
 	assert(game.ui.menu == "map")
 	game.ui.touch.press(KEY_8)
 	await process_frame

@@ -3,6 +3,7 @@ var scene
 var panel := PanelContainer.new()
 var entries: Array[Label] = []
 var opened := false
+var previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
 var resume: Label
 var title: Label
 var local_row := HBoxContainer.new()
@@ -70,6 +71,12 @@ func toggle():
 	panel.visible = opened
 	var touch = scene.get_node("TouchControls")
 	touch.reset_touches()
+	if not touch.enabled:
+		if opened:
+			previous_mouse_mode = Input.mouse_mode
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		else:
+			Input.mouse_mode = previous_mouse_mode
 	var frozen: bool = opened or (scene.mission.completed and not scene.districts.active)
 	scene.player.set_physics_process(not frozen)
 	scene.player.set_process_unhandled_input(not frozen)
@@ -165,7 +172,7 @@ func _input(event: InputEvent):
 			elif event.keycode >= KEY_1 and event.keycode <= KEY_9: choose(event.keycode-KEY_1)
 		else: return
 		get_viewport().set_input_as_handled()
-	elif opened and event is InputEventMouseButton and event.pressed:
+	elif opened and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		handle(event.position)
 		get_viewport().set_input_as_handled()
 
