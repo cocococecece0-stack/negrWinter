@@ -19,6 +19,13 @@ func replace(node: MeshInstance3D, city):
 	if not stock.has(key): stock[key] = build(area,key.y>0,key.z)
 	node.mesh = stock[key]
 	node.material_override = city.chapter.art.lobby
+	if key.y==0 and not node.has_node("Oriel"):
+		var bays: int = [8,6,10,9][area]
+		var pitch := 20./bays
+		var door := clampi(roundi(((key.z%3-1)*4.62+10.)/pitch-.5),1,bays-2)
+		var mid := door+2 if door<bays/2 else door-1
+		var at := Vector3(mid*pitch-10.,.358,10.35)
+		preload("res://native/living/bay.gd").fit(node,at,2+(area+key.z)%4,Vector3((pitch-.16)/1.2,1.65,1.14))
 	node.set_meta("retail",area)
 
 func build(area: int, arcade: bool, variant: int) -> Mesh:

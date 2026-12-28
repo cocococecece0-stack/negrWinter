@@ -52,6 +52,9 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		# Scale in parent axes after rotating, so a rectangular footprint fits
 		# exactly even if the short elevation faces the other street.
 		node.transform = Transform3D(Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*Basis(Vector3.UP,orient*PI*.5),Vector3(p.x,-.09,p.z))
+		if district<8 and not open and omit!=0 and variant%2==0:
+			var style := (4 if district in [1,2,3,6,7] else 2 if district in [4,5] else 0)+int(variant==2)
+			preload("res://native/living/bay.gd").fit(node,Vector3(-5.,.783,10.375),style,Vector3(1.,.968,.78))
 		if district==1 and variant!=3:
 			if not roofs.has(variant): roofs[variant] = _gable(variant)
 			var roof := Kit.place(body,roofs[variant],"SnowRoof",155.)

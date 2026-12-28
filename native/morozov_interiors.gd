@@ -98,6 +98,8 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 			base.get_shader_parameter(["plaster","plaster_n","plaster_arm"][index]))
 	walls.material_override = finish
 	preload("res://native/morozov_rooms.gd").new().build(room, label)
+	var display_id := ["Flat 01","Flat 02","Shop","Workshop"].find(label)
+	preload("res://native/living/bay.gd").fit(room,Vector3(0,.962,-3.357),[0,1,4,5][display_id],Vector3(.853,.874,.321))
 	var key := label.to_lower().replace(" ","")
 	suites[key] = room.get_node("Fittings")
 
@@ -184,6 +186,14 @@ func _update_device(id: String) -> void:
 			pending_doors[id] = true
 			return
 		pending_doors.erase(id)
+		if door.position!=destination and door.is_inside_tree():
+			var slab := door.get_child(0) as MeshInstance3D
+			var earlier: Tween = slab.get_meta("slide") if slab.has_meta("slide") else null
+			if earlier and earlier.is_valid(): earlier.kill()
+			slab.position += door.position-destination
+			var slide := slab.create_tween()
+			slide.tween_property(slab,"position",Vector3.ZERO,.275).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			slab.set_meta("slide",slide)
 		door.position = destination
 		door.visible = true
 		if on: _floor_resident(id.get_base_dir().get_file(),true)

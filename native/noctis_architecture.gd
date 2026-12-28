@@ -168,4 +168,6 @@ static func workshop(body: Node3D, guild: int):
 			var x := (j-(bays-1)*.5)*4.42
 			m.lancet(Vector3(x,.94,0),2.32,6.03,Kit.PANES[(j+guild)%3])
 			if j>0: m.buttress(Vector3(x-2.21,0,0),7.97)
+	for side in [-1.,1.]:
+		preload("res://native/living/bay.gd").fit(body,Vector3(side*7.36,1.,79.235),6+(guild+int(side>0))%2,Vector3(.88,1.35,.83),PI)
 	Kit.place(body,m.bake(),"LanternHall",108.)

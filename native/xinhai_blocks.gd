@@ -101,6 +101,9 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 	var facade := Kit.place(body,modules[key],"CanalFront",85.,null if open or workshop else modules.shade)
 	facade.position = center+Vector3(0,-.09,-signf(center.z)*10.)
 	if center.z>0.: facade.rotation.y = PI
+	if not open and not workshop:
+		var axis := -6.45 if plan%3!=0 else 6.45
+		preload("res://native/living/bay.gd").fit(facade,Vector3(axis,.417,.478),4+plan%2,Vector3(1.51,1.042,.937))
 	if not open and not workshop: facade.set_meta("market_bay",plan)
 	if not modules.has(plan):
 		var roof := preload("res://native/facades/crowns.gd").new()
