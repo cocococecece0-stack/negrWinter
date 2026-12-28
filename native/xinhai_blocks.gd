@@ -13,10 +13,12 @@ const SHOP := ["ЧАЙ","ШЁЛК","КНИГИ","ФАРФОР","САД","РЫН�
 var modules := {}
 var column := BoxShape3D.new()
 var distance_mat := ShaderMaterial.new()
+const Palette = preload("res://native/facades/palette.gd")
+var palette: Palette
 
 func _init():
 	column.size = Vector3(.31,4.65,.4)
-	distance_mat.shader = preload("res://native/xinhai_distance.gdshader")
+	distance_mat.shader = preload("res://native/facades/skyline.gdshader")
 
 static func style(cell: Vector2i, index: int) -> int:
 	if cell==Vector2i.ZERO and index==0: return 3
@@ -41,7 +43,12 @@ static func rise(plan: int) -> float:
 func block(city, body, towers: Array, street: Array, center: Vector3, height: float, open: bool, plan: int):
 	var lock: bool = body.position==Vector3(12000,0,0)
 	var base := 6. if open else 0.
+	if not palette:
+		palette = Palette.new()
+		palette.setup(city)
 	var tone: Color = TONES[plan]
+	# Both the local and distant MultiMesh carry this opaque plan index.
+	tone.a = float(plan+1)/8.
 	var p := center+Vector3.UP*((height+base)*.5-.09)
 	var size := Vector3(26,height-base,20)
 	towers.append([p,size,tone])
@@ -51,7 +58,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		var foot := top+Vector3(tier[0],tier[3]*3.15,0)
 		var h := float(tier[4])*3.15
 		towers.append([foot+Vector3.UP*h*.5,Vector3(tier[1],h,tier[2]),tone.lightened(.07)])
-		if not lock: street.append([foot+Vector3.UP*.08,Vector3(tier[1]+.82,.25,tier[2]+.82),GOLD,3])
+		if not lock: street.append([foot+Vector3.UP*.08,Vector3(tier[1]+.82,.25,tier[2]+.82),Color("626760") if plan%2==0 else Color("8f7655"),3])
 	# Full-height service spine on the outward flank, never over the line.
 	var width := 2.8+plan%3
 	var spine := center+Vector3(signf(center.x)*13.65,height*.5,(-1 if plan%2 else 1)*4.)
