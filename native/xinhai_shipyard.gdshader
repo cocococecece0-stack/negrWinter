@@ -9,9 +9,8 @@ uniform sampler2D steel_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D slab : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D slab_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slab_arm : repeat_enable, filter_linear_mipmap;
-uniform sampler2D pavers : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D pavers_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D pavers_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D deck : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D deck_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform bool night;
 uniform bool wet;
 uniform vec3 horizon : source_color;
@@ -68,12 +67,25 @@ void fragment(){
 		rough = .32;
 	} else if(kind==0. || kind==15.) {
 		bool apron = kind==15.;
+		// Formwork belongs on the walls only. Break the industrial apron at
+		// its existing saw cuts and change the origin per concrete pour.
+		vec2 pour = floor((site.xz+vec2(.85,1.8))/vec2(4.5,3.6)+.5);
+		float lot = xh_hash(pour);
+		vec2 uv = metres*.5 + vec2(lot,fract(lot*17.));
+		vec2 dx = dFdx(metres)*.5;
+		vec2 dy = dFdy(metres)*.5;
 		vec2 st = metres/2.1023;
-		vec3 concrete = texture(slab,st).rgb;
-		rgb *= concrete*2.81;
+		vec4 bed = vec4(0.);
+		if (apron) {
+			bed = textureGrad(deck,uv,dx,dy);
+			float luma = pow(bed.r,2.2);
+			rgb = vec3(1.04,.985,.913)*luma*(.81+.28*lot);
+		} else {
+			rgb *= texture(slab,st).rgb*2.81;
+		}
 		if(near_m>0.){
-			vec2 arm = texture(slab_arm,st).rg;
-			bump = texture(slab_n,st).rgb;
+			vec2 arm = apron ? bed.ba : texture(slab_arm,st).rg;
+			bump = apron ? textureGrad(deck_n,uv,dx,dy).rgb : texture(slab_n,st).rgb;
 			rough = clamp(arm.y,.65,.95);
 			ao = arm.x;
 			if(apron){
@@ -101,16 +113,24 @@ void fragment(){
 				float lateral = turn.x<0. ? turn.y+5. : length(turn)-5.;
 				float track = abs(abs(lateral)-.687);
 				float tyre = (1.-smoothstep(.057,.166,track))*(1.-smoothstep(-.42,.0,turn.y));
-				vec2 grit = texture(pavers_arm,site.xz*.53).rg;
+				float low = 1.-smoothstep(.81,.893,bed.g);
+				vec2 grit = vec2(arm.r,low);
+				// Accumulation between the steel flange and concrete follows
+				// the measured pits, including where the apron is sheltered.
+				float rust = (1.-smoothstep(.06,.48,rail))*(.27+.68*low);
+				rgb *= mix(vec3(1.),vec3(.64,.41,.29),rust);
+				rgb *= 1.-.29*low-.17*joint;
+				ao *= 1.-.31*low;
+				rough = mix(rough,.44,film*.81);
+				bump.xy = .5+(bump.xy-.5)*(1.29-.54*film);
 				float rubber = tyre*smoothstep(.26,.87,grit.y+.38*(1.-arm.x));
 				vec2 patch = site.xz-vec2(west ? -13.1 : 27.8,west ? 1.74 : -2.04);
 				float oil = 1.-smoothstep(.49,.92,length(patch*vec2(.68,1.35))+.44*(grit.y-.5)+.23*(arm.x-.7));
 				rgb *= 1.-.34*rubber;
 				rgb = mix(rgb,rgb*vec3(.35,.31,.27),oil);
 				rough = mix(rough,.283+.084*grit.x,oil);
-				bump.xy += .18*(texture(pavers_n,st*2.73).rg-.5);
 				if(wet) {
-					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint,xh_yard_exposure(site.xz),1.-arm.r,1.);
+					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint+.26*(low-.42),xh_yard_exposure(site.xz),1.-arm.r,1.);
 					rgb *= 1.-.31*sat.x;
 					rough = mix(rough,.41+.13*arm.y,sat.x*(1.-oil));
 					rough = mix(rough,.092,sat.y);
