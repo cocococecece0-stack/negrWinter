@@ -57,7 +57,7 @@ class Order:
         p = []
         for d, order in [(width,range(steps+1)),(0.,reversed(range(steps+1)))]:
             for i in order:
-                a = pi*.5 + (i/steps-.5)*angle
+                a = math.copysign(pi*.5,angle) + (i/steps-.5)*angle
                 p.append((x+(r+d)*cos(a), y+(rise+d)*sin(a)))
         self.prism(p,z-depth*.5,z+depth*.5,mat)
 
@@ -75,8 +75,10 @@ class Order:
             f.material_index = slot
             f[occlusion] = ao
         bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+        # A bevel reindexes vertices. Keep the original edge handles for each solid.
+        original = list(bm.verts)
         for lo,hi,width in self.edges:
-            edges = [e for e in bm.edges if lo<=e.verts[0].index<hi and lo<=e.verts[1].index<hi]
+            edges = list(dict.fromkeys(e for v in original[lo:hi] for e in v.link_edges))
             bmesh.ops.bevel(bm,geom=edges,offset=width,segments=1,affect='EDGES',clamp_overlap=True)
         bmesh.ops.triangulate(bm,faces=list(bm.faces))
         bm.normal_update()
