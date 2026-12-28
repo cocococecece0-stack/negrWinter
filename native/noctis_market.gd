@@ -31,8 +31,10 @@ static func _gear(m: M, p: Vector3, r: float, teeth: int):
 # Warp follows two tensioned cross rails. Weft sags between the four uprights.
 static func _sail(u: float, t: float) -> Vector3:
 	var loose := sin(PI*u)
-	var sag := sin(PI*t)
-	var pleat := sin(u*TAU*8.-.46*t)*(.034+.044*t)
+	# Tension the cloth over both rails, leave the centre loose.
+	var free := 1.-smoothstep(1.65,2.6,absf((u-.5)*6.4))
+	var sag := sin(PI*t)*free
+	var pleat := sin(u*TAU*8.-.46*t)*(.034+.044*t)*free
 	return Vector3((u-.5)*6.4,4.99-1.24*t-loose*(.31+.09*t)-.34*sag+pleat,5.18*t-2.54)
 
 static func _awning(m: M, i: int):
@@ -60,6 +62,9 @@ static func _awning(m: M, i: int):
 		m.strip(hem+Vector3.BACK*.012,rim+Vector3.BACK*.012,.033,Vector3.BACK,M.BRASS,M.CLOTH)
 		m.fine_detail = false
 
+static func _rafter(x: float, t: float) -> Vector3:
+	return _sail(.5+x/6.4,t)-Vector3.UP*.108
+
 static func _stall(i: int) -> M:
 	var m := M.new()
 	# Joined counter occupies the original 5.8 by 4 collision footprint.
@@ -68,13 +73,13 @@ static func _stall(i: int) -> M:
 	for s: int in [-1,1]:
 		var x := s*2.78
 		for z: float in [-1.86,1.86]:
-			var h := 4.76 if z<0 else 3.69
+			var h := _rafter(x,(z+2.54)/5.18).y+.064
 			m.box(Vector3(x,h*.5-.1,z),Vector3(.173,h,.17),OAK,M.ASH)
 			m.box(Vector3(x,.082,z),Vector3(.237,.36,.25),M.IRON,M.METAL)
-			m.beam(Vector3(x,h-1.06,z),Vector3(x*.67,h-.26,z),.13,.13,WALNUT,M.ASH)
+			m.beam(Vector3(x,h-1.06,z),_sail(.5+x*.67/6.4,0. if z<0 else 1.)-Vector3.UP*.16,.13,.13,WALNUT,M.ASH)
 		m.box(Vector3(0,.419,1.81*s),Vector3(5.52,.93,.091),WALNUT,M.ASH)
 		m.box(Vector3(x,.419,0),Vector3(.095,.93,3.57),WALNUT,M.ASH)
-		m.beam(Vector3(x,4.8,-2.55),Vector3(x,3.55,2.64),.11,.11,OAK,M.ASH)
+		m.beam(_rafter(x,0.),_rafter(x,1.),.11,.11,OAK,M.ASH)
 		m.fine_detail = true
 		for j in 9:
 			m.box(Vector3((j-4)*.593,.429,1.878*s),Vector3(.576,.89,.084),OAK if j%2 else Color("805038"),M.ASH)
@@ -82,9 +87,9 @@ static func _stall(i: int) -> M:
 			m.box(Vector3(0,y,1.936*s),Vector3(5.65,.112,.073),WALNUT,M.ASH)
 		m.fine_detail = false
 	for t: float in [0.,1.]:
-		var at := _sail(0,t)-Vector3.UP*.114
+		var at := _sail(0,t)-Vector3.UP*.16
 		for j in 8:
-			var to := _sail((j+1)/8.,t)-Vector3.UP*.114
+			var to := _sail((j+1)/8.,t)-Vector3.UP*.16
 			m.beam(at,to,.119,.123,OAK,M.ASH)
 			at = to
 	_awning(m,i)
@@ -113,7 +118,7 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
 		var side := -1 if (i+j+row)%2 else 1
 		var at_edge := Vector3(-side*2.12,1.086,1.62)
 		ewers.append(pose*Transform3D(Basis(Vector3.UP,.56*j).scaled(Vector3.ONE*1.4),at_edge))
-		basins.append(pose*Transform3D(Basis(Vector3.UP,.34*side).scaled(Vector3.ONE*1.25),at_edge+Vector3(.48*side,0,-.41)))
+		basins.append(pose*Transform3D(Basis(Vector3.UP,.34*side).scaled(Vector3.ONE*1.25),at_edge+Vector3(.22*side,0,-.45)))
 		if i==2:
 			for k in 3:
 				books.append(pose*Transform3D(Basis.from_scale(Vector3.ONE*1.47),Vector3(1.22*(k-1),1.086,1.42)))
@@ -129,7 +134,7 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
 		casks.append(pose*Transform3D(Basis(Vector3.UP,.26*j),at))
 		for k in 2:
 			var scale := 1.+.13*cos(i+j+k)
-			sacks.append(pose*Transform3D(Basis(Vector3.UP,2.*k+j).scaled(Vector3.ONE*scale),Vector3((.18-.65*k)*side,1.086,-.46+.14*j)))
+			sacks.append(pose*Transform3D(Basis(Vector3.UP,2.*k+j).scaled(Vector3.ONE*scale),Vector3((.39-.84*k)*side,1.086,-.46+.14*j)))
 		var tray := pose*Transform3D(Basis(Vector3.UP,.16*j).scaled(Vector3.ONE*1.58),Vector3(side*2.1,1.087,1.38))
 		trays.append(tray)
 		for k in 8:
