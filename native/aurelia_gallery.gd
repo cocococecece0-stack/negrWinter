@@ -40,8 +40,9 @@ func setup(manager, area: int, width: float, depth: float):
 	trim.append([Vector3(0,4.6,2.4),Vector3(3.4,.16,3.4),slate,3])
 	for x in [-1.4,1.4]:
 		trim.append([Vector3(x,4.72,2.4),Vector3(.08,.38,.08),brass,3])
-	manager.chapter.fittings.gallery(self,width)
+	manager.chapter.fittings.gallery(self,width,manager.chapter.art.indoor)
 	manager._batch(self,trim,manager.basic)
+	get_child(-1).material_override = manager.chapter.art.panels
 	get_child(-1).visibility_range_end = 54.
 	model.multimesh = MultiMesh.new()
 	model.multimesh.transform_format = MultiMesh.TRANSFORM_3D

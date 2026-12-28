@@ -1,0 +1,48 @@
+{
+  "asphalt_05": {
+    "source": "https://polyhaven.com/a/asphalt_05",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "side_m": 2.0,
+    "Diffuse": {
+      "size": 920920,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_05/asphalt_05_diff_1k.jpg",
+      "md5": "063c41ec9ae12ba3e684d41971bd9476"
+    },
+    "nor_gl": {
+      "size": 1359609,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_05/asphalt_05_nor_gl_1k.jpg",
+      "md5": "ea0a4da5691a59b39e8178df4df0b8c8"
+    },
+    "arm": {
+      "size": 870627,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_05/asphalt_05_arm_1k.jpg",
+      "md5": "2935ece3ca361e8da60762928a13c58c"
+    }
+  },
+  "concrete_pavement_02": {
+    "source": "https://polyhaven.com/a/concrete_pavement_02",
+    "license": "CC0-1.0",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "side_m": 1.8,
+    "Diffuse": {
+      "size": 1052909,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
+      "md5": "bdee8d4deebb78609414453a5fb299e2"
+    },
+    "nor_gl": {
+      "size": 1212387,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_nor_gl_1k.jpg",
+      "md5": "2c8ea332b4274e8728c5aa0ecf467d26"
+    },
+    "arm": {
+      "size": 613636,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_arm_1k.jpg",
+      "md5": "0aa6febd7b811c980d13374142f0030c"
+    }
+  }
+}
