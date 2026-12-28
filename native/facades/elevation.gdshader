@@ -100,7 +100,7 @@ void fragment() {
 			vec3 tint = mix(vec3(.019,.043,.052),vec3(.033,.048,.054),id.y);
 			vec3 light = lamp_tint(id.y);
 			vec3 room = vec3(.32);
-			float film = .148;
+			float film = .107;
 			if(detail>0.) {
 				float tile = 8.+floor(7.99*fract(id.y*7.14+lot));
 				room = mix(room,room_plate(back,depth*.84,tile),detail);
@@ -110,10 +110,11 @@ void fragment() {
 				float slat = (1.-smoothstep(.003,.011,aa.y))*.084*cos(back.y*213.);
 				room = mix(room,vec3(.253+slat)*(.43+.58*id.y),blind*detail);
 				vec3 patina = texture(finish_map,vec3(metres/1.7,7.)).rgb;
-				film = mix(film,patina.b,relief);
+				film = mix(film,clamp(.055+.17*patina.b,.068,.162),relief);
 				normal.xy = mix(normal.xy,vec2(.5)+(patina.xy-.5)*.064*relief,glass);
 			}
-			float active = night ? id.x*1.246 : .037+id.x*.054;
+			float occupancy = family_hash(vec3(floor(bay*.5),lot+7.));
+			float active = night ? id.x*mix(.63,1.49,occupancy) : .037+id.x*.054;
 			float shade = .56+.44*smoothstep(.0,.22,inset.y);
 			vec3 transmission = light*room*active*shade*(1.-fresnel);
 			vec3 spec = reflected*(.134+fresnel)*(.9+.2*id.y);
@@ -125,7 +126,8 @@ void fragment() {
 			ao *= 1.-aperture*(1.-glass)*.22;
 		}
 	}
-	float wet = rain*(roof ? .83 : .39);
+	float runoff = smoothstep(.61,.94,1.-ao+.76*family_hash(vec3(floor(bay.x),lot,plan)));
+	float wet = rain*(roof ? .78 : mix(.14,.54,runoff));
 	ALBEDO = min(base,vec3(.84))*(1.-wet*.19);
 	NORMAL_MAP = normal;
 	AO = ao;

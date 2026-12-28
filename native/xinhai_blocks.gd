@@ -44,6 +44,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 	if not palette:
 		palette = Palette.new()
 		palette.setup(city)
+		distance_mat.set_shader_parameter("rooms",palette.walls.get_shader_parameter("rooms"))
 	var tone: Color = TONES[plan]
 	# Both the local and distant MultiMesh carry this opaque plan index.
 	tone.a = float(plan+1)/8.
@@ -177,6 +178,9 @@ func _front(m: Kit, plan: int, open: bool):
 			m.fine_detail = true
 			m.jamb(Vector3(mid,(2.736+foot)*.5,.354),Vector3(.053,2.781-foot,.125),BRASS,Kit.BRONZE)
 			m.fine_detail = false
+		preload("res://native/facades/street_trade.gd").display_case(m,x,shop_id,i,foot)
+		if not tiles and (i+plan)%3!=0:
+			preload("res://native/facades/street_trade.gd").canvas(m,x,shop_id,i)
 		# Bronze slip frame and recessed lettering, under the canopy.
 		m.jamb(Vector3(x,4.014,.382),Vector3(4.097,.833,.211),accent,Kit.ASH)
 		m.fine_detail = true
