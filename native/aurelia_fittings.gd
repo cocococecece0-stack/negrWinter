@@ -1,6 +1,7 @@
 extends RefCounted
 ## Close-range assemblies, shared for the life of one Aurelia visit.
 const Kit = preload("res://native/architecture_mesh.gd")
+const Kerb = preload("res://native/aurelia_art/kerb_kit.gd")
 const Detail = preload("res://native/aurelia_art/detail.gd")
 const INK := Color("182934")
 const STEEL := Color("536773")
@@ -34,22 +35,16 @@ func _lamp():
 			lamp_mesh.surface_set_material(i,glass)
 
 func street(body, manager, district: int, plaza: bool):
-	if not cache.has(district): cache[district] = _curbs(district,manager.chapter.art.podium.fixtures)
+	var signals: bool = not manager.chapter.flow.closed(body.position.x-8000.,body.position.z)
+	var key := district+(8 if signals else 0)
+	if not cache.has(key): cache[key] = _curbs(district,manager.chapter.art.podium.fixtures,signals)
 	if district==2:
 		# Match each scanned box with the existing shrub batch.
 		for side in [-1.,1.]:
 			for x in [-.21,.21]:
 				var base := Basis(Vector3.UP,side*1.18).scaled_local(Vector3(.49,.66,.316))
 				manager.chapter.street.gardens.placements.append(Transform3D(base,Vector3(side*11.+x,.278,34.34*side)))
-	Kit.place(body,cache[district],"Boulevard",106.).material_override = manager.chapter.art.curbs
-	if not manager.chapter.flow.closed(body.position.x-8000.,body.position.z):
-		if not cache.has(20):
-			var signals := Kit.new()
-			for i in 4:
-				signals.pose = Transform3D(Basis(Vector3.UP,i*PI*.5),Vector3.ZERO)
-				Detail.crossing(signals)
-			cache[20] = signals.bake()
-		Kit.place(body,cache[20],"SignalHoods",59.).material_override = manager.chapter.art.lobby
+	Kit.place(body,cache[key],"Boulevard",106.).material_override = manager.chapter.art.curbs
 	if not plaza: return
 	var slot := 4+district
 	if not cache.has(slot): cache[slot] = _shelter(district)
@@ -65,7 +60,7 @@ func street(body, manager, district: int, plaza: bool):
 		pole.rotation.y = PI if x>0. else 0.
 		manager._solid(body,pole.position+Vector3.UP*1.5,Vector3(.32,3,.32))
 
-func _curbs(id: int, fixtures) -> ArrayMesh:
+func _curbs(id: int, fixtures, signals: bool) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .09
 	if id==2:
@@ -86,16 +81,15 @@ func _curbs(id: int, fixtures) -> ArrayMesh:
 		m.box(Vector3(7.52,3.05,11.52),Vector3(2.63,.49,.105),JADE,Kit.PAINT)
 		m.box(Vector3(7.52,3.63,11.53),Vector3(2.41,.43,.105),INK,Kit.PAINT)
 		m.fine_detail = true
+		if signals: Detail.crossing(m)
+		Kerb.verge(m,i,id)
 		fixtures.append(m,"Cover",Vector3(2.64,-.114,22.57+4.73*((i+id)%4)))
 		Detail.ironwork(m,i,id)
 		m.lettering(["WALL ST","COPPER ST","GARDEN AV","CAPE AV"][id],Vector3(7.52,3.05,11.59),2.36,.28,MILK,Kit.PAINT)
 		m.lettering("ONE WAY",Vector3(7.26,3.63,11.60),1.54,.23,MILK,Kit.PAINT)
 		for s in [-1.,1.]:
 			m.beam(Vector3(8.18,3.63+s*.12,11.6),Vector3(8.52,3.63,11.6),.055,.04,MILK,Kit.PAINT)
-		for j in 2:
-			var at := Vector3(6.54,-.072,15.3+j*29.)
-			m.box(at,Vector3(.65,.02,1.23),INK,Kit.METAL)
-			for k in 9: m.box(at+Vector3(0,.018,k*.13-.52),Vector3(.6,.02,.045),STEEL,Kit.METAL)
+		for j in 2: Kerb.inlet(m,15.3+j*29.)
 		for j in 4:
 			var at := Vector3(5.65,-.069,16.+j*8.)
 			m.box(at,Vector3(2.,.012,.074),MILK,Kit.PAINT)

@@ -119,6 +119,12 @@ void fragment(){
 	if(joinery && kind==-1.) {
 		fixture(UV,wet,base,n,ao,rough,metal);
 		amplitude = .94;
+	} else if(joinery && kind==11.) {
+		// Reflective film responds most strongly near the viewing axis.
+		float axial = max(.0,dot(NORMAL,VIEW));
+		float return_lobe = axial*axial*axial*axial;
+		glow = paint*night*(.047+.45*return_lobe);
+		rough = .38-.075*wet;
 	} else if(ground && d>96.) {
 		// At this distance use only the low frequencies of the 30 m scan.
 		float falloff = .79+.42*aerial.b;

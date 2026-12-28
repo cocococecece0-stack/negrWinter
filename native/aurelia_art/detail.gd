@@ -14,6 +14,13 @@ static func crossing(m: K):
 		m.jamb(Vector3(3.35+x,4.24,11.59),Vector3(.025,1.24,.061),IRON,K.METAL)
 	for k in 3:
 		var lens := p+Vector3.UP*k*.38
+		# Machined rim surrounds the existing moving signal lens.
+		for j in 12:
+			var start := j*TAU/12.
+			var u := Vector3(sin(start),cos(start),0)
+			var v := Vector3(sin(start+TAU/12.),cos(start+TAU/12.),0)
+			var rim := lens+Vector3.BACK*.024
+			m.face(rim+u*.14,rim+v*.14,rim+v*.17,rim+u*.17,RIM,K.METAL)
 		for j in 9:
 			var a := (float(j)/9.-.5)*3.83
 			var u := Vector3(sin(a),cos(a),0)*.172
@@ -24,6 +31,9 @@ static func crossing(m: K):
 			var far_y := y+Vector3.BACK*(.168+v.y*.61)
 			m.face(x,y,far_y,far_x,INK,K.METAL)
 			m.face(y,x,far_x,far_y,IRON,K.METAL)
+	for h in [3.76,4.79]:
+		m.box(Vector3(3.622,h,11.457),Vector3(.046,.137,.176),RIM,K.METAL)
+	m.box(Vector3(3.36,4.907,11.4),Vector3(.425,.105,.34),IRON,K.METAL)
 	var last := Vector3(3.47,4.88,11.34)
 	for k in range(1,10):
 		var t := k/9.
@@ -40,7 +50,7 @@ static func ironwork(m: K, i: int, district: int):
 		var t := float((j*13+i*7+district*3)%17)
 		var at := Vector3(6.84-.016*t,-.066,14.25+t*.061)
 		var a := Vector3(sin(t),0,cos(t))*(.027+.005*j)
-		var b := a.cross(Vector3.UP)*.68
+		var b := Vector3.UP.cross(a)*.68
 		var lift := Vector3.UP*(.011+.009*cos(t))
 		var dye: Color = [Color("766242"),Color("a99063"),Color("ccc3af")][j%3]
 		m.face(at-a-b,at+a-b,at+a+lift,at-a+lift,dye,K.PAINT)
