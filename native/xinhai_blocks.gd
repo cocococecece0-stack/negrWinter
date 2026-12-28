@@ -1,5 +1,6 @@
 extends RefCounted
 ## Six roof plans on the original lots. All dimensions are in metres.
+const Tower = preload("res://native/facades/tower.gd")
 const Kit = preload("res://native/facades/builder.gd")
 const TONES := [Color("377674"),Color("4e6680"),Color("84635a"),Color("39576b"),Color("36857f"),Color("73596b")]
 const INK := Color("1e3846")
@@ -90,8 +91,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		var m := Kit.new()
 		m.lod_error = .065
 		_front(m,plan,open)
-		m.pose = Transform3D(Basis(Vector3.UP,PI*.5 if key.z else -PI*.5),Vector3(13 if key.z else -13,0,-10))
-		city.fronts._highrise(m,true,open,plan%4)
+		Tower.returns(m,plan,open,bool(key.z),WALL[plan],MASONRY[plan])
 		modules[key] = m.exterior(palette)
 	if not modules.has("shade"):
 		var cast := Kit.new()
@@ -102,17 +102,18 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 	var facade := Kit.place(body,modules[key],"CanalFront",85.,null if open or workshop else modules.shade)
 	facade.position = center+Vector3(0,-.09,-signf(center.z)*10.)
 	if center.z>0.: facade.rotation.y = PI
-	if not modules.has(plan): modules[plan] = _crown(plan)
+	if not modules.has(plan):
+		var roof := preload("res://native/facades/crowns.gd").new()
+		modules[plan] = roof.build(plan,PLANS[plan],rise(plan),palette)
 	var crown := Kit.place(body,modules[plan],"LanternCrown",174.)
 	crown.position = top
 	crown.set_meta("plan",plan)
-	# Vertical ribs and balcony stacks stretch only between the podium and plant.
-	var shaft := plan+10
-	if not modules.has(shaft): modules[shaft] = _shaft(plan)
+	# Key by actual number of storeys so rails never stretch with height.
+	var shaft := Vector2i(plan,roundi(height/3.15)-4)
+	if not modules.has(shaft): modules[shaft] = Tower.new().build(plan,shaft.y,palette)
 	var trim := Kit.place(body,modules[shaft],"RiverBalconies",107.)
 	trim.position = center+Vector3(0,12.51,0)
 	if center.z>0.: trim.rotation.y = PI
-	trim.scale.y = (height-12.6)/32.
 
 # The six plans keep the collision pitch, but differ in structural finish,
 # window heads, plinth height and canopy construction.
@@ -234,60 +235,3 @@ const SIGNS := {
 	"江":[[-4.4,4,-3,3],[-4.7,1,-3.3,0],[-4.5,-4.5,-3,-1.6],[-1,3.5,4,3.5],[1.5,3.5,1.5,-3.3],[-2,-3.3,4.7,-3.3]],
 	"茶":[[-4,4,4,4],[-2,5,-2,2.7],[2,5,2,2.7],[0,2.8,-2.1,.8],[-2.1,.8,-4.6,-.3],[0,2.8,2.2,.8],[2.2,.8,4.6,-.3],[-3,-1,3,-1],[0,.5,0,-5],[-1,-2,-3.8,-4.2],[1,-2,3.8,-4.2]]
 }
-
-func _shaft(plan: int) -> ArrayMesh:
-	var m := Kit.new()
-	m.lod_error = .078
-	preload("res://native/xinhai_craft.gd").balcony(m,plan)
-	for s in [-1.,1.]:
-		var x: float = s*(9.-plan%3*2.)
-		m.jamb(Vector3(x,16,10.14),Vector3(.63,32,.45),INK,Kit.METAL)
-		m.strip(Vector3(x,0,10.38),Vector3(x,32,10.38),.098,Vector3.BACK,MINT if plan%2 else GOLD,Kit.LIGHT)
-		for i in 4:
-			var c := Vector3(x-s*2.85,i*8.+(3. if plan%2 and s>0 else .2),10.72)
-			m.box(c,Vector3(5.68,.32,1.56),CREAM)
-			m.box(c+Vector3(0,.73,.69),Vector3(5.68,1.13,.11),JADE if plan%2 else INK,Kit.GLASS)
-			m.fine_detail = true
-			m.box(c+Vector3(0,1.35,.69),Vector3(5.72,.095,.13),GOLD,Kit.METAL)
-			m.fine_detail = false
-	return m.bake()
-
-func _crown(plan: int) -> ArrayMesh:
-	var m := Kit.new()
-	m.lod_error = .22
-	var roof := rise(plan)
-	var lamp := MINT if plan%2 else LIGHT
-	for s in [-1.,1.]:
-		m.box(Vector3(0,-.55,s*10.1),Vector3(26,1.18,.39),INK,Kit.METAL)
-		m.fine_detail = true
-		for i in 4:
-			m.strip(Vector3(-13,-.1-i*.26,10.32*s),Vector3(13,-.1-i*.26,10.32*s),.09,Vector3.BACK*s,GOLD)
-		m.fine_detail = false
-	match plan:
-		0,5:
-			var x := -6. if plan==0 else 8.
-			for j in 3:
-				var h := 8.-2.4*j
-				m.box(Vector3(x+j-1,roof+h*.5,0),Vector3(.28,h,.29),GOLD,Kit.METAL)
-				m.box(Vector3(x+j-1,roof+h,0),Vector3(.36,.4,.36),LIGHT,Kit.LIGHT)
-		1:
-			for s in [-1.,1.]:
-				m.beam(Vector3(-1.9,roof-.4,s*5.8),Vector3(10,roof-6.16,s*5.8),.53,.52,CREAM)
-		2:
-			for i in 4:
-				var x := i*3.7-5.55
-				m.box(Vector3(x,roof+.8,0),Vector3(3.7,.32,12),INK,Kit.METAL,Basis(Vector3.BACK,.45))
-				m.box(Vector3(x+1.58,roof+.84,0),Vector3(.17,1.61,12),JADE,Kit.GLASS)
-		3:
-			m.taper(Vector3(0,roof,0),3.,3.45,2.26,INK,Kit.GLASS,12)
-			m.taper(Vector3(0,roof+3.,0),1.1,3.24,1.6,lamp,Kit.LIGHT,12)
-			m.taper(Vector3(0,roof+4.1,0),8.,1.6,.046,GOLD,Kit.METAL)
-		4:
-			for i in 3:
-				var y := 3.15*(i+1)
-				var r := 14.-3.*i
-				m.taper(Vector3(0,y-.66,0),1.15,r,r-3.,JADE,Kit.PAINT)
-				m.taper(Vector3(0,y-.85,0),.2,r,r,GOLD,Kit.METAL)
-				m.taper(Vector3(0,y-.85,0),.12,r-3.5,r,INK,Kit.METAL)
-			m.taper(Vector3(0,roof,0),5.,5.4,.05,GOLD,Kit.METAL)
-	return m.bake()

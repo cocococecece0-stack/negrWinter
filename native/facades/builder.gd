@@ -8,6 +8,7 @@ const RENDER := 29
 const LOTUS := 30
 const BRONZE := 31
 var fittings := []
+var charts := []
 
 func fit(key: String, at: Vector3):
 	fittings.append([key,pose*at])
@@ -28,7 +29,7 @@ func _append(part: Array, origin: Vector3, far: bool, metric: PackedVector2Array
 		indices.append_array(added)
 
 func exterior(palette) -> ArrayMesh:
-	if fittings.is_empty():
+	if fittings.is_empty() and charts.is_empty():
 		var plain := bake()
 		plain.surface_set_material(0,palette.joinery)
 		return plain
@@ -42,6 +43,15 @@ func exterior(palette) -> ArrayMesh:
 	for i in vertices.size():
 		tangents[4*i] = 1.
 		tangents[4*i+3] = 1.
+	for chart in charts:
+		var tangent: Vector3 = chart[2]
+		for i in 4:
+			var index: int = chart[0]+i
+			metric[index] = chart[1][i]
+			tangents[4*index] = tangent.x
+			tangents[4*index+1] = tangent.y
+			tangents[4*index+2] = tangent.z
+			tangents[4*index+3] = chart[3]
 	for pair in fittings:
 		_append(palette.close[pair[0]],pair[1],false,metric,tangents)
 		_append(palette.far[pair[0]],pair[1],true,metric,tangents)
@@ -81,3 +91,16 @@ func medallion(at: Vector3, size: float):
 	var start := finishes.size()
 	face(at-half-up,at+half-up,at+half+up,at-half+up,Color("59281c"),LOTUS)
 	for i in 4: finishes[start+i].y = [2.,3.,1.,0.][i]
+
+func tiled(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, uv: PackedVector2Array, kind := CERAMIC_ROOF):
+	# Preserve authored metre distances over a curved or pitched course.
+	# Projection per face would reset the eave texture at every bend.
+	var start := vertices.size()
+	var u := uv[1]-uv[0]
+	var v := uv[2]-uv[0]
+	var det := u.cross(v)
+	assert(absf(det)>.00001)
+	var tangent := (pose.basis*((b-a)*v.y-(c-a)*u.y)/det).normalized()
+	face(a,b,c,d,tint.srgb_to_linear(),kind)
+	for i in 4: finishes[start+i].y = 11.
+	charts.append([start,uv,tangent,-signf(det)])
