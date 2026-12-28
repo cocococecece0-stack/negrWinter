@@ -21,6 +21,20 @@ func _run():
 	await _go(Vector3(12, 1, -11))
 	var visit = city.line.get_node("Surfaces")
 	assert(visit and visit.city == city)
+	var paving: ShaderMaterial = city.line.view.paving
+	assert(paving != city.basic)
+	for key in ["cement", "cement_n", "cement_arm", "cast_stone", "cast_stone_n", "cast_stone_arm"]:
+		var tile: Texture2D = paving.get_shader_parameter(key)
+		assert(tile and tile.get_size() == Vector2.ONE*1024.)
+	for key in ["soil", "soil_n", "soil_r"]:
+		var tile: Texture2D = paving.get_shader_parameter(key)
+		if not paving.get_shader_parameter("economy"):
+			assert(tile and tile.get_size() == Vector2.ONE*1024.)
+	assert(paving.get_shader_parameter("asphalt") == city.basic.get_shader_parameter("asphalt"))
+	for mode in [3,1,2,0]:
+		city.line.sky.select(mode)
+		assert(paving.get_shader_parameter("rain")==float(mode==3))
+		assert(city.canal.water.get_shader_parameter("night")==(mode==1))
 	var grid = visit.grid
 	assert(grid.strips.size() == 5)
 	var surface = grid.near_mesh

@@ -1,5 +1,6 @@
 extends Node
 ## All resources and per-frame work belong to a single Xinhai visit.
+const Scan = preload("res://native/street_finish.gd")
 const Grid = preload("res://native/xinhai_surfaces/water_grid.gd")
 const Quality = preload("res://native/quality.gd")
 const DEMO := "res://native/morozov_destructible_demo.tscn"
@@ -57,6 +58,15 @@ static func water_shader(fast: bool, renderer: String, msaa: int) -> Shader:
 		return preload("res://native/xinhai_surfaces/water_mobile.gdshader")
 	return preload("res://native/xinhai_canal.gdshader")
 
+static func bind_ground(material: ShaderMaterial, soil: bool = true):
+	Scan.bind(material,"cast_stone","concrete_slab_wall_02")
+	if not soil:
+		return
+	var path := "res://assets/environment/forest_ground"
+	material.set_shader_parameter("soil",load(path+".jpg"))
+	material.set_shader_parameter("soil_n",load(path+"_normal.jpg"))
+	material.set_shader_parameter("soil_r",load(path+"_rough.jpg"))
+
 func _ready():
 	process_priority = 1
 	var quality: int = city.Visual.selected()
@@ -64,6 +74,9 @@ func _ready():
 	var renderer := RenderingServer.get_current_rendering_method()
 	var fast := quality == Quality.FAST or renderer == "gl_compatibility"
 	var detailed := not mobile and quality == Quality.ULTRA and renderer == "forward_plus"
+	var paving: ShaderMaterial = city.line.view.paving
+	bind_ground(paving, not fast)
+	paving.set_shader_parameter("economy",fast)
 	var water: ShaderMaterial = city.canal.water
 	water.shader = water_shader(fast,renderer,get_viewport().msaa_3d)
 	water.set_shader_parameter("full_detail", detailed)
