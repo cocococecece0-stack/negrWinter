@@ -51,6 +51,7 @@ static func _encode(district: int, substrate: int, variant: int, court: int, tin
 func texture(stem: String) -> Texture2D:
 	if not plates.has(stem):
 		var path := ROOT+stem+".svg"
+		if stem=="room_sheet": path = "res://assets/morozov_winter/rooms.png"
 		if stem=="water_spots": path = "res://assets/north/water_spots.jpg"
 		plates[stem] = North._plate(path)
 	return plates[stem]
@@ -68,7 +69,7 @@ func bind(city):
 		for channel in ["diffuse","nor_gl","arm"]:
 			var key: String = pack+"_"+channel
 			trim.set_shader_parameter(key,texture(key))
-	for key in ["reflection","water_spots"]:
+	for key in ["reflection","water_spots","room_sheet"]:
 		trim.set_shader_parameter(key,texture(key))
 	weather = city.scene.get_node("Weather")
 	weather.weather_changed.connect(_weather)
@@ -78,7 +79,7 @@ func bind(city):
 			for channel in ["diffuse","nor_gl","arm"]:
 				var key: String = pack+"_"+channel
 				mat.set_shader_parameter(key,texture(key))
-		for key in ["joinery_diffuse","reflection","water_spots","bay_ao"]:
+		for key in ["joinery_diffuse","reflection","water_spots","bay_ao","room_sheet"]:
 			mat.set_shader_parameter(key,texture(key))
 
 func _weather(mode: int):

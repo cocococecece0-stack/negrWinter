@@ -1,0 +1,94 @@
+extends RefCounted
+## The 100 m lamp and lot registry is the only source of transforms.
+## No new physics bodies, tile RNG calls, lamp sockets or per-tile nodes.
+const Kit = preload("res://native/morozov_props/kit.gd")
+var trees: Array[Transform3D] = []
+var lines: Array[Transform3D] = []
+var grove: MultiMeshInstance3D
+var wires: MultiMeshInstance3D
+
+func _batch(owner: Node, label: String, mesh: Mesh) -> MultiMeshInstance3D:
+	var batch := MultiMeshInstance3D.new()
+	batch.name = label
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = mesh
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	owner.add_child(batch)
+	return batch
+
+func rebuild(owner: Node, city, lamps: Dictionary):
+	lines.clear()
+	trees.clear()
+	if grove: Kit.fill(grove,[])
+	if wires: Kit.fill(wires,[])
+	if lamps.is_empty(): return
+	if not grove:
+		var tree = city.scene.get_node_or_null("StreetDressing/Fir_-1_0_0_far")
+		if tree:
+			grove = _batch(owner,"OuterVerge",tree.multimesh.mesh)
+			grove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if not wires: wires = _batch(owner,"FeederSpans",_span())
+	for id in lamps:
+		# Buried service at the airfield and the campus. For the older
+		# streets, connect real pairs within a tile, never span a gap.
+		if id in [4,7]: continue
+		for pose: Transform3D in lamps[id]:
+			var local := pose.origin-100.*(pose.origin/100.).round()
+			if absf(local.z+39.)>.01 and absf(local.z-19.)>.01: continue
+			if absf(pose.origin.x)<10. and absf(pose.origin.z)<50.: continue
+			lines.append(Transform3D(Basis.IDENTITY,pose.origin))
+	if not grove: return
+	for cell: Vector2i in city.tiles:
+		if cell in [Vector2i.ZERO,Vector2i(0,1)]: continue # planted M10
+		var tile: Vector3 = city.tiles[cell].position
+		var area: int = city.region(tile)
+		if area>=8: continue
+		for side in [-1,1]:
+			if area==7 and side>0: continue # keep the runway clear
+			for end in [-1,1]:
+				var n := hash(Vector3i(cell.x,cell.y,side+end*2))
+				if area in [2,3,6] and n%3==0: continue
+				# The nearest building ends at 41 m. Work on the verge
+				# outside its return and clear of the 10.6 m footpath.
+				var p := tile+Vector3(side*(14.25+.31*(n%5)),-.115,end*(45.+.35*((n>>3)%5)))
+				var s := .41+.029*((n>>7)%7)
+				trees.append(Transform3D(Basis(Vector3.UP,n%23*.72).scaled_local(Vector3(s,s*1.13,s)),p))
+
+func visible(eye: Vector3, planes: Array[Plane]):
+	if wires: Kit.fill(wires,_select(lines,eye,planes,Vector3(0,5.,10.),11.,61.))
+	if grove: Kit.fill(grove,_select(trees,eye,planes,Vector3(0,2.4,0),4.2,67.))
+
+static func _select(poses: Array[Transform3D], eye: Vector3, planes: Array[Plane],
+		offset: Vector3, guard: float, end: float) -> Array:
+	var shown := []
+	for transform in poses:
+		var centre := transform.origin+offset
+		if centre.distance_squared_to(eye)>end*end: continue
+		var inside := true
+		for plane in planes:
+			if plane.distance_to(centre)>guard:
+				inside = false
+				break
+		if inside: shown.append(transform)
+	return shown
+
+static func _span() -> ArrayMesh:
+	var mesh := preload("res://native/architecture_mesh.gd").new()
+	for z in [0.,20.]:
+		mesh.box(Vector3(0,5.18,z),Vector3(.65,.082,.122),Color.WHITE)
+		for sign_x in [-1.,1.]:
+			mesh.taper(Vector3(.218*sign_x,5.21,z),.135,.064,.049,Color.WHITE,mesh.METAL,6)
+	for sign_x in [-1.,1.]:
+		var last := Vector3(.218*sign_x,5.32,0.)
+		for i in range(1,7):
+			var t := i/6.
+			var point := Vector3(last.x,5.32-4.*t*(1.-t)*(.39+.037*sign_x),20.*t)
+			mesh.beam(last,point,.026,.026,Color.WHITE)
+			last = point
+	var span := mesh.bake()
+	var jacket := StandardMaterial3D.new()
+	jacket.albedo_color = Color("35393b")
+	jacket.roughness = .74
+	span.surface_set_material(0,jacket)
+	return span

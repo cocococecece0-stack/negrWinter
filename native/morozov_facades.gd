@@ -30,6 +30,16 @@ func build(state_manager: Node) -> void:
 	lit_glass.emission_enabled = true
 	lit_glass.emission = Color(1.0, 0.68, 0.31)
 	lit_glass.emission_energy_multiplier = 1.6
+	# Keep both glass groups under the original per-section visibility
+	# controller. Each BoxMesh maps one cutaway, never the whole atlas.
+	var rooms = preload("res://native/north/street.gd")._plate("res://assets/morozov_winter/rooms.png")
+	lit_glass.emission_texture = rooms
+	lit_glass.albedo_texture = rooms
+	lit_glass.uv1_scale = Vector3(.216,.352,1.)
+	lit_glass.uv1_offset = Vector3(.017,.115,0.)
+	glass.albedo_texture = rooms
+	glass.uv1_scale = Vector3(.204,.346,1.)
+	glass.uv1_offset = Vector3(.527,.604,0.)
 	snow_cap.albedo_color = Color(0.84, 0.90, 0.96)
 	snow_cap.roughness = 0.93
 	for floor_index in floors:

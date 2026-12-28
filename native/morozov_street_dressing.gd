@@ -3,6 +3,7 @@ extends Node3D
 var batch_count := 0
 var real_tree_assets := false
 var tree_count := 0
+var foliage: ShaderMaterial
 const TREE_PATH := "res://assets/environment/"
 
 func _ready() -> void:
@@ -162,9 +163,10 @@ func _real_firs() -> bool:
 	bark.normal_enabled = true
 	bark.normal_texture = load(normal_path)
 	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var foliage := ShaderMaterial.new()
+	foliage = ShaderMaterial.new()
 	foliage.shader = preload("res://native/morozov_fir.gdshader")
 	foliage.set_shader_parameter("needles", load(foliage_path))
+	foliage.set_shader_parameter("powder", get_parent().get_node("WinterStreet").materials.snow.albedo_texture)
 	var meshes := {}
 	for variant in 2:
 		for level in ["near", "far"]:

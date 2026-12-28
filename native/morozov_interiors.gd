@@ -99,7 +99,10 @@ func _register_device(id: String, kind: String, position: Vector3, initial_on: b
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 19.
 		lamp.distance_fade_length = 9.
-		lamp.light_color = Color(1.0, 0.79, 0.55)
+		lamp.light_color = Color("ffcc99")
+		if "/workshop/" in id: lamp.light_color = Color("dbe8f1")
+		if "/shop/" in id: lamp.light_color = Color("ffe6c4")
+		if "/flat02/" in id: lamp.light_color = Color("ffbc80")
 		node.add_child(lamp)
 		visuals[id] = lamp
 		# A raycast on this physical wall switch resolves to the existing

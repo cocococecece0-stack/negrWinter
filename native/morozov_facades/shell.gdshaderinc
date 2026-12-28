@@ -119,6 +119,9 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	bool balcony = (area==0 && row>0 && !setback) && (street && row<4 ?
 		(column==1 || column==4) : column==(((face+yard)&1)==0 ? 4 : 1));
 	balcony = balcony || (area==1 && street && row>0 && row<4 && variant==1 && column==1);
+	if (street && (area==4 || area==5) && row>=(area==5 ? 1 : 2)) {
+		balcony = column==(((face+yard)&1)==0 ? 4 : 1);
+	}
 	vec2 local = (uv-vec2(.5,.51))*bay_m;
 	vec2 opening = vec2(.33,.275)*bay_m;
 	vec2 delta = abs(local)-opening;
@@ -131,7 +134,13 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float joint = max(joint_coverage(edges.x,panel ? .019 : .012,footprint.x),
 		joint_coverage(edges.y,panel ? .022 : .014,footprint.y));
 	float joint_shade = (panel ? .62 : deck ? .36 : .0)*joint;
-	float course = panel ? .90+.135*room : 1.;
+	float course = panel ? .87+.165*room : 1.;
+	// Dark recess behind each projecting balcony and an uneven shadow
+	// beneath the roof flashing. Both remain in the shell after trim LOD.
+	float crown = 1.-smoothstep(.0,.48,dimensions.y-run_m.y);
+	float awning = balcony ? (1.-smoothstep(.0,.86,uv.y)) : 0.;
+	course *= 1.-.24*crown-.34*awning;
+	surface.ao *= 1.-.37*crown-.41*awning;
 	surface.colour *= course*(1.-joint_shade);
 	surface.ao *= 1.-.42*joint_shade;
 	// Weathering has a physical origin: capillary rise, runoff at sill
@@ -155,7 +164,10 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.ao *= 1.-.31*soot;
 	}
 	// Plinth and underside of projecting flashings persist in the shell.
-	surface.colour *= .77+.23*smoothstep(.02,2.4,world.y);
+	// Contact darkening at the foot, below the snow-stained sill band.
+	float base_contact = 1.-smoothstep(.0,.49,world.y);
+	surface.colour *= (.66+.34*smoothstep(.02,2.4,world.y))*(1.-.28*base_contact);
+	surface.ao *= 1.-.58*base_contact;
 	surface.colour *= 1.-.29*(1.-smoothstep(.0,.17,edges.y))*near;
 	float rim = joint_coverage(abs(border-.041),.057,w);
 	vec3 sash = (factory || area==5) ? vec3(.107,.139,.154) : mix(vec3(.42,.38,.29),vec3(.69,.69,.62),room);
@@ -201,8 +213,12 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float fabric = mix(1.,folds,curtain*near);
 		fabric *= 1.-obscured*(.34+.29*blind)*near;
 		float edge = 1.-smoothstep(-.23,-.035,seal);
-		float lit = step((factory ? .73 : .56)+(1.-night)*.255,room);
-		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.68,fract(7.13*room+floor_seed)));
+		// Neighbouring bays share a flat. Individual blinds and tasks may differ.
+		float home = lot_noise(vec3(floor(bay.x*.5),floor(bay.y),floor(plane*2.)+17.));
+		float occupied = mix(room,home,.42);
+		float lit = step((factory ? .65 : .586)+(1.-night)*.19,occupied);
+		if (street && row==0 && !factory) lit = max(lit,step(.31,run_seed));
+		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.85,fract(7.13*room+floor_seed)));
 		if (factory) {
 			vec2 glazing = vec2(.025,.52) + vec2(.42,.215)*clamp(q,vec2(0.),vec2(1.));
 			glazing.x += .476*step(.5,run_seed);
@@ -214,11 +230,19 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		} else {
 			glass = mix(glass,vec3(.195,.18,.159)*folds,near*curtain*.36*(1.-grazing));
 		}
+		vec3 inside_light = vec3(.64);
+		if (near>.001) {
+			vec3 interior = interior_at(q,direction,room+floor_seed,w,near);
+			float drape = clamp(curtain*.77+obscured*.52,.0,.93);
+			vec3 transmission = mix(vec3(.13)+1.54*interior,vec3(.79,.73,.68),drape);
+			inside_light = mix(inside_light,transmission,near*(1.-.56*grazing));
+			glass = mix(glass,interior*vec3(.32,.35,.40),near*(1.-grazing)*(.31-.18*night));
+		}
 		float opening_mask = visible*(1.-outside);
 		float clear = pane*(1.-bar);
 		vec3 frame = mix(reveal,sash,bar*pane);
 		surface.colour = mix(surface.colour,mix(frame,glass,clear),opening_mask);
-		surface.emission = lamp*lit*(.29+night*.85)*fabric*(.52+.48*edge)*opening_mask*clear;
+		surface.emission = lamp*lit*inside_light*(.35+night*1.02)*(.59+.41*fract(room*43.1))*fabric*(.52+.48*edge)*opening_mask*clear;
 		surface.emission += reflected*(.132+.12*grazing)*opening_mask*clear;
 		surface.normal = mix(surface.normal,vec3(.5,.5,1.),opening_mask);
 		surface.rough = mix(surface.rough,mix(.55,.142+.29*stains,clear),opening_mask);

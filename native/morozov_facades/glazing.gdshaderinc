@@ -1,3 +1,4 @@
+#include "rooms.gdshaderinc"
 // The two CC0 panoramas are used only in the glass. They never replace the
 // scene sky or depend on a screen copy. X wraps, V stays inside its own row.
 uniform sampler2D reflection : source_color, filter_linear_mipmap, repeat_enable;

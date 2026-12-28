@@ -33,6 +33,8 @@ static func dress(m: Kit, label: String, accent: Color):
 		_workbench(m)
 	# Small trim, shelf labels and radiator hardware only at close range.
 	m.fine_detail = true
+	# Inside the existing fittings LOD and power circuit.
+	_wall_set(m,label,accent)
 	for row in 4:
 		var y := .23+row*.5
 		m.box(Vector3(-2.27,y,-2.536),Vector3(2.25,.054,.031),BRASS,Kit.METAL)
@@ -170,3 +172,31 @@ static func slab(label: String) -> ArrayMesh:
 			m.jamb(Vector3(.647*side,0,.116),Vector3(.069,2.36,.079),base,finish)
 		m.fine_detail = false
 	return m.bake()
+
+# A station-style 31 cm wall clock with stamped checkpoints, brass hands
+# and a sealed rear housing. Shallow enough to clear every existing suite.
+static func _wall_set(m: Kit,label: String,accent: Color):
+	var previous := m.pose
+	m.pose = Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3(-.04,2.47,-3.294))
+	m.taper(Vector3.ZERO,.063,.184,.18,IRON,Kit.METAL,24)
+	m.taper(Vector3(0,.063,0),.012,.155,.155,CREAM,Kit.PAINT,24)
+	for i in 12:
+		var axis := Vector3(sin(i*PI/6.),0.,cos(i*PI/6.))
+		m.beam(axis*.113+Vector3.UP*.077,axis*.145+Vector3.UP*.077,.011,.008,IRON,Kit.PAINT)
+	var hub := Vector3.UP*.083
+	m.beam(hub,hub+Vector3(-.071,0.,.039),.014,.013,DARK,Kit.METAL)
+	m.beam(hub,hub+Vector3(.062,0.,.097),.009,.014,IRON,Kit.METAL)
+	m.taper(hub,.013,.018,.018,BRASS,Kit.METAL,8)
+	m.pose = previous
+	# Porcelain ceiling rose and a cable laid along the rear cornice.
+	m.taper(Vector3(0,3.018,0),.058,.113,.138,CREAM,Kit.PAINT,16)
+	m.box(Vector3(0,3.048,-1.61),Vector3(.041,.035,3.25),STEEL,Kit.METAL)
+	for side in [-1.,1.]:
+		var pin := Vector3(side*.71,.823,-3.17)
+		m.taper(pin,.087,.039,.039,BRASS,Kit.METAL,8)
+		m.taper(pin+Vector3.UP*.079,.044,.096,.088,accent,Kit.PAINT,10)
+	if label in ["Workshop","Shop"]:
+		for x in [-.47,.47]:
+			m.box(Vector3(x,2.929,0),Vector3(.016,.269,.016),STEEL,Kit.METAL)
+		m.box(Vector3(0,2.805,0),Vector3(1.09,.085,.242),IRON,Kit.METAL)
+		m.box(Vector3(0,2.752,0),Vector3(.99,.046,.197),LAMP,Kit.LIGHT)

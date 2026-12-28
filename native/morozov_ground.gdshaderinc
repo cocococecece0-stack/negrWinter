@@ -49,25 +49,36 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec2 center = vec2(lane)+.105*sin(pos.yx*.153+sign_lane*1.72)+.035*sin(pos.yx*.47);
 	vec2 wheels = wheel_contact(road-center,axle,zone.y);
 	float pile = smoothstep(.64,1.04,edge+scatter*.38);
-	float packed = smoothstep(.11,.75,zone.x*.62+pile*.55+scatter+.32*storm+.13);
+	// Low-frequency drainage from the same scanned relief as the snow,
+	// independently oriented. The fine height field breaks up its banks.
+	vec2 watershed = mat2(vec2(.8,.6),vec2(-.6,.8))*uv_m;
+	vec2 tile = (16.+fract(watershed/11.7)*736.)/1536.;
+	float basin = textureLod(ground_ch,tile,clamp(log2(max(1.,footprint*63.)),0.,4.)).a;
+	float broken = .69*(basin-.60)+.32*(grain-.62);
+	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
 	float clear = (.63*wheels.x+.24*wheels.y)*(1.-.37*storm);
 	float cover = packed*(1.-clear);
-	float mud = zone.z*(.18+.82*pile)*(.94-.46*storm);
+	float mud = (.12+.75*zone.z)*(.17+.83*pile)*(.94-.46*storm);
+	float hollow = .58-basin+.4*(.54-salt_ch.a)+.09*damp+.08*wheels.y-.085*grain;
+	float film = smoothstep(.074,.16,hollow)*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
 	float salt = zone.w*smoothstep(.15,.47,packed)*(1.-smoothstep(.51,.83,packed));
 	float glaze = smoothstep(.19,.87,.36*damp+.48*wheels.x+.34*wheels.y+.14*zone.w-.29*grit);
 	glaze *= (1.-.78*cover)*(1.-.47*storm);
+	glaze = max(glaze*.84,film);
 	vec3 slush = mix(crust*vec3(1.19,1.23,1.28),vec3(.64,.72,.79)*drift,
 		smoothstep(.6,1.,cover)*(.63+.31*storm));
-	vec3 colour = mix(albedo,slush,cover);
+	vec3 colour = mix(albedo*vec3(.81,.78,.73),slush,cover);
+	colour *= 1.-.32*film;
+	colour *= 1.-vec3(.14,.21,.26)*pile*zone.w;
 	colour *= mix(vec3(1.),vec3(.85,.57,.39),mud);
 	colour += salt*max(.0,grain-.6)*vec3(.17,.153,.12);
 	// Specular response comes from the scene's actual sky and lights.
 	// Compacted ice fills pores, darkens the substrate and smooths normals.
 	albedo = mix(albedo,colour*(1.-.24*glaze),detail);
-	rough = mix(rough,mix(mix(rough,arm.g,cover),.175,glaze),detail);
+	rough = mix(rough,mix(mix(rough,arm.g,cover),.211-.095*film,glaze),detail);
 	normal_map = mix(normal_map,snow_normal,cover);
-	strength *= (1.-.60*glaze)*(1.-.19*cover);
-	ao = mix(1.,arm.r,cover);
+	strength *= (1.-.46*glaze-.37*film)*(1.-.19*cover);
+	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
 	float visible = 1.-smoothstep(.013,.054,footprint);
 	if (visible>.01 && wheels.x>.01) {
 		vec2 d = abs(road-center)-axle;
@@ -83,4 +94,36 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 			press_snow(mark,visible*(.31+.63*packed)*(1.-.32*storm),albedo,rough,normal_map,ao);
 		}
 	}
+}
+
+// Sky occlusion at the five non-moving starter cars. Match the two axles,
+// the 4.41 m body and the actual alternating curb poses in ParkedCars.
+// This attenuates diffuse and ambient light, never draws a floating quad.
+float parked_occlusion(vec2 pos) {
+	float index = clamp(round(pos.y*.125),-2.,2.);
+	float side = 2.*mod(index,2.)-1.;
+	vec2 p = vec2(pos.x-3.*side,(index*8.-pos.y)*side)/.88;
+	vec2 wheel = vec2(abs(p.x)-.90,min(abs(p.y+1.35),abs(p.y-1.28)));
+	vec2 box = abs(p)-vec2(.77,1.84);
+	float hull = 1.-smoothstep(-.16,.58,length(max(box,vec2(0.)))+min(max(box.x,box.y),0.));
+	return max(.77*hull,.95*(1.-smoothstep(.07,.29,length(wheel))));
+}
+
+// A finite street canyon for the reflection on smooth water films. Intersect
+// a reflected ray with the closest facade plane. Never repeat the lamp grid
+// in screen space. The same distant town panorama is used by the windows.
+uniform sampler2D ice_town : source_color, filter_linear_mipmap, repeat_enable;
+vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_m) {
+	vec2 block = mod(plan+50.,100.)-50.;
+	vec2 ray_xz = ray.xz;
+	vec2 hit = (18.-sign(ray_xz)*block)/max(abs(ray_xz),vec2(.001));
+	vec2 along = abs(block.yx+hit*ray_xz.yx);
+	vec2 wall = smoothstep(vec2(14.),vec2(19.),along)*(1.-smoothstep(vec2(38.),vec2(45.),along));
+	vec2 height = hit*max(0.,ray.y);
+	wall *= (1.-smoothstep(vec2(8.),vec2(21.),height))*step(vec2(0.),height);
+	float cover = max(wall.x,wall.y);
+	vec2 uv = vec2(atan(ray.z,ray.x)*.15915494+.5,.25+dark*.5-.15*min(.9,ray.y));
+	vec3 town = textureLod(ice_town,uv,clamp(roughness*8.+distance_m*.052,1.,5.)).rgb;
+	town = mix(town,vec3(dot(town,vec3(.28,.60,.12))),.36+.52*dark);
+	return town*cover*mix(vec3(.31,.34,.38),vec3(.42,.39,.35),dark);
 }

@@ -13,6 +13,7 @@ var shadow_mesh: ArrayMesh
 var paint_surface := -1
 var cars: Array[StaticBody3D] = []
 var triangles_per_car := 0
+var finishes: Array[ShaderMaterial] = []
 
 func material(m: StandardMaterial3D, tint: Color, roughness: float, metallic: float) -> void:
 	m.albedo_color = tint
@@ -40,7 +41,14 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 	material(light_material, Color("c0cbd0"), .32, .16)
 	material(tail_material, Color("762c33"), .36, .1)
 	material(snow, Color("cbd9e0"), .88, .0)
-	preload("res://native/coupe_model.gd").new().build_parked(self,axle)
+	var wheel: Mesh
+	if with_snow and not axle:
+		var model: Node = load("res://assets/morozov_winter/wheel.glb").instantiate()
+		var mesh_node := model as MeshInstance3D
+		if not mesh_node: mesh_node = model.find_children("*","MeshInstance3D",true,false)[0]
+		wheel = mesh_node.mesh
+		model.free()
+	preload("res://native/coupe_model.gd").new().build_parked(self,axle,wheel)
 	if not with_snow:
 		for child in get_children():
 			if child is MeshInstance3D and child.material_override == snow:
@@ -54,12 +62,35 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 func _ready() -> void:
 	bake_model()
 	shadow_mesh = _shadow_shell()
+	for i in shared_mesh.get_surface_count():
+		var panel := [paint,glass,rubber,snow].find(shared_mesh.surface_get_material(i))
+		if panel>=0: shared_mesh.surface_set_material(i,_finish(panel))
 	var colors := [Color("52616c"), Color("3e4544"), Color("63534f"), Color("77808a"), Color("353e50")]
 	for i in 5:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var pos := Vector3(side * 3.0, -.08, -16.0 + i * 8.0)
 		# Face each curb's traffic direction, without changing road clearance.
 		_spawn(pos, PI if side == 1.0 else 0.0, colors[i])
+
+func _finish(panel: int) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://native/morozov_winter/parked.gdshader")
+	material.set_shader_parameter("panel",panel)
+	finishes.append(material)
+	return material
+
+# Weather is created after WinterStreet. Use the same city boundary as
+# the ground and facades so the parked fleet cannot retain their atlas.
+func set_winter(active: bool, mode: int):
+	var library = load("res://native/north/street.gd")
+	var town = library._plate("res://assets/morozov/facades/reflection.svg") if active else null
+	var spots = library._plate("res://assets/north/water_spots.jpg") if active else null
+	for finish in finishes:
+		finish.set_shader_parameter("town",town)
+		finish.set_shader_parameter("deposits",spots)
+		if not active: continue
+		finish.set_shader_parameter("night",float(mode==1))
+		finish.set_shader_parameter("frost",[.36,.53,.94][mode])
 
 func _shadow_shell() -> ArrayMesh:
 	# Sample the same body and glass curves once for the five parked cars.
@@ -121,8 +152,8 @@ func _spawn(pos: Vector3, yaw: float, tint: Color) -> void:
 	proxy.mesh = shadow_mesh
 	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	instance.add_child(proxy)
-	var color_variant := paint.duplicate() as StandardMaterial3D
-	color_variant.albedo_color = tint
+	var color_variant := _finish(0)
+	color_variant.set_shader_parameter("lacquer",tint)
 	instance.set_surface_override_material(paint_surface, color_variant)
 	body.add_child(instance)
 	var collision := CollisionShape3D.new()

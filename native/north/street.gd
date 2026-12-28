@@ -50,6 +50,7 @@ static func _finish(brick: bool, steel: bool) -> ShaderMaterial:
 	mat.set_shader_parameter("render_map_n",_plate(base+"grey_plaster_nor_gl_1k.jpg"))
 	mat.set_shader_parameter("render_arm",_plate(arch+"grey_plaster_arm_1k.jpg"))
 	mat.set_shader_parameter("water_spots",_plate(ROOT+"water_spots.jpg"))
+	mat.set_shader_parameter("room_sheet",_plate("res://assets/morozov_winter/rooms.png"))
 	mat.set_shader_parameter("steel",steel)
 	return mat
 

@@ -55,17 +55,19 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 		float elevation = (slab.a-(works ? .50 : .58))*(works ? 2.8 : 1.74);
 		// Snow settles in recesses and on the shoulders first. Salt lowers
 		// the clearing threshold, while refrozen runoff fills low paver joints.
-		float melt = .69*compact+.35*zone.w-.50*zone.x-.44*storm;
+		float melt = .81*compact+.38*zone.w-.48*zone.x-.52*storm;
 		float height = elevation + (.46-crust.a)*.94-.42*drift;
 		float bare = smoothstep(.19,.66,melt+height)*compact*fade;
-		float ice = smoothstep(.06,.43,.24-height*.34-melt*.09+.17*(1.-grain.b));
-		ice *= compact*(1.-.68*storm)*(.51+.46*bare)*fade;
+		float ice = smoothstep(.085,.38,.23-height*.42-melt*.09+.23*(1.-grain.b));
+		float runoff = smoothstep(.04,.29,.53-crust.a+.24*drift-.13*elevation);
+		ice = max(ice*.72,runoff);
+		ice *= compact*(1.-.68*storm)*(.61+.37*bare)*fade;
 		vec3 stone = slab.rgb*vec3(.92,1.02,1.17)*(1.-.26*ice);
 		col = mix(col,stone,bare);
-		col *= 1.-.16*ice;
+		col *= 1.-.37*ice;
 		bump.xy = mix(bump.xy,grain.rg,bare);
-		bump.xy = mix(bump.xy,vec2(.5),.57*ice);
-		rough = mix(mix(rough,grain.a,bare),.256,ice);
+		bump.xy = mix(bump.xy,vec2(.5),.76*ice);
+		rough = mix(mix(rough,grain.a,bare),.17,ice);
 		ao = mix(ao,grain.b,bare);
 		if (path<.78 && px<.044) {
 			vec2 heading = vec2(lateral ? -sign(cell.y) : sign(cell.x),1.);
