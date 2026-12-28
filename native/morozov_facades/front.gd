@@ -71,6 +71,20 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 			if (district==5 and i in [2,4]) or (shop and i in [2,3,4]): continue
 			var x := (i-3)*20./6.
 			m.jamb(Vector3(x,rows*1.575,.19),Vector3(.135,rows*3.15,.5),casing,Parts.MULLION)
+	# A weatherproof fuse box on the pier opposite the bench or loading rack.
+	# Office piers project 440 mm. Mount the box on the face of the pier.
+	m.fine_detail = true
+	var service := Vector3((-20. if variant<2 else 20.)/3.,1.38,.529 if office else .089)
+	var paint := ZINC if factory else casing.darkened(.22)
+	m.jamb(service,Vector3(.398,.57,.212),STEEL,Kit.METAL)
+	m.jamb(service+Vector3.BACK*.113,Vector3(.366,.535,.048),paint,Kit.PAINT)
+	m.box(service+Vector3(0,.293,.049),Vector3(.438,.036,.296),ZINC,Kit.METAL,Basis(Vector3.RIGHT,.11))
+	m.taper(service+Vector3(0,-.91,.049),.635,.022,.022,STEEL,Kit.OXIDE,6)
+	m.jamb(service+Vector3(.126,-.057,.153),Vector3(.034,.095,.034),STEEL,Kit.METAL)
+	for j in 3:
+		var slot := service+Vector3(-.03,.075+.034*j,.142)
+		m.strip(slot-Vector3.RIGHT*.101,slot+Vector3.RIGHT*.101,.013,Vector3.BACK,STEEL,Kit.METAL)
+	m.fine_detail = false
 	Parts.tag(m,start,Parts.STREET)
 	if shop:
 		# A deep display return and a brass perimeter bead inside the
@@ -117,7 +131,10 @@ static func _balcony(m: Kit, parts: Parts, mobile: bool, x: float, y: float, pai
 		m.fine_detail = true
 		for j in 4:
 			m.jamb(Vector3(x+j*.86-1.29,y+.67,1.238),Vector3(.044,1.,.06),STEEL,Kit.METAL)
-	m.box(Vector3(x,y+1.18,1.21),Vector3(2.9,.095,.17),SNOW,Kit.SNOW)
+	# Blender parapets finish at 1.092 m in every tier. Seat the snow
+	# on the lip and keep the inner edge outside the closed glazing.
+	var ledge := 1.27 if enclosed else 1.21
+	m.box(Vector3(x,y+1.131,ledge),Vector3(2.76,.095,.096 if enclosed else .17),SNOW,Kit.SNOW)
 	m.fine_detail = false
 
 static func _grid(m: Kit, x: float, y: float, tint: Color, district: int):

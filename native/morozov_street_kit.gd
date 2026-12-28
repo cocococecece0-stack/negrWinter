@@ -25,10 +25,15 @@ static func station(body: Node3D, origin: Vector3, district: int, enamel: Color)
 	for j in 5:
 		var a := j*.24
 		var b := a+.24
-		var p := Vector3(-3.41,3.83+.54*(cos(a)-1.),3.3+.66*sin(a))
-		var q := Vector3(-3.41,3.83+.54*(cos(b)-1.),3.3+.66*sin(b))
+		var p := Vector3(-3.41,3.83+.54*(cos(a)-1.),3.395+.56*sin(a))
+		var q := Vector3(-3.41,3.83+.54*(cos(b)-1.),3.395+.56*sin(b))
 		var span := Vector3.RIGHT*6.82
 		m.face(p,q,q+span,p+span,SNOW,Kit.SNOW)
+		# Rolled sheet ends close the open profile above the fascia.
+		var a0 := Vector3(p.x,3.43,p.z)
+		var b0 := Vector3(q.x,3.43,q.z)
+		m.face(a0,b0,q,p,enamel,Kit.PAINT)
+		m.face(p+span,q+span,b0+span,a0+span,enamel,Kit.PAINT)
 	m.box(Vector3(0,3.5,3.62),Vector3(6.82,.15,.56),IRON,Kit.METAL)
 	# Folded rain channel with a dark inside return. Hangers stop at
 	# the canopy, leaving the ticket console and pavement unobstructed.
@@ -39,6 +44,18 @@ static func station(body: Node3D, origin: Vector3, district: int, enamel: Color)
 		var width := Vector3.RIGHT*6.84
 		m.face(a,a+width,b+width,b,IRON if i<3 else enamel,Kit.METAL)
 	m.fine_detail = true
+	# Service feed, porcelain cable stays and two spring clips supporting
+	# the fixture under the canopy. Fold into the near canopy surface.
+	var x := 2.25*side
+	m.box(Vector3(x,3.221,2.18),Vector3(.29,.16,.239),TRIM,Kit.METAL)
+	var run := Vector3(x,3.225,2.27)
+	var elbow := Vector3(x,3.225,2.86)
+	m.beam(run,elbow,.029,.029,IRON)
+	m.beam(elbow,Vector3(3.05*side,3.225,2.86),.029,.029,IRON)
+	for s in [-1.,1.]:
+		m.box(Vector3(1.65*s,3.161,2.18),Vector3(.052,.194,.216),IRON,Kit.METAL)
+		var collar := Vector3(x,3.193,2.562+.166*s)
+		m.taper(collar,.072,.034,.028,TRIM,Kit.METAL,6)
 	for i in 7:
 		var p := Vector3(1.09*(i-3),3.2,3.37)
 		m.beam(p,p+Vector3(0,.036,.632),.058,.046,IRON)
