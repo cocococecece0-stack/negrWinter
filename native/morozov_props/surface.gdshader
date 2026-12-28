@@ -89,6 +89,13 @@ void fragment() {
 		color += vec3(.14,.2,.25)*(fresnel+.137*marks*detail);
 		rough = .193+.251*marks;
 		if (night>=0.) {
+			// Intersect the reflected ray with the block around the stop.
+			// Move the virtual eye along the kerb without a second viewport.
+			vec3 point = (INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+			vec2 grid = mod(point.xz+50.,100.)-50.;
+			vec3 eye = vec3(grid.x,point.y-1.65,grid.y-29.);
+			vec3 hit = (vec3(18.,12.,24.)-sign(sky)*eye)/max(abs(sky),vec3(.001));
+			sky = normalize(eye+sky*max(.1,min(hit.x,min(hit.y,hit.z))));
 			vec2 st = vec2(atan(sky.z,sky.x)*.159155+.5,.25-asin(clamp(sky.y,-.99,.99))*.159155);
 			st.y = clamp(st.y,.038,.462)+.5*night;
 			vec3 image = textureLod(town,st,1.15+2.3*marks+(1.-detail)*1.8).rgb;

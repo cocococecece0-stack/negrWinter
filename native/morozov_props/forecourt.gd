@@ -1,6 +1,7 @@
 extends RefCounted
 ## One local box in the current district hub. Update once on entry or weather
 ## changes. No capture when the hub is streamed only as a background neighbour.
+const Profile = preload("res://native/morozov_visual_profile.gd")
 var probe: ReflectionProbe
 var preset := -1
 var owner_id := 0
@@ -9,6 +10,10 @@ func sync(parent: Node3D, mode: int):
 	var city = parent.get_parent()
 	var tile: Node3D = city.tiles.get(city.center)
 	var hub: bool = tile!=null and tile.has_node("WaitingRoom") and city.region(tile.position)<8
+	# Allocating one native probe reserves the entire scenario atlas.
+	# Keep the existing two-row panorama and use box projection on mobile.
+	if hub:
+		hub = not Profile.mobile() and RenderingServer.get_current_rendering_method()=="forward_plus" and Profile.selected()==Profile.Quality.ULTRA
 	if hub and probe and owner_id==tile.get_instance_id() and preset==mode: return
 	if probe:
 		probe.hide()

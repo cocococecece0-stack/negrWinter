@@ -38,7 +38,10 @@ func _run():
 			var map: Texture2D = coach.material_override.get_shader_parameter(param)
 			assert(map.get_size()==Vector2(512,512) and map.get_image().has_mipmaps())
 		var local: ReflectionProbe = stream._forecourt.probe
-		assert(local.box_projection and local.update_mode==ReflectionProbe.UPDATE_ONCE)
+		if mobile or RenderingServer.get_current_rendering_method()!="forward_plus":
+			assert(local==null)
+		else:
+			assert(local.box_projection and local.update_mode==ReflectionProbe.UPDATE_ONCE)
 		var anchors: Vector4 = city.basic.get_shader_parameter("parked_xz")
 		assert(anchors.is_equal_approx(Vector4(coach.global_position.x,coach.global_position.z,estate.global_position.x,estate.global_position.z)))
 		var grove = stream._verge
