@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+XH_CONTEXT {"count":3,"device":"llvmpipe (LLVM 20.1.2, 256 bits)","fov":72.0,"godot":"4.7.2-stable (official)","mobile":true,"msaa":1,"quality":0,"rain_prewarm":"one lifetime","rain_seed":93415,"renderer":"mobile","scale":1.0,"shadow_m":70.0,"shadows":true,"ssr":false,"viewport":"(960, 540)","warmup":5}
+XH_FRAME {"buffer_bytes":48619830,"draws":43,"eye":"(16.25, 1.54, 9.05)","frame_us":[222990,214216,222752],"primitives":111364,"shadow_draws":14,"shadow_primitives":5664,"static_bytes":92019993,"target":"(10.0, 0.35, -7.0)","texture_bytes":403001472,"video_bytes":531477024,"view":"lock_night","weather":"night"}
+XH_FRAME {"buffer_bytes":48705622,"draws":55,"eye":"(-42.0, 1.65, -12.0)","frame_us":[613778,574910,421830],"primitives":109386,"shadow_draws":17,"shadow_primitives":5750,"static_bytes":92124957,"target":"(-22.0, 0.4, -18.0)","texture_bytes":403001472,"video_bytes":531562880,"view":"quay","weather":"sunset"}
+XH_FRAME {"buffer_bytes":49106370,"draws":55,"eye":"(-37.0, 1.53, -21.0)","frame_us":[180721,173873,226327],"primitives":109718,"shadow_draws":16,"shadow_primitives":5084,"static_bytes":92462799,"target":"(-25.0, 0.34, -22.7)","texture_bytes":403001472,"video_bytes":531963792,"view":"market","weather":"rain"}
+XH_FRAME {"buffer_bytes":58004630,"draws":55,"eye":"(-40.0, 1.5, -298.0)","frame_us":[720254,737598,756665],"primitives":97732,"shadow_draws":15,"shadow_primitives":2272,"static_bytes":90811413,"target":"(-28.0, 0.05, -301.0)","texture_bytes":413841536,"video_bytes":551702368,"view":"tea_walk","weather":"day"}
+XH_FRAME {"buffer_bytes":62819774,"draws":32,"eye":"(17.0, 1.49, 300.0)","frame_us":[556510,526535,557092],"primitives":44822,"shadow_draws":11,"shadow_primitives":2624,"static_bytes":90248034,"target":"(29.0, 0.13, 303.4)","texture_bytes":397407744,"video_bytes":540083744,"view":"freight","weather":"day"}
+XH_FRAME {"buffer_bytes":62820014,"draws":32,"eye":"(27.0, 0.46, 301.39)","frame_us":[564379,585977,566474],"primitives":32034,"shadow_draws":9,"shadow_primitives":2392,"static_bytes":90373568,"target":"(31.0, -0.047, 302.93)","texture_bytes":397407744,"video_bytes":540083984,"view":"rails","weather":"rain"}
+PASS: Xinhai counters 6
