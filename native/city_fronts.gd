@@ -142,6 +142,19 @@ func _shop(m: Kit, accent: Color, variant: int):
 	m.fine_detail = true
 	for side in [-1.,1.]:
 		m.taper(Vector3(-1.045+.051*side,.863,.381),.533,.023,.023,COPPER,Kit.METAL,6)
+	# A cut brass light trough, a narrow display return and timber trays.
+	m.box(Vector3(1.66,2.042,.415),Vector3(2.21,.093,.26),STEEL,Kit.METAL)
+	m.box(Vector3(1.66,1.988,.46),Vector3(2.08,.024,.119),AMBER,Kit.LIGHT)
+	for rack in 2:
+		var shelf := .713+rack*.366
+		m.box(Vector3(1.66,shelf,.452),Vector3(2.29,.061,.283),COPPER,Kit.ASH)
+		for item in 4:
+			var x := .875+.519*item
+			if variant==0:
+				m.taper(Vector3(x,shelf+.025,.464),.119,.189,.121,Color("c07838"),Kit.ASH,7)
+				m.taper(Vector3(x,shelf+.144,.464),.036,.121,.004,Color("db9c52"),Kit.ASH,7)
+			else:
+				m.box(Vector3(x,shelf+.126,.457),Vector3(.382,.185,.19),accent if item%2 else IVORY,Kit.CLOTH)
 	m.fine_detail = false
 
 func _door(m: Kit, x: float, accent: Color, shop: bool):

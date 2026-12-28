@@ -118,6 +118,15 @@ void fragment() {
 			orm.b = 0.;
 		}
 	}
+	// Green panels keep their original anchors and UV2 contact bake.
+	float course = fract((local_m.y-1.45)/2.9);
+	float drip = smoothstep(.26,.64,spots+.15*spill)*(1.-smoothstep(.01,.34,course));
+	if (slot==1 || slot==6) {
+		float edge = near*drip;
+		albedo = mix(albedo,vec3(.19,.085,.046),.36*edge);
+		orm.g = mix(orm.g,.76,edge);
+		albedo = mix(albedo,vec3(.51,.59,.67),frost*wash*edge*.29);
+	}
 	float dirt = grime*(.22+.46*spill);
 	float occlusion = mix(1.,contact_ao,.7);
 	ALBEDO = albedo*(1.-dirt)*(.63+.37*occlusion);
