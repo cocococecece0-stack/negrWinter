@@ -35,7 +35,10 @@ func _solid(position: Vector3, size: Vector3, material: Material, collidable := 
 func _ramp(start: Vector3, finish: Vector3, width: float) -> void:
 	var delta := finish - start
 	var body := StaticBody3D.new()
-	body.position = (start + finish) * 0.5
+	# Start and finish describe the walkable face. Offset the slab along
+	# its normal so neither end forms a raised lip above the landing.
+	var up := Vector3(0, absf(delta.z), -delta.y * signf(delta.z)).normalized()
+	body.position = (start + finish) * .5 - up * .11
 	body.rotation.x = -atan2(delta.y, delta.z)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -56,8 +59,8 @@ func _build() -> void:
 		var half := floor_height * 0.5
 		_solid(Vector3(0, base_y + half, 7.2), Vector3(4.8, 0.16, 1.4), concrete)
 		# Continuous slope colliders permit walking; visible steps dress the ramps.
-		_ramp(Vector3(-1.1, base_y + 0.10, 3.3), Vector3(-1.1, base_y + half + 0.10, 6.8), 1.9)
-		_ramp(Vector3(1.1, base_y + half + 0.10, 6.8), Vector3(1.1, base_y + floor_height + 0.10, 3.3), 1.9)
+		_ramp(Vector3(-1.1, base_y + 0.13, 3.2), Vector3(-1.1, base_y + half + 0.08, 6.5), 1.9)
+		_ramp(Vector3(1.1, base_y + half + 0.08, 6.5), Vector3(1.1, base_y + floor_height + 0.13, 3.2), 1.9)
 		# First flight goes toward +Z, second goes back toward -Z.
 		for i in 9:
 			var fraction := (float(i) + 0.5) / 9.0
@@ -65,7 +68,7 @@ func _build() -> void:
 			_solid(Vector3(-1.1, y, 3.3 + fraction * 3.5), Vector3(1.9, 0.17, 0.43), concrete, false)
 			step_count += 1
 			var y2 := base_y + half + fraction * half
-			_solid(Vector3(1.1, y2, 6.8 - fraction * 3.5), Vector3(1.9, 0.17, 0.43), concrete)
+			_solid(Vector3(1.1, y2, 6.8 - fraction * 3.5), Vector3(1.9, 0.17, 0.43), concrete, false)
 			step_count += 1
 		# Simple railing along the two flights.
 		for i in 6:
