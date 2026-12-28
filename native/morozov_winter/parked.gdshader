@@ -13,7 +13,7 @@ void vertex() {
 }
 void fragment() {
 	float z = p.z<0. ? p.z+1.35 : p.z-1.28;
-	vec2 hub = vec2(z,p.y-.442);
+	vec2 hub = vec2(z,p.y-.42);
 	float radius = length(hub);
 	vec2 film_uv = vec2(p.z+.26*p.x,p.y+.43*p.x);
 	float grit = texture(deposits,film_uv*vec2(1.21,.88)).r;
@@ -34,21 +34,24 @@ void fragment() {
 	}
 	vec3 base = lacquer;
 	float rough = .28;
+	float horizontal = max(0.,(mat3(INV_VIEW_MATRIX)*NORMAL).y);
+	float crust = smoothstep(.45,.92,.47*grit+.41*salt+.43*frost)*horizontal;
+	float ledge = smoothstep(.48,.84,abs(p.x)) + .42*smoothstep(1.,1.84,abs(p.z));
 	float metal = .42;
 	vec3 reflected = vec3(0.);
 	SPECULAR = .5;
 	if (panel==0) {
-		float gap = min(abs(p.z-.31),abs(p.z+.79));
+		float gap = min(abs(p.z-.64),abs(p.z+.855));
 		// The rolled lip is clean metal at the very edge. Thrown brine
 		// collects at the trailing end, with a thin dark rubber liner.
 		float lip = side*(1.-smoothstep(.005,.022,abs(radius-.49)));
 		float spray = smoothstep(-.24,.41,z)*(1.-smoothstep(.26,.8,p.y))*side;
 		mud = max(mud,spray*salt);
 		float seam = (1.-smoothstep(.004,.014+fwidth(p.z),gap))*side;
-		float trim = 1.-smoothstep(.006,.021,abs(p.y-.931));
+		float trim = 1.-smoothstep(.006,.021,abs(p.y-.842-.04*p.z));
 		float lower = 1.-smoothstep(.002,.024,abs(p.y-.335));
 		base *= 1.-.67*max(seam,side*lower);
-		base = mix(base,vec3(.17,.18,.2),trim*side*.69);
+		base = mix(base,vec3(.17,.18,.2),trim*side*.13);
 		base *= 1.-.64*side*(1.-smoothstep(.44,.48,radius));
 		base = mix(base,vec3(.207,.162,.119),mud*(.14+.46*brine));
 		base += vec3(.23,.23,.20)*side*arch*smoothstep(.43,.67,salt+.21*grit);
@@ -60,22 +63,22 @@ void fragment() {
 		base *= 1.-.58*tail*gasket;
 		rough = .174+.47*mud+.14*brine;
 		metal *= 1.-.7*mud;
-		reflected = city*(.036+.28*grazing)*(1.-mud);
+		reflected = city*(.071+.39*grazing)*(1.-mud);
 		CLEARCOAT = .79*(1.-.89*mud);
 		CLEARCOAT_ROUGHNESS = .21+.42*brine;
 	} else if (panel==1) {
 		float pillar = (1.-smoothstep(.036,.064,abs(p.z-.22)))*smoothstep(.52,.65,abs(p.x));
-		float edge = 1.-smoothstep(.956,1.,p.y);
-		float back = smoothstep(.54,.66,p.z);
+		float edge = 1.-smoothstep(.989,1.054,p.y-.034*p.z);
+		float back = smoothstep(.56,.83,p.z)* (1.-smoothstep(.611,.733,abs(p.x)));
 		float heater = abs(fract((p.z-.6)*21.)-.5);
 		float lines = (1.-smoothstep(.014,.058,heater))*back*(1.-smoothstep(.009,.031,fwidth(p.z)));
 		float seal = max(edge,pillar);
-		seal = max(seal,back*smoothstep(1.04,1.135,p.z));
+		seal = max(seal,back*smoothstep(1.32,1.47,p.z));
 		float thaw = smoothstep(.52,.8,grit+.37*salt+.32*frost);
-		base = mix(vec3(.011,.021,.028),vec3(.33,.39,.45),thaw*.25);
+		base = mix(vec3(.011,.021,.028),vec3(.33,.39,.45),thaw*.16);
 		base *= 1.-seal*.73;
 		base = mix(base,vec3(.108,.067,.039),lines*.72);
-		reflected = city*(.152+.29*grazing)*(1.-.95*seal)*(1.-.62*lines);
+		reflected = city*(.084+.215*grazing)*(1.-.95*seal)*(1.-.62*lines);
 		SPECULAR = .265;
 		metal = .09;
 		rough = .125+.26*seal+.31*thaw;
@@ -86,8 +89,8 @@ void fragment() {
 		float lip = 1.-smoothstep(.006,.016,abs(radius-.279));
 		float sidewall = smoothstep(.296,.34,radius)*(1.-smoothstep(.38,.41,radius));
 		float ridge = smoothstep(.021,.038,abs(fract(radius*78.)-.5));
-		base = mix(vec3(.23,.25,.26),vec3(.026,.03,.032),brake);
-		base += .31*lip;
+		base = mix(vec3(.104,.116,.138),vec3(.026,.03,.032),brake);
+		base += .12*lip;
 		base = mix(base,vec3(.013,.016,.019)+.015*sidewall*ridge,tyre);
 		base += vec3(.073,.059,.048)*brine*(.46+.54*tyre);
 		rough = mix(.262+.28*grit+.22*brake,.81,tyre);
@@ -97,6 +100,13 @@ void fragment() {
 		base = mix(vec3(.40,.47,.55),vec3(.76,.82,.86),clamp(.52*grit+.48*salt,0.,1.));
 		metal = 0.;
 		rough = .78;
+	}
+	if (panel<2) {
+		float snow = clamp(crust*(ledge+.14+.39*frost),0.,.87);
+		base = mix(base,vec3(.48,.54,.59),snow);
+		rough = mix(rough,.87,snow);
+		metal *= 1.-snow;
+		reflected *= 1.-snow;
 	}
 	ALBEDO = base;
 	METALLIC = metal;
