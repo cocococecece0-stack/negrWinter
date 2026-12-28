@@ -5,7 +5,7 @@ const Visual = preload("res://native/morozov_visual_profile.gd")
 const ROOT := "res://assets/morozov_props/"
 const ENAMELS := ["417478","28544e","ac552d","266080","628777","405878","be6334","bb4736"]
 const BOARD := "res://assets/streetscape/outdoor_table_chair_set_01/textures/outdoor_table_chair_set_01_table_"
-enum Library { COLUMN, YARD, STOP, ROOM, WORKS }
+enum Library { COLUMN, YARD, STOP, ROOM, WORKS, FREIGHT }
 static var finishes := {}
 
 static func mesh(model: String, far := false) -> ArrayMesh:
@@ -21,6 +21,7 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 		if cached: return cached
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://native/morozov_props/surface.gdshader")
+	mat.set_shader_parameter("per_container",library==Library.FREIGHT)
 	mat.set_shader_parameter("enamel",Color(ENAMELS[district]))
 	mat.set_shader_parameter("plate",preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	mat.set_shader_parameter("plate_normal",preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
@@ -63,6 +64,7 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 static func batch(parent: Node3D, model: String, district: int, far: bool, library := Library.COLUMN) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = library==Library.FREIGHT
 	mm.mesh = mesh(model,far)
 	var node := MultiMeshInstance3D.new()
 	node.name = "%s_%d_%s" % [model,district,"Far" if far else "Near"]

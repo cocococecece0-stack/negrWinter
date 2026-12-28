@@ -5,6 +5,8 @@ const Kit = preload("res://native/morozov_props/kit.gd")
 var trees: Array[Transform3D] = []
 var lines: Array[Transform3D] = []
 var grove: MultiMeshInstance3D
+var crown: MultiMeshInstance3D
+var skyline: MultiMeshInstance3D
 var wires: MultiMeshInstance3D
 
 func _batch(owner: Node, label: String, mesh: Mesh) -> MultiMeshInstance3D:
@@ -20,12 +22,17 @@ func _batch(owner: Node, label: String, mesh: Mesh) -> MultiMeshInstance3D:
 func rebuild(owner: Node, city, lamps: Dictionary):
 	lines.clear()
 	trees.clear()
-	if grove: Kit.fill(grove,[])
+	for group in [grove,crown,skyline]:
+		if group: Kit.fill(group,[])
 	if wires: Kit.fill(wires,[])
 	if lamps.is_empty(): return
 	if not grove:
 		var tree = city.scene.get_node_or_null("StreetDressing/Fir_-1_0_0_far")
-		if tree:
+		var close = city.scene.get_node_or_null("StreetDressing/Fir_-1_0_0_near")
+		if tree and close:
+			crown = _batch(owner,"LowerBoughs",close.multimesh.mesh)
+			crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			skyline = _batch(owner,"FirHorizon",_horizon(tree.multimesh.mesh))
 			grove = _batch(owner,"OuterVerge",tree.multimesh.mesh)
 			grove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not wires: wires = _batch(owner,"FeederSpans",_span())
@@ -57,7 +64,33 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 
 func visible(eye: Vector3, planes: Array[Plane]):
 	if wires: Kit.fill(wires,_select(lines,eye,planes,Vector3(0,5.,10.),11.,61.))
-	if grove: Kit.fill(grove,_select(trees,eye,planes,Vector3(0,2.4,0),4.2,67.))
+	if not grove: return
+	var tiers := [[],[],[]]
+	var close := 12. if Kit.Visual.mobile() else 19.
+	for pose: Transform3D in _select(trees,eye,planes,Vector3(0,2.4,0),4.2,67.):
+		var d := eye.distance_squared_to(pose.origin)
+		tiers[0 if d<close*close else 1 if d<36.*36. else 2].append(pose)
+	Kit.fill(crown,tiers[0])
+	Kit.fill(grove,tiers[1])
+	Kit.fill(skyline,tiers[2])
+
+# At distance keep the full needled silhouette, remove internal branches.
+static func _horizon(source: Mesh) -> ArrayMesh:
+	var trunk := CylinderMesh.new()
+	trunk.height = 9.8
+	trunk.top_radius = .035
+	trunk.bottom_radius = .21
+	trunk.radial_segments = 6
+	trunk.rings = 0
+	trunk.cap_top = false
+	trunk.cap_bottom = false
+	var stem := SurfaceTool.new()
+	stem.begin(Mesh.PRIMITIVE_TRIANGLES)
+	stem.append_from(trunk,0,Transform3D(Basis.IDENTITY,Vector3.UP*4.88))
+	var result := stem.commit()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source.surface_get_arrays(1))
+	for slot in 2: result.surface_set_material(slot,source.surface_get_material(slot))
+	return result
 
 static func _select(poses: Array[Transform3D], eye: Vector3, planes: Array[Plane],
 		offset: Vector3, guard: float, end: float) -> Array:

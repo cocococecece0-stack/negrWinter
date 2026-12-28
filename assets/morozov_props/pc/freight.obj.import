@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d20htpqwwe27q"
+path="res://.godot/imported/freight.obj-e8d4768e45a9db3ee0569d398be70e20.mesh"
+
+[deps]
+
+files=["res://.godot/imported/freight.obj-e8d4768e45a9db3ee0569d398be70e20.mesh"]
+
+source_file="res://assets/morozov_props/pc/freight.obj"
+dest_files=["res://.godot/imported/freight.obj-e8d4768e45a9db3ee0569d398be70e20.mesh", "res://.godot/imported/freight.obj-e8d4768e45a9db3ee0569d398be70e20.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=true

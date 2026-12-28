@@ -19,6 +19,7 @@ uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform sampler2D town : source_color, filter_linear_mipmap, repeat_enable;
 uniform float night = -1.;
+uniform bool per_container = false;
 uniform float service_power = 1.;
 varying flat float kind;
 varying vec3 base_color;
@@ -28,6 +29,13 @@ void vertex() {
 	kind = floor(UV.x/32.);
 	UV.x -= 32.*kind+16.;
 	base_color = kind==11. ? enamel.rgb : COLOR.rgb*COLOR.rgb;
+	if (per_container && kind==11.) {
+		base_color = INSTANCE_CUSTOM.rgb;
+		// Self-occlusion in the pressed ribs and under the rolled angle.
+		float corrugation = abs(NORMAL.x)>.75 && abs(VERTEX.z)<5.87 ?
+				smoothstep(1.42,1.474,abs(VERTEX.x)) : 1.;
+		base_color *= (.72+.28*corrugation)*(.76+.24*smoothstep(0.,.48,VERTEX.y));
+	}
 	height = VERTEX.y;
 }
 
@@ -129,8 +137,15 @@ void fragment() {
 		n = texture(plate_normal,uv).rgb;
 		float dirt = 1.-smoothstep(.0,.54,height);
 		float wear = smoothstep(.49,.78,arm.g+.29*(1.-arm.r)+.083*dirt);
+		if (per_container && kind==11.) {
+			// Re-use the photographed pitting to break up drip trails.
+			vec3 pits = texture(plate,uv*vec2(2.87,.67)+vec2(.43,.032)).rgb;
+			float oxide = smoothstep(.002,.056,pits.r-.46*pits.b);
+			wear = max(wear,oxide*(.48+.52*dirt));
+			color *= mix(1.,.71+clamp(5.*pits.g,.05,.83),detail);
+		}
 		float bare = kind==1. ? .86 : (kind==2. ? .49 : .025);
-		float rust = kind==1. ? .12 : kind==2. ? .81 : .39;
+		float rust = kind==1. ? .12 : kind==2. || per_container ? .81 : .39;
 		occ = arm.r;
 		rough = clamp(.21+.69*arm.g+.11*dirt,.24,.91);
 		metal = bare*(1.-wear);
