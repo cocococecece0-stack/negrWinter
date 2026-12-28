@@ -3,6 +3,12 @@ extends Node3D
 ## Collision uses the same visible scene bounds as the courier.
 var city
 var occupied := false
+var cockpit := false
+var steering := 0.
+var column := Node3D.new()
+var gauge := Node3D.new()
+var sweep := 0.
+var blades: Array[Node3D] = []
 var velocity := 0.0
 var heading := 0.0
 var wheels: Array[Node3D] = []
@@ -72,15 +78,20 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 	return false
 
 
-func step(dt: float, direction: Vector3, brake: bool, boost: bool):
+func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	var throttle := clampf(-direction.z, -1.0, 1.0)
 	var top := 27.0 if boost else 20.0
 	var target := throttle * (top if throttle >= 0.0 else 7.0)
 	if brake:
 		target = 0.0
-	velocity = move_toward(velocity, target, (24.0 if brake else (9.5 if absf(throttle) > .1 else 5.0)) * dt)
+	var rate := 12.5 if brake else (9.5 if absf(throttle) > .1 else 5.0)
+	velocity = move_toward(velocity, target, rate * (.74 if wet else 1.) * dt)
+	steering = move_toward(steering,-direction.x,dt*4.1)
+	column.rotation.z = steering*2.13
+	sweep = fposmod(sweep+dt*4.51,TAU) if wet else move_toward(sweep,TAU if sweep>PI else 0.,dt*6.)
+	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	if absf(velocity) > .15:
-		heading -= direction.x * clampf(absf(velocity) / 6., .25, 1.25) * dt * (1.0 if velocity > 0.0 else -1.0)
+		heading += steering * clampf(absf(velocity) / 6., .25, 1.25) * dt * (1.0 if velocity > 0.0 else -1.0)
 	var next := position + Vector3(-sin(heading), 0, -cos(heading)) * velocity * dt
 	next = next.clamp(Vector3(-1075, .03, -1075), Vector3(1075, .03, 1075))
 	if not blocked(next):
@@ -90,7 +101,11 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool):
 	rotation.y = heading
 	wheel_roll += velocity * dt / .43
 	for wheel in wheels:
-		wheel.rotation.x = -wheel_roll
+		var toe := 0.
+		if wheel.position.z<0.:
+			toe = steering*(.458-.093*steering*signf(wheel.position.x))
+		wheel.basis = Basis(Vector3.UP,toe)*Basis(Vector3.RIGHT,-wheel_roll)
+	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
 	tail_material.emission_energy_multiplier = 3.0 if brake else 1.4
 	for l in head:
 		l.visible = occupied
