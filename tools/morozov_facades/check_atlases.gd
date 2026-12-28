@@ -15,6 +15,7 @@ func _initialize():
 			_payloads(path, side, channel=="nor_gl")
 			_tiles(path, side, channel=="nor_gl")
 	_payloads(ROOT+"reflection.svg", 1024, false)
+	_payloads(ROOT+"bay_ao.svg", 1024, false)
 	assert(counts.astc>0 and counts.astc==counts.bptc)
 	print("FACADE_ATLAS_PASS payload_bytes=",counts," max_mean_wrap_error=",worst_wrap)
 	quit()

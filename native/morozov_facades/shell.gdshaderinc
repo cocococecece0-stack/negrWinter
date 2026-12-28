@@ -7,6 +7,7 @@ uniform sampler2D cladding_diffuse : source_color, filter_linear_mipmap_anisotro
 uniform sampler2D cladding_nor_gl : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform sampler2D cladding_arm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D joinery_diffuse : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D bay_ao : filter_linear_mipmap, repeat_disable;
 varying flat vec4 parcel;
 varying flat vec4 dimensions;
 varying vec2 run_m;
@@ -138,8 +139,18 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	vec3 sash = (factory || area==5) ? vec3(.107,.139,.154) : mix(vec3(.42,.38,.29),vec3(.69,.69,.62),room);
 	surface.colour = mix(surface.colour,sash,.67*rim);
 	surface.colour *= 1.-.51*near*(1.-smoothstep(.02,.16,abs(border)));
-	float lintel = smoothstep(-.26,-.23,uv.y-.51)*(1.-smoothstep(-.23,-.14,uv.y-.51));
-	surface.ao *= 1.-.21*near*lintel;
+	// Contact is baked on a separate, uniquely unwrapped Cycles receiver.
+	// The 16 px bake margin isolates the four fields through mip 4.
+	if (near>0. && !setback) {
+		bool balcony = area==0 && bay.y>=1. && (floor(bay.x)==1. || floor(bay.x)==4.);
+		bool entry = bay.y<1. && floor(bay.x)==2.+mod(parcel.z,2.);
+		vec2 tile = vec2((balcony || entry) ? .5 : 0.,(factory || entry) ? .5 : 0.);
+		vec2 coord = tile + .015625 + .46875*vec2(uv.x,1.-uv.y);
+		float occ = textureLod(bay_ao,coord,clamp(log2(max(px.x,px.y)*480.),.0,4.)).r;
+		float contact = (1.-occ)*near;
+		surface.colour *= 1.-.31*contact;
+		surface.ao *= 1.-.56*contact;
+	}
 	if (border<.02+w && visible>0.) {
 		vec2 direction = vec2(dot(cross(vec3(0.,1.,0.),facing),eye),eye.y)/max(.21,incidence);
 		vec2 point = local - direction*(.145*near);

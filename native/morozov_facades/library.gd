@@ -59,7 +59,7 @@ func bind(city):
 			for channel in ["diffuse","nor_gl","arm"]:
 				var key: String = pack+"_"+channel
 				mat.set_shader_parameter(key,texture(key))
-		for key in ["joinery_diffuse","reflection","water_spots"]:
+		for key in ["joinery_diffuse","reflection","water_spots","bay_ao"]:
 			mat.set_shader_parameter(key,texture(key))
 
 # A long jump clears mesh caches before the destination is known. A synchronous

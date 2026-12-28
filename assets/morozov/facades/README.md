@@ -36,3 +36,46 @@ godot --headless --script tools/morozov_facades/check_atlases.gd
 Godot 4.7.2, проверяет размеры и повтор краёв через встроенный SVG-декодер.
 Исполняемые файлы, распакованные оригиналы и результаты импорта остаются
 вне истории Git.
+
+## Авторский комплект
+
+`modules.py` создаёт три профиля в Blender 5.3.1 в метрах. Откос с четвертью
+и отливом, гнутый парапет и нижний отвод стояка имеют общее посадочное
+место для ближнего и дальнего силуэта. На повторяющихся деталях UV0 служит
+для тайлинга с реальным масштабом, UV1 хранит номер отделки. Перекрытия
+повторных UV здесь преднамеренны. Для Cycles выделена отдельная развёртка
+четырёх стеновых приёмников без перекрытия. В `bay_ao.svg` слева направо
+запечены окно, окно с парапетом, с простенками и с козырьком. Порядок
+чтения сверху вниз, 24 отсчёта, поля 16 пикселей.
+
+| Профиль | Откос | Парапет | Отвод | Всего треугольников |
+|---|---:|---:|---:|---:|
+| mobile_far | 16 | 22 | 20 | 58 |
+| mobile | 38 | 54 | 98 | 190 |
+| pc | 66 | 74 | 220 | 360 |
+
+При пересборке `game` указывает на корень игры, `tool` на worktree PR46,
+`cache` на исходные фотографии, `out` на пустой **внешний** каталог. После
+экспорта Godot читает GLB в отдельном проекте. В игру переносится только
+текстовая геометрия OBJ с исходными нормалями и UV. В ней целая часть U
+задаёт слот, дробная часть хранит U0. Библиотека использует одну поверхность
+с выбором LOD по индексам. Повторное упрощение импортёром отключено.
+
+```sh
+cd "$tool"
+bash tools/blender/cloud.sh smoke
+scripts="$game/tools/morozov_facades"
+bash tools/blender/cloud.sh run "$scripts/modules.py" -- "$cache" "$out"
+mkdir -p "$out/review"
+printf 'config_version=5\n' > "$out/review/project.godot"
+for level in mobile pc mobile_far; do
+    bash tools/blender/cloud.sh export "$out/$level.blend" "$out/review/$level.glb" --profile "$level" --ratio 1.0
+done
+godot --headless --path "$out/review" --editor --import
+godot --headless --path "$out/review" --script "$scripts/compile_kit.gd" -- "$game/assets/morozov/facades/parts"
+cd "$game"
+python3 "$scripts/contact_sheet.py" "$out/bay_ao.png"
+godot --headless --editor --import
+godot --headless --script "$scripts/check_parts.gd"
+godot --headless --script "$scripts/check_atlases.gd"
+```
