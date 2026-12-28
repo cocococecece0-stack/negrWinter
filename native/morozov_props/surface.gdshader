@@ -67,11 +67,15 @@ void fragment() {
 			vec2 st = vec2(atan(sky.z,sky.x)*.159155+.5,.25-asin(clamp(sky.y,-.99,.99))*.159155);
 			st.y = clamp(st.y,.038,.462)+.5*night;
 			vec3 image = textureLod(town,st,1.15+2.3*marks+(1.-detail)*1.8).rgb;
-			float frost = (1.-smoothstep(.93,1.36,height+.19*marks))*detail;
+			float runoff = texture(spots,UV*vec2(2.4,.31)).r;
+			float frost = (1.-smoothstep(.39,1.19,height+.27*marks-.25*runoff))*detail;
+			float band = 1.-smoothstep(.008,.022+fwidth(height),abs(height-1.34));
+			image = mix(image,vec3(.73,.62,.35),band*.67);
+			n.xy += (vec2(marks,runoff)-.4)*.045*detail;
 			color = mix(color*.37,image*vec3(.52,.67,.73),.41+.38*fresnel);
 			color = mix(color,vec3(.32,.41,.45),frost*.56);
 			light = image*(.15+.32*fresnel)*(1.-.73*frost);
-			rough += .28*frost;
+			rough += .36*frost+.152*runoff;
 		}
 	} else if (kind==10.) {
 		rough = .79;

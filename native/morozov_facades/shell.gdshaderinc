@@ -8,6 +8,7 @@ uniform sampler2D cladding_nor_gl : hint_normal, filter_linear_mipmap, repeat_di
 uniform sampler2D cladding_arm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D joinery_diffuse : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D bay_ao : filter_linear_mipmap, repeat_disable;
+uniform sampler2D precast : filter_linear_mipmap, repeat_disable;
 varying flat vec4 parcel;
 varying flat vec4 dimensions;
 varying vec2 run_m;
@@ -64,7 +65,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	// material change the surface uses one set of colour/normal/ARM.
 	bool civic = area==4 || area==5;
 	float apron = abs(fract(bays.y+.5)-.5)*3.15;
-	bool belt = civic ? apron<.48 : factory ? world.y<1.26 : area==1 ? world.y<3.07 :
+	bool belt = civic ? apron<.48 : factory ? world.y<1.26 : area==1 ? (world.y<3.07 || variant==0 || variant==3) :
 		(int(floor(bays.x))==2+(street ? variant&1 : yard) && apron<.48);
 	belt = belt && !setback && abs(facing.y)<.6;
 	if (belt) {
@@ -96,7 +97,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float luma = dot(photo,vec3(.27,.60,.13));
 	vec3 colour = mix(photo,paint*(.23+2.25*luma),.55);
 	if (id==0) colour = (.08+.98*photo+vec3(.33*luma))*paint;
-	if (id==1) colour = photo*(.54+paint*.88);
+	if (id==1) colour = photo*(.45+paint*1.07);
 	if (id==2) colour = mix(photo,paint*luma*1.23,.31);
 	if (id==3) colour = photo*(.61+1.54*paint);
 	if (id==4) colour = paint*min(vec3(1.45),vec3(.15+4.45*luma));
@@ -154,7 +155,21 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float joint = max(joint_coverage(edges.x,panel ? .019 : .012,footprint.x),
 		joint_coverage(edges.y,panel ? .022 : .014,footprint.y));
 	float joint_shade = (panel ? .62 : deck ? .36 : .0)*joint;
-	float course = panel ? .81+.23*room : 1.;
+	float course = panel ? .84+.19*room : 1.;
+	if ((panel || civic) && !setback && !entry && !loading && near>0.) {
+		// Receiver is one physical 3.33 x 3.15 m bay. The reversed image
+		// Y is a texture-address conversion, the bake uses +Y up.
+		vec3 form = textureGrad(precast,vec2(uv.x,1.-uv.y),dFdx(bay)*vec2(1.,-1.),dFdy(bay)*vec2(1.,-1.)).rgb;
+		float strength = near*(1.-smoothstep(.033,.17,w));
+		surface.normal.xy += (form.xy-.5)*strength*.87;
+		surface.ao *= mix(1.,form.z,strength);
+		course *= mix(1.,.51+.49*form.z,strength);
+		float seal = 1.-smoothstep(.016,.043+w,min(edges.x,edges.y));
+		float flashing = 1.-smoothstep(.026,.055+w,abs(edges.y-.096));
+		course *= 1.-.52*seal;
+		surface.colour = mix(surface.colour,vec3(.39,.432,.45),flashing*.33);
+		surface.ao *= 1.-.45*seal;
+	}
 	// Cast panel lips catch raking light on the outer edge and darken
 	// inside the seal. Attenuate the slope before a lip becomes subpixel.
 	if (panel || deck) {
@@ -260,13 +275,13 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 			lamp = mix(vec3(.61,.9,1.),vec3(1.,.69,.32),step(.5,run_seed));
 			fabric = .68+.32*smoothstep(.0,.26,sheet.r);
 		} else {
-			glass = mix(glass,vec3(.195,.18,.159)*folds,near*curtain*.36*(1.-grazing));
+			glass = mix(glass,vec3(.195,.18,.159)*folds,near*curtain*.24*(1.-grazing));
 		}
 		vec3 inside_light = vec3(.64);
 		if (near>.001) {
-			vec3 interior = interior_at(q,direction,room+floor_seed,w,near);
+			vec3 interior = interior_at(q,direction,street && row==0 ? -room : room+floor_seed,w,near);
 			float drape = clamp(curtain*.77+obscured*.52,.0,.93);
-			vec3 transmission = mix(vec3(.13)+1.54*interior,vec3(.79,.73,.68),drape);
+			vec3 transmission = mix(vec3(.054)+1.53*interior,vec3(.49,.411,.338),drape);
 			inside_light = mix(inside_light,transmission,near*(1.-.56*grazing));
 			glass = mix(glass,interior*vec3(.32,.35,.40),near*(1.-grazing)*(.31-.18*night));
 		}
@@ -274,8 +289,8 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float clear = pane*(1.-bar);
 		vec3 frame = mix(reveal,sash,bar*pane);
 		surface.colour = mix(surface.colour,mix(frame,glass,clear),opening_mask);
-		surface.emission = lamp*lit*inside_light*(.35+night*1.02)*(.59+.41*fract(room*43.1))*fabric*(.52+.48*edge)*opening_mask*clear;
-		surface.emission += reflected*(.132+.12*grazing)*opening_mask*clear;
+		surface.emission = lamp*lit*inside_light*(.255+night*1.12)*(.59+.41*fract(room*43.1))*fabric*(.52+.48*edge)*opening_mask*clear;
+		surface.emission += reflected*(.107+.15*grazing)*opening_mask*clear;
 		surface.normal = mix(surface.normal,vec3(.5,.5,1.),opening_mask);
 		surface.rough = mix(surface.rough,mix(.55,.142+.29*stains,clear),opening_mask);
 		surface.metal *= 1.-opening_mask;

@@ -186,10 +186,30 @@ func _roof(district: int) -> ArrayMesh:
 			for s in [-1.,1.]:
 				m.box(Vector3(s*9.8,.28,0),Vector3(.42,.73,20.1),STONE)
 				m.box(Vector3(s*9.8,.69,0),Vector3(.51,.1,20.2),SNOW,Kit.SNOW)
+	# Sheet ends, seams and upper guard wire share the existing roof draw.
+	if district in [0,4,5,6]:
+		for face in 4:
+			var turn := Basis(Vector3.UP,face*PI*.5)
+			m.pose = Transform3D(turn,turn.z*9.998)
+			_edge(m,10.054,.08,.0,ZINC)
+			if district==5 or district==4:
+				for j in 8:
+					var p := Vector3(j*2.8-9.8,.12,-.36)
+					m.jamb(p+Vector3.UP*.51,Vector3(.069,1.02,.086),ZINC,Kit.METAL)
+				_ledge(m,Vector3(0,1.15,-.36),Vector3(19.74,.071,.089),ZINC,Kit.METAL)
+		m.pose = Transform3D.IDENTITY
 	Parts.tag(m,0,Parts.ROOF)
 	return library.assembled(m)
 
 # Extruded cross section, wound outwards including both closed end cheeks.
+func _edge(m: Kit, half: float, y: float, z: float, trim: Color):
+	var section := [Vector2(0.,-.291),Vector2(.186,-.271),Vector2(.226,-.171),Vector2(.39,-.143),Vector2(.409,-.082),Vector2(.379,.032),Vector2(-.35,.113)]
+	for j in section.size()-1:
+		var a := Vector3(-half,y+section[j].y,z+section[j].x)
+		var b := Vector3(-half,y+section[j+1].y,z+section[j+1].x)
+		var w := Vector3.RIGHT*half*2.
+		m.face(a,a+w,b+w,b,SNOW if j==5 else trim,Kit.SNOW if j==5 else Kit.METAL)
+
 func _span(m: Kit, x: float, nx: float, y: float, ny: float, depth: float, paint: Color, kind: int):
 	var a := Vector3(x,y,depth)
 	var b := Vector3(nx,ny,depth)
@@ -322,7 +342,13 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 # occasional enclosed winter garden. Narrow mullions drop from the far LOD.
 func _loggia(m: Kit, x: float, y: float, paint: Color, glazed: bool, tower: bool):
 	var depth := 1.41 if tower else 1.19
-	var apron := paint.darkened(.29) if tower else paint
+	var apron := paint.darkened(.17) if tower else paint
+	# Folded, thermally broken return. The cavity under the projecting slab
+	# stays darker than the snow loading its upper lip.
+	var anchor := m.pose
+	m.pose = anchor.translated_local(Vector3.RIGHT*x)
+	_edge(m,1.48,y+1.214,depth-.302,apron)
+	m.pose = anchor
 	_ledge(m,Vector3(x,y+.12,depth*.5),Vector3(3.05,.21,depth+.18),STONE)
 	m.jamb(Vector3(x,y+.70,depth),Vector3(2.94,1.,.10),apron,Kit.PAINT)
 	for side in [-1.,1.]:

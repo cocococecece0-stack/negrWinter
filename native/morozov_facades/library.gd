@@ -48,10 +48,15 @@ static func _encode(district: int, substrate: int, variant: int, court: int, tin
 	tint.a = minf(1.,(code+.24)/255.)
 	return tint
 
+func rooms() -> TextureLayered:
+	# Share the sixteen CC0 projections already shipped in the game.
+	if not plates.has("room_sheet"):
+		plates["room_sheet"] = load("res://assets/xinhai_facades/windows.png")
+	return plates["room_sheet"]
+
 func texture(stem: String) -> Texture2D:
 	if not plates.has(stem):
 		var path := ROOT+stem+".svg"
-		if stem=="room_sheet": path = "res://assets/morozov_winter/rooms.png"
 		if stem=="water_spots": path = "res://assets/north/water_spots.jpg"
 		plates[stem] = North._plate(path)
 	return plates[stem]
@@ -70,17 +75,19 @@ func bind(city):
 			var key: String = pack+"_"+channel
 			trim.set_shader_parameter(key,texture(key))
 	for key in ["reflection","water_spots","room_sheet"]:
-		trim.set_shader_parameter(key,texture(key))
+		trim.set_shader_parameter(key,rooms() if key=="room_sheet" else texture(key))
 	weather = city.scene.get_node("Weather")
 	weather.weather_changed.connect(_weather)
 	_weather(weather.mode)
+	plates["precast"] = load("res://assets/morozov_v3/cast.png")
 	for mat in shells:
+		mat.set_shader_parameter("precast",plates["precast"])
 		for pack in ["masonry","cladding"]:
 			for channel in ["diffuse","nor_gl","arm"]:
 				var key: String = pack+"_"+channel
 				mat.set_shader_parameter(key,texture(key))
 		for key in ["joinery_diffuse","reflection","water_spots","bay_ao","room_sheet"]:
-			mat.set_shader_parameter(key,texture(key))
+			mat.set_shader_parameter(key,rooms() if key=="room_sheet" else texture(key))
 
 func _weather(mode: int):
 	trim.set_shader_parameter("night",float(mode==1))

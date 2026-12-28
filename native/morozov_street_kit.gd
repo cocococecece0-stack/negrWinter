@@ -30,6 +30,21 @@ static func station(body: Node3D, origin: Vector3, district: int, enamel: Color)
 		var span := Vector3.RIGHT*6.82
 		m.face(p,q,q+span,p+span,SNOW,Kit.SNOW)
 	m.box(Vector3(0,3.5,3.62),Vector3(6.82,.15,.56),IRON,Kit.METAL)
+	# Folded rain channel with a dark inside return. Hangers stop at
+	# the canopy, leaving the ticket console and pavement unobstructed.
+	var lip := [Vector2(3.48,3.35),Vector2(3.66,3.28),Vector2(3.98,3.25),Vector2(4.02,3.34),Vector2(4.,3.51),Vector2(3.955,3.51)]
+	for i in lip.size()-1:
+		var a := Vector3(-3.42,lip[i].y,lip[i].x)
+		var b := Vector3(-3.42,lip[i+1].y,lip[i+1].x)
+		var width := Vector3.RIGHT*6.84
+		m.face(a,a+width,b+width,b,IRON if i<3 else enamel,Kit.METAL)
+	m.fine_detail = true
+	for i in 7:
+		var p := Vector3(1.09*(i-3),3.2,3.37)
+		m.beam(p,p+Vector3(0,.036,.632),.058,.046,IRON)
+	for s in [-1.,1.]:
+		m.beam(Vector3(3.29*s,3.146,-2.98),Vector3(3.29*s,3.146,3.28),.093,.085,IRON)
+	m.fine_detail = false
 	var node := Kit.place(body,m.bake(),"WaitingRoom",78.)
 	node.transform = Transform3D(Basis(Vector3.UP,-side*PI*.5),origin)
 	preload("res://native/morozov_props/transit.gd").waiting(node,district)

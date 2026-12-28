@@ -57,7 +57,18 @@ void fragment() {
 	float shiny = 0.;
 	vec3 light = vec3(0.);
 	int slot = int(finish);
-	if (slot>=23 && slot<=25) {
+	if (slot==27) {
+		vec2 st = vec2(metres.x,-metres.y);
+		PlateUV a = plate_uv(st/1.90,3);
+		vec3 brick = plate_colour(cladding_diffuse,a);
+		arm = plate_detail(cladding_arm,a);
+		normal = plate_detail(cladding_nor_gl,a);
+		float soak = texture(water_spots,st*vec2(.72,.125)).r;
+		float drip = exp(-abs(position_m.y-3.12)*2.3)+exp(-abs(position_m.y-5.83)*2.8);
+		tint = paint*(.20+brick*2.26)*(1.-.61*soak*drip);
+		tint *= .55+.45*smoothstep(.46,1.35,position_m.y);
+		rough = clamp(.76*arm.g+.14,.44,.94);
+	} else if (slot>=23 && slot<=26) {
 		vec2 q = vec2(mapped.x/6.+.5,mapped.y);
 		vec2 gap = min(q,1.-q);
 		float edge = min(gap.x,gap.y);
@@ -68,11 +79,17 @@ void fragment() {
 		float frost = (1.-smoothstep(.0,.126,edge))*(.23+.77*spots);
 		vec3 image = winter_reflection(ray,night,clamp(.55+spots*1.7+distance_m*.036,.5,4.4));
 		vec2 slope = vec2(dot(TANGENT,VIEW),dot(BINORMAL,VIEW))/max(.35,abs(dot(NORMAL,VIEW)));
-		vec3 room = interior_at(q,slope,seed,distance_m*.002,detail);
+		vec3 room = interior_at(q,slope,slot==26 ? -seed : seed,distance_m*.002,detail);
 		vec3 back = slot==23 ? vec3(.019,.057,.062)*(.36+.86*seed+.56*q.y) : room*.28;
 		tint = mix(back,image,.25+.56*side);
 		light = image*(.105+.22*side);
-		if (slot==25) light += vec3(1.,.58,.25)*(.16+room*1.36)*(.68+.64*night);
+		if (slot>=25) light += vec3(1.,.707,.426)*(.025+room*1.16)*(.47+.64*night)*(1.-side);
+		if (slot==23) {
+			vec2 pane = vec2(q.x,q.y*1.6);
+			float mesh = min(abs(fract((pane.x+pane.y)*24.)-.5),abs(fract((pane.x-pane.y)*24.)-.5));
+			tint *= 1.-.27*(1.-smoothstep(.02,.07,mesh))*(1.-smoothstep(.009,.026,fwidth(q.y)));
+			tint *= vec3(.54,.76,.81);
+		}
 		if (slot==23) light += vec3(.34,.21,.09)*night*smoothstep(.65,1.,q.y);
 		float seal = smoothstep(.004,.038,edge);
 		tint = mix(vec3(.012),mix(tint,vec3(.48,.59,.64),frost*.46),seal);
@@ -100,7 +117,7 @@ void fragment() {
 			shiny = .2;
 			light = tint*(.27+.68*pow(1.-max(dot(NORMAL,VIEW),0.),3.));
 		} else if (slot==3) {
-			light = tint*1.8;
+			light = tint*(.63+.72*night);
 			rough = .27;
 		} else if (slot==4) {
 			rough = .93;
@@ -110,6 +127,12 @@ void fragment() {
 			arm = texture(plaster_arm,metres).rgb;
 			if (slot==5) {
 				float wear = texture(water_spots,metres*vec2(.86,.39)).r;
+				float run = texture(water_spots,metres*vec2(1.42,.117)).r;
+				float clean = smoothstep(0.,1.71,position_m.y);
+				float flake = smoothstep(.59,.84,wear+.27*run+.22*(1.-clean));
+				tint = mix(tint,vec3(.183,.077,.029),flake*.56);
+				tint *= .68+.32*clean;
+				tint *= 1.-.29*run;
 				tint *= mix(1.,.59+.7*wear,detail);
 				rough = .39+.31*wear;
 			}
@@ -198,6 +221,12 @@ void fragment() {
 		float grime = 1.-smoothstep(.0,.64,position_m.y);
 		tint *= 1.-.43*grime*detail;
 		arm.r *= 1.-.54*grime;
+	}
+	// Street and court are both sheltered immediately behind the fascia.
+	if (abs(position_m.x)<2.56 && position_m.z>3. && position_m.z<8.) {
+		float occluded = 1.-smoothstep(.71,2.06,position_m.y);
+		tint *= 1.-occluded*.61;
+		arm.r *= 1.-occluded*.62;
 	}
 	ALBEDO = tint;
 	ROUGHNESS = rough;
