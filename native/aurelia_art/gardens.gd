@@ -2,6 +2,7 @@ extends RefCounted
 ## Tilted sprigs use individual quadrants from the Woodland branch sheet.
 ## Repeat a shared cluster instead of replicating complete trees in a hedge.
 var shrub := ArrayMesh.new()
+var edge: Array[Vector3] = []
 var placements: Array[Transform3D] = []
 func _init():
 	var leaves := ShaderMaterial.new()
@@ -31,6 +32,8 @@ func _init():
 	cards.commit(shrub)
 
 func bed(center: Vector3):
+	for j in 12:
+		edge.append(center+Vector3((j-5.5)*1.47,.49,.72 if j%2 else -.72))
 	for k in 16:
 		var p := center+Vector3((k-7.5)*1.068,.487,.218*sin(1.67*k))
 		var b := Basis(Vector3.UP,k*1.738).scaled_local(Vector3(1.18,1.06+.24*cos(k*2.1),1.17))
@@ -47,6 +50,9 @@ func balcony(frame: Transform3D, variant: int):
 				placements.append(frame*Transform3D(b*basis,b*p))
 
 func finish(tile: Node3D):
+	if not edge.is_empty():
+		preload("res://native/vegetation/sedge.gd").batch(tile,1,edge,38.)
+		edge.clear()
 	if placements.is_empty(): return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

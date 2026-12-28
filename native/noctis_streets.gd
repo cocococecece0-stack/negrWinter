@@ -111,6 +111,7 @@ func _terrace(i: int):
 	city._solid(body,Vector3(0,.48,90),Vector3(3,1.15,1.2))
 	_workshop_collisions(body)
 	Market.square(body,i)
+	preload("res://native/vegetation/sedge.gd").court(body,i)
 	for x in [-4,0,4]:
 		for z in [84,89,94]:
 			glow.append([Vector3(x,6.07,z),Vector3(.18,.066,.18),Color.WHITE])

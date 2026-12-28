@@ -6,6 +6,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform sampler2D foliage : source_color, filter_linear_mipmap, repeat_enable;
 
 #include "res://native/vegetation/wind.gdshaderinc"
+uniform float cutoff = .36;
 uniform bool small_plant = false;
 
 void vertex() {
@@ -18,7 +19,7 @@ void fragment() {
 	vec4 leaf = texture(foliage, UV) * COLOR;
 	ALBEDO = leaf.rgb*(1.-.12*flora_weather.x);
 	ALPHA = leaf.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.36;
+	ALPHA_SCISSOR_THRESHOLD = cutoff;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ROUGHNESS = .79-.25*flora_weather.x;
 	SPECULAR = 0.0;
