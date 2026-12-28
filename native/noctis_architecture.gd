@@ -1,6 +1,6 @@
 extends RefCounted
 ## Stone ribs follow the existing pier line. Nothing added to either walk mask.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/noctis_masonry.gd")
 const INK = Color("322c47")
 const ROCK = Color("696385")
 const CHALK = Color("92879e")
@@ -17,13 +17,23 @@ static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, de
 		var b := Vector3.ZERO
 		for i in range(steps+1):
 			var t := float(i if side<0 else steps-i)/steps
-			var p := Vector3(side*span*(1.-t*t),t*rise,0)
-			var n := Vector3(side*rise,2.*span*t,0).normalized()
+			var offset := maxf(.35*span,(rise*rise-span*span)/(2.*span))
+			var axis := span*(span+2.*offset)
+			var x := sqrt(maxf(0.,pow(span+offset,2)-axis*t*t))-offset
+			var p := Vector3(side*x,t*rise,0)
+			var n := Vector3(side*(x+offset),t*axis/rise,0).normalized()
 			if is_equal_approx(t,1.): n = Vector3.UP*1.14
 			var c := front+p-n*width*.5
 			var d := front+p+n*width*.5
 			if i>0:
-				m.face(a,b,c,d,color,kind)
+				m.face(a,b,c,d,color.lerp(Kit.BONE,.13) if kind==Kit.STONE and i%2 else color,kind)
+				if kind==Kit.STONE and steps>=5:
+					var save := m.fine_detail
+					m.fine_detail = true
+					var lip := Vector3.BACK*width*.076
+					m.face(b,c,c.lerp(d,.14)+lip,b.lerp(a,.14)+lip,Kit.BONE,kind)
+					m.strip(a+lip*.28,b+lip*.28,width*.042,Vector3.BACK,Kit.BASALT,kind)
+					m.fine_detail = save
 				if depth>.4:
 					m.face(d+back,c+back,b+back,a+back,color,kind)
 					m.face(a,d,d+back,a+back,color,kind)
@@ -31,7 +41,8 @@ static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, de
 			a = d
 			b = c
 
-static func _lanterns(m: Kit):
+static func _lanterns(m: Kit, body: Node3D):
+	var poses: Array[Transform3D] = []
 	# Chains terminate inside existing piers. The lowest finial clears the player.
 	for z in [5.,16.,27.]:
 		for side in [-1.,1.]:
@@ -39,14 +50,9 @@ static func _lanterns(m: Kit):
 			m.beam(Vector3(0,5.1,z),hook,.052,.052,GOLD)
 			m.beam(hook,Vector3(side*10.5,6.5,z),.052,.052,GOLD)
 			m.beam(Vector3(side*10.5,6.5,z),Vector3(side*15.8,8.6,z),.052,.052,GOLD)
-			var base := hook-Vector3.UP*2.59
-			m.taper(base,.48,.025,.35,GOLD,Kit.METAL,6)
-			m.taper(base+Vector3.UP*.48,.12,.47,.41,INK,Kit.METAL,6)
-			m.taper(base+Vector3.UP*.6,1.03,.31,.43,Color("f2994a"),Kit.LIGHT,6)
-			m.taper(base+Vector3.UP*1.63,.52,.58,.06,GOLD,Kit.METAL,6)
-			m.taper(base+Vector3.UP*2.15,.45,.045,.045,INK,Kit.METAL,4)
-			for edge in [-1.,1.]:
-				m.beam(base+Vector3(edge*.28,.55,.19),base+Vector3(edge*.39,1.65,.23),.064,.07,INK)
+			m.taper(hook-Vector3.UP*.68,.68,.021,.029,INK,Kit.METAL,6)
+			poses.append(Transform3D(Basis.from_scale(Vector3.ONE*1.18),hook-Vector3.UP*1.78))
+	preload("res://assets/noctis/kit.gd").place(body,"PR_Vesper","NaveLights",poses,20.,99.)
 
 static func _gate(m: Kit, at: Vector3):
 	for side in [-1.,1.]:
@@ -103,7 +109,7 @@ static func court(body: Node3D, index: int):
 		m.pose = Transform3D.IDENTITY
 		shadow.pose = Transform3D.IDENTITY
 	m.fine_detail = true
-	_lanterns(m)
+	_lanterns(m,body)
 	m.fine_detail = false
 	_gate(m,Vector3(0,0,-31))
 	_rib(shadow,Vector3(0,5.2,-31),3.04,4.32,.82,1.62,ROCK,Kit.STONE,4)
@@ -120,13 +126,18 @@ static func _skyline(body: Node3D, index: int):
 	var m := Kit.new()
 	for j in 13:
 		var h := 9.+posmod(17*j+index*5,31)
+		# Low central saddle behind the rose, stepped choir and a split ridge.
+		match index:
+			0: h += absf(j-6)*2.4
+			1: h += (6.-absf(j-6))*4.2
+			2: h += 22. if j in [2,3,9,10] else -4.
 		var r := 2.4+posmod(3*j+index,4)
 		var foot := Vector3(7.*(j-6),-13.,-54.-posmod(13*j+index*7,34))
 		m.taper(foot-Vector3.UP*18.,18.,.05,r,INK)
 		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
 		var crown := foot+Vector3.UP*(h+10.)
 		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL)
-		m.taper(crown+Vector3.UP*.83,r*3.4,r*1.13,.02,INK)
+		m.taper(crown+Vector3.UP*.83,r*(2.1+posmod(j+index,4)),r*1.13,.02,INK,Kit.ROOF)
 		for k in [-1.,0.,1.]:
 			# Follow the sloped face even on the shortest towers.
 			var slope := r*.19*cos(PI/8.)/(h+10.)
@@ -136,18 +147,25 @@ static func _skyline(body: Node3D, index: int):
 			m.face(slit-x-y,slit+x-y,slit+x+y,slit-x+y,Color("cc813e"),Kit.LIGHT)
 	Kit.place(body,m.bake(),"HangingCitadel",215.)
 
-static func workshop(body: Node3D):
+static func workshop(body: Node3D, guild: int):
 	var m := Kit.new()
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.53))
 	for side in [-1.,1.]:
 		for j in 3:
 			var x: float = side*(4.36+3.*j)
-			m.box(Vector3(x,3.52,.05),Vector3(2.27,4.8,.23),INK)
-			for k in [-1.,0.,1.]:
-				m.box(Vector3(x+k*.56,3.46,.21),Vector3(.24,3.27,.15),Color("ab723a"),Kit.LIGHT)
-			_rib(m,Vector3(x,4.84,.29),1.18,2.11,.22,.43,CHALK,Kit.STONE)
-			m.taper(Vector3(x+side*1.34,0,.29),7.94,.32,.19,ROCK)
+			m.lancet(Vector3(x,.98,.023),2.15,6.33,Kit.PANES[guild])
+			m.buttress(Vector3(x+side*1.48,0,-.12),8.06)
 		m.taper(Vector3(side*3.13,0,.25),8.,.45,.34,GOLD,Kit.METAL)
 	_rib(m,Vector3(0,5.48,.23),3.15,3.74,.54,.69,ROCK,Kit.STONE)
 	_rib(m,Vector3(0,5.48,.61),3.16,3.78,.11,.22,GOLD,Kit.METAL)
+	# The outer return walls and rear have different bay counts.
+	for edge: int in [-1,0,1]:
+		m.pose = Transform3D(Basis(Vector3.UP,PI*.5*edge),Vector3(edge*12.024,0,89. if edge else 98.27))
+		var bays := 4 if edge else 5
+		for level: float in [.52,7.49,7.91]:
+			m.box(Vector3(0,level,.044),Vector3(18. if edge else 24.,.29,.28),Kit.ASHLAR)
+		for j in bays:
+			var x := (j-(bays-1)*.5)*4.42
+			m.lancet(Vector3(x,.94,0),2.32,6.03,Kit.PANES[(j+guild)%3])
+			if j>0: m.buttress(Vector3(x-2.21,0,0),7.97)
 	Kit.place(body,m.bake(),"LanternHall",108.)
