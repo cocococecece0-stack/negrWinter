@@ -183,7 +183,7 @@ func _on_world_state_changed(_id: String, _state: Dictionary) -> void:
 func _refresh_status() -> void:
 	var id: String = structure.sections[target_index]
 	var state: Dictionary = world.states[id]
-	status.text = "MOROZOV — FIRST PERSON QUARTER\nMISSION: %s\nWASD move | Shift sprint | Space jump | Mouse look | Esc mouse\nAim: E interact | F damage | R rewind | G rewind sector\nTAB select debug section | C checkpoint | V restore | F5 save\nSelected: %s | Health: %.0f | Destroyed: %s\nDebris: %d | Events: %d" % [mission.objective, id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
+	status.text = "MOROZOV — FIRST PERSON QUARTER\nMISSION: %s\nWASD move | Shift sprint | Space jump | Mouse look | Esc mouse\nAim: E interact | F damage | R rewind | G rewind sector\nX camera | TAB select debug section | C checkpoint | V restore | F5 save\nSelected: %s | Health: %.0f | Destroyed: %s\nDebris: %d | Events: %d" % [mission.objective, id, float(state["health"]), str(state["destroyed"]), structure.bodies.size(), world.events.size()]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:

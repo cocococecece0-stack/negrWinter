@@ -12,10 +12,15 @@ var joints := PackedInt32Array()
 var basis_to_clip: Quaternion
 var clock := 0.
 var stride := 0.
+var cycle := 0.
 var pace := 0.
 var blend := 0.
 var work := 0.
 var seated := false
+var is_player := false
+var airborne := false
+var jump_weight := 0.
+var gesture := 0.
 var busy := false
 var looking := 0.
 var lag := 0.
@@ -73,8 +78,14 @@ func _lod(profile: String):
 	garment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if profile=="mobile_far" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func pose(distance: float, speed: float):
-	stride = distance
 	pace = absf(speed)
+	var jog := smoothstep(1.85,4.9,pace)
+	var run := smoothstep(5.3,8.,pace)
+	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)
+	# Integrate metres since the previous update, so accelerating midway
+	# down a long route never divides the entire route by a new stride.
+	cycle = fposmod(cycle+(distance-stride)/length,1.)
+	stride = distance
 
 func _process(dt: float):
 	if not is_visible_in_tree(): return
@@ -93,7 +104,7 @@ func _process(dt: float):
 	previous = yaw
 	rig.rotation.y = lag
 	var gaze := to_local(camera.global_position)
-	looking = lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
+	looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	_apply(minf(.18,tick))
 	tick = 0.
 
@@ -102,13 +113,21 @@ func _apply(dt: float):
 	var weight := 1.-exp(-13.*dt)
 	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
 	work = lerpf(work,float(busy and pace<.16),weight)
-	var jog := smoothstep(1.85,3.85,pace)
-	var phase := stride/lerpf(1.306,3.45,jog)
+	var jog := smoothstep(1.85,4.9,pace)
+	var phase := cycle
 	var sample := motion.sample(&"idle",clock)
 	if blend>.001:
 		var walk := motion.sample_phase(&"walk",phase)
 		if jog>0.: walk = motion.blend(walk,motion.sample_phase(&"jog",phase),jog)
+		if pace>5.3: walk = motion.blend(walk,motion.sample_phase(&"sprint",phase),smoothstep(5.3,8.,pace))
 		sample = motion.blend(sample,walk,blend)
+	if is_player:
+		jump_weight = lerpf(jump_weight,float(airborne),weight)
+		if jump_weight>.001:
+			sample = motion.blend(sample,motion.sample(&"jump_air",clock),jump_weight)
+		if gesture>0.:
+			sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,1.26),gesture)
+			sample[12] = sample[12].slerp(Quaternion(Vector3.RIGHT,.38),gesture)
 	sample[2] = Quaternion(Vector3.UP,looking-.27*lag)*sample[2]
 	if work>.001:
 		sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,.62+.34*sin(clock*2.1)),work)
