@@ -12,6 +12,7 @@ var previous := Transform3D.IDENTITY
 var last_fov := -1.
 var pc := false
 var library := ""
+var guard: WeakRef
 
 static func attach(body: Node3D, city: String):
 	var host := body.get_parent()
@@ -62,6 +63,11 @@ func _retire(id: int):
 		queue_free()
 
 func _process(_delta):
+	if guard!=null:
+		var state = guard.get_ref()
+		if state!=null:
+			visible = not (state.sealed if library=="aurelia" else state.interior)
+			if not visible: return
 	var cam := get_viewport().get_camera_3d()
 	if cam==null: return
 	var view := global_transform.affine_inverse()*cam.global_transform
