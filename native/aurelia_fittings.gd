@@ -51,6 +51,7 @@ func street(body, manager, district: int, plaza: bool):
 	var shelter := Kit.place(body,cache[slot],"TransitShelter",93.)
 	shelter.position = STOP
 	shelter.material_override = manager.chapter.art.lobby
+	_station(shelter,manager.chapter.street.hardware.metal,district)
 	manager._solid(body,STOP+Vector3(.81,1.41,0),Vector3(.16,3.,5.8))
 	manager._solid(body,STOP+Vector3(.22,.29,0),Vector3(.89,.75,3.4))
 	if not lamp_mesh: _lamp()
@@ -95,27 +96,71 @@ func _curbs(id: int, fixtures, signals: bool) -> ArrayMesh:
 		m.fine_detail = false
 	return m.bake()
 
+func _station(stop: Node3D, metal: Material, district: int):
+	var profiles := ["mobile","mobile_far"] if preload("res://native/morozov_visual_profile.gd").mobile() else ["pc","mobile","mobile_far"]
+	var start := 0.
+	for profile in profiles:
+		if not cache.has(profile):
+			var scene: Node = load("res://assets/living/stop_"+profile+".glb").instantiate()
+			var item := scene as MeshInstance3D
+			if not item: item = scene.find_children("*","MeshInstance3D",true,false)[0]
+			cache[profile] = item.mesh
+			scene.free()
+		var end: float = {"pc":13.,"mobile":32.,"mobile_far":93.}[profile]
+		var roof := Kit.place(stop,cache[profile],"Canopy",end)
+		roof.rotation.y = -PI*.5
+		roof.material_override = metal
+		roof.visibility_range_end_margin = 0.
+		roof.visibility_range_begin = start
+		start = end
+	if not cache.has("back"):
+		var m := Kit.new()
+		for x in [-1.4,1.4]:
+			var at := Vector3(x,.25,-.834)
+			var dx := Vector3.RIGHT*1.354
+			var up := Vector3.UP*2.545
+			m.face(at-dx,at+dx,at+dx+up,at-dx+up,MILK,Kit.GLASS)
+		var glass := StandardMaterial3D.new()
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.albedo_color = Color(.26,.58,.65,.193)
+		glass.roughness = .138
+		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var mesh := m.bake()
+		mesh.surface_set_material(0,glass)
+		cache["back"] = mesh
+	Kit.place(stop,cache["back"],"SafetyGlass",44.).rotation.y = -PI*.5
+	var passenger := preload("res://native/aurelia_walker.gd").new()
+	passenger.seated = true
+	passenger.setup([JADE,COPPER,INK,STEEL][district],district+6,"Office")
+	passenger.position = Vector3(.224,.625-.454*passenger.scale.y,-.69)
+	passenger.rotation.y = PI*.5
+	stop.add_child(passenger)
+
 func _shelter(id: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
 	m.pose = Transform3D(Basis(Vector3.UP,-PI*.5),Vector3.ZERO)
-	for x in [-2.8,0.,2.8]:
-		m.box(Vector3(x,1.48,-.8),Vector3(.14,3.14,.16),INK,Kit.METAL)
-		m.beam(Vector3(x,2.22,-.8),Vector3(x,3.,.86),.104,.105,STEEL)
+	for k in 2:
+		m.beam(Vector3(-1.5,.165,-.017+.081*k),Vector3(1.5,.165,-.017+.081*k),.046,.053,STEEL)
+	for x in [-1.49,1.49]:
+		m.beam(Vector3(x,.167,.042),Vector3(x,.281,-.28),.048,.052,STEEL)
 	for x in [-1.4,1.4]:
-		m.box(Vector3(x,1.52,-.85),Vector3(2.65,2.52,.08),Color("406778"),Kit.GLASS)
-		m.box(Vector3(x,.24,-.22),Vector3(.15,.55,.53),INK,Kit.METAL)
+		for k in 11:
+			m.jamb(Vector3(x+.21*(k-5),1.102,-.821),Vector3(.107,.044,.011),MILK,Kit.PAINT)
 	for i in 4: m.box(Vector3(0,.57,-.53+i*.18),Vector3(3.44,.11,.154),COPPER,Kit.ASH)
-	m.box(Vector3(0,3.03,0),Vector3(6.1,.16,2.32),INK,Kit.METAL)
 	m.box(Vector3(0,2.84,1.1),Vector3(6.,.54,.12),JADE,Kit.PAINT)
 	m.box(Vector3(0,2.92,.3),Vector3(4.65,.06,.21),AMBER,Kit.LIGHT)
 	m.fine_detail = true
 	m.lettering(["A1   EXCHANGE","C2   COPPER","G3   VIADUCT","P4   GLASS POINT"][id],Vector3(0,2.84,1.17),5.43,.36,MILK)
 	m.box(Vector3(1.48,1.79,-.77),Vector3(1.85,1.36,.05),MILK,Kit.PAINT)
+	m.lettering(["EXCHANGE","COPPER","VIADUCT","GLASS POINT"][id],Vector3(1.461,2.302,-.713),1.53,.16,INK,Kit.PAINT)
 	for k in 4:
-		var y := 1.42+.24*k
+		var y := 1.295+.236*k
 		m.box(Vector3(1.4,y,-.73),Vector3(1.51,.052,.025),JADE if k%2 else COPPER,Kit.PAINT)
-		for j in 5: m.box(Vector3(.86+j*.29,y,-.7),Vector3(.086,.11,.035),INK)
+		for j in 5:
+			var point := Vector3(.86+j*.29,y,-.7)
+			m.taper(point,.059,.047,.047,INK,Kit.METAL,8)
+			m.box(point+Vector3(0,.068,.018),Vector3(.041,.025,.016),AMBER if k==id else MILK,Kit.PAINT)
 	return m.bake()
 
 func interior(room, area: int, back: float, width: float):
