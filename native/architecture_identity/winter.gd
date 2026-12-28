@@ -1,4 +1,6 @@
 extends RefCounted
+## Keep the same two street elevations, floor datum and bay IDs as CityFronts.
+## Do not sample the gameplay RNG or add anything to the collision hierarchy.
 
 static func dress(body: Node3D, district: int, block: Transform3D, floors: int, seed: int, omit: int):
 	var kit = preload("res://native/architecture_identity/batches.gd").attach(body,"morozov")
@@ -6,25 +8,48 @@ static func dress(body: Node3D, district: int, block: Transform3D, floors: int, 
 	var face := (seed>>3)&1
 	if face==omit: face = 1-face
 	var front := block*Transform3D(Basis(Vector3.UP,face*PI*.5),Vector3.ZERO)
-	var sign_x := -1. if seed&16 else 1.
+	var hand := -1. if seed&16 else 1.
 	var height := floors*3.15
-	if district in [0,4,5]:
-		# Leave the first four rows of existing middle balconies and the North shopfront intact.
-		for level in range(1,floors):
-			var x := 8.333*sign_x
-			kit.place(body,"Loggia",front.translated_local(Vector3(x,level*3.15,10.)),128.)
-			if level>=4 and (seed&64):
-				kit.place(body,"Loggia",front.translated_local(Vector3(-5.*sign_x,level*3.15,10.)),128.)
-	elif district==1:
-		for row in range(1,floors):
-			for bay in [0,1,4,5]:
-				if bay==1 and face==seed%2: continue
-				kit.place(body,"StationArch",front.translated_local(Vector3((bay-2.5)*20./6.,row*3.15,10.)),138.)
-		return
-	elif floors>=3:
-		kit.place(body,"CraneBay",front.translated_local(Vector3(0.,height-1.8,10.)),163.)
-	# Solid roof-edge anchors, outside existing central clerestories.
-	var crown: String = ["StairHead","","Boiler","FieldTower","StairHead","StairHead","Boiler","FieldTower"][district]
-	var sy := .79+.065*((seed>>5)%7)
-	var pose := Transform3D(Basis.from_scale(Vector3(1.,sy,1.)),Vector3(-6.2*sign_x,height,6.2))
-	kit.place(body,crown,front*pose,240.)
+	var style := (seed>>8)&3
+	var p := block.origin
+	var axis := posmod(roundi(body.position.x*.01+body.position.z*.03)+int(p.x>0.)+2*int(p.z<0.)+face,4)
+	var lift := .84+.049*((seed>>5)%7)
+	var shoulder := front.translated_local(Vector3(-6.87*hand,height,7.41)).scaled_local(Vector3(1.,lift,1.))
+	match district:
+		0: # Northern slabs. No overlay on the authored North Street elevation.
+			kit.place(body,"Piloti",front.translated_local(Vector3((axis%2-.5)*20./6.,0,10.)),69.)
+			for level in range(1,floors):
+				kit.place(body,"Loggia",front.translated_local(Vector3(8.333*hand,level*3.15,10.)),128.)
+				if level>=4 and (seed&64):
+					kit.place(body,"Loggia",front.translated_local(Vector3(-5.*hand,level*3.15,10.)),128.)
+			if style!=0: kit.place(body,"StairHead",shoulder,219.)
+		1: # Matching the station's existing balcony and centre oriel takes precedence.
+			for row in range(1,floors):
+				for bay in [0,1,4,5]:
+					if bay==1 and axis==1: continue
+					if style==0 and bay in [1,4]: continue
+					kit.place(body,"StationArch",front.translated_local(Vector3((bay-2.5)*20./6.,row*3.15,10.)),124.)
+			if style>=2:
+				kit.place(body,"Transept",block.translated_local(Vector3(0.,height,10.)),195.)
+		2,3,6:
+			if floors>=3 and (district!=6 or style==0):
+				kit.place(body,"CraneBay",front.translated_local(Vector3(0.,height-1.8,10.)),163.)
+			var cap := "HeadHouse" if district==3 else "Boiler"
+			if district==2 and style<2: cap = "StairHead" if floors<3 else ""
+			if cap!="": kit.place(body,cap,shoulder,230.)
+		4,5:
+			# Laboratory and studio double-storey fins flank the centre grid.
+			for row in range(1,floors-1,2):
+				var x := 6.667*hand
+				kit.place(body,"Faculty",front.translated_local(Vector3(x,row*3.15,10.)),148.)
+				if style==1 or (district==4 and style==2):
+					kit.place(body,"Faculty",front.translated_local(Vector3(-x,row*3.15,10.)),148.)
+			if district==5 and style in [0,3]:
+				kit.place(body,"Relay",shoulder,233.)
+			elif district==4 and style==3:
+				kit.place(body,"StairHead",shoulder,202.)
+		7:
+			# The long vault always ends on the local Z face, including mirrored lots.
+			var arch := block.translated_local(Vector3(0.,height+.28,10.))
+			kit.place(body,"Hangar",arch.scaled_local(Vector3(1.,.87+.046*((seed>>2)%7),1.)),185.)
+			if style==0: kit.place(body,"FieldTower",shoulder,233.)
