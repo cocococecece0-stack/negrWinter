@@ -2,6 +2,9 @@ shader_type spatial;
 #include "res://native/morozov_plate.gdshaderinc"
 uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D frozen_diffuse : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D frozen_nor_gl : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D frozen_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float frost = .36;
 varying vec2 planar;
 varying float packed_height;
@@ -55,4 +58,18 @@ void fragment() {
 	NORMAL_MAP_DEPTH = .79-.48*thaw;
 	SPECULAR = .26;
 	ROUGHNESS = mix(mix(max(.51,data.a),.91,cover),.16,thaw);
+	if (ice>.5 && abs(planar.x)<5.3 && abs(planar.y)<21.) {
+		vec2 st = planar/2.5;
+		vec3 orm = texture(frozen_arm,st).rgb;
+		vec3 trapped = texture(frozen_diffuse,st).rgb;
+		vec2 chips = texture(frozen_nor_gl,st).rg;
+		float fill = smoothstep(.43,.72,.86-salt.a+.31*orm.r)*(1.-.83*storm);
+		vec3 under = mix(slush,vec3(.042,.061,.072),.68);
+		ALBEDO = mix(under,trapped,.16+.48*storm+.22*(1.-fill));
+		AO = orm.r*data.b;
+		METALLIC = orm.b;
+		NORMAL_MAP = vec3(chips,1.);
+		NORMAL_MAP_DEPTH = mix(1.18,.25,fill);
+		ROUGHNESS = mix(.45+.43*orm.g,.048+.065*orm.g,fill);
+	}
 }

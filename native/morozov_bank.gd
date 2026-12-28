@@ -21,6 +21,7 @@ func _init(paving: ShaderMaterial):
 	mat.shader = preload("res://native/morozov_bank.gdshader")
 	for key in ["ground_ch","ground_xyar","snow","snow_n"]:
 		mat.set_shader_parameter(key,paving.get_shader_parameter(key))
+	preload("res://assets/pbr_library/catalog.gd").bind(mat,"frozen","ice")
 	material_override = mat
 
 func _process(_delta: float):
