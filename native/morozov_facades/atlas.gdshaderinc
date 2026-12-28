@@ -14,9 +14,11 @@ PlateUV plate_grad(vec2 continuous_uv, int cell, vec2 grad_x, vec2 grad_y) {
 	vec2 dx = grad_x * .46875;
 	vec2 dy = grad_y * .46875;
 	float rho = max(length(dx),length(dy));
-	float limit = min(1.,.0078/max(.000001,rho));
+	// A 32 px gutter accepts a 24 px footprint. Previously any long
+	// axis beyond 16 px began to erase even a well-resolved short axis.
+	float limit = min(1.,.0117/max(.000001,rho));
 	return PlateUV(base + .015625 + .46875*fract(continuous_uv),dx*limit,dy*limit,
-		base+.25,smoothstep(.007,.032,rho));
+		base+.25,smoothstep(.014,.048,rho));
 }
 
 PlateUV plate_uv(vec2 continuous_uv, int cell) {

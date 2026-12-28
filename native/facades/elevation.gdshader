@@ -31,16 +31,28 @@ void fragment() {
 		mean *= .57;
 	}
 	vec2 st = metres / repeat_metres(layer)+vec2(lot,0.);
+	vec2 du = dFdx(metres)/repeat_metres(layer);
+	vec2 dv = dFdy(metres)/repeat_metres(layer);
 	vec3 ref = layer==0. ? vec3(.151,.136,.13) : layer==1. ? vec3(.611,.565,.475) :
 		layer==2. ? vec3(.278,.25,.202) : layer==3. ? vec3(.407,.386,.354) : vec3(.69);
 	base = mean;
 	if(detail>0.) {
-		vec4 scan = texture(plate,vec3(st,layer));
-		vec3 surface = texture(finish_map,vec3(st,layer)).rgb;
+		vec4 scan = textureGrad(plate,vec3(st,layer),du,dv);
+		vec3 surface = textureGrad(finish_map,vec3(st,layer),du,dv).rgb;
 		base *= mix(vec3(1.),clamp(scan.rgb/ref,vec3(.14),vec3(1.85)),detail);
 		rough = mix(rough,clamp(surface.b,.27,.92),detail);
 		if(layer==1.) rough = rough*.52+.095;
-		normal.xy += (surface.xy-.5)*relief*.81;
+		normal.xy += (surface.xy-.5)*relief*(layer==1. ? .89 : 1.34);
+		// The red customs houses retain dark mortar and unpainted brick
+		// faces. Weathering starts at the actual bottom of each wall.
+		float pits = 1.-smoothstep(.71,.98,scan.a);
+		float rise = 1.-smoothstep(.06,.82+.56*pits,world.y);
+		if (!roof && !core) {
+			float contrast = layer==0. ? .31 : .19;
+			base *= 1.-contrast*pits*detail;
+			base *= 1.-vec3(.23,.31,.35)*rise*detail;
+			rough = mix(rough,.48,rise*rain);
+		}
 		ao = mix(1.,scan.a,detail);
 	}
 	if(core) {
@@ -58,6 +70,17 @@ void fragment() {
 		float aperture = mask.x*mask.y;
 		float lip = max(edge.x*span.x,edge.y*span.y);
 		float band = max(pixel.x*span.x,pixel.y*span.y);
+		// Jamb rolls into the recess, sill projects beneath the pane.
+		// Work in metres to keep the bevel the same width on all six plans.
+		float resolve = detail*(1.-smoothstep(.022,.103,band));
+		float chamfer = smoothstep(-.006,.019,lip)*(1.-smoothstep(.028,.06,lip))*resolve;
+		vec2 reveal_axis = edge.x*span.x>edge.y*span.y ? vec2(sign(d.x),0.) : vec2(0.,sign(d.y));
+		normal.xy -= reveal_axis*.31*chamfer;
+		float lower = (-d.y-opening.y)*span.y;
+		float shadow = smoothstep(.03,.088,lower)*(1.-smoothstep(.09,.26,lower))
+			*(1.-smoothstep(.03,.16,edge.x*span.x))*detail;
+		ao *= 1.-.44*shadow-.29*chamfer;
+		base *= 1.-.27*shadow;
 		float frame = 1.-smoothstep(.065-band,.078+band,lip);
 		float line = 1.-smoothstep(.024-band,.042+band,abs(lip-.065));
 		float sill = (1.-smoothstep(.03-band,.081+band,abs(edge.y*span.y-.05)))*step(d.y,0.)*
@@ -100,7 +123,9 @@ void fragment() {
 			vec3 room = vec3(.32);
 			float film = .107;
 			if(detail>0.) {
+				float suite = family_hash(vec3(floor(bay.x*.5),floor(bay.y),lot));
 				float tile = 8.+floor(7.99*fract(id.y*7.14+lot));
+				if (world.y<3.06 && plan!=1.) tile = floor(7.99*suite);
 				room = mix(room,room_plate(back,depth*.84,tile),detail);
 				// Roller shades sit just behind the mullions and catch light
 				// even on an unoccupied floor. Collapse slats before aliasing.
@@ -112,13 +137,13 @@ void fragment() {
 				normal.xy = mix(normal.xy,vec2(.5)+(patina.xy-.5)*.064*relief,glass);
 			}
 			float occupancy = family_hash(vec3(floor(bay*.5),lot+7.));
-			float active = night ? id.x*mix(.63,1.49,occupancy) : .037+id.x*.054;
+			float active = night ? id.x*mix(.63,1.49,occupancy) : .046+id.x*.079;
 			float shade = .56+.44*smoothstep(.0,.22,inset.y);
 			vec3 transmission = light*room*active*shade*(1.-fresnel);
 			// Only the room emits. The renderer resolves incident light on the pane.
 			glow = aperture*glass*transmission;
 			vec3 lining = mix(mean*.35,bronze*(.7+.49*bar),glazing);
-			base = mix(base,mix(lining,tint*(.39+room),glass),aperture);
+			base = mix(base,mix(lining,tint*(.39+room)+room*(night ? .0 : .103)*(1.-fresnel)*shade,glass),aperture);
 			rough = mix(rough,mix(.43,film,glass),aperture);
 			metal = mix(metal,bar*glazing*.58,aperture);
 			ao *= 1.-aperture*(1.-glass)*.22;
@@ -127,7 +152,7 @@ void fragment() {
 	float runoff = smoothstep(.61,.94,1.-ao+.76*family_hash(vec3(floor(bay.x),lot,plan)));
 	float wet = rain*(roof ? .78 : mix(.14,.54,runoff));
 	ALBEDO = min(base,vec3(.84))*(1.-wet*.19);
-	NORMAL_MAP = normal;
+	NORMAL_MAP = clamp(normal,vec3(.02),vec3(1.));
 	AO = ao;
 	AO_LIGHT_AFFECT = .48;
 	METALLIC = metal;
