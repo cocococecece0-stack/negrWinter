@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+XH_CONTEXT {"count":3,"device":"llvmpipe (LLVM 20.1.2, 256 bits)","fov":72.0,"godot":"4.7.2-stable (official)","mobile":true,"msaa":1,"quality":0,"rain_prewarm":"one lifetime","rain_seed":93415,"renderer":"mobile","scale":1.0,"shadow_m":70.0,"shadows":true,"ssr":false,"viewport":"(960, 540)","warmup":5}
+XH_FRAME {"buffer_bytes":48705622,"draws":55,"eye":"(-42.0, 1.65, -12.0)","frame_us":[180248,174557,220912],"primitives":109386,"shadow_draws":17,"shadow_primitives":5750,"static_bytes":92122479,"target":"(-22.0, 0.4, -18.0)","texture_bytes":403001472,"video_bytes":531562880,"view":"quay","weather":"sunset"}
+XH_FRAME {"buffer_bytes":57603882,"draws":55,"eye":"(-40.0, 1.5, -298.0)","frame_us":[686091,704187,713091],"primitives":97732,"shadow_draws":15,"shadow_primitives":2272,"static_bytes":90560805,"target":"(-28.0, 0.05, -301.0)","texture_bytes":413841536,"video_bytes":551301456,"view":"tea_walk","weather":"day"}
+PASS: Xinhai counters 2
