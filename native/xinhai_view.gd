@@ -98,6 +98,14 @@ static func _upload(mm: MultiMesh, data: PackedFloat32Array, stride: int):
 		mm.buffer = data
 	mm.visible_instance_count = count
 
+# A cell owns its hysteresis state, released with the streamed tile.
+static func in_ring(tile: Node, distance: float) -> bool:
+	var previous_far := bool(tile.get_meta("xh_ring",distance>85.))
+	var far := distance>(84.25 if previous_far else 86.25)
+	if far!=previous_far or not tile.has_meta("xh_ring"):
+		tile.set_meta("xh_ring",far)
+	return far
+
 func update(line, camera: Camera3D):
 	var city = line.city
 	var view := camera.get_camera_transform()
@@ -127,7 +135,7 @@ func update(line, camera: Camera3D):
 		var center: Vector3 = tile.global_position
 		var d := (eye-center).abs()
 		var distance := Vector2(maxf(0.,d.x-50.),maxf(0.,d.z-50.)).length()
-		var far := distance>85.
+		var far := in_ring(tile,distance)
 		if far and not closed and not outside(planes,center+Vector3.UP*53.,Vector3(51,55,51)):
 			mask |= bit
 		bit <<= 1

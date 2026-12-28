@@ -7,6 +7,7 @@ func _initialize():
 	call_deferred("_run")
 
 func _run():
+	_xinhai()
 	for side in [-1.,1.]:
 		for offset in [-.055,0.,.055]:
 			var x: float = side*2.78+offset
@@ -55,3 +56,33 @@ func _run():
 		assert(peak-low>.08 and clipped<317)
 	print("PASS: Noctis charts, rail clearance and workshop light field")
 	quit()
+
+func _xinhai():
+	var view := preload("res://native/xinhai_view.gd")
+	var tile := Node.new()
+	for pair in [[84.,false],[85.8,false],[87.,true],[84.8,true],[84.,false]]:
+		assert(view.in_ring(tile,pair[0])==pair[1])
+	tile.free()
+	var garden := preload("res://native/xinhai_garden_water.gd").new()
+	garden._bridge(0.,0.)
+	var corners := 0
+	var low := 1.
+	var high := -1.
+	for i in garden.vertices.size():
+		var p: Vector3 = garden.vertices[i]
+		if garden.finishes[i].x==garden.WATER:
+			low = minf(low,p.y-.104*.027)
+			high = maxf(high,p.y+.104*.027)
+		if garden.finishes[i].x!=garden.ASH or garden.normals[i].y<.999 or p.y>.1: continue
+		assert(absf(p.x)<.60-.017-.043-.131*.5)
+		assert(p.y>high)
+		corners += 1
+	assert(corners==60 and low>-.067)
+	var steel := preload("res://native/xinhai_shipyard_shop.gd").new()
+	steel._rail(Vector3.ZERO,34.)
+	for side in 2:
+		var first := 4+side*4
+		assert(steel.normals[first].x==2*side-1)
+		assert(is_zero_approx(steel.vertices[first].y))
+		assert(is_equal_approx(steel.vertices[first+1].y,.015))
+	print("PASS: Xinhai garden clearances, rail ends, HLOD hysteresis")

@@ -14,6 +14,11 @@ const FLANGEWAY := 17
 func _rail(at: Vector3, length_m: float):
 	var run := Vector3.RIGHT*length_m*.5
 	strip(at-run,at+run,.169,Vector3.UP,CHARCOAL,FLANGEWAY)
+	# Return the exposed steel ends into the insert at the platform crossing.
+	for side: float in [-1.,1.]:
+		var toe := at+side*(run-Vector3.RIGHT*.006)
+		var w := Vector3.BACK*.024*side
+		face(toe-w,toe-w+Vector3.UP*.015,toe+w+Vector3.UP*.015,toe+w,STEEL,METAL)
 	var lengths := 6 if length_m>30. else 5
 	var pitch := length_m/lengths
 	var crown := at+Vector3.UP*.015

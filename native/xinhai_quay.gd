@@ -21,6 +21,12 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 	var paint: Color = [RED,JADE,INK][variant]
 	for side in [-1.,1.]:
 		var x: float = side*4.12
+		# Short bronze returns tie each parapet to the quay across the
+		# 120 x 200 mm offset. Stay on the outside of the clear span.
+		for end: float in [-1.,1.]:
+			var y := 1.067 if lock else .97
+			var start := Vector3(3.88*side,y,9.98*end)
+			m.beam(start,Vector3(4.06*side,y,10.2*end),.125,.105,BRASS,Kit.METAL)
 		for k in 16:
 			var a := k*1.25-10.
 			var b := a+1.25
