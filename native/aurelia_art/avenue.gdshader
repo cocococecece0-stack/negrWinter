@@ -68,10 +68,9 @@ vec3 image_in_film(vec3 r,vec2 tile,vec2 local,float blur){
 	float mask = 1.-smoothstep(.354,.495,max(trim.x,trim.y));
 	return horizon*.098+bulbs*(.24+1.05*night)*mix(mask,.44,blur);
 }
-float spill(vec2 p,vec3 eye,vec2 slope,float rough){
+float spill(vec2 delta,vec3 eye,vec2 slope,float rough){
 	// 1.14 m emitter aligned with the cantilever in each district.
-	vec2 post = vec2(sign(p.x)*6.64,sign(p.y)*(abs(p.y)<29. ? 19. : 39.));
-	vec3 ray = vec3(post.x-p.x,5.765-world.y,post.y-p.y);
+	vec3 ray = vec3(delta.x,5.765-world.y,delta.y);
 	vec2 h = normalize(normalize(ray)+eye).xz-slope;
 	vec2 forward = normalize(eye.xz+vec2(.00001));
 	vec2 error = vec2(dot(h,vec2(forward.y,-forward.x)),dot(h,forward));
@@ -138,8 +137,9 @@ void fragment(){
 			// Drainage falls towards each grate rather than a screen-space decal.
 			float along = max(side.x,side.y);
 			float grate = length(vec2(lane-6.54,min(abs(along-15.3),abs(along-44.3))));
-			float low = .65-aerial.a+.17*kerb+.064*rut+.19*(1.-arm.r)-.18*(1.-smoothstep(.2,1.69,grate));
-			pond = water*smoothstep(.055,.201,low+.058*(arm.g-.58));
+			float relief = texture(aggregate_arm,vec2(-uv.y,uv.x)*.38).g;
+			float low = .542-aerial.a+.091*kerb+.064*rut+.13*(1.-arm.r)-.18*(1.-smoothstep(.2,1.69,grate));
+			pond = water*smoothstep(.072,.256,low+.24*(relief-arm.g))*(1.-.59*crack);
 			base = mix(grain,vec3(dot(grain,vec3(.28,.56,.16))),.74)*vec3(.69,.724,.78);
 			base *= (.53+1.12*aerial.b)*(1.-.30*rut)*(1.-.47*crack);
 			if(line) {
@@ -147,7 +147,7 @@ void fragment(){
 				base = mix(base,paint*.69,wear);
 			}
 			n.xy += (aerial.xy-.53)*.74;
-			rough = mix(clamp(arm.g,.54,.88),.294+.114*arm.g,water);
+			rough = mix(clamp(arm.g,.54,.88),.332+.148*arm.g,water);
 			ao = arm.r*(1.-.28*crack);
 		} else {
 			vec3 stone = texture(slab_diff,uv).rgb;
@@ -156,24 +156,32 @@ void fragment(){
 			vec3 variation = mix(vec3(.76,.79,.82),vec3(.91,.74,.605),step(2.,tile.x));
 			if(tile.y>=2.) variation *= tile.x<2. ? vec3(.58,.66,.63) : vec3(.63,.73,.79);
 			base = stone*variation*(.81+.47*aerial.b);
-			float channel = .573-aerial.a+.32*(1.-arm.r)+.067*foot;
-			pond = water*smoothstep(.071,.243,channel)*.84;
+			float channel = .526-aerial.a+.23*(1.-arm.r)+.067*foot;
+			pond = water*smoothstep(.095,.286,channel)*.76;
 			ao = max(.58,arm.r);
 			rough = mix(clamp(arm.g,.71,.9),.408+.166*arm.g,water);
 		}
 		base *= shadow*(1.-.36*water-.21*pond);
 		ao *= shadow;
-		rough = mix(rough,.051+.052*arm.g,pond);
-		amplitude *= 1.-.826*pond;
+		rough = mix(rough,.082+.038*arm.g,pond);
+		amplitude *= 1.-.49*pond;
+		// Fold the eight real cantilevers onto a quadrant. The diffuse term
+		// also reaches the dry pavement and never follows the eye.
+		vec2 delta = sign(p)*(vec2(6.64,side.y<29. ? 19. : 39.)-side);
+		float pool = max(0.,1.-dot(delta,delta)/91.);
+		float arcade = (1.-smoothstep(.0,4.6,abs(edge)))*step(.1,dims.z);
+		glow = night*ao*base*(vec3(1.,.576,.244)*pool*pool*1.46+
+			vec3(.74,.379,.174)*arcade*arcade)*detail;
 		if(water>.05 && d<56.) {
 			vec3 eye = normalize(CAMERA_POSITION_WORLD-(world+vec3(8000.,0.,0.)));
 			vec2 slope = (n.xy-.5)*vec2(1.,-1.)*amplitude;
 			vec3 r = reflect(-eye,normalize(vec3(slope.x,1.,slope.y)));
 			float fresnel = .047+.67*pow(1.-clamp(eye.y,0.,1.),4.);
-			float clarity = 1.-smoothstep(.09,.59,rough);
-			vec3 image = image_in_film(r,tile,p,1.-clarity)*fresnel;
-			image += vec3(1.52,.81,.33)*spill(p,eye,slope,rough)*night;
-			glow = image*water*clarity*(1.-smoothstep(33.,56.,d))*ao;
+			float clarity = (1.-smoothstep(.08,.53,rough))*(.32+.68*pond);
+			vec3 image = vec3(0.);
+			if (pond>.08) image = image_in_film(r,tile,p,1.-clarity*.68)*fresnel*smoothstep(.08,.36,pond);
+			image += vec3(.78,.43,.19)*spill(delta,eye,slope,rough)*night;
+			glow += image*water*clarity*(1.-smoothstep(33.,56.,d))*ao;
 		}
 	} else if(!joinery && kind==5.) {
 		glow = vec3(2.34,1.13,.398)*night;
@@ -188,6 +196,7 @@ void fragment(){
 		base = mix(paint,cement,.77)*(.94-.38*soak-.39*splatter);
 		rough = mix(clamp(arm.g,.7,.89),.436+.123*arm.g,soak);
 		n = texture(masonry_nor_gl,st).rgb;
+		n.y = 1.-n.y;
 		ao = arm.r*(1.-.48*splatter);
 	} else {
 		metal = (deck || (!joinery && kind==3.)) ? .78 : .04;
