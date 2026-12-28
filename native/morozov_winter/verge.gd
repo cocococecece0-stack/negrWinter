@@ -81,9 +81,9 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 	if city.tiles.has(Vector2i.ZERO):
 		for side in [-1.,1.]:
 			for j in 8:
-				_understorey(Vector3(side*(9.95 if j in [2,3,4,5] else 12.4),-.115,-17.5+j*5.))
+				_understorey(Vector3(side*(9.95 if j in [2,3,4,5] else 12.4),-.115,-17.5+j*5.),true)
 
-func _understorey(p: Vector3):
+func _understorey(p: Vector3, m10 := false):
 	var phase := p.x*.37+p.z*.91
 	if sin(phase)>.34:
 		var at := p+Vector3(.78*signf(p.x),0,.81)
@@ -93,6 +93,12 @@ func _understorey(p: Vector3):
 		var a := phase+.47*j
 		var s := .69+.28*sin(phase+j*1.16)
 		var at := p+Vector3(cos(a)*.66,0,sin(a)*.65)
+		if m10 and absf(p.x)<11.:
+			# The central firs stand inside the ploughed windrow (x = ±9.2).
+			# Plant on its outer toe, not in the 0.4 m crest or over the sidewalk.
+			# Keep roots at the existing buried soil datum, even in calm weather.
+			at.x = signf(p.x)*(11.02+.14*sin(a*1.7))
+			at.z = p.z+.57*(j-1)+.11*cos(phase)
 		sedges.append(Transform3D(Basis(Vector3.UP,a).scaled_local(Vector3(s,s*1.17,s)),at))
 
 func visible(eye: Vector3, planes: Array[Plane]):
