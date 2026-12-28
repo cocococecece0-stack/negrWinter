@@ -39,6 +39,7 @@ func _init(count: int):
 		var start := 23. + posmod(i*31+27,55)
 		state[i] = Vector4(start if i%8<4 else -start,0,0,0)
 	lights.shader = preload("res://native/aurelia_signals.gdshader")
+	lights.set_shader_parameter("crossing_glyphs",preload("res://assets/aurelia_art/crossing_glyphs.svg"))
 
 static func phase(time: float, vertical: bool) -> int:
 	var t := fposmod(time+(0. if vertical else HALF),2.*HALF)
