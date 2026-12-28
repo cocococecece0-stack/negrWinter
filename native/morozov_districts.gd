@@ -305,6 +305,8 @@ func stream(p: Vector3):
 	_last_eye = Vector3.INF
 	for key in tiles.keys():
 		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
+			# Detach physics and signal owners before a same-frame return.
+			remove_child(tiles[key])
 			tiles[key].queue_free()
 			tiles.erase(key)
 	for x in range(-2,3):
