@@ -6,6 +6,7 @@ const RAIL := Color("303c43")
 const LAMP := Color("ffdda3")
 const NAMES := [["TRUST","EXCHANGE","GRANT & CO","CAPITAL"],["ROAST","WORKS","MERCANTILE","COPPER"],["BLOOM","ATRIUM","GARDENS","GROVE"],["BAY","PIER","PACIFIC","HARBOR"]]
 var stock := {}
+var fixtures := preload("res://native/aurelia_art/fixtures.gd").new()
 
 func replace(node: MeshInstance3D, city):
 	if not node.name.begins_with("StreetCorner") and not node.name.begins_with("@MeshInstance3D"): return
@@ -19,7 +20,7 @@ func replace(node: MeshInstance3D, city):
 	node.material_override = city.chapter.art.lobby
 	node.set_meta("retail",area)
 
-static func build(area: int, arcade: bool, variant: int) -> Mesh:
+func build(area: int, arcade: bool, variant: int) -> Mesh:
 	var m := Kit.new()
 	m.lod_error = .063
 	var trim: Color = [Color("b49360"),Color("c38964"),Color("819984"),Color("9daebb")][area]
@@ -68,6 +69,13 @@ static func build(area: int, arcade: bool, variant: int) -> Mesh:
 				m.box(Vector3(x,4.226,-1.47),Vector3(.554,.044,.554),LAMP,Kit.LIGHT)
 		m.box(Vector3(center,head-.388,.71),Vector3(width*2.,.128,1.45),RAIL,Kit.METAL)
 		m.fine_detail = true
+		if side==variant%2:
+			var service_x := 7.44 if center<0. else -7.44
+			if area in [1,2] or style==2:
+				fixtures.condenser(m,service_x,5.89 if not arcade else 6.67)
+			if area in [0,3] or style==1:
+				fixtures.append(m,"CameraCase",Vector3(center-width+.4,head-(1.19 if arcade else .79),.631 if arcade else .328))
+				m.jamb(Vector3(center-width+.4,head-(1.01 if arcade else .584),.335 if arcade else .062),Vector3(.13,.54,.11),RAIL,Kit.METAL)
 		if area==1 or area==2:
 			# Shallow folded fabric over the copper arcade and garden shops.
 			var dye := Color("803e31") if area==1 else Color("286056")

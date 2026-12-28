@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "bays.gdshaderinc"
+#include "fixtures.gdshaderinc"
 uniform sampler2DArray suites : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D stone_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stone_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -30,6 +31,11 @@ void vertex(){
 	vec3 pos = VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	metres = vec2(dot(pos,TANGENT),dot(pos,BINORMAL));
 	seed = lot_hash(floor(MODEL_MATRIX[3].xz*.0625));
+	if (!panel && UV.x<-.5){
+		TANGENT = normalize(COLOR.rgb*2.-1.);
+		BINORMAL = cross(NORMAL,TANGENT)*(COLOR.a*2.-1.);
+		finish = -1.;
+	}
 }
 void fragment(){
 	vec3 base = panel ? COLOR.rgb : COLOR.rgb*COLOR.rgb;
@@ -39,7 +45,9 @@ void fragment(){
 	float shade = 1.;
 	vec3 n = vec3(.5,.5,1.);
 	float detail = 1.-smoothstep(19.,63.,length(VERTEX));
-	if(finish==7.) {
+	if(finish==-1.) {
+		fixture(UV,wet,base,n,shade,rough,metal);
+	} else if(finish==7.) {
 		vec2 st = metres.yx*.5;
 		vec3 orm = texture(oak_arm,st).rgb;
 		base = texture(oak_diff,st).rgb*(.77+1.84*base);
@@ -98,5 +106,5 @@ void fragment(){
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = detail*(finish==0.?.73:.2);
+	NORMAL_MAP_DEPTH = detail*(finish==-1.?.94:(finish==0.?.73:.2));
 }

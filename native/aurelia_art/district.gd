@@ -30,6 +30,8 @@ func setup(city):
 	for ch in ["diff","nor_gl","arm"]:
 		lobby.set_shader_parameter("alloy_"+ch,load("res://assets/"+("architecture/" if ch=="arm" else "")+"blue_metal_plate_"+ch+"_1k.jpg"))
 	scan(lobby,"oak","streets/dark_wood")
+	for ch in ["diff","nor_gl","arm"]:
+		lobby.set_shader_parameter("fixture_"+ch,load("res://assets/aurelia_art/fixtures_"+ch+".png"))
 	indoor = lobby.duplicate()
 	indoor.set_shader_parameter("enclosed",true)
 	panels = indoor.duplicate()
@@ -47,6 +49,8 @@ func setup(city):
 	quay.set_shader_parameter("paver_span",2.)
 	curbs = street.duplicate()
 	curbs.set_shader_parameter("joinery",true)
+	for ch in ["diff","nor_gl","arm"]:
+		curbs.set_shader_parameter("fixture_"+ch,lobby.get_shader_parameter("fixture_"+ch))
 	environment = city.scene.weather_environment.environment
 	sun = city.scene.weather_sun
 	previous_sky = environment.sky

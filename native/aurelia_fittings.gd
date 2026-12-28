@@ -34,7 +34,13 @@ func _lamp():
 			lamp_mesh.surface_set_material(i,glass)
 
 func street(body, manager, district: int, plaza: bool):
-	if not cache.has(district): cache[district] = _curbs(district)
+	if not cache.has(district): cache[district] = _curbs(district,manager.chapter.art.podium.fixtures)
+	if district==2:
+		# Match each scanned box with the existing shrub batch.
+		for side in [-1.,1.]:
+			for x in [-.21,.21]:
+				var base := Basis(Vector3.UP,side*1.18).scaled_local(Vector3(.49,.66,.316))
+				manager.chapter.street.gardens.placements.append(Transform3D(base,Vector3(side*11.+x,.278,34.34*side)))
 	Kit.place(body,cache[district],"Boulevard",106.).material_override = manager.chapter.art.curbs
 	if not manager.chapter.flow.closed(body.position.x-8000.,body.position.z):
 		if not cache.has(20):
@@ -59,9 +65,14 @@ func street(body, manager, district: int, plaza: bool):
 		pole.rotation.y = PI if x>0. else 0.
 		manager._solid(body,pole.position+Vector3.UP*1.5,Vector3(.32,3,.32))
 
-func _curbs(id: int) -> ArrayMesh:
+func _curbs(id: int, fixtures) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .09
+	if id==2:
+		for side in [-1.,1.]:
+			var p := Vector3(side*11.,-.091,side*34.34)
+			fixtures.append(m,"Planter",p)
+			m.box(p+Vector3.UP*.362,Vector3(.83,.036,.32),Color("4a3429"),Kit.PAINT)
 	for i in 4:
 		var frame := Basis(Vector3.UP,i*PI*.5)
 		m.pose = Transform3D(frame,Vector3.ZERO)
@@ -75,6 +86,7 @@ func _curbs(id: int) -> ArrayMesh:
 		m.box(Vector3(7.52,3.05,11.52),Vector3(2.63,.49,.105),JADE,Kit.PAINT)
 		m.box(Vector3(7.52,3.63,11.53),Vector3(2.41,.43,.105),INK,Kit.PAINT)
 		m.fine_detail = true
+		fixtures.append(m,"Cover",Vector3(2.64,-.114,22.57+4.73*((i+id)%4)))
 		Detail.ironwork(m,i,id)
 		m.lettering(["WALL ST","COPPER ST","GARDEN AV","CAPE AV"][id],Vector3(7.52,3.05,11.59),2.36,.28,MILK,Kit.PAINT)
 		m.lettering("ONE WAY",Vector3(7.26,3.63,11.60),1.54,.23,MILK,Kit.PAINT)

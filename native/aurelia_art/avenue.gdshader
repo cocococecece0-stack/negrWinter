@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "bays.gdshaderinc"
+#include "fixtures.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2D macro_asphalt : filter_linear_mipmap, repeat_enable;
 uniform sampler2D aggregate_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -27,6 +28,11 @@ void vertex(){
 	metres = vec2(dot(world,TANGENT),dot(world,BINORMAL));
 	top = NORMAL.y;
 	kind = joinery ? UV.x : round(dot(INSTANCE_CUSTOM.rg,vec2(4.,5.)));
+	if (joinery && UV.x<-.5){
+		TANGENT = normalize(COLOR.rgb*2.-1.);
+		BINORMAL = cross(NORMAL,TANGENT)*(COLOR.a*2.-1.);
+		kind = -1.;
+	}
 }
 vec4 block(vec2 cell,vec2 quadrant){
 	ivec2 at = ivec2(vec2(30.)+2.*cell+step(vec2(0.),quadrant));
@@ -110,7 +116,10 @@ void fragment(){
 	vec3 n = vec3(.5,.5,1.);
 	float amplitude = .66;
 	vec4 aerial = texture(macro_asphalt,(metres+vec2(3.45,11.1))/30.);
-	if(ground && d>96.) {
+	if(joinery && kind==-1.) {
+		fixture(UV,wet,base,n,ao,rough,metal);
+		amplitude = .94;
+	} else if(ground && d>96.) {
 		// At this distance use only the low frequencies of the 30 m scan.
 		float falloff = .79+.42*aerial.b;
 		base = line ? paint*.64 : (road ? vec3(.071,.078,.085) : vec3(.231,.222,.204));

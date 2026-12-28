@@ -35,24 +35,6 @@ static func crossing(m: K):
 		m.taper(Vector3(7.52,h,11.4),.073,.14,.14,RIM,K.METAL)
 
 static func ironwork(m: K, i: int, district: int):
-	var p := Vector3(2.64,-.065,22.57+4.73*((i+district)%4))
-	for j in 20:
-		var angle := TAU*j/20.
-		var u := Vector3(cos(angle),0,sin(angle))
-		var v := Vector3(cos(angle+TAU/20.),0,sin(angle+TAU/20.))
-		# Two fan triangles per sector pair, no repeated centre vertex.
-		if j%2==0:
-			var w := Vector3(cos(angle+TAU/10.),0,sin(angle+TAU/10.))
-			m.face(p,p+w*.318,p+v*.318,p+u*.318,IRON,K.METAL)
-		for k in [1,2]:
-			var r1: float = [.0,.318,.343][k]
-			var r2: float = [.318,.343,.395][k]
-			m.face(p+v*r1,p+v*r2,p+u*r2,p+u*r1,[IRON,INK,RIM][k],K.METAL)
-	for k in range(-4,5):
-		var reach := sqrt(.092-k*k*.0036)
-		m.strip(p+Vector3(-reach,.003,k*.06),p+Vector3(reach,.003,k*.06),.018,Vector3.UP,RIM)
-	for s in [-1.,1.]:
-		m.box(p+Vector3(s*.237,.007,0),Vector3(.053,.006,.036),INK,K.METAL)
 	# A few paper folds and leaf fragments trapped at the upstream grate.
 	for j in 7:
 		var t := float((j*13+i*7+district*3)%17)
