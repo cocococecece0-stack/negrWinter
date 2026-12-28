@@ -29,9 +29,16 @@ func _run():
 		push_error("Reflection test needs a rendering device")
 		quit(2)
 		return
+	var renderer := RenderingServer.get_current_rendering_method()
+	var fast := OS.has_environment("XH_FAST")
+	if fast:
+		root.msaa_3d = Viewport.MSAA_DISABLED
+	else:
+		root.msaa_3d = Viewport.MSAA_2X if renderer == "mobile" and not OS.has_environment("XH_MSAA4") else Viewport.MSAA_4X
 	var material := ShaderMaterial.new()
-	material.shader = preload("res://native/xinhai_canal.gdshader")
+	material.shader = preload("res://native/xinhai_surfaces/visit.gd").water_shader(fast,renderer,root.msaa_3d)
 	material.set_shader_parameter("full_detail", RenderingServer.get_current_rendering_method()=="forward_plus")
+	print("XH_SHADER ", material.shader.resource_path, " msaa=", root.msaa_3d)
 	material.set_shader_parameter("horizon", Color("405462"))
 	material.set_shader_parameter("zenith", Color("1b274e"))
 	var water := MeshInstance3D.new()
@@ -58,8 +65,8 @@ func _run():
 	box.hide()
 	var empty := await _measure(box, 0.)
 	print("XH_CONTROL left=",left," right=",right," empty=",empty)
-	var fallback := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	if empty.y > .0001 or (not fallback and (left.y < .002 or right.y < .002 or right.x-left.x < .1)):
+	var fallback := renderer == "gl_compatibility" or fast
+	if empty.y > .0001 or (fallback and maxf(left.y,right.y) > .0001) or (not fallback and (left.y < .002 or right.y < .002 or right.x-left.x < .1)):
 		push_error("Reflected object did not follow the visible geometry")
 		quit(1)
 		return

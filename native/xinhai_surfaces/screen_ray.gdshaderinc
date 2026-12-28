@@ -1,6 +1,7 @@
 // Bounded perspective rays against the current opaque pass. The depth copy is
 // reverse-Z on RD renderers. No history, baked skyline or second scene camera.
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
+#ifndef XH_COLOR_ONLY
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
 float view_distance(vec2 uv, vec2 projection_z) {
@@ -54,4 +55,18 @@ vec4 reflected_scene(vec3 origin, vec3 ray, mat4 projection, bool fine) {
 	valid *= smoothstep(.004, .063, min(border.x, border.y));
 	valid *= smoothstep(.12, .38, back);
 	return vec4(textureLod(scene_color, uv, 0.).rgb, valid);
+}
+
+#endif
+
+// Local parallax correction when the depth resolve is absent (notably 2x
+// MSAA on some Mobile adapters). This still samples this frame's opaque
+// geometry. The bounds only select a travel distance, never a pixel colour.
+vec4 project_scene(vec3 origin, vec3 ray, mat4 projection, float travel) {
+	vec4 q = projection * vec4(origin + ray*travel, 1.);
+	if (q.w <= .1) return vec4(0.);
+	vec2 uv = q.xy * (.5 / q.w) + .5;
+	vec2 border = min(uv, 1. - uv);
+	float edge = smoothstep(-.005,.033,min(border.x,border.y));
+	return vec4(textureLod(scene_color,uv,0.).rgb,edge);
 }

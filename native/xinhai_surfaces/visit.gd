@@ -48,14 +48,24 @@ static func _mount(line: Node):
 	visit.city = line.get_parent()
 	line.add_child(visit)
 
+static func water_shader(fast: bool, renderer: String, msaa: int) -> Shader:
+	if fast or renderer == "gl_compatibility":
+		return preload("res://native/xinhai_surfaces/water_fast.gdshader")
+	if renderer == "mobile" and msaa == Viewport.MSAA_2X:
+		# Some Mobile drivers expose a clear depth copy with 2x MSAA.
+		# Avoid the unresolved depth tap and all marching on this path.
+		return preload("res://native/xinhai_surfaces/water_mobile.gdshader")
+	return preload("res://native/xinhai_canal.gdshader")
+
 func _ready():
+	process_priority = 1
 	var quality: int = city.Visual.selected()
 	var mobile: bool = city.Visual.mobile()
 	var renderer := RenderingServer.get_current_rendering_method()
 	var fast := quality == Quality.FAST or renderer == "gl_compatibility"
 	var detailed := not mobile and quality == Quality.ULTRA and renderer == "forward_plus"
 	var water: ShaderMaterial = city.canal.water
-	water.shader = preload("res://native/xinhai_surfaces/water_fast.gdshader") if fast else preload("res://native/xinhai_canal.gdshader")
+	water.shader = water_shader(fast,renderer,get_viewport().msaa_3d)
 	water.set_shader_parameter("full_detail", detailed)
 	grid = Grid.new(water, 2. if fast else (.5 if detailed else 1.))
 	_process(0.)
