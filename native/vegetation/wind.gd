@@ -26,10 +26,10 @@ func climate() -> Vector4:
 	if city.night_city: return Vector4(.23,2.4,0.,0.)
 	if city.xinhai:
 		var storm: bool = city.line.sky.mode == 3
-		return Vector4(.84 if storm else .21,-.65,float(storm),0.)
+		return Vector4(.84 if storm else .21,.36 if storm else -.65,float(storm),0.)
 	if city.aurelia:
 		var rain: bool = city.chapter.raining
-		return Vector4(.64 if rain else .13,1.28,float(rain),0.)
+		return Vector4(.64 if rain else .13,.36 if rain else 1.28,float(rain),0.)
 	var blizzard: bool = weather.mode == 2
 	return Vector4(.98 if blizzard else (.05 if weather.mode == 1 else .19),.32,0.,float(blizzard))
 

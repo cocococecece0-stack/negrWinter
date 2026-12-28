@@ -345,10 +345,7 @@ func _furnish():
 	placements.clear()
 
 static func _tree_materials(mesh: Mesh):
-	var bark := StandardMaterial3D.new()
-	bark.albedo_texture = load("res://assets/environment/bark.jpg")
-	bark.normal_enabled = true
-	bark.normal_texture = load("res://assets/environment/bark_normal.jpg")
+	var bark := preload("res://native/vegetation/wood.gd").bark(false)
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://native/aurelia_canopy.gdshader")
 	leaves.set_shader_parameter("foliage",load("res://assets/environment/broadleaf_foliage.png"))

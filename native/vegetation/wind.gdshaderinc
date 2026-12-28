@@ -11,6 +11,7 @@ vec3 bend_plant(vec3 local, mat4 model, float flex, float contact) {
 	vec3 p = (model*vec4(local,1.)).xyz;
 	vec3 offset = p-flora_body.xyz;
 	float d2 = dot(offset,offset);
+	if (d2>=8100.) return local;
 	float detail = 1.-smoothstep(100.,784.,d2);
 	vec2 delta = breeze(p,model[3].xyz,flora_wind,flex,detail);
 	if (d2<49.) {
@@ -19,6 +20,7 @@ vec3 bend_plant(vec3 local, mat4 model, float flex, float contact) {
 			+.24*brush(p,flora_trail2)+.075*brush(p,flora_trail3)-.044*brush(p,flora_trail4);
 		delta += contact*(1.+.14*flora_wind.w)*push;
 	}
+	delta *= 1.-smoothstep(2304.,8100.,d2);
 	// Pull horizontal metres back through the instance yaw and nonuniform scale.
 	vec2 x = model[0].xz;
 	vec2 z = model[2].xz;

@@ -18,7 +18,7 @@ void vertex() {
 	top = abs(normalize(mat3(MODEL_MATRIX)*NORMAL).y);
 	float tip = (1.-smoothstep(.08,.99,UV.y))*smoothstep(.1,.8,VERTEX.y);
 	float load = 1.-.26*flora_weather.y;
-	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,tip*(.069+.084*smoothstep(.7,8.,VERTEX.y))*load,.13*tip);
+	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,.045*branch_flex(VERTEX)+tip*(.069+.084*smoothstep(.7,8.,VERTEX.y))*load,.13*tip+.032*branch_flex(VERTEX));
 }
 void fragment() {
 	vec4 leaf = texture(needles,UV);

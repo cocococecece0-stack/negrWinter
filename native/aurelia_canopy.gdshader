@@ -12,7 +12,7 @@ uniform bool small_plant = false;
 void vertex() {
 	float weight = small_plant ? smoothstep(.035,.86,VERTEX.y) :
 		smoothstep(.6,6.,VERTEX.y)*smoothstep(.1,1.2,length(VERTEX.xz));
-	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,weight*(small_plant ? .105 : .205),weight*.17);
+	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,weight*(small_plant ? .105 : .095)+(small_plant ? 0. : .11*branch_flex(VERTEX)),weight*.17);
 }
 
 void fragment() {

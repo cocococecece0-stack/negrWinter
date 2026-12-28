@@ -18,3 +18,7 @@ vec2 breeze(vec3 p, vec3 root, vec4 wind, float flex, float detail) {
 	}
 	return shift*wind.w*flex;
 }
+
+float branch_flex(vec3 local) {
+	return smoothstep(.55,7.5,local.y)*smoothstep(.37,2.8,length(local.xz));
+}
