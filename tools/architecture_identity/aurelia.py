@@ -129,3 +129,38 @@ def Sail(p):
         if not p.far:
             for j in range(4):
                 p.beam(x-.17,h-2.32-j*.6,.57,1.98,.15,.72,IRON)
+
+@model
+def Cistern(p):
+    # Riveted roof tank on two braced bents in the former warehouse quarter.
+    n = 8 if p.far else 16
+    for s in [-1,1]:
+        for t in [-1,1]:
+            p.taper(s*1.66,-.35,t*1.58,.39,.39,.24,.24,3.92,IRON)
+        p.prism([(-1.72,.17),(-1.48,.12),(1.73,3.35),(1.46,3.44)],
+                1.47*s-.11,1.47*s+.11,IRON)
+    p.beam(0,3.57,0,4.62,.42,4.62,SLATE,.055)
+    p.drum(0,3.75,0,2.27,2.27,4.47,RED,n)
+    p.drum(0,8.19,0,2.54,.22,1.51,SLATE,n)
+    if p.far: return
+    for j in range(4):
+        p.drum(0,4.+j*1.31,0,2.31,2.31,.127,IRON,n)
+    p.drum(0,9.54,0,.29,.29,.74,IRON)
+    p.drum(-1.84,-.13,1.88,.17,.17,4.12,IRON)
+
+@model
+def SkyGate(p):
+    # An open mechanical crown with sloping aluminium cheeks. No glass fill.
+    for side in [-1,1]:
+        x = side*5.73
+        p.prism([(x-side*1.52,-.46),(x+side*1.1,-.46),(x+side*.84,12.18),
+                 (x-side*.16,10.76)],-1.26,.91,IRON,.073)
+        p.prism([(side*6.2,10.62),(side*6.38,12.14),(0.,9.58),(0.,8.65)],-1.07,.84,SLATE)
+        if not p.far:
+            p.prism([(x-side,0.),(x-side*.66,0.),(x+side*.49,10.91),(x+side*.19,10.87)],.83,1.02,BRASS)
+            for j in range(4):
+                p.beam(side*(j+.6)*1.16,8.93+.47*j,.11,.186,1.76,2.31,IRON)
+    p.beam(0,8.42,0,12.14,.82,2.12,SLATE)
+    if not p.far:
+        for j in range(4):
+            p.beam(0,6.28+.5*j,.2,11.54,.22,1.31,IRON)
