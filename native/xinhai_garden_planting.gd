@@ -61,7 +61,11 @@ static func _rockery(parent: Node3D):
 		slab.lod_bias = .21
 		slab.transform = Transform3D(Basis(Vector3.UP,side*.18)*Basis.from_scale(Vector3(3.24,.856,2.3)/rock.get_aabb().size),Vector3(-20+side*6.,.465,-7.24))
 
-static func plant(parent: Node3D, material: ShaderMaterial, bamboo: Mesh):
+static func plant(parent: MeshInstance3D, material: ShaderMaterial, bamboo: Mesh):
+	var tile := parent.get_parent()
+	var library := tile.get_parent().get_node("CanalExpress/WorldAssets")
+	var tones: Array[Color] = [Color(1.,.67,.48),Color(1.,1.,.88),Color(.96,.74,.62)]
+	library.place(parent,"lanterns","Pendant","SilkPendants",parent.mesh.get_meta("pendants"),tones,16.,59.)
 	_rockery(parent)
 	var source := (load("res://assets/environment/broadleaf_1_far.glb") as PackedScene).instantiate()
 	var tree: Mesh = source.find_children("*","MeshInstance3D",true,false)[0].mesh.duplicate()

@@ -165,6 +165,8 @@ static func _plaza(stop: int) -> ArrayMesh:
 	return m.bake()
 
 static func carriage(car):
+	var library := preload("res://assets/xinhai_world/library.gd").new()
+	library.setup(car.get_parent())
 	var m := Kit.new()
 	m.lod_error = .086
 	preload("res://native/xinhai_transit_art.gd").carriage(m)

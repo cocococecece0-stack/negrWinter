@@ -5,9 +5,27 @@ const INK := Color("20343e")
 const COPPER := Color("bb8050")
 const JADE := Color("25625e")
 const CREAM := Color("ead6ad")
-const PAPER := Color("fa7046")
 const GLASS := Color("537a90")
 const METAL := Color("657982")
+
+static func mount(library, port):
+	if port.index!=1: return
+	var room := port.get_node("Exhibit") as Node3D
+	for side: float in [-1.,1.]:
+		for kind in 2:
+			var poses: Array[Transform3D] = []
+			var tones: Array[Color] = []
+			for row in 3:
+				for n in 4:
+					var seed := posmod(n+row+int(side>0.),4)
+					if (seed%2)!=kind: continue
+					var turn := Basis(Vector3.UP,(row-1)*.12+(seed-1)*.16)
+					var h := (.712+seed*.076)/(.81 if kind==0 else .813)
+					var at := Vector3(side*8.+n-1.5,.84,(row-1)*5.)
+					poses.append(Transform3D(turn*Basis.from_scale(Vector3(1,h,1)),at))
+					tones.append([Color(1.,.88,.71),Color(1.,.99,.87),Color(.97,.56,.51),Color(.79,.95,1.)][seed])
+			var part := "PlumLamp" if kind==0 else "PorcelainLamp"
+			library.place(room,"lanterns",part,part+str(int(side>0)),poses,tones,9.,34.)
 
 # All four displays stand on the existing counter tops. Keep the centre
 # machine, display, interaction ray and complete 4 m door opening clear.
@@ -17,6 +35,7 @@ static func exhibits(m: Kit, index: int):
 			var bench := Vector3(side*8.,.846,5.*(row-1))
 			if index==1:
 				m.box(bench-Vector3.UP*.066,Vector3(4.1,.12,1.3),CREAM,Kit.ASH)
+				continue
 			else:
 				m.box(bench-Vector3.UP*.45,Vector3(4.04,.067,1.26),COPPER,Kit.METAL)
 			for n in 4:
@@ -32,13 +51,6 @@ static func exhibits(m: Kit, index: int):
 						m.taper(p+Vector3.UP*.27,h-.05,.061,.061,COPPER,Kit.METAL)
 						m.box(p+Vector3.UP*.26,Vector3(.38,.08,.34),INK,Kit.METAL)
 						m.box(p+Vector3.UP*(h+.196),Vector3(.42,.043,.045),CREAM,Kit.ASH)
-					1: # Silk shades with turned collars.
-						Craft.lathe(m,p,[Vector2(0,.13),Vector2(.09,.13),Vector2(.21,.24),Vector2(h,.24),Vector2(h+.12,.11)],CREAM if seed==1 else PAPER,Kit.LIGHT)
-						for y: float in [.067,h+.1]: m.taper(p+Vector3.UP*y,.071,.154,.154,INK,Kit.ASH)
-						m.fine_detail = true
-						for j in 5:
-							m.taper(p+Vector3.UP*lerpf(.22,h,j*.25),.019,.245,.245,COPPER,Kit.METAL)
-						m.fine_detail = false
 					2: # Tabletop refractors, with tilted optical axes.
 						for k in 3:
 							var a := TAU*k/3.
@@ -54,7 +66,6 @@ static func exhibits(m: Kit, index: int):
 							var rot := Basis(Vector3.UP,TAU*k/8.)
 							m.box(p+rot*Vector3(.19,h*.64,0),Vector3(.31,.054,.113),COPPER,Kit.METAL,rot*Basis(Vector3.RIGHT,.59))
 						m.taper(p+Vector3.UP*h,.11,.096,.01,CREAM,Kit.METAL)
-			if index==1: continue
 			m.fine_detail = true
 			for j in 3:
 				var base := bench+Vector3(0,-.21,(j-1)*.27)

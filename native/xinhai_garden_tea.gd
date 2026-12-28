@@ -1,5 +1,14 @@
 extends "res://native/xinhai_garden_roofs.gd"
 ## An open teahouse on the original pairs of stone benches.
+var pendants: Array[Transform3D] = []
+
+# Keep the drops measured from the original lintel or rail. Store their local
+# frames with the cached pavilion so a second visit needs no geometry rebuild.
+func lantern(p: Vector3, drop: float):
+	var knot := p-Vector3.UP*drop
+	taper(knot,drop,.018,.018,BLACK,ASH,6)
+	pendants.append(pose*Transform3D(Basis(Vector3.UP,p.x*.13),knot))
+
 func _arch(p: Vector3):
 	# Moon lintel. Lowest edge stays above the whole traversable lane.
 	for i in 18:
@@ -98,4 +107,6 @@ func pavilion() -> ArrayMesh:
 	roof(Vector3(-20,3.04,-1.31),1.72,.79,.69,1.03)
 	for j in 11:
 		box(Vector3(-25.+j,5.09,0),Vector3(.172,.191,12.4),TEAK,ASH)
-	return bake()
+	var pavilion_mesh := bake()
+	pavilion_mesh.set_meta("pendants",pendants)
+	return pavilion_mesh
