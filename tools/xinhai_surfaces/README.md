@@ -1,0 +1,50 @@
+# Синьхай · проверка покрытий в Godot 4.7.2
+
+`capture.gd` открывает игровую сцену с временным сохранением и переходит в
+Синьхай через карту. Высота в VIEWS задана для объектива. Нулевая точка
+соответствует (12000, 0, 0). Расстановка, небо, тени, обзор и профиль взяты
+из самой игры. Скрипт скрывает HUD, руки и сенсорные кнопки.
+
+Один и тот же скрипт запускается на базе PR #50 и на проверяемом коммите.
+Пример для Linux с Xvfb и драйвером Vulkan. Выполните в корне нового checkout.
+Оба дерева должны быть импортированы одной версией Godot через
+`godot --headless --editor --import --quit`. Каталог вывода должен быть новым.
+
+```bash
+set -euo pipefail
+test "$(git -C ../baseline rev-parse HEAD)" = b8d4cbcc6946ae7fa356605d21aaf8059edf3038
+root="$PWD"
+out="$(mktemp -d "$root/../xh-XXXXXX")"
+export XDG_DATA_HOME="$out/data"
+mkdir "$XDG_DATA_HOME"
+for method in mobile forward_plus gl_compatibility; do
+    flags=(--touch)
+    driver=vulkan
+    if [[ $method == forward_plus ]]; then flags=(); fi
+    if [[ $method == gl_compatibility ]]; then driver=opengl3; fi
+    for version in before after; do
+        work="$root"
+        if [[ $version == before ]]; then work="$root/../baseline"; fi
+        XH_OUTPUT="$out/$method-$version" xvfb-run -a godot --path "$work" \
+          --display-driver x11 --audio-driver Dummy --disable-vsync --fixed-fps 60 \
+          --rendering-driver "$driver" --rendering-method "$method" --resolution 960x540 \
+          --script "$root/tools/xinhai_surfaces/capture.gd" -- "${flags[@]}" \
+          > "$out/$method-$version.log" 2>&1
+    done
+    python3 tools/xinhai_surfaces/compare.py "$out/$method-before.log" \
+      "$out/$method-after.log" > "$out/$method.csv"
+done
+```
+
+По умолчанию прогрев занимает 18 кадров, замер — 25 интервалов между
+`frame_post_draw`. Сырые отсчёты в микросекундах, p95 по ближайшему рангу.
+`--fixed-fps` задаёт шаг симуляции. Время по настенным часам включает CPU и
+ожидание рендера. PNG читается после замера. Запускайте пары последовательно
+без параллельного импорта. `--touch` выбирает настройки игрового мобильного
+профиля. Характеристики iPhone требуют замера на устройстве.
+
+Для осмотра подмножества камер задайте, например, `XH_VIEWS=drain,rails`.
+`XH_WARMUP` и `XH_SAMPLES` меняют число кадров. Для видео задайте
+`XH_MOVIE=96`, `XH_OUTPUT` и `--fixed-fps 24`. Камера пройдёт одну траекторию
+днём, ночью и в дождь. Серии `day_%04d.png`, `night_%04d.png`, `rain_%04d.png`
+предназначены для сборки видео с той же частотой, без интерполяции.
