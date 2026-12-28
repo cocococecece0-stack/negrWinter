@@ -169,6 +169,7 @@ func _crossing(i: int):
 func refresh():
 	lanterns.visible = delivery==3
 	Finishes.material().set_shader_parameter("guilds",bits)
+	Finishes.stock().set_shader_parameter("guilds",bits)
 	for i in 3:
 		var color: Color = COLORS[i]
 		indicators[i].emission = color*(.92 if bits & (1<<i) else .12)

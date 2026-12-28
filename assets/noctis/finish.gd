@@ -11,6 +11,7 @@ static func material() -> ShaderMaterial:
 		if active: return active
 	var shared := ShaderMaterial.new()
 	shared.shader = preload("res://assets/noctis/night.gdshader")
+	shared.set_shader_parameter("irradiance",preload("res://assets/noctis/irradiance.png"))
 	var plates := {"wall":"castle_wall_slates","court":"cobblestone_floor_07",
 		"paving":"monastery_stone_floor","trim":"guild"}
 	for key in plates:
@@ -45,6 +46,8 @@ static func stock() -> ShaderMaterial:
 	if owner.has_meta("stock"): return owner.get_meta("stock")
 	var shared := ShaderMaterial.new()
 	shared.shader = preload("res://assets/noctis/cargo.gdshader")
+	shared.set_shader_parameter("irradiance",owner.get_shader_parameter("irradiance"))
+	shared.set_shader_parameter("guilds",owner.get_shader_parameter("guilds"))
 	for channel in ["diff","nor_gl","arm"]:
 		shared.set_shader_parameter(channel,Surface.vram_plate(ROOT+"cargo_"+channel+".jpg",channel=="nor_gl"))
 	owner.set_meta("stock",shared)

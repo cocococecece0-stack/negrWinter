@@ -23,7 +23,7 @@ varying vec3 dye;
 varying float cavity;
 varying float wear;
 varying flat float fitted;
-uniform int guilds = 0;
+#include "res://assets/noctis/flux.gdshaderinc"
 uniform vec4 spill[6];
 
 void vertex() {
@@ -58,7 +58,7 @@ void fragment() {
 	vec3 base;
 	vec3 orm;
 	vec3 bump;
-	float relief = 1.;
+	float relief = .82;
 	float damp = 0.;
 	vec3 glow = vec3(0.);
 	float polish = clamp(wear,0.,1.);
@@ -90,12 +90,13 @@ void fragment() {
 			orm = vec3(orm.r,clamp(orm.g,.85,.95),0.);
 		} else if (kind==3. || kind==2. || kind==12.) {
 			// Backed leaded glass and soot darkened lantern panes.
-			float grime = smoothstep(.48,.9,orm.g)*(1.-cavity);
+			float grime = smoothstep(.48,.9,orm.g)*(.17+.6*(1.-cavity));
+			float seeded = clamp(.57+base.r*1.6+.31*orm.r,.62,1.26);
 			base = dye*dye*(.37+.3*base.r);
 			orm = vec3(orm.r,.23+grime*.45,.0);
 			relief = .12;
 			float centre = clamp(dot(NORMAL,VIEW),0.,1.);
-			glow = dye*dye*(kind==12. ? 3.2 : 1.22)*(.69+.31*centre)*(1.-grime)*cavity;
+			glow = dye*dye*(kind==12. ? 4.3 : 1.05)*(.69+.31*centre)*(1.-grime)*cavity*seeded;
 			if (kind==12.) {
 				float soot = smoothstep(.68,1.,abs(UV.y*2.-1.));
 				glow *= (1.-.56*soot)*(.84+.14*base.r);
@@ -135,14 +136,14 @@ void fragment() {
 		vec3 field = texture(wall_arm,macro).rgb;
 		float joint = 1.-orm.r;
 		float water = (1.-field.r)*.92+field.g*.55+joint*.5+edge*.13;
-		damp = smoothstep(.79,1.045,water)*(aisle<0. ? .15 : 1.);
-		float pool = smoothstep(1.075,1.245,water)*damp;
-		base = mix(base,vec3(dot(base,vec3(.3,.58,.12))),.68)*vec3(.69,.77,.86);
+		damp = smoothstep(.735,1.015,water)*(aisle<0. ? .15 : 1.);
+		float pool = smoothstep(1.01,1.18,water)*damp;
+		base = mix(base,vec3(dot(base,vec3(.3,.58,.12))),.68)*vec3(.78,.79,.81);
 		base *= (1.-.36*damp)*(1.-.52*contact);
 		orm.r *= 1.-.5*contact;
 		orm.g = mix(clamp(orm.g,.70,.90),.135-.075*pool,damp);
 		orm.b = 0.;
-		relief = mix(1.18,.09,pool)*mix(1.,.54,damp);
+		relief = mix(.84,.06,pool)*mix(1.,.54,damp);
 		if (near>.01) {
 			bump.xy += (texture(wall_nor_gl,p*1.37).xy-.5)*.22*near;
 		}
@@ -157,21 +158,24 @@ void fragment() {
 				float lateral = dot(ray.xz,vec2(dir.z,-dir.x));
 				float e = max(0.,1.-dot(ray,dir));
 				float shape = 1./(1.+e*53.+lateral*lateral*350.);
-				glow += vec3(1.,.39,.102)*damp*near*spill[j].w*shape*shape*16./(1.+.18*d);
+				glow += vec3(1.,.415,.133)*damp*near*spill[j].w*shape*shape*21./(1.+.18*d);
 			}
 		}
 	} else {
+		// Keep courses level across corners. Offset alternate runs by bay.
 		vec2 q = p/2.5;
+		q.x += floor((site.y+.11)/4.8)*.371;
 		base = texture(wall_diff,q).rgb;
 		orm = texture(wall_arm,q).rgb;
 		bump = texture(wall_nor_gl,q).rgb;
+		relief = .50;
 		float grey = dot(base,vec3(.29,.6,.11));
 		float shade = clamp(dot(dye,vec3(.3,.56,.14)),.13,.82);
 		float floor_y = site.y>31.7 ? 31.9 : -.10;
 		float foot = (1.-smoothstep(.02,.76,site.y-floor_y))*step(floor_y-.1,site.y);
 		vec3 stain = PLATE(trim_diff,p*.105,vec2(.5));
 		float moss = foot*clamp((1.-orm.r)*2.4+stain.g*1.9,.05,.96);
-		base = mix(vec3(.68,.76,.88)*grey,base,clamp(stain.r*2.4,.12,.62))*(.56+1.37*shade);
+		base = mix(vec3(.89,.875,.86)*grey,base,clamp(stain.r*2.4,.12,.62))*(.54+1.23*shade);
 		base = mix(base,stain*vec3(.42,.51,.31),moss);
 		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70,.9)-.21*moss,0.);
 		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.27*near;
@@ -185,5 +189,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = .58;
 	ROUGHNESS = clamp(orm.g,.05,.96);
 	METALLIC = orm.b;
+	// Include the scan AO and the local Blender bake in diffuse transfer.
+	vec3 irradiance_rgb = amber_bounce(site,mat3(INV_VIEW_MATRIX)*surface);
+	glow += base*irradiance_rgb*mix(.19,1.,AO)*(1.-.68*orm.b);
 	EMISSION = glow;
 }

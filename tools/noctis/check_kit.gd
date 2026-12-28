@@ -13,6 +13,9 @@ func _run():
 	var count := 0
 	for entry in mat.shader.get_shader_uniform_list():
 		var tex = mat.get_shader_parameter(entry.name)
+		if entry.name=="irradiance":
+			assert(tex is Texture2D and tex.get_size()==Vector2(1024,1024))
+			continue
 		if tex is Texture2D:
 			assert(tex.get_width()==1024 and tex.get_image().has_mipmaps())
 			count += 1

@@ -23,8 +23,8 @@ func setup(owner_city):
 	var count := 3 if profile.mobile() else 6
 	for i in count:
 		var lamp := OmniLight3D.new()
-		lamp.omni_range = 10.
-		lamp.omni_attenuation = 1.4
+		lamp.omni_range = 11.
+		lamp.omni_attenuation = 1.52
 		lamp.light_energy = 0.
 		lamp.shadow_enabled = false
 		lamp.hide()
@@ -48,7 +48,7 @@ func _night(_mode: int):
 	sky.ground_horizon_color = Color("192338")
 	sky.ground_bottom_color = Color("080e1d")
 	sky.sky_cover = load("res://assets/noctis/overcast.jpg")
-	sky.sky_cover_modulate = Color("485774")
+	sky.sky_cover_modulate = Color("3c485c")
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_agx_white = 12.8
 	env.glow_bloom = 0.
@@ -60,8 +60,11 @@ func _night(_mode: int):
 	env.fog_density = .91
 	env.fog_sky_affect = .17
 	env.fog_light_color = Color("1b2436")
-	env.ambient_light_color = Color("859dc2")
-	env.ambient_light_energy = .56
+	env.ambient_light_color = Color("a0a4aa")
+	env.ambient_light_energy = .44
+	var moon: DirectionalLight3D = host.city.scene.weather_sun
+	moon.light_color = Color("d5dfec")
+	moon.light_energy = .47
 
 func _exit_tree():
 	if saved.is_empty() or not is_instance_valid(host.city.scene): return
@@ -94,7 +97,11 @@ func rebuild():
 			for j in 3:
 				_add(origin+Vector3(15.95*side,3.1,78.+8.*j),WARM)
 		var lit: bool = (host.streets.bits & (1<<i))!=0
-		_add(origin+Vector3(0,4,88),host.streets.COLORS[i] if lit else PINK)
+		if lit:
+			for x in [-4.,0.,4.]:
+				for z in [84.,89.,94.]:
+					_add(origin+Vector3(x,6.04,z),WARM)
+		_add(origin+Vector3(0,3.25,90),WARM if lit else PINK)
 		_add(origin+Vector3(9,3,65),WARM)
 		for j in 7:
 			for side in [-1,1]:
@@ -105,6 +112,10 @@ func rebuild():
 		var tower = host.tower
 		_add(tower.position+Vector3(-4,3,0),WARM)
 		for side: int in [-1,1]:
+			for z in [-7.,0.,7.]:
+				_add(tower.position+Vector3(11.95*side,35.7,z-64.),WARM)
+				_add(tower.position+Vector3(11.95*side,35.7,z+64.),WARM)
+			_add(tower.position+Vector3(6.4*side,35.6,-11.),WARM)
 			for k in 5:
 				var x := 2.38 if k%2 else -2.38
 				_add(tower.position+Vector3(x,33.89,side*(16.+k*8.)),WARM)
@@ -134,8 +145,8 @@ func _physics_process(dt: float):
 		if index<0: continue
 		lamp.position = anchors[index]
 		lamp.light_color = colours[index]
-		lamp.light_energy = 2.35*(1.-smoothstep(10.,18.,sqrt(best)))
+		lamp.light_energy = (4.32 if lamp.light_color==WARM else 1.35)*(1.-smoothstep(10.,18.,sqrt(best)))
 		var point := lamp.position
 		if lamp.light_color.r>lamp.light_color.b:
-			spill_points[i] = Vector4(point.x,point.y,point.z,lamp.light_energy*.48)
+			spill_points[i] = Vector4(point.x,point.y,point.z,lamp.light_energy*.34)
 	material.set_shader_parameter("spill",spill_points)
