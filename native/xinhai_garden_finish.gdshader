@@ -13,6 +13,8 @@ uniform sampler2D stone_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D filigree : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform bool night;
+#include "res://native/vegetation/wind.gdshaderinc"
+uniform bool flexible = false;
 uniform bool wet;
 uniform bool ultra;
 uniform vec3 horizon : source_color;
@@ -24,6 +26,10 @@ varying flat vec3 dye;
 void vertex(){
 	p = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz - vec3(12000.,0.,-300.);
 	kind = UV.x;
+	if (flexible) {
+		float load = smoothstep(.035,3.25,VERTEX.y);
+		VERTEX = bend_plant(VERTEX,MODEL_MATRIX,.31*load,.18*smoothstep(.02,1.38,VERTEX.y));
+	}
 	if (kind==13.) VERTEX.y += .104*swell(p.xz*2.4,TIME*.67).x;
 	dye = COLOR.rgb*COLOR.rgb;
 	vec3 axis = abs(NORMAL.y)>.9 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);

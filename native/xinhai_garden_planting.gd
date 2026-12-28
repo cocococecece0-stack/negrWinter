@@ -83,5 +83,10 @@ static func plant(parent: MeshInstance3D, material: ShaderMaterial, bamboo: Mesh
 			# The irrigation head stops at x = 26.5/37.5, y = 4.
 			east.append(Transform3D(Basis(Vector3.UP,x*s).scaled(Vector3(.68,.83,.7)),Vector3(x,1.022,7.32*s)))
 	preload("res://native/two_city_v5/shrub.gd").place(parent,"CloudShrubs",shrub,44.)
-	Groups.batch(parent,"BambooGrove",bamboo,material,west,53.)
-	Groups.batch(parent,"Reeds",bamboo,material,east,43.)
+	var border: Array[Vector3] = []
+	for pose in shrub:
+		for i in 3:
+			border.append(pose.origin+Vector3(.4*(i-1),.0,-signf(pose.origin.z)*.41))
+	preload("res://native/vegetation/sedge.gd").batch(parent,2,border,30.,1.1)
+	Groups.batch(parent,"BambooGrove",bamboo,material,west,53.).extra_cull_margin = .6
+	Groups.batch(parent,"Reeds",bamboo,material,east,43.).extra_cull_margin = .6

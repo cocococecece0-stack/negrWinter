@@ -53,16 +53,7 @@ func _planters():
 	if not part: part = source.find_children("*","MeshInstance3D",true,false)[0]
 	var tree := part.mesh.duplicate() as ArrayMesh
 	source.free()
-	var bark := StandardMaterial3D.new()
-	bark.albedo_texture = load(path+"bark.jpg")
-	bark.normal_enabled = true
-	bark.normal_texture = load(path+"bark_normal.jpg")
-	bark.roughness_texture = load("res://assets/pbr_library/bark_arm_1k.jpg")
-	bark.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	bark.ao_enabled = true
-	bark.ao_texture = bark.roughness_texture
-	bark.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var bark := preload("res://native/vegetation/wood.gd").bark(false)
 	tree.surface_set_material(0,bark)
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://native/aurelia_canopy.gdshader")

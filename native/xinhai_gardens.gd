@@ -16,6 +16,7 @@ var bamboo: ArrayMesh
 var pavilion: ArrayMesh
 var court: ArrayMesh
 var nursery: ArrayMesh
+var culms: ShaderMaterial
 var finish := ShaderMaterial.new()
 var lights: Array[OmniLight3D] = []
 
@@ -31,6 +32,9 @@ func _build():
 	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	finish.set_shader_parameter("filigree",view._mask("res://assets/xinhai/river_inlay_4k.png" if high else "res://assets/xinhai/river_inlay_1k.png"))
 	finish.set_shader_parameter("ultra",high)
+	# Keep the same wood maps and lighting without bending the adjacent joinery.
+	culms = finish.duplicate()
+	culms.set_shader_parameter("flexible",true)
 	bamboo = Planting.new().culms()
 	tower = Roof.new().pagoda()
 	var tea := Tea.new()
@@ -111,7 +115,7 @@ func _mount(cell):
 	tea.mesh = pavilion
 	_thin(cell)
 	_objects(tea)
-	Planting.plant(tea,finish,bamboo)
+	Planting.plant(tea,culms,bamboo)
 	Roof.place(tea,court,"LilyBridges",71.)
 	Roof.place(cell,nursery,"IrrigationBeds",74.)
 	var shade := Roof.new()
@@ -169,7 +173,11 @@ func _process(_dt: float):
 	if weather!=city.line.sky.mode:
 		weather = city.line.sky.mode
 		finish.set_shader_parameter("night",weather==1)
+		culms.set_shader_parameter("night",weather==1)
 		finish.set_shader_parameter("wet",weather==3)
+		culms.set_shader_parameter("wet",weather==3)
 		for key in ["horizon","zenith"]:
-			finish.set_shader_parameter(key,city.line.view.trim.get_shader_parameter(key))
+			var tint = city.line.view.trim.get_shader_parameter(key)
+			finish.set_shader_parameter(key,tint)
+			culms.set_shader_parameter(key,tint)
 		for lamp in lights: lamp.visible = weather==1 or weather==0

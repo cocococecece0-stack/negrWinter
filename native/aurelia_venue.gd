@@ -345,16 +345,11 @@ func _furnish():
 	placements.clear()
 
 static func _tree_materials(mesh: Mesh):
-	var bark := StandardMaterial3D.new()
-	bark.albedo_texture = load("res://assets/environment/bark.jpg")
-	bark.normal_enabled = true
-	bark.normal_texture = load("res://assets/environment/bark_normal.jpg")
-	var leaves := StandardMaterial3D.new()
-	leaves.albedo_texture = load("res://assets/environment/broadleaf_foliage.png")
-	leaves.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	leaves.alpha_scissor_threshold = .4
-	leaves.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaves.vertex_color_use_as_albedo = true
+	var bark := preload("res://native/vegetation/wood.gd").bark(false)
+	var leaves := ShaderMaterial.new()
+	leaves.shader = preload("res://native/aurelia_canopy.gdshader")
+	leaves.set_shader_parameter("foliage",load("res://assets/environment/broadleaf_foliage.png"))
+	leaves.set_shader_parameter("cutoff",.4)
 	mesh.surface_set_material(0,bark)
 	mesh.surface_set_material(1,leaves)
 

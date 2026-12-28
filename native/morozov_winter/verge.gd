@@ -4,6 +4,10 @@ extends RefCounted
 const Kit = preload("res://native/morozov_props/kit.gd")
 var previous_tier := {}
 var trees: Array[Transform3D] = []
+var sedges: Array[Transform3D] = []
+var bare: Array[Transform3D] = []
+var shoots: MultiMeshInstance3D
+var twigs: MultiMeshInstance3D
 var lines: Array[Transform3D] = []
 var grove: MultiMeshInstance3D
 var crown: MultiMeshInstance3D
@@ -23,8 +27,10 @@ func _batch(owner: Node, label: String, mesh: Mesh) -> MultiMeshInstance3D:
 func rebuild(owner: Node, city, lamps: Dictionary):
 	lines.clear()
 	trees.clear()
+	bare.clear()
+	sedges.clear()
 	previous_tier.clear()
-	for group in [grove,crown,skyline]:
+	for group in [grove,crown,skyline,shoots,twigs]:
 		if group: Kit.fill(group,[])
 	if wires: Kit.fill(wires,[])
 	if lamps.is_empty(): return
@@ -32,6 +38,11 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 		var tree = city.scene.get_node_or_null("StreetDressing/Fir_-1_0_0_far")
 		var close = city.scene.get_node_or_null("StreetDressing/Fir_-1_0_0_near")
 		if tree and close:
+			const Sedge = preload("res://native/vegetation/sedge.gd")
+			shoots = _batch(owner,"DryGrass",Sedge._tuft(Sedge.Site.FROST))
+			twigs = _batch(owner,"WinterCoppice",preload("res://native/vegetation/wood.gd").bare())
+			shoots.extra_cull_margin = .54
+			twigs.extra_cull_margin = .34
 			crown = _batch(owner,"LowerBoughs",close.multimesh.mesh)
 			crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			skyline = _batch(owner,"FirHorizon",_horizon(tree.multimesh.mesh))
@@ -64,9 +75,31 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 				var s := .41+.029*((n>>7)%7)
 				trees.append(Transform3D(Basis(Vector3.UP,n%23*.72).scaled_local(Vector3(s,s*1.13,s)),p))
 
+	# Sparse grass at established tree pits, never the runway or the road.
+	for tree in trees:
+		_understorey(tree.origin)
+	if city.tiles.has(Vector2i.ZERO):
+		for side in [-1.,1.]:
+			for j in 8:
+				_understorey(Vector3(side*(9.95 if j in [2,3,4,5] else 12.4),-.115,-17.5+j*5.))
+
+func _understorey(p: Vector3):
+	var phase := p.x*.37+p.z*.91
+	if sin(phase)>.34:
+		var at := p+Vector3(.78*signf(p.x),0,.81)
+		var s := .134+.023*cos(phase)
+		bare.append(Transform3D(Basis(Vector3.UP,phase).scaled_local(Vector3(s,s,s)),at))
+	for j in 3:
+		var a := phase+.47*j
+		var s := .69+.28*sin(phase+j*1.16)
+		var at := p+Vector3(cos(a)*.66,0,sin(a)*.65)
+		sedges.append(Transform3D(Basis(Vector3.UP,a).scaled_local(Vector3(s,s*1.17,s)),at))
+
 func visible(eye: Vector3, planes: Array[Plane]):
 	if wires: Kit.fill(wires,_select(lines,eye,planes,Vector3(0,5.,10.),11.,61.))
 	if not grove: return
+	Kit.fill(shoots,_select(sedges,eye,planes,Vector3.UP*.16,1.36,22.))
+	Kit.fill(twigs,_select(bare,eye,planes,Vector3.UP*.75,2.,31.))
 	var tiers := [[],[],[]]
 	var close := 12. if Kit.Visual.mobile() else 19.
 	for pose: Transform3D in _select(trees,eye,planes,Vector3(0,2.4,0),4.2,67.):

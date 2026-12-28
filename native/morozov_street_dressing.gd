@@ -163,15 +163,7 @@ func _real_firs() -> bool:
 	if not ResourceLoader.exists(bark_path) or not ResourceLoader.exists(normal_path) or not ResourceLoader.exists(foliage_path):
 		return false
 	var maps = preload("res://native/morozov_surface_detail.gd")
-	var bark := ORMMaterial3D.new()
-	bark.albedo_color = Color(.82,.87,.9)
-	bark.orm_texture = maps.vram_plate("res://assets/pbr_library/bark_arm_1k.jpg")
-	bark.ao_enabled = true
-	bark.normal_scale = 1.16
-	bark.albedo_texture = load(bark_path)
-	bark.normal_enabled = true
-	bark.normal_texture = load(normal_path)
-	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var bark := preload("res://native/vegetation/wood.gd").bark(true)
 	foliage = ShaderMaterial.new()
 	foliage.shader = preload("res://native/morozov_fir.gdshader")
 	foliage.set_shader_parameter("needles", maps.vram_plate(foliage_path))
@@ -222,7 +214,7 @@ func _real_firs() -> bool:
 					var key := "%d_%s" % [variant, level]
 					_add_batch(meshes[key], null, transforms)
 					var batch := get_child(get_child_count() - 1) as MultiMeshInstance3D
-					batch.custom_aabb = box
+					batch.custom_aabb = box.grow(.38)
 					batch.name = "Fir_%d_%d_%s" % [side, cell, key]
 					batch.visibility_range_begin = 0.0 if level == "near" else 27.0
 					batch.visibility_range_end = 27.0 if level == "near" else 95.0

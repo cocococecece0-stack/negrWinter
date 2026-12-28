@@ -1,0 +1,30 @@
+#include "res://native/vegetation/response.gdshaderinc"
+global uniform vec4 flora_wind;
+global uniform vec4 flora_weather;
+global uniform vec4 flora_body;
+global uniform vec4 flora_trail1;
+global uniform vec4 flora_trail2;
+global uniform vec4 flora_trail3;
+global uniform vec4 flora_trail4;
+
+vec3 bend_plant(vec3 local, mat4 model, float flex, float contact) {
+	vec3 p = (model*vec4(local,1.)).xyz;
+	vec3 offset = p-flora_body.xyz;
+	float d2 = dot(offset,offset);
+	if (d2>=8100.) return local;
+	float detail = 1.-smoothstep(100.,784.,d2);
+	vec2 delta = breeze(p,model[3].xyz,flora_wind,flex,detail);
+	if (d2<49.) {
+		// A sampled, damped impulse. A small negative tail gives one rebound.
+		vec2 push = .74*brush(p,flora_body)+.43*brush(p,flora_trail1)
+			+.24*brush(p,flora_trail2)+.075*brush(p,flora_trail3)-.044*brush(p,flora_trail4);
+		delta += contact*(1.+.14*flora_wind.w)*push;
+	}
+	delta *= 1.-smoothstep(2304.,8100.,d2);
+	// Pull horizontal metres back through the instance yaw and nonuniform scale.
+	vec2 x = model[0].xz;
+	vec2 z = model[2].xz;
+	float det = x.x*z.y-x.y*z.x;
+	if (abs(det)>.00001) local.xz += vec2(delta.x*z.y-delta.y*z.x,x.x*delta.y-x.y*delta.x)/det;
+	return local;
+}
