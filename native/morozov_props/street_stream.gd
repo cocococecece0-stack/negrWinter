@@ -9,6 +9,8 @@ const STRIDE := 20 # Transform3D (12), color (4), custom data (4)
 var _centre_id := 0
 var _poses := {}
 var _batches := {}
+var _light_eye := Vector3.INF
+var _pool := preload("res://native/morozov_props/pools.gd").new()
 var _eye := Vector3.INF
 var _look := Vector3.ZERO
 var _up := Vector3.ZERO
@@ -22,6 +24,10 @@ static func install(city):
 	city.scene.get_node("Weather").weather_changed.connect(stream._weather)
 
 func _weather(mode: int):
+	_light_eye = Vector3.INF
+	_pool.active = mode==1
+	if not _pool.active: _pool.blackout()
+	_eye = Vector3.INF
 	for id in _batches:
 		Kit.finish(id).set_shader_parameter("service_power",1. if mode==1 else 0.)
 
@@ -117,15 +123,24 @@ func _rebuild(city) -> void:
 func _process(_dt: float):
 	var city = get_parent()
 	var tile: Node = city.tiles.get(city.center)
-	if not tile: return
+	if not tile or city.district>=8 or not city.active:
+		if _pool.active and _light_eye.is_finite(): _pool.blackout()
+		_light_eye = Vector3.INF
+		_eye = Vector3.INF
+		return
 	if tile.get_instance_id()!=_centre_id:
 		_centre_id = tile.get_instance_id()
 		_rebuild(city)
 		_eye = Vector3.INF
-	if _poses.is_empty(): return
+	if _poses.is_empty():
+		_pool.blackout()
+		return
 	var cam := get_viewport().get_camera_3d()
 	if not cam: return
 	var pos := cam.global_position
+	if _pool.active and pos.distance_squared_to(_light_eye)>.0064:
+		_light_eye = pos
+		_pool.update(self,pos,_poses,STYLES)
 	var forward := -cam.global_basis.z
 	var projection := cam.get_camera_projection()
 	if (pos.distance_squared_to(_eye)<.64 and forward.dot(_look)>.999
