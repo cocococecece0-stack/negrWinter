@@ -8,6 +8,7 @@ const COPPER = Color("97523b")
 const STONE = Color("bcb39e")
 const GLASS = Color("426675")
 const BULB = Color("ffbe79")
+var library := preload("res://native/morozov_facades/library.gd").new()
 var models := {}
 var returns := {}
 var proxies := {}
@@ -15,17 +16,21 @@ var courtyards := {}
 var mobile := OS.has_feature("mobile") or OS.has_feature("ios") or OS.get_cmdline_user_args().has("--touch")
 
 func release():
+	library.release()
 	models.clear()
 	returns.clear()
 	proxies.clear()
 	courtyards.clear()
 
 func build(body: Node3D, blocks: Array, district: int):
+	library.bind(body.get_parent())
 	var poses: Array[Transform3D] = []
 	var cell := Vector2i(roundi(body.position.x*.01),roundi(body.position.z*.01))
 	for block in blocks:
 		var pos: Vector3 = block[0]
 		var size: Vector3 = block[1]
+		var omit := preload("res://native/north/street.gd").side(body,pos) if district==0 else -1
+		block[2] = library.finish(cell,pos,district,block[2],omit)
 		if pos.y-size.y*.5>1.: continue
 		var floors := roundi(size.y/3.15)
 		var orientation := (0 if pos.x<0. else 3) if pos.z<0. else (1 if pos.x<0. else 2)
@@ -33,7 +38,6 @@ func build(body: Node3D, blocks: Array, district: int):
 		var turn := Basis(Vector3.UP,orientation*PI*.5)
 		var outline := Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*turn
 		var base := Vector3(pos.x,-.09,pos.z)
-		var omit := preload("res://native/north/street.gd").side(body,pos) if district==0 else -1
 		var key := Vector3i(district,floors,seed%2+2*(omit+1))
 		if not returns.has(key):
 			returns[key] = _elevations(district,floors,seed%2,false,omit)

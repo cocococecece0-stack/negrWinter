@@ -17,6 +17,7 @@ varying vec4 tint;
 varying vec2 bays;
 varying flat float frontage;
 varying flat float plane;
+#include "morozov_facades/shell.gdshaderinc"
 void vertex(){
 	world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	plane = abs(NORMAL.x)>.5 ? world.x : world.z;
@@ -32,6 +33,15 @@ void vertex(){
 	float count = world.x>6500. ? 12. : 6.;
 	if(frontage<14.5) count = max(2.,round(frontage/1.7));
 	bays = vec2((dot(VERTEX,TANGENT)+.5)*count,(world.y+.09)/3.15);
+	if (world.x<=6500.) {
+		vec4 params;
+		vec4 dims;
+		vec2 local_m;
+		winter_vertex(MODEL_MATRIX,VERTEX,NORMAL,TANGENT,COLOR,params,dims,local_m);
+		parcel = params;
+		dimensions = dims;
+		run_m = local_m;
+	}
 }
 // Project the sight line through a recessed window onto the first wall,
 // floor or ceiling of a 1.6 x 3.15 m bay. No extra geometry or screen reads.
@@ -58,6 +68,16 @@ vec3 office(vec2 uv, vec3 sight, vec3 face, float seed) {
 }
 void fragment(){
 	bool tower = world.x > 6500.0;
+	if (!tower) {
+		Front wall_finish = winter_wall(mat3(INV_VIEW_MATRIX)*VIEW,dot(VIEW,NORMAL),length(VERTEX));
+		ALBEDO = wall_finish.colour;
+		EMISSION = wall_finish.emission;
+		NORMAL_MAP = wall_finish.normal;
+		NORMAL_MAP_DEPTH = .67;
+		ROUGHNESS = wall_finish.rough;
+		METALLIC = wall_finish.metal;
+		AO = wall_finish.ao;
+	} else {
 	vec2 cell = bays;
 	vec2 uv = fract(cell);
 	vec2 px = clamp(.65*fwidth(cell),vec2(.002),vec2(.22));
@@ -170,5 +190,6 @@ void fragment(){
 		float radius = reverse_echo ? 224.-echo_radius : echo_radius;
 		float band = 1.-smoothstep(1.,14.,abs(distance(world,vec3(8100.,49.,-100.))-radius));
 		EMISSION += band*aperture*(reverse_echo ? vec3(.16,.92,1.) : vec3(1.45,.67,.16));
+	}
 	}
 }
