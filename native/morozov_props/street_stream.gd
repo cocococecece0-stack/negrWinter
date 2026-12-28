@@ -10,6 +10,7 @@ var _centre_id := 0
 var _poses := {}
 var _batches := {}
 var _light_eye := Vector3.INF
+var _verge := preload("res://native/morozov_winter/verge.gd").new()
 var _pool := preload("res://native/morozov_props/pools.gd").new()
 var _eye := Vector3.INF
 var _look := Vector3.ZERO
@@ -118,6 +119,7 @@ func _rebuild(city) -> void:
 	for id in _poses:
 		if not _batches.has(id):
 			_batches[id] = [Kit.batch(self,STYLES[id],id,false),Kit.batch(self,STYLES[id],id,true)]
+	_verge.rebuild(self,city,_poses)
 	_weather(city.scene.get_node("Weather").mode)
 
 func _process(_dt: float):
@@ -152,6 +154,7 @@ func _process(_dt: float):
 	# One near and one distant submission per district. A small guard
 	# band covers the pole top, bracket and any motion before this refresh.
 	var planes := cam.get_frustum()
+	_verge.visible(pos,planes)
 	var limit := 22. if Kit.Visual.mobile() else 34.
 	for id in _poses:
 		var tiers := [[],[]]

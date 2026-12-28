@@ -15,9 +15,13 @@ assert (w, h) == (2048, 1024)
 rgba = np.empty(w * h * 4, dtype='f')
 sky.pixels.foreach_get(rgba)
 luma = rgba.reshape(h, w, 4)[::-1, :, :3] @ np.array([.2126, .7152, .0722])
+# The sky carries only large, soft structures. Downsample in linear
+# light to a 1K mobile resource before the exposure transform.
+w, h = w//2, h//2
+luma = luma.reshape(h,2,w,2).mean(axis=(1,3))
 # Linear exposure centred on the actual cloud deck. Compress highlights
 # before encoding sRGB. Tint per weather preset in the engine.
-mid = np.median(luma[64:430])
+mid = np.median(luma[32:215])
 v = np.power(np.clip(luma / mid, 0, 5), 1.65)
 v = v / (v + .65)
 encoded = np.rint(np.maximum(0, 1.055 * v ** (1/2.4) - .055) * 255).astype('u1')
