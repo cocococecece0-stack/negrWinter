@@ -34,7 +34,7 @@ func _lamp():
 
 func street(body, manager, district: int, plaza: bool):
 	if not cache.has(district): cache[district] = _curbs(district)
-	Kit.place(body,cache[district],"Boulevard",71.)
+	Kit.place(body,cache[district],"Boulevard",106.).material_override = manager.chapter.art.curbs
 	if not plaza: return
 	var slot := 4+district
 	if not cache.has(slot): cache[slot] = _shelter(district)
