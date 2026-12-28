@@ -27,6 +27,7 @@ varying flat float charted;
 #include "res://assets/noctis/flux.gdshaderinc"
 uniform vec4 spill[6];
 
+#include "res://native/vegetation/cloth.gdshaderinc"
 void vertex() {
 	site = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz-vec3(16000.,0.,0.);
 	fitted = step(31.5,UV2.x);
@@ -37,6 +38,22 @@ void vertex() {
 		float lift = smoothstep(.92,1.55,VERTEX.y);
 		VERTEX.x += lift*.056*sin(6.3*TIME+site.x*4.1+site.z);
 		VERTEX.y += lift*.088*sin(8.1*TIME+site.z*3.3);
+	}
+	if (charted<.5 && fitted<.5 && INSTANCE_CUSTOM.b<=.5 && UV.y<-.001) {
+		if (UV.y< -1.5) {
+			// Two plaques per guild. In square coordinates the support axis
+			// sits at y=3.57+1.75 and z=79-1.5. Keep the iron crest rigid.
+			vec2 hinge = vec2(5.32,77.5);
+			float phase = TIME*2.38+sign(VERTEX.x)+dot(MODEL_MATRIX[3].xz,vec2(.34,.41));
+			float angle = -dot(world_wind,MODEL_MATRIX[2].xz)*(.004+.0026*sin(phase));
+			float s = sin(angle);
+			float c = cos(angle);
+			mat2 turn = mat2(vec2(c,s),vec2(-s,c));
+			VERTEX.yz = hinge+turn*(VERTEX.yz-hinge);
+			NORMAL.yz = turn*NORMAL.yz;
+		} else if (kind==10.) {
+			VERTEX += lift_fabric(VERTEX,MODEL_MATRIX,TIME,-UV.y);
+		}
 	}
 	cavity = fitted>0.5 ? COLOR.a : 1.;
 	wear = fitted>0.5 ? UV2.y : 0.;

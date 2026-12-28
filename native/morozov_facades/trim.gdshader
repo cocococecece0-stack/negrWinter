@@ -22,6 +22,7 @@ varying vec3 position_m;
 varying vec2 metres;
 varying vec2 mapped;
 
+#include "res://native/vegetation/cloth.gdshaderinc"
 void vertex() {
 	finish = floor(UV.x);
 	group_id = round(UV.y/16.);
@@ -32,6 +33,7 @@ void vertex() {
 	vec3 p = VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	metres = vec2(dot(p,TANGENT),dot(p,BINORMAL));
 	position_m = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	if (finish==10. && UV.y<0.) VERTEX += lift_fabric(VERTEX,MODEL_MATRIX,TIME,-UV.y);
 	// Retract only the depth component into the matching backing. UVs,
 	// sill position and trim width remain fixed. No alpha, noise or discard.
 	if (group_id>0. && group_id<9.) {

@@ -16,8 +16,22 @@ const SPECS := {
 	"Mallet": Vector3(.91,.054,.02), "Tun": Vector3(22.,.04,.065),
 	"Coffer": Vector3(8.,.076,.075), "PR_Coffer": Vector3(8.,.076,.075),
 	"PR_Ewer": Vector3(1.4,.05,.12), "PR_Basin": Vector3(2.,.034,.054),
-	"ServiceLeaf": Vector3(19.,0.,.34),
+	"ServiceLeaf": Vector3(19.,0.,.26), "PR_Pannier": Vector3(3.1,.068,.071),
 }
+
+# A load uses one rigid transform relative to its carrier, never eight
+# independent fruit bodies. The near and far buffers always agree.
+class Load:
+	var close: MultiMesh
+	var far: MultiMesh
+	var start: int
+	var poses: Array
+
+	func write(offset: Transform3D):
+		for i in poses.size():
+			var t: Transform3D = offset*poses[i]
+			close.set_instance_transform(start+i,t)
+			far.set_instance_transform(start+i,t)
 
 class Item:
 	var node: Node3D
@@ -30,11 +44,15 @@ class Item:
 	var half: Vector3
 	var pivot: Vector3
 	var axes: Basis
+	var loads: Array[Load] = []
 
 	func write(t: Transform3D):
 		if near_batch:
 			near_batch.set_instance_transform(slot,t)
 			if far_batch: far_batch.set_instance_transform(slot,t)
+			if not loads.is_empty():
+				var offset := Transform3D.IDENTITY if t==rest else t*rest.affine_inverse()
+				for load in loads: load.write(offset)
 		else:
 			node.transform = t
 
@@ -43,14 +61,12 @@ class Spring:
 	var travel := Vector3.ZERO
 	var velocity := Vector3.ZERO
 	var contact := false
-	var clear_time := 0.
 
 	func wake(target: Item, push: Vector3):
 		item = target
 		travel = Vector3.ZERO
 		velocity = push
 		contact = true
-		clear_time = 0.
 
 	func advance(dt: float) -> bool:
 		var spec: Vector3 = SPECS[item.kind]
@@ -70,7 +86,7 @@ class Spring:
 			velocity = velocity.bounce(travel)*.18
 		if travel.length_squared()<.000004 and velocity.length_squared()<.0004:
 			item.write(item.rest)
-			return not contact
+			return true
 		var amount := travel.length()
 		var rotation := Basis.IDENTITY
 		if hinge:
@@ -80,6 +96,11 @@ class Spring:
 		var pose := item.rest
 		pose.basis = rotation*pose.basis
 		pose.origin = item.pivot+rotation*(pose.origin-item.pivot)+travel*spec.y
+		if not hinge:
+			# Rock on the contact edge instead of clipping the footprint into
+			# the plinth. A short slide remains within the existing collider.
+			var radius := minf(item.half.x,item.half.z)
+			pose.origin.y += radius*sin(spec.z*amount)
 		item.write(pose)
 		return false
 
@@ -89,6 +110,7 @@ var batches := {}
 var active: Array[Spring] = []
 var spare: Array[Spring] = []
 var previous := Vector3.INF
+var resting: Array[Item] = []
 var peak_active := 0
 var checks := 0
 var _registered := 0
@@ -129,6 +151,13 @@ static func bind(node: Node3D, kind: String, poses: Array, far_batch: MultiMesh 
 		node.tree_entered.connect(_admit.bind(node))
 	node.set_meta(TAG,[kind,poses,far_batch])
 	if node.is_inside_tree(): _admit(node)
+
+static func carry(basket: MultiMeshInstance3D, cargo: MultiMeshInstance3D, poses: Array):
+	var carrier := basket.get_node("Near")
+	assert(poses.size()%basket.multimesh.instance_count==0)
+	var data: Array = carrier.get_meta(TAG)
+	data.append([cargo.get_node("Near").multimesh,cargo.multimesh,poses])
+	if carrier.is_inside_tree(): _admit(carrier)
 
 static func _admit(node: Node3D):
 	var owner := node.get_parent()
@@ -182,6 +211,16 @@ func _register(node: Node3D):
 		if node is MultiMeshInstance3D:
 			body.near_batch = node.multimesh
 			body.far_batch = data[2]
+			for j in range(3+body.loads.size(),data.size()):
+				var load := Load.new()
+				load.close = data[j][0]
+				load.far = data[j][1]
+				var source: Array = data[j][2]
+				@warning_ignore("integer_division")
+				var count := source.size()/list.size()
+				load.start = i*count
+				load.poses = source.slice(load.start,load.start+count)
+				body.loads.append(load)
 		retained[pose.origin] = body
 	_remove(old)
 	if not batches.has(id):
@@ -197,6 +236,7 @@ func _remove(items: Dictionary):
 	if items.is_empty(): return
 	for body: Item in items.values():
 		var cell := _cell(body.centre)
+		resting.erase(body)
 		grid[cell].erase(body)
 		if grid[cell].is_empty(): grid.erase(cell)
 		_registered -= 1
@@ -211,6 +251,7 @@ func _sleep(index: int):
 	spare.append(spring)
 
 func reset():
+	resting.clear()
 	previous = Vector3.INF
 	while not active.is_empty():
 		active.back().item.write(active.back().item.rest)
@@ -231,7 +272,9 @@ func impulse(point: Vector3, velocity: Vector3) -> int:
 				if absf(delta.y)>item.half.y+.87: continue
 				var closest := delta-delta.clamp(-item.half,item.half)
 				closest.y = 0.
-				if closest.length_squared()>.53*.53 or not item.node.is_visible_in_tree(): continue
+				# Hand reach over a stall edge is longer than a knee contact.
+				var reach := .84 if item.kind in ["PR_Ewer","PR_Pannier","Mallet","Spanner"] else .53
+				if closest.length_squared()>reach*reach or not item.node.is_visible_in_tree(): continue
 				var direction := closest.normalized() if closest.length_squared()>.000001 else Vector3(velocity.x,0,velocity.z).normalized()
 				var approach := direction.dot(velocity)
 				if approach<.16: continue
@@ -245,6 +288,7 @@ func impulse(point: Vector3, velocity: Vector3) -> int:
 	return count
 
 func _strike(item: Item, kick: Vector3) -> bool:
+	if resting.has(item): return false
 	for spring in active:
 		if spring.item!=item: continue
 		if spring.contact: return false
@@ -270,11 +314,18 @@ func _physics_process(dt: float):
 	previous = point
 	simulate(dt,point)
 
+func _separated(point: Vector3, body: Item) -> bool:
+	var gap := (point-body.centre).abs()-body.half
+	return maxf(gap.x,gap.z)>.94 or gap.y>1.
+
 func simulate(dt: float, point: Vector3):
+	for i in range(resting.size()-1,-1,-1):
+		if _separated(point,resting[i]): resting.remove_at(i)
 	for i in range(active.size()-1,-1,-1):
 		var spring := active[i]
 		var body := spring.item
-		var gap := (point-body.centre).abs()-body.half
-		if maxf(gap.x,gap.z)>.64 or gap.y>1.:
+		if _separated(point,body):
 			spring.contact = false
-		if spring.advance(dt): _sleep(i)
+		if spring.advance(dt):
+			if spring.contact: resting.append(body)
+			_sleep(i)
