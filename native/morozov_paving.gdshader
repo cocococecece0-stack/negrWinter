@@ -24,6 +24,8 @@ varying flat float top;
 varying vec3 world;
 varying vec2 metres;
 varying vec3 tint;
+#include "res://native/morozov_ground.gdshaderinc"
+
 void vertex(){
 	kind = round(dot(INSTANCE_CUSTOM.rg,vec2(4.,5.)));
 	tint = COLOR.rgb;
@@ -130,54 +132,8 @@ void fragment(){
 			colour *= 1.-.41*drain;
 			rough = mix(rough,.23,drain);
 		}
-		if(frost>0. && distance_m<92.) {
-			// Intersections use the closest of the two crossing streets.
-			vec2 road = abs(mod(world.xz+50.,100.)-50.);
-			bool yard = abs(world.x)<5.1 && abs(world.z)<21.;
-			float curb = yard ? road.x : min(road.x,road.y);
-			float along = yard || road.x<road.y ? world.z : world.x;
-			// Broad wind bands survive the mip chain. Let the scanned fine
-			// aggregate break up their edges instead of covering the whole road.
-			vec2 lane_uv = vec2(curb,along);
-			float grain = texture(snow,metres*.137).r;
-			float band = textureLod(snow,lane_uv*vec2(.051,.018),1.65).r;
-			float fleck = texture(asphalt_r,metres*vec2(.83,.47)).r;
-			float lane = yard ? 2.26 : 3.45;
-			float tracks = abs(abs(curb-lane+.075*sin(along*.32))-.84);
-			float tread = 1.-smoothstep(.10,.27,tracks+.07*(fleck-.6));
-			float rim = curb/(yard ? 5. : 7.);
-			float bank = smoothstep(.59,.985,rim+.46*(band-.66)+.13*(grain-.65));
-			float salt = smoothstep(.43,.85,band+.36*(grain-.7));
-			float slush = smoothstep(.4,.84,.23*grain+.43*band+.09*fleck+bank*.42+frost*.32);
-			slush *= (1.-.86*tread)*near_detail;
-			float ice = (.32*damp+.61*tread)*(1.-slush)*near_detail;
-			float grime = smoothstep(.56,.87,rim)*(1.-.72*salt);
-			vec3 packed = mix(vec3(.42,.52,.64),vec3(.27,.218,.178),grime);
-			colour = mix(colour,packed*(.55+.39*grain+.18*salt),slush);
-			colour += vec3(.032,.049,.064)*ice;
-			rough = mix(mix(rough,.91,slush),.13,ice);
-			strength *= 1.-.61*slush-.52*ice;
-			// A split tread and salt rim in the contact band. Fade before
-			// the pattern becomes sub-pixel. No second road overlay.
-			float salt_edge = (1.-smoothstep(.025,.09,abs(tracks-.254)))*salt;
-			float pattern = abs(fract(along*5.4+tracks*2.)-.5);
-			float groove = (1.-smoothstep(.075,.18,pattern))*tread;
-			float resolve = (1.-smoothstep(5.,16.,distance_m))*(1.-smoothstep(.04,.12,fwidth(along)));
-			colour += vec3(.077,.068,.055)*salt_edge*near_detail;
-			colour *= 1.-.24*groove*resolve;
-			rough = mix(rough,.52,groove*resolve);
-			if (winter_night && distance_m<32.) {
-				// Reflected lamp centres on the ice. Use the actual Y and
-				// omit the missing inner pair beside the starting courtyard.
-				vec3 eye = CAMERA_POSITION_WORLD-world;
-				vec2 hit = world.xz-eye.xz*(5.85/max(.2,eye.y));
-				vec2 lamp = abs(mod(hit+50.,100.)-50.);
-				float dz = abs(abs(lamp.y-29.)-10.);
-				if (max(abs(hit.x),abs(hit.y))<50.) dz = abs(lamp.y-39.);
-				vec2 d = vec2((lamp.x-6.8)*.92,dz*.22);
-				float visibility = smoothstep(.075,.22,eye.y/distance_m);
-				radiance += vec3(1.,.46,.13)*ice*visibility*(.52+grain)/(1.+dot(d,d));
-			}
+		if(frost>0. && top>.5 && world.y<0. && distance_m<92.) {
+			road_frost(world.xz,metres,near_detail,aggregate,damp,colour,rough,bump,strength,occlusion);
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*.52;

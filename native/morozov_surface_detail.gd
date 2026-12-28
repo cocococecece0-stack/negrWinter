@@ -76,3 +76,13 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 	mat.uv1_world_triplanar = true
 	mat.uv1_scale = Vector3(0.65, 0.65, 0.65)
 
+
+# The city batch survives rapid transit. Drop winter-only bindings on exit.
+# Reuse the same weakly cached 2 m Poly Haven plates as the M10 walk.
+static func winter_ground(mat: ShaderMaterial, active: bool) -> void:
+	if (mat.get_shader_parameter("winter_mix") != null) == active: return
+	var street = load("res://native/north/street.gd")
+	for key in ["diff","nor_gl","arm"]:
+		var suffix := "" if key=="diff" else ("_n" if key=="nor_gl" else "_arm")
+		var path := "res://assets/north/asphalt_snow_%s.jpg" % key
+		mat.set_shader_parameter("winter_mix"+suffix,street._plate(path) if active else null)
