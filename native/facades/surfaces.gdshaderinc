@@ -16,23 +16,6 @@ float repeat_metres(float layer) {
 	return layer==6. ? 1.2 : 1.7;
 }
 
-// A reflection of the parallel block row across the street/canal. Work in
-// city coordinates to avoid a screen copy, probe per building or sky seams.
-vec3 opposite(vec3 p, vec3 n, vec3 direction, vec3 low, vec3 high) {
-	vec3 sky = mix(low,high,smoothstep(.03,.74,direction.y));
-	float reach = abs(n.x)>.5 ? 24. : abs(p.z)<26. ? 50. : 31.;
-	vec3 hit = p+direction*reach/max(.12,dot(direction,n));
-	float along = abs(n.x)>.5 ? hit.z : hit.x;
-	float pier = abs(mod(along+50.,100.)-50.);
-	float axis = abs(n.x)>.5 && abs(along)<50. ? 35. : 26.;
-	float height = 34.+37.*fract(floor(along*.02)*.381+floor((hit.x+hit.z-along)*.02)*.587);
-	float screen = (1.-smoothstep(10.,12.,abs(pier-axis)))*(1.-smoothstep(height-2.,height+2.,hit.y));
-	vec2 grid = abs(fract(vec2(along/2.42,hit.y/3.15))-.5);
-	float windows = (1.-smoothstep(.27,.43,grid.x))*(1.-smoothstep(.23,.4,grid.y));
-	vec3 city = mix(sky,low*(.085+.19*windows),screen);
-	return mix(low*vec3(.06,.09,.106),city,smoothstep(-3.,4.,hit.y));
-}
-
 // The image sits behind the reveal. Off-axis views move the back plane
 // relative to the glass, then see the darker side of the recess. Array
 // layers isolate all sixteen CC0 projections, including the smallest mips.

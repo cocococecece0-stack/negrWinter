@@ -22,10 +22,13 @@ void fragment() {
 	vec3 snow = texture(powder_diffuse,snow_st).rgb;
 	float crust = snow.g;
 	float shelter = smoothstep(.45,3.6,st.z);
-	float bed = .59*crust+.35*top+.42*leaf.g+.28*load_snow-.075*(1.-shelter);
+	// Thin tips shed snow. Dense overlapping shoots hold a layer in
+	// the forks while the lower shaded sprays stay green.
+	float fork = smoothstep(.34,.86,leaf.a);
+	float bed = .56*crust+.34*top+.28*leaf.g+.31*load_snow+.092*fork-.093*(1.-shelter);
 	float cover = smoothstep(.827,1.04,bed)*smoothstep(.14,.68,leaf.a);
 	float shade = .56+.44*smoothstep(.15,3.7,st.z);
-	vec3 green = leaf.rgb*COLOR.rgb*vec3(.41,.68,.56);
+	vec3 green = leaf.rgb*COLOR.rgb*vec3(.55,.77,.69);
 	vec3 orm = texture(needle_arm,UV).rgb;
 	vec3 relief = texture(needle_n,UV).rgb;
 	if (cover>.01) {
@@ -39,6 +42,7 @@ void fragment() {
 	AO = orm.r*shade;
 	ALBEDO = mix(green,snow*vec3(.91,.955,.997),cover)*shade;
 	ALPHA = leaf.a;
-	ALPHA_SCISSOR_THRESHOLD = .245;
+	ALPHA_SCISSOR_THRESHOLD = mix(.34,.21,smoothstep(9.,32.,length(VERTEX)));
+	BACKLIGHT = green*.18*(1.-cover);
 	ROUGHNESS = mix(.43+.37*orm.g,.85+.13*orm.g,cover);
 }

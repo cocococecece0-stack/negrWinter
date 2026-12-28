@@ -25,6 +25,9 @@ func _build():
 	for suffix in ["","_n","_arm"]:
 		finish.set_shader_parameter("stone"+suffix,view.paving.get_shader_parameter("cement"+suffix))
 		finish.set_shader_parameter("wood"+suffix,view.trim.get_shader_parameter("timber"+suffix))
+	for id in ["soil","soil_n","soil_r"]:
+		if view.paving.get_shader_parameter(id):
+			finish.set_shader_parameter(id,view.paving.get_shader_parameter(id))
 	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	finish.set_shader_parameter("filigree",view._mask("res://assets/xinhai/river_inlay_4k.png" if high else "res://assets/xinhai/river_inlay_1k.png"))
 	finish.set_shader_parameter("ultra",high)
@@ -55,6 +58,16 @@ func _thin(cell):
 		street.buffer = kept
 
 func _objects(parent: Node3D):
+	var lotus := (load("res://assets/xinhai/v4/lotus.glb") as PackedScene).instantiate()
+	var cast: Mesh = lotus.find_children("*","MeshInstance3D",true,false)[0].mesh
+	lotus.free()
+	var ends: Array[Transform3D] = []
+	for side: float in [-7.,7.]:
+		for x: float in [-29.,-23.,-17.,-11.]:
+			for dx: float in [-.79,.79]:
+				for dz: float in [-1.534,1.534]:
+					ends.append(Transform3D(Basis.IDENTITY,Vector3(x+dx,1.24,side+dz)))
+	Groups.batch(parent,"LotusCaps",cast,null,ends,32.).lod_bias = .52
 	var id := "chinese_screen_panels"
 	var panels := Groups.Prop.finish_for(id)
 	for leaf in ["a","b"]:

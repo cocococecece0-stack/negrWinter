@@ -231,6 +231,26 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.metal *= 1.-max(loss,rime);
 		surface.ao *= (1.-.31*soot)*(1.-.27*loss);
 	}
+	// A panel replacement covers a continuous run of bays. Follow the
+	// cast slab grid rather than changing paint at arbitrary texels.
+	if ((panel || deck) && !belt && !setback) {
+		float repair = step(.742,lot_noise(vec3(floor(bay.x*.5),floor(bay.y*.5),parcel.w+2.)));
+		vec3 primer = deck ? vec3(.67,.83,.91) : vec3(1.17,1.11,.996);
+		surface.colour *= mix(vec3(1.),primer,wear*repair);
+		surface.rough = mix(surface.rough,deck ? .36 : .78,.64*repair);
+	}
+	// Seal cavities, stone cheeks and the upturned lip of a projecting sill.
+	// Their shadows follow the same opening used by the parallax pane.
+	float resolution = near*(1.-smoothstep(.025,.132,w));
+	vec2 cheek = smoothstep(vec2(.0),vec2(.017),delta)*
+		(1.-smoothstep(vec2(.035),vec2(.078),delta));
+	float jamb = max(cheek.x,cheek.y)*(1.-smoothstep(.043,.084,border))*resolution;
+	surface.normal.xy = clamp(surface.normal.xy-.33*sign(local)*cheek*jamb,vec2(.035),vec2(.965));
+	float below = -local.y-opening.y;
+	float drip_edge = (1.-smoothstep(.0,.24,below))*smoothstep(-.02,.043,below)
+		*(1.-smoothstep(.024,.13,delta.x))*near;
+	surface.ao *= 1.-.35*jamb-.41*drip_edge;
+	surface.colour *= 1.-.29*drip_edge;
 	// Plinth and underside of projecting flashings persist in the shell.
 	// Contact darkening at the foot, below the snow-stained sill band.
 	float base_contact = 1.-smoothstep(.0,.49,world.y);
@@ -240,6 +260,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float rim = joint_coverage(abs(border-.041),.057,w);
 	vec3 sash = (factory || area==5) ? vec3(.107,.139,.154) : mix(vec3(.42,.38,.29),vec3(.69,.69,.62),room);
 	surface.colour = mix(surface.colour,sash,.67*rim);
+	surface.rough = mix(surface.rough,.32+.16*arm.g,rim*resolution);
 	surface.colour *= 1.-.51*near*(1.-smoothstep(.02,.16,abs(border)));
 	// Contact is baked on a separate, uniquely unwrapped Cycles receiver.
 	// The 16 px bake margin isolates the four fields through mip 4.

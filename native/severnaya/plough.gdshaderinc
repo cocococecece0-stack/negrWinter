@@ -4,6 +4,7 @@ uniform sampler2D yard_orm : repeat_enable, filter_linear_mipmap_anisotropic;
 
 void ploughed_lane(vec2 pos, vec2 uv_m, float detail, vec4 macro, vec4 crust,
 		vec4 surface, float storm, float basin_height, float slop, float drift,
+		float fracture, vec3 frost_chip, vec4 grains,
 		inout vec3 albedo, inout float rough, inout vec3 bump,
 		inout float depth, inout float ao) {
 	vec2 dx = dFdx(uv_m);
@@ -17,13 +18,13 @@ void ploughed_lane(vec2 pos, vec2 uv_m, float detail, vec4 macro, vec4 crust,
 	float path = abs(pos.x)-axis;
 	float wheel = abs(path)-.806;
 	float gap = abs(wheel);
-	float lip = exp(-abs(gap-.163)*19.);
+	float lip = exp(-abs(gap-.163-.041*fracture)*24.)*smoothstep(-.27,.24,fracture);
 	float scour = 1.-smoothstep(.084,.33,gap);
 	float broad = 1.-smoothstep(.19,.63,gap);
 	float curb = smoothstep(3.48,4.88,abs(pos.x)+.42*(slop-.5));
 	vec3 orm = textureGrad(yard_orm,uv_m/3.,dx/3.,dy/3.).rgb;
-	float high = .50*(macro.a-.52)+.54*(crust.a-.56)+.46*(orm.g-.68);
-	float ridges = .33*(slop-.53)+.38*(basin_height-.56)+.29*(drift-.64);
+	float high = .42*fracture+.50*(macro.a-.52)+.54*(crust.a-.56)+.46*(orm.g-.68);
+	float ridges = .24*fracture+.33*(slop-.53)+.38*(basin_height-.56)+.29*(drift-.64);
 	float mix_height = .41+high+ridges+.25*lip-.32*scour-.13*broad+.41*storm;
 	float retained = smoothstep(.26,.71,mix_height);
 	float shoulder = smoothstep(.06,.76,curb+high+.25*storm)*curb;
@@ -38,6 +39,9 @@ void ploughed_lane(vec2 pos, vec2 uv_m, float detail, vec4 macro, vec4 crust,
 	vec3 slush = crust.rgb*vec3(.81,.715,.625)*(.69+.39*surface.b);
 	vec3 fresh = textureGrad(snow,uv_m*.5,dx*.5,dy*.5).rgb;
 	slush = mix(slush,clamp(fresh,vec3(.48),vec3(.77,.80,.83)),max(shoulder,storm*.79));
+	float grains_left = smoothstep(-.24,.35,fracture+.19*curb-.26*scour);
+	float salt = (.17+.61*grains_left)*(1.-pool)*(1.-.66*compressed);
+	dry = mix(dry,frost_chip,salt);
 	vec3 ground = mix(dry*(1.-.48*wet),slush,snow_cover);
 	ground += vec3(.11,.119,.124)*lip*clamp(.58+2.*ridges+high,.0,1.);
 	ground *= 1.-.38*compressed;
@@ -46,6 +50,8 @@ void ploughed_lane(vec2 pos, vec2 uv_m, float detail, vec4 macro, vec4 crust,
 	response = mix(mix(response,.85+.13*surface.a,snow_cover),.056+.052*surface.a,pool);
 	vec2 micro = textureGrad(asphalt_n,uv_m*1.19,dx*1.19,dy*1.19).xy-.5;
 	vec2 slope = mix(bump.xy+.32*micro*(1.-smoothstep(.005,.024,pixel.y)),surface.rg,snow_cover);
+	slope = mix(slope,grains.xy,salt*(1.-snow_cover));
+	response = mix(response,grains.a,salt*(1.-snow_cover));
 	float occ = mix(orm.r,surface.b,snow_cover)*(.97-.16*scour);
 	// Blender pressure bake. Only the mould repeats every 512 mm. The
 	// displaced bank and the amount picked up follow the underlying scan.

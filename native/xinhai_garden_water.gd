@@ -8,16 +8,20 @@ const BASALT := Color("57716b")
 const REED := Color("90a450")
 const INK := Color("114443")
 
-# This builder loads with the city scene even when the north cell is absent.
-# Defer until the SceneTree exists for --script and normal scene entry alike.
-static func _static_init():
-	if not Engine.is_editor_hint():
-		preload("res://native/xinhai_surfaces/visit.gd").register.call_deferred()
-
 func _plane(center: Vector3, width: float, depth: float, tint: Color, kind: int):
 	var x := Vector3.RIGHT*width*.5
 	var z := Vector3.BACK*depth*.5
-	face(center-x+z,center+x+z,center+x-z,center-x-z,tint,kind)
+	if kind!=WATER:
+		face(center-x+z,center+x+z,center+x-z,center-x-z,tint,kind)
+		return
+	var cols := ceili(width/.58)
+	var rows := ceili(depth/.58)
+	var dx := x*2./cols
+	var dz := z*2./rows
+	for i in cols:
+		for j in rows:
+			var a := center-x-z+dx*i+dz*j
+			face(a+dz,a+dz+dx,a+dx,a,tint,kind)
 
 func _rim(p: Vector3, w: float, d: float, h: float):
 	for side in 4:
@@ -54,7 +58,10 @@ func _bridge(x: float, z: float):
 		for j in 5:
 			var at := q+Vector3(0,.846,(j-2)*.767)
 			taper(at,.42,.084,.073,MIST,STONE,6)
-			taper(at+Vector3.UP*.42,.13,.119,.025,IVORY,STONE,6)
+			if j==0 or j==4:
+				taper(at+Vector3.UP*.42,.034,.098,.081,IVORY,STONE,8)
+			else:
+				taper(at+Vector3.UP*.42,.13,.119,.025,IVORY,STONE,6)
 			if j<4:
 				var a := at+Vector3.UP*(.27-.032*(j-2)*(j-2))
 				var b := at+Vector3(0,.27-.032*(j-1)*(j-1),.767)
@@ -114,6 +121,11 @@ func court() -> ArrayMesh:
 					box(p+Vector3(dx,.365,0),Vector3(.06,.86,3.44),BLACK,PARQUET)
 				continue
 			_rim(p,4.8,3.4,.89)
+			# A submerged planter under the actual root of each bamboo.
+			var root := p+Vector3(.71*side,.711,.64*side)
+			taper(root,.238,.259,.356,JADE,TILE,10)
+			taper(root+Vector3.UP*.209,.064,.38,.367,SLATE,TILE,10)
+			taper(root+Vector3.UP*.274,.014,.34,.001,Color.WHITE,15,10)
 			_plane(p+Vector3.UP*.791,4.78,3.38,INK,WATER)
 			for i in 9:
 				var seed := 13*j+i+int(side>0.)

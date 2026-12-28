@@ -66,7 +66,21 @@ func _crate(at: Vector3, width: float, height: float, depth: float, paint: Color
 		fine_detail = true
 		for j in count:
 			var rib := rim+Vector3((j+.5-count*.5)*(width-.24)/count,0,-side*.042)
-			jamb(rib,Vector3(.103,height-.253,.083),paint,METAL)
+			var half_span := Vector3.UP*(y-.128)
+			var crown := rib+Vector3.BACK*side*.047
+			var ledge := Vector3.RIGHT*.056*side
+			var back := Vector3.BACK*side*.061
+			# Folded trapezoids meet the side sheet. End faces stay below the coping.
+			var profile := [crown-ledge*1.9-back,crown-ledge,crown+ledge,crown+ledge*1.9-back]
+			for k in 3:
+				var a: Vector3 = profile[k]
+				var b: Vector3 = profile[k+1]
+				face(a-half_span,b-half_span,b+half_span,a+half_span,paint,OXIDE)
+		for end: float in [-1.,1.]:
+			for top: float in [-1.,1.]:
+				var shoe := rim+Vector3((x-.094)*end,(y-.078)*top,.069*side)
+				jamb(shoe,Vector3(.189,.147,.071),paint.darkened(.18),OXIDE)
+				box(shoe+Vector3.BACK*.037*side,Vector3(.094,.056,.006),CHARCOAL,METAL)
 		fine_detail = false
 	# Most visible end faces the aisle. Recesses and rubber weather strips
 	# stay in the second index buffer. Tiny hasps and labels fall away.

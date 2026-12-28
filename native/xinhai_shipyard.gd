@@ -102,7 +102,9 @@ func _mount(cell):
 	finish.shader = preload("res://native/xinhai_shipyard.gdshader")
 	for suffix in ["","_n","_arm"]:
 		finish.set_shader_parameter("steel"+suffix,city.basic.get_shader_parameter("metal"+suffix))
-		finish.set_shader_parameter("pavers"+suffix,city.line.view.paving.get_shader_parameter("cement"+suffix))
+	# Release both plates with the industrial cell, not at city exit.
+	finish.set_shader_parameter("deck",Surface.vram_plate("res://assets/two_city_v5/deck.png"))
+	finish.set_shader_parameter("deck_n",Surface.vram_plate("res://assets/two_city_v5/deck_n.jpg",true))
 	preload("res://native/street_finish.gd").bind(finish,"slab","concrete_slab_wall_02")
 	_retain_street(cell)
 	var yard = get_parent()

@@ -26,6 +26,11 @@ vec2 wheel_contact(vec2 cross_m, float axle, float trucks) {
 // 30 m aerial capture with a separate 3 m aggregate and 2 m slush layer.
 // R/G tangent normal, B diffuse luminance with AO, A height with roughness.
 uniform sampler2D aggregate_scan : filter_linear_mipmap, repeat_enable;
+// Packed linear data. R is sRGB luminance, G is height. BA come from
+// a separate impression scan. Rotate the latter with the traffic axis.
+uniform sampler2D winter : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D winter_surface : filter_linear_mipmap_anisotropic, repeat_enable;
+
 void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 		inout vec3 albedo, inout float rough, inout vec3 normal_map,
 		inout float strength, inout float ao) {
@@ -79,6 +84,19 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float basin = textureLod(ground_ch,tile,clamp(log2(max(1.,footprint*63.)),0.,4.)).a;
 	// The two-metre threshold blends back into the road batch at the
 	// boundary. Only pixels inside that threshold calculate both finishes.
+	vec2 ice_uv = uv_m*.5;
+	vec4 grit_scan = texture(winter,ice_uv);
+	vec4 grains = texture(winter_surface,ice_uv);
+	vec2 wheel_uv = (road.x<road.y ? uv_m : uv_m.yx)/2.25;
+	// Fade between vehicle directions at crossroads, where the city
+	// already lays down two independent sets of stamped prints.
+	vec2 imprint = textureLod(winter,wheel_uv,clamp(log2(max(1.,footprint*455.)),0.,7.)).ba;
+	float churn = (imprint.x-.265)*1.67+(imprint.y-.75)*.51;
+	churn *= smoothstep(.05,.78,abs(road.x-road.y));
+	float chips = (grit_scan.g-.60)*1.6+(grit_scan.r-.46)*.83;
+	float fracture = chips+.51*churn+.24*(basin-.56);
+	float salt_luma = pow(grit_scan.r,2.2);
+	vec3 frost_chip = vec3(.92,.96,1.)*salt_luma*grains.b;
 	float yard_weight = (1.-smoothstep(18.8,21.,abs(pos.y)))*(1.-smoothstep(4.84,5.,abs(pos.x)));
 	vec3 approach = albedo;
 	float response = rough;
@@ -86,7 +104,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float depth = strength;
 	float shade = ao;
 	if (yard_weight>0.) {
-		ploughed_lane(pos,uv_m,detail,scan,salt_ch,salt_xyar,storm,basin,slop,drift,
+		ploughed_lane(pos,uv_m,detail,scan,salt_ch,salt_xyar,storm,basin,slop,drift,fracture,frost_chip,grains,
 			approach,response,slope,depth,shade);
 		if (yard_weight>=1.) {
 			albedo = approach;
@@ -97,14 +115,14 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 			return;
 		}
 	}
-	float broken = .69*(basin-.60)+.32*(grain-.62);
+	float broken = .53*fracture+.69*(basin-.60)+.32*(grain-.62);
 	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
 	float prior = smoothstep(.28,.69,basin+.42*(slop-.52));
 	float clear = max(.47*wheels.x+.47*wheels.y,prior*.46*older.x)*(1.-.37*storm);
 	// Graders push a ridge to the kerb. In ploughed lanes the high
 	// aggregate is bare first, while salt remains in the indentations.
 	float ridges = smoothstep(.71,.93,edge+broken*.45+scatter*.33);
-	float relief = .56*(salt_ch.a-basin)+.29*(.64-grain);
+	float relief = .26*fracture+.56*(salt_ch.a-basin)+.29*(.64-grain);
 	// Warm tyres sweep loose snow into long granular shoulders. In the
 	// open lane the slush is translucent and the underlying scan still shows.
 	float track = clamp(.45*wheels.x+.7*wheels.y,0.,1.);
@@ -138,6 +156,13 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec3 colour = mix(albedo*vec3(.81,.78,.73),slush,cover);
 	float scoured = (.53*wheels.y+.47*wheels.x)*(1.-cover)*(1.-.82*storm);
 	colour *= (1.-.34*film)*(1.-.58*scoured);
+	// Abraded asphalt shows loose crystals on high aggregate. Depressions
+	// retain slush and reveal irregular compacted ruts through the salt.
+	float crystals = smoothstep(-.08,.38,fracture+.15*packed-.26*track);
+	float shear = smoothstep(-.19,.24,-churn+.32*track-.05);
+	float dusting = (.17+.56*crystals)*(1.-cover)*(1.-.81*glaze);
+	colour = mix(colour,frost_chip,dusting);
+	colour *= 1.-.29*shear*track*(1.-storm);
 	float bare = (1.-cover)*(1.-.76*storm);
 	// Exposed cracks cut through churned snow even in the wet lane.
 	float split = 1.-smoothstep(.292,.362,scan.b+.093*(scan.a-.61));
@@ -162,6 +187,8 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float broken_surface = mix(.46+.26*grain,max(.73,arm.g),cover);
 	float water = mix(.26,winter_night ? .067 : .092,film);
 	rough = mix(max(.52,rough),mix(broken_surface,water,glaze),detail);
+	rough = mix(rough,grains.a,dusting*detail);
+	normal_map.xy = mix(normal_map.xy,grains.xy,dusting);
 	normal_map = mix(normal_map,snow_normal,cover);
 	normal_map.xy = mix(normal_map.xy,sweep.xy,thaw*.28);
 	normal_map.xy = mix(normal_map.xy,vec2(.5),film*detail*.74);

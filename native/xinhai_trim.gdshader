@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/xinhai_surfaces/shelter.gdshaderinc"
 // UV.x is a per-face finish ID. No alpha sorting, screen copy or extra lights.
 uniform sampler2D plaster : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D plaster_n : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -44,15 +45,15 @@ void fragment(){
 	vec2 arm = vec2(1.,rough);
 	vec3 n = vec3(.5,.5,1.);
 	if(finish==2. || finish>=11.){
-		vec3 reflected = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-		vec3 sky = mix(horizon,zenith,smoothstep(.0,.74,reflected.y));
+		// Specular response comes from the sky, probes and (on PC) SSR.
+		SPECULAR = .55;
 		float bay = fract(dot(floor(world_pos.xz*.4),vec2(.279,.638))+floor(world_pos.y/3.15)*.831);
 		float f = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
 		float edge = .052+.82*f*f*f*f;
 		rough = .175+.091*bay;
 		arm.g = rough;
 		albedo *= .58+.19*bay;
-		glow = sky*edge*smoothstep(-.42,.26,reflected.y);
+
 		if(finish>=11. && detail>0.) {
 			// Intersect the view ray with a recess behind the glass. The
 			// returns darken at the sides instead of wrapping the next room.
@@ -68,18 +69,8 @@ void fragment(){
 			float active_room = max(step(id,1.),step(.44,fract(id*.613)));
 			vec3 tint = mix(vec3(.61,.78,.9),vec3(1.,.52,.21),active_room);
 			float energy = night ? mix(.035,1.12,active_room) : .23;
-			// The opposite quay occludes the sky. Match the visible towers
-			// at the same 26 m centres and break up reflections by pier.
-			float along = (25.+abs(world_pos.z))/max(.09,abs(reflected.z));
-			float hit = world_pos.x+reflected.x*along;
-			float h = world_pos.y+reflected.y*along;
-			float pier = abs(abs(mod(hit+50.,100.)-50.)-26.);
-			float opposite = (1.-smoothstep(12.,14.,pier))*step(world_pos.z*reflected.z,0.)*(1.-smoothstep(35.,56.,h));
-			float bars = smoothstep(.1,.3,fract(h/3.15))*smoothstep(.04,.17,fract(hit/2.15));
-			vec3 reflection = mix(sky,vec3(.028,.044,.046)+.19*sky*bars,opposite);
-			reflection = mix(vec3(.017,.061,.068),reflection,smoothstep(-4.,.5,h));
 			albedo *= mix(1.,.43,detail);
-			vec3 close_glass = reflection*(.14+.83*edge)+tint*light*shade*energy*(1.-edge);
+			vec3 close_glass = tint*light*shade*energy*(1.-edge);
 			if(night && bay>.63) glow += vec3(.41,.19,.068)*(1.-edge)*.55;
 			glow = mix(glow,close_glass,detail);
 			rough = mix(rough,.126+.048*id/16.,detail);
@@ -159,7 +150,7 @@ void fragment(){
 		arm.g = clamp(.79*arm.g+.18+.24*seam,.26,.99);
 		albedo *= mix(1.,.38+.93*h,detail);
 	}
-	if(lock && detail>0. && (finish==0. || finish==1. || finish==7. || finish==9.)){
+	if(detail>0. && (finish==0. || finish==1. || finish==7. || finish==9.)){
 		// Runoff is correlated with the scanned mortar and roughness, with
 		// separate weathering scales for dragged rain and individual chips.
 		float streak = texture(plaster_arm,uv_m*vec2(.77,.063)).g;
@@ -173,11 +164,22 @@ void fragment(){
 			metallic = .69-.36*worn;
 		}
 	}
-	if(rain>0. && world_pos.y>.1 && finish!=3. && (abs(world_pos.z)<22. || (lock && world_pos.y>5.9))){
-		float coat = rain*detail*(.27+.52*max((mat3(INV_VIEW_MATRIX)*NORMAL).y,0.));
-		albedo *= 1.-.24*coat;
-		rough = mix(rough,.22,coat);
-		arm.g = mix(arm.g,.24,coat);
+	if(rain>0. && detail>0. && finish!=3. && finish<11.){
+		vec2 lot = mod(world_pos.xz+50.,100.)-50.;
+		float height = world_pos.y;
+		float open_air = height>12. ? 1. : xh_stop_exposure(world_pos.xz);
+		if (height<5.9) {
+			float wall = abs(world_pos.z)<50. ? 35. : 26.;
+			open_air *= 1.-xh_box(abs(lot)-vec2(26.,wall),vec2(13.2,11.96),.68);
+			if (abs(world_pos.x)<50. && abs(world_pos.z-300.)<50.) open_air *= xh_yard_exposure(lot);
+			if (abs(world_pos.x)<50. && abs(world_pos.z+300.)<50.) open_air *= xh_garden_exposure(lot);
+		}
+		float up = max((mat3(INV_VIEW_MATRIX)*NORMAL).y,0.);
+		float coat = rain*detail*open_air*(.24+.61*up+.12*(1.-arm.x));
+		float target = finish==1. ? .24 : (finish==7. ? .31 : .44);
+		albedo *= 1.-.31*coat;
+		rough = mix(rough,min(rough,target),coat);
+		arm.g = mix(arm.g,min(arm.g,target),coat);
 	}
 	ALBEDO = albedo;
 	EMISSION = glow;

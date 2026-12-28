@@ -61,10 +61,24 @@ for s in [-1,1]:
         ribbon=[p(w-.146,low+.009),p(w-.019,low),p(w+.005,low+.021),
                 p(w+.006,low+(h-low)*.66),p(w-.012,h-.009),p(w-.055,h+.018),
                 p(w*.71,h+.052),p(w*.65,h+.048),p(0,h+.068)]
+        # Tuck the lower door pressing inside the arch tangencies. Preserve
+        # the sill and hub clearances, then roll out to a crisp belt line.
+        if -.86 < z < .79 and not far:
+            c = max(0.,1.-((z+.04)/.87)**2)
+            ribbon[3:4] = [p(w-.041*c,.375+.065*c),p(w-.019*c,h-.242),
+                           p(w+.013*c,h-.19),p(w+.015*c,h-.151)]
         if far: ribbon=[ribbon[i] for i in (0,1,4,5,8)]
         if last:
             face('Seal',[last[0],last[1],ribbon[1],ribbon[0]],-Y)
-            strip('Body',last[1:],ribbon[1:],s*X+Y,True)
+            if len(last)==len(ribbon):
+                strip('Body',last[1:],ribbon[1:],s*X+Y,True)
+            else:
+                # End both new creases in a fan at the wheel return.
+                small,big=(last,ribbon) if len(last)<len(ribbon) else (ribbon,last)
+                strip('Body',small[1:4],big[1:4],s*X,True)
+                for j in range(3,6):
+                    face('Body',[small[3],big[j],big[j+1]],s*X,True)
+                strip('Body',small[3:],big[6:],s*X+Y,True)
         last=ribbon
     if far:
         # Keep the mirror width, lower sill and separation at the tail.
@@ -97,7 +111,7 @@ for s in [-1,1]:
                 return V((s*(width(z)+.009),belt(z)-.186,z))
             rod(crease(a[0]),crease(b[0]),.009,'Body',4)
         # The wiper bridge follows the raked windshield. No floating blades.
-        wiper=V((s*.365,belt(-.943)+.204,-.943))
+        wiper=V((s*.365,belt(-.943)+.188,-.943))
         rod(wiper-X*.284-Y*.036-Z*.047,wiper+X*.292+Y*.043+Z*.05,.013,'Seal')
         rod(wiper,wiper+X*.196-Y*.094-Z*.113,.012,'Seal',4)
         # Twin channels in the stamped bonnet and a termination at the cowl.
@@ -119,9 +133,9 @@ for s in [-1,1]:
         rod((s*.732,.698,2.185),(s*.88,.681,2.085),.012,'Satin')
         rod((s*.29,.904,2.236),(s*.612,.932,2.207),.013,'Satin')
     # Flush greenhouse. B pillars and rear quarter lights lie on shell cuts.
-    path=[(-1.056,0.,.807),(-.878,.176,.79),(-.466,.452,.708),(-.316,.499,.679),
-          (-.07,.521,.662),(.163,.521,.663),(.228,.519,.662),(.47,.481,.667),(.699,.414,.682),
-          (.898,.325,.707),(1.234,.149,.759),(1.484,0.,.794)]
+    path=[(-1.056,0.,.807),(-.878,.156,.79),(-.466,.383,.708),(-.316,.422,.679),
+          (-.07,.451,.662),(.163,.451,.663),(.228,.447,.662),(.47,.418,.667),(.699,.361,.682),
+          (.898,.288,.707),(1.136,.174,.748),(1.298,.087,.774),(1.484,0.,.794)]
     prev=None
     for i,(z,r,w) in enumerate(path):
         h=belt(z)
@@ -131,12 +145,12 @@ for s in [-1,1]:
         arc=[land,v(width(z)-.106,h+.064),v(w+.021,roof-.052),v(w,roof-.016),
              v(w*.951,roof),v(w*.76,roof+.022),v(w*.45,roof+.038),v(0,roof+.042)]
         if prev:
-            frame=i in (1,2,6,10,11)
+            frame=i in (1,2,6,11,12)
             strip('Seal',prev[:2],arc[:2],X*s)
             strip('Body' if frame else 'Glass',prev[1:3],arc[1:3],X*s,True)
             strip('Satin' if not frame else 'Body',prev[2:4],arc[2:4],X*s+Y)
             strip('Body',prev[3:5],arc[3:5],X*s+Y,True)
-            strip('Glass' if i in (1,2,3,8,9,10,11) else 'Body',prev[4:],arc[4:],Y,True)
+            strip('Glass' if i in (1,2,3,8,9,10,11,12) else 'Body',prev[4:],arc[4:],Y,True)
         prev=arc
 
 # Recessed radiator and optical units, twin rear blades and registration plate.
@@ -197,7 +211,20 @@ for end in [-1,1]:
                     rod(lamp(.547,-.273-j*.034,.028),lamp(.694,-.24-j*.035,.024),.009,'Satin',4)
                 rod(lamp(.504,-.385,.024),lamp(.674,-.379,.021),.022,'Seal',6)
         elif not far:
-            rod((s*.504,.344,2.109),(s*.504,.344,2.276),.069,'Seal',9)
+            # Flattened rolled exhaust outlet with a recessed black bore.
+            # Keep it inside the bumper and clear of the tyre envelope.
+            previous=None
+            for j in range(13):
+                a=j*pi/6
+                mouth=[V((s*(.504+cos(a)*.092*r),.343+sin(a)*.053*r,z0))
+                       for r,z0 in [(1.,2.18),(1.,2.276),(.84,2.281),(.8,2.263)]]
+                if previous:
+                    normal=V((s*cos(a-.262),sin(a-.262),0))
+                    strip('Seal',previous[:2],mouth[:2],normal,True)
+                    strip('Satin',previous[1:3],mouth[1:3],Z,True)
+                    strip('Seal',previous[2:],mouth[2:],-normal)
+                    face('Seal',[previous[-1],mouth[-1],(s*.504,.343,2.263)],Z)
+                previous=mouth
         rod((0,.29,z+end*.062),(s*.691,.29,z+end*.041),.039,'Seal')
     def panel(r,y,dh,depth,material):
         face(material,[(u,y+v,z+end*depth) for u,v in [(-r,-dh),(r,-dh),(r,dh),(-r,dh)]],end*Z)
@@ -251,5 +278,10 @@ for label,faces in groups.items():
     mat=bpy.data.materials.new(label)
     mesh.materials.append(mat)
     total+=sum(len(f.vertices)-2 for f in mesh.polygons)
+# Validate the shared envelope from side, front and ten oblique axes.
+for j in range(12):
+    a = j*pi/12
+    points = [v.co.x*cos(a)+v.co.y*sin(a) for o in bpy.context.scene.objects for v in o.data.vertices]
+    assert 2.24 < max(points)-min(points) < 5.05
 print("SHELL TRIANGLES",total)
 bpy.ops.wm.save_as_mainfile(filepath=dst,compress=True)

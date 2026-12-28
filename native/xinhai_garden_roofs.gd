@@ -47,6 +47,18 @@ func roof(at: Vector3, w: float, d: float, height: float, ridge: float, tint := 
 					face(e-gap,c-gap,c,e,SLATE,PAINT)
 					strip(e-gap*.77,c-gap*.77,.053,Vector3.BACK,GOLD)
 			fine_detail = true
+			# Convex ceramic end rolls follow the hip, including the lifted corners.
+			if at.y<12.:
+				var rolls := maxi(1,roundi(span*2./divs/.24))
+				for roll in rolls:
+					var u0 := lerpf(u,v,(roll+.5)/rolls)
+					var tail := _slope(u0,.86,span,run,depth,height)
+					var lip := _slope(u0,1.,span,run,depth,height)+Vector3.BACK*.067
+					var w0 := Vector3.RIGHT*.072
+					var crown := Vector3.UP*.068
+					face(lip-w0,lip+crown,tail+crown,tail-w0,tint,TILE)
+					face(lip+crown,lip+w0,tail+w0,tail+crown,tint,TILE)
+					face(lip+crown,lip-w0,lip-Vector3.UP*.034,lip+w0,SLATE,TILE)
 			var start := _slope(u,.38,span,run,depth,height)
 			for k in range(2,5):
 				var end := _slope(u,k*.25,span,run,depth,height)

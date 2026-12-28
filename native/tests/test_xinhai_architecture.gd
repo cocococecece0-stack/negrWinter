@@ -13,7 +13,7 @@ func _run():
 		assert(facades.trim.get_shader_parameter("timber"+suffix).get_width()==1024)
 	assert(facades.paving.get_shader_parameter("cement")!=city.basic.get_shader_parameter("cement"))
 	assert(facades.trim==load("res://native/xinhai_trim.tres"))
-	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
+	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	assert(facades.trim.get_shader_parameter("inlay").get_width()==(4096 if high else 1024))
 	assert(facades.paving.get_shader_parameter("asphalt")==city.basic.get_shader_parameter("asphalt"))
 	for suffix in ["","_n","_arm"]:
@@ -76,7 +76,10 @@ func _run():
 			assert(sky.rain.emitting)
 			assert(sky.streaks.get_shader_parameter("train_z")==32.)
 			assert(sky.streaks.get_shader_parameter("boat")==Vector2(12026.,7.))
-		assert(demo.weather_environment.environment.fog_density<.006)
+		var air: Environment = demo.weather_environment.environment
+		assert(air.fog_mode==Environment.FOG_MODE_DEPTH)
+		assert(air.fog_depth_begin>=21. and air.fog_depth_end>=227.)
+		assert(air.fog_depth_curve>1. and air.fog_density<=.72+1e-5)
 	var view = city.line.view
 	p.position = Canal.HUB+Vector3(26,1,27)
 	p.camera.look_at(Canal.HUB+Vector3(26,2,36))
