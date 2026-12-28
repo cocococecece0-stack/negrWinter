@@ -78,12 +78,10 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 
 
 # The city batch survives rapid transit. Drop winter-only bindings on exit.
-# Reuse the same weakly cached 2 m Poly Haven plates as the M10 walk.
+# The raised M10 walkway also binds this exact set, via the existing weak cache.
 static func winter_ground(mat: ShaderMaterial, active: bool) -> void:
-	if (mat.get_shader_parameter("winter_mix") != null) == active: return
+	if (mat.get_shader_parameter("ground_ch") != null) == active: return
 	var street = load("res://native/north/street.gd")
-	mat.set_shader_parameter("pressure_atlas",street._plate("res://assets/ground/winter_press.png") if active else null)
-	for key in ["diff","nor_gl","arm"]:
-		var suffix := "" if key=="diff" else ("_n" if key=="nor_gl" else "_arm")
-		var path := "res://assets/north/asphalt_snow_%s.jpg" % key
-		mat.set_shader_parameter("winter_mix"+suffix,street._plate(path) if active else null)
+	for key in ["ground_ch","ground_xyar","pressure_atlas"]:
+		var name: String = "winter_press" if key=="pressure_atlas" else key
+		mat.set_shader_parameter(key,street._plate("res://assets/ground/%s.png" % name) if active else null)

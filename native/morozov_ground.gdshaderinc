@@ -1,10 +1,7 @@
 // Morozov roads. Scalar controls are snow retained after ploughing,
 // truck traffic, iron-rich grime and salt. Boundaries follow Districts.region.
 // Blend the service regimes over 60 m to avoid a seam bisecting a crossroads.
-#include "res://native/morozov_press.gdshaderinc"
-uniform sampler2D winter_mix : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D winter_mix_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D winter_mix_arm : repeat_enable, filter_linear_mipmap;
+#include "res://native/morozov_walk.gdshaderinc"
 
 vec4 service_area(vec2 xz) {
 	vec3 cut = smoothstep(vec3(-1030.,970.,2970.),vec3(-970.,1030.,3030.),vec3(xz.x));
@@ -17,8 +14,8 @@ vec4 service_area(vec2 xz) {
 
 // Wheel paths are 1.68 to 1.98 m apart. At crossings both directions
 // compress the snow instead of switching diagonally half way across.
-vec2 wheel_contact(vec2 cross_m, float axle, float lane, float trucks) {
-	vec2 offset = abs(abs(cross_m-vec2(lane))-vec2(axle));
+vec2 wheel_contact(vec2 cross_m, float axle, float trucks) {
+	vec2 offset = abs(abs(cross_m)-vec2(axle));
 	vec2 groove = 1.-smoothstep(vec2(.086),vec2(.25+.09*trucks),offset);
 	vec2 rut = 1.-smoothstep(vec2(.24),vec2(.68),offset);
 	return vec2(max(groove.x,groove.y),max(rut.x,rut.y));
@@ -33,21 +30,24 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec4 zone = service_area(pos);
 	float edge = min(road.x,road.y)/(yard ? 5. : 7.);
 	float storm = smoothstep(.54,.94,frost);
-	vec2 salt_uv = uv_m*.5;
-	vec3 crust = texture(winter_mix,salt_uv).rgb;
-	vec2 arm = texture(winter_mix_arm,salt_uv).rg;
-	vec3 snow_normal = texture(winter_mix_n,salt_uv).rgb;
+	float footprint = max(length(dFdx(uv_m)),length(dFdy(uv_m)));
+	vec4 salt_ch;
+	vec4 salt_xyar;
+	ground_plate(uv_m,vec2(0.),2.,footprint,salt_ch,salt_xyar);
+	vec3 crust = salt_ch.rgb;
+	vec2 arm = salt_xyar.ba;
+	vec3 snow_normal = vec3(salt_xyar.rg,1.);
 	// The scan stays isotropic at two metres. Only the much larger
 	// distribution of snow uses the wind-swept height field.
 	float drift = texture(snow,uv_m*.047).r;
 	float grit = clamp(2.9*(crust.g-.15),-.36,.64);
-	float scatter = (drift-.68)*.74+.25*grit;
+	float scatter = (drift-.68)*.74+.25*grit+.58*(salt_ch.a-.60);
 	float lane = yard ? 2.26 : 3.38;
 	float axle = .84+.15*zone.y;
 	vec2 block = mod(pos+50.,100.)-50.;
 	vec2 sign_lane = sign(block);
 	vec2 center = vec2(lane)+.105*sin(pos.yx*.153+sign_lane*1.72)+.035*sin(pos.yx*.47);
-	vec2 wheels = wheel_contact(road-center,axle,0.,zone.y);
+	vec2 wheels = wheel_contact(road-center,axle,zone.y);
 	float pile = smoothstep(.64,1.04,edge+scatter*.38);
 	float packed = smoothstep(.11,.75,zone.x*.62+pile*.55+scatter+.32*storm+.13);
 	float clear = (.63*wheels.x+.24*wheels.y)*(1.-.37*storm);
@@ -68,7 +68,6 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	normal_map = mix(normal_map,snow_normal,cover);
 	strength *= (1.-.60*glaze)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover);
-	float footprint = max(length(dFdx(uv_m)),length(dFdy(uv_m)));
 	float visible = 1.-smoothstep(.013,.054,footprint);
 	if (visible>.01 && wheels.x>.01) {
 		vec2 d = abs(road-center)-axle;

@@ -49,7 +49,7 @@ void fragment(){
 	vec3 bump = vec3(.5,.5,1.);
 	float strength = .48;
 	if(kind > .5 && kind < 1.5){
-		vec2 st = metres * .44;
+		vec2 st = metres * (frost>0. && top>.5 && world.y<0. ? 1./3. : .44);
 		colour = texture(asphalt,st).rgb * vec3(.81,.89,.96);
 		float damp = smoothstep(.35,.74,texture(asphalt_r,metres*.071).r);
 		float aggregate = texture(asphalt_r,st).r;
@@ -141,7 +141,10 @@ void fragment(){
 		if(distance_m<92.) bump = texture(snow_n,st).rgb;
 		float drift = texture(snow,metres*.037).r;
 		colour *= .62+.53*drift;
-		if (top>.5 && world.y<0. && distance_m<64.) {
+		if (frost>0. && top>.5 && world.y<0.) {
+			float px = max(length(dFdx(metres)),length(dFdy(metres)));
+			winter_path(world.xz,px,distance_m,frost,service_area(world.xz),drift,false,colour,rough,bump,occlusion);
+		} else if (top>.5 && world.y<0. && distance_m<64.) {
 			vec2 block = abs(mod(world.xz+50.,100.)-50.);
 			vec2 foot = abs(block-vec2(12.));
 			float path = min(foot.x,foot.y);
@@ -150,18 +153,9 @@ void fragment(){
 			float compact = footfall*near_detail*(.49+.36*grit);
 			colour *= (1.-compact*vec3(.27,.31,.35))*(.83+.25*grit);
 			rough -= .28*compact;
-			if (frost>0. && path<.57 && distance_m<17.) {
-				bool lateral = foot.y<foot.x;
-				vec2 cell = mod(world.xz+50.,100.)-50.;
-				vec2 course = lateral ? vec2(block.y-12.,world.x) : vec2(block.x-12.,-world.z);
-				vec2 direction = vec2(lateral ? -sign(cell.y) : sign(cell.x),1.);
-				float px = max(length(dFdx(metres)),length(dFdy(metres)));
-				float load = (1.-smoothstep(.014,.045,px))*(.97-.49*frost);
-				boot_track(course,direction,lateral,service_area(world.xz).y,load,px,colour,rough,bump,occlusion);
-			}
 		}
 		rough += .19*drift-.08;
-		strength = .28;
+		strength = frost>0. && top>.5 && world.y<0. ? .71 : .28;
 	} else if(kind > 2.5 && kind < 3.5){
 		vec2 st = metres/2.5;
 		float grain = dot(texture(metal,st).rgb,vec3(.21,.72,.07));
