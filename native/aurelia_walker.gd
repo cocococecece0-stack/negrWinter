@@ -114,9 +114,12 @@ func _apply(dt: float):
 		sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,.62+.34*sin(clock*2.1)),work)
 		sample[12] = sample[12].slerp(Quaternion(Vector3.RIGHT,.96+.39*cos(clock*2.1)),work)
 	if seated:
+		sample[0] = Quaternion.IDENTITY
+		sample[1] = sample[1].slerp(Quaternion(Vector3.RIGHT,-.082),.68)
 		for leg in [3,6]:
-			sample[leg] = Quaternion(Vector3.RIGHT,1.54)
-			sample[leg+1] = Quaternion(Vector3.RIGHT,-1.54)
+			sample[leg] = Quaternion(Vector3.RIGHT,1.383)
+			sample[leg+1] = Quaternion(Vector3.RIGHT,-1.383)
+			sample[leg+2] = Quaternion.IDENTITY
 		sample[13] = Vector3(0,.555,.0)
 		for a in [9,11]: sample[a] = Quaternion(Vector3.RIGHT,.36)
 		for a in [10,12]: sample[a] = Quaternion(Vector3.RIGHT,1.16)

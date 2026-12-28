@@ -62,7 +62,7 @@ def human(head):
     points=[];ids={};polys=[];uv=[];weights=[]
     for poly in faces:
         if head:
-            if not all(verts[v].y>5.53 and abs(verts[v].x)<1.61 for v,t in poly):continue
+            if not all(verts[v].y>5.55 and abs(verts[v].x)<1.61 for v,t in poly):continue
         elif not all(v in hands for v,t in poly):continue
         face=[]
         for v,t in poly:
@@ -71,6 +71,10 @@ def human(head):
                 x,y,z=verts[v]
                 if head:
                     p=(-x*.109,1.517+(y-6.22)*.105,-(z-.46)*.109)
+                    # Tuck the shoulder cut under the collar and shape the jaw.
+                    jaw=min(1,max(0,(1.624-p[1])/.088))
+                    neck=min(1,max(0,(1.511-p[1])/.045))
+                    p=(p[0]*(1+jaw*[-.062,.11,.054,-.032][style])*(1.-.49*neck),p[1],p[2]*(1-.31*neck))
                     bone=2
                 else:
                     s=-1 if x>0 else 1
@@ -79,7 +83,9 @@ def human(head):
                     offset=axis.rotation_difference(V((0,-1,0)))@(V((abs(x),y,z))-wrist)
                     p=(s*(.294+.094*offset.x),.834+.092*offset.y,-.032-.092*offset.z)
                     bone=10 if s<0 else 12
-                points.append(p);weights.append({bone:1})
+                points.append(p)
+                head_weight=min(1,max(0,(p[1]-1.468)/.05))
+                weights.append({2:head_weight,1:1-head_weight} if head else {bone:1})
             uv.append(uvs[t]);face.append(ids[v])
         polys.append(face)
     add(points,polys,uv,weights,1,(.052 if far else (.56 if pc else .242)) if head else (.07 if far else (.39 if pc else .16)))
@@ -103,6 +109,7 @@ def sew(rows,slot,bone,n=12,square=1):
 def mix(k,h,hinge,span):
     w=max(0,min(1,.5+(h-hinge)/span))
     return {k:w,k+1:1-w}
+def power_curve(x):return (1 if x>=0 else -1)*abs(x)**.7
 def patch(poly,mat,bone):
     add(poly,[list(range(len(poly)))],[(.5+x,y)for x,y,z in poly],[{bone:1}]*len(poly),mat)
 for style,label in enumerate(['Office','Dock','Winter','Guild']):
@@ -127,17 +134,40 @@ for style,label in enumerate(['Office','Dock','Winter','Guild']):
         if not far:
             for mat,rad,d,z in [(7,.014,.011,-.086),(2,.006,.004,-.097)]:
                 sew([(1.629+t*rad,.034*s,z,rad*f,d*f)for t,f in [(-.92,.31),(-.3,.96),(.3,.96),(.92,.31)]],mat,2,8)
-            sew([(1.646,.036*s,-.095,.023,.004),(1.651,.036*s,-.094,.021,.004)],2,2,7)
-    if not far:sew([(1.556,0,-.108,.018,.003),(1.562,0,-.108,.021,.004)],8,2,8)
+            # Follow the brow ridge rather than a constant depth through the skull.
+            height=[.006,.008,.007,.005][style]
+            brow=[(.012,1.645,-.117),(.026,1.649,-.112),(.04,1.652,-.108),(.052,1.65,-.102),(.061,1.644,-.092)]
+            for j in range(4):
+                x,y,z=brow[j];a,b,c=brow[j+1]
+                patch([(x*s,y,z),(a*s,b,c),(a*s,b+height*(1-j*.29),c),(x*s,y+height,z)],2,2)
+    if not far:
+        for s in (-1,1):
+            patch([(0,1.555,-.123),(.012*s,1.556,-.122),(.026*s,1.558,-.114),
+                   (.009*s,1.562,-.126),(0,1.561,-.126)],8,2)
+        if style==3:
+            sew([(1.492,0,-.078,.025,.021),(1.524,0,-.092,.039,.029),(1.541,0,-.099,.034,.023)],2,2,12)
+        if style==0:
+            # Full-rim spectacles on the office silhouette.
+            for s in (-1,1):
+                rim=[]
+                for k in range(17):
+                    a=k*pi/8
+                    x=.036+.024*power_curve(cos(a))
+                    rim.append((s*x,1.628+.015*power_curve(sin(a)),-.134+.24*x))
+                for a,b in zip(rim,rim[1:]):
+                    def inset(p):return (.036*s+.91*(p[0]-.036*s),1.628+.87*(p[1]-1.628),p[2])
+                    patch([a,b,inset(b),inset(a)],5,2)
+                patch([(.06*s,1.628,-.12),(.088*s,1.626,-.02),(.089*s,1.631,-.02),(.06*s,1.633,-.12)],5,2)
+            patch([(-.013,1.632,-.132),(.013,1.632,-.132),(.013,1.635,-.132),(-.013,1.635,-.132)],5,2)
     hem=[.894,.919,.765,.833][style]
     torso=lambda h:{0:1} if h<.92 else ({1:1} if h>1.17 else {0:(1.17-h)/.25,1:(h-.92)/.25})
-    sew([(y,0,z,a*width,b*width) for y,a,b,z in [(hem,.218,.151,.0),(hem+.035,.215,.149,.0),(.971,.194,.144,0),
+    sew([(y,0,z,a*width,b*width) for y,a,b,z in [(hem,.218,.151,.0),(hem+.035,.215,.149,.0),(.971,.217,.157,0),
         (1.043,.181,.128,0),(1.078,.189,.129,0),(1.23,.208,.141,-.009),(1.35,.243,.139,0),
         (1.39,.243,.113,0),(1.436,.129,.093,.0),(1.45,.086,.082,0)]],0,torso,n)
     sew([(1.414,0,0,.098,.1),(1.46,0,0,.094,.087),(1.49 if cold else 1.468,0,0,.093,.084)],5,1,n)
     if style==0:
-        patch([(-.113,1.424,-.102),(.113,1.424,-.102),(0,1.171,-.167)],7,1)
-        patch([(-.027,1.432,-.112),(.027,1.432,-.112),(.014,1.381,-.148),(.024,1.27,-.164),(0,1.197,-.175),(-.024,1.27,-.164)],5,1)
+        patch([(-.113,1.424,-.129),(.113,1.424,-.129),(0,1.171,-.167)],7,1)
+        patch([(-.027,1.432,-.135),(.027,1.432,-.135),(.014,1.381,-.159),(.024,1.27,-.164),(0,1.197,-.175),(-.024,1.27,-.164)],5,1)
     if style==1:
         for y in [1.123,1.277]:
             sew([(y,0,-.005,.251,.164),(y+.033,0,-.005,.25,.165)],7,1,n)
@@ -147,7 +177,7 @@ for style,label in enumerate(['Office','Dock','Winter','Guild']):
     for side,s in enumerate([-1,1]):
         arm_id=9+side*2;leg=3+side*3
         if style==0:
-            patch([(s*.083,1.453,-.1),(s*.163,1.355,-.122),(s*.116,1.332,-.152),
+            patch([(s*.083,1.453,-.1),(s*.163,1.355,-.14),(s*.116,1.332,-.152),
                    (s*.141,1.317,-.144),(0,1.13,-.159)],5,1)
         sew([(y,s*x,z,a*width,b*width) for y,x,z,a,b in [
           (.809,.294,-.026,.047,.051),(.865,.293,-.02,.058,.063),(.997,.288,.01,.068,.074),
