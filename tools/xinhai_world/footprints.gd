@@ -1,0 +1,55 @@
+extends SceneTree
+## Measure the existing static world, including all manually owned post shapes.
+## Visit all 35 playable cells. Do not count off-map neighbours or queued tiles.
+func _initialize():
+	call_deferred("_run")
+
+func _run():
+	var demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
+	demo.sandbox_run = true
+	root.add_child(demo)
+	demo.world.transient = true
+	demo.mission._set_stage(3)
+	demo.mission._process(.016)
+	var city = demo.districts
+	city.signals = 255
+	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7},true)
+	assert(city.travel(9))
+	demo.player.set_physics_process(false)
+	var surfaces := PackedStringArray()
+	var shops := 0
+	var floors := 0
+	var stops := 0
+	for z in range(-3,4):
+		demo.player.position = Vector3(12000,.81,100*z)
+		city.stream(demo.player.position)
+		await process_frame
+		await process_frame
+		for x in range(118,123):
+			var key := Vector2i(x,z)
+			var tile: StaticBody3D = city.tiles[key]
+			var port = tile.get_node_or_null("Port")
+			if port:
+				assert(port.walkers.size()==2 and port.machine and port.display)
+				floors += 1
+			if tile.has_node("WingStation"): stops += 1
+			if not tile.has_meta("bund"):
+				for part in tile.get_children():
+					if not part.has_meta("plan"): continue
+					if port and part.position.x>0. and part.position.z*port.bank>0.: continue
+					shops += 1
+			for owner in tile.get_shape_owners():
+				var at := tile.shape_owner_get_transform(owner)
+				for n in tile.shape_owner_get_shape_count(owner):
+					var shape := tile.shape_owner_get_shape(owner,n) as BoxShape3D
+					assert(shape)
+					surfaces.append(str(key,at,shape.size,tile.is_shape_owner_disabled(owner)))
+	surfaces.sort()
+	print("STATIC BOXES ",surfaces.size()," ",("\n".join(surfaces)).sha256_text())
+	print("SITES ",shops," regular shopfronts, ",floors," halls, ",stops," express stops")
+	assert(shops==133 and floors==4 and stops==3)
+	assert(city.travel(0))
+	await process_frame
+	await process_frame
+	print("PASS: Xinhai footprints")
+	quit()
