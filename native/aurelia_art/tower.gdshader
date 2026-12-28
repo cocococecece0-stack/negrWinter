@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "bays.gdshaderinc"
+#include "res://native/living/suite.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2DArray suites : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D brick_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -137,15 +138,9 @@ void fragment(){
 		float shutter = smoothstep(.59,.64,blinds.y+.39*(density-.53))*step(.58,density);
 		vec3 content = vec3(.39);
 		if(lod>.001) {
-			vec2 origin = clamp(inset,vec2(0.),vec2(1.))*.73+.135;
-			vec2 ray = -slope*vec2(.29,.255);
-			vec2 limit = (.48-sign(ray)*(origin-.5))/max(abs(ray),vec2(.001));
-			float run = clamp(min(limit.x,limit.y),0.,1.);
-			vec2 hit = clamp(origin+ray*run,vec2(.01),vec2(.99));
 			float layer = floor(8.*fract(density*27.))+(lobby || area==0 ? 0. : 8.);
 			float mip = clamp(log2(max(px.x,px.y)*172.),0.,5.);
-			vec3 suite = textureLod(suites,vec3(hit.x,1.-hit.y,layer),mip).rgb;
-			suite = mix(vec3(.083,.071,.056),suite,smoothstep(.53,1.,run));
+			vec3 suite = suite_volume(suites,vec2(inset.x,1.-inset.y),slope*vec2(-.87,.78),layer,mip);
 			content = mix(content,.068+1.28*suite,lod);
 			content = mix(content,vec3(.43,.366,.32)*(.66+.34*folded),.76*curtain*lod);
 			content = mix(content,vec3(.34+.092*cos(blinds.y*119.)),shutter*lod);

@@ -1,6 +1,7 @@
 shader_type spatial;
 // Noctis local metres. The three paths share one finish table:
 // architecture UV, structural box custom data, authored GLB UV2 + baked AO.
+#include "res://native/living/volume.gdshaderinc"
 uniform sampler2D wall_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_arm : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -102,7 +103,18 @@ void fragment() {
 			float centre = clamp(dot(NORMAL,VIEW),0.,1.);
 			glow = dye*dye*(kind==12. ? 4.3 : 1.05)*(.69+.31*centre)*(1.-grime)*cavity*seeded;
 			if (charted>.5) {
-				// Lead shadows and transmitted colour stay attached to a lancet.
+				// A timber workshop behind each paired lancet. No modern rooms.
+				if (kind==3. && near>.001) {
+					vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
+					vec2 ray = vec2(-dot(eye,u),dot(eye,v))*vec2(1.1,.62)/max(.14,centre);
+					vec2 entry = clamp(vec2(.5+p.x*.71,.87+p.y*.15),vec2(.06),vec2(.94));
+					vec4 hit = room_exit(entry,ray);
+					vec2 oak = hit.w==1. ? hit.zy : (hit.w==2. ? hit.xz : hit.xy);
+					vec3 timber = textureLod(oak_diffuse,oak*1.63,2.).rgb;
+					float beam = smoothstep(.024,.051,abs(fract(oak.x*3.)-.5));
+					float shelf = furniture(entry,ray,floor(fract(dye.r*19.)*8.));
+					glow *= mix(vec3(1.),(.48+timber*2.4)*(.47+.53*beam)*shelf*(hit.w==0. ? 1. : .62),near);
+				}
 				float rim = smoothstep(.12,.5,abs((UV.x-kind-.25)*128.));
 				float sill = 1.-smoothstep(.01,.24,UV.y);
 				glow *= (1.-.32*max(rim,sill))*(.81+.19*orm.r);
