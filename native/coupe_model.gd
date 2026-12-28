@@ -349,7 +349,7 @@ func build(vehicle:Node3D)->void:
 
 # Static winter street variant. Reuses the exact original body curves, omits
 # cabin interior behind opaque glass, and reduces tessellation for five props.
-func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
+func build_parked(vehicle: Node3D, axle: Node3D = null, winter_rim: Mesh = null) -> void:
 	car = vehicle
 	car.material(trim, Color("202b31"), .66, .15)
 	surface(body_point, 42, 28, car.paint, car, true)
@@ -370,16 +370,20 @@ func build_parked(vehicle: Node3D, axle: Node3D = null) -> void:
 		var p := canopy_point(lerpf(.35, .67, u), lerpf(.26, .74, v))
 		p.y += .013 + .038 * sin(u * PI) * sin(v * PI)
 		return p
-	surface(roof_snow, 14, 12, car.snow, car, true)
+	surface(roof_snow, 7 if winter_rim else 14, 6 if winter_rim else 12, car.snow, car, true)
 	var hood_snow := func(u: float, v: float):
 		var p := body_point(lerpf(.08, .23, u), fposmod(lerpf(-.095, .095, v), 1.0))
 		p.y += .012 + .024 * sin(u * PI) * sin(v * PI)
 		return p
-	surface(hood_snow, 12, 10, car.snow, car, true)
+	surface(hood_snow, 7 if winter_rim else 12, 5 if winter_rim else 10, car.snow, car, true)
 	for s in [-1, 1]:
 		var wheel_parent := axle if axle else vehicle
 		var y := 0. if axle else .442
 		for z in ([0.] if axle else WHEEL_Z):
+			if winter_rim:
+				var fitted := car.mesh_piece(winter_rim, car.rubber, Vector3(s*.904,y,z), wheel_parent) as MeshInstance3D
+				if s<0: fitted.rotation.y = PI
+				continue
 			var tyre := CylinderMesh.new()
 			tyre.top_radius = .438
 			tyre.bottom_radius = .438

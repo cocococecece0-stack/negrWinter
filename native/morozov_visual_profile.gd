@@ -177,6 +177,8 @@ static func atmosphere(city, mode: int):
 		material.set_shader_parameter("zenith",sky.sky_top_color)
 		material.set_shader_parameter("canal_city",kind==2)
 		material.set_shader_parameter("frost",frost)
+	var fleet = city.scene.get_node_or_null("WinterStreet/ParkedCars")
+	if fleet: fleet.set_winter(kind==0,mode)
 	preload("res://native/morozov_surface_detail.gd").city_ground(city,kind==0,frost)
 	city.basic.set_shader_parameter("winter_night",kind==0 and dark)
 	city.basic.set_shader_parameter("frost",frost)

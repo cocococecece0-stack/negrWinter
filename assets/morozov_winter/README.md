@@ -13,3 +13,12 @@ the colour and exposure. The visual reference images are not game resources.
 orthographic cutaways share one sheet. The shader clips the view ray to
 each virtual room and shifts the foreground fabric separately. The rooms
 contain no imported models, imagery or fonts.
+
+`wheel.glb` is original Blender geometry authored in
+`tools/morozov_winter/wheel.py`. Its UV lanes separate tread, turned lip,
+cast split spokes and the brake disc in the single parked-wheel material.
+The working file is generated outside the game tree. Export via the isolated
+PR 46 tool with `--profile mobile --ratio 1` or `--profile pc`. The shipped
+18,384 byte GLB contains one 386-triangle mesh reused by both profiles.
+The paint and glass share the previously licensed facade panorama and
+mineral deposits from [the North kit](../north/SOURCES.md).
