@@ -111,10 +111,22 @@ func _choice(row: Container, caption: String, color: Color) -> Label:
 	row.add_child(label)
 	return label
 
+static func safe_origin(canvas: Vector2, display: Vector2i, safe: Rect2i) -> Vector2:
+	var corner := Vector2(maxf(24, canvas.x * .045), maxf(18, canvas.y * .042))
+	if display.x > 0 and display.y > 0 and safe.has_area():
+		var margin := Vector2(safe.position) * canvas / Vector2(display)
+		corner = corner.max(margin + Vector2(10,6))
+	return corner
+
 func _layout() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	finish.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	panel.position = Vector2(maxf(24, screen.x * .045), maxf(18, screen.y * .042))
+	if OS.get_name()=="iOS":
+		panel.position = safe_origin(screen,DisplayServer.screen_get_size(),DisplayServer.get_display_safe_area())
+	elif OS.get_cmdline_user_args().has("--touch"):
+		panel.position = safe_origin(screen,Vector2i(2436,1125),Rect2i(132,0,2172,1062))
+	else:
+		panel.position = safe_origin(screen,Vector2i.ZERO,Rect2i())
 	panel.size = Vector2(minf(520, screen.x * .56), 0)
 	crosshair.size = Vector2(28, 28)
 	crosshair.position = (screen - crosshair.size) * .5

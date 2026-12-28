@@ -63,6 +63,7 @@ func setup(manager, area: int, width: float, depth: float):
 		3: _observatory()
 	city.chapter.fittings.interior(self,area,back,half_width)
 	city._batch(self,parts,city.basic)
+	get_child(-1).material_override = city.chapter.art.panels
 	parts.clear()
 	city._batch(self,fixtures,glow)
 	fixtures.clear()

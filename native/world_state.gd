@@ -164,10 +164,26 @@ func _read_valid_save(path: String) -> Dictionary:
 	var parsed = parser.data
 	if not (parsed is Dictionary):
 		return {}
-	if int(parsed.get("version", -1)) != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
+	if parsed.get("version") != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
 		return {}
 	if not (parsed.get("states", null) is Dictionary) or not (parsed.get("events", null) is Array):
 		return {}
+	# Validate nested records before committing anything to the live scene.
+	# Older v1 slots may omit the baseline, progress and event counter.
+	if not parsed.get("progress", {}) is Dictionary or not parsed.get("baseline", {}) is Dictionary:
+		return {}
+	var counter = parsed.get("next_event_id", 1)
+	if not (counter is float or counter is int):
+		return {}
+	for records in [parsed.states, parsed.get("baseline", {})]:
+		for state in records.values():
+			if not state is Dictionary:
+				return {}
+	for event in parsed.events:
+		if not event is Dictionary or not event.get("object_id") is String or not event.get("before") is Dictionary:
+			return {}
+		if event.has("after") and not event.after is Dictionary:
+			return {}
 	return parsed
 
 func load_world() -> bool:
@@ -181,24 +197,19 @@ func load_world() -> bool:
 		recovered_backup = not parsed.is_empty()
 	if parsed.is_empty():
 		return false
-	progress = parsed.get("progress", {}) if parsed.get("progress") is Dictionary else {}
-	var loaded_states = parsed["states"]
-	var loaded_events = parsed["events"]
-	states = loaded_states
-	var loaded_baseline = parsed.get("baseline", {})
-	if loaded_baseline is Dictionary:
-		baseline = loaded_baseline
-	for object_id in states:
-		if not baseline.has(object_id):
-			baseline[object_id] = states[object_id].duplicate(true)
-	events.clear()
-	for event in loaded_events:
-		if event is Dictionary and event.has("object_id") and event.has("before"):
-			events.append(event)
-	next_event_id = maxi(1, int(parsed.get("next_event_id", 1)))
+	progress = parsed.get("progress", {})
+	states = parsed.states
+	baseline = parsed.get("baseline", {})
+	# The checkpoint must also contain sections introduced since this save.
 	for object_id in objects:
 		if not states.has(object_id):
 			states[object_id] = {"health": objects[object_id]["max_health"], "destroyed": false}
+	for object_id in states:
+		if not baseline.has(object_id):
+			baseline[object_id] = states[object_id].duplicate(true)
+	events.assign(parsed.events)
+	next_event_id = maxi(1, int(parsed.get("next_event_id", 1)))
+	for object_id in objects:
 		_apply(object_id)
 	return true
 

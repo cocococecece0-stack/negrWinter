@@ -12,6 +12,7 @@ const TONES := [Color("598498"),Color("ad8060"),Color("53766c"),Color("746e89")]
 const ANCHORS := [Vector2i(80,0),Vector2i(84,0),Vector2i(80,4),Vector2i(84,4)]
 const FLOORS := [39,17,16,34]
 var meshes := {}
+var service: Array[MultiMeshInstance3D] = []
 var horizon := MultiMeshInstance3D.new()
 var distance_material := ShaderMaterial.new()
 var cells := {}
@@ -20,6 +21,8 @@ var last_view := Transform3D.IDENTITY
 var last_projection := Projection.IDENTITY
 var sealed := false
 var plants := {}
+var batches := preload("res://native/aurelia_art/batching.gd").new()
+var kit := preload("res://native/aurelia_art/plant.gd").new()
 var exterior: Array[MeshInstance3D] = []
 var last := Vector2i(-999,-999)
 
@@ -38,17 +41,29 @@ static func style(key: Vector2i, sx: int, sz: int) -> int:
 	return posmod(key.x*5+key.y*3+int(sx>0)+2*int(sz>0),4)
 
 func setup(chapter):
+	kit.setup(chapter.city.Visual.mobile())
+	batches.setup(chapter,kit)
 	horizon.name = "DistantBlocks"
 	horizon.multimesh = MultiMesh.new()
 	horizon.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	horizon.multimesh.use_colors = true
 	horizon.multimesh.mesh = _distant_lod(chapter.city.cube)
-	horizon.multimesh.instance_count = 56*9
+	horizon.multimesh.instance_count = 56*21
 	horizon.multimesh.visible_instance_count = 0
 	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	distance_material.shader = preload("res://native/aurelia_distance.gdshader")
 	horizon.material_override = distance_material
 	chapter.add_child(horizon)
+	for i in 2:
+		var group := MultiMeshInstance3D.new()
+		group.multimesh = MultiMesh.new()
+		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		group.multimesh.mesh = kit.skyline(i==1)
+		group.multimesh.instance_count = 56*4
+		group.multimesh.visible_instance_count = 0
+		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		service.append(group)
+		chapter.add_child(group)
 	# The four silhouettes stay continuous when a detailed tile is exchanged
 	# for its impostor. The frustum culls them independently from the ring.
 	for area in 4:
@@ -83,9 +98,14 @@ func _proxy(key: Vector2i) -> Array:
 			var p := origin+Vector3(sx*29.,0,sz*29.)
 			var tint: Color = TONES[area].lightened(dims.w)
 			out.append([p+Vector3.UP*(dims.z*.5-.09),Vector3(dims.x,dims.z,dims.y),tint])
-			var extra := 3.15*(1+style(key,sx,sz))
+			var count := 1+style(key,sx,sz)
 			if key==ANCHORS[area] and sx==1 and sz==-1: continue
-			out.append([p+Vector3.UP*(dims.z+extra*.5-.09),Vector3(dims.x*.54,extra,dims.y*.54),tint])
+			for i in count:
+				var k := .82-.145*i
+				var at := p+Vector3(sx*.55*i,dims.z+3.15*i+1.485,sz*.46*i)
+				out.append([at,Vector3(dims.x*k,3.15,dims.y*k),tint])
+				if i==count-1:
+					out.back().append(i%2)
 	return out
 
 # Planes point out of the frustum. Test the innermost support point, never
@@ -142,9 +162,11 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 				and absf(offset.x) < -offset.y*cone.size.x and absf(offset.z) < -offset.y*cone.size.z)
 			var show := not (blocked or hidden)
 			if plant.visible!=show: plant.visible = show
+	batches.update(planes,eye,plants,outside,blocked)
 	if sealed!=blocked or mask==-1:
 		sealed = blocked
 		horizon.visible = not sealed
+		for group in service: group.visible = not sealed
 		for node in exterior: node.visible = not sealed
 	if sealed:
 		if mask==0: return
@@ -163,15 +185,22 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 	mask = next
 	var mm := horizon.multimesh
 	var count := 0
+	var units := [0,0]
 	bit = 1
 	for key in cells:
 		if mask & bit:
 			for item: Array in cells[key]:
 				mm.set_instance_transform(count,Transform3D(Basis.from_scale(item[1]),item[0]))
 				mm.set_instance_color(count,item[2])
+				if item.size()==4:
+					var model: int = item[3]
+					var at := Transform3D(Basis.IDENTITY,item[0]+Vector3.UP*1.575)
+					service[model].multimesh.set_instance_transform(units[model],at)
+					units[model]+=1
 				count += 1
 		bit <<= 1
 	mm.visible_instance_count = count
+	for i in 2: service[i].multimesh.visible_instance_count = units[i]
 
 func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Array, buildings: Array):
 	mask = -1
@@ -190,11 +219,9 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 			buildings.append([top+shift+Vector3.UP*1.575,size,TONES[area]])
 			if i==count-1 or area==0:
 				road.append([top+shift+Vector3.UP*3.15,size*Vector3(1.03,.07,1.03),BRONZE if area<2 else ALLOY,3])
-		if not meshes.has(variant): meshes[variant] = _plant(variant)
-		var plant := Kit.place(body,meshes[variant],"Mechanical",128.)
-		plant.position = top+Vector3.UP*count*3.15
-		var bounds := plant.mesh.get_aabb()
-		var extent := bounds.position.abs().max(bounds.end.abs())
+		var shift := Vector3(sx*.55*(count-1),count*3.15,sz*.46*(count-1))
+		var plant := kit.add_to(body,top+shift,variant,(key.x+key.y+area)%4)
+		var extent: Vector3 = plant.get_meta("extent")+shift.abs()*Vector3(1,0,1)
 		var clearance := Vector3(dims.x*.5,0,dims.y*.5)-Vector3(extent.x+.1,0,extent.z+.1)
 		plants[plant] = AABB(body.position+top,clearance/(3.15*count+extent.y))
 	# Keep the existing detailed podium and run the pilasters to the actual roof.
@@ -204,44 +231,20 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 		var span := .62 if area<2 else .32
 		road.append([p+Vector3(j*dims.x*.48,12.51+h*.5,-sz*dims.y*.5),Vector3(span,h,.62),tint,3])
 		road.append([p+Vector3(-sx*dims.x*.5,12.51+h*.5,j*dims.y*.46),Vector3(.52,h,span),tint,3])
-	var id := 10+area*4+variant
-	if not meshes.has(id): meshes[id] = _front(area,variant)
-	var node := Kit.place(body,meshes[id],"UpperFront",88.)
+	var floors := roundi(dims.z/3.15)
+	var id := 10+area*4+variant+floors*16
+	if not meshes.has(id): meshes[id] = _front(area,variant,floors)
+	var node := Kit.place(body,meshes[id],"UpperFront",132.)
 	exterior.append(node)
 	var orient := (0 if sx<0 else 3) if sz<0 else (1 if sx<0 else 2)
 	node.transform = Transform3D(Basis.from_scale(Vector3(dims.x*.05,1.,dims.y*.05))*Basis(Vector3.UP,orient*PI*.5),p-Vector3.UP*.09)
 
-func _plant(variant: int) -> ArrayMesh:
-	var m := Kit.new()
-	m.lod_error = .14
-	m.box(Vector3(-1,1.32,0),Vector3(3.6,2.64,4.8),INK,Kit.METAL)
-	m.box(Vector3(-1,2.68,0),Vector3(3.95,.17,5.12),ALLOY)
-	if variant==3:
-		# Rooftop radio rack and red obstruction beacon above water storage.
-		m.taper(Vector3(-2.2,2.68,-1.3),10.,.16,.045,ALLOY,Kit.METAL)
-		m.box(Vector3(-2.2,12.7,-1.3),Vector3(.21,.3,.21),Color("ff552c"),Kit.LIGHT)
-		for i in 3:
-			m.box(Vector3(-2.2,9.8+i*.75,-1.3),Vector3(2.4-i*.46,.065,.08),ALLOY,Kit.METAL)
-	if variant%2:
-		for x in [-1.,1.]:
-			for z in [-1.,1.]:
-				m.beam(Vector3(x*1.7,0,z*1.7),Vector3(x,3.9,z),.21,.21,INK)
-		m.taper(Vector3.UP*3.6,3.6,2.,2.,Color("91583c"),Kit.PAINT,12)
-		m.taper(Vector3.UP*7.2,1.2,2.33,.02,INK,Kit.METAL,12)
-		m.fine_detail = true
-		for j in 4: m.taper(Vector3.UP*(3.82+j),.105,2.05,2.05,INK,Kit.METAL,12)
-	else:
-		for z in [-1.25,1.25]:
-			m.box(Vector3(1.8,.72,z),Vector3(1.65,1.44,1.84),ALLOY,Kit.METAL)
-			m.taper(Vector3(1.8,1.44,z),.24,.72,.63,INK,Kit.METAL)
-			m.box(Vector3(1.8,1.49,z),Vector3(.89,.1,.89),INK)
-	m.fine_detail = true
-	for j in 6: m.box(Vector3(-1,.45+j*.32,2.44),Vector3(3.,.14,.17),ALLOY,Kit.METAL)
-	return m.bake()
+	if area==2: body.get_parent().chapter.street.gardens.balcony(node.transform,variant)
 
-func _front(area: int, variant: int) -> ArrayMesh:
+func _front(area: int, variant: int, floors: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
+	preload("res://native/aurelia_art/envelope.gd").apply(m,area,variant,floors)
 	for face in 2:
 		var b := Basis(Vector3.UP,face*PI*.5)
 		m.pose = Transform3D(b,b.z*10.)
@@ -266,12 +269,7 @@ func _front(area: int, variant: int) -> ArrayMesh:
 				var x := (k-1)*5.65
 				var y := 9.94+3.15*((k+variant+face)%2)
 				m.box(Vector3(x,y,.71),Vector3(4.53,.44,1.28),ALLOY,Kit.METAL)
-				for j in 5:
-					var h := .36+.12*posmod(k+j*3+face,5)
-					var plant := Vector3(x+j*.83-1.66,y+.21,.76)
-					var leaf := GREEN if j%2 else Color("678749")
-					m.taper(plant,h,.48,.29,leaf,Kit.PAINT,6)
-					m.taper(plant+Vector3.UP*h,.17,.29,.002,leaf,Kit.PAINT,6)
+				m.jamb(Vector3(x,y+.216,.71),Vector3(4.45,.035,1.16),Color("544537"),Kit.STONE)
 		elif area==3:
 			for j in 4:
 				m.beam(Vector3(-10+j*5.,6.3,.72),Vector3(-5+j*5.,15.6,.72),.26,.32,tint)

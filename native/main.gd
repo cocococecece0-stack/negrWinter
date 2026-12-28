@@ -242,6 +242,7 @@ var weather = 0
 var day = false
 var light
 var ready_to_play = false
+var entering_morozov := false
 var time_since_hit = 0.
 var smoke = false
 var clockpoint = Vector3(0, 22, -54)
@@ -268,6 +269,8 @@ func save_game():
 		return
 	for key in ["stage", "xp", "seals", "ending", "best"]:
 		profile.set_value("run", key, get(key))
+	profile.set_value("run", "day", day)
+	profile.set_value("run", "weather", weather)
 	profile.save("user://tide.cfg")
 
 
@@ -277,6 +280,10 @@ func setup():
 		quality = clampi(int(profile.get_value("graphics", "quality", quality)), 0, 2)
 		for key in ["stage", "xp", "seals", "ending", "best"]:
 			set(key, profile.get_value("run", key, get(key)))
+		day = profile.get_value("run", "day", day) == true
+		var saved_weather = profile.get_value("run", "weather", weather)
+		if saved_weather is int and saved_weather in [0,1,2]:
+			weather = saved_weather
 		if stage == 1:
 			stage = 0
 	add_child(music)
@@ -285,6 +292,7 @@ func setup():
 	music.volume_db = -10.
 	if not smoke and not args.has("--mesh-inventory"):
 		music.play()
+		music.stream_paused = profile.get_value("audio", "paused", false) == true
 	light = OmniLight3D.new()
 	add_child(light)
 	light.omni_range = 7.5
@@ -517,14 +525,18 @@ func _input(e):
 
 
 func enter_morozov():
+	if not is_inside_tree(): return
 	save_game()
 	var result := get_tree().change_scene_to_file("res://native/morozov_destructible_demo.tscn")
 	if result != OK:
+		entering_morozov = false
 		push_error("Morozov: " + error_string(result))
 
 
 func command(key):
+	if entering_morozov: return
 	if ui.menu == "map" and key == KEY_8:
+		entering_morozov = true
 		enter_morozov.call_deferred()
 		return
 	if key == KEY_G and ui.menu == "":
@@ -594,6 +606,9 @@ func command(key):
 			atmosphere()
 		KEY_K:
 			music.stream_paused = not music.stream_paused
+			if not smoke:
+				profile.set_value("audio", "paused", music.stream_paused)
+				profile.save("user://tide.cfg")
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(

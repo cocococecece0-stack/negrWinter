@@ -118,13 +118,22 @@ func _run():
 				assert(batch.mesh.get_surface_count()==1)
 				assert(batch.mesh.surface_get_array_index_len(0)<1000)
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-			if batch is MeshInstance3D and batch.mesh in city.fronts.cache.values():
+			var retail: bool = i==8 and batch is MeshInstance3D and batch.has_meta("retail")
+			if retail:
+				assert(batch.mesh in city.chapter.art.podium.stock.values())
+				assert(batch.material_override==city.chapter.art.lobby)
+			if retail or (i!=8 and batch is MeshInstance3D and batch.mesh in city.fronts.cache.values()):
 				corners += 1
 				assert(batch.mesh.get_surface_count()==1)
 				assert(batch.mesh.surface_get_array_index_len(0)<16000)
 				assert(batch.visibility_range_end>0. and batch.visibility_range_end<90.)
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			if not batch is MultiMeshInstance3D: continue
+			if i==8 and batch.name=="PlaneTrees":
+				assert(batch.multimesh==city.chapter.street.branches)
+				assert(batch.multimesh.instance_count==4)
+				assert(batch.visibility_range_end==tile.get_node("PlanterTrees").visibility_range_begin)
+				continue
 			if i==8 and batch.name=="PlanterTrees":
 				assert(batch.multimesh==city.chapter.street.trees)
 				assert(batch.multimesh.instance_count==4)
@@ -136,12 +145,12 @@ func _run():
 				furniture += 1
 				continue
 			batches += 1
-			if batch.material_override == city.basic:
+			if batch.material_override == (city.chapter.art.street if i==8 else city.basic):
 				assert(batch.multimesh.use_custom_data)
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			else:
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
+				assert(batch.material_override == (city.chapter.art.wall if i==8 else city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
 		assert(service==(corners if i<8 else 0))
 		assert(corners==(2 if i in [3,7] else 4))
@@ -165,6 +174,15 @@ func _run():
 			assert(city.basic.get_shader_parameter("snow_arm")==null)
 			assert(city.tower_material.get_shader_parameter("plate_m")==1.)
 			assert(not demo.get_node("Snowfall").visible)
+	# Select the current city again. Existing cells must still follow this
+	# visit's weather and tree LOD and release their resources on departure.
+	assert(city.travel(8))
+	assert(demo.player.velocity.is_zero_approx())
+	await process_frame
+	await process_frame
+	assert(city.tiles.size()==25)
+	assert(city.tiles[city.center].get_node("StreetCorner").material_override==city.chapter.art.lobby)
+	assert(city.tiles[city.center].get_node("PlanterTrees").multimesh==city.chapter.street.trees)
 	# Only weak references may survive tile eviction. Re-enter the same
 	# chapter before exercising the original streamed seam below.
 	for visit in 2:

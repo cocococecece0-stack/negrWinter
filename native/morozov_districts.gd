@@ -305,6 +305,8 @@ func stream(p: Vector3):
 	_last_eye = Vector3.INF
 	for key in tiles.keys():
 		if maxi(absi(key.x-center.x),absi(key.y-center.y)) > 2:
+			# Detach physics and signal owners before a same-frame return.
+			remove_child(tiles[key])
 			tiles[key].queue_free()
 			tiles.erase(key)
 	for x in range(-2,3):
@@ -317,6 +319,12 @@ func travel(i: int) -> bool:
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
 		if chapter.direction != 0: return false
+		# A second tap on Aurelia is a local journey. Resident tiles keep
+		# the current chapter's venues, traffic, weather and signal bindings.
+		if i == 8:
+			chapter.visit(0)
+			seconds = 0
+			return true
 		tower_material.set_shader_parameter("echo_radius",-1.0)
 		remove_child(chapter)
 		chapter.queue_free()

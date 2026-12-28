@@ -73,6 +73,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 18.0 * delta
 	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
 		velocity.y = 5.0
+	# One edge per tap, including presses released between physics ticks.
+	touch_jump = false
 	var movement := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W):
 		movement.y -= 1

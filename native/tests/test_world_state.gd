@@ -74,6 +74,26 @@ func _run_tests() -> void:
 	var backup := FileAccess.get_file_as_string(save_path + ".bak")
 	assert(fourth.save_world())
 	assert(FileAccess.get_file_as_string(save_path + ".bak") == backup)
+	# An older slot lacks a section now registered before load_world().
+	var added := Node3D.new()
+	root.add_child(added)
+	fourth.register_object("test/added", added, 45.)
+	assert(fourth.load_world())
+	fourth.restore_checkpoint()
+	assert(fourth.states["test/added"].health == 45.)
+	# The file parses, but cannot be applied or rewound. Prefer the valid backup.
+	var valid = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	for key in ["states", "baseline", "events"]:
+		var broken = valid.duplicate(true)
+		if key == "events":
+			broken.events = [{"object_id":"test/door","before":null}]
+		else:
+			broken[key]["test/door"] = null
+		var stream := FileAccess.open(save_path, FileAccess.WRITE)
+		stream.store_string(JSON.stringify(broken))
+		stream.close()
+		assert(fourth.load_world() and fourth.recovered_backup)
+		assert(fourth.states["test/door"] is Dictionary)
 	DirAccess.remove_absolute(save_path)
 	DirAccess.remove_absolute(save_path + ".bak")
 	print("PASS: persistence, local rewind, sector rewind, checkpoint, interactive state and backup recovery")
