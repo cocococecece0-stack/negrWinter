@@ -26,10 +26,6 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 	mat.set_shader_parameter("plate",preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	mat.set_shader_parameter("plate_normal",preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
 	mat.set_shader_parameter("plate_arm",preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
-	if library in [Library.STOP,Library.WORKS]:
-		mat.set_shader_parameter("cement",load("res://assets/cracked_concrete_wall_diff_1k.jpg"))
-		mat.set_shader_parameter("cement_normal",load("res://assets/cracked_concrete_wall_nor_gl_1k.jpg"))
-		mat.set_shader_parameter("cement_arm",load("res://assets/architecture/grey_plaster_arm_1k.jpg"))
 	if library in [Library.STOP,Library.ROOM,Library.COACH,Library.ESTATE]:
 		var spots = load("res://native/north/street.gd")._plate("res://assets/north/water_spots.jpg")
 		mat.set_shader_parameter("spots",spots)
@@ -54,17 +50,19 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 			for suffix in ["diff","nor_gl","arm"]:
 				var map: Texture2D = north._plate("res://assets/north/snow_02_"+suffix+".jpg")
 				mat.set_shader_parameter("cover_"+suffix,map)
-	if district==0 and library==Library.STOP:
-		# The M10 frame, receiver and diagram do not have wood UVs.
-		# Their bench has its own YARD binding. Share its three sampler
-		# positions with the joinery atlas, staying at fourteen samplers.
+	if library in [Library.STOP,Library.WORKS]:
+		# Reuse the facade atlas. Slab colour, relief and cavities belong
+		# to the same scan, including at the seven outlying stations.
 		var catalog = preload("res://assets/pbr_library/catalog.gd")
 		var plates = preload("res://native/north/street.gd")
-		mat.set_shader_parameter("m10",true)
+		var m10 := district==0 and library==Library.STOP
+		mat.set_shader_parameter("m10",m10)
 		for i in 3:
 			var suffix: String = ["","_normal","_arm"][i]
-			mat.set_shader_parameter("timber"+suffix,plates._plate(catalog.path("window",i)))
 			mat.set_shader_parameter("cement"+suffix,plates._plate(catalog.path("slab",i)))
+			# The M10 bench has its own YARD binding. Reuse the spare
+			# timber samplers for the glazed joinery there.
+			if m10: mat.set_shader_parameter("timber"+suffix,plates._plate(catalog.path("window",i)))
 	finishes[key] = weakref(mat)
 	return mat
 

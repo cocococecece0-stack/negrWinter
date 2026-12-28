@@ -134,6 +134,10 @@ static func span(m: M, length: float, half: float, top: float, suspended: bool):
 		m.box(Vector3(0,top,.095),Vector3(length,.16,.48),M.ASHLAR)
 		m.box(Vector3(0,-.91,0),Vector3(length,.47,.72),M.SLATE)
 		m.box(Vector3(0,top-.12,.089),Vector3(length,.085,.428),M.BRONZE,M.METAL)
+		# Seat the openwork on a continuous inner shoe, flush with the posts.
+		m.fine_detail = true
+		m.box(Vector3(0,.1,.297),Vector3(length,.088,.084),M.IRON,M.METAL)
+		m.fine_detail = false
 		var a := Vector3(-length*.5,-1.04-depth,0)
 		var line := Vector3(-length*.5,5.,0)
 		for j in range(bays+1):

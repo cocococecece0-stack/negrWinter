@@ -14,7 +14,7 @@ uniform sampler2D cover_nor_gl : hint_normal, filter_linear_mipmap, repeat_enabl
 uniform sampler2D cover_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cement : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cement_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D cement_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D cement_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform sampler2D town : source_color, filter_linear_mipmap, repeat_enable;
@@ -55,30 +55,26 @@ void fragment() {
 		// A single frosted lamp envelope. The nearby socket lights are pooled by street_stream.
 		light = color*1.52*service_power;
 		rough = .33;
-	} else if (kind==5. && m10) {
+	} else if (kind==5.) {
 		PlateUV addr = plate_uv(UV/2.1023,3);
 		vec3 orm = textureGrad(cement_arm,addr.st,addr.dx,addr.dy).rgb;
 		vec3 stone = textureGrad(cement,addr.st,addr.dx,addr.dy).rgb;
 		n = textureGrad(cement_normal,addr.st,addr.dx,addr.dy).rgb;
-		float spray = texture(spots,UV*vec2(.67,.26)).r;
-		float wet = 1.-smoothstep(.0,.53,height-.25*spray);
-		color = stone*(.59+color*.65)*(1.-.57*wet);
-		rough = mix(.7+.19*orm.g,.41+.18*orm.g,wet);
-		occ = orm.r*(1.-.27*wet);
+		if (m10) {
+			float spray = texture(spots,UV*vec2(.67,.26)).r;
+			float wet = 1.-smoothstep(.0,.53,height-.25*spray);
+			color = stone*(.59+color*.65)*(1.-.57*wet);
+			rough = mix(.7+.19*orm.g,.41+.18*orm.g,wet);
+			occ = orm.r*(1.-.27*wet);
+		} else {
+			float sand = smoothstep(.17,.59,stone.g);
+			float damp = 1.-smoothstep(-.06,.32,height);
+			color *= mix(.64+.61*stone,vec3(1.26*orm.r),.31*sand);
+			color *= 1.-.29*damp;
+			rough = mix(.78+.18*orm.g,.4+.19*orm.g,damp);
+			occ = orm.r*(.74+.26*sand);
+		}
 		metal = orm.b;
-	} else if (kind==5.) {
-		// Chipped cast concrete with a dusty plaster coat. Exposed mineral
-		// and trapped dust use the scan's luminance as their blend mask.
-		vec2 uv = UV*.53;
-		vec3 chips = texture(cement,uv).rgb;
-		vec2 arm = texture(cement_arm,UV).rg;
-		float sand = smoothstep(.17,.59,chips.g);
-		float damp = 1.-smoothstep(-.06,.32,height);
-		color *= mix(.64+.61*chips,vec3(1.26*arm.r),.31*sand);
-		color *= 1.-.29*damp;
-		rough = clamp(.61+.3*arm.g+.09*(1.-sand)-.19*damp,.48,.96);
-		occ = arm.r*(.74+.26*sand);
-		n = texture(cement_normal,uv).rgb;
 	} else if (kind==6.) {
 		// Opaque safety glass over a dark cavity. Micro-scratches and
 		// mineral deposits soften highlights without a screen texture.

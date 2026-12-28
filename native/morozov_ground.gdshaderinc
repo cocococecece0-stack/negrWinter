@@ -38,7 +38,9 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	bool yard = abs(pos.x)<5.1 && abs(pos.y)<21.;
 	if (yard) road.y = 50.;
 	vec4 zone = service_area(pos);
-	float edge = min(road.x,road.y)/(yard ? 5. : 7.);
+	// Follow the grader out of the 10 m throat onto the 14 m street.
+	float throat = (1.-smoothstep(21.,30.,abs(pos.y)))*(1.-smoothstep(5.,7.,abs(pos.x)));
+	float edge = min(road.x,road.y)/(7.-2.*throat);
 	float storm = smoothstep(.54,.94,frost);
 	float footprint = max(length(dFdx(uv_m)),length(dFdy(uv_m)));
 	vec4 salt_ch;
@@ -57,7 +59,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float drift = texture(snow,uv_m*.047).r;
 	float grit = clamp(2.9*(crust.g-.15),-.36,.64);
 	float scatter = (drift-.68)*.74+.25*grit+.58*(salt_ch.a-.60);
-	float lane = yard ? 2.26 : 3.38;
+	float lane = mix(3.38,2.26,throat);
 	float axle = .84+.15*zone.y;
 	vec2 block = mod(pos+50.,100.)-50.;
 	vec2 sign_lane = sign(block);
@@ -91,8 +93,12 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	// Fade between vehicle directions at crossroads, where the city
 	// already lays down two independent sets of stamped prints.
 	vec2 imprint = textureLod(winter,wheel_uv,clamp(log2(max(1.,footprint*455.)),0.,7.)).ba;
+	// A direction switch at the crossing used to split slush and
+	// specular puddles diagonally. Resolve to the continuous basin there.
+	float direction = smoothstep(.05,.78,abs(road.x-road.y));
+	slop = mix(basin,slop,direction);
 	float churn = (imprint.x-.265)*1.67+(imprint.y-.75)*.51;
-	churn *= smoothstep(.05,.78,abs(road.x-road.y));
+	churn *= direction;
 	float chips = (grit_scan.g-.60)*1.6+(grit_scan.r-.46)*.83;
 	float fracture = chips+.51*churn+.24*(basin-.56);
 	float salt_luma = pow(grit_scan.r,2.2);
@@ -132,6 +138,9 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	cover = max(cover,shoulder*(.72+.25*salt_ch.a));
 	vec2 swath = traffic*vec2(.31,.051);
 	vec4 sweep = texture(aggregate_scan,swath);
+	if (road.x>=road.y) sweep.xy = sweep.yx;
+	sweep.y = 1.-sweep.y; // world +Z runs opposite the paving V axis
+	sweep = mix(scan,sweep,direction);
 	float slurry = smoothstep(.38,.83,sweep.a+.19*broken);
 	float runnel = (1.-smoothstep(.36,.72,sweep.a-.21*track))*(1.-cover);
 	float mud = (.12+.75*zone.z)*(.17+.83*pile)*(.94-.46*storm);

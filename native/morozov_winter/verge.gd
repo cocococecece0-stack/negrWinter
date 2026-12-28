@@ -2,6 +2,7 @@ extends RefCounted
 ## The 100 m lamp and lot registry is the only source of transforms.
 ## No new physics bodies, tile RNG calls, lamp sockets or per-tile nodes.
 const Kit = preload("res://native/morozov_props/kit.gd")
+var previous_tier := {}
 var trees: Array[Transform3D] = []
 var lines: Array[Transform3D] = []
 var grove: MultiMeshInstance3D
@@ -22,6 +23,7 @@ func _batch(owner: Node, label: String, mesh: Mesh) -> MultiMeshInstance3D:
 func rebuild(owner: Node, city, lamps: Dictionary):
 	lines.clear()
 	trees.clear()
+	previous_tier.clear()
 	for group in [grove,crown,skyline]:
 		if group: Kit.fill(group,[])
 	if wires: Kit.fill(wires,[])
@@ -69,7 +71,12 @@ func visible(eye: Vector3, planes: Array[Plane]):
 	var close := 12. if Kit.Visual.mobile() else 19.
 	for pose: Transform3D in _select(trees,eye,planes,Vector3(0,2.4,0),4.2,67.):
 		var d := eye.distance_squared_to(pose.origin)
-		tiers[0 if d<close*close else 1 if d<36.*36. else 2].append(pose)
+		var last: int = previous_tier.get(pose.origin,-1)
+		var inner := close+(.8 if last==0 else -.8 if last>0 else 0.)
+		var outer := 36.+(-1.45 if last==2 else 1.45 if last>=0 else 0.)
+		var tier := 0 if d<inner*inner else 1 if d<outer*outer else 2
+		previous_tier[pose.origin] = tier
+		tiers[tier].append(pose)
 	Kit.fill(crown,tiers[0])
 	Kit.fill(grove,tiers[1])
 	Kit.fill(skyline,tiers[2])

@@ -23,6 +23,7 @@ varying vec3 dye;
 varying float cavity;
 varying float wear;
 varying flat float fitted;
+varying flat float charted;
 #include "res://assets/noctis/flux.gdshaderinc"
 uniform vec4 spill[6];
 
@@ -30,6 +31,7 @@ void vertex() {
 	site = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz-vec3(16000.,0.,0.);
 	fitted = step(31.5,UV2.x);
 	kind = fitted>0.5 ? round(UV2.x)-32. : (INSTANCE_CUSTOM.b>0.5 ? round(INSTANCE_CUSTOM.r*16.) : round(UV.x));
+	charted = fitted<.5 && INSTANCE_CUSTOM.b<=.5 && UV.x-kind>.125 ? 1. : 0.;
 	dye = fitted>.5 ? sqrt(max(COLOR.rgb,vec3(0.))) : COLOR.rgb;
 	if (kind==15.) {
 		float lift = smoothstep(.92,1.55,VERTEX.y);
@@ -51,9 +53,11 @@ void fragment() {
 	vec3 a = abs(n);
 	bool horizontal = a.y>max(a.x,a.z);
 	vec3 u = horizontal ? vec3(sign(n.y),0.,0.) : (a.x>a.z ? vec3(0.,0.,-sign(n.x)) : vec3(sign(n.z),0.,0.));
+	if (charted>.5 && kind==11.) u = cross(n,vec3(0.,1.,0.));
 	u = normalize(u-n*dot(u,n));
 	vec3 v = cross(n,u);
 	vec2 p = vec2(dot(site,u),-dot(site,v));
+	if (charted>.5) p = vec2((UV.x-kind-.25)*128.,kind==11. ? UV.y : -UV.y);
 	float near = 1.-smoothstep(13.,37.,length(VERTEX));
 	vec3 base;
 	vec3 orm;
@@ -97,9 +101,17 @@ void fragment() {
 			relief = .12;
 			float centre = clamp(dot(NORMAL,VIEW),0.,1.);
 			glow = dye*dye*(kind==12. ? 4.3 : 1.05)*(.69+.31*centre)*(1.-grime)*cavity*seeded;
+			if (charted>.5) {
+				// Lead shadows and transmitted colour stay attached to a lancet.
+				float rim = smoothstep(.12,.5,abs((UV.x-kind-.25)*128.));
+				float sill = 1.-smoothstep(.01,.24,UV.y);
+				glow *= (1.-.32*max(rim,sill))*(.81+.19*orm.r);
+			}
 			if (kind==12.) {
 				float soot = smoothstep(.68,1.,abs(UV.y*2.-1.));
 				glow *= (1.-.56*soot)*(.84+.14*base.r);
+				// Roll off hot panes without clipping the amber hue.
+				glow /= 1.+.091*max(glow.r,max(glow.g,glow.b));
 				if (abs(site.z-65.)<.6 || (site.z>81. && site.z<97. && site.y>5.9 && site.y<7.6)) {
 					int ward = clamp(int(round(site.x/100.)),0,2);
 					if ((guilds & (1<<ward))==0) glow *= .18;
@@ -162,23 +174,23 @@ void fragment() {
 			}
 		}
 	} else {
-		// Keep courses level across corners. Offset alternate runs by bay.
+		// Continuous courses. Vary exposure with the existing patina plate.
 		vec2 q = p/2.5;
-		q.x += floor((site.y+.11)/4.8)*.371;
 		base = texture(wall_diff,q).rgb;
 		orm = texture(wall_arm,q).rgb;
 		bump = texture(wall_nor_gl,q).rgb;
-		relief = .50;
+		relief = .32;
 		float grey = dot(base,vec3(.29,.6,.11));
 		float shade = clamp(dot(dye,vec3(.3,.56,.14)),.13,.82);
 		float floor_y = site.y>31.7 ? 31.9 : -.10;
 		float foot = (1.-smoothstep(.02,.76,site.y-floor_y))*step(floor_y-.1,site.y);
-		vec3 stain = PLATE(trim_diff,p*.105,vec2(.5));
+		vec3 stain = PLATE(trim_diff,p*vec2(.127,.067),vec2(.5));
+		shade *= mix(.86,1.09,smoothstep(.032,.34,stain.g));
 		float moss = foot*clamp((1.-orm.r)*2.4+stain.g*1.9,.05,.96);
 		base = mix(vec3(.89,.875,.86)*grey,base,clamp(stain.r*2.4,.12,.62))*(.54+1.23*shade);
 		base = mix(base,stain*vec3(.42,.51,.31),moss);
 		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70,.9)-.21*moss,0.);
-		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.27*near;
+		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.13*near;
 	}
 	vec2 slope = (bump.xy*2.-1.)*relief*mix(.28,1.,near);
 	vec3 surface = fitted>.5 ? normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y) :
