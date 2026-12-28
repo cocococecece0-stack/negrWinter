@@ -72,7 +72,14 @@ static func atmosphere(city, mode: int):
 	var dark := false
 	# Sky cover is additive in ProceduralSkyMaterial. Keep the gradient
 	# as horizon scatter and let the photographed layer carry the zenith.
+	# Keep the overcast highlight roll-off and depth fog local to Morozov.
+	# The other campaigns own their own sky curves and exponential haze.
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX if kind==0 else Environment.TONE_MAPPER_FILMIC
+	env.fog_mode = Environment.FOG_MODE_DEPTH if kind==0 else Environment.FOG_MODE_EXPONENTIAL
 	if sky.sky_cover!=null and kind!=0:
+		env.fog_depth_begin = 10.
+		env.fog_depth_end = 100.
+		env.fog_depth_curve = 1.
 		sky.sky_cover = null
 		sky.sky_cover_modulate = Color.WHITE
 		sun.shadow_normal_bias = .85
@@ -92,11 +99,16 @@ static func atmosphere(city, mode: int):
 		sky.sky_top_color = [Color("435569"),Color("090e17"),Color("637483")][mode]
 		sky.sky_horizon_color = [Color("8998aa"),Color("283244"),Color("9eabb6")][mode]
 		env.fog_light_color = [Color("b8c3d0"),Color("354360"),Color("b5c0cb")][mode]
+		env.tonemap_agx_white = 12.8
+		env.fog_depth_begin = [26.,23.,8.][mode]
+		env.fog_depth_end = [254.,182.,74.][mode]
+		env.fog_depth_curve = [1.33,1.12,1.21][mode]
+		env.fog_density = [.78,.89,.96][mode]
 		env.fog_sky_affect = [.22,.14,.78][mode]
 		env.fog_light_energy = [.71,.83,.97][mode]
-		sun.light_specular = .24 if mode==0 else 1.
-		sun.shadow_normal_bias = .49
-		sun.shadow_bias = .026
+		sun.light_specular = .43 if mode==0 else 1.
+		sun.shadow_normal_bias = .36
+		sun.shadow_bias = .021
 		sun.shadow_blur = 1.28 if mode!=2 else 1.52
 		env.ssao_radius = .82
 		env.ssao_intensity = 2.15
@@ -107,25 +119,24 @@ static func atmosphere(city, mode: int):
 		if mode==0:
 			angle = Vector3(-28,-41,0)
 			tint = Color("fff3e5")
-			sun.light_energy = .79
-			exposure = .98
+			sun.light_energy = .91
+			exposure = 1.13
 			env.ambient_light_color = Color("bfcedd")
-			env.ambient_light_energy = .365
-			env.fog_density = .00365
+			env.ambient_light_energy = .318
 			scatter = .052
-		if mode==2: env.fog_density = .055
 		if dark:
 			angle = Vector3(-42,37,0)
 			tint = Color("b6c8e3")
 			sun.light_energy = .185
 			env.ambient_light_color = Color("53617a")
 			env.ambient_light_energy = .382
-			env.fog_density = .0092
-			exposure = .99
+			exposure = 1.08
 			scatter = .06
 		elif mode==2:
 			angle = Vector3(-52,-28,0)
 			tint = Color("cfe2f5")
+			exposure = .97
+			env.ambient_light_energy = .54
 			scatter = .035
 		var lamps = city.scene.get_node("WinterStreet")
 		lamps.materials.ice.roughness = .23 if mode==2 else .135
@@ -183,6 +194,8 @@ static func atmosphere(city, mode: int):
 		preload("res://native/morozov_courtyard.gd").finish(city.scene,mode)
 		var dressing = city.scene.get_node_or_null("StreetDressing")
 		if dressing and dressing.foliage: dressing.foliage.set_shader_parameter("load_snow",frost)
+		if dressing and dressing.has_node("Kerbstones"):
+			dressing.get_node("Kerbstones").material_override.set_shader_parameter("frost",frost)
 	var fleet = city.scene.get_node_or_null("WinterStreet/ParkedCars")
 	if fleet: fleet.set_winter(kind==0,mode)
 	preload("res://native/morozov_surface_detail.gd").city_ground(city,kind==0,frost)

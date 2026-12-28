@@ -79,7 +79,7 @@ func _ready() -> void:
 		var panel := [paint,glass,rubber,snow].find(shared_mesh.surface_get_material(i))
 		if panel>=0: shared_mesh.surface_set_material(i,_finish(panel))
 		distant_mesh.surface_set_material(i,shared_mesh.surface_get_material(i))
-	var colors := [Color("52616c"), Color("3e4544"), Color("63534f"), Color("77808a"), Color("21293a")]
+	var colors := [Color("516272"), Color("334542"), Color("643c35"), Color("999589"), Color("202b3d")]
 	for i in 5:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var pos := Vector3(side * 3.0, -.08, -16.0 + i * 8.0)
@@ -98,10 +98,20 @@ func _finish(panel: int) -> ShaderMaterial:
 func set_winter(active: bool, mode: int):
 	var library = load("res://native/north/street.gd")
 	var town = library._plate("res://assets/morozov/facades/reflection.svg") if active else null
+	var coating = preload("res://native/architecture_trim.tres")
 	var spots = library._plate("res://assets/north/water_spots.jpg") if active else null
 	for finish in finishes:
 		finish.set_shader_parameter("town",town)
 		finish.set_shader_parameter("deposits",spots)
+		var panel: int = finish.get_shader_parameter("panel")
+		if panel==1:
+			preload("res://assets/pbr_library/catalog.gd").bind(finish,"pane","window",active)
+		if panel==2:
+			finish.set_shader_parameter("pressure_atlas",library._plate("res://assets/ground/winter_press.png") if active else null)
+		if panel==0:
+			for key in ["metal","metal_n","metal_arm"]:
+				finish.set_shader_parameter(key,coating.get_shader_parameter(key) if active else null)
+		preload("res://assets/pbr_library/catalog.gd").bind(finish,"snow","snow",active)
 		if not active: continue
 		finish.set_shader_parameter("night",float(mode==1))
 		finish.set_shader_parameter("frost",[.36,.53,.94][mode])

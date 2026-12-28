@@ -22,6 +22,7 @@ func assemble(vehicle: Node3D, wheel: Mesh, far := false):
 	vehicle.material(seal,Color("181c21"),.67,.08)
 	var fitting := ShaderMaterial.new()
 	fitting.shader = preload("res://native/morozov_winter/fittings.gdshader")
+	fitting.set_shader_parameter("spots",preload("res://native/north/street.gd")._plate("res://assets/north/water_spots.jpg"))
 	fitting.set_shader_parameter("marks",preload("res://assets/morozov_v3/registration.png"))
 	var materials := {"Body":vehicle.paint,"Glass":vehicle.glass,"Seal":seal,"Plate":fitting,
 		"Optic":fitting,"Tail":fitting,"Satin":fitting}

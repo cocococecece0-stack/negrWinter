@@ -9,6 +9,8 @@ var visuals: Dictionary = {}
 var door_colliders: Dictionary = {}
 var powered := true
 var suites := {}
+var floor_finishes := {}
+var resident_floors := {}
 var plates := {}
 var cabinet_door: MeshInstance3D
 var close_models: Array[Node3D] = []
@@ -82,6 +84,18 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	shell.box(Vector3(0,2.555,3.5),Vector3(1.42,.11,.232),Color("514338"),Kit.ASH)
 	var walls := Kit.place(room,shell.bake(),"RoomShell",0.)
 	walls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://native/severnaya/room.gdshader")
+	var library = preload("res://assets/pbr_library/catalog.gd")
+	var floor_id := "oak" if label.begins_with("Flat") else "marble"
+	floor_finishes[label.to_lower().replace(" ","")] = [finish,floor_id]
+	finish.set_shader_parameter("span",library.SETS[floor_id][1])
+	finish.set_shader_parameter("shop",floor_id=="marble")
+	var base := preload("res://native/architecture_trim.tres")
+	for index in 3:
+		finish.set_shader_parameter("wall_"+library.CHANNELS[index],
+			base.get_shader_parameter(["plaster","plaster_n","plaster_arm"][index]))
+	walls.material_override = finish
 	preload("res://native/morozov_rooms.gd").new().build(room, label)
 	var key := label.to_lower().replace(" ","")
 	suites[key] = room.get_node("Fittings")
@@ -153,6 +167,7 @@ func _update_device(id: String) -> void:
 		door.position.x = 1.52 if on else 0.0
 		door.position.z = -.25 if on else 0.0
 		door.visible = true
+		if on: _floor_resident(id.get_base_dir().get_file(),true)
 	elif kind == "light":
 		var light: OmniLight3D = visuals[id]
 		light.visible = on and powered
@@ -193,6 +208,16 @@ func get_device_ids() -> Array[String]:
 
 # All walls and ceilings are solid. The only sightline into these interiors
 # is the sliding doorway. Keep shadows and collisions on the shell at all times.
+# A closed door occludes this face. Bind before sliding it aside, or
+# while approaching the room. Share the oak and marble pairs through
+# the library weak cache. Do not keep four room floors across transit.
+func _floor_resident(key: String, active: bool):
+	if resident_floors.has(key)==active: return
+	var pair: Array = floor_finishes[key]
+	preload("res://assets/pbr_library/catalog.gd").bind(pair[0],"floor",pair[1],active)
+	if active: resident_floors[key] = true
+	else: resident_floors.erase(key)
+
 func _process(_delta: float):
 	var camera := get_viewport().get_camera_3d()
 	if camera==null: return
@@ -215,6 +240,8 @@ func _process(_delta: float):
 		var id := "morozov/north/demo/"+str(key)
 		var open: bool = door_colliders[id+"/door"].position.x>1.
 		var show_room := near_room or (open and through_door)
+		var reach := 13. if resident_floors.has(key) else 9.
+		_floor_resident(key,show_room or offset.length_squared()<reach*reach)
 		if key=="workshop":
 			# Preload on the approach, before entering the doorway. The
 			# original distance limits on the two meshes still apply.

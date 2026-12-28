@@ -1,6 +1,8 @@
 shader_type spatial;
 // One opaque pass for Morozov fittings only. The OBJ contains UVs in
 // metres, in 32-metre strips, and an sRGB tint per vertex.
+#include "res://native/morozov_facades/atlas.gdshaderinc"
+uniform bool m10 = false;
 uniform sampler2D plate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plate_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plate_arm : filter_linear_mipmap, repeat_enable;
@@ -41,6 +43,17 @@ void fragment() {
 		// A single frosted lamp envelope. The nearby socket lights are pooled by street_stream.
 		light = color*1.52*service_power;
 		rough = .33;
+	} else if (kind==5. && m10) {
+		PlateUV addr = plate_uv(UV/2.1023,3);
+		vec3 orm = textureGrad(cement_arm,addr.st,addr.dx,addr.dy).rgb;
+		vec3 stone = textureGrad(cement,addr.st,addr.dx,addr.dy).rgb;
+		n = textureGrad(cement_normal,addr.st,addr.dx,addr.dy).rgb;
+		float spray = texture(spots,UV*vec2(.67,.26)).r;
+		float wet = 1.-smoothstep(.0,.53,height-.25*spray);
+		color = stone*(.59+color*.65)*(1.-.57*wet);
+		rough = mix(.7+.19*orm.g,.41+.18*orm.g,wet);
+		occ = orm.r*(1.-.27*wet);
+		metal = orm.b;
 	} else if (kind==5.) {
 		// Chipped cast concrete with a dusty plaster coat. Exposed mineral
 		// and trapped dust use the scan's luminance as their blend mask.
@@ -76,6 +89,16 @@ void fragment() {
 			color = mix(color,vec3(.32,.41,.45),frost*.56);
 			light = image*(.15+.32*fresnel)*(1.-.73*frost);
 			rough += .36*frost+.152*runoff;
+			if (m10) {
+				PlateUV addr = plate_uv(UV/1.6,3);
+				vec3 orm = textureGrad(timber_arm,addr.st,addr.dx,addr.dy).rgb;
+				vec3 pane = textureGrad(timber,addr.st,addr.dx,addr.dy).rgb;
+				n = textureGrad(timber_normal,addr.st,addr.dx,addr.dy).rgb;
+				color *= .81+.48*pane.g;
+				rough = .051+.06*orm.g+.32*frost+.16*runoff;
+				occ = orm.r;
+				metal = orm.b*.017;
+			}
 		}
 	} else if (kind==10.) {
 		rough = .79;
@@ -120,11 +143,21 @@ void fragment() {
 			color *= 1.-.24*dirt;
 		}
 	}
+	if (m10 && kind==2.) {
+		PlateUV addr = plate_uv(UV*.5,1);
+		vec3 orm = textureGrad(timber_arm,addr.st,addr.dx,addr.dy).rgb;
+		float patina = smoothstep(.31,.84,.5*orm.g+.83*(1.-occ)+.22*(1.-smoothstep(.0,.7,height)));
+		color = mix(color,textureGrad(timber,addr.st,addr.dx,addr.dy).rgb,patina);
+		n = mix(n,textureGrad(timber_normal,addr.st,addr.dx,addr.dy).rgb,patina);
+		rough = mix(rough,.8+.15*orm.g,patina);
+		metal = mix(metal,orm.b*.08,patina);
+		occ *= mix(1.,orm.r,patina);
+	}
 	ALBEDO = color;
 	AO = mix(1.,occ,detail);
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = detail*(kind==7. ? .13 : .53);
+	NORMAL_MAP_DEPTH = detail*(kind==7. ? .13 : m10 ? (kind==6. ? .21 : 1.13) : .53);
 	EMISSION = light;
 }

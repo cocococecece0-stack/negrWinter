@@ -46,6 +46,17 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 			for suffix in ["diff","nor_gl","arm"]:
 				var map: Texture2D = north._plate("res://assets/north/snow_02_"+suffix+".jpg")
 				mat.set_shader_parameter("cover_"+suffix,map)
+	if district==0 and library==Library.STOP:
+		# The M10 frame, receiver and diagram do not have wood UVs.
+		# Their bench has its own YARD binding. Share its three sampler
+		# positions with the joinery atlas, staying at fourteen samplers.
+		var catalog = preload("res://assets/pbr_library/catalog.gd")
+		var plates = preload("res://native/north/street.gd")
+		mat.set_shader_parameter("m10",true)
+		for i in 3:
+			var suffix: String = ["","_normal","_arm"][i]
+			mat.set_shader_parameter("timber"+suffix,plates._plate(catalog.path("window",i)))
+			mat.set_shader_parameter("cement"+suffix,plates._plate(catalog.path("slab",i)))
 	finishes[key] = weakref(mat)
 	return mat
 

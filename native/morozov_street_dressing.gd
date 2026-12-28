@@ -11,13 +11,14 @@ func _ready() -> void:
 	var metal := _mat(Color(0.20, 0.25, 0.30), 0.47)
 	var bark := _mat(Color(0.19, 0.16, 0.15), 0.96)
 	var needles := _mat(Color(0.10, 0.23, 0.22), 0.91)
-	var concrete := _mat(Color(0.39, 0.42, 0.45), 0.92)
+	var kerb = preload("res://native/severnaya/kerb.gd")
 	var ice: Material = get_parent().get_node("WinterStreet").materials.ice
 	# One MultiMesh draw per material and primitive type, no per-prop scripts.
 	var drift := _windrow()
 	_add_batch(drift, snow, _snow_drifts())
 	get_child(-1).name = "CurbSnow"
-	_batch_boxes(_curbs(), concrete, Vector3.ONE)
+	_add_batch(kerb.profile(),kerb.surface(),_curbs())
+	get_child(-1).name = "Kerbstones"
 	_batch_boxes(_bollards(), metal, Vector3.ONE)
 	_add_batch(drift,ice,_icy_edges())
 	get_child(-1).name = "CurbIce"
@@ -161,7 +162,12 @@ func _real_firs() -> bool:
 	var foliage_path := TREE_PATH + "fir_foliage.png"
 	if not ResourceLoader.exists(bark_path) or not ResourceLoader.exists(normal_path) or not ResourceLoader.exists(foliage_path):
 		return false
-	var bark := _mat(Color(0.82, 0.87, 0.9), 0.94)
+	var maps = preload("res://native/morozov_surface_detail.gd")
+	var bark := ORMMaterial3D.new()
+	bark.albedo_color = Color(.82,.87,.9)
+	bark.orm_texture = maps.vram_plate("res://assets/pbr_library/bark_arm_1k.jpg")
+	bark.ao_enabled = true
+	bark.normal_scale = 1.16
 	bark.albedo_texture = load(bark_path)
 	bark.normal_enabled = true
 	bark.normal_texture = load(normal_path)
@@ -169,7 +175,9 @@ func _real_firs() -> bool:
 	foliage = ShaderMaterial.new()
 	foliage.shader = preload("res://native/morozov_fir.gdshader")
 	foliage.set_shader_parameter("needles", load(foliage_path))
-	foliage.set_shader_parameter("powder", get_parent().get_node("WinterStreet").materials.snow.albedo_texture)
+	foliage.set_shader_parameter("needle_n",maps.vram_plate("res://assets/pbr_library/fir_nor_gl_1k.jpg",true))
+	foliage.set_shader_parameter("needle_arm",maps.vram_plate("res://assets/pbr_library/fir_arm_1k.jpg"))
+	preload("res://assets/pbr_library/catalog.gd").bind(foliage,"powder","snow")
 	var meshes := {}
 	for variant in 2:
 		for level in ["near", "far"]:

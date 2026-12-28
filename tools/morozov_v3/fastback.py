@@ -44,7 +44,7 @@ def rod(a,b,r,layer='Satin',sides=5):
 
 # Rolled flank and crown sections are continuous through the fenders.
 # Lower edge follows a semicircle above each tyre, with a folded return.
-n=5 if far else (14 if high else 11)
+n=6 if far else (15 if high else 12)
 rows=[(-2.21,.242),(-2.14,.225),(-1.92,.206)]
 for axle in [-1.35,1.28]:
     rows.append((axle-.488,.186))
@@ -66,6 +66,10 @@ for s in [-1,1]:
             face('Seal',[last[0],last[1],ribbon[1],ribbon[0]],-Y)
             strip('Body',last[1:],ribbon[1:],s*X+Y,True)
         last=ribbon
+    if far:
+        # Keep the mirror width, lower sill and separation at the tail.
+        rod((s*.813,.996,-.686),(s*1.048,1.114,-.593),.057,'Seal',4)
+        rod((s*.998,1.114,-.593),(s*1.14,1.114,-.575),.072,'Body',5)
     if not far:
         # Fold the cut edges back against the wheel tub. The tyre is
         # independently instanced and sits just inside this stamped lip.
@@ -82,13 +86,32 @@ for s in [-1,1]:
                 prev=lip
         rod((s*.936,.223,-.836),(s*.946,.223,.768),.045,'Seal')
         rod((s*.959,.279,-.836),(s*.966,.279,.768),.015)
-        rod((s*.958,.826,.237),(s*.96,.84,.468),.022)
+        # Recessed handles on both doors and the swage below the glass.
+        for handle in (-.041,.623):
+            pos=V((s*(width(handle)+.005),belt(handle)-.121,handle))
+            rod(pos-Z*.089,pos+Z*.099,.032,'Seal',5)
+            rod(pos-Z*.077+X*s*.02,pos+Z*.082+X*s*.02,.021,'Satin',6)
+        for a,b in zip(rows,rows[1:]):
+            if a[0]<-.92 or b[0]>.88: continue
+            def crease(z):
+                return V((s*(width(z)+.009),belt(z)-.186,z))
+            rod(crease(a[0]),crease(b[0]),.009,'Body',4)
+        # The wiper bridge follows the raked windshield. No floating blades.
+        wiper=V((s*.365,belt(-.943)+.204,-.943))
+        rod(wiper-X*.284-Y*.036-Z*.047,wiper+X*.292+Y*.043+Z*.05,.013,'Seal')
+        rod(wiper,wiper+X*.196-Y*.094-Z*.113,.012,'Seal',4)
+        # Twin channels in the stamped bonnet and a termination at the cowl.
+        line=[V((s*width(z)*.662,belt(z)+.054,z)) for z in (-2.13,-1.92,-1.49,-1.35,-1.06)]
+        for a,b in zip(line,line[1:]):
+            rod(a,b,.008,'Seal',4)
+        rod(line[0]+Y*.009,line[1]+Y*.009,.014,'Body',5)
         rod((s*.81,1.,-.684),(s*1.012,1.094,-.61),.036,'Seal')
         for j in range(8):
             a,b=j*pi/4,(j+1)*pi/4
             def mirror(t,d):
                 return V((s*(1.018+.128*cos(t)*d),1.127+.066*sin(t)*d,-.558-(1-d)*.15))
             face('Body',[mirror(a,1),mirror(b,1),mirror(b,.48),mirror(a,.48)],-Z,True)
+            face('Body',[mirror(a,.48),mirror(b,.48),mirror(a,0)],-Z,True)
             face('Glass',[mirror(a,1),mirror(b,1),mirror(b,0)+Z*.15],Z)
         rod((s*.818,.961,-.856),(s*.873,1.056,1.11),.009)
         # Vertical panel closeout and two lower tail valance creases.
@@ -147,16 +170,32 @@ for end in [-1,1]:
                         rod(seg(x)[1]+Z*.006,seg(x)[2]+Z*.011,.004,'Tail',4)
                 if front:
                     q=lamp((a+b)/2,-.099+((a+b)/2-.4)*.21,.02)
-                    for j in range(8):
-                        a0,b0=j*pi/4,(j+1)*pi/4
-                        off=lambda k:X*(.038*cos(k))+Y*(.038*sin(k))
-                        face('Seal',[q+off(a0),q+off(b0),q+Z*.001],-Z)
+                    # Projector casing, bright ring and convex lens. Sweep
+                    # the outboard projector around the bumper shoulder.
+                    rings=10 if high else 8
+                    r=.045 if a<.55 else .038
+                    for j in range(rings):
+                        a0,b0=j*2*pi/rings,(j+1)*2*pi/rings
+                        def section(t):
+                            u,v=r*cos(t),r*sin(t)
+                            radial=X*u+Y*v+Z*(s*.86*u if a>.66 else 0)
+                            return [q+radial*scale-Z*d for scale,d in
+                                    [(1.27,-.003),(1.,.004),(.72,.013)]]
+                        a1,a2=section(a0),section(b0)
+                        strip('Seal',a1[:2],a2[:2],-Z,True)
+                        strip('Satin',a1[1:],a2[1:],-Z,True)
+                        face('Optic',[a1[2],a2[2],q-Z*.025],-Z,True)
+                    rod(seg(a)[2]-Z*.011,seg(b)[2]-Z*.011,.011,'Optic',5)
         if front:
             face('Seal',[lamp(.02,-.12,.014),lamp(.339,-.12,.012),lamp(.483,-.38,.01),lamp(.02,-.38,.016)],-Z)
             if not far:
                 for j in range(5):
                     rod(lamp(.008,-.14-j*.044,.022),lamp(.34+j*.027,-.14-j*.044,.022),.009)
             face('Seal',[lamp(.5,-.247,.019),lamp(.71,-.205,.013),lamp(.68,-.35,.014),lamp(.553,-.363,.017)],-Z)
+            if not far:
+                for j in range(3):
+                    rod(lamp(.547,-.273-j*.034,.028),lamp(.694,-.24-j*.035,.024),.009,'Satin',4)
+                rod(lamp(.504,-.385,.024),lamp(.674,-.379,.021),.022,'Seal',6)
         elif not far:
             rod((s*.504,.344,2.109),(s*.504,.344,2.276),.069,'Seal',9)
         rod((0,.29,z+end*.062),(s*.691,.29,z+end*.041),.039,'Seal')
@@ -190,6 +229,7 @@ for label,faces in groups.items():
     mesh.from_pydata(verts,[],indices)
     assert not mesh.validate()
     mesh.update()
+    mesh.set_sharp_from_angle(angle=40*pi/180)
     uv=mesh.uv_layers.new(name='VehicleMetres')
     for f,(_,smooth) in zip(mesh.polygons,faces):
         f.use_smooth=smooth
