@@ -71,7 +71,14 @@ jobs:
           set -eo pipefail
           godot --headless --import
           for spec in native/tests/*.gd; do
-            timeout 150 godot --headless --fixed-fps 60 --script "$spec" -- --touch --atlas-test 2>&1 | tee /tmp/spec.log
+            timing=(--fixed-fps 60)
+            # The atlas round-trip drains the audio thread for 150 ms.
+            # Running this one test faster than wall time can strand the MP3
+            # playback during teardown, even after the route's PASS message.
+            if [[ "$spec" == native/tests/test_morozov_atlas.gd ]]; then
+              timing=(--max-fps 60 --verbose)
+            fi
+            timeout 150 godot --headless "${timing[@]}" --script "$spec" -- --touch --atlas-test 2>&1 | tee /tmp/spec.log
             if grep -Ei 'script error|parse error|shader error|^ERROR:' /tmp/spec.log; then exit 1; fi
           done
       - name: Export Linux and Windows and launch the Linux build
@@ -124,7 +131,7 @@ jobs:
           done
           for backend in mobile gl_compatibility; do
             export GROUND_WALK=1 GROUND_ONLY=""
-            expected=16
+            expected=18
             if [[ "$backend" == gl_compatibility ]]; then
               export GROUND_WALK=0 GROUND_ONLY=station,foundry,port,ice,snow,paving,gallery,snowfall,night
               expected=9

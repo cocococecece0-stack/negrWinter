@@ -14,6 +14,8 @@ const VIEWS := [
 	["snow",4,Vector3(13.4,.95,16),Vector3(13.1,-.08,19),0],
 	["paving",1,Vector3(-9.1,.95,39),Vector3(-10.3,-.08,36),0],
 	["gallery",0,Vector3(-8.4,.95,54),Vector3(-9.65,-.08,58),0],
+	["footprints",4,Vector3(10.8,.95,23.2),Vector3(11.,-.09,22.6),0],
+	["kerb",6,Vector3(-6.2,.95,42),Vector3(-7.65,.02,39),0],
 	["night",2,Vector3(4.4,.95,32),Vector3(5.5,.7,17),1],
 	["snowfall",6,Vector3(6.8,.95,37),Vector3(7.4,.37,23),2],
 	["crossing",5,Vector3(14,.95,3.4),Vector3(-1,.35,2.6),0],
@@ -26,7 +28,7 @@ func _initialize():
 
 func _run():
 	if DisplayServer.get_name()=="headless":
-		push_error("city_profile requires a graphics device")
+		push_error("morozov_ground_profile requires a graphics device")
 		quit(2)
 		return
 	var demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
@@ -62,13 +64,18 @@ func _run():
 		samples.sort()
 		var visible := Viewport.RENDER_INFO_TYPE_VISIBLE
 		var shadow := Viewport.RENDER_INFO_TYPE_SHADOW
+		var bank := demo.districts.get_node_or_null("MorozovSnowBanks") as MultiMeshInstance3D
+		var instances := bank.multimesh.visible_instance_count if bank else 0
 		print(view[0]," ",root.size,
 			" draws=",root.get_render_info(visible,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 			" prim=",root.get_render_info(visible,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
 			" shadow=",root.get_render_info(shadow,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
 			" static_MiB=",snapped(OS.get_static_memory_usage()/1048576.,.1),
 			" video_MiB=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,.1),
-			" median_ms=",samples[SAMPLES>>1]," p95_ms=",samples[ceili(.95*SAMPLES)-1])
+			" median_ms=",samples[SAMPLES>>1]," p95_ms=",samples[ceili(.95*SAMPLES)-1],
+			" banks=",instances,
+			" texture_MiB=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.,.1),
+			" buffer_MiB=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)/1048576.,.1))
 		var out := OS.get_environment("GROUND_CAPTURES")
 		if not out.is_empty():
 			var result := root.get_texture().get_image().save_png(out.path_join(view[0]+".png"))
@@ -93,5 +100,9 @@ func _run():
 					quit(3)
 					return
 		demo.player.touch_move = Vector2.ZERO
-		print("walk metres=",start.distance_to(demo.player.position))
+		var walked := start.distance_to(demo.player.position)
+		print("walk metres=",walked)
+		if walked<7.9 or walked>8.1:
+			quit(4)
+			return
 	quit(0)
