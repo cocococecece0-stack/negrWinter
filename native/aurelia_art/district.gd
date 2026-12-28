@@ -2,6 +2,8 @@ extends RefCounted
 ## Materials belong to this visit. Shared city batches, the procedural seed
 ## and all collision owners keep their identity across a fast-travel boundary.
 var street := ShaderMaterial.new()
+var podium := preload("res://native/aurelia_art/podium.gd").new()
+var lobby := ShaderMaterial.new()
 var curbs: ShaderMaterial
 var wall := ShaderMaterial.new()
 var previous_sky: Sky
@@ -19,6 +21,11 @@ func setup(city):
 	wall.set_shader_parameter("suites",load("res://assets/xinhai_facades/windows.png"))
 	scan(wall,"brick","streets/factory_brick")
 	scan(wall,"stone","streets/concrete_slab_wall_02")
+	lobby.shader = preload("res://native/aurelia_art/lobby.gdshader")
+	lobby.set_shader_parameter("suites",wall.get_shader_parameter("suites"))
+	scan(lobby,"stone","streets/concrete_slab_wall_02")
+	for ch in ["diff","nor_gl","arm"]:
+		lobby.set_shader_parameter("alloy_"+ch,load("res://assets/"+("architecture/" if ch=="arm" else "")+"blue_metal_plate_"+ch+"_1k.jpg"))
 	street.shader = preload("res://native/aurelia_art/avenue.gdshader")
 	street.set_shader_parameter("parcels",ImageTexture.create_from_image(preload("res://native/aurelia_art/parcels.gd").survey()))
 	street.set_shader_parameter("macro_asphalt",load("res://assets/morozov_v3/road.png"))
@@ -52,6 +59,9 @@ func watch(tile: Node, city):
 	tile.child_entered_tree.connect(_bind.bind(city))
 
 func _bind(node: Node, city):
+	if node is MeshInstance3D:
+		podium.replace(node,city)
+		return
 	if not node is MultiMeshInstance3D: return
 	if node.material_override==city.tower_material or node.material_override==city.masonry:
 		node.material_override = wall
@@ -92,7 +102,7 @@ func weather(city, night: bool, rain: bool, noon: bool):
 	for mat in [wall,city.tower_material,city.masonry]:
 		mat.set_shader_parameter("horizon",sky.sky_horizon_color)
 		mat.set_shader_parameter("zenith",sky.sky_top_color)
-	for mat in [wall,street,curbs]:
+	for mat in [wall,street,curbs,lobby]:
 		mat.set_shader_parameter("night",float(night))
 		mat.set_shader_parameter("wet",float(rain))
 		mat.set_shader_parameter("horizon",sky.sky_horizon_color)
