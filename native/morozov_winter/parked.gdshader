@@ -63,8 +63,8 @@ void fragment() {
 		base *= 1.-.58*tail*gasket;
 		rough = .174+.47*mud+.14*brine;
 		metal *= 1.-.7*mud;
-		reflected = city*(.071+.39*grazing)*(1.-mud);
-		CLEARCOAT = .79*(1.-.89*mud);
+		reflected = city*(.046+.285*grazing)*(1.-mud);
+		CLEARCOAT = .44*(1.-.89*mud);
 		CLEARCOAT_ROUGHNESS = .21+.42*brine;
 	} else if (panel==1) {
 		float pillar = (1.-smoothstep(.036,.064,abs(p.z-.22)))*smoothstep(.52,.65,abs(p.x));
@@ -75,11 +75,11 @@ void fragment() {
 		float seal = max(edge,pillar);
 		seal = max(seal,back*smoothstep(1.32,1.47,p.z));
 		float thaw = smoothstep(.52,.8,grit+.37*salt+.32*frost);
-		base = mix(vec3(.011,.021,.028),vec3(.33,.39,.45),thaw*.16);
+		base = mix(vec3(.006,.011,.016),vec3(.33,.39,.45),thaw*.063);
 		base *= 1.-seal*.73;
 		base = mix(base,vec3(.108,.067,.039),lines*.72);
-		reflected = city*(.084+.215*grazing)*(1.-.95*seal)*(1.-.62*lines);
-		SPECULAR = .265;
+		reflected = city*(.049+.138*grazing)*(1.-.95*seal)*(1.-.62*lines);
+		SPECULAR = .146;
 		metal = .09;
 		rough = .125+.26*seal+.31*thaw;
 	} else if (panel==2) {
@@ -89,10 +89,10 @@ void fragment() {
 		float lip = 1.-smoothstep(.006,.016,abs(radius-.279));
 		float sidewall = smoothstep(.296,.34,radius)*(1.-smoothstep(.38,.41,radius));
 		float ridge = smoothstep(.021,.038,abs(fract(radius*78.)-.5));
-		base = mix(vec3(.104,.116,.138),vec3(.026,.03,.032),brake);
+		base = mix(vec3(.079,.087,.098),vec3(.026,.03,.032),brake);
 		base += .12*lip;
-		base = mix(base,vec3(.013,.016,.019)+.015*sidewall*ridge,tyre);
-		base += vec3(.073,.059,.048)*brine*(.46+.54*tyre);
+		base = mix(base,vec3(.006,.008,.009)+.015*sidewall*ridge,tyre);
+		base += vec3(.046,.038,.033)*brine*(.46+.54*tyre);
 		rough = mix(.262+.28*grit+.22*brake,.81,tyre);
 		metal = .79*(1.-tyre);
 		base *= .28+.72*smoothstep(.0,.31,p.y);
@@ -103,7 +103,7 @@ void fragment() {
 	}
 	if (panel<2) {
 		float snow = clamp(crust*(ledge+.14+.39*frost),0.,.87);
-		base = mix(base,vec3(.48,.54,.59),snow);
+		base = mix(base,vec3(.48,.54,.59),snow*(panel==1 ? .135 : .53));
 		rough = mix(rough,.87,snow);
 		metal *= 1.-snow;
 		reflected *= 1.-snow;

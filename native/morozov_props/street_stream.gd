@@ -4,7 +4,7 @@ extends Node3D
 ## its RNG, surface data, lights and physical bodies under their original owner.
 const Kit = preload("res://native/morozov_props/kit.gd")
 const Transit = preload("res://native/morozov_props/transit.gd")
-const STYLES := ["swan","lantern","gantry","gantry","swan","swan","gantry","gantry"]
+const STYLES := ["swan","gantry","gantry","gantry","swan","swan","gantry","gantry"]
 const STRIDE := 20 # Transform3D (12), color (4), custom data (4)
 var _centre_id := 0
 var _poses := {}

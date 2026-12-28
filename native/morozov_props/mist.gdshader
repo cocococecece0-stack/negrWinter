@@ -13,8 +13,8 @@ void fragment() {
 	// MSAA can extrapolate the bottom ring beyond 1. Clamp at the sample
 	// before fractional powers to prevent invalid HDR values entering bloom.
 	float drop = clamp(fall,0.,1.);
-	float column = rim*pow(edge,3.5)*pow(1.-drop,3.06)*smoothstep(0.,.15,drop);
+	float column = rim*pow(edge,2.2)*pow(1.-drop,3.06)*smoothstep(0.,.15,drop);
 	float camera_fade = smoothstep(.45,2.6,length(VERTEX));
-	ALBEDO = vec3(.32,.166,.069);
+	ALBEDO = vec3(.67,.318,.108);
 	ALPHA = column*power*camera_fade;
 }

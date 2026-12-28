@@ -205,7 +205,7 @@ static func wings(parent: Node3D):
 					var cx: float = i*span*.278
 					for y in [1.69,4.66]:
 						m.box(Vector3(cx,y,.009),Vector3(1.97,1.62,.08),IRON,Kit.METAL)
-						var warm: bool = (side<0.)==(i<0.) and y>3.
+						var warm: bool = (i>0. or face%2==1) and y>3.
 						var retail: bool = side>0. and face in [0,3] and y<3.
 						_pane(m,Vector3(cx,y,.063),Vector3(1.75,1.39,.04),26 if retail else (25 if warm else 24),int(x+z+y+i)+face)
 						# Solid lintel and side returns leave a recess behind the sash.
@@ -241,7 +241,7 @@ static func _workshop(m: Kit, repair: bool):
 # The shop and the two flats retain their own walkable room shells.
 static func _skin(m: Kit, width: float, entry: bool, retail: bool, north: bool):
 	var stone := Color("908779")
-	var panel := Color("925e54") if retail else Color("b19e82")
+	var panel := Color("82635e") if retail else Color("988e7b")
 	if not north: panel = Color("849792") if retail else Color("b6b4a2")
 	var half := width*.5
 	var start := 1. if entry else 0.

@@ -307,7 +307,7 @@ void fragment(){
 			vec3 ray = reflect(-eye,n);
 			float f = .036+.68*pow(1.-clamp(dot(n,eye),0.,1.),5.);
 			float smooth_ice = (1.-smoothstep(.18,.38,rough))*(1.-smoothstep(22.,37.,distance_m));
-			radiance += 1.49*ice_image(ray,world.xz,float(winter_night),rough,distance_m)*f*smooth_ice;
+			radiance += (winter_night ? 1.42 : 1.17)*ice_image(ray,world.xz,float(winter_night),rough,distance_m)*f*smooth_ice;
 		}
 		if (winter_night && distance_m<19. && rough<.66) {
 			vec3 eye = normalize(CAMERA_POSITION_WORLD-world);

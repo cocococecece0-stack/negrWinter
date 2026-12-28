@@ -80,15 +80,16 @@ void fragment() {
 		vec3 image = winter_reflection(ray,night,clamp(.55+spots*1.7+distance_m*.036,.5,4.4));
 		vec2 slope = vec2(dot(TANGENT,VIEW),dot(BINORMAL,VIEW))/max(.35,abs(dot(NORMAL,VIEW)));
 		vec3 room = interior_at(q,slope,slot==26 ? -seed : seed,distance_m*.002,detail);
-		vec3 back = slot==23 ? vec3(.019,.057,.062)*(.36+.86*seed+.56*q.y) : room*.28;
+		vec3 back = slot==23 ? vec3(.052,.146,.156)*(.57+.53*seed+.35*q.y) : room*.28;
 		tint = mix(back,image,.25+.56*side);
 		light = image*(.105+.22*side);
-		if (slot>=25) light += vec3(1.,.707,.426)*(.025+room*1.16)*(.47+.64*night)*(1.-side);
+		if (slot>=25) light += vec3(1.,.707,.426)*(.138+room*1.53)*(.82+.37*night)*(1.-side);
 		if (slot==23) {
 			vec2 pane = vec2(q.x,q.y*1.6);
 			float mesh = min(abs(fract((pane.x+pane.y)*24.)-.5),abs(fract((pane.x-pane.y)*24.)-.5));
 			tint *= 1.-.27*(1.-smoothstep(.02,.07,mesh))*(1.-smoothstep(.009,.026,fwidth(q.y)));
-			tint *= vec3(.54,.76,.81);
+			tint *= vec3(.63,.92,.93);
+			light += vec3(.01,.034,.047)*(1.-night);
 		}
 		if (slot==23) light += vec3(.34,.21,.09)*night*smoothstep(.65,1.,q.y);
 		float seal = smoothstep(.004,.038,edge);

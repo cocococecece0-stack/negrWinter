@@ -75,20 +75,35 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	// aggregate is bare first, while salt remains in the indentations.
 	float ridges = smoothstep(.71,.93,edge+broken*.45+scatter*.33);
 	float relief = .56*(salt_ch.a-basin)+.29*(.64-grain);
+	// Warm tyres sweep loose snow into long granular shoulders. In the
+	// open lane the slush is translucent and the underlying scan still shows.
+	float track = clamp(.45*wheels.x+.7*wheels.y,0.,1.);
+	float shoulder = smoothstep(.72,.94,edge);
 	float cover = max(ridges*.97,smoothstep(.16,.88,packed+relief))*(1.-clear);
+	cover *= mix(.33+.21*slop,1.,max(shoulder,storm));
+	cover = max(cover,shoulder*(.72+.25*salt_ch.a));
+	vec2 swath = traffic*vec2(.31,.051);
+	vec4 sweep = texture(aggregate_scan,swath);
+	float slurry = smoothstep(.38,.83,sweep.a+.19*broken);
+	float runnel = (1.-smoothstep(.36,.72,sweep.a-.21*track))*(1.-cover);
 	float mud = (.12+.75*zone.z)*(.17+.83*pile)*(.94-.46*storm);
 	float hollow = .58-basin+.4*(.54-salt_ch.a)+.09*damp+.08*wheels.y-.085*grain;
 	hollow += .27*(.52-pitch)+.12*cut;
 	float film = smoothstep(.063,.166,hollow+.37*(.55-basin)+.29*(.51-slop))*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
+	film = max(film,runnel*(.98-.87*storm));
 	float salt = zone.w*smoothstep(.15,.47,packed)*(1.-smoothstep(.51,.83,packed));
 	float glaze = smoothstep(.19,.87,.36*damp+.48*wheels.x+.34*wheels.y+.14*zone.w-.29*grit);
 	glaze *= (1.-.78*cover)*(1.-.47*storm);
 	glaze = max(glaze*.92,film);
+	glaze = max(glaze,track*.87*(1.-storm)*(1.-cover));
 	vec3 slush = mix(crust*vec3(1.19,1.23,1.28),vec3(.64,.72,.79)*drift,
 		smoothstep(.6,1.,cover)*(.63+.31*storm));
 	vec3 colour = mix(albedo*vec3(.81,.78,.73),slush,cover);
 	float scoured = (.53*wheels.y+.47*wheels.x)*(1.-cover)*(1.-.82*storm);
-	colour *= (1.-.43*film)*(1.-.52*scoured);
+	colour *= (1.-.34*film)*(1.-.58*scoured);
+	float bare = (1.-cover)*(1.-.76*storm);
+	colour *= mix(vec3(1.),vec3(.69,.73,.8)*(.65+.55*slurry),bare);
+	colour += vec3(.073,.079,.087)*bare*slurry*(1.-track)*smoothstep(.43,.72,slop);
 	colour *= mix(.81,1.13,cover);
 	colour *= 1.-.58*cut*(1.-cover);
 	colour += vec3(.15,.154,.16)*cut*cover;
@@ -105,7 +120,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float water = mix(.26,winter_night ? .081 : .113,film);
 	rough = mix(max(.52,rough),mix(broken_surface,water,glaze),detail);
 	normal_map = mix(normal_map,snow_normal,cover);
-	strength *= (1.-.46*glaze-.37*film)*(1.-.19*cover);
+	strength *= (1.-.51*glaze-.36*film)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
 	float visible = 1.-smoothstep(.013,.054,footprint);
 	if (visible>.01 && wheels.x>.01) {
@@ -153,7 +168,20 @@ vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_
 	vec2 uv = vec2(atan(ray.z,ray.x)*.15915494+.5,.25+dark*.5-.15*min(.9,ray.y));
 	vec3 town = textureLod(ice_town,uv,clamp(roughness*8.+distance_m*.052,1.,5.)).rgb;
 	town = mix(town,vec3(dot(town,vec3(.28,.60,.12))),.36+.52*dark);
-	return town*cover*mix(vec3(.31,.34,.38),vec3(.42,.39,.35),dark);
+	// In the short courtyard a ray meets either the real stair
+	// enclosure or the low wings, well before the outer block.
+	if (abs(plan.x)<5.1 && abs(plan.y)<21.) {
+		float travel = (7.85-plan.y)/min(-.001,ray.z);
+		float u = abs(plan.x+travel*ray.x);
+		float h = travel*ray.y;
+		float frame = (1.-smoothstep(2.16,2.77,u))*step(.0,travel)*step(ray.z,-.01);
+		float aperture = (1.-smoothstep(1.48,2.16,h))*frame;
+		float court = smoothstep(2.24,4.55,u)*(1.-smoothstep(6.,9.,h));
+		cover = max(cover,.46+.54*court);
+		town = mix(town,vec3(.087,.176,.196),frame*.64);
+		town *= 1.-.87*aperture;
+	}
+	return town*cover*mix(vec3(.43,.49,.61),vec3(.44,.40,.36),dark);
 }
 
 // Actual downlight centres and fade weights in this tile stream. A rough

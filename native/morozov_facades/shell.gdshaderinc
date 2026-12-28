@@ -155,7 +155,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float joint = max(joint_coverage(edges.x,panel ? .019 : .012,footprint.x),
 		joint_coverage(edges.y,panel ? .022 : .014,footprint.y));
 	float joint_shade = (panel ? .62 : deck ? .36 : .0)*joint;
-	float course = panel ? .84+.19*room : 1.;
+	float course = (panel ? .84+.19*room : 1.)*(1.+night*(factory ? .11 : .32));
 	if ((panel || civic) && !setback && !entry && !loading && near>0.) {
 		// Receiver is one physical 3.33 x 3.15 m bay. The reversed image
 		// Y is a texture-address conversion, the bake uses +Y up.
@@ -263,8 +263,8 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		// Neighbouring bays share a flat. Individual blinds and tasks may differ.
 		float home = lot_noise(vec3(floor(bay.x*.5),floor(bay.y),floor(plane*2.)+17.));
 		float occupied = mix(room,home,.42);
-		float lit = step((factory ? .65 : .586)+(1.-night)*.19,occupied);
-		if (street && row==0 && !factory) lit = max(lit,step(.31,run_seed));
+		float lit = step((factory ? .627 : .536)+(1.-night)*.19,occupied);
+		if (street && row==0 && !factory) lit = max(lit,area==1 ? 1. : step(.31,run_seed));
 		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.85,fract(7.13*room+floor_seed)));
 		if (factory) {
 			vec2 glazing = vec2(.025,.52) + vec2(.42,.215)*clamp(q,vec2(0.),vec2(1.));
@@ -281,7 +281,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		if (near>.001) {
 			vec3 interior = interior_at(q,direction,street && row==0 ? -room : room+floor_seed,w,near);
 			float drape = clamp(curtain*.77+obscured*.52,.0,.93);
-			vec3 transmission = mix(vec3(.054)+1.53*interior,vec3(.49,.411,.338),drape);
+			vec3 transmission = mix(vec3(.087)+1.66*interior,vec3(.55,.494,.432),drape);
 			inside_light = mix(inside_light,transmission,near*(1.-.56*grazing));
 			glass = mix(glass,interior*vec3(.32,.35,.40),near*(1.-grazing)*(.31-.18*night));
 		}
@@ -289,7 +289,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float clear = pane*(1.-bar);
 		vec3 frame = mix(reveal,sash,bar*pane);
 		surface.colour = mix(surface.colour,mix(frame,glass,clear),opening_mask);
-		surface.emission = lamp*lit*inside_light*(.255+night*1.12)*(.59+.41*fract(room*43.1))*fabric*(.52+.48*edge)*opening_mask*clear;
+		surface.emission = lamp*lit*inside_light*(.31+night*1.22)*(.59+.41*fract(room*43.1))*fabric*(.52+.48*edge)*opening_mask*clear;
 		surface.emission += reflected*(.107+.15*grazing)*opening_mask*clear;
 		surface.normal = mix(surface.normal,vec3(.5,.5,1.),opening_mask);
 		surface.rough = mix(surface.rough,mix(.55,.142+.29*stains,clear),opening_mask);
