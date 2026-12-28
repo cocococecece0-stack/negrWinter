@@ -26,7 +26,7 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 	var variant := (scheme+face)%4
 	var accent := Color(PALETTE[district][variant])
 	var casing := Color("c9af90") if district==1 else Color("d2cbbc")
-	var shop := district==1 and variant%2==0
+	var shop := (district==1 and variant%2==0) or (district in [4,5] and variant==(0 if district==4 else 2))
 	var factory := district in [2,3,6,7]
 	var office := district==5 or district==4
 	var frame := accent.lightened(.12) if factory or office else casing
@@ -43,7 +43,7 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 				if bay==2 and row==0: _loading(m,district,variant,accent)
 				continue
 			if row==0 and bay==door:
-				if office: _lobby(m,x,accent,district==5)
+				if office and not shop: _lobby(m,x,accent,district==5)
 				else: fronts._door(m,x,accent,shop)
 				continue
 			# The scanned facade and the profile use the same six axes.
@@ -68,7 +68,7 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 			m.jamb(Vector3(0,y+2.67,.11),Vector3(20.,.073,.36),ZINC,Parts.MULLION)
 	if office:
 		for i in range(1,6):
-			if district==5 and i in [2,4]: continue
+			if (district==5 and i in [2,4]) or (shop and i in [2,3,4]): continue
 			var x := (i-3)*20./6.
 			m.jamb(Vector3(x,rows*1.575,.19),Vector3(.135,rows*3.15,.5),casing,Parts.MULLION)
 	Parts.tag(m,start,Parts.STREET)
@@ -89,7 +89,7 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 		m.lettering(["14","8","25","12"][variant],Vector3(x+1.51,2.19,.36),.59,.34,STONE,Kit.PAINT)
 	# Furniture remains in its pre-existing palette and slot.
 	var original: Color = [Color("8f4631"),Color("246566"),Color("556e84"),Color("7a463c")][variant]
-	fronts._stoop(m,original,6.1 if variant<2 else -5.8)
+	fronts._stoop(m,original,6.1 if variant<2 else -5.8,district,face)
 
 static func _drain(m: Kit, parts: Parts, mobile: bool, x: float, rows: int):
 	parts.stamp(m,mobile,"scupper",Vector3(x,0.,0.),ZINC)
