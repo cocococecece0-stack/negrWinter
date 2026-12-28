@@ -5,7 +5,7 @@ const Visual = preload("res://native/morozov_visual_profile.gd")
 const ROOT := "res://assets/morozov_props/"
 const ENAMELS := ["417478","28544e","ac552d","266080","628777","405878","be6334","bb4736"]
 const BOARD := "res://assets/streetscape/outdoor_table_chair_set_01/textures/outdoor_table_chair_set_01_table_"
-enum Library { COLUMN, YARD, STOP, ROOM, WORKS, FREIGHT }
+enum Library { COLUMN, YARD, STOP, ROOM, WORKS, FREIGHT, COACH }
 static var finishes := {}
 
 static func mesh(model: String, far := false) -> ArrayMesh:
@@ -30,9 +30,13 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 		mat.set_shader_parameter("cement",load("res://assets/cracked_concrete_wall_diff_1k.jpg"))
 		mat.set_shader_parameter("cement_normal",load("res://assets/cracked_concrete_wall_nor_gl_1k.jpg"))
 		mat.set_shader_parameter("cement_arm",load("res://assets/architecture/grey_plaster_arm_1k.jpg"))
-	if library in [Library.STOP,Library.ROOM]:
+	if library in [Library.STOP,Library.ROOM,Library.COACH]:
 		var spots = load("res://native/north/street.gd")._plate("res://assets/north/water_spots.jpg")
 		mat.set_shader_parameter("spots",spots)
+	if library==Library.COACH:
+		mat.set_shader_parameter("coach",true)
+		mat.set_shader_parameter("die_gl",load("res://assets/morozov_v4/louvres_gl.png"))
+		mat.set_shader_parameter("die_orm",load("res://assets/morozov_v4/louvres_orm.png"))
 	if library==Library.STOP:
 		var town = load("res://native/north/street.gd")._plate("res://assets/morozov/facades/reflection.svg")
 		mat.set_shader_parameter("town",town)

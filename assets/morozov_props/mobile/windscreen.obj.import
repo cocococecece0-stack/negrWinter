@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c8glx2rfn1vo4"
+path="res://.godot/imported/windscreen.obj-e610dd023915cf49a4217b1a948a756c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/windscreen.obj-e610dd023915cf49a4217b1a948a756c.mesh"]
+
+source_file="res://assets/morozov_props/mobile/windscreen.obj"
+dest_files=["res://.godot/imported/windscreen.obj-e610dd023915cf49a4217b1a948a756c.mesh", "res://.godot/imported/windscreen.obj-e610dd023915cf49a4217b1a948a756c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=true

@@ -4,6 +4,7 @@ extends Node3D
 ## its RNG, surface data, lights and physical bodies under their original owner.
 const Kit = preload("res://native/morozov_props/kit.gd")
 const Transit = preload("res://native/morozov_props/transit.gd")
+const Coach = preload("res://native/morozov_props/coach.gd")
 const Port = preload("res://native/morozov_props/port.gd")
 const Instances = preload("res://native/morozov_props/instances.gd")
 var _cargo: Instances
@@ -108,6 +109,7 @@ func _rebuild(city) -> void:
 	for tile in city.tiles.values():
 		var id: int = city.region(tile.position)
 		if id>=8: continue
+		Coach.berth(city,tile,id)
 		var centre: bool = tile.position==Vector3.ZERO
 		var station: Node3D = tile.get_node_or_null("WaitingRoom")
 		if station and not station.has_node("Receiver"):

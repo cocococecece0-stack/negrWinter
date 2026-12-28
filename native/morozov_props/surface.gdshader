@@ -19,6 +19,9 @@ uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform sampler2D town : source_color, filter_linear_mipmap, repeat_enable;
 uniform float night = -1.;
+uniform bool coach = false;
+uniform sampler2D die_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D die_orm : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool per_container = false;
 uniform float service_power = 1.;
 varying flat float kind;
@@ -110,6 +113,14 @@ void fragment() {
 		}
 	} else if (kind==10.) {
 		rough = .79;
+		if (coach) {
+			vec3 packed = texture(die_orm,UV).rgb;
+			n = texture(die_gl,UV).rgb;
+			occ = packed.r;
+			rough = clamp(.19+.5*packed.g,.28,.65);
+			metal = packed.b;
+			color = enamel.rgb;
+		}
 	} else if (kind==3.) {
 		// The grain, scuffed stain, normals and roughness use the same
 		// four UV islands of the photographed tabletop atlas.
@@ -158,6 +169,12 @@ void fragment() {
 			color *= 1.-.24*dirt;
 		}
 	}
+	if (coach && (kind==11. || kind==0.)) {
+		float filth = 1.-smoothstep(.25,1.12,height+.3*(occ-.7));
+		color = mix(color,vec3(.195,.164,.133)*occ,.37*filth);
+		rough = .168+.129*rough+.33*filth;
+		metal = .13;
+	}
 	if (m10 && kind==2.) {
 		PlateUV addr = plate_uv(UV*.5,1);
 		vec3 orm = textureGrad(timber_arm,addr.st,addr.dx,addr.dy).rgb;
@@ -173,6 +190,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = detail*(kind==7. ? .13 : m10 ? (kind==6. ? .21 : 1.13) : .53);
+	NORMAL_MAP_DEPTH = detail*(coach && kind==10. ? 1. : kind==7. ? .13 : m10 ? (kind==6. ? .21 : 1.13) : .53);
 	EMISSION = light;
 }
