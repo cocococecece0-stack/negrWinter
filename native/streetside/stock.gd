@@ -1,5 +1,6 @@
 extends RefCounted
 ## The last streamed batch owns the plates and meshes. Never pin a departed city.
+const Maps = preload("res://native/morozov_surface_detail.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
 static var sheets := {}
 
@@ -10,10 +11,15 @@ static func _material(sheet: String) -> ShaderMaterial:
 	if material: return material
 	var path := "res://assets/streetside/"+sheet
 	material = ShaderMaterial.new()
-	material.shader = preload("res://native/streetside/patina.gdshader")
-	material.set_shader_parameter("pigment",load(path+"_diff.jpg"))
-	material.set_shader_parameter("relief",load(path+"_nor_gl.jpg"))
-	material.set_shader_parameter("response",load(path+"_arm.jpg"))
+	if sheet=="guild":
+		material.shader = preload("res://assets/noctis/cargo.gdshader")
+		var hall = load("res://assets/noctis/finish.gd").material()
+		for param in ["irradiance","guilds"]:
+			material.set_shader_parameter(param,hall.get_shader_parameter(param))
+	else:
+		material.shader = preload("res://native/streetside/patina.gdshader")
+	for channel in ["diff","nor_gl","arm"]:
+		material.set_shader_parameter(channel,Maps.vram_plate(path+"_"+channel+".jpg",channel=="nor_gl"))
 	if sheet=="winter": material.set_shader_parameter("splash",.84)
 	var scene: Node = load(path+".glb").instantiate()
 	for part in scene.find_children("*","MeshInstance3D",true,false):

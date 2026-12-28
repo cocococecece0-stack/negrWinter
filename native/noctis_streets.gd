@@ -169,6 +169,7 @@ func _crossing(i: int):
 func refresh():
 	lanterns.visible = delivery==3
 	Finishes.material().set_shader_parameter("guilds",bits)
+	preload("res://native/streetside/guild.gd").relight(bits)
 	for family in ["cargo","atelier"]:
 		Finishes.stock(family).set_shader_parameter("guilds",bits)
 	for i in 3:
