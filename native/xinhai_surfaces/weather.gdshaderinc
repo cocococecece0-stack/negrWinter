@@ -1,3 +1,4 @@
+#include "res://native/xinhai_surfaces/shelter.gdshaderinc"
 // Xinhai-local horizontal coordinates in metres, shared by the opaque
 // substrate and the thin rain film. No TIME in any standing water mask.
 float xh_hash(vec2 p) {
@@ -25,11 +26,6 @@ float xh_low_spots(vec2 p) {
 
 vec2 xh_cell(vec2 p) {
 	return mod(p+50.,100.)-50.;
-}
-
-float xh_box(vec2 p, vec2 half_size, float softness) {
-	vec2 d = abs(p)-half_size;
-	return 1.-smoothstep(-softness,softness,max(d.x,d.y));
 }
 
 // Contact with the already placed terrace sets and trees. Compacted
@@ -84,13 +80,16 @@ vec4 street_site(vec2 p) {
 		contact = .36*kerb;
 		pool = .135*kerb+.074*tyre;
 		if (abs(p.x)<50. && abs(p.y+300.)<50.) {
+			exposed = xh_garden_exposure(local);
 			float x = clamp(round((p.x+20.)/6.),-2.,2.)*6.-20.;
 			float bed = xh_box(vec2(p.x-x,b.y-7.),vec2(2.45,1.76),.69);
 			dirt = max(dirt,bed);
 			contact = max(contact,bed);
+		} else if (abs(p.x)<50. && abs(p.y-300.)<50.) {
+			exposed = xh_yard_exposure(local);
 		}
 	}
-	return vec4(dirt,contact,pool,exposed);
+	return vec4(dirt,contact,pool,exposed*xh_stop_exposure(p));
 }
 
 // x pore saturation, y connected surface film

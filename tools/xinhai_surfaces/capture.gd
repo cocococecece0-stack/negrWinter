@@ -49,6 +49,9 @@ func _weather(mode: int):
 		# Use the same particle distribution and simulation time on each revision.
 		sky.rain.use_fixed_seed = true
 		sky.rain.seed = 93415
+		# Fill the short-lived emitter before timed samples, even when
+		# a camera has just streamed from the other end of the city.
+		sky.rain.preprocess = sky.rain.lifetime
 		sky.rain.restart(true)
 
 func _save(label_name: String) -> bool:
@@ -136,7 +139,8 @@ func _run():
 		"mobile": demo.districts.Visual.mobile(), "quality": demo.districts.Visual.selected(),
 		"scale": root.scaling_3d_scale, "msaa": root.msaa_3d, "warmup": warmup,
 		"count": count, "fov": demo.player.camera.fov, "shadow_m": demo.weather_sun.directional_shadow_max_distance,
-		"ssr": demo.weather_environment.environment.ssr_enabled,
+		"ssr": demo.weather_environment.environment.ssr_enabled, "rain_seed": 93415,
+		"rain_prewarm": "one lifetime", "shadows": demo.weather_sun.shadow_enabled,
 	}))
 	var done := 0
 	if OS.has_environment("XH_MOVIE"):

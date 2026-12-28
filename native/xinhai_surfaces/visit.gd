@@ -1,9 +1,11 @@
 extends Node
 ## All resources and per-frame work belong to a single Xinhai visit.
 const Scan = preload("res://native/street_finish.gd")
+const Film = preload("res://native/xinhai_surfaces/rain_film.gd")
 const Grid = preload("res://native/xinhai_surfaces/water_grid.gd")
 const Quality = preload("res://native/quality.gd")
 const DEMO := "res://native/morozov_destructible_demo.tscn"
+var film: Film
 var grid: Grid
 var city
 
@@ -80,6 +82,9 @@ func _ready():
 	var water: ShaderMaterial = city.canal.water
 	water.shader = water_shader(fast,renderer,get_viewport().msaa_3d)
 	water.set_shader_parameter("full_detail", detailed)
+	if not fast and not city.scene.weather_environment.environment.ssr_enabled:
+		film = Film.new()
+		add_child(film)
 	grid = Grid.new(water, 2. if fast else (.5 if detailed else 1.))
 	_process(0.)
 
@@ -87,3 +92,5 @@ func _process(_delta: float):
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		grid.update(city, camera.global_position)
+		if film:
+			film.follow(camera.global_position,city.line.sky.mode==3)

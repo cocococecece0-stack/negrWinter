@@ -1,6 +1,14 @@
 // Bounded perspective rays against the current opaque pass. The depth copy is
 // reverse-Z on RD renderers. No history, baked skyline or second scene camera.
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
+
+// Never carry undefined HDR samples into another part of the viewport.
+vec4 xh_radiance(vec2 uv, float weight) {
+	vec3 rgb = textureLod(scene_color,uv,0.).rgb;
+	if (any(isnan(rgb)) || any(isinf(rgb))) return vec4(0.);
+	return vec4(clamp(rgb,vec3(0.),vec3(16.)),weight);
+}
+
 #ifndef XH_COLOR_ONLY
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
@@ -54,7 +62,7 @@ vec4 reflected_scene(vec3 origin, vec3 ray, mat4 projection, bool fine) {
 	vec2 border = min(uv, 1. - uv);
 	valid *= smoothstep(.004, .063, min(border.x, border.y));
 	valid *= smoothstep(.12, .38, back);
-	return vec4(textureLod(scene_color, uv, 0.).rgb, valid);
+	return xh_radiance(uv,valid);
 }
 
 #endif
@@ -68,5 +76,5 @@ vec4 project_scene(vec3 origin, vec3 ray, mat4 projection, float travel) {
 	vec2 uv = q.xy * (.5 / q.w) + .5;
 	vec2 border = min(uv, 1. - uv);
 	float edge = smoothstep(-.005,.033,min(border.x,border.y));
-	return vec4(textureLod(scene_color,uv,0.).rgb,edge);
+	return xh_radiance(uv,edge);
 }

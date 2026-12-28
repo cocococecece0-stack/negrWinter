@@ -31,8 +31,20 @@ func _run():
 		if not paving.get_shader_parameter("economy"):
 			assert(tile and tile.get_size() == Vector2.ONE*1024.)
 	assert(paving.get_shader_parameter("asphalt") == city.basic.get_shader_parameter("asphalt"))
+	var renderer := RenderingServer.get_current_rendering_method()
+	var fast := bool(paving.get_shader_parameter("economy"))
+	assert(city.canal.water.shader == visit.water_shader(fast,renderer,root.msaa_3d))
+	assert(visit.water_shader(true,"mobile",0)==visit.water_shader(false,"gl_compatibility",0))
+	assert(visit.water_shader(false,"mobile",1)!=visit.water_shader(false,"mobile",2))
+	var ssr: bool = demo.weather_environment.environment.ssr_enabled
+	assert(is_instance_valid(visit.film) == (not fast and not ssr))
 	for mode in [3,1,2,0]:
 		city.line.sky.select(mode)
+		await _settle()
+		if visit.film:
+			assert(visit.film.visible == (mode==3))
+			assert(visit.film.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			assert(visit.film.mesh.get_mesh_arrays()[Mesh.ARRAY_INDEX].size()==6)
 		assert(paving.get_shader_parameter("rain")==float(mode==3))
 		assert(city.canal.water.get_shader_parameter("night")==(mode==1))
 	var grid = visit.grid

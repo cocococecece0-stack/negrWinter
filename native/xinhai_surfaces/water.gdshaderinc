@@ -87,6 +87,12 @@ void fragment() {
 		vec4 hit = project_scene(VERTEX, direction, PROJECTION_MATRIX, canal_distance(p,ray,boat,cell));
 #else
 		vec4 hit = reflected_scene(VERTEX, direction, PROJECTION_MATRIX, full_detail);
+		if (hit.a < .99 && full_detail) {
+			// Thin silhouettes can fall between depth samples. Fill the
+			// missing fraction with this frame's projected bank colour.
+			vec4 bank_hit = project_scene(VERTEX,direction,PROJECTION_MATRIX,canal_distance(p,ray,boat,cell));
+			incident = mix(incident,bank_hit.rgb,.81*bank_hit.a*(1.-smoothstep(48.,80.,dist)));
+		}
 #endif
 		incident = mix(incident, hit.rgb, hit.a*(1.-smoothstep(48.,80.,dist)));
 	}
