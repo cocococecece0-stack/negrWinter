@@ -116,6 +116,10 @@ func weather(city, night: bool, rain: bool, noon: bool):
 	far.set_shader_parameter("sun_direction",sun.global_basis.z)
 	far.set_shader_parameter("sun_color",sun.light_color)
 	far.set_shader_parameter("sky_color",sky.sky_horizon_color)
+	# The archive and city-wide weather API still read the template horizon.
+	for template in [city.tower_material,city.masonry]:
+		template.set_shader_parameter("horizon",sky.sky_horizon_color)
+		template.set_shader_parameter("zenith",sky.sky_top_color)
 	wall.set_shader_parameter("zenith",sky.sky_top_color)
 	for mat in [wall,street,curbs,lobby,quay]:
 		mat.set_shader_parameter("night",float(night))
