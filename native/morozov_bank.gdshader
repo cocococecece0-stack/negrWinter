@@ -10,7 +10,13 @@ varying flat float ice;
 void vertex() {
 	vec3 p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	planar = vec2(p.x,-p.z);
-	float scale_y = length(MODEL_MATRIX[1].xyz);
+	vec3 size_m = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+	float scale_y = size_m.y;
+	// MultiMesh stretches the small hummocks along the kerb. Undo that
+	// stretch on the normals so the end caps do not shade like cliffs.
+	if (size_m.z>1.26) {
+		NORMAL = normalize(NORMAL/size_m*vec3(.78,1.,.44));
+	}
 	ice = 1.-step(.04,scale_y);
 	// Erode the toe in street metres, independently of instance rotation.
 	float ridge = textureLod(ground_ch,(16.+fract(planar/2.)*736.)/1536.,3.).a;
@@ -35,10 +41,10 @@ void fragment() {
 	float crest = smoothstep(.016,.157,packed_height+.086*(salt.a-.55));
 	float splash = (1.-crest)*(.96-.57*storm);
 	float thaw = max(ice,splash*smoothstep(.21,.58,.71-salt.a));
-	vec3 slush = salt.rgb*mix(vec3(.92,.91,.87),vec3(.44,.345,.27),splash);
+	vec3 slush = salt.rgb*mix(vec3(.92,.91,.87),vec3(.65,.545,.45),splash);
 	float cover = clamp(.05+.74*crest+.26*storm,0.,1.)*(1.-ice);
 	ALBEDO = mix(slush,fresh,cover)*(1.-.33*thaw);
-	AO = data.b*(.57+.43*crest);
+	AO = data.b*(.8+.2*crest);
 	NORMAL_MAP = mix(vec3(data.rg,1.),grain,cover);
 	NORMAL_MAP_DEPTH = .79-.48*thaw;
 	SPECULAR = .26;
