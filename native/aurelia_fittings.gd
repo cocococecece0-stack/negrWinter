@@ -1,6 +1,7 @@
 extends RefCounted
 ## Close-range assemblies, shared for the life of one Aurelia visit.
 const Kit = preload("res://native/architecture_mesh.gd")
+const Detail = preload("res://native/aurelia_art/detail.gd")
 const INK := Color("182934")
 const STEEL := Color("536773")
 const COPPER := Color("be7845")
@@ -34,11 +35,21 @@ func _lamp():
 
 func street(body, manager, district: int, plaza: bool):
 	if not cache.has(district): cache[district] = _curbs(district)
-	Kit.place(body,cache[district],"Boulevard",71.)
+	Kit.place(body,cache[district],"Boulevard",106.).material_override = manager.chapter.art.curbs
+	if not manager.chapter.flow.closed(body.position.x-8000.,body.position.z):
+		if not cache.has(20):
+			var signals := Kit.new()
+			for i in 4:
+				signals.pose = Transform3D(Basis(Vector3.UP,i*PI*.5),Vector3.ZERO)
+				Detail.crossing(signals)
+			cache[20] = signals.bake()
+		Kit.place(body,cache[20],"SignalHoods",59.).material_override = manager.chapter.art.lobby
 	if not plaza: return
 	var slot := 4+district
 	if not cache.has(slot): cache[slot] = _shelter(district)
-	Kit.place(body,cache[slot],"TransitShelter",93.).position = STOP
+	var shelter := Kit.place(body,cache[slot],"TransitShelter",93.)
+	shelter.position = STOP
+	shelter.material_override = manager.chapter.art.lobby
 	manager._solid(body,STOP+Vector3(.81,1.41,0),Vector3(.16,3.,5.8))
 	manager._solid(body,STOP+Vector3(.22,.29,0),Vector3(.89,.75,3.4))
 	if not lamp_mesh: _lamp()
@@ -64,6 +75,7 @@ func _curbs(id: int) -> ArrayMesh:
 		m.box(Vector3(7.52,3.05,11.52),Vector3(2.63,.49,.105),JADE,Kit.PAINT)
 		m.box(Vector3(7.52,3.63,11.53),Vector3(2.41,.43,.105),INK,Kit.PAINT)
 		m.fine_detail = true
+		Detail.ironwork(m,i,id)
 		m.lettering(["WALL ST","COPPER ST","GARDEN AV","CAPE AV"][id],Vector3(7.52,3.05,11.59),2.36,.28,MILK,Kit.PAINT)
 		m.lettering("ONE WAY",Vector3(7.26,3.63,11.60),1.54,.23,MILK,Kit.PAINT)
 		for s in [-1.,1.]:
@@ -104,6 +116,7 @@ func _shelter(id: int) -> ArrayMesh:
 func interior(room, area: int, back: float, width: float):
 	var m := Kit.new()
 	m.lod_error = .07
+	Detail.soffit(m,width,back,area)
 	for side in [-1.,1.]:
 		# Indirect ceiling coffers and inlaid wall courses above the counters.
 		m.box(Vector3(side*2.1,4.44,1.),Vector3(.115,.15,back*1.48),COPPER,Kit.METAL)
@@ -137,9 +150,9 @@ func interior(room, area: int, back: float, width: float):
 				var z := k*1.08-2.7
 				m.box(Vector3(side*5.43,1.07,z),Vector3(1.25,.09,.76),INK,Kit.METAL)
 				for j in 4: m.box(Vector3(side*5.4,1.14,z-.25+j*.16),Vector3(.65,.06,.09),STEEL,Kit.PAINT)
-	Kit.place(room,m.bake(),"RoomJoinery",36.)
+	Kit.place(room,m.bake(),"RoomJoinery",36.).material_override = room.city.chapter.art.indoor
 
-func gallery(room, width: float):
+func gallery(room, width: float, material: ShaderMaterial):
 	if not cache.has(12):
 		var m := Kit.new()
 		m.lod_error = .1
@@ -150,9 +163,16 @@ func gallery(room, width: float):
 			for k in 9:
 				var h := .21+.18*posmod(k*7+j*5,8)
 				m.box(center+Vector3(k*.25-1.,h*.5-.81,.16),Vector3(.218,h,.15),JADE if k%2 else MILK,Kit.METAL)
+		for y in [1.31,3.69]:
+			m.jamb(Vector3(0,y,.104),Vector3(12.9,.068,.259),INK,Kit.METAL)
+			for k in 21:
+				m.jamb(Vector3(k*.621-6.21,y,.237),Vector3(.417,.058,.045),COPPER,Kit.METAL)
+		for k in 45:
+			m.jamb(Vector3(k*.28-6.16,4.12,-.064),Vector3(.132,.765,.154),COPPER,Kit.ASH)
 		cache[12] = m.bake()
 	for side in [-1.,1.]:
 		var node := Kit.place(room,cache[12],"GalleryRelief",32.)
+		node.material_override = material
 		node.position.x = side*(width*.5-.45)
 		node.rotation.y = -side*PI*.5
 

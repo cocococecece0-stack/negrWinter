@@ -10,6 +10,7 @@ const STEEL := Color("304655")
 const GOLD := Color("dca261")
 const STONE := Color("c3b9a7")
 const LIGHT := Color("82ece2")
+var art := preload("res://native/aurelia_art/district.gd").new()
 const Skyline = preload("res://native/aurelia_skyline.gd")
 var fittings := preload("res://native/aurelia_fittings.gd").new()
 var attire := {}
@@ -63,6 +64,7 @@ static func zone(local: Vector3) -> int:
 static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
+	manager.chapter.art.watch(body,manager)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
 			var base := Vector3(sx*29,0,sz*29)
@@ -96,7 +98,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				for side in [-1,1]:
 					var planter := base+Vector3(0,.4,side*6)
 					road.append([planter,Vector3(18,1,2),STONE,4])
-					road.append([planter+Vector3.UP*.85,Vector3(17,.86,1.8),Color("456955"),0])
+					manager.chapter.street.gardens.bed(planter)
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
 			# Public indoor galleries occupy selected podiums, with an open entrance.
@@ -123,8 +125,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 						manager._solid(body,pillar,Vector3(.85,5,.85))
 				for j in 3:
 					var bench := base+Vector3(j*4-4,.48,0)
-					road.append([bench,Vector3(2.8,.25,.8),GOLD,3])
-					road.append([bench-Vector3.UP*.27,Vector3(2,.3,.6),STEEL,3])
+					manager.chapter.street.arcade.append(Transform3D(Basis.from_scale(Vector3(2.32,1.,1.39)),bench-Vector3.UP*.394))
 					manager._solid(body,bench,Vector3(2.8,.5,.8))
 				road.append([base+Vector3.UP*.025,Vector3(w,.12,d),STONE,4])
 				road.append([base+Vector3.UP*4.9,Vector3(w+1,.18,d+1),GOLD,3])
@@ -168,6 +169,7 @@ func setup(manager):
 	previous_far = city.scene.player.camera.far
 	city.scene.player.camera.far = 398.
 	Venue.prepare(self)
+	art.setup(city)
 	skyline.setup(self)
 	var data = city.scene.world.progress
 	daytime = data.get("aurelia_day",false)==true
@@ -208,6 +210,7 @@ func setup(manager):
 		metal.append([Vector3(side*2,24,-96.7),Vector3(.32,48,.45),GOLD,3])
 	metal.append([Vector3(100,48.7,-102),Vector3(2,1.4,.6),STEEL,3])
 	metal.append([Vector3(100,49.2,-101.67),Vector3(1.7,.6,.06),LIGHT,0])
+	art.watch(body,city)
 	city._batch(body,metal,city.basic)
 	city._batch(body,glass,city.tower_material)
 	_sign("A U R E L I A    /    22 : 37",Vector3(0,6,-97.6))
@@ -258,24 +261,9 @@ func _sign(caption: String,p: Vector3):
 	add_child(label)
 
 func _build_line():
-	var track := []
-	for x in [-3,3]:
-		track.append([Vector3(-10+x,8,0),Vector3(.4,.7,470),STEEL,3])
-	for i in 23:
-		track.append([Vector3(-10,4,i*20-220),Vector3(.85,8,1.1),STONE,4])
-		track.append([Vector3(-10,7.6,i*20-220),Vector3(7,.5,1.1),STEEL,3])
-	city._batch(self,track,city.basic)
 	train = Node3D.new()
 	add_child(train)
-	var cars := []
-	for car in 4:
-		var z := car*12.0
-		cars.append([Vector3(0,0,z),Vector3(4,3.2,11.6),STONE,3])
-		for side in [-1,1]:
-			cars.append([Vector3(side*2.03,-.7,z),Vector3(.09,.23,11.6),GOLD,3])
-			for i in 5:
-				cars.append([Vector3(side*2.05,.36,z+i*2.1-4.2),Vector3(.1,1.15,1.77),STEEL,3])
-	city._batch(train,cars,city.basic)
+	preload("res://native/aurelia_art/elevated.gd").build(self,train)
 
 func _save():
 	city.scene.world.progress["aurelia_stage"] = stage
@@ -308,7 +296,7 @@ func use(rewind: bool) -> bool:
 		ending = "rewind" if rewind else "send"
 		stage = 3
 		pulse = 4.0
-		for mat in [city.tower_material,city.masonry]:
+		for mat in [city.tower_material,city.masonry,art.wall]:
 			mat.set_shader_parameter("reverse_echo",rewind)
 		_save()
 		return true
@@ -330,7 +318,7 @@ func _physics_process(dt: float):
 		_update_roofs(city.scene.player.position)
 	if pulse > 0:
 		pulse = maxf(0.,pulse-dt)
-		for mat in [city.tower_material,city.masonry]:
+		for mat in [city.tower_material,city.masonry,art.wall]:
 			mat.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
 	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
 	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
@@ -431,7 +419,10 @@ func lighting(dark: bool, persist := true):
 		sun.rotation_degrees = Vector3(-54,-38,0)
 		if not raining: sun.light_color = Color("fff1dd")
 		env.fog_sun_scatter = .075
+	art.weather(city,night,raining,daytime)
 	fittings.bulb.emission_energy_multiplier = 2.8 if night else (.63 if raining else .025)
+	for id in cars:
+		cars[id].get_surface_override_material(0).set_shader_parameter("rain",float(raining))
 	headlamp.emission_energy_multiplier = 3.1 if night else (1.55 if raining else .34)
 	if persist:
 		city.scene.world.progress["aurelia_day"] = daytime
@@ -443,15 +434,8 @@ func _build_life():
 	traffic.name = "StreetLife"
 	add_child(traffic)
 	var mobile := OS.has_feature("mobile") or OS.has_feature("ios")
-	var builder := preload("res://native/morozov_parked_cars.gd").new()
-	var axle := preload("res://native/morozov_parked_cars.gd").new()
-	builder.bake_model(false,axle)
-	headlamp = builder.light_material
-	builder.glass.roughness = .112
-	axle._bake()
-	var tail := -1
-	for surface in builder.shared_mesh.get_surface_count():
-		if builder.shared_mesh.surface_get_material(surface)==builder.tail_material: tail = surface
+	var fleet := preload("res://native/aurelia_art/fleet.gd").new(city.Visual.mobile())
+	headlamp = fleet.heads
 	var shape := SphereMesh.new()
 	shape.radial_segments = 10
 	shape.rings = 5
@@ -467,20 +451,9 @@ func _build_life():
 		var actor := Node3D.new()
 		traffic.add_child(actor)
 		actors.append(actor)
-		var parts := []
 		if i % 3 == 0:
 			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
-			var coupe := MeshInstance3D.new()
-			coupe.mesh = builder.shared_mesh
-			var finish := builder.paint.duplicate() as StandardMaterial3D
-			finish.albedo_color = paint
-			finish.clearcoat_enabled = true
-			finish.clearcoat = .77
-			finish.clearcoat_roughness = .18
-			finish.roughness = .29
-			coupe.set_surface_override_material(builder.paint_surface,finish)
-			actor.add_child(coupe)
-			cars[i] = coupe
+			fleet.mount(self,actor,i,paint)
 			var hull := AnimatableBody3D.new()
 			hull.sync_to_physics = false
 			hull.collision_layer = 0
@@ -502,33 +475,13 @@ func _build_life():
 			beam.visible = false
 			actor.add_child(beam)
 			beams[i] = beam
-			tails[i] = builder.tail_material.duplicate()
-			coupe.set_surface_override_material(tail,tails[i])
-			axles[i] = []
-			for z in preload("res://native/coupe_model.gd").WHEEL_Z:
-				var pair := MeshInstance3D.new()
-				pair.mesh = axle.shared_mesh
-				pair.position = Vector3(0,.442,z)
-				coupe.add_child(pair)
-				axles[i].append(pair)
-			parts = [[Vector3(0,.65,0),Vector3(1.8,.65,4.2),paint,3],
-				[Vector3(0,1.15,-.25),Vector3(1.55,.65,2.1),STEEL,3],
-				[Vector3(0,1.49,-.25),Vector3(1.5,.12,1.9),paint,3]]
-			for side in [-1,1]:
-				for end in [-1,1]:
-					parts.append([Vector3(side*.89,.35,end*1.35),Vector3(.32,.65,.68),Color("171c22"),0])
-				parts.append([Vector3(side*.64,.68,-2.12),Vector3(.42,.18,.05),Color("fff2ce"),0])
-				parts.append([Vector3(side*.64,.68,2.12),Vector3(.42,.18,.05),Color("b82d39"),0])
-			city._batch(actor,parts,city.basic)
-			proxies[i] = actor.get_child(-1)
 		else:
 			var walker := Walker.new()
 			actor.add_child(walker)
 			walker.setup(shape,cloth,TONES[i%4],i)
 			walkers[i] = walker
 			attire[i] = fittings.wardrobe(walker,i)
-	builder.free()
-	axle.free()
+
 
 func _update_life(dt: float):
 	var p: Vector3 = city.scene.player.position-HUB
@@ -580,9 +533,8 @@ func _update_life(dt: float):
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
 			cars[i].visible = close
 			proxies[i].visible = not close
-			if close:
-				for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
-				tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
+			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
+			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
 			if distance<29.:
@@ -661,6 +613,7 @@ func set_rain(enabled: bool, persist := true):
 		city.scene.world.save_world()
 
 func _exit_tree():
+	art.release()
 	if is_instance_valid(city):
 		if is_instance_valid(city.scene) and is_instance_valid(city.scene.player):
 			if is_instance_valid(city.scene.player.camera): city.scene.player.camera.far = previous_far

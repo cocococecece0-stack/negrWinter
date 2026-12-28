@@ -18,6 +18,9 @@ void vertex() {
 }
 void fragment() {
 	if (world.y < -0.085) discard;
+	if (world.y<8.14 && abs(world.x-7990.)<2.01 && abs(world.z)<230.) discard;
+	if (world.y<11.85 && abs(world.x-7986.75)<1.28 && abs(world.z-26.)<9.9) discard;
+	if (world.y<3.51 && abs(world.x-7989.)<3.25 && abs(world.z-26.)<3.25) discard;
 	if (world.y < 3.11 && all(lessThan(abs(world.xz-shelter.xy),shelter.zw))) discard;
 	if (world.y < 5.0) {
 		for (int i = 0; i < 4; i++) {
