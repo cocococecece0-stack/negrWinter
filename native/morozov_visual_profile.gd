@@ -70,21 +70,56 @@ static func atmosphere(city, mode: int):
 	var scatter := .19
 	var frost := 0.
 	var dark := false
+	# Sky cover is additive in ProceduralSkyMaterial. Keep the gradient
+	# as horizon scatter and let the photographed layer carry the zenith.
+	if sky.sky_cover!=null and kind!=0:
+		sky.sky_cover = null
+		sky.sky_cover_modulate = Color.WHITE
+		sun.shadow_normal_bias = .85
+		sun.shadow_bias = .045
+		sun.shadow_blur = 1.
+		env.fog_sky_affect = 1.
+		env.fog_light_energy = 1.
+		env.glow_intensity = .46
+		env.glow_bloom = .035
+		env.ssao_radius = 1.45
+		env.ssao_intensity = 1.25
 	if kind==0:
+		if sky.sky_cover==null:
+			sky.sky_cover = preload("res://native/morozov_surface_detail.gd").vram_plate("res://assets/morozov_winter/overcast.png")
+		sky.sky_cover_modulate = [Color("cad5e1"),Color("364256"),Color("abb6bf")][mode]
+		sky.sky_top_color = [Color("435569"),Color("090e17"),Color("637483")][mode]
+		sky.sky_horizon_color = [Color("8998aa"),Color("283244"),Color("9eabb6")][mode]
+		env.fog_light_color = [Color("b8c3d0"),Color("354057"),Color("b5c0cb")][mode]
+		env.fog_sky_affect = [.22,.14,.78][mode]
+		env.fog_light_energy = [.89,.92,.97][mode]
+		sun.shadow_normal_bias = .49
+		sun.shadow_bias = .026
+		sun.shadow_blur = 1.28 if mode!=2 else 1.52
+		env.ssao_radius = .82
+		env.ssao_intensity = 2.15
+		env.glow_bloom = .008
+		env.glow_intensity = .37
 		frost = [.36,.53,.94][mode]
 		dark = mode==1
 		if mode==0:
 			angle = Vector3(-28,-41,0)
-			tint = Color("fff1dc")
-			env.ambient_light_color = Color("a7bed6")
-			env.ambient_light_energy = .56
-			env.fog_density = .0076
-			scatter = .12
+			tint = Color("fff3e5")
+			sun.light_energy = 1.13
+			exposure = .98
+			env.ambient_light_color = Color("bfcedd")
+			env.ambient_light_energy = .46
+			env.fog_density = .0041
+			scatter = .052
 		if mode==2: env.fog_density = .055
 		if dark:
 			angle = Vector3(-42,37,0)
-			tint = Color("accbff")
-			exposure = 1.12
+			tint = Color("b6c8e3")
+			sun.light_energy = .21
+			env.ambient_light_color = Color("465571")
+			env.ambient_light_energy = .37
+			env.fog_density = .012
+			exposure = 1.04
 			scatter = .06
 		elif mode==2:
 			angle = Vector3(-52,-28,0)
@@ -93,7 +128,7 @@ static func atmosphere(city, mode: int):
 		var lamps = city.scene.get_node("WinterStreet")
 		lamps.materials.ice.roughness = .23 if mode==2 else .135
 		lamps.materials.snow.roughness = .93 if mode==2 else .81
-		city.scene.facades.lit_glass.emission_energy_multiplier = [1.35,2.15,1.6][mode]
+		city.scene.facades.lit_glass.emission_energy_multiplier = [.85,1.23,.98][mode]
 	elif kind==1:
 		dark = city.chapter.night
 		var wet: bool = city.chapter.raining

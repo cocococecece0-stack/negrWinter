@@ -155,7 +155,10 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.ao *= 1.-.31*soot;
 	}
 	// Plinth and underside of projecting flashings persist in the shell.
-	surface.colour *= .77+.23*smoothstep(.02,2.4,world.y);
+	// Contact darkening at the foot, below the snow-stained sill band.
+	float base_contact = 1.-smoothstep(.0,.49,world.y);
+	surface.colour *= (.66+.34*smoothstep(.02,2.4,world.y))*(1.-.28*base_contact);
+	surface.ao *= 1.-.58*base_contact;
 	surface.colour *= 1.-.29*(1.-smoothstep(.0,.17,edges.y))*near;
 	float rim = joint_coverage(abs(border-.041),.057,w);
 	vec3 sash = (factory || area==5) ? vec3(.107,.139,.154) : mix(vec3(.42,.38,.29),vec3(.69,.69,.62),room);
@@ -202,7 +205,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		fabric *= 1.-obscured*(.34+.29*blind)*near;
 		float edge = 1.-smoothstep(-.23,-.035,seal);
 		float lit = step((factory ? .73 : .56)+(1.-night)*.255,room);
-		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.68,fract(7.13*room+floor_seed)));
+		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.85,fract(7.13*room+floor_seed)));
 		if (factory) {
 			vec2 glazing = vec2(.025,.52) + vec2(.42,.215)*clamp(q,vec2(0.),vec2(1.));
 			glazing.x += .476*step(.5,run_seed);
@@ -218,7 +221,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float clear = pane*(1.-bar);
 		vec3 frame = mix(reveal,sash,bar*pane);
 		surface.colour = mix(surface.colour,mix(frame,glass,clear),opening_mask);
-		surface.emission = lamp*lit*(.29+night*.85)*fabric*(.52+.48*edge)*opening_mask*clear;
+		surface.emission = lamp*lit*(.22+night*.64)*(.54+.46*fract(room*43.1))*fabric*(.52+.48*edge)*opening_mask*clear;
 		surface.emission += reflected*(.132+.12*grazing)*opening_mask*clear;
 		surface.normal = mix(surface.normal,vec3(.5,.5,1.),opening_mask);
 		surface.rough = mix(surface.rough,mix(.55,.142+.29*stains,clear),opening_mask);
