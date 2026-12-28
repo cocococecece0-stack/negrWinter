@@ -3,6 +3,9 @@ on:
   push:
     branches: ['qa/mobile-xinhai-20261228']
     paths: ['.github/workflows/mobile-gameplay.yml']
+concurrency:
+  group: mobile-touch-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -144,7 +147,7 @@ jobs:
           	print("MOBILE_WALK_DISTANCE ",Vector2(start.x-player.position.x,start.z-player.position.z).length()," initial_yaw=",initial_yaw," end_yaw=",player.rotation.y)
           	assert(Vector2(start.x-player.position.x,start.z-player.position.z).length()>2.0)
           	quit(0)
-                    GDSCRIPT
+          GDSCRIPT
           godot --headless --import > /tmp/import.log 2>&1
           tail -20 /tmp/import.log
           if grep -Ei 'script error|parse error|shader error' /tmp/import.log; then exit 1; fi
