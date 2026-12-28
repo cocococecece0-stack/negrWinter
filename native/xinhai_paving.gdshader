@@ -1,6 +1,5 @@
 shader_type spatial;
-// Same scanned finishes as the street batch. Only the three materials in
-// Xinhai, with stone kerbs, tactile paving and a rain response on the canal.
+// All ground batches share this opaque pass, including the distant ring.
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
@@ -12,19 +11,157 @@ uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D asphalt_r : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.;
 uniform bool night = false;
+uniform bool economy = false;
+#include "res://native/xinhai_surfaces/ground.gdshaderinc"
 varying flat float kind;
 varying flat float top;
 varying vec3 world;
 varying vec2 metres;
-void vertex(){
+
+void vertex() {
 	kind = round(INSTANCE_CUSTOM.r*4.);
-	world = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz-vec3(12000.,0.,0.);
+	// Subtract the 12 km hub before adding the vertex. Preserve millimetre
+	// joints, even on a whole 100 m cell and on the distant combined batch.
+	world = (MODEL_MATRIX[3].xyz-vec3(12000.,0.,0.)) + mat3(MODEL_MATRIX)*VERTEX;
 	top = NORMAL.y;
 	BINORMAL = abs(top)>.5 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	TANGENT = cross(BINORMAL,NORMAL);
 	metres = vec2(dot(world,TANGENT),dot(world,BINORMAL));
 }
-void fragment(){
+
+// The scan contains four 50 cm courses. Stagger along real bed joints.
+// Use the unbroken gradients so the UV jump does not fetch a grey mip.
+Ground xh_flags(vec2 p, vec2 dx, vec2 dy, bool turn, vec3 tint) {
+	vec2 a = turn ? p.yx : p;
+	vec2 du = (turn ? dx.yx : dx)*.5;
+	vec2 dv = (turn ? dy.yx : dy)*.5;
+	float row = floor(a.y*2.-.012);
+	float seed = xh_hash(vec2(row,3.));
+	float flip = seed>.52 ? 1. : -1.;
+	vec2 uv = vec2(a.x*.5*flip+seed,a.y*.5);
+	du.x *= flip;
+	dv.x *= flip;
+	vec3 scan = textureGrad(cement,uv,du,dv).rgb;
+	vec2 arm = textureGrad(cement_arm,uv,du,dv).rg;
+	vec2 tilt = xh_slope(textureGrad(cement_n,uv,du,dv).rg);
+	tilt.x *= flip;
+	float joint = 1.-smoothstep(.62,.87,arm.r);
+	vec3 granite = mix(scan*vec3(.86,1.05,1.41),vec3(xh_luma(scan)),.56);
+	granite *= tint*(.91+.17*seed)*(1.-.28*joint);
+	return Ground(granite,turn ? tilt.yx : tilt,arm.r,.93*arm.g,0.);
+}
+
+// A second, oblique repair course interrupts the repeated longitudinal
+// cracks. Follow the orientation of both sets of aggregate and normals.
+Ground xh_road(vec2 p, float lane, float close_up, float width, bool along_x) {
+	vec2 q = along_x ? p.yx : p;
+	vec2 uv = q/3.;
+	vec3 tar = texture(asphalt,uv).rgb;
+	vec2 tilt = xh_slope(texture(asphalt_n,uv).rg);
+	float grain = texture(asphalt_r,uv).r;
+	float patch = xh_noise(q*vec2(.43,.23)+vec2(.347,-3.));
+	if (!economy && close_up>0.) {
+		mat2 rotation = mat2(vec2(.6,.8),vec2(-.8,.6));
+		vec2 fill_uv = rotation*uv + vec2(.43,.36);
+		float fade = smoothstep(.405,.594,patch+.19*(grain-.77))*close_up;
+		tar = mix(tar,texture(asphalt,fill_uv).rgb*.81,fade);
+		tilt = mix(tilt,transpose(rotation)*xh_slope(texture(asphalt_n,fill_uv).rg),fade);
+		grain = mix(grain,texture(asphalt_r,fill_uv).r,fade);
+	}
+	float fissure = smoothstep(.833,.97,grain)*(1.-smoothstep(.015,.09,xh_luma(tar)));
+	float track = 1.-smoothstep(.085,.49,abs(abs(lane-2.46)-.77));
+	float crown = smoothstep(.22,.8,patch);
+	// Paint has losses on the aggregate and breaks down at turn-ins.
+	float line = 1.-smoothstep(.036,.056+width,abs(lane-4.44));
+	line *= smoothstep(.58,.75,grain-.05*patch)*(1.-fissure);
+	line *= 1.-smoothstep(.065,.31,width);
+	tar *= vec3(.75,.83,.89)*(.88+.27*crown-.14*track);
+	tar = mix(tar,vec3(.49,.43,.285)*(.59+.57*grain),line);
+	float rough = .245+.69*grain-.108*track-.09*line;
+	tilt *= (.94-.22*track-.37*line);
+	return Ground(tar,along_x ? tilt.yx : tilt,1.-.4*fissure,rough,0.);
+}
+
+// 30 cm tactile units. Ribs run along the route, warning studs replace
+// them at bridge approaches. The edge profile affects the normal.
+void xh_tactile(inout Ground s, vec2 p, float width, bool warning) {
+	vec2 tile = mod(p+.15,.30)-.15;
+	vec2 bead = mod(p+.03,.06)-.03;
+	float groove = min(.15-abs(tile.x),.15-abs(tile.y));
+	float bevel = 1.-smoothstep(.001,.004+width,groove);
+	vec2 offset = warning ? bead : vec2(0.,bead.y);
+	float r = length(offset);
+	float rib = smoothstep(.004,.013,r)*(1.-smoothstep(.013,.019+width,r));
+	float detail = 1.-smoothstep(.007,.037,width);
+	s.tilt = mix(s.tilt*.32, offset*(.53/max(r,.001)),rib*detail);
+	float y = xh_luma(s.albedo);
+	s.albedo = vec3(.465,.226,.042)*(.62+2.86*y)*(1.-.58*bevel*detail);
+	s.rough = .68-.16*rib*detail;
+	s.ao *= 1.-.35*bevel*detail;
+}
+
+Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
+	vec2 local = xh_cell(p);
+	vec2 b = abs(local);
+	float z = abs(p.y);
+	float lane = min(b.x,b.y);
+	float pixel = max(.0005,max(length(dx),length(dy)));
+	bool road = z>=50.;
+	bool bridge = z<=10. && b.x<4.02;
+	bool turn = b.x<b.y;
+	if (close_up<=0.) {
+		// The distant ring needs only the dominant diffuse and its mip chain.
+		bool tar = road && lane<5.;
+		vec3 coarse = tar ? texture(asphalt,p/3.).rgb*vec3(.75,.83,.89) :
+			vec3(xh_luma(texture(cement,p*.5).rgb))*vec3(1.83,1.93,1.94);
+		return Ground(coarse,vec2(0.),1.,.81,0.);
+	}
+	vec4 site = street_site(p);
+	Ground s;
+	if (road && lane<4.995) {
+		s = xh_road(p,lane,close_up,pixel,!turn);
+	} else if (road && lane<5.195) {
+		vec2 q = vec2(turn ? p.y : p.x,lane-5.095);
+		s = xh_precast(q,turn ? dx.yx : dx,turn ? dy.yx : dy,pixel,turn);
+		float side = sign(turn ? local.x : local.y);
+		float lip = (1.-smoothstep(.0,.016+pixel,lane-4.995))*close_up;
+		if (turn) s.tilt.x = side*(s.tilt.x-.56*lip);
+		else s.tilt.y = side*(s.tilt.y-.56*lip);
+		s.albedo *= 1.-.44*lip;
+	} else {
+		bool rotated = bridge || (road && turn);
+		vec3 tint = vec3(1.92,2.12,2.16);
+		if (bridge) tint = vec3(1.21,1.45,1.52);
+		else if (road) {
+			float lot = xh_hash(floor(p*.01+.5));
+			tint = mix(vec3(1.54,1.73,1.87),vec3(2.07,2.,1.85),lot);
+			if (lane < 5.70) tint *= .64;
+		} else if (z<11.5 || (z>17. && z<18.5)) {
+			tint = vec3(.87,1.11,1.22);
+		} else if (z>18.5) {
+			tint = vec3(1.86,1.79,1.62);
+		}
+		s = xh_flags(p,dx,dy,rotated,tint);
+		if (!road && !bridge && abs(z-15.65)<.15) {
+			xh_tactile(s,vec2(p.x,z-15.65),pixel,b.x<4.2);
+			s.tilt.y *= sign(p.y);
+		}
+	}
+	if (close_up>0.) {
+		float joint = 1.-smoothstep(.59,.89,s.ao);
+		float patch = xh_noise(p*.27+13.7);
+		s.albedo *= mix(1.,.83+.31*patch,close_up)*(1.-.27*site.y*close_up);
+		s.ao *= 1.-.55*site.y*close_up;
+		if (!economy && site.x+joint>.17) xh_deposit(s,p,site.x*(.38+.78*patch),joint,close_up);
+		if (rain>0.) {
+			vec2 wet = xh_wetness(p,site.z,site.w,joint,rain);
+			xh_dampen(s,wet*close_up,road && lane<5. ? .82 : 1.);
+		}
+	}
+	return s;
+}
+
+void fragment() {
 	float d = length(VERTEX);
 	float close_up = 1.-smoothstep(30.,92.,d);
 	vec3 color = COLOR.rgb;
@@ -32,130 +169,40 @@ void fragment(){
 	float alloy = 0.;
 	vec3 bump = vec3(.5,.5,1.);
 	vec2 arm = vec2(1.,rough);
-	vec3 glow = vec3(0.);
-	if(kind==3.){
+	float depth = .48;
+	if (kind==3.) {
+		// Preserve the finish of the existing non-ground batch.
 		vec2 st = metres*.4;
 		color *= .68+1.7*dot(texture(metal,st).rgb,vec3(.21,.72,.07));
-		if(d<92.) bump = texture(metal_n,st).rgb;
+		if (d<92.) bump = texture(metal_n,st).rgb;
 		arm = texture(metal_arm,st).rg;
 		rough = .26+.55*arm.g;
 		alloy = .28;
-	} else if(kind==4.){
-		// Physical seams and aggregate come from one 2 m paving scan.
-		vec2 slab = metres*.5;
-		vec3 stone = texture(cement,slab).rgb;
-		color *= .32+3.45*stone;
-		rough = .79;
-		if(d<92.){
-			bump = texture(cement_n,slab).rgb;
-			arm = texture(cement_arm,slab).rg;
-			rough = mix(rough,clamp(arm.g,.36,.96),close_up);
-		}
-		if(top>.5 && world.y<.03){
-			vec2 block = abs(mod(world.xz+50.,100.)-50.);
-			vec2 pixel = max(fwidth(metres),vec2(.009));
-			color *= mix(1.,arm.r,close_up*.45);
-			if(abs(world.z)<=10. && block.x<4.02){
-				float gap = abs(block.x-2.93);
-				float band = 1.-smoothstep(.012,.036+pixel.x,abs(gap-.19));
-				color = mix(color,vec3(.04,.105,.117),1.-smoothstep(.17,.22,gap));
-				color = mix(color,vec3(.47,.235,.065),band);
-				alloy = .51*band;
-				rough -= .24*band;
-			} else {
-				float route = abs(world.z)<50. ? abs(block.y-14.) : min(block.x,block.y);
-				float lane = abs(route-1.85);
-				float rim = 1.-smoothstep(.14,.19+pixel.x,lane);
-				float ribs = .74+.21*cos(lane*71.)*(1.-smoothstep(.01,.13,pixel.x));
-				color = mix(color,vec3(.58,.32,.11)*ribs,rim*close_up);
-				if(abs(world.z)>50. && route<5.18){
-					vec2 lane_uv = world.xz*.44;
-					float pavement = 1.-smoothstep(4.92,5.15,route);
-					float grit = texture(asphalt_r,lane_uv).r;
-					vec3 tar = texture(asphalt,lane_uv).rgb;
-					float track = (1.-smoothstep(.05,.86,abs(route-2.61)))*close_up;
-					tar *= vec3(.78,.84,.87)*(1.-.19*track);
-					tar = mix(tar,vec3(.88,.78,.52),1.-smoothstep(.047,.081+pixel.x,abs(route-4.51)));
-					color = mix(color,tar,pavement);
-					rough = mix(rough,.46+.37*grit-.12*track,pavement);
-					if(d<92.) bump = mix(bump,texture(asphalt_n,lane_uv).rgb,pavement);
-					arm = mix(arm,vec2(1.,grit),pavement);
-				}
-				color *= 1.-.33*(1.-smoothstep(0.,.95,abs(abs(world.z)-10.)))*step(4.,block.x);
+	} else if (kind==4.) {
+		if (top>.5 && world.y<.03) {
+			Ground s = xh_ground(world.xz,dFdx(world.xz),dFdy(world.xz),close_up);
+			color = s.albedo;
+			rough = s.rough;
+			alloy = s.alloy;
+			arm.r = s.ao;
+			bump.xy = .5 + s.tilt*vec2(.5,-.5);
+			depth = 1.;
+		} else {
+			vec2 slab = metres*.5;
+			color *= .32+3.45*texture(cement,slab).rgb;
+			rough = .79;
+			if (d<92.) {
+				bump = texture(cement_n,slab).rgb;
+				arm = texture(cement_arm,slab).rg;
+				rough = mix(rough,clamp(arm.g,.36,.96),close_up);
 			}
-			if(abs(world.x)<50. && abs(world.z)>10. && abs(world.z)<50.){
-				// A dark aggregate strip, expansion cuts and a recessed linear
-				// drain between the promenade and the market frontage.
-				float z = abs(world.z);
-				float cut = abs(mod(world.x+1.075,2.15)-1.075);
-				float border = 1.-smoothstep(.59,.64,abs(z-17.65));
-				if(border>0.){
-					vec2 st = world.xz*.44;
-					float grain = texture(asphalt_r,st).r;
-					color = mix(color,texture(asphalt,st).rgb*.83,border);
-					bump = mix(bump,texture(asphalt_n,st).rgb,border*close_up);
-					rough = mix(rough,.42+.4*grain,border);
-				}
-				float joint = (1.-smoothstep(.006,.018+pixel.x,cut))*close_up;
-				float drain = 1.-smoothstep(.074,.092+pixel.y,abs(z-18.38));
-				float slots = .52+.43*cos(world.x*86.)*(1.-smoothstep(.018,.069,pixel.x));
-				color *= 1.-.36*joint;
-				color = mix(color,vec3(.054,.063,.053)*slots,drain);
-				alloy = max(alloy,drain*.62);
-				arm.r *= 1.-.55*drain-.12*joint;
-				if(world.z<0. && abs(z-20.3)<1.48){
-					// Contact under the five cafe sets, including the shadow side.
-					float seat = clamp(round((world.x+33.)/3.3),0.,2.)*3.3-33.;
-					float dx = min(abs(world.x-seat),min(abs(world.x-18.),abs(world.x-32.)));
-					float r = length(vec2(dx*.83,z-20.3));
-					float contact_ao = 1.-smoothstep(.21,1.38,r);
-					color *= 1.-.36*contact_ao;
-					arm.r *= 1.-.54*contact_ao;
-				}
-				float recess = max(0.,25.-z);
-				float facade = (1.-smoothstep(12.9,14.,abs(block.x-26.)))*(1.-smoothstep(25.,25.2,z));
-				float contact = facade*(1.-smoothstep(0.,1.46,recess));
-				color *= 1.-.37*contact;
-				arm.r *= 1.-.54*contact;
-				if(night || rain>0.){
-					vec3 r = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-					float t = (24.6-z)/max(.05,r.z*sign(world.z));
-					float hit = world.x+r.x*t;
-					float y = r.y*t;
-					float front = (1.-smoothstep(12.,13.,abs(abs(hit)-26.)))*step(z,24.6);
-					float gap = abs(mod(hit-26.*sign(hit),4.3)-2.15);
-					float sign_light = (1.-smoothstep(1.29,1.77,gap))/(1.+4.*abs(y-2.94));
-					glow += vec3(1.,.48,.18)*(.22*contact+.47*rain*front*sign_light)*(night ? 1. : .46);
-				}
-			}
-			if(rain>0.){
-				// Water collects in the joints before it films the crowns.
-				float wet = clamp(.25+2.7*(1.-arm.r)+.26*(1.-arm.g),0.,1.)*rain*close_up;
-				float basin = textureLod(asphalt_r,world.xz*.038,3.).r;
-				float film = wet*smoothstep(.43,.72,basin+.18*(1.-arm.g));
-				rough = mix(rough,.24-.14*film,wet);
-				float grazing = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
-				glow += vec3(.11,.15,.18)*film*grazing*grazing;
-				if(abs(world.z)<21.){
-					vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-					vec2 spot = world.xz+ray.xz*(4.16/max(.11,ray.y));
-					vec2 light = abs(mod(spot+50.,100.)-50.)-vec2(17.,10.2);
-					glow += vec3(.91,.42,.16)*film/(1.+dot(light,light));
-				}
-				color *= 1.-wet*.38;
-				bump.xy = mix(bump.xy,vec2(.5),wet*.58);
-			}
-			if(night && abs(world.z)<25.){
-				vec2 delta = vec2(mod(block.x-4.5,11.)-5.5,abs(world.z)-9.71);
-				glow += vec3(.21,.078,.016)*close_up/(1.+.53*dot(delta,delta));
-			}
+			depth = .78;
 		}
 	}
 	ALBEDO = color;
 	AO = mix(1.,arm.r,close_up);
 	METALLIC = alloy;
-	EMISSION = glow;
 	ROUGHNESS = rough;
 	NORMAL_MAP = bump;
-	NORMAL_MAP_DEPTH = (kind==4. ? .78 : .48)*close_up;
+	NORMAL_MAP_DEPTH = depth*close_up;
 }

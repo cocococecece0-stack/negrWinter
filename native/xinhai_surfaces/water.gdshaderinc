@@ -1,0 +1,111 @@
+#include "res://native/xinhai_surfaces/ripples.gdshaderinc"
+#ifdef XH_TRACE
+#include "res://native/xinhai_surfaces/screen_ray.gdshaderinc"
+#endif
+
+// Retained for the district's shared material API. No proxy buildings are
+// reconstructed from these arrays. A miss sees only the actual sky colours.
+uniform vec4 heights[9];
+uniform vec4 rises[9];
+uniform vec4 ferries = vec4(90.);
+uniform bool full_detail = false;
+uniform bool night = false;
+uniform float rain = 0.;
+uniform vec3 horizon : source_color = vec3(.94,.68,.50);
+uniform vec3 zenith : source_color = vec3(.15,.26,.46);
+varying vec3 canal;
+
+// Project towards the embankment, the nearest crossing or the moving
+// berth. Distances are in the same local metres as the streamed strips.
+float canal_distance(vec2 p, vec3 ray, float boat, float cell) {
+	float tx = (mod(-sign(ray.x)*p.x-4.12,100.)) / max(.015,abs(ray.x));
+	float tz = (10.-p.y*sign(ray.z)) / max(.015,abs(ray.z));
+	float crossing = min(tx, 74.);
+	float bank = tz + smoothstep(2.35, 7.5, tz*ray.y) * 14.5 / max(.015,abs(ray.z));
+	float t = mix(bank,crossing,1.-smoothstep(tz-.8,tz+.8,tx));
+	if (cell >= -1. && cell <= 2. && abs(boat)<9.) {
+		vec2 delta = vec2(26.+100.*cell,boat)-p;
+		float along = dot(delta,ray.xz) / max(.05,dot(ray.xz,ray.xz));
+		float off = length(delta - ray.xz*along);
+		float berth = (1.-smoothstep(1.82,2.62,off))*step(.05,along);
+		t = mix(t,min(t,max(.2,along-1.7)),berth*(1.-smoothstep(3.,4.,along*ray.y)));
+	}
+	return clamp(t,.15,74.);
+}
+
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz - vec3(12000.,0.,0.);
+	canal = origin + mat3(MODEL_MATRIX) * VERTEX;
+	vec2 eye = CAMERA_POSITION_WORLD.xz - vec2(12000.,0.);
+	float active_wave = 1.-smoothstep(24.,42.,distance(eye, canal.xz));
+	float h = swell(canal.xz,TIME).x * active_wave * (1.+.32*rain);
+	VERTEX.y += h / max(length(MODEL_MATRIX[1].xyz), .001);
+	canal.y += h;
+}
+
+void fragment() {
+	vec2 p = canal.xz;
+	float dist = length(VERTEX);
+	float pixel = length(fwidth(p));
+	float bank = max(0., 10.-abs(p.y));
+	float near_wave = 1.-smoothstep(24.,99.,dist);
+	vec2 slope = swell(p,TIME).yz * (1.+.32*rain);
+	slope += capillaries(p,TIME,pixel,full_detail) * (1.+.69*rain);
+	float cell = floor(p.x*.01+.5);
+	float boat = ferries[int(clamp(cell+1.,0.,3.))];
+	if (cell >= -1. && cell <= 2. && abs(boat)<9. && dist<44.) {
+		vec2 delta = p - vec2(cell*100.+26.,boat);
+		vec2 hull = max(abs(delta)-vec2(1.68,1.88),vec2(0.));
+		float r = length(hull);
+		slope += sign(delta)*hull/max(r,.01) * (.047*exp(-.9*r)*sin(13.*r-TIME*4.3));
+	}
+	if (rain > 0. && dist<37.) {
+		float fade = 1.-smoothstep(.012,.064,pixel);
+		slope += impact(p*1.23, TIME*1.38) * (.23*rain*fade);
+	}
+	vec3 n = normalize(vec3(-slope.x*near_wave, 1., -slope.y*near_wave));
+	vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
+	vec3 ray = reflect(-eye,n);
+	float cos_i = clamp(dot(eye,n),0.,1.);
+	// Schlick, air -> liquid water (IOR 1.333). More sediment at the toe.
+	float fresnel = .02037 + .97963*pow(1.-cos_i,5.);
+	float depth = mix(.32, 2.85,smoothstep(.05,3.1,bank));
+	float path = depth / sqrt(.4372 + .5628*cos_i*cos_i);
+	// Grazing rays into the quay receive little open sky. Limit the bright
+	// horizon on screen exits, without reflecting fabricated colours.
+	float aperture = mix(.23,1.,smoothstep(.015,.49,ray.y));
+	vec3 incident = aperture * mix(horizon,zenith,smoothstep(.015,.71,ray.y));
+#ifdef XH_TRACE
+#ifndef XH_COLOR_ONLY
+	vec2 projection_z = vec2(PROJECTION_MATRIX[2].z, PROJECTION_MATRIX[3].z);
+	float behind = view_distance(SCREEN_UV, projection_z) + VERTEX.z;
+	path = min(path, max(.0,behind / max(VIEW.z, .09)));
+#endif
+	if (dist < 80. && ray.y > .005) {
+		vec3 direction = mat3(VIEW_MATRIX)*ray;
+#ifdef XH_COLOR_ONLY
+		vec4 hit = project_scene(VERTEX, direction, PROJECTION_MATRIX, canal_distance(p,ray,boat,cell));
+#else
+		vec4 hit = reflected_scene(VERTEX, direction, PROJECTION_MATRIX, full_detail);
+		if (hit.a < .99 && full_detail) {
+			// Thin silhouettes can fall between depth samples. Fill the
+			// missing fraction with this frame's projected bank colour.
+			vec4 bank_hit = project_scene(VERTEX,direction,PROJECTION_MATRIX,canal_distance(p,ray,boat,cell));
+			incident = mix(incident,bank_hit.rgb,.81*bank_hit.a*(1.-smoothstep(48.,80.,dist)));
+		}
+#endif
+		incident = mix(incident, hit.rgb, hit.a*(1.-smoothstep(48.,80.,dist)));
+	}
+#endif
+	vec3 transmission = exp(-vec3(1.56,.81,.67)*path);
+	vec3 deep = vec3(.009,.064,.069);
+	vec3 bed = vec3(.079,.112,.081);
+	float shade = .47+.53*smoothstep(.0,1.17,bank);
+	ALBEDO = mix(deep,bed,transmission) * shade * (1.-fresnel);
+	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
+	ROUGHNESS = .105 + .073*rain + .13*(1.-near_wave);
+	SPECULAR = .36;
+	// Supply incident radiance to the BRDF, leaving specular highlights,
+	// directional shadows and the environment's exposure in the engine.
+	RADIANCE = vec4(incident, 1.);
+}
