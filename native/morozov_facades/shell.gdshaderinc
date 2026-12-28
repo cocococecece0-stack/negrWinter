@@ -119,6 +119,9 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	bool balcony = (area==0 && row>0 && !setback) && (street && row<4 ?
 		(column==1 || column==4) : column==(((face+yard)&1)==0 ? 4 : 1));
 	balcony = balcony || (area==1 && street && row>0 && row<4 && variant==1 && column==1);
+	if (street && (area==4 || area==5) && row>=(area==5 ? 1 : 2)) {
+		balcony = column==(((face+yard)&1)==0 ? 4 : 1);
+	}
 	vec2 local = (uv-vec2(.5,.51))*bay_m;
 	vec2 opening = vec2(.33,.275)*bay_m;
 	vec2 delta = abs(local)-opening;

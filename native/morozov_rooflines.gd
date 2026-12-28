@@ -234,6 +234,15 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 				m.box(Vector3(0,.24,.06),Vector3(20.,.57,.19),ZINC)
 				for row in range(1,floors):
 					_ledge(m,Vector3(0,row*3.15,.095),Vector3(20.14,.185,.29),enamel)
+		if not yard and not back_only and district in [4,5]:
+			# Keep both street returns in their existing cached surface.
+			# Leave entrances and the separate stairwell stack unobstructed.
+			var bay_x := 5. if (variant+face)%2==0 else -5.
+			var first_row := 1 if district==5 else 2
+			for floor_id in range(first_row,floors):
+				var glazed := (floor_id+face+variant)%4==1
+				_loggia(m,bay_x,floor_id*3.15,enamel,glazed,district==5)
+			_ledge(m,Vector3(bay_x,h-.05,.77),Vector3(3.22,.19,1.67),SNOW,Kit.SNOW)
 		if district==5 and yard!=back_only:
 			Parts.tag(m,first,Parts.STREET if mobile else Parts.SERVICE_PC)
 			continue
@@ -308,6 +317,33 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 		if not factory or face==1:
 			_condenser(m,6.66 if (variant+face)%2 else -6.66,4.33+3.15*((face+variant)%mini(3,floors-1)))
 	return library.assembled(m)
+
+# Pressed sheet apron with side returns, separate snow rails and the
+# occasional enclosed winter garden. Narrow mullions drop from the far LOD.
+func _loggia(m: Kit, x: float, y: float, paint: Color, glazed: bool, tower: bool):
+	var depth := 1.41 if tower else 1.19
+	var apron := paint.darkened(.29) if tower else paint
+	_ledge(m,Vector3(x,y+.12,depth*.5),Vector3(3.05,.21,depth+.18),STONE)
+	m.jamb(Vector3(x,y+.70,depth),Vector3(2.94,1.,.10),apron,Kit.PAINT)
+	for side in [-1.,1.]:
+		var line := Vector3(x+side*1.46,y+.21,0.)
+		var flank: Vector3 = Vector3.BACK*(depth+.04)*side
+		var a: Vector3 = line+Vector3.BACK*(depth+.04)*(.5-.5*side)
+		m.face(a,a+Vector3.UP,a+Vector3.UP+flank,a+flank,apron,Kit.PAINT)
+	_ledge(m,Vector3(x,y+1.23,depth),Vector3(3.,.085,.17),SNOW,Kit.SNOW)
+	if glazed:
+		m.jamb(Vector3(x,y+1.99,depth-.075),Vector3(2.92,1.48,.12),GLASS,Kit.GLASS)
+		_ledge(m,Vector3(x,y+2.8,depth*.5),Vector3(3.14,.15,depth+.24),STONE)
+	m.fine_detail = true
+	for side in [-1.,1.]:
+		m.box(Vector3(x+side*1.46,y+1.24,depth*.5),Vector3(.11,.074,depth+.1),SNOW,Kit.SNOW)
+		if glazed:
+			m.box(Vector3(x+side*1.43,y+2.,depth*.5),Vector3(.075,1.54,depth),GLASS,Kit.GLASS)
+	for j in 4:
+		var post := x+(j-1.5)*.953
+		m.jamb(Vector3(post,y+(1.45 if glazed else .68),depth+.069),
+			Vector3(.058,2.59 if glazed else 1.04,.063),STONE if glazed else ZINC,Kit.METAL)
+	m.fine_detail = false
 
 # Continuous courses have no exposed rear. Leave thin end caps off
 # at secondary LOD, keep the profile above and below eye level.
