@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+PROFILE llvmpipe (LLVM 20.1.2, 256 bits) mobile n=3
+01-snow (960, 540) draws=87 prim=142035 shadow=25108 static_MiB=73.6 video_MiB=467.1 median_ms=380.091 p95_ms=386.929 banks=2 texture_MiB=407.2 buffer_MiB=21.5
+02-tower (960, 540) draws=32 prim=23182 shadow=888 static_MiB=73.4 video_MiB=423.1 median_ms=179.421 p95_ms=1089.23 banks=11 texture_MiB=365.8 buffer_MiB=18.9
+03-bakery (960, 540) draws=54 prim=32974 shadow=12524 static_MiB=73.0 video_MiB=422.9 median_ms=781.414 p95_ms=784.341 banks=7 texture_MiB=365.8 buffer_MiB=18.7
+north-day (960, 540) draws=49 prim=75083 shadow=720 static_MiB=74.2 video_MiB=467.1 median_ms=500.588 p95_ms=577.174 banks=0 texture_MiB=407.2 buffer_MiB=21.5
+station-day (960, 540) draws=54 prim=43453 shadow=480 static_MiB=73.0 video_MiB=422.9 median_ms=179.994 p95_ms=500.296 banks=7 texture_MiB=365.8 buffer_MiB=18.7
+foundry-day (960, 540) draws=55 prim=32435 shadow=1632 static_MiB=73.1 video_MiB=422.8 median_ms=135.553 p95_ms=741.459 banks=7 texture_MiB=365.8 buffer_MiB=18.6
+port-day (960, 540) draws=43 prim=27473 shadow=2636 static_MiB=73.4 video_MiB=422.4 median_ms=127.845 p95_ms=128.323 banks=9 texture_MiB=365.8 buffer_MiB=18.2
+academy-day (960, 540) draws=52 prim=44165 shadow=1092 static_MiB=73.1 video_MiB=421.8 median_ms=132.878 p95_ms=152.862 banks=6 texture_MiB=365.8 buffer_MiB=17.6
+tv-day (960, 540) draws=54 prim=41211 shadow=1332 static_MiB=73.6 video_MiB=423.1 median_ms=174.952 p95_ms=175.155 banks=6 texture_MiB=365.8 buffer_MiB=18.9
+plant-day (960, 540) draws=44 prim=45139 shadow=2948 static_MiB=73.1 video_MiB=421.4 median_ms=150.807 p95_ms=158.013 banks=7 texture_MiB=365.8 buffer_MiB=17.2
+airfield-day (960, 540) draws=48 prim=20046 shadow=504 static_MiB=72.5 video_MiB=422.4 median_ms=89.611 p95_ms=105.838 banks=7 texture_MiB=365.8 buffer_MiB=18.2
+north-road-close (960, 540) draws=60 prim=129908 shadow=30124 static_MiB=74.3 video_MiB=467.1 median_ms=218.811 p95_ms=227.005 banks=2 texture_MiB=407.2 buffer_MiB=21.5
+north-kerb-close (960, 540) draws=52 prim=121432 shadow=29424 static_MiB=74.3 video_MiB=467.1 median_ms=194.941 p95_ms=195.341 banks=2 texture_MiB=407.2 buffer_MiB=21.5
+north-evening (960, 540) draws=87 prim=142035 shadow=24724 static_MiB=74.3 video_MiB=467.1 median_ms=377.819 p95_ms=391.368 banks=2 texture_MiB=407.2 buffer_MiB=21.5
+auto (960, 540) draws=68 prim=130838 shadow=26260 static_MiB=74.3 video_MiB=467.1 median_ms=341.484 p95_ms=344.909 banks=2 texture_MiB=407.2 buffer_MiB=21.5
