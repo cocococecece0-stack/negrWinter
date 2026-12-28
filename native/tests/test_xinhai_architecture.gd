@@ -13,7 +13,7 @@ func _run():
 		assert(facades.trim.get_shader_parameter("timber"+suffix).get_width()==1024)
 	assert(facades.paving.get_shader_parameter("cement")!=city.basic.get_shader_parameter("cement"))
 	assert(facades.trim==load("res://native/xinhai_trim.tres"))
-	var high: bool = not city.Visual.mobile() and city.Visual.selected()==2
+	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA
 	assert(facades.trim.get_shader_parameter("inlay").get_width()==(4096 if high else 1024))
 	assert(facades.paving.get_shader_parameter("asphalt")==city.basic.get_shader_parameter("asphalt"))
 	for suffix in ["","_n","_arm"]:

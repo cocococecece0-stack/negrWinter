@@ -8,12 +8,6 @@ const BASALT := Color("57716b")
 const REED := Color("90a450")
 const INK := Color("114443")
 
-# This builder loads with the city scene even when the north cell is absent.
-# Defer until the SceneTree exists for --script and normal scene entry alike.
-static func _static_init():
-	if not Engine.is_editor_hint():
-		preload("res://native/xinhai_surfaces/visit.gd").register.call_deferred()
-
 func _plane(center: Vector3, width: float, depth: float, tint: Color, kind: int):
 	var x := Vector3.RIGHT*width*.5
 	var z := Vector3.BACK*depth*.5

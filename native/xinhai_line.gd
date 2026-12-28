@@ -85,6 +85,10 @@ func setup(manager):
 	for i in 3: _station(i)
 	_refresh()
 	_pose(0.)
+	var surfaces := preload("res://native/xinhai_surfaces/visit.gd").new()
+	surfaces.name = "Surfaces"
+	surfaces.city = city
+	add_child(surfaces)
 
 func _label(at: Vector3, angle: float, size: float) -> Label3D:
 	var label := Label3D.new()
