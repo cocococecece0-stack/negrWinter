@@ -1,6 +1,7 @@
 extends RefCounted
 ## The street furniture and planted verges are culled per streamed tile.
 const PROPS := ["painted_wooden_bench", "metal_trash_can", "fire_hydrant"]
+var arcade: Array[Transform3D] = []
 var meshes := {}
 var finishes := {}
 var lens_mesh := CylinderMesh.new()
@@ -90,6 +91,9 @@ func furnish(body: StaticBody3D, manager, station: bool):
 	gardens.finish(body)
 	for id in PROPS:
 		var placements: Array[Transform3D] = []
+		if id=="painted_wooden_bench":
+			placements.append_array(arcade)
+			arcade.clear()
 		for side in [-1,1]:
 			for end in [-1,1]:
 				var pos := Vector3(10.6*side,-.09,21.0*end)

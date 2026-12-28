@@ -125,8 +125,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 						manager._solid(body,pillar,Vector3(.85,5,.85))
 				for j in 3:
 					var bench := base+Vector3(j*4-4,.48,0)
-					road.append([bench,Vector3(2.8,.25,.8),GOLD,3])
-					road.append([bench-Vector3.UP*.27,Vector3(2,.3,.6),STEEL,3])
+					manager.chapter.street.arcade.append(Transform3D(Basis.from_scale(Vector3(2.32,1.,1.39)),bench-Vector3.UP*.394))
 					manager._solid(body,bench,Vector3(2.8,.5,.8))
 				road.append([base+Vector3.UP*.025,Vector3(w,.12,d),STONE,4])
 				road.append([base+Vector3.UP*4.9,Vector3(w+1,.18,d+1),GOLD,3])

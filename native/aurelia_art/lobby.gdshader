@@ -7,6 +7,11 @@ uniform sampler2D stone_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D alloy_diff : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D alloy_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D alloy_arm : filter_linear_mipmap, repeat_enable;
+uniform bool enclosed = false;
+uniform bool panel = false;
+uniform sampler2D oak_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D oak_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D oak_arm : filter_linear_mipmap, repeat_enable;
 uniform vec3 horizon : source_color;
 uniform float night;
 uniform float wet;
@@ -15,6 +20,10 @@ varying vec2 metres;
 varying flat float seed;
 void vertex(){
 	finish = UV.x;
+	if(panel){
+		float code = round(INSTANCE_CUSTOM.r*4.);
+		finish = code==4. ? 0. : (code==3. ? 1. : 5.);
+	}
 	vec3 up = abs(NORMAL.y)>.94 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	TANGENT = normalize(cross(up,NORMAL));
 	BINORMAL = cross(NORMAL,TANGENT);
@@ -23,14 +32,25 @@ void vertex(){
 	seed = lot_hash(floor(MODEL_MATRIX[3].xz*.0625));
 }
 void fragment(){
-	vec3 base = COLOR.rgb*COLOR.rgb;
+	vec3 base = panel ? COLOR.rgb : COLOR.rgb*COLOR.rgb;
 	vec3 glow = vec3(0.);
 	float metal = 0.;
 	float rough = .58;
 	float shade = 1.;
 	vec3 n = vec3(.5,.5,1.);
 	float detail = 1.-smoothstep(19.,63.,length(VERTEX));
-	if(finish==2.) {
+	if(finish==7.) {
+		vec2 st = metres.yx*.5;
+		vec3 orm = texture(oak_arm,st).rgb;
+		base = texture(oak_diff,st).rgb*(.77+1.84*base);
+		n = texture(oak_nor_gl,st).grb;
+		rough = .28+.43*orm.g;
+		shade = orm.r;
+	} else if(finish==2. && enclosed) {
+		base *= .47;
+		rough = .134;
+		metal = .28;
+	} else if(finish==2.) {
 		vec2 v = vec2(dot(TANGENT,VIEW),dot(BINORMAL,VIEW));
 		float f = clamp(dot(NORMAL,VIEW),.01,1.);
 		vec2 grid = metres/vec2(4.9,3.65)+vec2(.5,-.078);

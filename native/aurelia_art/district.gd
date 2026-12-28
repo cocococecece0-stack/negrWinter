@@ -3,6 +3,8 @@ extends RefCounted
 ## and all collision owners keep their identity across a fast-travel boundary.
 var street := ShaderMaterial.new()
 var podium := preload("res://native/aurelia_art/podium.gd").new()
+var indoor: ShaderMaterial
+var panels: ShaderMaterial
 var lobby := ShaderMaterial.new()
 var quay: ShaderMaterial
 var curbs: ShaderMaterial
@@ -27,6 +29,11 @@ func setup(city):
 	scan(lobby,"stone","streets/concrete_slab_wall_02")
 	for ch in ["diff","nor_gl","arm"]:
 		lobby.set_shader_parameter("alloy_"+ch,load("res://assets/"+("architecture/" if ch=="arm" else "")+"blue_metal_plate_"+ch+"_1k.jpg"))
+	scan(lobby,"oak","streets/dark_wood")
+	indoor = lobby.duplicate()
+	indoor.set_shader_parameter("enclosed",true)
+	panels = indoor.duplicate()
+	panels.set_shader_parameter("panel",true)
 	street.shader = preload("res://native/aurelia_art/avenue.gdshader")
 	street.set_shader_parameter("parcels",ImageTexture.create_from_image(preload("res://native/aurelia_art/parcels.gd").survey()))
 	street.set_shader_parameter("macro_asphalt",load("res://assets/morozov_v3/road.png"))
