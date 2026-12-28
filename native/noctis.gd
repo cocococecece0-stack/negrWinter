@@ -107,7 +107,7 @@ func _refresh():
 		var on := progress>i
 		bridges[i].visible = on
 		bridges[i].collision_layer = 1 if on else 0
-		lights[i].emission = Color("68f6ea") if on else Color("fd8742")
+		lights[i].emission = Color("85b3ba") if on else Color("d48541")
 		lights[i].albedo_color = lights[i].emission
 
 func _arrive(index: int, reverse: bool):

@@ -6,8 +6,8 @@ const KEY := "noctis_belfry"
 const STONE := Color("555169")
 const INK := Color("282637")
 const BRASS := Color("cc9658")
-const BLUE := Color("59dfef")
-const ROSE := Color("ed789b")
+const BLUE := Color("86b3bf")
+const ROSE := Color("c36748")
 const UP := 32.
 const TRIP := 6.
 const LAND := Vector3(-4,0,0)
@@ -106,13 +106,7 @@ func _tower():
 		_sign(Vector3(-2.3,y+2.6,0),"Спуск" if y>0 else "Подъём · 32 м")
 	Finishes.batch(city,body,a,true)
 	add_child(lift)
-	var car := [[Vector3(0,-.24,0),Vector3(3.6,.28,3.6),BRASS,3],
-		[Vector3(0,3.1,0),Vector3(3.6,.25,3.6),INK,4]]
-	for edge in [-1,1]:
-		car.append([Vector3(0,.5,1.7*edge),Vector3(3.5,1.2,.14),BRASS,3])
-		for side in [-1,1]:
-			car.append([Vector3(1.68*side,1.5,1.68*edge),Vector3(.16,3.2,.16),INK,3])
-	Finishes.batch(city,lift,car)
+	Spire.carriage(lift)
 	_sign(Vector3(-30,2.8,0),"Колокольня →")
 	_sign(Vector3(-2,UP+2.6,-11),"Архив")
 	_sign(Vector3(-2,UP+2.6,11),"Обсерватория")
@@ -151,18 +145,7 @@ func _hall(side: int):
 func _library(body):
 	body.add_child(stacks)
 	stacks.position.y = 6.
-	var books := []
-	for side in [-1,1]:
-		for z in [-7,0,7]:
-			var base := Vector3(8*side,0,z)
-			for edge in [-1,1]:
-				books.append([base+Vector3(0,2,2.7*edge),Vector3(1.4,4,.16),INK,4])
-			for shelf in 5:
-				books.append([base+Vector3(0,shelf*.85,0),Vector3(1.5,.15,5.5),BRASS,3])
-				for j in 9:
-					var h := .42+posmod(j+z+shelf,4)*.09
-					books.append([base+Vector3(0,shelf*.85+h*.5+.06,j*.56-2.24),Vector3(1,h,.46),[STONE,ROSE,INK,BRASS][(j+shelf)%4],0])
-	Finishes.batch(city,stacks,books)
+	Spire.library(stacks)
 	# Shelves retract to the ceiling. Separate collision follows the resting state.
 	var racks := StaticBody3D.new()
 	racks.name = "Racks"
@@ -173,13 +156,7 @@ func _library(body):
 func _sky(body):
 	body.add_child(orbits)
 	orbits.position.y = 6.
-	var stars := []
-	for j in 24:
-		var angle := j*TAU/24.
-		var ray := Vector3(cos(angle),0,sin(angle))
-		stars.append([ray*7.,Vector3(.46,.38,.46),BRASS,3])
-		if j%3==0: stars.append([ray*4.+Vector3.UP*sin(angle)*2.,Vector3(.75,.75,.75),BLUE,0])
-	Finishes.batch(city,orbits,stars)
+	Spire.firmament(orbits)
 	for i in 3:
 		var hoop := TorusMesh.new()
 		hoop.inner_radius = 2.+i*1.55
@@ -212,21 +189,11 @@ func _indicator(origin: Vector3, side: int):
 func _bell():
 	add_child(bell)
 	bell.position = BELL+Vector3(1.4,9,0)
-	var bronze := _metal(BRASS)
-	for i in 4:
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = [.62,.94,1.18,1.54][i]
-		mesh.bottom_radius = [.94,1.18,1.54,1.98][i]
-		mesh.height = .82
-		mesh.radial_segments = 24
-		var piece := MeshInstance3D.new()
-		piece.mesh = mesh
-		piece.material_override = bronze
-		piece.position.y = -.41-.82*i
-		bell.add_child(piece)
+	var rest: Array[Transform3D] = [Transform3D.IDENTITY]
+	var kit = preload("res://assets/noctis/kit.gd")
+	kit.place(bell,"PR_Bourdon","Bourdon",rest,26.,98.,"peal")
 	bell.add_child(clapper)
-	Finishes.batch(city,clapper,[[Vector3(0,-2,0),Vector3(.19,4,.19),INK,3],
-		[Vector3(0,-4,0),Vector3(.62,.62,.62),BRASS,3]])
+	kit.place(clapper,"PR_Tongue","Tongue",rest,19.,80.,"peal")
 	var base := _body(BELL)
 	var parts := []
 	_stone(base,parts,Vector3(2,.49,0),Vector3(1.2,1.18,1.8),INK)

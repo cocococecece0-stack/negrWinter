@@ -171,3 +171,86 @@ static func crown(body: Node3D, sky: Node3D):
 		for s: int in [-1,1]:
 			city.lancet(Vector3(s*1.18,4.54,2.6),1.4,h-.98,M.PANES[i%3])
 	M.place(sky,city.bake(),"InvertedChoir",190.)
+
+# The tread, rails and canopy move together on the existing 32 m car.
+static func carriage(lift: Node3D):
+	var m := M.new()
+	m.box(Vector3(0,-.24,0),Vector3(3.6,.27,3.6),M.IRON,M.METAL)
+	for k in 12:
+		m.box(Vector3((k-5.5)*.291,-.127,0),Vector3(.285,.054,3.52),Color("805136"),M.ASH)
+	for side: int in [-1,1]:
+		m.pose = Transform3D(Basis(Vector3.UP,PI if side<0 else 0.),Vector3(0,0,1.68*side))
+		for s: int in [-1,1]:
+			var p := Vector3(1.68*s,-.08,0)
+			m.taper(p,3.23,.098,.078,M.IRON,M.METAL)
+			for h: float in [.06,1.1,2.61]:
+				m.taper(p+Vector3.UP*h,.138,.152,.124,M.BRONZE,M.METAL)
+			m.beam(p+Vector3.UP*2.41,Vector3(.93*s,3.07,0),.092,.086,M.BRONZE)
+		for h: float in [.08,1.09,3.04]:
+			m.box(Vector3(0,h,0),Vector3(3.55,.11,.16),M.BRASS,M.METAL)
+		for j in 6:
+			var foot := Vector3((j-2.5)*.535,.13,0)
+			m.beam(foot,foot+Vector3.UP*.93,.038,.048,M.IRON)
+			for s: int in [-1,1]:
+				m.beam(foot,foot+Vector3(.249*s,.46,0),.037,.045,M.BRONZE)
+				m.beam(foot+Vector3(.249*s,.46,0),foot+Vector3.UP*.9,.037,.045,M.BRONZE)
+	m.pose = Transform3D.IDENTITY
+	m.box(Vector3(0,3.14,0),Vector3(3.6,.13,3.6),Color("744e34"),M.ASH)
+	m.pose = Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.UP*3.05)
+	m.wheel(Vector3.ZERO,1.36,.066,M.BRASS,M.METAL,24)
+	m.wheel(Vector3.ZERO,.64,.05,M.AMBER,M.LIGHT)
+	for j in 12:
+		var r := m.radial(j*TAU/12.)
+		m.strip(r*.624,r*1.36,.051,Vector3.BACK,M.BRONZE)
+	M.place(lift,m.bake(),"Carriage",52.)
+
+# A two-sided cabinet uses the inversion transform of the archive. The
+# spine tools and bindings are only present in the close index buffer.
+static func library(stacks: Node3D):
+	var m := M.new()
+	var poses: Array[Transform3D] = []
+	var leather := [Color("843e2c"),Color("59322e"),Color("434e43"),Color("4b3741"),Color("9b7346")]
+	for s: int in [-1,1]:
+		for z: int in [-7,0,7]:
+			poses.append(Transform3D(Basis(Vector3.UP,s*PI*.5),Vector3(s*8,0,z)))
+		m.box(Vector3(2.68*s,2.,0),Vector3(.14,4.,1.46),Color("55382c"),M.ASH)
+		for depth: float in [-.665,.665]:
+			m.taper(Vector3(2.68*s,0,depth),4.,.102,.085,M.BRONZE,M.METAL)
+	for shelf in 5:
+		var y := shelf*.83
+		m.box(Vector3(0,y,0),Vector3(5.5,.13,1.49),Color("86583e"),M.ASH)
+		for j in 21:
+			var h := .395+.047*posmod(11*j+3*shelf,7)
+			var x := (j-10)*.242
+			var tint: Color = leather[posmod(3*j+shelf,5)]
+			var p := Vector3(x,y+.067+h*.5,0)
+			var depth := 1.18+.074*sin(j*4.+shelf)
+			m.box(p,Vector3(.232,h,depth),tint,M.CLOTH)
+			m.fine_detail = true
+			for s: int in [-1,1]:
+				var at := p+Vector3(0,0,depth*.5*s)
+				m.box(at,Vector3(.207,h*.99,.052),tint,M.ASH)
+				for k: float in [-.33,.24,.34]:
+					m.box(at+Vector3.UP*h*k,Vector3(.218,.023,.071),M.BRONZE,M.METAL)
+				m.box(at+Vector3.UP*.027,Vector3(.138,.089,.064),M.BONE,M.CLOTH)
+			m.fine_detail = false
+	m.box(Vector3(0,4.,0),Vector3(5.59,.125,1.53),M.BRONZE,M.METAL)
+	m.repeat_on(stacks,poses,"Bindings",65.)
+
+static func firmament(orbits: Node3D):
+	var m := M.new()
+	for j in 24:
+		var angle := j*TAU/24.
+		var axis := Vector3(cos(angle),0,sin(angle))
+		var point := axis*7.
+		m.beam(point,Vector3(cos(angle+PI/12.),0,sin(angle+PI/12.))*7.,.054,.072,M.BRONZE)
+		m.taper(point-Vector3.UP*.31,.31,.016,.174,M.BRASS,M.METAL,6)
+		m.taper(point,.31,.174,.016,M.BRASS,M.METAL,6)
+		if j%3: continue
+		var planet := axis*4.+Vector3.UP*sin(angle)*2.
+		m.beam(point,planet,.04,.05,M.BRASS)
+		for k in 6:
+			var a := k*PI/6.
+			var b := a+PI/6.
+			m.taper(planet-Vector3.UP*.389*cos(a),.389*(cos(a)-cos(b)),maxf(.002,.389*sin(a)),maxf(.002,.389*sin(b)),M.AMBER if k==2 else M.BRONZE,M.GLASS if k==2 else M.METAL,10)
+	M.place(orbits,m.bake(),"Epicycle",70.)

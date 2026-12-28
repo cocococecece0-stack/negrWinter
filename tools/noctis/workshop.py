@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 family, profile, target = sys.argv[sys.argv.index('--')+1:]
 assert bpy.app.version[:3] == (5,3,1)
 assert profile in ('mobile','pc','mobile_far')
-assert family in ('ironwork','cargo','benches')
+assert family in ('ironwork','cargo','benches','peal')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.system = 'METRIC'
 bpy.context.preferences.filepaths.save_version = 0

@@ -21,7 +21,7 @@ func _run():
 		assert(atlas.get_width()==1024 and atlas.get_image().has_mipmaps())
 		count += 1
 	assert(count==18)
-	for family in ["ironwork","cargo","benches"]:
+	for family in ["ironwork","cargo","benches","peal"]:
 		var records := {}
 		for profile in Profiles:
 			var source := (load(Kit.Finish.ROOT+family+"_"+profile+".glb") as PackedScene).instantiate()
