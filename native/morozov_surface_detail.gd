@@ -82,6 +82,7 @@ static func apply(mat: StandardMaterial3D, kind: String) -> void:
 static func winter_ground(mat: ShaderMaterial, active: bool) -> void:
 	if (mat.get_shader_parameter("winter_mix") != null) == active: return
 	var street = load("res://native/north/street.gd")
+	mat.set_shader_parameter("pressure_atlas",street._plate("res://assets/ground/winter_press.png") if active else null)
 	for key in ["diff","nor_gl","arm"]:
 		var suffix := "" if key=="diff" else ("_n" if key=="nor_gl" else "_arm")
 		var path := "res://assets/north/asphalt_snow_%s.jpg" % key

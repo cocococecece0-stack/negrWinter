@@ -1,6 +1,7 @@
 // Morozov roads. Scalar controls are snow retained after ploughing,
 // truck traffic, iron-rich grime and salt. Boundaries follow Districts.region.
 // Blend the service regimes over 60 m to avoid a seam bisecting a crossroads.
+#include "res://native/morozov_press.gdshaderinc"
 uniform sampler2D winter_mix : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D winter_mix_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D winter_mix_arm : repeat_enable, filter_linear_mipmap;
@@ -41,7 +42,12 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float drift = texture(snow,uv_m*.047).r;
 	float grit = clamp(2.9*(crust.g-.15),-.36,.64);
 	float scatter = (drift-.68)*.74+.25*grit;
-	vec2 wheels = wheel_contact(road,.84+.15*zone.y,yard ? 2.26 : 3.38,zone.y);
+	float lane = yard ? 2.26 : 3.38;
+	float axle = .84+.15*zone.y;
+	vec2 block = mod(pos+50.,100.)-50.;
+	vec2 sign_lane = sign(block);
+	vec2 center = vec2(lane)+.105*sin(pos.yx*.153+sign_lane*1.72)+.035*sin(pos.yx*.47);
+	vec2 wheels = wheel_contact(road-center,axle,0.,zone.y);
 	float pile = smoothstep(.64,1.04,edge+scatter*.38);
 	float packed = smoothstep(.11,.75,zone.x*.62+pile*.55+scatter+.32*storm+.13);
 	float clear = (.63*wheels.x+.24*wheels.y)*(1.-.37*storm);
@@ -62,4 +68,20 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	normal_map = mix(normal_map,snow_normal,cover);
 	strength *= (1.-.60*glaze)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover);
+	float footprint = max(length(dFdx(uv_m)),length(dFdy(uv_m)));
+	float visible = 1.-smoothstep(.013,.054,footprint);
+	if (visible>.01 && wheels.x>.01) {
+		vec2 d = abs(road-center)-axle;
+		bool lateral = abs(d.y)<abs(d.x);
+		float delta = lateral ? d.y : d.x;
+		float travel = lateral ? pos.x : -pos.y;
+		float flip = lateral ? -sign(block.y)*(sign(road.y-center.y)) : sign(block.x)*sign(road.x-center.x);
+		float phase = (lateral ? sign_lane.y : sign_lane.x)*.117;
+		if (abs(delta)<.199) {
+			vec4 mark = press_stamp(vec2(delta,travel+phase),vec2(step(.56,zone.y),0.),footprint);
+			mark.x *= flip;
+			if (lateral) mark.xy = mark.yx;
+			press_snow(mark,visible*(.31+.63*packed)*(1.-.32*storm),albedo,rough,normal_map,ao);
+		}
+	}
 }
