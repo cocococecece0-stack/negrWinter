@@ -40,7 +40,10 @@ void fragment() {
 	float shade = mix(.79,1.,shelter);
 	vec3 green = leaf.rgb*mix(vec3(1.),COLOR.rgb,.55)*vec3(.95,1.23,1.04);
 	// Cold diffuse skylight, not emissive snow or an overall scene grade.
-	vec3 powder = mix(snow*vec3(.91,.955,.997),vec3(dot(snow,vec3(.213,.715,.072)))*vec3(.95,1.035,1.10),storm);
+	// The photographed, compact snow averages 0.48 linear. Fresh powder
+	// is less absorbent (~0.66 here), but retains the scan's local relief.
+	float grain = dot(snow,vec3(.213,.715,.072));
+	vec3 powder = mix(snow*vec3(.91,.955,.997),(.31+.73*grain)*vec3(.95,1.,1.045),storm);
 	green = mix(green,green*vec3(.88,1.13,1.18),storm);
 	vec3 orm = texture(needle_arm,UV).rgb;
 	vec3 relief = texture(needle_n,UV).rgb;
@@ -54,7 +57,7 @@ void fragment() {
 	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(face+up*(.36+.42*cover));
 	NORMAL_MAP = relief;
-	NORMAL_MAP_DEPTH = .76*(1.-smoothstep(9.,24.,length(VERTEX)));
+	NORMAL_MAP_DEPTH = .76*(1.-.52*cover*storm)*(1.-smoothstep(9.,24.,length(VERTEX)));
 	METALLIC = 0.;
 	AO = mix(1.,orm.r,.78)*shade;
 	ALBEDO = mix(green,powder,cover);
