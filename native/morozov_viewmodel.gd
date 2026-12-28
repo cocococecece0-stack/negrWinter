@@ -5,7 +5,10 @@ var arms: Array[Node3D] = []
 var base_positions: Array[Vector3] = []
 var coat := StandardMaterial3D.new()
 var cuff := StandardMaterial3D.new()
-var leather := StandardMaterial3D.new()
+var grips: Array[ShaderMaterial] = []
+var curl := Vector2(.28,.28)
+var fall_speed := 0.
+var lift := 0.
 var pads := StandardMaterial3D.new()
 var metal := StandardMaterial3D.new()
 var indicator := StandardMaterial3D.new()
@@ -30,7 +33,6 @@ func _ready() -> void:
 	sphere.rings = 6
 	_material(coat, Color("3d4b51"), .90)
 	_material(cuff, Color("252e34"), .95)
-	_material(leather, Color("323c41"), .83)
 	_material(pads, Color("20282d"), .92)
 	_material(metal, Color("5c6870"), .46, .55)
 	_material(indicator, Color("69bdc7"), .38)
@@ -45,6 +47,8 @@ func _ready() -> void:
 		coat.normal_enabled = true
 		coat.normal_scale = .68
 		coat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var profile := "mobile" if preload("res://native/morozov_visual_profile.gd").mobile() else "pc"
+	var gloves: Node = load("res://assets/living/gloves_"+profile+".glb").instantiate()
 	for side in [-1, 1]:
 		var arm := Node3D.new()
 		arm.name = "LeftGlove" if side < 0 else "RightGlove"
@@ -55,7 +59,17 @@ func _ready() -> void:
 		arms.append(arm)
 		base_positions.append(base)
 		_build_arm(arm, float(side))
+		var glove := ShaderMaterial.new()
+		glove.shader = preload("res://native/living/grip.gdshader")
+		glove.set_shader_parameter("side",float(side))
+		glove.set_shader_parameter("weave",load("res://assets/denim_fabric_diff_1k.jpg"))
+		glove.set_shader_parameter("fibres",coat.normal_texture)
+		glove.set_shader_parameter("orm",load("res://assets/living/denim_arm.jpg"))
+		grips.append(glove)
+		var source: MeshInstance3D = gloves.find_child("Left" if side<0 else "Right",true,false)
+		_piece(arm,source.mesh,glove,Vector3.ZERO)
 		_bake_arm(arm)
+	gloves.free()
 
 func _material(mat: StandardMaterial3D, color: Color, roughness: float, metallic := 0.0) -> void:
 	mat.albedo_color = color
@@ -90,23 +104,12 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
 	_piece(parent, shape, mat, pos)
 
 func _build_arm(parent: Node3D, side: float) -> void:
-	# Tapered padded sleeve, raised seam, elastic cuff, glove palm and
-	# four curved fingers with distinct knuckle reinforcement.
+	# Tapered padded sleeve, raised seam, elastic cuff under the fitted glove.
 	_rod(parent, Vector3(side * .03, -.035, .24), Vector3(0, 0, -.044), .089, .057, coat)
 	_oval(parent, Vector3(side * .015, -.012, .087), Vector3(.154, .142, .22), coat)
 	for z in [.13, .04]:
 		_rod(parent, Vector3(-.049, .042, z), Vector3(.049, .042, z), .004, .004, cuff)
 	_rod(parent, Vector3(0, 0, .004), Vector3(0, 0, -.073), .062, .052, cuff)
-	_oval(parent, Vector3(0, -.003, -.111), Vector3(.113, .077, .124), leather)
-	_oval(parent, Vector3(0, .031, -.112), Vector3(.089, .023, .072), pads)
-	for i in 4:
-		var x := (float(i) - 1.5) * .024
-		var length := [.044, .058, .061, .050][i] as float
-		_oval(parent, Vector3(x, -.011, -.157), Vector3(.026, .045, .046), leather)
-		_oval(parent, Vector3(x, -.031, -.167 - length * .25), Vector3(.024, .038, length), leather)
-		_oval(parent, Vector3(x, .009, -.153), Vector3(.023, .011, .025), pads)
-	var thumb := _oval(parent, Vector3(-side * .056, -.019, -.11), Vector3(.065, .048, .045), leather)
-	thumb.rotation.y = side * .55
 	# Compact wrist instrument, a visual cue for the rewind interaction.
 	if side > 0:
 		_box(parent, Vector3(0, .052, -.019), Vector3(.071, .021, .065), pads)
@@ -155,11 +158,13 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 	sprint_blend = lerpf(sprint_blend, float(sprinting) * motion_blend, ease)
 	air_blend = lerpf(air_blend, float(not grounded), ease)
 	if grounded and not was_grounded:
-		landing = air_blend
+		landing = air_blend*smoothstep(1.2,7.,fall_speed)
+	fall_speed = maxf(0.,-velocity.y)
+	lift = lerpf(lift,clampf(velocity.y*.007,-.036,.036),ease)
 	was_grounded = grounded
 	landing *= exp(-9.0 * dt)
 	sway = sway.lerp(Vector2.ZERO, ease)
-	stride_phase = fposmod(stride_phase + dt * speed * 2.15, TAU)
+	stride_phase = fposmod(stride_phase + dt * speed * 2.15 * (1.-air_blend), TAU)
 	var reach := 0.0
 	if not action.is_empty():
 		action_time += dt
@@ -176,9 +181,13 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 		gestures[i] = move_toward(gestures[i], target, 7. * dt)
 		var gesture := gestures[i]
 		var arm := arms[i]
+		var hand := .27+.39*sprint_blend+.1*motion_blend-.134*air_blend
+		hand = lerpf(hand,1. if action=="break" else .04,gesture)
+		curl[i] = lerpf(curl[i],hand,ease)
+		grips[i].set_shader_parameter("grip",curl[i])
 		arm.position = base_positions[i] + Vector3(
 			side * sin(phase) * .016 * motion_blend - sway.x * .12 - side * gesture * .11,
-			sin(clock * 2.1) * .004 + cos(phase) * .020 * motion_blend - landing * .035 + gesture * .18,
+			sin(clock * 2.1) * .004 + cos(phase) * .020 * motion_blend - lift - landing * .035 + gesture * .18,
 			sin(phase) * .039 * motion_blend + sprint_blend * .045 + air_blend * .025 - gesture * .16)
 		arm.rotation = Vector3(
 			.04 + sin(phase) * .16 * motion_blend - sprint_blend * .14 - gesture * .33 + sway.y,
