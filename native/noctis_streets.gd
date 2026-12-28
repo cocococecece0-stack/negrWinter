@@ -139,31 +139,15 @@ func _machine(i: int, body, a: Array):
 	body.add_child(pivot)
 	machines.append(pivot)
 	pivot.position = Vector3(0,4,94)
-	var parts := []
 	for side in [-1,1]:
 		var p := Vector3(side*7,1.1,90)
 		night._block(body,a,p,Vector3(3,2.4,11),INK)
 	Market.interior(body,i,pivot)
 	night._block(body,a,Vector3(0,.7,94),Vector3(5,1.6,5),STONE)
-	match i:
-		0:
-			parts.append([Vector3.ZERO,Vector3(.24,6,.24),GOLD,3])
-			for k in 8:
-				var radial := Vector3(cos(k*PI/4.),0,sin(k*PI/4.))
-				parts.append([radial*2.,Vector3(.68,1.6,.68),COLORS[i],0])
-				parts.append([radial*2.+Vector3.UP*1.5,Vector3(.1,1.5,.1),GOLD,3])
-			parts.append([Vector3.UP*2.3,Vector3(4.7,.2,4.7),INK,3])
-		1:
-			for k in 12:
-				a.append([pivot.position+Vector3(sin(k*PI/6.),cos(k*PI/6.),0)*2.5,Vector3(.32,.48,.4),GOLD,3])
-			parts.append([Vector3.UP,Vector3(.18,2.3,.2),COLORS[i],0])
-			parts.append([Vector3(-.64,0,0),Vector3(1.4,.28,.2),GOLD,3])
-		2:
-			for side in [-1,1]:
-				a.append([pivot.position+Vector3(side*2,0,0),Vector3(.34,6,.4),GOLD,3])
-			parts.append([Vector3.ZERO,Vector3(3.7,.7,3),COLORS[i],0])
-			parts.append([Vector3.UP*1.4,Vector3(.5,3,.5),GOLD,3])
-	Finishes.batch(city,pivot,parts)
+	# Geometry is built by Market on the same three animated pivots.
+	if i==2:
+		for side in [-1,1]:
+			a.append([pivot.position+Vector3(side*2,0,0),Vector3(.34,6,.4),GOLD,3])
 
 func _crossing(i: int):
 	var at := Vector3(50.+100*i,0,70)

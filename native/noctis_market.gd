@@ -29,12 +29,6 @@ static func procession(parent: Node3D):
 			poses.append(Transform3D(Basis.IDENTITY,p))
 		Kit.place(parent,"PR_Vesper","Procession%d"%start,poses,22.,111.)
 
-static func _case(m: M, p: Vector3):
-	m.box(p+Vector3.UP*.36,Vector3(1.1,.72,.84),OAK,M.ASH)
-	for h: float in [.07,.65]:
-		m.box(p+Vector3.UP*h,Vector3(1.17,.11,.92),WALNUT,M.ASH)
-	m.beam(p+Vector3(-.49,.11,.45),p+Vector3(.49,.62,.45),.124,.08,VELLUM,M.ASH)
-
 static func _gear(m: M, p: Vector3, r: float, teeth: int):
 	m.wheel(p,r,r*.18,M.BRASS,M.METAL,teeth)
 	m.wheel(p,r*.26,r*.21,M.BRONZE,M.METAL,8)
@@ -119,6 +113,8 @@ static func _stall(i: int) -> M:
 	return m
 
 static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
+	var casks: Array[Transform3D] = []
+	var sacks: Array[Transform3D] = []
 	var coffers: Array[Transform3D] = []
 	var trays: Array[Transform3D] = []
 	var apples: Array[Transform3D] = []
@@ -129,6 +125,11 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
 		coffers.append(pose*Transform3D(Basis(Vector3.UP,.22*side),Vector3(-side*2.11,1.088,.58)))
 		if j%3==1:
 			coffers.append(pose*Transform3D(Basis(Vector3.UP,-.14*side),Vector3(-side*2.11,1.434,.58)))
+		var at := Vector3(1.85*side,1.085,-.86)
+		casks.append(pose*Transform3D(Basis(Vector3.UP,.26*j),at))
+		for k in 2:
+			var scale := 1.+.13*cos(i+j+k)
+			sacks.append(pose*Transform3D(Basis(Vector3.UP,2.*k+j).scaled(Vector3.ONE*scale),Vector3((.18-.65*k)*side,1.086,-.46+.14*j)))
 		var tray := pose*Transform3D(Basis(Vector3.UP,.16*j).scaled(Vector3.ONE*1.58),Vector3(side*2.1,1.087,1.38))
 		trays.append(tray)
 		for k in 8:
@@ -138,6 +139,8 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
 			var item := tray*Transform3D(Basis(Vector3.UP,k*2.4)*Basis(Vector3.RIGHT,.24*cos(k)).scaled(Vector3.ONE*.81),offset)
 			if (k+i+j)%4==0: fruit.append(item)
 			else: apples.append(item)
+	Kit.place(body,"PR_Cask","Casks",casks,16.,52.,"benches")
+	Kit.place(body,"PR_Sack","Sacks",sacks,13.,41.,"benches")
 	var stock := M.Surface.stock()
 	Kit.place(body,"PR_Coffer","Cases",coffers,24.,56.,"cargo",stock)
 	Kit.place(body,"PR_Pannier","Wicker",trays,18.,52.,"cargo",stock)
@@ -187,7 +190,12 @@ static func square(body: Node3D, i: int):
 			2:
 				m.panel(at+Vector3.BACK*.15,.89,1.2,VELLUM)
 				for j in 4: m.panel(at+Vector3(0,.36-j*.21,.18),.61,.062,M.IRON)
-	_stock(body,poses,i)
+	# Separate AABBs keep the near tier reachable on either side of the square.
+	for row in 2:
+		var goods := Node3D.new()
+		goods.name = "Wares%d"%row
+		body.add_child(goods)
+		_stock(goods,poses.slice(3*row,3*row+3),i+row)
 	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
 	M.place(body,m.bake(),"GuildFront",161.)
 
@@ -233,6 +241,12 @@ static func _roof(m: M, i: int, far := false):
 
 static func interior(body: Node3D, i: int, pivot: Node3D):
 	var m := M.new()
+	var volumes: Array[Transform3D] = []
+	var tools: Array[Transform3D] = []
+	var cases: Array[Transform3D] = []
+	var fixtures := Node3D.new()
+	fixtures.name = "Implements"
+	body.add_child(fixtures)
 	# Workbenches share the old 3 x 11 m collision volumes.
 	for s: int in [-1,1]:
 		m.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(7*s,0,90))
@@ -253,7 +267,11 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 				1:
 					m.box(p+Vector3.UP*.75,Vector3(1.42,1.5,.29),WALNUT,M.ASH)
 					_gear(m,p+Vector3(0,.78,.17),.6,12)
-				2: _case(m,p)
+				2:
+					if k%2:
+						cases.append(m.pose*Transform3D(Basis(Vector3.UP,.09*k),p))
+					else:
+						volumes.append(m.pose*Transform3D(Basis(Vector3.UP,-.22),p))
 			m.fine_detail = true
 			for tier in 2:
 				var q := Vector3(p.x,3.88+tier*1.06,-.76)
@@ -264,6 +282,10 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 					for j in 3:
 						var h := .45+.09*posmod(k+tier+j,5)
 						m.box(q+Vector3(j*.36-.36,h*.5,0),Vector3(.31,h,.52),CLOTH[(j+i)%3] if j else VELLUM,M.CLOTH)
+			if k%2==0:
+				tools.append(m.pose*Transform3D(Basis(Vector3.UP,-.78+.24*k),p+Vector3(-.31,0,.77)))
+				m.fine_detail = false
+				continue
 			# Hammers and chisels on the block.
 			m.beam(p+Vector3(-.46,.06,.56),p+Vector3(.24,.06,.8),.074,.09,OAK,M.ASH)
 			m.box(p+Vector3(.24,.11,.8),Vector3(.16,.18,.44),M.ASHLAR,M.METAL)
@@ -297,18 +319,31 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	# The counter lies between the worker and the live machinery.
 	m.box(Vector3(0,1.08,7.65),Vector3(3.22,.14,1.32),OAK,M.ASH)
 	m.panel(Vector3(0,.5,8.27),2.84,.87,WALNUT,M.ASH)
-	for k in 3:
-		m.box(Vector3(k*.71-.67,1.18,7.72),Vector3(.54,.045,.73),VELLUM,M.CLOTH,Basis(Vector3.UP,.17*k))
+	volumes.append(m.pose*Transform3D(Basis(Vector3.UP,-.18),Vector3(-.58,1.152,7.93)))
+	tools.append(m.pose*Transform3D(Basis(Vector3.UP,1.28),Vector3(.98,1.152,7.96)))
+	Kit.place(fixtures,"PR_Folio","Registers",volumes,16.,32.,"benches")
+	Kit.place(fixtures,"PR_Plane","Planes",tools,15.,33.,"benches")
+	if not cases.is_empty():
+		Kit.place(fixtures,"PR_Coffer","TypeCases",cases,14.,32.,"cargo",M.Surface.stock())
+	for j in 4:
+		m.box(Vector3(.27,1.159+j*.013,7.75),Vector3(.39,.012,.52),VELLUM,M.CLOTH,Basis(Vector3.UP,.052*j))
+	m.taper(Vector3(-1.2,1.15,7.64),.13,.093,.06,M.IRON,M.METAL)
+	m.beam(Vector3(-1.2,1.21,7.64),Vector3(-1.09,1.61,7.67),.019,.019,M.BRASS)
 	var machine := M.new()
 	m.pose.origin.z = 94.
 	match i:
 		0:
 			m.rose(Vector3(0,4.52,-3.5),2.82,M.PANES[0])
+			var vesper: Array[Transform3D] = []
+			machine.taper(Vector3.DOWN*2.55,5.37,.15,.1,M.BRASS,M.METAL)
 			for j in 8:
 				var ray := Vector3(cos(j*PI*.25),0,sin(j*PI*.25))
-				for y: float in [-.95,.8]:
-					machine.taper(ray*2.+Vector3.UP*y,.16,.62,.44,M.BRONZE,M.METAL,6)
-				machine.taper(ray*2.+Vector3.UP*-.66,1.32,.48,.51,M.AMBER,M.LIGHT,6)
+				var hook := ray*2.+Vector3.UP*1.76
+				machine.beam(Vector3.UP*2.43,hook,.119,.138,M.BRONZE)
+				machine.beam(hook,ray*2.+Vector3.UP*.89,.052,.053,M.BRASS)
+				machine.beam(hook,Vector3(cos((j+1)*PI*.25)*2.,1.76,sin((j+1)*PI*.25)*2.),.11,.13,M.IRON)
+				vesper.append(Transform3D(Basis.from_scale(Vector3.ONE*1.26),ray*2.))
+			Kit.place(pivot,"PR_Vesper","Carousel",vesper,17.,37.)
 		1:
 			var p := Vector3(0,4,-.36)
 			m.wheel(p,3.05,.32,M.BRASS,M.METAL,36)
@@ -322,7 +357,9 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 				m.beam(Vector3(3.*s,1.24,-.51),Vector3(2.6*s,4.,-.51),.25,.33,M.BRONZE)
 			machine.pose = Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
 			_gear(machine,Vector3.BACK*.18,.43,12)
-			machine.strip(Vector3.BACK*.13,Vector3(0,2.2,.13),.095,Vector3.BACK,M.AMBER,M.LIGHT)
+			machine.beam(Vector3.BACK*.43,Vector3(0,2.19,.43),.118,.105,M.BRASS)
+			machine.beam(Vector3.BACK*.58,Vector3(-1.53,0,.58),.19,.11,M.BRONZE)
+			machine.wheel(Vector3(0,2.15,.51),.163,.08,M.AMBER,M.LIGHT,9)
 		2:
 			m.box(Vector3(0,1.55,0),Vector3(4.44,.16,3.52),WALNUT,M.ASH)
 			m.box(Vector3(0,1.67,.12),Vector3(2.88,.054,2.6),VELLUM,M.CLOTH)
@@ -331,6 +368,8 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 			for s: int in [-1,1]:
 				m.beam(Vector3(2*s,5.,.18),Vector3(s,6.7,.18),.24,.27,M.BRASS)
 				machine.box(Vector3(0,s*.36,0),Vector3(3.79,.11,3.08),M.BRONZE,M.METAL)
+			machine.box(Vector3.ZERO,Vector3(3.68,.61,2.98),OAK,M.ASH)
+			machine.taper(Vector3.UP*.4,3.2,.277,.26,M.IRON,M.METAL)
 			for j in 8:
 				machine.taper(Vector3.UP*(.43+j*.33),.14,.42,.39,M.BRONZE,M.METAL,6)
 	M.place(body,m.bake(),"GuildTools",32.)
@@ -350,17 +389,19 @@ static func distant(body: Node3D, i: int):
 
 # A workshop has opaque side walls, back and ceiling, with a single north
 # opening. Only suppress trim without shadows. Never touch a gameplay parent.
-var outside: Array[GeometryInstance3D] = []
-var inside: Array[GeometryInstance3D] = []
+var outside: Array[Node3D] = []
+var inside: Array[Node3D] = []
 var center_x := 0.
 var exterior_visible := true
 var interior_visible := true
 
 func bind(body: Node3D, pivot: Node3D):
 	center_x = body.position.x
-	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets","Cases","Wicker","Apples","Pomegranates"]:
+	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets","Wares0","Wares1"]:
 		outside.append(body.get_node(part))
 	inside.append(body.get_node("GuildTools"))
+	inside.append(body.get_node("Implements"))
+	inside.append(body.get_node("Pendants"))
 	inside.append(pivot.get_node("MovingWorks"))
 
 func update_view(eye: Vector3, forward: Vector3):
