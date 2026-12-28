@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "bays.gdshaderinc"
+#include "fixtures.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2D macro_asphalt : filter_linear_mipmap, repeat_enable;
 uniform sampler2D aggregate_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -27,6 +28,11 @@ void vertex(){
 	metres = vec2(dot(world,TANGENT),dot(world,BINORMAL));
 	top = NORMAL.y;
 	kind = joinery ? UV.x : round(dot(INSTANCE_CUSTOM.rg,vec2(4.,5.)));
+	if (joinery && UV.x<-.5){
+		TANGENT = normalize(COLOR.rgb*2.-1.);
+		BINORMAL = cross(NORMAL,TANGENT)*(COLOR.a*2.-1.);
+		kind = -1.;
+	}
 }
 vec4 block(vec2 cell,vec2 quadrant){
 	ivec2 at = ivec2(vec2(30.)+2.*cell+step(vec2(0.),quadrant));
@@ -77,6 +83,19 @@ float spill(vec2 delta,vec3 eye,vec2 slope,float rough){
 	error /= vec2(.053,.117)+rough*rough*.33;
 	return (1.-smoothstep(6.,15.,length(ray.xz)))/pow(1.+dot(error,error),2.);
 }
+// Distances in metres from the actual supports in aurelia_street.gd.
+// Exclude the omitted litter basket beside the station.
+float furniture_contact(vec2 p,vec2 side,vec2 tile){
+	vec2 seat = abs(side-vec2(10.6,21.))-vec2(.18,.94);
+	float near_base = length(max(seat,vec2(0.)));
+	float basket = length(side-vec2(10.6,23.4))-.26;
+	if (tile==vec2(0.) && p.x<0. && p.y>0.) basket = 10.;
+	near_base = min(near_base,min(basket,length(side-vec2(7.95,13.))-.136));
+	near_base = min(near_base,length(max(abs(side-vec2(11.,36.))-1.38,vec2(0.))));
+	vec2 lamp = side-vec2(7.5,side.y<29. ? 19. : 39.);
+	near_base = min(near_base,length(lamp)-.16);
+	return 1.-smoothstep(.0,.46,near_base);
+}
 void fragment(){
 	vec2 tile = round(world.xz*.01);
 	vec2 p = world.xz-tile*100.;
@@ -97,7 +116,16 @@ void fragment(){
 	vec3 n = vec3(.5,.5,1.);
 	float amplitude = .66;
 	vec4 aerial = texture(macro_asphalt,(metres+vec2(3.45,11.1))/30.);
-	if(ground && d>96.) {
+	if(joinery && kind==-1.) {
+		fixture(UV,wet,base,n,ao,rough,metal);
+		amplitude = .94;
+	} else if(joinery && kind==11.) {
+		// Reflective film responds most strongly near the viewing axis.
+		float axial = max(.0,dot(NORMAL,VIEW));
+		float return_lobe = axial*axial*axial*axial;
+		glow = paint*night*(.047+.45*return_lobe);
+		rough = .38-.075*wet;
+	} else if(ground && d>96.) {
 		// At this distance use only the low frequencies of the 30 m scan.
 		float falloff = .79+.42*aerial.b;
 		base = line ? paint*.64 : (road ? vec3(.071,.078,.085) : vec3(.231,.222,.204));
@@ -142,8 +170,17 @@ void fragment(){
 			pond = water*smoothstep(.072,.256,low+.24*(relief-arm.g))*(1.-.59*crack);
 			base = mix(grain,vec3(dot(grain,vec3(.28,.56,.16))),.74)*vec3(.69,.724,.78);
 			base *= (.53+1.12*aerial.b)*(1.-.30*rut)*(1.-.47*crack);
+			// Rubber deposits start on the approach to each stop bar. The
+			// aggregate and plate height interrupt the narrow tread shoulders.
+			float approach = smoothstep(8.,11.,along)*(1.-smoothstep(12.,21.,along));
+			float tire = approach*(1.-smoothstep(.05,.135,trough+.07*(aerial.r-.5)));
+			float chips = smoothstep(.05,.31,arm.g-relief+.44*(1.-arm.r));
+			float grit = smoothstep(.14,.59,1.-arm.r+.33*crack);
+			base *= 1.-detail*(.32*tire*(1.-chips)+.26*kerb*grit);
+			base *= 1.-.38*detail*(1.-smoothstep(.32,.86,grate));
 			if(line) {
-				float wear = smoothstep(.13,.48,arm.r*.52+aerial.a*.67-1.47*crack-.18*rut);
+				float damage = (.27+.32*rut+.22*tire)*chips+.23*tire;
+				float wear = smoothstep(.13,.48,arm.r*.52+aerial.a*.67-1.47*crack-.18*rut-detail*damage);
 				base = mix(base,paint*.69,wear);
 			}
 			n.xy += (aerial.xy-.53)*.74;
@@ -156,6 +193,15 @@ void fragment(){
 			vec3 variation = mix(vec3(.76,.79,.82),vec3(.91,.74,.605),step(2.,tile.x));
 			if(tile.y>=2.) variation *= tile.x<2. ? vec3(.58,.66,.63) : vec3(.63,.73,.79);
 			base = stone*variation*(.81+.47*aerial.b);
+			// Saw cuts at the kerb, accumulated dirt in the scanned joints.
+			float border = 1.-smoothstep(7.,8.76,lane);
+			float span = max(side.x,side.y);
+			float seam = abs(fract((span-11.6)/1.6+.5)-.5)*1.6;
+			float cut = border*(1.-smoothstep(.004,.018+fwidth(span),seam));
+			cut *= smoothstep(11.52,11.65,span)*(1.-smoothstep(12.,28.,d));
+			float dirt = (1.-arm.r)*(.23+.47*border+.27*foot);
+			shadow *= 1.-.52*detail*furniture_contact(p,side,tile);
+			base *= 1.-min(.61,dirt+.39*cut);
 			float channel = .526-aerial.a+.23*(1.-arm.r)+.067*foot;
 			pond = water*smoothstep(.095,.286,channel)*.76;
 			ao = max(.58,arm.r);
@@ -170,6 +216,16 @@ void fragment(){
 		vec2 delta = sign(p)*(vec2(6.64,side.y<29. ? 19. : 39.)-side);
 		float pool = max(0.,1.-dot(delta,delta)/91.);
 		float arcade = (1.-smoothstep(.0,4.6,abs(edge)))*step(.1,dims.z);
+		// Only the inward-facing sides receive light from the retail bays.
+		bool along_x = shade_edge.y>shade_edge.x;
+		float front = along_x ? side.y : side.x;
+		float across = along_x ? side.x : side.y;
+		float half_span = max(.5,along_x ? dims.x : dims.y);
+		float bays = tile.y<2. ? (tile.x<2. ? 8. : 6.) : (tile.x<2. ? 10. : 9.);
+		float pane = (across-29.+half_span)*.5*bays/half_span;
+		float opening = smoothstep(.0,.23,min(fract(pane),1.-fract(pane)));
+		float spill_light = (1.-step(29.,front))*(.36+.64*opening);
+		arcade *= .58+spill_light*(1.-smoothstep(.0,3.4,abs(edge)))*1.45;
 		glow = night*ao*base*(vec3(1.,.576,.244)*pool*pool*1.46+
 			vec3(.74,.379,.174)*arcade*arcade)*detail;
 		if(water>.05 && d<56.) {

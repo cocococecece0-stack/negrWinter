@@ -50,6 +50,19 @@ static func service(variant: int) -> ArrayMesh:
 			m.beam(Vector3(2.37,0,x*1.6),Vector3(2.37,.83,x*1.6),.071,.071,Color("878781"))
 		for y in [.42,.817]:
 			m.beam(Vector3(2.37,y,-1.6),Vector3(2.37,y,1.6),.063,.063,Color("878781"))
+	m.fine_detail = true
+	if variant==2:
+		# Service hatch and folded exhaust on the stair head.
+		m.box(Vector3(-.817,2.784,-2.58),Vector3(1.32,.17,.94),Color("304247"),Kit.METAL)
+		for j in 5:
+			m.box(Vector3(-.817,2.889,-2.93+j*.173),Vector3(1.28,.036,.065),Color("94977e"),Kit.METAL)
+	elif variant==3:
+		for s in [-1.,1.]:
+			m.beam(Vector3(2.45,0,s*.289),Vector3(2.45,4.9,s*.289),.054,.049,Color("9b9081"))
+			for h in [1.,3.5]:
+				m.beam(Vector3(1.83,h,s*.289),Vector3(2.45,h,s*.289),.043,.043,Color("82715c"))
+		for j in 15:
+			m.beam(Vector3(2.45,j*.3+.28,-.29),Vector3(2.45,j*.3+.28,.29),.04,.04,Color("9b9081"))
 	return m.bake()
 
 static func skyline(tank: bool) -> ArrayMesh:

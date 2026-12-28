@@ -1,0 +1,81 @@
+extends RefCounted
+## The 7.15–8 m furniture strip lies between the kerb and the 8.8 m
+## pedestrian lane. Never extend it into a dropped crossing or the lift path.
+const K = preload("res://native/architecture_mesh.gd")
+const STEEL := Color("8a9697")
+const DARK := Color("263640")
+const RED := Color("db7031")
+const WHITE := Color("ede9d6")
+const REFLECTOR := 11
+const ENAMEL := [Color("3c5453"),Color("92412f"),Color("235b47"),Color("385375")]
+
+# Continuous six-sided steel tube swept over the two bent shoulders.
+static func stand(m: K, at: Vector3, color: Color):
+	var last := PackedVector3Array()
+	for j in 10:
+		var right := j>=5
+		var a := (maxi(0,j-1) if not right else mini(3,j-5)+3)*PI/6.
+		var radial := Vector3(0,sin(a),-cos(a))
+		var p := at+Vector3(0,.688,.234 if right else -.234)+radial*.127
+		if j==0 or j==9:
+			p.y = at.y+.016
+			m.taper(p-Vector3.UP*.017,.036,.086,.086,DARK,K.METAL,8)
+			m.taper(p+Vector3.UP*.02,.067,.044,.04,STEEL,K.METAL,8)
+		var row := PackedVector3Array()
+		for k in 6:
+			var theta := k*TAU/6.
+			row.append(p+.026*(Vector3.RIGHT*cos(theta)+radial*sin(theta)))
+		if last.size():
+			for k in 6: m.face(last[k-1],last[k],row[k],row[k-1],color,K.METAL)
+		last = row
+
+static func rail(m: K, z: float, area: int):
+	var p := Vector3(7.51,-.091,z)
+	for offset in [-1.36,0.,1.36]:
+		var foot: Vector3 = p+Vector3.BACK*offset
+		m.taper(foot,.105,.094,.082,DARK,K.METAL,6)
+		m.taper(foot+Vector3.UP*.1,.848,.047,.042,ENAMEL[area],K.METAL,6)
+		m.taper(foot+Vector3.UP*.942,.048,.058,.008,STEEL,K.METAL,6)
+		m.taper(foot+Vector3.UP*.71,.069,.049,.049,WHITE,REFLECTOR,6)
+	for y in [.237,.917]:
+		m.box(p+Vector3.UP*y,Vector3(.051,.061,2.765),ENAMEL[area],K.METAL)
+	for s in [-1.,1.]:
+		if area==1:
+			m.beam(p+Vector3(0,.24,1.35*s),p+Vector3.UP*.91,.034,.03,STEEL)
+		else:
+			for j in 3:
+				m.box(p+Vector3(0,.58,(j+1)*.34*s),Vector3(.033,.691,.033),STEEL,K.METAL)
+
+static func verge(m: K, side: int, area: int):
+	if side==area:
+		for j in 3:
+			stand(m,Vector3(7.61,-.091,32.66+1.21*j),STEEL if j==1 else ENAMEL[area])
+	if (side+area)%2==1: rail(m,41.83,area)
+	# Parking restriction plate with painted direction chevron.
+	var pole := Vector3(7.48,-.091,17.23)
+	m.taper(pole,2.74,.035,.035,STEEL,K.METAL,6)
+	m.taper(pole,.123,.089,.081,DARK,K.METAL,6)
+	var center := pole+Vector3(0,2.458,.053)
+	m.box(center,Vector3(.426,.591,.039),WHITE,REFLECTOR)
+	m.jamb(center+Vector3(0,.18,.026),Vector3(.378,.18,.014),ENAMEL[area],K.PAINT)
+	m.strip(center+Vector3(-.134,-.085,.036),center+Vector3(.136,-.085,.036),.047,Vector3.BACK,DARK,K.PAINT)
+	for s in [-1.,1.]:
+		m.strip(center+Vector3(.144,-.085,.037),center+Vector3(.047,s*.091-.085,.037),.036,Vector3.BACK,DARK,K.PAINT)
+		m.box(center+Vector3(0,s*.188,-.052),Vector3(.096,.042,.082),DARK,K.METAL)
+	m.strip(center+Vector3(-.173,-.227,.026),center+Vector3(.173,-.227,.026),.044,Vector3.BACK,RED,REFLECTOR)
+
+static func inlet(m: K, z: float):
+	# One recessed pan. Open slots read against the dark interior. Only
+	# the upper webs are visible from pavement height.
+	var p := Vector3(6.54,-.072,z)
+	m.box(p,Vector3(.65,.02,1.23),Color("111a1a"),K.METAL)
+	p.y = -.051
+	for s in [-1.,1.]:
+		var rim := p+Vector3(s*.301,0,0)
+		m.strip(rim-Vector3.BACK*.603,rim+Vector3.BACK*.603,.047,Vector3.UP,STEEL)
+		for e in [-.54,.54]:
+			var key := rim+Vector3(0,.004,e)
+			m.strip(key-Vector3.RIGHT*.014,key+Vector3.RIGHT*.014,.024,Vector3.UP,DARK)
+	for i in 10:
+		var web := p+Vector3(0,.001,.128*i-.576)
+		m.strip(web-Vector3.RIGHT*.288,web+Vector3.RIGHT*.288,.041,Vector3.UP,STEEL)
