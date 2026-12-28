@@ -22,6 +22,10 @@ var _published := false
 func _ready():
 	scene = get_parent()
 	weather = scene.get_node("Weather")
+	var props := preload("res://native/environment/props.gd").new()
+	props.name = "PropResponse"
+	add_child(props)
+	props.setup(scene)
 	_process(0.)
 
 func _unhandled_key_input(event):
