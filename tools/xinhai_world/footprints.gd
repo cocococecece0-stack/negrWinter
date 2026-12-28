@@ -17,7 +17,9 @@ func _run():
 	assert(city.travel(9))
 	demo.player.set_physics_process(false)
 	var inspect := "--check-assets" in OS.get_cmdline_user_args()
-	if inspect: assert(DisplayServer.get_name()!="headless","Provide a renderer with MultiMesh data")
+	if inspect:
+		assert(DisplayServer.get_name()!="headless","Provide a renderer with MultiMesh data")
+		_check_car(city.line.car)
 	var surfaces := PackedStringArray()
 	var shops := 0
 	var floors := 0
@@ -35,7 +37,15 @@ func _run():
 				assert(port.walkers.size()==2 and port.machine and port.display)
 				floors += 1
 				if inspect: _check_hall(port)
-			if tile.has_node("WingStation"): stops += 1
+			if tile.has_node("WingStation"):
+				stops += 1
+				if inspect:
+					var wing := tile.get_node("WingStation")
+					_check_batch(wing,"Dials",2)
+					_check_batch(wing,"PierLights",4)
+					_check_batch(wing,"BronzeFrames",2)
+					_check_batch(wing,"GlassPanels",2)
+					assert(wing.get_node("GlassPanels").material_override==city.line.get_node("WorldAssets").glass)
 			if not tile.has_meta("bund"):
 				for part in tile.get_children():
 					if not part.has_meta("plan"): continue
@@ -89,3 +99,25 @@ func _check_hall(port):
 		for i in mm.instance_count:
 			var t := mm.get_instance_transform(i)
 			assert(not (absf(t.origin.x)==8. and t.origin.y<.9 and t.basis.x.x>=4.))
+
+func _check_batch(parent: Node, label: String, count: int):
+	var batch := parent.get_node(label) as MultiMeshInstance3D
+	var near := batch.get_node("Near") as MultiMeshInstance3D
+	assert(batch.multimesh.instance_count==count and near.multimesh.instance_count==count)
+	assert(batch.multimesh.mesh!=near.multimesh.mesh)
+	assert(batch.multimesh.mesh.surface_get_array_index_len(0)<near.multimesh.mesh.surface_get_array_index_len(0))
+	assert(batch.visibility_range_begin>0. and batch.visibility_range_end>batch.visibility_range_begin)
+	assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert(near.visibility_parent==NodePath("..") and near.material_override==batch.material_override)
+
+func _check_car(car):
+	var cabin = car.get_node("ExpressCabin")
+	_check_batch(cabin,"Handles",16)
+	_check_batch(cabin,"Benches",4)
+	_check_batch(cabin,"Rails",2)
+	for part in car.get_children():
+		if not part is MultiMeshInstance3D: continue
+		var mm: MultiMesh = part.multimesh
+		for i in mm.instance_count:
+			var t := mm.get_instance_transform(i)
+			assert(not (is_equal_approx(absf(t.origin.x),1.13) and is_equal_approx(t.origin.y,.28)))

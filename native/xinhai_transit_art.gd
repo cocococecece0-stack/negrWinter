@@ -87,27 +87,39 @@ static func carriage(m: Kit):
 			m.fine_detail = false
 	m.pose = Transform3D.IDENTITY
 
-static func station(m: Kit, tint: Color):
+static func station(library, wing: Node3D, stop: int):
+	var clocks: Array[Transform3D] = []
+	var piers: Array[Transform3D] = []
+	var walls: Array[Transform3D] = []
+	# Jade at the gardens, blue enamel on the canal, iron oxide in the yard.
+	var paint: Array[Color] = [Color(.023,.24,.167),Color(.028,.083,.123),Color(.42,.075,.043)]
+	var tones: Array[Color] = [paint[stop]]
 	for s: float in [-1.,1.]:
-		# Pier shoes and glazed platform windbreaks, behind the platform.
+		clocks.append(Transform3D(Basis(Vector3.UP,PI if s<0 else 0.),Vector3(0,4.86,s*5.31)))
+		walls.append(Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4.7,9.43,3.*s)))
 		for end: float in [-1.,1.]:
-			var foot := Vector3(s*4.4,0,5.*end)
-			Craft.lathe(m,foot,[Vector2(.88,.33),Vector2(1.25,.234),Vector2(2.3,.22),Vector2(2.47,.27)],tint,Kit.METAL)
-			m.taper(foot+Vector3.UP*1.18,.085,.254,.254,COPPER,Kit.METAL)
-			m.fine_detail = true
-			for j in 5:
-				m.taper(foot+Vector3.UP*(.934+.2*j),.036,.297,.297,WHITE,Kit.PAINT)
-			m.fine_detail = false
-		m.box(Vector3(4.77,9.43,s*3.),Vector3(.095,2.81,5.98),DARK,Kit.GLASS)
-		for j in 5:
-			m.box(Vector3(4.63,9.43,s*(.14+1.43*j)),Vector3(.164,3.07,.115),tint,Kit.METAL)
-		m.box(Vector3(4.58,9.24,s*3.),Vector3(.079,.092,5.8),LAMP,Kit.LIGHT)
-		m.pose = Transform3D(Basis(Vector3.UP,PI if s<0 else 0.),Vector3(0,0,s*5.31))
-		var hub := Vector3(0,4.86,0)
-		_rim(m,hub,.89,.126,COPPER,24)
-		for j in 12:
-			var a := TAU*j/12.
-			m.box(hub+Vector3(sin(a),cos(a),0)*.737,Vector3(.048,.145,.089),LAMP,Kit.LIGHT,Basis(Vector3.FORWARD,a))
-		m.beam(hub,hub+Vector3(-.39,.247,0),.075,.08,WHITE)
-		m.beam(hub,hub+Vector3(-.45,-.53,0),.048,.057,WHITE)
-		m.pose = Transform3D.IDENTITY
+			piers.append(Transform3D(Basis.IDENTITY,Vector3(s*4.4,0,5.*end)))
+	library.place(wing,"station","StationClock","Dials",clocks,tones,19.,96.)
+	library.place(wing,"station","LanternPier","PierLights",piers,tones,15.,81.)
+	library.place(wing,"station","Windbreak","BronzeFrames",walls,tones,21.,96.)
+	library.place(wing,"station","SafetyGlass","GlassPanels",walls,tones,21.,96.,library.glass)
+
+static func saloon(library, car: Node3D, cabin: Node3D):
+	var banks: Array[Transform3D] = []
+	var former: Array[Transform3D] = []
+	var grips: Array[Transform3D] = []
+	var rails: Array[Transform3D] = []
+	var tones: Array[Color] = [Color(.034,.19,.182),Color(.036,.103,.21)]
+	for side: float in [-1.,1.]:
+		var basis := Basis(Vector3.UP,-side*PI*.5)
+		rails.append(Transform3D(basis,Vector3(side*.82,2.35,0)))
+		for end: float in [-1.,1.]:
+			var seat := Vector3(side*1.13,0,end*3.)
+			banks.append(Transform3D(basis,seat))
+			former.append(Transform3D(Basis.from_scale(Vector3(.62,.56,3.3)),seat+Vector3.UP*.28))
+			for j in 4:
+				grips.append(Transform3D(basis,Vector3(side*.82,2.35,end*(1.46+j*.84))))
+	if library.remove_boxes(car,former):
+		library.place(cabin,"express","SixSeatBank","Benches",banks,tones,12.,50.)
+	library.place(cabin,"express","StrapHandle","Handles",grips,tones,9.,26.)
+	library.place(cabin,"express","LightingRail","Rails",rails,tones,13.,52.)

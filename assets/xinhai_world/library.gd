@@ -6,6 +6,7 @@ const Surface = preload("res://native/morozov_surface_detail.gd")
 const Ateliers = preload("res://native/xinhai_ateliers.gd")
 var mobile := false
 var finish: ShaderMaterial
+var glass: ShaderMaterial
 var stock := {}
 var _cell := Vector2i(-999,-999)
 var _sky := -1
@@ -18,6 +19,7 @@ func setup(line: Node):
 	# F2 can replace the line while leaving adjacent cells intact. Load the
 	# same resource as those retained cells and release it on the last exit.
 	finish = load(ROOT+"loom.tres")
+	glass = load(ROOT+"glass.tres")
 	var ids := {"pigment":"base","weave":"normal","packed_orm":"orm"}
 	for key in ids:
 		var path: String = ROOT+"loom_"+ids[key]+"_"+resolution+".jpg"
@@ -29,7 +31,8 @@ func _process(_dt: float):
 		_sky = line.sky.mode
 		finish.set_shader_parameter("night",_sky==1)
 		for key in ["horizon","zenith"]:
-			finish.set_shader_parameter(key,line.view.trim.get_shader_parameter(key))
+			for panel in [finish,glass]:
+				panel.set_shader_parameter(key,line.view.trim.get_shader_parameter(key))
 	if _cell==line.city.center: return
 	_cell = line.city.center
 	# The cell builder creates its ArrayMesh before the port is attached.
@@ -73,13 +76,14 @@ func _batch(parent: Node3D, mesh: Mesh, label: String, poses: Array[Transform3D]
 	return item
 
 func place(parent: Node3D, family: String, part: String, label: String, poses: Array[Transform3D],
-		tones: Array[Color], change: float, limit: float) -> MultiMeshInstance3D:
+		tones: Array[Color], change: float, limit: float, surface: Material = null) -> MultiMeshInstance3D:
 	# Parent becomes the silhouette at distance. One visibility dependency
 	# prevents a gap or double draw inside the hysteresis band.
-	var low := _batch(parent,mesh_for(family,part,true),label,poses,tones,limit,finish)
+	if not surface: surface = finish
+	var low := _batch(parent,mesh_for(family,part,true),label,poses,tones,limit,surface)
 	low.visibility_range_begin = change if mobile else change*1.45
 	low.visibility_range_begin_margin = minf(.8,change*.09)
-	var high := _batch(low,mesh_for(family,part,false),"Near",poses,tones,0.,finish)
+	var high := _batch(low,mesh_for(family,part,false),"Near",poses,tones,0.,surface)
 	high.visibility_parent = NodePath("..")
 	low.lod_bias = .66 if mobile else 1.
 	return low

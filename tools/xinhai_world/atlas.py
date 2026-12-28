@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from decoration import blossom, clock, river
+from decoration import blossom, brocade, clock, river
 from sources import ART, SOURCES, restore
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -75,7 +75,7 @@ def base(i,name,rough,level,power,depth,metal=0.):
 wood,wn,wa = base(0,'rosewood_veneer_02',.39,[.80,.72,.64],2.45,1.85)
 base(1,'lacquered_cherry_wood',.285,[.76,.66,.57],1.42,1.9)
 base(2,'bamboo_veneer',.55,[.93,.88,.76],4.5,2.)
-stone,sn,sa = base(3,'marble_rock_02',.67,[.89,.89,.87],1.4,.66)
+stone,sn,sa = base(3,'marble_rock_02',.67,[.89,.89,.87],1.08,.58)
 mill,mn,ma = base(4,'metal_plate_02',.325,[.95,.94,.92],.72,.59,1.)
 paint,pn,pa = base(5,'blue_metal_plate',.36,[.89,.91,.9],.53,.72)
 base(6,'brown_leather',.48,[.84,.81,.78],.93,.85)
@@ -94,8 +94,11 @@ put(10, (np.array([.55,.37,.26])+crest[:,:,None]*[.41,.49,.41])*grain(wood,1.25)
     detail(relief,.93),.76+.24*crest,.57-.27*crest,crest)
 cloth,cn,ca = read('quatrefoil_jacquard_fabric')
 damask = np.clip((ca[:,:,2]-.12)*4.,0,1)
-put(11, (np.array([.66,.68,.74])+damask[:,:,None]*[.32,.24,.08])*grain(cloth,1.35),
-    detail(cn,1.1),ca[:,:,0],ca[:,:,1],0.)
+silk_thread = pixels(brocade())[:,:,0]
+ground = np.array([.68,.74,.81])+damask[:,:,None]*[.26,.22,.13]
+stitch = silk_thread[:,:,None]
+put(11, (ground*(1-stitch)+stitch*[.94,.82,.57])*grain(cloth,1.35),
+    detail(cn,1.1,.65*silk_thread),ca[:,:,0],ca[:,:,1]-.265*silk_thread,.27*silk_thread)
 dial = pixels(clock())
 put(12,dial*grain(wood,.2),detail(wn,.12),.99,.29+.11*grey(dial))
 # Longitudinal vein and paired secondaries, in leaf-local coordinates.

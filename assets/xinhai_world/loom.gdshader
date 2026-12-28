@@ -44,6 +44,10 @@ void fragment() {
 	float wear = polish * smoothstep(0.23, 0.76, orm.g + (1.0 - orm.r) * 1.8);
 	float chips = swatch == 5.0 ? smoothstep(0.43,0.74,wear) : 0.0;
 	vec3 color = dye * albedo;
+	// Metallic weft remains warm even on indigo-dyed seating.
+	if (swatch == 11.0) {
+		color = mix(color,albedo*vec3(0.72,0.57,0.31),clamp(orm.b*1.68,0.0,0.59));
+	}
 	if (swatch < 3.0) {
 		color = mix(color, color * vec3(1.25,1.38,1.48), wear);
 	}

@@ -134,3 +134,21 @@ def clock():
     # Wing motif repeated on the station shoes.
     p.solid([(211,181),(252,188),(256,181),(260,188),(301,181),(256,201)],ink)
     return p.finish()
+
+
+def brocade():
+    # Two half-repeat weft rows. Embroider a river wave around a plum floret.
+    p = Print('black')
+    for x,y in [(256,256),(0,0),(0,512),(512,0),(512,512)]:
+        for r,w,c in [(250,10,'#787878'),(225,6,'#dbdbdb'),(188,3,'#777777')]:
+            arc = [(x+r*cos(t)*(.84+.16*cos(4*t)),y+r*sin(t)*(.84+.16*cos(4*t)))
+                   for t in (tau*j/128 for j in range(129))]
+            p.stroke(arc,c,w)
+        for j in range(5):
+            a = tau*j/5.
+            p.stroke([(x+cos(a)*(63+41*cos(t))-sin(a)*29*sin(t),
+                       y+sin(a)*(63+41*cos(t))+cos(a)*29*sin(t))
+                      for t in (tau*k/32 for k in range(33))],'#cfcfcf',8)
+            p.spot(x+52*cos(a),y+52*sin(a),9,'#9c9c9c')
+        p.spot(x,y,14,'#ffffff')
+    return p.finish()

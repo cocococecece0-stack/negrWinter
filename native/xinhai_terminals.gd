@@ -1,6 +1,7 @@
 extends RefCounted
 ## Mesh origins follow the streamed cell, the train and the ferry respectively.
 const Kit = preload("res://native/xinhai_joinery.gd")
+const Transit = preload("res://native/xinhai_transit_art.gd")
 const Roof = preload("res://native/xinhai_roofs.gd")
 const JADE := Color("26756c")
 const INK := Color("183445")
@@ -26,7 +27,9 @@ static func place(body: StaticBody3D, stop: int, cache: Dictionary):
 		meshes.append(shade.bake(true))
 		cache[stop] = meshes
 	var pieces: Array = cache[stop]
-	Kit.place(body,pieces[0],"WingStation",159.,pieces.back()).position = Vector3(8,0,32 if stop==1 else 0)
+	var platform := Kit.place(body,pieces[0],"WingStation",159.,pieces.back())
+	platform.position = Vector3(8,0,32 if stop==1 else 0)
+	Transit.station(body.get_parent().get_node("CanalExpress/WorldAssets"),platform,stop)
 	if stop==1: return
 	var node := Kit.place(body,pieces[1],"CloudPagoda" if stop==0 else "DockCrane",231.)
 	node.position.z = -26. if stop==0 else 26.
@@ -36,7 +39,6 @@ static func _station(stop: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .135
 	var paint: Color = [JADE,INK,RED][stop]
-	preload("res://native/xinhai_transit_art.gd").station(m,paint)
 	# Folded wing canopy, held by the original four platform piers.
 	for side in [-1.,1.]:
 		for end in [-1.,1.]:
@@ -44,8 +46,6 @@ static func _station(stop: int) -> ArrayMesh:
 			m.box(base+Vector3.UP*2.1,Vector3(.29,4.2,.29),paint,Kit.METAL)
 			m.beam(base-Vector3.UP*3,base+Vector3(0,2,-2.5*end),.18,.22,BRASS)
 			m.beam(base-Vector3.UP*3,base+Vector3(0,-1.4,-2.5*end),.18,.22,paint)
-			m.box(base-Vector3.UP*7.68,Vector3(.46,.83,.47),INK)
-			m.box(base-Vector3.UP*7.21,Vector3(.47,.095,.49),LIGHT,Kit.LIGHT)
 			m.box(Vector3(side*3.8,4.07,end*2.87),Vector3(3.3,.16,4.3),paint,Kit.METAL)
 			m.box(Vector3(side*3.8,3.97,end*2.87),Vector3(2.78,.05,.14),LIGHT,Kit.LIGHT)
 		for i in 6:
@@ -64,8 +64,6 @@ static func _station(stop: int) -> ArrayMesh:
 		# Illuminated tactile edges on the platforms, leaving the boarding gap.
 		for edge in [-1.,1.]:
 			m.box(Vector3(side*3.4+edge*1.4,-.035,0),Vector3(.11,.02,3.8),LIGHT,Kit.LIGHT)
-			if side>0: m.box(Vector3(4.66,8.46,edge*3.55),Vector3(.09,1.09,4.88),INK,Kit.GLASS)
-			if side>0: m.box(Vector3(4.66,9.04,edge*3.55),Vector3(.14,.084,4.94),BRASS,Kit.METAL)
 		m.fine_detail = true
 		for j in 7:
 			m.box(Vector3(side*3.4,-.036,j*.45-1.36),Vector3(1.68,.017,.065),PALE,Kit.METAL)
@@ -169,20 +167,14 @@ static func carriage(car):
 	library.setup(car.get_parent())
 	var m := Kit.new()
 	m.lod_error = .086
-	preload("res://native/xinhai_transit_art.gd").carriage(m)
+	Transit.carriage(m)
 	for s in [-1.,1.]:
 		m.box(Vector3(0,.71,s*5.05),Vector3(2.95,.08,.08),ICE,Kit.LIGHT)
 		m.box(Vector3(0,2.44,s*5.05),Vector3(1.52,.24,.08),INK,Kit.GLASS)
-		m.box(Vector3(s*.69,2.76,0),Vector3(.083,.066,9.76),LIGHT,Kit.LIGHT)
-		m.box(Vector3(s*.82,2.35,0),Vector3(.06,.06,9.86),BRASS,Kit.METAL)
 		for end in [-1.,1.]:
 			m.box(Vector3(s*1.53,.78,end*3.),Vector3(.09,.19,3.84),RED,Kit.METAL)
-			m.box(Vector3(s*1.18,.79,end*3.),Vector3(.32,.64,3.4),INK,Kit.CLOTH)
-			for j in 4:
-				var p := Vector3(s*.82,2.35,end*(1.46+j*.84))
-				m.box(p-Vector3.UP*.14,Vector3(.04,.35,.04),INK,Kit.PAINT)
-				m.box(p-Vector3.UP*.33,Vector3(.049,.058,.22),BRASS,Kit.METAL)
 	var shadow := Kit.new()
 	shadow.box(Vector3(0,2.91,0),Vector3(3.2,.23,10.),INK)
 	shadow.box(Vector3(0,.18,0),Vector3(3.1,.92,10.),INK)
-	Kit.place(car,m.bake(),"ExpressCabin",81.,shadow.bake(true))
+	var cabin := Kit.place(car,m.bake(),"ExpressCabin",81.,shadow.bake(true))
+	Transit.saloon(library,car,cabin)

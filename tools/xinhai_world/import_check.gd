@@ -1,7 +1,7 @@
 extends SceneTree
 ## Validate the actual reimported Godot arrays, not just the glTF manifest.
 const ROOT := "res://assets/xinhai_world/"
-const FAMILIES := ["lanterns","instruments","counters"]
+const FAMILIES := ["lanterns","instruments","counters","station","express"]
 
 func _initialize():
 	call_deferred("_run")
@@ -34,7 +34,7 @@ func _inspect(id: String) -> Dictionary:
 			assert(absf(code[i].x-roundf(code[i].x))<.025)
 			assert(code[i].y>=-.002 and code[i].y<=1.002)
 			darkest = minf(darkest,color[i].a)
-		assert(darkest<.99)
+		if part.name!="SafetyGlass": assert(darkest<.99)
 		for k in range(0,indices.size(),3):
 			var a := indices[k]
 			var b := indices[k+1]
