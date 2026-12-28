@@ -100,6 +100,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 	var facade := Kit.place(body,modules[key],"CanalFront",85.,null if open or workshop else modules.shade)
 	facade.position = center+Vector3(0,-.09,-signf(center.z)*10.)
 	if center.z>0.: facade.rotation.y = PI
+	if not open and not workshop: facade.set_meta("market_bay",plan)
 	if not modules.has(plan):
 		var roof := preload("res://native/facades/crowns.gd").new()
 		modules[plan] = roof.build(plan,PLANS[plan],rise(plan),palette)
@@ -178,7 +179,8 @@ func _front(m: Kit, plan: int, open: bool):
 			m.fine_detail = true
 			m.jamb(Vector3(mid,(2.736+foot)*.5,.354),Vector3(.053,2.781-foot,.125),BRASS,Kit.BRONZE)
 			m.fine_detail = false
-		preload("res://native/facades/street_trade.gd").display_case(m,x,shop_id,i,foot)
+		if i!=posmod(-plan,6):
+			preload("res://native/facades/street_trade.gd").display_case(m,x,shop_id,i,foot)
 		if not tiles and (i+plan)%3!=0:
 			preload("res://native/facades/street_trade.gd").canvas(m,x,shop_id,i)
 		# Bronze slip frame and recessed lettering, under the canopy.
