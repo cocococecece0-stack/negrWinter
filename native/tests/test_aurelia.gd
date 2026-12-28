@@ -162,7 +162,11 @@ func verify_districts():
 		for key in city.tiles: assert(not chapter.skyline.cells.has(key))
 		assert(chapter.has_node("Summit%d"%i))
 		var cover: Vector4 = chapter.rain_material.get_shader_parameter("shelter")
-		var stop: Vector3 = tile.get_node("TransitShelter").global_position
+		var shelter = tile.get_node("TransitShelter")
+		var stop: Vector3 = shelter.global_position
+		assert(shelter.get_node("Canopy").mesh.get_aabb().size.x>6.)
+		assert(shelter.get_node("SafetyGlass").mesh.surface_get_material(0).transparency==BaseMaterial3D.TRANSPARENCY_ALPHA)
+		assert(shelter.find_children("*","Skeleton3D",true,false).size()==1)
 		assert(Vector2(cover.x,cover.y).is_equal_approx(Vector2(stop.x,stop.z)))
 		for label in ["TransitShelter","PromenadeLamp","Boulevard","Venue/RoomJoinery"]:
 			assert(tile.has_node(label))
@@ -237,6 +241,8 @@ func verify_districts():
 	var car = chapter.actors[0]
 	var before: Vector3 = car.position
 	assert(chapter.cars[0].visible and not chapter.proxies[0].visible)
+	assert(chapter.cars[0].has_node("Cabin") and not chapter.proxies[0].has_node("Cabin"))
+	assert(chapter.cars[0].mesh.surface_get_material(3).transparency==BaseMaterial3D.TRANSPARENCY_ALPHA)
 	p.position.z = 50.1
 	chapter._update_life(0.)
 	assert(car.position.is_equal_approx(before))
