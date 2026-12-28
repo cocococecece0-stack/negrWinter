@@ -98,7 +98,13 @@ void fragment(){
 	vec3 n = vec3(.5,.5,1.);
 	float amplitude = .66;
 	vec4 aerial = texture(macro_asphalt,(metres+vec2(3.45,11.1))/30.);
-	if(ground && (road || line || (!joinery && kind==4.) || (joinery && kind==0.))) {
+	if(ground && d>96.) {
+		// At this distance use only the low frequencies of the 30 m scan.
+		float falloff = .79+.42*aerial.b;
+		base = line ? paint*.64 : (road ? vec3(.071,.078,.085) : vec3(.231,.222,.204));
+		base *= falloff*(1.-.424*wet);
+		rough = mix(.78,.43,wet);
+	} else if(ground && (road || line || (!joinery && kind==4.) || (joinery && kind==0.))) {
 		vec4 dims = block(tile,p);
 		vec2 shade_edge = abs(side-29.)-dims.xy;
 		float edge = max(shade_edge.x,shade_edge.y);

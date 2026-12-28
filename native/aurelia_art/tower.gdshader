@@ -151,7 +151,8 @@ void fragment(){
 		}
 		vec3 ray = reflect(-eye,face);
 		ray.y += .018*(density-.5);
-		vec3 sky = neighbour(ray,world,1.-lod);
+		vec3 sky = mix(horizon,zenith,smoothstep(-.08,.71,ray.y));
+		if(lod>.001) sky = mix(sky,neighbour(ray,world,1.-lod),smoothstep(.0,.54,lod));
 		float fresnel = pow(1.-facing,4.);
 		vec3 glass = mix(vec3(.017,.046,.06),tint*.13,.38);
 		float coat = .108+.36*fresnel;

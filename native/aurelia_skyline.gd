@@ -21,6 +21,7 @@ var last_view := Transform3D.IDENTITY
 var last_projection := Projection.IDENTITY
 var sealed := false
 var plants := {}
+var batches := preload("res://native/aurelia_art/batching.gd").new()
 var kit := preload("res://native/aurelia_art/plant.gd").new()
 var exterior: Array[MeshInstance3D] = []
 var last := Vector2i(-999,-999)
@@ -41,6 +42,7 @@ static func style(key: Vector2i, sx: int, sz: int) -> int:
 
 func setup(chapter):
 	kit.setup(chapter.city.Visual.mobile())
+	batches.setup(chapter,kit)
 	horizon.name = "DistantBlocks"
 	horizon.multimesh = MultiMesh.new()
 	horizon.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -160,6 +162,7 @@ func update_view(camera: Camera3D, tiles: Dictionary):
 				and absf(offset.x) < -offset.y*cone.size.x and absf(offset.z) < -offset.y*cone.size.z)
 			var show := not (blocked or hidden)
 			if plant.visible!=show: plant.visible = show
+	batches.update(planes,eye,plants,outside,blocked)
 	if sealed!=blocked or mask==-1:
 		sealed = blocked
 		horizon.visible = not sealed

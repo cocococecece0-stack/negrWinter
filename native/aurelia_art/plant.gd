@@ -24,11 +24,9 @@ func add_to(body: Node3D, at: Vector3, variant: int, orientation: int) -> Node3D
 	body.add_child(root)
 	root.position = at
 	root.rotation.y = orientation*PI*.5
-	var close := Kit.place(root,parts[label],"Service",54.)
-	close.visibility_range_end_margin = 2.
-	var distant := Kit.place(root,parts[label+"_low"],"ServiceFar",322.)
-	distant.visibility_range_begin = 54.
-	distant.visibility_range_begin_margin = 2.
+	Kit.place(root,parts[label],"Service",0.)
+	root.set_meta("type",variant%2)
+	root.set_meta("height",4.92 if variant%2 else 1.16)
 	if not shells.has(variant): shells[variant] = service(variant)
 	Kit.place(root,shells[variant],"Landing",131.)
 	root.set_meta("extent",Vector3(3.19,9.9 if variant%2 else 4.,3.44))

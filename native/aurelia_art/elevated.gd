@@ -129,6 +129,7 @@ static func build(chapter, train: Node3D):
 	var piers := MultiMeshInstance3D.new()
 	piers.name = "Guideway"
 	piers.multimesh = track
+	chapter.skyline.batches.guideway = track
 	piers.material_override = chapter.art.lobby
 	chapter.add_child(piers)
 	var platform := K.place(chapter,station(),"ExchangePlatform",138.)
