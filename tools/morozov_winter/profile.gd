@@ -106,10 +106,26 @@ func _run():
 				push_error("Blank scene "+view[0])
 				quit(2)
 				return
-			var result := frame.save_jpg(out.path_join(view[0]+".jpg"),.94)
+			var result := frame.save_png(out.path_join(view[0]+".png")) if OS.get_environment("WINTER_PNG")=="1" else frame.save_jpg(out.path_join(view[0]+".jpg"),.94)
 			if result != OK:
 				quit(3)
 				return
+			var frames := int(OS.get_environment("WINTER_DOLLY"))
+			if frames>0:
+				var path := out.path_join(view[0])
+				DirAccess.make_dir_recursive_absolute(path)
+				for step in frames:
+					var t := float(step)/maxi(1,frames-1)
+					var offset := Vector3(-.67*t,.027*sin(t*TAU*2.),-4.3*t)
+					if view[0]=="02-tower": offset = Vector3(-5.2*t,.0,1.7*t)
+					if view[0]=="03-bakery": offset = Vector3(-1.23*t,0.,-4.23*t)
+					demo.player.position = home+view[2]+offset
+					demo.districts.stream(demo.player.position)
+					demo.player.camera.look_at(home+view[3]+offset*.43)
+					await RenderingServer.frame_post_draw
+					if root.get_texture().get_image().save_png(path.path_join("%04d.png"%step))!=OK:
+						quit(3)
+						return
 	if OS.get_environment("WINTER_WALK")=="1":
 		demo.transit.toggle()
 		demo.transit.choose(3)

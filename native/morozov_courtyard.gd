@@ -3,8 +3,8 @@ extends RefCounted
 ## landing, doors and both sides of the ground-floor route stay clear.
 const Kit = preload("res://native/architecture_mesh.gd")
 const PANEL = Color("bcb6a8")
-const GREEN = Color("3f696a")
-const IRON = Color("45535a")
+const GREEN = Color("36625f")
+const IRON = Color("303e46")
 const RUST = Color("964f35")
 const SNOW = Color("e1eff6")
 const LAMP = Color("ffbd70")
@@ -31,7 +31,10 @@ static func finish(scene, mode: int):
 			mat.set_shader_parameter(key,shared.get_shader_parameter(key))
 		var source := preload("res://native/morozov_facades/library.gd").new()
 		for key in ["reflection","water_spots","room_sheet"]:
-			mat.set_shader_parameter(key,source.texture(key))
+			mat.set_shader_parameter(key,source.rooms() if key=="room_sheet" else source.texture(key))
+		for channel in ["diffuse","nor_gl","arm"]:
+			var name: String = "cladding_"+channel
+			mat.set_shader_parameter(name,source.texture(name))
 		stair_mesh.material_override = mat
 		scene.get_node("Interiors/WinterFronts").material_override = mat
 	mat.set_shader_parameter("night",float(mode==1))
@@ -56,6 +59,8 @@ static func stair(parent: Node3D):
 			m.beam(Vector3(side*2.34,y-.84,7.68),Vector3(side*1.32,y-.09,7.68),.14,.18,IRON)
 	for floor_id in 4:
 		var y := 1.45+floor_id*2.9
+		# Ribbed concrete string with a folded drip and dark joints.
+		_fascia(m,2.26,y+.747,7.951,PANEL)
 		m.box(Vector3(0,y+.39,7.84),Vector3(4.54,.89,.19),PANEL)
 		m.box(Vector3(0,y+.83,7.96),Vector3(4.74,.095,.32),IRON,Kit.METAL)
 		m.box(Vector3(0,y+.92,7.96),Vector3(4.69,.085,.31),SNOW,Kit.SNOW)
@@ -68,6 +73,10 @@ static func stair(parent: Node3D):
 				m.fine_detail = true
 				m.jamb(Vector3(x-.368,y+1.74,7.814),Vector3(.037,1.57,.08),RUST if j==1 and floor_id==1 else GREEN,Kit.PAINT)
 				m.jamb(Vector3(x,y+.987,7.82),Vector3(.74,.044,.11),IRON,Kit.METAL)
+				m.fine_detail = false
+			if j!=2:
+				m.fine_detail = true
+				m.jamb(Vector3(x+.364,y+1.74,7.819),Vector3(.039,1.57,.081),GREEN,Kit.PAINT)
 				m.fine_detail = false
 			m.box(Vector3(x-.43,y+1.74,7.87),Vector3(.069,1.72,.11),IRON,Kit.METAL)
 		m.box(Vector3(2.16,y+1.74,7.87),Vector3(.07,1.72,.11),IRON,Kit.METAL)
@@ -89,6 +98,7 @@ static func stair(parent: Node3D):
 	m.box(Vector3(0,13.56,4.73),Vector3(5.32,.15,7.41),SNOW,Kit.SNOW)
 	for side in [-1.,1.]:
 		m.beam(Vector3(2.36*side,12.63,7.75),Vector3(2.36*side,13.19,8.32),.1,.14,IRON)
+	_fascia(m,1.614,3.115,9.222,IRON)
 	m.box(Vector3(0,3.08,8.45),Vector3(3.13,.16,1.48),IRON,Kit.METAL)
 	m.box(Vector3(0,3.22,8.45),Vector3(3.21,.13,1.51),SNOW,Kit.SNOW)
 	m.box(Vector3(0,2.98,8.73),Vector3(1.52,.07,.15),LAMP,Kit.LIGHT)
@@ -121,6 +131,18 @@ static func stair(parent: Node3D):
 			for i in 4:
 				m.jamb(Vector3((.76+.39*i)*side,y,8.03),Vector3(.034,.66,.05),PANEL)
 			m.fine_detail = false
+	# Rolled edge at the landing and exposed runners under each flight.
+	for side in [-1.,1.]:
+		var root := Vector3(2.205*side,.122,7.91)
+		m.taper(root,.36,.093,.064,IRON,Kit.METAL)
+		m.beam(root+Vector3.UP*.318,root+Vector3(-.48*side,1.018,0),.075,.108,IRON)
+		for storey in 4:
+			var p := Vector3(2.196*side,1.14+storey*2.9,7.955)
+			m.jamb(p+Vector3.UP*1.447,Vector3(.106,2.89,.077),IRON,Kit.METAL)
+			m.fine_detail = true
+			for y in [.16,1.65,2.71]:
+				m.taper(p+Vector3(-.039*side,y,.059),.05,.023,.023,RUST,Kit.OXIDE,6)
+			m.fine_detail = false
 	_vestibule(m)
 	var shadow := Kit.new()
 	shadow.box(Vector3(0,13.42,4.73),Vector3(5.3,.46,7.4),GREEN)
@@ -131,6 +153,14 @@ static func stair(parent: Node3D):
 	for i in 4:
 		shadow.box(Vector3(0,1.84+i*2.9,7.84),Vector3(4.54,.89,.19),PANEL)
 	Kit.place(parent,m.bake(),"StairEnclosure",108.,shadow.bake(true))
+
+static func _fascia(m: Kit, radius: float, y: float, z: float, tint: Color):
+	var profile := [Vector2(.0,-.127),Vector2(.062,-.123),Vector2(.092,-.084),Vector2(.103,-.011),Vector2(0.,.024)]
+	var width := Vector3.RIGHT*radius*2.
+	for i in profile.size()-1:
+		var a := Vector3(-radius,y+profile[i].y,z+profile[i].x)
+		var b := Vector3(-radius,y+profile[i+1].y,z+profile[i+1].x)
+		m.face(a,a+width,b+width,b,tint.darkened(.21 if i==0 else 0.),Kit.METAL)
 
 static func _vestibule(m: Kit):
 	# The existing north door has 1.60 m clear width and a 2.25 m lintel.
@@ -167,14 +197,17 @@ static func wings(parent: Node3D):
 				var basis := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(basis,Vector3(x,0,z)+basis.z*(3.63 if face%2==0 else 4.13))
 				var span := 8.22 if face%2==0 else 7.3
+				_skin(m,span,face==0,side>0.,z>0.)
+				_fascia(m,span*.5,5.98,.195,IRON)
 				m.box(Vector3(0,3.15,0),Vector3(span,.21,.23),GREEN,Kit.PAINT)
 				m.box(Vector3(0,3.3,.04),Vector3(span,.09,.24),SNOW,Kit.SNOW)
 				for i in [-1.,1.]:
 					var cx: float = i*span*.278
 					for y in [1.69,4.66]:
 						m.box(Vector3(cx,y,.009),Vector3(1.97,1.62,.08),IRON,Kit.METAL)
-						var warm: bool = (side<0.)==(i<0.) and y>3.
-						_pane(m,Vector3(cx,y,.063),Vector3(1.75,1.39,.04),25 if warm else 24,int(x+z+y+i)+face)
+						var warm: bool = (i>0. or face%2==1) and y>3.
+						var retail: bool = side>0. and face in [0,3] and y<3.
+						_pane(m,Vector3(cx,y,.063),Vector3(1.75,1.39,.04),26 if retail else (25 if warm else 24),int(x+z+y+i)+face)
 						# Solid lintel and side returns leave a recess behind the sash.
 						m.fine_detail = true
 						for edge in [-.93,.93]:
@@ -203,14 +236,36 @@ static func _workshop(m: Kit, repair: bool):
 	m.box(Vector3(0,3.27,.19),Vector3(5.96,.76,.44),accent,Kit.PAINT)
 	m.box(Vector3(0,3.68,.23),Vector3(6.15,.1,.61),SNOW,Kit.SNOW)
 	m.lettering("МАСТЕРСКАЯ" if repair else "ПРОДУКТЫ",Vector3(0,3.28,.433),5.45,.52,LAMP)
-	m.fine_detail = true
+
+# Stone sills and folded sheet copings flank the real door opening.
+# The shop and the two flats retain their own walkable room shells.
+static func _skin(m: Kit, width: float, entry: bool, retail: bool, north: bool):
+	var stone := Color("908779")
+	var panel := Color("82635e") if retail else Color("988e7b")
+	if not north: panel = Color("849792") if retail else Color("b6b4a2")
+	var half := width*.5
+	var start := 1. if entry else 0.
 	for side in [-1.,1.]:
-		for j in 2:
-			var y := 1.13+.41*j
-			var x: float = side*2.12
-			m.box(Vector3(x,y,.17),Vector3(1.67,.058,.16),PANEL)
-			for k in 5:
-				var tint := accent if (j+k)%3 else Color("c69350")
-				m.box(Vector3(x+.285*(k-2),y+.15,.18),Vector3(.22,.24,.08),tint,Kit.PAINT)
-		m.box(Vector3(side*2.12,2.27,.13),Vector3(1.58,.044,.08),LAMP,Kit.LIGHT)
-	m.fine_detail = false
+		var a: float = minf(side*start,side*half)
+		var b: float = maxf(side*start,side*half)
+		_sheet(m,a,b,-.09,.54,.023,IRON,0)
+		_sheet(m,a,b,.54,3.15,.006,panel,27)
+		_sheet(m,a,b,3.15,5.97,.006,panel,27)
+		if entry:
+			m.jamb(Vector3(side*.941,1.285,.08),Vector3(.13,2.57,.18),IRON,Kit.METAL)
+		var p := Vector3(side*(half-.265),.05,.153)
+		m.taper(p,5.86,.052,.052,IRON,Kit.METAL)
+		m.fine_detail = true
+		for y in [.39,2.83,5.28]:
+			m.taper(p+Vector3.UP*y,.045,.067,.067,RUST,Kit.METAL)
+		m.fine_detail = false
+	if entry: _sheet(m,-1.,1.,2.61,5.97,.006,panel,27)
+	# Sloped runout and the rolled zinc lip catch different parts of the sky.
+	for section in [[.53,.0,.557,.086],[.557,.086,.6,0.],[5.74,0.,5.84,.192],[5.84,.192,5.94,.192]]:
+		var a := Vector3(-half,section[0],section[1])
+		var d := Vector3(-half,section[2],section[3])
+		var w := Vector3.RIGHT*width
+		m.face(a,a+w,d+w,d,stone,Kit.METAL)
+
+static func _sheet(m: Kit, x1: float, x2: float, y1: float, y2: float, z: float, paint: Color, kind: int):
+	m.face(Vector3(x1,y1,z),Vector3(x2,y1,z),Vector3(x2,y2,z),Vector3(x1,y2,z),paint,kind)

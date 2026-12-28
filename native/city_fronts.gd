@@ -112,16 +112,36 @@ func _shop(m: Kit, accent: Color, variant: int):
 	m.box(Vector3(0,2.86,.31),Vector3(6.92,.64,.58),accent,Kit.PAINT)
 	m.box(Vector3(0,3.21,.34),Vector3(7.12,.13,.72),SNOW,Kit.SNOW)
 	m.lettering("ПЕКАРНЯ" if variant==0 else "АТЕЛЬЕ",Vector3(0,2.85,.62),5.,.46,AMBER)
+	# The awning rolls over its nose and returns above the shop glazing.
+	# Each fabric gore shares a seam with the next. The full roll survives LOD.
+	var seam := [Vector2(.22,2.584),Vector2(.77,2.563),Vector2(1.22,2.421),Vector2(1.466,2.245),Vector2(1.547,2.143),Vector2(1.551,2.012)]
 	for i in 13:
-		var color := accent if i%2==0 else IVORY
-		var x := (i-6)*.51
-		m.box(Vector3(x,2.35,.91),Vector3(.509,.088,1.39),color,Kit.PAINT,Basis(Vector3.RIGHT,.32))
-		m.box(Vector3(x,2.06,1.56),Vector3(.509,.18,.085),color,Kit.PAINT)
+		var paint := accent if i%2==0 else IVORY.darkened(.21)
+		var left := (i-6.5)*.51
+		var w := Vector3.RIGHT*.51
+		for k in seam.size()-1:
+			var a := Vector3(left,seam[k].y,seam[k].x)
+			var b := Vector3(left,seam[k+1].y,seam[k+1].x)
+			m.face(a,b,b+w,a+w,paint,Kit.CLOTH)
+			m.face(a+w,b+w,b,a,paint.darkened(.32),Kit.CLOTH)
+	# One large window behind the iron glazing bars and a smaller door light.
+	for x in [1.66,-1.666]:
+		var glass := m.finishes.size()
+		var door: bool = x<0.
+		var bottom := .648 if not door else 1.1
+		var width := .744 if door else 1.126
+		var q := Vector3(x-width,bottom,.334)
+		var span := Vector3.RIGHT*2.*width
+		var rise := Vector3.UP*(2.134-bottom)
+		m.face(q,q+span,q+span+rise,q+rise,TEAL,26)
+		for k in 4:
+			m.finishes[glass+k] = Vector2(26.+(.875 if k in [1,2] else .125),16.*(10+variant+int(door))+int(k>1))
+		for sign_x in [-1.,1.]:
+			m.jamb(Vector3(x+sign_x*width*.5,bottom+rise.y*.5,.355),Vector3(.051,rise.y,.069),STEEL,Kit.METAL)
+		m.jamb(Vector3(x,1.831,.36),Vector3(width*2.,.057,.08),COPPER,Kit.METAL)
 	m.fine_detail = true
-	for j in 2:
-		m.box(Vector3(1.66,.92+j*.42,.26),Vector3(2.16,.085,.31),IVORY)
-		for k in 5:
-			m.box(Vector3(.86+.4*k,1.07+j*.42,.22),Vector3(.31,.23,.19),COPPER if k%2 else accent,Kit.PAINT)
+	for side in [-1.,1.]:
+		m.taper(Vector3(-1.045+.051*side,.863,.381),.533,.023,.023,COPPER,Kit.METAL,6)
 	m.fine_detail = false
 
 func _door(m: Kit, x: float, accent: Color, shop: bool):

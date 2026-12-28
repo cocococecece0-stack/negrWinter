@@ -16,11 +16,11 @@ void fragment() {
 	vec4 leaf = texture(needles,UV);
 	float crust = texture(powder,st.xy*.67).g;
 	float bed = .59*crust+.33*top+.42*leaf.g+.28*load_snow;
-	float cover = smoothstep(.66,.90,bed)*smoothstep(.14,.68,leaf.a);
+	float cover = smoothstep(.827,1.04,bed)*smoothstep(.14,.68,leaf.a);
 	float shade = .56+.44*smoothstep(.15,3.7,st.z);
-	vec3 green = leaf.rgb*COLOR.rgb*vec3(.64,.89,.83);
-	ALBEDO = mix(green,vec3(.67,.73,.78)*(.64+.52*crust),cover)*shade;
+	vec3 green = leaf.rgb*COLOR.rgb*vec3(.47,.73,.66);
+	ALBEDO = mix(green,vec3(.67,.73,.78)*(.51+.43*crust),cover)*shade;
 	ALPHA = leaf.a;
-	ALPHA_SCISSOR_THRESHOLD = .30;
+	ALPHA_SCISSOR_THRESHOLD = .245;
 	ROUGHNESS = .83+.12*cover;
 }

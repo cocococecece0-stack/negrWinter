@@ -57,17 +57,17 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 		// the clearing threshold, while refrozen runoff fills low paver joints.
 		float melt = .81*compact+.38*zone.w-.48*zone.x-.52*storm;
 		float height = elevation + (.46-crust.a)*.94-.42*drift;
-		float bare = smoothstep(.19,.66,melt+height)*compact*fade;
+		float bare = smoothstep(.12,.58,melt+height)*compact*fade;
 		float ice = smoothstep(.085,.38,.23-height*.42-melt*.09+.23*(1.-grain.b));
 		float runoff = smoothstep(.04,.29,.53-crust.a+.24*drift-.13*elevation);
 		ice = max(ice*.72,runoff);
 		ice *= compact*(1.-.68*storm)*(.61+.37*bare)*fade;
-		vec3 stone = slab.rgb*vec3(.92,1.02,1.17)*(1.-.26*ice);
+		vec3 stone = slab.rgb*vec3(.975,.963,.948)*(1.-.26*ice);
 		col = mix(col,stone,bare);
-		col *= 1.-.37*ice;
+		col *= 1.-.46*ice;
 		bump.xy = mix(bump.xy,grain.rg,bare);
 		bump.xy = mix(bump.xy,vec2(.5),.76*ice);
-		rough = mix(mix(rough,grain.a,bare),.17,ice);
+		rough = mix(mix(rough,grain.a,bare),.099,ice);
 		ao = mix(ao,grain.b,bare);
 		if (path<.78 && px<.044) {
 			vec2 heading = vec2(lateral ? -sign(cell.y) : sign(cell.x),1.);

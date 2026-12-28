@@ -284,7 +284,9 @@ void fragment(){
 	if (frost>0. && top>.5 && world.y<.03 && distance_m<85.) {
 		if (abs(world.x)<5. && abs(world.z)<20.) {
 			float shadow = parked_occlusion(world.xz);
-			colour *= 1.-.65*shadow;
+			float throat = (1.-smoothstep(2.12,3.26,abs(world.x)))*(1.-smoothstep(7.2,10.28,world.z))*smoothstep(.4,3.,world.z);
+			colour *= (1.-.84*shadow)*(1.-.68*throat);
+			occlusion *= 1.-.72*throat;
 			occlusion *= 1.-shadow;
 			rough = mix(rough,.86,shadow);
 		}
@@ -305,7 +307,7 @@ void fragment(){
 			vec3 ray = reflect(-eye,n);
 			float f = .036+.68*pow(1.-clamp(dot(n,eye),0.,1.),5.);
 			float smooth_ice = (1.-smoothstep(.18,.38,rough))*(1.-smoothstep(22.,37.,distance_m));
-			radiance += ice_image(ray,world.xz,float(winter_night),rough,distance_m)*f*smooth_ice;
+			radiance += (winter_night ? 1.42 : 1.17)*ice_image(ray,world.xz,float(winter_night),rough,distance_m)*f*smooth_ice;
 		}
 		if (winter_night && distance_m<19. && rough<.66) {
 			vec3 eye = normalize(CAMERA_POSITION_WORLD-world);
@@ -313,7 +315,7 @@ void fragment(){
 			float shine = socket_image(socket_a,world,eye,distance_m,tilt,rough)
 				+socket_image(socket_b,world,eye,distance_m,tilt,rough);
 			float film = 1.-smoothstep(.14,.66,rough);
-			radiance += vec3(1.34,.70,.26)*shine*film*occlusion*(1.-smoothstep(13.,19.,distance_m));
+			radiance += vec3(1.81,.986,.478)*shine*film*occlusion*(1.-smoothstep(13.,19.,distance_m));
 		}
 		if (winter_night) {
 			// Broad indirect bounce. Direct and specular are evaluated by

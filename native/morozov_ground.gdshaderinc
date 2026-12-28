@@ -21,6 +21,9 @@ vec2 wheel_contact(vec2 cross_m, float axle, float trucks) {
 	return vec2(max(groove.x,groove.y),max(rut.x,rut.y));
 }
 
+// 30 m aerial capture with a separate 3 m aggregate and 2 m slush layer.
+// R/G tangent normal, B diffuse luminance with AO, A height with roughness.
+uniform sampler2D aggregate_scan : filter_linear_mipmap, repeat_enable;
 void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 		inout vec3 albedo, inout float rough, inout vec3 normal_map,
 		inout float strength, inout float ao) {
@@ -39,6 +42,11 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec3 snow_normal = vec3(salt_xyar.rg,1.);
 	// The scan stays isotropic at two metres. Only the much larger
 	// distribution of snow uses the wind-swept height field.
+	vec4 scan = texture(aggregate_scan,(uv_m+vec2(1.7,5.38))/30.);
+	float cut = (1.-smoothstep(.198,.35,scan.b))*(1.-smoothstep(.44,.81,scan.a));
+	float pitch = smoothstep(.43,.77,scan.a);
+	albedo *= mix(1.,clamp((scan.b-.11)*3.58,.33,1.57),detail);
+	normal_map.xy = clamp(normal_map.xy+(scan.xy-.533)*.88*detail,vec2(.01),vec2(.99));
 	float drift = texture(snow,uv_m*.047).r;
 	float grit = clamp(2.9*(crust.g-.15),-.36,.64);
 	float scatter = (drift-.68)*.74+.25*grit+.58*(salt_ch.a-.60);
@@ -48,7 +56,13 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec2 sign_lane = sign(block);
 	vec2 center = vec2(lane)+.105*sin(pos.yx*.153+sign_lane*1.72)+.035*sin(pos.yx*.47);
 	vec2 wheels = wheel_contact(road-center,axle,zone.y);
-	float pile = smoothstep(.64,1.04,edge+scatter*.38);
+	float pile = smoothstep(.58,1.01,edge+scatter*.32);
+	// Long scuff marks are advected down the road, using the scan height
+	// again in tyre space. Keep the original aggregate isotropic.
+	vec2 traffic = road.x<road.y ? pos : pos.yx;
+	vec2 tread_uv = (16.+fract(traffic*vec2(.64,.097))*736.)/1536.;
+	float slop = textureLod(ground_ch,tread_uv,clamp(log2(max(1.,footprint*338.)),0.,4.)).a;
+	scatter += .83*(slop-.54)*(.34+.66*wheels.y);
 	// Low-frequency drainage from the same scanned relief as the snow,
 	// independently oriented. The fine height field breaks up its banks.
 	vec2 watershed = mat2(vec2(.8,.6),vec2(-.6,.8))*uv_m;
@@ -56,25 +70,48 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float basin = textureLod(ground_ch,tile,clamp(log2(max(1.,footprint*63.)),0.,4.)).a;
 	float broken = .69*(basin-.60)+.32*(grain-.62);
 	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
-	float clear = (.63*wheels.x+.24*wheels.y)*(1.-.37*storm);
+	float clear = (.47*wheels.x+.47*wheels.y)*(1.-.37*storm);
 	// Graders push a ridge to the kerb. In ploughed lanes the high
 	// aggregate is bare first, while salt remains in the indentations.
-	float ridges = smoothstep(.76,.96,edge+broken*.35+scatter*.24);
+	float ridges = smoothstep(.71,.93,edge+broken*.45+scatter*.33);
 	float relief = .56*(salt_ch.a-basin)+.29*(.64-grain);
-	float cover = max(ridges*.91,smoothstep(.06,.91,packed+relief))*(1.-clear);
+	// Warm tyres sweep loose snow into long granular shoulders. In the
+	// open lane the slush is translucent and the underlying scan still shows.
+	float track = clamp(.45*wheels.x+.7*wheels.y,0.,1.);
+	float shoulder = smoothstep(.72,.94,edge);
+	float cover = max(ridges*.97,smoothstep(.16,.88,packed+relief))*(1.-clear);
+	cover *= mix(.33+.21*slop,1.,max(shoulder,storm));
+	cover = max(cover,shoulder*(.72+.25*salt_ch.a));
+	vec2 swath = traffic*vec2(.31,.051);
+	vec4 sweep = texture(aggregate_scan,swath);
+	float slurry = smoothstep(.38,.83,sweep.a+.19*broken);
+	float runnel = (1.-smoothstep(.36,.72,sweep.a-.21*track))*(1.-cover);
 	float mud = (.12+.75*zone.z)*(.17+.83*pile)*(.94-.46*storm);
 	float hollow = .58-basin+.4*(.54-salt_ch.a)+.09*damp+.08*wheels.y-.085*grain;
-	float film = smoothstep(.092,.205,hollow+.32*(.55-basin))*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
+	hollow += .27*(.52-pitch)+.12*cut;
+	float film = smoothstep(.063,.166,hollow+.37*(.55-basin)+.29*(.51-slop))*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
+	film = max(film,runnel*(.89-.79*storm));
 	float salt = zone.w*smoothstep(.15,.47,packed)*(1.-smoothstep(.51,.83,packed));
 	float glaze = smoothstep(.19,.87,.36*damp+.48*wheels.x+.34*wheels.y+.14*zone.w-.29*grit);
 	glaze *= (1.-.78*cover)*(1.-.47*storm);
-	glaze = max(glaze*.84,film);
+	glaze = max(glaze*.92,film);
+	glaze = max(glaze,track*.89*(1.-storm)*(1.-cover));
+	glaze *= 1.-.25*smoothstep(.47,.73,slop+.21*(grain-.54));
 	vec3 slush = mix(crust*vec3(1.19,1.23,1.28),vec3(.64,.72,.79)*drift,
 		smoothstep(.6,1.,cover)*(.63+.31*storm));
 	vec3 colour = mix(albedo*vec3(.81,.78,.73),slush,cover);
 	float scoured = (.53*wheels.y+.47*wheels.x)*(1.-cover)*(1.-.82*storm);
-	colour *= (1.-.43*film)*(1.-.52*scoured);
+	colour *= (1.-.34*film)*(1.-.58*scoured);
+	float bare = (1.-cover)*(1.-.76*storm);
+	// Exposed cracks cut through churned snow even in the wet lane.
+	float split = 1.-smoothstep(.292,.362,scan.b+.093*(scan.a-.61));
+	colour *= 1.-.47*split*bare;
+	colour += (.088*max(0.,grain-.48)+.034*slurry)*vec3(.92,.93,.98)*bare*(1.-track);
+	colour *= mix(vec3(1.),vec3(.69,.73,.8)*(.65+.55*slurry),bare);
+	colour += vec3(.073,.079,.087)*bare*slurry*(1.-track)*smoothstep(.43,.72,slop);
 	colour *= mix(.81,1.13,cover);
+	colour *= 1.-.58*cut*(1.-cover);
+	colour += vec3(.15,.154,.16)*cut*cover;
 	ao *= 1.-.22*ridges*(1.-arm.r);
 	colour *= 1.-vec3(.14,.21,.26)*pile*zone.w;
 	colour *= mix(vec3(1.),vec3(.85,.57,.39),mud);
@@ -85,10 +122,10 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	// Only the depressions form continuous films. Wet rubber on a
 	// raised patch still scatters the sun over its rough aggregate.
 	float broken_surface = mix(.46+.26*grain,max(.73,arm.g),cover);
-	float water = mix(.32,winter_night ? .14 : .245,film);
+	float water = mix(.26,winter_night ? .081 : .113,film);
 	rough = mix(max(.52,rough),mix(broken_surface,water,glaze),detail);
 	normal_map = mix(normal_map,snow_normal,cover);
-	strength *= (1.-.46*glaze-.37*film)*(1.-.19*cover);
+	strength *= (1.-.39*glaze-.32*film)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
 	float visible = 1.-smoothstep(.013,.054,footprint);
 	if (visible>.01 && wheels.x>.01) {
@@ -136,7 +173,22 @@ vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_
 	vec2 uv = vec2(atan(ray.z,ray.x)*.15915494+.5,.25+dark*.5-.15*min(.9,ray.y));
 	vec3 town = textureLod(ice_town,uv,clamp(roughness*8.+distance_m*.052,1.,5.)).rgb;
 	town = mix(town,vec3(dot(town,vec3(.28,.60,.12))),.36+.52*dark);
-	return town*cover*mix(vec3(.31,.34,.38),vec3(.42,.39,.35),dark);
+	// In the short courtyard a ray meets either the real stair
+	// enclosure or the low wings, well before the outer block.
+	if (abs(plan.x)<5.1 && abs(plan.y)<21.) {
+		float travel = (7.85-plan.y)/min(-.001,ray.z);
+		float u = abs(plan.x+travel*ray.x);
+		float h = travel*ray.y;
+		float frame = (1.-smoothstep(2.16,2.77,u))*step(.0,travel)*step(ray.z,-.01);
+		float aperture = (1.-smoothstep(1.48,2.16,h))*frame;
+		float court = smoothstep(2.24,4.55,u)*(1.-smoothstep(6.,9.,h));
+		cover = max(cover,.46+.54*court);
+		town = mix(town,vec3(.087,.176,.196),frame*.64);
+		town *= 1.-.87*aperture;
+		// Opaque vehicles also occlude the reflected sky.
+		town *= .98-.72*parked_occlusion(plan+ray.xz*.59);
+	}
+	return town*cover*mix(vec3(.43,.49,.61),vec3(.44,.40,.36),dark);
 }
 
 // Actual downlight centres and fade weights in this tile stream. A rough
@@ -147,11 +199,11 @@ uniform vec4 socket_b = vec4(0.);
 float socket_image(vec4 lamp, vec3 point_m, vec3 to_eye, float range_m, vec2 slope, float roughness) {
 	if (lamp.w<=.001) return 0.;
 	vec3 source = lamp.xyz-point_m;
-	float aperture = 1.-smoothstep(5.4,7.6,length(source.xz));
+	float aperture = 1.-smoothstep(6.5,9.3,length(source.xz));
 	vec3 half_ray = normalize(normalize(source)+to_eye);
 	vec2 forward = to_eye.xz/max(.001,length(to_eye.xz));
 	vec2 error = half_ray.xz-slope;
-	vec2 width = vec2(.049,.153)+vec2(.20,.45)*roughness*roughness;
+	vec2 width = vec2(.067,.184)+vec2(.20,.45)*roughness*roughness;
 	vec2 d = vec2(dot(error,vec2(forward.y,-forward.x)),dot(error,forward))/width;
 	float den = 1.+dot(d,d);
 	return lamp.w*aperture*smoothstep(.6,1.6,range_m)*(.72/(den*den)+.28/den);

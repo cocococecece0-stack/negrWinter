@@ -88,10 +88,10 @@ static func atmosphere(city, mode: int):
 	if kind==0:
 		if sky.sky_cover==null:
 			sky.sky_cover = preload("res://native/morozov_surface_detail.gd").vram_plate("res://assets/morozov_winter/overcast.png")
-		sky.sky_cover_modulate = [Color("bfcedd"),Color("364256"),Color("abb6bf")][mode]
+		sky.sky_cover_modulate = [Color("bfcedd"),Color("303b50"),Color("abb6bf")][mode]
 		sky.sky_top_color = [Color("435569"),Color("090e17"),Color("637483")][mode]
 		sky.sky_horizon_color = [Color("8998aa"),Color("283244"),Color("9eabb6")][mode]
-		env.fog_light_color = [Color("b8c3d0"),Color("354057"),Color("b5c0cb")][mode]
+		env.fog_light_color = [Color("b8c3d0"),Color("354360"),Color("b5c0cb")][mode]
 		env.fog_sky_affect = [.22,.14,.78][mode]
 		env.fog_light_energy = [.71,.83,.97][mode]
 		sun.light_specular = .24 if mode==0 else 1.
@@ -107,21 +107,21 @@ static func atmosphere(city, mode: int):
 		if mode==0:
 			angle = Vector3(-28,-41,0)
 			tint = Color("fff3e5")
-			sun.light_energy = 1.13
+			sun.light_energy = .79
 			exposure = .98
 			env.ambient_light_color = Color("bfcedd")
-			env.ambient_light_energy = .395
-			env.fog_density = .00285
+			env.ambient_light_energy = .365
+			env.fog_density = .00365
 			scatter = .052
 		if mode==2: env.fog_density = .055
 		if dark:
 			angle = Vector3(-42,37,0)
 			tint = Color("b6c8e3")
-			sun.light_energy = .21
-			env.ambient_light_color = Color("465571")
-			env.ambient_light_energy = .37
-			env.fog_density = .012
-			exposure = 1.04
+			sun.light_energy = .185
+			env.ambient_light_color = Color("53617a")
+			env.ambient_light_energy = .382
+			env.fog_density = .0092
+			exposure = .99
 			scatter = .06
 		elif mode==2:
 			angle = Vector3(-52,-28,0)

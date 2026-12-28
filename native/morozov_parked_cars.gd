@@ -9,6 +9,7 @@ var light_material := StandardMaterial3D.new()
 var tail_material := StandardMaterial3D.new()
 var snow := StandardMaterial3D.new()
 var shared_mesh: ArrayMesh
+var distant_mesh: ArrayMesh
 var shadow_mesh: ArrayMesh
 var paint_surface := -1
 var cars: Array[StaticBody3D] = []
@@ -38,8 +39,12 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 	material(glass, Color("293a47"), .18, .05)
 	material(rubber, Color("1d2328"), .9, .0)
 	material(metal, Color("929da7"), .4, .65)
-	material(light_material, Color("c0cbd0"), .32, .16)
-	material(tail_material, Color("762c33"), .36, .1)
+	if with_snow:
+		material(light_material, Color("899498"), .17, .67)
+		material(tail_material, Color("922335"), .20, .32)
+	else:
+		material(light_material, Color("c0cbd0"), .32, .16)
+		material(tail_material, Color("762c33"), .36, .1)
 	material(snow, Color("cbd9e0"), .88, .0)
 	var wheel: Mesh
 	if with_snow and not axle:
@@ -49,7 +54,12 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 		wheel = mesh_node.mesh
 		model.free()
 	if wheel:
-		preload("res://native/morozov_winter/body.gd").new().assemble(self,wheel)
+		var model := preload("res://native/morozov_winter/body.gd").new()
+		model.assemble(self,wheel,true)
+		_bake()
+		distant_mesh = shared_mesh
+		triangles_per_car = 0
+		model.assemble(self,wheel)
 	else:
 		preload("res://native/coupe_model.gd").new().build_parked(self,axle,wheel)
 	if not with_snow:
@@ -68,7 +78,8 @@ func _ready() -> void:
 	for i in shared_mesh.get_surface_count():
 		var panel := [paint,glass,rubber,snow].find(shared_mesh.surface_get_material(i))
 		if panel>=0: shared_mesh.surface_set_material(i,_finish(panel))
-	var colors := [Color("52616c"), Color("3e4544"), Color("63534f"), Color("77808a"), Color("353e50")]
+		distant_mesh.surface_set_material(i,shared_mesh.surface_get_material(i))
+	var colors := [Color("52616c"), Color("3e4544"), Color("63534f"), Color("77808a"), Color("21293a")]
 	for i in 5:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var pos := Vector3(side * 3.0, -.08, -16.0 + i * 8.0)
@@ -122,6 +133,7 @@ func _bake() -> void:
 				groups[mat] = []
 			groups[mat].append(child)
 	shared_mesh = ArrayMesh.new()
+	# Stable order across both LOD meshes, independent of glTF node order.
 	for mat in groups:
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -154,6 +166,17 @@ func _spawn(pos: Vector3, yaw: float, tint: Color) -> void:
 	proxy.name = "BodyShadow"
 	proxy.mesh = shadow_mesh
 	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	# Keep the independent shadow proxy active through the LOD switch.
+	instance.visibility_range_end = 32.
+	instance.visibility_range_end_margin = 2.
+	var distant := MeshInstance3D.new()
+	distant.mesh = distant_mesh
+	distant.name = "FarBody"
+	distant.scale = instance.scale
+	distant.visibility_range_begin = 32.
+	distant.visibility_range_begin_margin = 2.
+	distant.visibility_range_end = 115.
+	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.add_child(proxy)
 	var color_variant := _finish(0)
 	color_variant.set_shader_parameter("lacquer",tint)
@@ -165,4 +188,6 @@ func _spawn(pos: Vector3, yaw: float, tint: Color) -> void:
 	collision.shape = box
 	collision.position.y = .66
 	body.add_child(collision)
+	distant.set_surface_override_material(paint_surface, color_variant)
+	body.add_child(distant)
 	cars.append(body)

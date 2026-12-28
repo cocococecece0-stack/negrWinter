@@ -12,30 +12,25 @@ func body_point(u: float, v: float) -> Vector3:
 	p.y += .112*shoulder*smoothstep(.61,.83,p.y)
 	return p
 
-func oval(pos: Vector3, size: Vector3, m: Material, parent: Node3D, _segments:=24, _rings:=14) -> MeshInstance3D:
-	# Spend the small mirror's tessellation on its actual stalk and insert.
-	return super.oval(pos,size,m,parent,8,4)
-
-func assemble(vehicle: Node3D, wheel: Mesh):
-	build_parked(vehicle,null,wheel)
-	for child in vehicle.get_children():
-		if child is MeshInstance3D and child.mesh==wheel:
-			child.position.x = TRACK*signf(child.position.x)
+# The collider and the shadow hull retain the original dimensions. Only
+# parked cars use the new shell, leaving the drivable coupe independent.
+func assemble(vehicle: Node3D, wheel: Mesh, far := false):
+	var tier := "mobile" if preload("res://native/morozov_visual_profile.gd").mobile() else "pc"
+	if far: tier = "mobile_far"
+	var source: Node = load("res://assets/morozov_v3/fastback_"+tier+".glb").instantiate()
+	var seal := StandardMaterial3D.new()
+	vehicle.material(seal,Color("181c21"),.67,.08)
+	var fitting := ShaderMaterial.new()
+	fitting.shader = preload("res://native/morozov_winter/fittings.gdshader")
+	fitting.set_shader_parameter("marks",preload("res://assets/morozov_v3/registration.png"))
+	var materials := {"Body":vehicle.paint,"Glass":vehicle.glass,"Seal":seal,"Plate":fitting,
+		"Optic":fitting,"Tail":fitting,"Satin":fitting}
+	# Use the same order for both LODs even if an exporter sorts by name.
+	for key in materials:
+		var piece := source.find_child(key,true,false) as MeshInstance3D
+		vehicle.mesh_piece(piece.mesh,materials[key],Vector3.ZERO)
+	source.free()
 	for side in [-1.,1.]:
-		var arm := box(Vector3(side*.852,1.026,-.678),Vector3(.31,.049,.073),trim,vehicle)
-		arm.rotation.z = side*.34
-		box(Vector3(side*.99,1.08,-.607),Vector3(.164,.077,.017),car.metal,vehicle)
-		# A formed rocker under the door, with a vertical return.
-		box(Vector3(side*.917,.308,-.038),Vector3(.089,.073,1.46),trim,vehicle)
 		for axle in WHEEL_Z:
-			var arch_lip := func(u: float, v: float):
-				var a := lerpf(-.18,PI+.18,u)
-				var r := .462+v*.062
-				var z: float = axle+cos(a)*r
-				var x := section(STATIONS,z).y+.019-v*.032
-				return Vector3(side*x,.442+sin(a)*r,z)
-			surface(arch_lip,12,1,car.paint,vehicle,side>0.)
-	# Fascia bridge and bumper rub strips, in the existing trim batch.
-	box(Vector3(0,.778,2.143),Vector3(.88,.081,.034),trim,vehicle)
-	box(Vector3(0,.475,2.15),Vector3(1.39,.073,.065),trim,vehicle)
-	box(Vector3(0,.476,-2.198),Vector3(1.32,.054,.071),trim,vehicle)
+			var tyre: MeshInstance3D = vehicle.mesh_piece(wheel,vehicle.rubber,Vector3(side*TRACK,.42,axle))
+			if side<0.: tyre.rotation.y = PI
