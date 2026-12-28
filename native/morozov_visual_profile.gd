@@ -100,20 +100,20 @@ static func atmosphere(city, mode: int):
 		sky.sky_horizon_color = [Color("8998aa"),Color("283244"),Color("9eabb6")][mode]
 		env.fog_light_color = [Color("b8c3d0"),Color("354360"),Color("b5c0cb")][mode]
 		env.tonemap_agx_white = 12.8
-		env.fog_depth_begin = [26.,23.,8.][mode]
-		env.fog_depth_end = [254.,182.,74.][mode]
+		env.fog_depth_begin = [29.,25.,20.][mode]
+		env.fog_depth_end = [263.,188.,81.][mode]
 		env.fog_depth_curve = [1.33,1.12,1.21][mode]
 		env.fog_density = [.78,.89,.96][mode]
 		env.fog_sky_affect = [.22,.14,.78][mode]
 		env.fog_light_energy = [.71,.83,.97][mode]
 		sun.light_specular = .43 if mode==0 else 1.
-		sun.shadow_normal_bias = .36
-		sun.shadow_bias = .021
+		sun.shadow_normal_bias = .325
+		sun.shadow_bias = .019
 		sun.shadow_blur = 1.28 if mode!=2 else 1.52
 		env.ssao_radius = .82
 		env.ssao_intensity = 2.15
 		env.glow_bloom = .008
-		env.glow_intensity = .37
+		env.glow_intensity = .31
 		frost = [.36,.53,.94][mode]
 		dark = mode==1
 		if mode==0:
@@ -122,7 +122,7 @@ static func atmosphere(city, mode: int):
 			sun.light_energy = .91
 			exposure = 1.13
 			env.ambient_light_color = Color("bfcedd")
-			env.ambient_light_energy = .318
+			env.ambient_light_energy = .342
 			scatter = .052
 		if dark:
 			angle = Vector3(-42,37,0)

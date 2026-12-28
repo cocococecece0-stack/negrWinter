@@ -52,6 +52,8 @@ void fragment() {
 	float cover = clamp(.34+.42*crest+.41*granular+.24*storm,0.,1.)*(1.-ice);
 	ALBEDO = mix(slush,fresh,cover)*(1.-.33*thaw);
 	ALBEDO *= mix(vec3(1.),vec3(.58,.535,.51),ice);
+	float silt = smoothstep(.32,.67,1.-salt.a+.17*(1.-data.b))*splash*(1.-ice);
+	ALBEDO *= mix(vec3(1.),vec3(.615,.522,.411),silt);
 	ALBEDO *= (.86+.14*crest)*(1.+vec3(.072,.12,.18)*cover);
 	AO = data.b*(.8+.2*crest);
 	NORMAL_MAP = mix(vec3(data.rg,1.),grain,cover);

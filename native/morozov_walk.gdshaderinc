@@ -26,7 +26,20 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 		door = 1.-smoothstep(.64,1.62,entry_z+.23*drift);
 		compact = max(compact,door);
 	}
-	float fade = 1.-smoothstep(22.,59.,range_m);
+	// Branch off the main footway at actual building axes. Open courts
+	// retain windblown snow between the loading apron and the rear walk.
+	float transverse = max(block.x,block.y);
+	float quay = smoothstep(.47,.79,zone.y);
+	float crossing = abs(transverse-29.);
+	float return_m = abs(transverse-43.4);
+	float spread = mix(1.67,5.24,quay);
+	float apron = (1.-smoothstep(.42,spread,crossing+drift*.61))
+			*smoothstep(.12,2.4,edge)*(1.-smoothstep(12.,16.,edge));
+	float court = (1.-smoothstep(.37,2.31+quay,return_m+drift))*smoothstep(1.,4.,edge);
+	float branch = (gallery || lobby) ? 0. : max(apron,court*.86);
+	compact = max(compact,branch);
+	door = max(door,branch);
+	float fade = 1.-smoothstep(25.,63.,range_m);
 	float ridge = 1.-smoothstep(.04,1.27,abs(edge-.44)+drift*.47);
 	float brine = (1.-smoothstep(-.4,1.92,edge+drift))*(1.-.53*storm);
 	// The darker low spots are visible under a shallow crust. The old snow
@@ -57,18 +70,30 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 		// the clearing threshold, while refrozen runoff fills low paver joints.
 		float melt = .81*compact+.38*zone.w-.48*zone.x-.52*storm;
 		float height = elevation + (.46-crust.a)*.94-.42*drift;
-		float bare = smoothstep(.12,.58,melt+height)*compact*fade;
+		float joints = (1.-smoothstep(.29,.59,slab.a))*(1.-smoothstep(.53,.88,grain.b));
+		float bare = smoothstep(.12,.58,melt+height+.17*branch-.19*joints)*compact*fade;
 		float ice = smoothstep(.085,.38,.23-height*.42-melt*.09+.23*(1.-grain.b));
 		float runoff = smoothstep(.04,.29,.53-crust.a+.24*drift-.13*elevation);
 		ice = max(ice*.72,runoff);
 		ice *= compact*(1.-.68*storm)*(.61+.37*bare)*fade;
 		vec3 stone = slab.rgb*vec3(.975,.963,.948)*(1.-.26*ice);
+		stone *= 1.-joints*(.33-.14*storm);
+		stone *= mix(vec3(1.),vec3(.78,.645,.536),branch*zone.z);
 		col = mix(col,stone,bare);
+		col += vec3(.078,.088,.097)*joints*(1.-bare)*compact;
 		col *= 1.-.46*ice;
 		bump.xy = mix(bump.xy,grain.rg,bare);
 		bump.xy = mix(bump.xy,vec2(.5),.76*ice);
-		rough = mix(mix(rough,grain.a,bare),.099,ice);
+		float slab_r = mix(clamp(.58+.39*grain.a,.8,.96),.4+.2*grain.a,runoff);
+		rough = mix(mix(rough,slab_r,bare),.093,ice);
 		ao = mix(ao,grain.b,bare);
+		if (apron>.23 && branch>.23 && px<.034) {
+			float curb_axis = lateral ? cell.x : cell.y;
+			float lane = curb_axis-sign(curb_axis)*29.;
+			vec2 heading = vec2(lateral ? sign(cell.x) : -sign(cell.y),1.);
+			boot_track(vec2(lane,lateral ? -pos.y : pos.x),heading,!lateral,zone.y,
+				(1.-smoothstep(.012,.034,px))*(1.-bare*.83)*branch,px,col,rough,bump,ao);
+		}
 		if (path<.78 && px<.044) {
 			vec2 heading = vec2(lateral ? -sign(cell.y) : sign(cell.x),1.);
 			float weight = (1.-smoothstep(.012,.044,px))*(1.-.36*storm)*(1.-.84*bare);

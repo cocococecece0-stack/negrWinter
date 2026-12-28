@@ -62,7 +62,8 @@ static func placements(city, eye: Vector3, look: Vector3) -> Array[Transform3D]:
 						var forward := Vector3(0,0,side) if lateral else Vector3(side,0,0)
 						var basis := Basis(forward,Vector3.UP,forward.cross(Vector3.UP))
 						var index := posmod(key.x*13+key.y*23+station*side+id*7,17)
-						var h := (.71+.022*index)*(.66 if id==7 else 1.)
+						var exposure := posmod(hash(Vector3i(key.x,station+side*7,key.y+int(lateral))),23)
+						var h := (.56+.033*exposure)*(.59 if id==7 else 1.13 if id in [0,4] else .94)
 						basis = basis.scaled_local(Vector3(.83+.016*index,h,.91+.005*index))
 						cuts.append(Transform3D(basis,at))
 	return cuts

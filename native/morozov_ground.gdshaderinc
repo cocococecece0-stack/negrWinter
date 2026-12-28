@@ -57,7 +57,14 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec2 block = mod(pos+50.,100.)-50.;
 	vec2 sign_lane = sign(block);
 	vec2 center = vec2(lane)+.105*sin(pos.yx*.153+sign_lane*1.72)+.035*sin(pos.yx*.47);
+	// Independent steering on the two carriageways. Lane drift remains
+	// periodic across tile boundaries and does not move the central lane.
+	vec2 phase_m = pos.yx + sign_lane*vec2(31.7,17.3);
+	vec2 wander = .21*sin(phase_m*.057)+.119*sin(phase_m*.212+.8*sign_lane);
+	center += wander*(.71+.43*zone.y);
 	vec2 wheels = wheel_contact(road-center,axle,zone.y);
+	vec2 old_line = center-.31*sign_lane+.17*sin(phase_m*.092);
+	vec2 older = wheel_contact(road-old_line,.817,zone.y);
 	float pile = smoothstep(.58,1.01,edge+scatter*.32);
 	// Long scuff marks are advected down the road, using the scan height
 	// again in tyre space. Keep the original aggregate isotropic.
@@ -92,7 +99,8 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	}
 	float broken = .69*(basin-.60)+.32*(grain-.62);
 	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
-	float clear = (.47*wheels.x+.47*wheels.y)*(1.-.37*storm);
+	float prior = smoothstep(.28,.69,basin+.42*(slop-.52));
+	float clear = max(.47*wheels.x+.47*wheels.y,prior*.46*older.x)*(1.-.37*storm);
 	// Graders push a ridge to the kerb. In ploughed lanes the high
 	// aggregate is bare first, while salt remains in the indentations.
 	float ridges = smoothstep(.71,.93,edge+broken*.45+scatter*.33);
@@ -113,6 +121,12 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	hollow += .27*(.52-pitch)+.12*cut;
 	float film = smoothstep(.063,.166,hollow+.37*(.55-basin)+.29*(.51-slop))*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
 	film = max(film,runnel*(.89-.79*storm));
+	// The compacted bank sits *beside* the tread. Broken meltwater
+	// gathers underneath it, exposing larger aggregate on the centreline.
+	float berm = max(0.,wheels.y-wheels.x)*smoothstep(.32,.74,slop+.33*broken);
+	float thaw = berm*(1.-.84*storm);
+	float cracks = cut*smoothstep(.28,.72,basin+.25*salt_ch.a);
+	film = max(film,(1.-cover)*(.57*thaw+.36*cracks));
 	float salt = zone.w*smoothstep(.15,.47,packed)*(1.-smoothstep(.51,.83,packed));
 	float glaze = smoothstep(.19,.87,.36*damp+.48*wheels.x+.34*wheels.y+.14*zone.w-.29*grit);
 	glaze *= (1.-.78*cover)*(1.-.47*storm);
@@ -137,6 +151,8 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	ao *= 1.-.22*ridges*(1.-arm.r);
 	colour *= 1.-vec3(.14,.21,.26)*pile*zone.w;
 	colour *= mix(vec3(1.),vec3(.85,.57,.39),mud);
+	colour = mix(colour,crust*vec3(.49,.425,.353),thaw*.31);
+	colour *= 1.-.24*cracks*(1.-cover);
 	colour += salt*max(.0,grain-.6)*vec3(.17,.153,.12);
 	// Specular response comes from the scene's actual sky and lights.
 	// Compacted ice fills pores, darkens the substrate and smooths normals.
@@ -144,24 +160,37 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	// Only the depressions form continuous films. Wet rubber on a
 	// raised patch still scatters the sun over its rough aggregate.
 	float broken_surface = mix(.46+.26*grain,max(.73,arm.g),cover);
-	float water = mix(.26,winter_night ? .081 : .113,film);
+	float water = mix(.26,winter_night ? .067 : .092,film);
 	rough = mix(max(.52,rough),mix(broken_surface,water,glaze),detail);
 	normal_map = mix(normal_map,snow_normal,cover);
+	normal_map.xy = mix(normal_map.xy,sweep.xy,thaw*.28);
+	normal_map.xy = mix(normal_map.xy,vec2(.5),film*detail*.74);
+	rough = mix(rough,water,smoothstep(.56,.92,film)*detail);
 	strength *= (1.-.39*glaze-.32*film)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
 	float visible = 1.-smoothstep(.013,.054,footprint);
-	if (visible>.01 && wheels.x>.01) {
+	if (visible>.01 && max(wheels.x,older.x)>.01) {
 		vec2 d = abs(road-center)-axle;
 		bool lateral = abs(d.y)<abs(d.x);
 		float delta = lateral ? d.y : d.x;
 		float travel = lateral ? pos.x : -pos.y;
 		float flip = lateral ? -sign(block.y)*(sign(road.y-center.y)) : sign(block.x)*sign(road.x-center.x);
 		float phase = (lateral ? sign_lane.y : sign_lane.x)*.117;
+		float obscured = smoothstep(.23,.67,slop-.21*broken);
+		vec2 trail = abs(road-old_line)-.817;
+		bool crossing = abs(trail.y)<abs(trail.x);
+		float offset = crossing ? trail.y : trail.x;
+		if (abs(offset)<.189 && prior>.14 && abs(delta)>.144) {
+			vec4 print_b = press_stamp(vec2(offset,(crossing ? pos.x : -pos.y)+.239),vec2(0.),footprint);
+			print_b.x *= crossing ? -sign(block.y)*sign(road.y-old_line.y) : sign(block.x)*sign(road.x-old_line.x);
+			if (crossing) print_b.xy = print_b.yx;
+			press_snow(print_b,visible*prior*.44*(1.-.8*storm),albedo,rough,normal_map,ao);
+		}
 		if (abs(delta)<.199) {
 			vec4 mark = press_stamp(vec2(delta,travel+phase),vec2(step(.56,zone.y),0.),footprint);
 			mark.x *= flip;
 			if (lateral) mark.xy = mark.yx;
-			press_snow(mark,visible*(.31+.63*packed)*(1.-.32*storm),albedo,rough,normal_map,ao);
+			press_snow(mark,visible*(.39+.56*packed)*(.65+.35*obscured)*(1.-.32*storm),albedo,rough,normal_map,ao);
 		}
 	}
 	if (yard_weight>0.) {
