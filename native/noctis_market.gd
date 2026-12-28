@@ -7,18 +7,6 @@ const WALNUT := Color("503239")
 const VELLUM := Color("dbbe94")
 const CLOTH := [Color("943f39"),Color("356066"),Color("61375b")]
 
-static func _lamp(m: M, p: Vector3, tint: Color):
-	m.fine_detail = true
-	m.taper(p,.27,.035,.37,M.BRONZE,M.METAL,6)
-	m.fine_detail = false
-	m.taper(p+Vector3.UP*.27,.79,.29,.39,tint,M.LIGHT,6)
-	m.fine_detail = true
-	m.taper(p+Vector3.UP*1.06,.15,.48,.48,M.IRON,M.METAL,6)
-	m.taper(p+Vector3.UP*1.21,.37,.49,.065,M.BRONZE,M.METAL,6)
-	for x: int in [-1,1]:
-		m.beam(p+Vector3(x*.23,.24,.15),p+Vector3(x*.32,1.07,.21),.062,.068,M.IRON)
-	m.fine_detail = false
-
 static func procession(parent: Node3D):
 	# Keep the original five moving clusters and all 82 local pivots.
 	for start in range(0,41,9):
@@ -103,7 +91,7 @@ static func _stall(i: int) -> M:
 	m.fine_detail = true
 	for j in 3:
 		var p := Vector3((j-1)*1.22,1.09,1.31)
-		if i==0: _lamp(m,p,M.AMBER)
+		if i==0: m.taper(p,.063,.155,.123,M.BRONZE,M.METAL,8)
 		elif i==1:
 			m.box(p+Vector3.UP*.5,Vector3(1.,1.,.25),WALNUT,M.ASH)
 			_gear(m,p+Vector3(0,.5,.15),.39,12)
@@ -112,7 +100,8 @@ static func _stall(i: int) -> M:
 				m.box(p+Vector3.UP*(.08+k*.16),Vector3(.89,.15,.68),VELLUM if k%2 else CLOTH[i],M.CLOTH,Basis(Vector3.UP,.09*k))
 	return m
 
-static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
+static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
+	var samples: Array[Transform3D] = []
 	var casks: Array[Transform3D] = []
 	var sacks: Array[Transform3D] = []
 	var coffers: Array[Transform3D] = []
@@ -121,7 +110,12 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
 	var fruit: Array[Transform3D] = []
 	for j in poses.size():
 		var pose := poses[j]
-		var side := -1 if (i+j)%2 else 1
+		var side := -1 if (i+j+row)%2 else 1
+		if i==0:
+			for k in 3:
+				var scale := .59+.14*posmod(j+k,3)
+				var lamp := Vector3((k-1)*1.22,1.153+.7*scale,1.31)
+				samples.append(pose*Transform3D(Basis.from_scale(Vector3.ONE*scale),lamp))
 		coffers.append(pose*Transform3D(Basis(Vector3.UP,.22*side),Vector3(-side*2.11,1.088,.58)))
 		if j%3==1:
 			coffers.append(pose*Transform3D(Basis(Vector3.UP,-.14*side),Vector3(-side*2.11,1.434,.58)))
@@ -139,6 +133,7 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int):
 			var item := tray*Transform3D(Basis(Vector3.UP,k*2.4)*Basis(Vector3.RIGHT,.24*cos(k)).scaled(Vector3.ONE*.81),offset)
 			if (k+i+j)%4==0: fruit.append(item)
 			else: apples.append(item)
+	if not samples.is_empty(): Kit.place(body,"PR_Vesper","Samples",samples,15.,40.)
 	Kit.place(body,"PR_Cask","Casks",casks,16.,52.,"benches")
 	Kit.place(body,"PR_Sack","Sacks",sacks,13.,41.,"benches")
 	var stock := M.Surface.stock()
@@ -176,6 +171,19 @@ static func square(body: Node3D, i: int):
 	Kit.place(body,"PR_Vesper","Pendants",drops,14.,46.)
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
 	_roof(m,i)
+	var torches: Array[Transform3D] = []
+	for side: int in [-1,1]:
+		for j in 2:
+			var anchor := Vector3(side*(5.84+j*3.),1.98,-.03)
+			m.box(anchor,Vector3(.22,.83,.13),M.IRON,M.METAL)
+			var cup := anchor+Vector3(0,.16,.64)
+			m.beam(anchor-Vector3.UP*.31,cup,.073,.076,M.BRONZE)
+			m.beam(anchor+Vector3.UP*.16,cup,.084,.082,M.IRON)
+			for h: float in [-.335,.335]:
+				m.box(anchor+Vector3(0,h,.08),Vector3(.104,.105,.066),M.BRASS,M.METAL)
+			m.taper(cup,.093,.123,.183,M.BRONZE,M.METAL)
+			torches.append(m.pose*Transform3D(Basis.from_scale(Vector3.ONE*.88),cup+Vector3.UP*.088))
+	Kit.place(body,"PR_Cresset","Sconces",torches,18.,65.)
 	var walk := m.pose
 	m.pose = Transform3D(Basis.IDENTITY,Vector3(9,0,53))
 	preload("res://native/noctis_precinct.gd").span(m,14.,2.96,1.2,false)
@@ -189,7 +197,11 @@ static func square(body: Node3D, i: int):
 		m.box(at,Vector3(2.02,2.02,.19),WALNUT,M.ASH)
 		m.wheel(at+Vector3.BACK*.13,.95,.076,M.BRASS)
 		match i:
-			0: _lamp(m,at+Vector3(0,-.8,.37),M.AMBER)
+			0:
+				for j in 8:
+					var ray := m.radial(j*PI*.25)
+					m.strip(at+ray*.44+Vector3.BACK*.16,at+ray*.79+Vector3.BACK*.16,.071,Vector3.BACK,M.BRASS)
+				m.wheel(at+Vector3.BACK*.16,.43,.37,M.AMBER,M.LIGHT,12)
 			1: _gear(m,at+Vector3.BACK*.16,.68,15)
 			2:
 				m.panel(at+Vector3.BACK*.15,.89,1.2,VELLUM)
@@ -199,7 +211,7 @@ static func square(body: Node3D, i: int):
 		var goods := Node3D.new()
 		goods.name = "Wares%d"%row
 		body.add_child(goods)
-		_stock(goods,poses.slice(3*row,3*row+3),i+row)
+		_stock(goods,poses.slice(3*row,3*row+3),i,row)
 	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
 	M.place(body,m.bake(),"GuildFront",161.)
 
@@ -248,6 +260,7 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	var volumes: Array[Transform3D] = []
 	var tools: Array[Transform3D] = []
 	var cases: Array[Transform3D] = []
+	var examples: Array[Transform3D] = []
 	var fixtures := Node3D.new()
 	fixtures.name = "Implements"
 	body.add_child(fixtures)
@@ -255,9 +268,17 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	for s: int in [-1,1]:
 		m.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(7*s,0,90))
 		m.box(Vector3(0,2.31,0),Vector3(11.2,.2,3.1),OAK,M.ASH)
+		m.box(Vector3(0,1.075,-1.435),Vector3(10.89,2.27,.115),WALNUT,M.ASH)
+		m.box(Vector3(0,.013,0),Vector3(10.96,.22,2.98),OAK,M.ASH)
+		for edge: int in [-1,1]:
+			m.box(Vector3(edge*5.38,1.095,0),Vector3(.19,2.26,2.96),WALNUT,M.ASH)
+			for end: int in [-1,1]:
+				m.box(Vector3(edge*5.413,1.08,end*1.414),Vector3(.248,2.32,.3),OAK,M.ASH)
 		for k in 7:
 			var front := Vector3(k*1.53-4.59,1.09,1.52)
-			m.jamb(front,Vector3(1.48,2.14,.09),WALNUT,M.ASH)
+			m.box(front-Vector3.BACK*.042,Vector3(1.51,2.21,.148),WALNUT,M.ASH)
+			m.box(front+Vector3(0,-.44,.064),Vector3(1.305,.86,.097),OAK,M.ASH)
+			m.box(front+Vector3(0,-.445,.112),Vector3(1.15,.69,.036),WALNUT,M.ASH)
 			m.box(front+Vector3.UP*.52,Vector3(1.32,.63,.12),OAK,M.ASH)
 			m.box(front+Vector3(0,.51,.124),Vector3(.41,.11,.13),M.BRASS,M.METAL)
 		for k in 4:
@@ -267,7 +288,9 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 		for k in 6:
 			var p := Vector3(k*1.71-4.3,2.41,.44)
 			match i:
-				0: _lamp(m,p,M.AMBER if k%2 else M.PANES[2])
+				0:
+					var scale := .87 if k%2 else .69
+					examples.append(m.pose*Transform3D(Basis.from_scale(Vector3.ONE*scale),p+Vector3.UP*scale*.7))
 				1:
 					m.box(p+Vector3.UP*.75,Vector3(1.42,1.5,.29),WALNUT,M.ASH)
 					_gear(m,p+Vector3(0,.78,.17),.6,12)
@@ -327,6 +350,7 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 	tools.append(m.pose*Transform3D(Basis(Vector3.UP,1.28),Vector3(.98,1.152,7.96)))
 	Kit.place(fixtures,"PR_Folio","Registers",volumes,16.,32.,"benches")
 	Kit.place(fixtures,"PR_Plane","Planes",tools,15.,33.,"benches")
+	if not examples.is_empty(): Kit.place(fixtures,"PR_Vesper","Apprentice",examples,17.,36.)
 	if not cases.is_empty():
 		Kit.place(fixtures,"PR_Coffer","TypeCases",cases,14.,32.,"cargo",M.Surface.stock())
 	for j in 4:
@@ -401,7 +425,7 @@ var interior_visible := true
 
 func bind(body: Node3D, pivot: Node3D):
 	center_x = body.position.x
-	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets","Wares0","Wares1"]:
+	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets","Sconces","Wares0","Wares1"]:
 		outside.append(body.get_node(part))
 	inside.append(body.get_node("GuildTools"))
 	inside.append(body.get_node("Implements"))

@@ -141,7 +141,7 @@ func _machine(i: int, body, a: Array):
 	pivot.position = Vector3(0,4,94)
 	for side in [-1,1]:
 		var p := Vector3(side*7,1.1,90)
-		night._block(body,a,p,Vector3(3,2.4,11),INK)
+		city._solid(body,p,Vector3(3,2.4,11))
 	Market.interior(body,i,pivot)
 	night._block(body,a,Vector3(0,.7,94),Vector3(5,1.6,5),STONE)
 	# Geometry is built by Market on the same three animated pivots.

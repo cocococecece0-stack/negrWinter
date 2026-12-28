@@ -87,6 +87,8 @@ func rebuild():
 		for side in [-1.,1.]:
 			for j in 5:
 				_add(origin+Vector3(side*(6+j*4),4.15,65),WARM)
+			for j in 2:
+				_add(origin+Vector3(side*(5.84+j*3.),3.24,78.24),WARM)
 			for z in [5.,16.,27.]:
 				_add(origin+Vector3(5.25*side,4.,z),WARM)
 			for j in 3:
