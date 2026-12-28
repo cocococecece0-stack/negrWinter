@@ -36,7 +36,8 @@ void fragment() {
 	// Thin plates of frost persist along exposed twigs even on low-slope
 	// cards. Keep the interiors green; never recolor the needles' alpha.
 	float shelf = smoothstep(.36,.90,.47*top+.30*tip+.23*crust+.12*shelter);
-	float cover = max(smoothstep(.64,.91,bed),storm*shelf*(.43+.31*crust));
+	float rime = smoothstep(.08,.88,.47*tip+.33*shelter+.20*top);
+	float cover = max(smoothstep(.64,.91,bed),storm*max(shelf,rime)*(.46+.29*crust));
 	float shade = mix(.79,1.,shelter);
 	vec3 green = leaf.rgb*mix(vec3(1.),COLOR.rgb,.55)*vec3(.95,1.23,1.04);
 	// Cold diffuse skylight, not emissive snow or an overall scene grade.
@@ -51,11 +52,22 @@ void fragment() {
 		orm = mix(orm,texture(powder_arm,snow_st).rgb,cover);
 		relief = mix(relief,texture(powder_nor_gl,snow_st).rgb,cover);
 	}
-	// Branch cards represent a volume of needles. Bias even the shaded
-	// underside towards the sky, preserving the actual needle relief.
+	// Godot already flips NORMAL on backfaces for cull_disabled. Flipping
+	// it again restores the arbitrary winding of each leaf card, leaving
+	// many snow patches facing the ground. Orient the *lighting* normal
+	// into the upper hemisphere instead; either side receives the same
+	// diffuse sky, regardless of LOD or card winding. Preserve scan relief.
 	vec3 up = VIEW_MATRIX[1].xyz;
-	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
-	NORMAL = normalize(face+up*(.36+.42*cover));
+	vec3 face = normalize(NORMAL);
+	if (dot(face,up)<0.) face = -face;
+	NORMAL = normalize(mix(face,up,.34+.44*cover));
+	// Blowing snow occupies the diffuse outer twig volume; a local
+	// hemisphere-integrated overcast sky keeps it lit even when a planar
+	// card is edge-on or the city sky cubemap is between updates.
+	// This is the ambient irradiance, not an emissive snow material;
+	// direct sun, streetlight, shadows and normal maps remain active.
+	IRRADIANCE = vec4(vec3(.43,.48,.54)*mix(.67,1.,shelter),
+		storm*(.56+.37*cover));
 	NORMAL_MAP = relief;
 	NORMAL_MAP_DEPTH = .76*(1.-.52*cover*storm)*(1.-smoothstep(9.,24.,length(VERTEX)));
 	METALLIC = 0.;
@@ -63,6 +75,6 @@ void fragment() {
 	ALBEDO = mix(green,powder,cover);
 	ALPHA = leaf.a;
 	ALPHA_SCISSOR_THRESHOLD = mix(.34,.21,smoothstep(9.,32.,length(VERTEX)));
-	BACKLIGHT = mix(green*.32,powder*(.087+.12*storm),cover);
+	// Snow is diffuse, not translucent foliage. Do not add a second warm\n\t// lantern contribution through a snow-covered card.\n\tBACKLIGHT = mix(green*.32,powder*mix(.087,.023,storm),cover);
 	ROUGHNESS = mix(.43+.37*orm.g,.85+.13*orm.g,cover);
 }
