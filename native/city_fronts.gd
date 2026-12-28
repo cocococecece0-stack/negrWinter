@@ -2,6 +2,9 @@ extends RefCounted
 ## One reusable mesh per street corner style. Two elevations share a draw.
 ## Base meshes, active interiors, colliders and the skyline survive the LOD.
 const Kit = preload("res://native/architecture_mesh.gd")
+const WinterFront = preload("res://native/morozov_facades/front.gd")
+const Parts = preload("res://native/morozov_facades/parts.gd")
+const North = preload("res://native/north/street.gd")
 const IVORY = Color("d5cdbb")
 const STEEL = Color("334654")
 const COPPER = Color("c28b54")
@@ -24,23 +27,25 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		if base>6.1 or size.x<15.: continue # rooftop setbacks
 		# Keep the existing arcade, galleries, ports and their doorways clear.
 		var open := base>1.
-		var brick := district in [1,2,3,6]
-		var family := 3 if district==9 else 2 if district==8 else 1 if brick else 0
+		var family := 3 if district==9 else 2 if district==8 else 0
 		var rows := mini(4,roundi((p.y+size.y*.5+.09)/3.15))
 		var variant := posmod(roundi(body.position.x*.01+body.position.z*.03)+int(p.x>0.)+2*int(p.z<0.),4)
 		# Distinguish the high-rise corner in the cache even on the
 		# walking seam between Telecentre and the residential streets.
 		var tower := district==5 and winter.mobile
-		var key := Vector4i(4 if tower else family,rows,int(open),variant)
+		var omit := North.side(body,p) if district==0 else -1
+		if omit>=0: North.new().build(body,p,size,winter.mobile)
+		var key := Vector4i(10+district if district<8 else family,rows,int(open),variant+4*(omit+1))
 		if not cache.has(key):
 			var m := Kit.new()
 			m.lod_error = .069 if tower else .105
 			for face in 2:
+				if face==omit: continue
 				var basis := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(basis,basis.z*10.)
-				if district<8: _winter(m,rows,brick,(variant+face)%4)
+				if district<8: WinterFront.build(m,self,rows,district,variant,face)
 				else: _highrise(m,family==3,open,(variant+face)%4)
-			cache[key] = m.bake()
+			cache[key] = winter.library.assembled(m) if district<8 else m.bake()
 		var node := Kit.place(body,cache[key],"StreetCorner",76. if district<8 else 83.)
 		var orient := (0 if p.x<0. else 3) if p.z<0. else (1 if p.x<0. else 2)
 		# Scale in parent axes after rotating, so a rectangular footprint fits
@@ -64,6 +69,9 @@ func _gable(variant: int) -> ArrayMesh:
 		if sign_x<0.: m.face(a,a+span,b+span,b,SNOW,Kit.SNOW)
 		else: m.face(a,b,b+span,a+span,SNOW,Kit.SNOW)
 		m.box(Vector3(sign_x*10.46,-.08,0),Vector3(.4,.24,21.24),STEEL,Kit.METAL)
+		# Exposed apron beneath the existing cap. Keep the ridge and slopes.
+		var slope: float = sign_x*atan(ridge/10.36)
+		m.box(Vector3(sign_x*10.59,-.081,0),Vector3(.71,.115,21.32),wall,Parts.ROOF_TILE,Basis(Vector3.BACK,-slope))
 	m.box(Vector3(0,ridge,0),Vector3(.72,.21,21.4),SNOW,Kit.SNOW)
 	for side in [-1.,1.]:
 		m.pose = Transform3D(Basis(Vector3.UP,0. if side>0 else PI),Vector3(0,0,side*10.15))
@@ -78,52 +86,8 @@ func _gable(variant: int) -> ArrayMesh:
 		m.fine_detail = false
 		m.box(Vector3(3.7,2.,-4.6),Vector3(.98,4.3,1.12),wall)
 		m.box(Vector3(3.7,4.21,-4.6),Vector3(1.19,.19,1.32),SNOW,Kit.SNOW)
-	return m.bake()
-
-func _winter(m: Kit, rows: int, brick: bool, variant: int):
-	var accent: Color = [Color("8f4631"),TEAL,Color("556e84"),Color("7a463c")][variant]
-	var casing := Color("c1a68c") if brick else IVORY
-	var shop := brick and variant in [0,2]
-	m.box(Vector3(0,.26,.052),Vector3(20.,.5,.14),STEEL)
-	for edge in [-1.,1.]:
-		m.taper(Vector3(edge*9.58,.15,.18),rows*3.15,.092,.092,STEEL,Kit.METAL)
-	for row in rows:
-		var y := row*3.15
-		for bay in 6:
-			var x := (bay-2.5)*20./6.
-			if row==0 and bay==2+variant%2:
-				_door(m,x,accent,shop)
-				continue
-			# Returns flank the very same aperture as the procedural distant wall.
-			m.fine_detail = true
-			for side in [-1.,1.]:
-				m.jamb(Vector3(x+side*1.14,y+1.61,.07),Vector3(.098,1.88,.18),casing)
-			m.box(Vector3(x,y+2.54,.08),Vector3(2.43,.16,.25),casing)
-			m.box(Vector3(x,y+.67,.12),Vector3(2.47,.16,.41),STEEL,Kit.METAL)
-			m.fine_detail = false
-			m.box(Vector3(x,y+.765,.16),Vector3(2.49,.07,.4),SNOW,Kit.SNOW)
-			if row>0 and (bay==1 or bay==4) and (not brick or variant==1):
-				m.box(Vector3(x,y+.14,.61),Vector3(2.85,.21,1.23),IVORY)
-				m.box(Vector3(x,y+.59,1.18),Vector3(2.75,.74,.09),accent,Kit.PAINT)
-				m.fine_detail = true
-				if (variant+row+bay)%3==1:
-					m.box(Vector3(x,y+1.74,1.18),Vector3(2.64,1.49,.08),Color("466574"),Kit.GLASS)
-					for j in 4:
-						m.jamb(Vector3(x+(j-1.5)*.9,y+1.79,1.26),Vector3(.067,1.63,.11),IVORY)
-					m.box(Vector3(x,y+2.59,.62),Vector3(2.82,.12,1.45),SNOW,Kit.SNOW)
-				for j in 7:
-					m.jamb(Vector3(x+j*.44-1.32,y+.7,1.25),Vector3(.05,.96,.06),STEEL,Kit.METAL)
-				for side in [-1.,1.]:
-					m.box(Vector3(x+side*1.34,y+.74,.61),Vector3(.075,.8,1.2),accent,Kit.PAINT)
-				m.box(Vector3(x,y+1.18,1.21),Vector3(2.9,.095,.17),SNOW,Kit.SNOW)
-				m.fine_detail = false
-		if brick: m.box(Vector3(0,y+3.08,.1),Vector3(20.3,.15,.28),casing)
-	if shop: _shop(m,accent,variant)
-	else:
-		var x := 1.67 if variant%2 else -1.67
-		m.box(Vector3(x+1.51,2.19,.28),Vector3(.76,.5,.13),Color("2e4e65"),Kit.PAINT)
-		m.lettering(["14","8","25","12"][variant],Vector3(x+1.51,2.19,.36),.59,.34,IVORY,Kit.PAINT)
-	_stoop(m,accent,6.1 if variant<2 else -5.8)
+	Parts.tag(m,0,Parts.ROOF)
+	return winter.library.assembled(m)
 
 func _stoop(m: Kit, accent: Color, x: float):
 	# Keep the furniture against the plinth, clear of the doors on both sides.

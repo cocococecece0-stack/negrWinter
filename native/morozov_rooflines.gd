@@ -1,6 +1,7 @@
 extends RefCounted
 ## Eaves and lanterns are built in a 20 m frame. The cell owns the instances,
 ## not the meshes. Keep RNG independent from lot dimensions and traffic.
+const Parts = preload("res://native/morozov_facades/parts.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 const SNOW = Color("e1e9ee")
 const ZINC = Color("425865")
@@ -8,6 +9,7 @@ const COPPER = Color("97523b")
 const STONE = Color("bcb39e")
 const GLASS = Color("426675")
 const BULB = Color("ffbe79")
+var library := preload("res://native/morozov_facades/library.gd").new()
 var models := {}
 var returns := {}
 var proxies := {}
@@ -15,32 +17,37 @@ var courtyards := {}
 var mobile := OS.has_feature("mobile") or OS.has_feature("ios") or OS.get_cmdline_user_args().has("--touch")
 
 func release():
+	library.release()
 	models.clear()
 	returns.clear()
 	proxies.clear()
 	courtyards.clear()
 
 func build(body: Node3D, blocks: Array, district: int):
+	library.bind(body.get_parent())
 	var poses: Array[Transform3D] = []
 	var cell := Vector2i(roundi(body.position.x*.01),roundi(body.position.z*.01))
 	for block in blocks:
 		var pos: Vector3 = block[0]
 		var size: Vector3 = block[1]
-		if pos.y-size.y*.5>1.: continue
-		var floors := roundi(size.y/3.15)
+		var omit := preload("res://native/north/street.gd").side(body,pos) if district==0 else -1
 		var orientation := (0 if pos.x<0. else 3) if pos.z<0. else (1 if pos.x<0. else 2)
 		var seed := hash(Vector3i(cell.x,cell.y,orientation))
+		block[2] = library.finish(cell,pos,district,block[2],omit,seed%2)
+		if pos.y-size.y*.5>1.: continue
+		var floors := roundi(size.y/3.15)
 		var turn := Basis(Vector3.UP,orientation*PI*.5)
 		var outline := Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*turn
 		var base := Vector3(pos.x,-.09,pos.z)
-		var key := Vector3i(district,floors,seed%2)
+		var layout := seed%2
+		var key := Vector3i(district,floors,layout+2*(omit+1))
 		if not returns.has(key):
-			returns[key] = _elevations(district,floors,seed%2)
+			returns[key] = _elevations(district,floors,layout,false,omit)
 		var walls := Kit.place(body,returns[key],"ServiceElevation",73. if mobile else 115.)
 		walls.transform = Transform3D(outline,base)
 		if district==5:
 			if not courtyards.has(key):
-				courtyards[key] = _elevations(district,floors,seed%2,true)
+				courtyards[key] = _elevations(district,floors,layout,true)
 			var back := Kit.place(walls,courtyards[key],"CourtSide",walls.visibility_range_end)
 			back.set_meta("roof_height",size.y)
 			back.add_to_group("morozov_tower_courts")
@@ -179,7 +186,8 @@ func _roof(district: int) -> ArrayMesh:
 			for s in [-1.,1.]:
 				m.box(Vector3(s*9.8,.28,0),Vector3(.42,.73,20.1),STONE)
 				m.box(Vector3(s*9.8,.69,0),Vector3(.51,.1,20.2),SNOW,Kit.SNOW)
-	return m.bake()
+	Parts.tag(m,0,Parts.ROOF)
+	return library.assembled(m)
 
 # Extruded cross section, wound outwards including both closed end cheeks.
 func _span(m: Kit, x: float, nx: float, y: float, ny: float, depth: float, paint: Color, kind: int):
@@ -188,8 +196,8 @@ func _span(m: Kit, x: float, nx: float, y: float, ny: float, depth: float, paint
 	var c := Vector3(nx,ny,-depth)
 	var d := Vector3(x,y,-depth)
 	m.face(a,b,c,d,paint,kind)
-	m.face(Vector3(x,-.12,depth),Vector3(nx,-.12,depth),b,a,COPPER,Kit.PAINT)
-	m.face(Vector3(nx,-.12,-depth),Vector3(x,-.12,-depth),d,c,COPPER,Kit.PAINT)
+	m.face(Vector3(x,-.12,depth),Vector3(nx,-.12,depth),b,a,COPPER,Parts.ZINC)
+	m.face(Vector3(nx,-.12,-depth),Vector3(x,-.12,-depth),d,c,COPPER,Parts.ZINC)
 
 # Deep fittings are inset 2.8 m, outer sills .44 m (depth .29). Balconies
 # protrude <=1.6 m. Intersect the eye ray with both back wall planes.
@@ -198,7 +206,7 @@ static func court_hidden(eye: Vector3, roof_height: float) -> bool:
 	if eye.y<.3 or eye.y>roof_height-1. or minf(eye.x,eye.z)<-7.: return false
 	return eye.x<8.+1.4*(eye.z+9.) and eye.z<8.+1.4*(eye.x+9.)
 
-func _elevations(district: int, floors: int, variant: int, back_only := false) -> ArrayMesh:
+func _elevations(district: int, floors: int, variant: int, back_only := false, omit := -1) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .070 if mobile else .135
 	var factory := district in [2,3,6,7]
@@ -207,8 +215,10 @@ func _elevations(district: int, floors: int, variant: int, back_only := false) -
 	var enamel: Color = [Color("425f67"),COPPER,Color("856246"),ZINC,Color("48685f"),Color("375575"),COPPER,ZINC][district]
 	var edge := Color("cab08c") if old else Color("c1c6be")
 	for face in 4:
+		if face==omit: continue
 		var basis := Basis(Vector3.UP,face*PI*.5)
 		m.pose = Transform3D(basis,basis.z*10.)
+		var first := m.finishes.size()
 		var yard := face>=2
 		var bottom := 0. if yard else 12.6
 		if bottom<h and not back_only:
@@ -224,7 +234,9 @@ func _elevations(district: int, floors: int, variant: int, back_only := false) -
 				m.box(Vector3(0,.24,.06),Vector3(20.,.57,.19),ZINC)
 				for row in range(1,floors):
 					_ledge(m,Vector3(0,row*3.15,.095),Vector3(20.14,.185,.29),enamel)
-		if district==5 and yard!=back_only: continue
+		if district==5 and yard!=back_only:
+			Parts.tag(m,first,Parts.STREET if mobile else Parts.SERVICE_PC)
+			continue
 		if yard:
 			if district!=5: m.box(Vector3(0,.24,.06),Vector3(20.,.57,.19),ZINC)
 			# Snow canopies over the service doors and conduit risers.
@@ -247,7 +259,12 @@ func _elevations(district: int, floors: int, variant: int, back_only := false) -
 		if factory:
 			for i in 7:
 				var px := (i-3)*20./6.
-				m.jamb(Vector3(px,h*.5,.24),Vector3(.44,h,.68),enamel,Kit.PAINT)
+				var lift := minf(h-.12,6.24) if not yard and i==3 else 0.
+				# Keep the existing bench envelopes clear on the two street faces.
+				if not yard and i in [1,5]:
+					lift = 1.36
+					m.jamb(Vector3(px,.68,.04),Vector3(.44,1.36,.18),enamel,Kit.PAINT)
+				m.jamb(Vector3(px,(h+lift)*.5,.24),Vector3(.44,h-lift,.68),enamel,Kit.PAINT)
 				m.box(Vector3(px,h-.22,.33),Vector3(.7,.52,.84),edge)
 			if yard and face==2: _escape(m,h)
 		if old:
@@ -261,7 +278,7 @@ func _elevations(district: int, floors: int, variant: int, back_only := false) -
 			var y := row*3.15
 			if row>0 and not back_only:
 				_ledge(m,Vector3(0,y,.095),Vector3(20.14,.185,.29),edge if old else enamel)
-			if not factory and not old and row>0:
+			if district==0 and row>0:
 				var x := -5. if (face+variant)%2 else 5.
 				_ledge(m,Vector3(x,y+.2,.68),Vector3(3.17,.22,1.42),edge)
 				m.jamb(Vector3(x,y+.71,1.33),Vector3(3.07,.89,.11),enamel,Kit.PAINT)
@@ -286,10 +303,11 @@ func _elevations(district: int, floors: int, variant: int, back_only := false) -
 				m.face(a,b,b+Vector3.UP*.085,a+Vector3.UP*.085,edge,Kit.STONE)
 				m.face(a+Vector3.UP*.085,b+Vector3.UP*.085,b+Vector3(0,.085,-.3),a+Vector3(0,.085,-.3),SNOW,Kit.SNOW)
 			m.fine_detail = false
+		Parts.tag(m,first,Parts.STREET if mobile else Parts.SERVICE_PC)
 		# Outdoor compressor with stand-offs, fan grille and condensate line.
 		if not factory or face==1:
 			_condenser(m,6.66 if (variant+face)%2 else -6.66,4.33+3.15*((face+variant)%mini(3,floors-1)))
-	return m.bake()
+	return library.assembled(m)
 
 # Continuous courses have no exposed rear. Leave thin end caps off
 # at secondary LOD, keep the profile above and below eye level.
