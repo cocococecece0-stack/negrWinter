@@ -42,6 +42,17 @@ static func stair(parent: Node3D):
 			m.box(Vector3(x-.43,y+1.74,7.87),Vector3(.069,1.72,.11),IRON,Kit.METAL)
 		m.box(Vector3(2.16,y+1.74,7.87),Vector3(.07,1.72,.11),IRON,Kit.METAL)
 		m.box(Vector3(0,y+2.03,7.87),Vector3(4.48,.07,.11),IRON,Kit.METAL)
+		# Pressed panel seams, visible fasteners and an ice-catching drip.
+		m.fine_detail = true
+		for j in [-1.,1.]:
+			m.box(Vector3(j*.729,y+.391,7.947),Vector3(.024,.875,.025),IRON,Kit.METAL)
+			m.box(Vector3(j*1.473,y+.297,7.95),Vector3(1.28,.092,.048),GREEN,Kit.PAINT)
+			for h in [.076,.694]:
+				m.box(Vector3(j*2.068,y+h,7.957),Vector3(.052,.05,.041),IRON,Kit.METAL)
+			for hinge in [1.26,2.28]:
+				m.taper(Vector3(j*1.296,y+hinge,7.93),.15,.035,.035,RUST,Kit.OXIDE,6)
+		m.box(Vector3(0,y+.774,7.964),Vector3(4.46,.041,.19),IRON,Kit.METAL)
+		m.fine_detail = false
 		m.box(Vector3(0,y+2.55,6.82),Vector3(1.12,.08,.24),LAMP,Kit.LIGHT)
 	# The old landings ended in mid-air. Tie them to the roof by a truss.
 	m.box(Vector3(0,13.33,4.73),Vector3(5.24,.32,7.32),GREEN,Kit.PAINT)
