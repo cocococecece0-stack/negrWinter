@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+court luma=0.181 (960, 540) draws=14 prim=25484 shadow=2412 static_MiB=79.7 video_MiB=474.7 median_ms=1176.848 p95_ms=1323.16
+dome luma=0.182 (960, 540) draws=16 prim=41570 shadow=4616 static_MiB=82.5 video_MiB=491.1 median_ms=316.624 p95_ms=422.249
+market luma=0.222 (960, 540) draws=39 prim=35187 shadow=3816 static_MiB=82.6 video_MiB=491.1 median_ms=220.265 p95_ms=221.264
+bridge luma=0.209 (960, 540) draws=48 prim=63840 shadow=5456 static_MiB=82.7 video_MiB=491.1 median_ms=220.806 p95_ms=237.053
+clock luma=0.164 (960, 540) draws=25 prim=45502 shadow=3240 static_MiB=82.7 video_MiB=491.1 median_ms=297.039 p95_ms=311.124
+press luma=0.149 (960, 540) draws=26 prim=39896 shadow=2184 static_MiB=82.7 video_MiB=491.1 median_ms=280.144 p95_ms=303.355
