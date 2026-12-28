@@ -5,11 +5,8 @@ const Kit = preload("res://native/facades/builder.gd")
 const TONES := [Color("377674"),Color("4e6680"),Color("84635a"),Color("39576b"),Color("36857f"),Color("73596b")]
 const INK := Color("1e3846")
 const GOLD := Color("dbab62")
-const CREAM := Color("e0d6b7")
-const RED := Color("a63b32")
 const LIGHT := Color("ffbf72")
-const MINT := Color("69d2c7")
-const JADE := Color("206461")
+const WINDOWS := [[0,1],[2,3],[7,5],[6,1],[4,0],[15,2]]
 const SHOP := ["ЧАЙ","ШЁЛК","КНИГИ","ФАРФОР","САД","РЫНОК"]
 var modules := {}
 var column := BoxShape3D.new()
@@ -163,7 +160,8 @@ func _front(m: Kit, plan: int, open: bool):
 				m.jamb(Vector3(x+(col-2)*.789,2.91,.41),Vector3(.059,1.15,.16),INK,Kit.METAL)
 			m.strip(Vector3(x-2.09,2.4,.468),Vector3(x+2.09,2.4,.468),.091,Vector3.BACK,INK,Kit.METAL)
 		m.jamb(Vector3(x,4.89,.071),Vector3(4.3,2.74,.145),wall,layer)
-		m.window(Vector3(x,.056,.206),4.117,3.51,i+3*plan)
+		var shop_id := ((i>>1)+plan)%6
+		m.window(Vector3(x,.056,.206),4.117,3.51,WINDOWS[shop_id][i%2])
 		for s: float in [-1.,1.]:
 			m.jamb(Vector3(x+2.09*s,1.849,.219),Vector3(.135,3.696,.439),wall,layer)
 			m.jamb(Vector3(x+.51*s,1.542,.374),Vector3(.081,2.368,.158),accent,Kit.ASH)
@@ -185,7 +183,7 @@ func _front(m: Kit, plan: int, open: bool):
 		for y in [3.648,4.384]:
 			m.strip(Vector3(x-1.989,y,.498),Vector3(x+1.989,y,.498),.039,Vector3.BACK,BRASS,Kit.BRONZE)
 		if i%2==plan%2:
-			m.lettering(SHOP[((i>>1)+plan)%6],Vector3(x,4.018,.507),3.44,.515,lamp)
+			m.lettering(SHOP[shop_id],Vector3(x,4.018,.507),3.44,.515,lamp)
 		else:
 			for j in [-1,1]:
 				m.strip(Vector3(x+j*.32,4.016,.499),Vector3(x+j*1.679,4.016,.499),.037,Vector3.BACK,BRASS,Kit.BRONZE)

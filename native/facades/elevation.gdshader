@@ -99,16 +99,21 @@ void fragment() {
 			float fresnel = .097+.82*pow(grazing,4.);
 			vec3 tint = mix(vec3(.019,.043,.052),vec3(.033,.048,.054),id.y);
 			vec3 light = lamp_tint(id.y);
-			float room = .43;
+			vec3 room = vec3(.32);
 			float film = .148;
 			if(detail>0.) {
-				float tile = floor(15.99*fract(id.y*7.14+lot));
-				room = mix(room,room_plate(back,depth*.74,tile),detail);
+				float tile = 8.+floor(7.99*fract(id.y*7.14+lot));
+				room = mix(room,room_plate(back,depth*.84,tile),detail);
+				// Roller shades sit just behind the mullions and catch light
+				// even on an unoccupied floor. Collapse slats before aliasing.
+				float blind = smoothstep(back.y-.009,back.y+.009,.6*fract(17.89*id.y)-.31);
+				float slat = (1.-smoothstep(.003,.011,aa.y))*.084*cos(back.y*213.);
+				room = mix(room,vec3(.253+slat)*(.43+.58*id.y),blind*detail);
 				vec3 patina = texture(finish_map,vec3(metres/1.7,7.)).rgb;
 				film = mix(film,patina.b,relief);
 				normal.xy = mix(normal.xy,vec2(.5)+(patina.xy-.5)*.064*relief,glass);
 			}
-			float active = id.x*(night ? .89 : .055);
+			float active = night ? id.x*1.246 : .037+id.x*.054;
 			float shade = .56+.44*smoothstep(.0,.22,inset.y);
 			vec3 transmission = light*room*active*shade*(1.-fresnel);
 			vec3 spec = reflected*(.134+fresnel)*(.9+.2*id.y);

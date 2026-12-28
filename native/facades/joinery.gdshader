@@ -61,11 +61,17 @@ void fragment(){
 		albedo *= .41+.18*seed;
 		if(window) {
 			vec2 slope = vec2(-dot(VIEW,TANGENT),dot(VIEW,BINORMAL))/max(.18,dot(VIEW,NORMAL));
-			float room = mix(.34,room_plate(pane,slope*vec2(.235,.31),id),detail);
+			vec3 room = mix(vec3(.21),room_plate(pane,slope*vec2(.29,.354),id),detail);
 			float shade = .41+.59*smoothstep(.0,.18,pane.y);
-			float on = smoothstep(.48,.63,fract(id*.633+.27));
-			vec3 tint = mix(vec3(.59,.8,.92),vec3(1.,.579,.269),on);
-			float energy = night ? mix(.061,1.12,on) : .29;
+			float on = smoothstep(.36,.58,fract(id*.633+.27));
+			if(world.y<5.8) on = max(.68,on);
+			vec3 tint = mix(vec3(.716,.861,.97),vec3(1.,.699,.407),on);
+			float energy = night ? mix(.058,1.74,on) : .41;
+			float seal = smoothstep(.018,.123,min(pane.x,1.-pane.x));
+			float dust = (1.-seal)*(.1+.94*patina.b);
+			rough += dust*.43;
+			glow *= .86-.12*dust;
+			albedo += dust*vec3(.062,.058,.053);
 			glow += tint*room*shade*energy*(1.-fresnel);
 		}
 	} else if(kind==3.) {

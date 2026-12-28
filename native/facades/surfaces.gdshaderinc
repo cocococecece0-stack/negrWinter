@@ -3,7 +3,7 @@
 // second array stores tangent XY and roughness without colour conversion.
 uniform sampler2DArray plate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray finish_map : filter_linear_mipmap, repeat_enable;
-uniform sampler2D rooms : repeat_disable, filter_linear_mipmap;
+uniform sampler2DArray rooms : source_color, repeat_disable, filter_linear_mipmap;
 uniform float rain = 0.;
 
 float repeat_metres(float layer) {
@@ -33,11 +33,14 @@ vec3 opposite(vec3 p, vec3 n, vec3 direction, vec3 low, vec3 high) {
 	return mix(low*vec3(.06,.09,.106),city,smoothstep(-3.,4.,hit.y));
 }
 
-float room_plate(vec2 pane, vec2 slope, float id) {
-	vec2 uv = pane+slope;
+// The image sits behind the reveal. Off-axis views move the back plane
+// relative to the glass, then see the darker side of the recess. Array
+// layers isolate all sixteen CC0 projections, including the smallest mips.
+vec3 room_plate(vec2 pane, vec2 slope, float id) {
+	vec2 uv = (pane-.5)*vec2(.824,.772)+.5+slope*.647;
 	vec2 edge = min(uv,1.-uv);
-	float back = smoothstep(-.019,.015,min(edge.x,edge.y));
-	vec2 tile = vec2(mod(id,4.),floor(id*.25));
-	float mask = texture(rooms,(tile+clamp(uv,.018,.982))*.25).r;
-	return mix(.053,mask,back);
+	float back = smoothstep(-.022,.021,min(edge.x,edge.y));
+	vec3 interior = texture(rooms,vec3(uv,id)).rgb;
+	vec3 reveal = vec3(.033,.026,.021)*(1.+.96*pane.y);
+	return mix(reveal,interior,back);
 }

@@ -26,7 +26,7 @@ func setup(city):
 	var tier := "mobile" if city.Visual.mobile() else "pc"
 	walls.set_shader_parameter("plate",load(ROOT+"colour_"+tier+".webp"))
 	walls.set_shader_parameter("finish_map",load(ROOT+"surface_"+tier+".jpg"))
-	walls.set_shader_parameter("rooms",city.line.view.trim.get_shader_parameter("rooms"))
+	walls.set_shader_parameter("rooms",load(ROOT+"windows.png"))
 	for key in ["plate","finish_map","rooms"]:
 		joinery.set_shader_parameter(key,walls.get_shader_parameter(key))
 	joinery.set_shader_parameter("inlay",city.line.view.trim.get_shader_parameter("inlay"))

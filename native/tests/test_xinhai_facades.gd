@@ -29,6 +29,8 @@ func check_joinery(palette):
 	for key in ["plate","finish_map","rooms"]:
 		assert(palette.joinery.get_shader_parameter(key)==palette.walls.get_shader_parameter(key))
 	assert(palette.joinery.get_shader_parameter("relief").get_width()==1024)
+	var panes := palette.joinery.get_shader_parameter("rooms") as CompressedTexture2DArray
+	assert(panes.get_layers()==16 and panes.get_width()==512 and panes.has_mipmaps())
 	print("Exterior kit triangles ",near_count," / ",far_count)
 
 func _run():

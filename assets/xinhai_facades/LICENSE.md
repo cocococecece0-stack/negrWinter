@@ -38,3 +38,25 @@ eight-layer Texture2DArray so filtering and mip generation never mix edges
 of adjacent plates. The colour array holds sRGB colour and linear AO in A.
 The surface array holds OpenGL tangent XY and linear roughness in RGB.
 Metallic response is determined by the exposed finish and lacquer coverage.
+
+## Exterior window backings
+
+The sixteen 512 px views in `windows.png` were projected in Blender from the
+following 4096 × 2048 CC0 panoramas. [glazing.json](../../tools/facades/glazing.json)
+records each original URL, digest, author and camera azimuth. The matching
+script [glazing.py](../../tools/facades/glazing.py) applies a rectilinear
+projection, controlled exposure and one linear-to-sRGB conversion. The glass
+shader supplies the reveal, shutters, deposit layer, reflection and lighting.
+All profiles reuse these layers. No interior scene is loaded from this atlas.
+
+| Layers | Poly Haven | Author |
+| --- | --- | --- |
+| 0, 1 | [Comfy Cafe](https://polyhaven.com/a/comfy_cafe) | Sergej Majboroda |
+| 2, 3 | [Witsand Woolshop](https://polyhaven.com/a/witsand_woolshop) | Jenelle van Heerden |
+| 4, 5 | [Reading Room](https://polyhaven.com/a/reading_room) | Greg Zaal |
+| 6, 7 | [Decor Shop](https://polyhaven.com/a/decor_shop) | Sergej Majboroda |
+| 8, 9 | [Wooden Lounge](https://polyhaven.com/a/wooden_lounge) | Greg Zaal |
+| 10, 11 | [Kiara Interior](https://polyhaven.com/a/kiara_interior) | Greg Zaal |
+| 12 | [Lythwood Lounge](https://polyhaven.com/a/lythwood_lounge) | Greg Zaal |
+| 13, 14 | [Hotel Room](https://polyhaven.com/a/hotel_room) | Greg Zaal |
+| 15 | [Artist Workshop](https://polyhaven.com/a/artist_workshop) | Oliksiy Yakovlyev |
