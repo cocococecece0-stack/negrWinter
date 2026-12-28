@@ -82,6 +82,18 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	shell.box(Vector3(0,2.555,3.5),Vector3(1.42,.11,.232),Color("514338"),Kit.ASH)
 	var walls := Kit.place(room,shell.bake(),"RoomShell",0.)
 	walls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://native/severnaya/room.gdshader")
+	var library = preload("res://assets/pbr_library/catalog.gd")
+	var floor_id := "oak" if label.begins_with("Flat") else "marble"
+	library.bind(finish,"floor",floor_id)
+	finish.set_shader_parameter("span",library.SETS[floor_id][1])
+	finish.set_shader_parameter("shop",floor_id=="marble")
+	var base := preload("res://native/architecture_trim.tres")
+	for index in 3:
+		finish.set_shader_parameter("wall_"+library.CHANNELS[index],
+			base.get_shader_parameter(["plaster","plaster_n","plaster_arm"][index]))
+	walls.material_override = finish
 	preload("res://native/morozov_rooms.gd").new().build(room, label)
 	var key := label.to_lower().replace(" ","")
 	suites[key] = room.get_node("Fittings")

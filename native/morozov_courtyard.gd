@@ -26,19 +26,35 @@ static func finish(scene, mode: int):
 	var mat := stair_mesh.material_override as ShaderMaterial
 	if not mat:
 		mat = ShaderMaterial.new()
-		mat.shader = preload("res://native/morozov_facades/trim.gdshader")
-		var shared := preload("res://native/architecture_trim.tres")
-		for key in ["plaster","plaster_n","plaster_arm","metal","metal_n","metal_arm"]:
-			mat.set_shader_parameter(key,shared.get_shader_parameter(key))
+		mat.shader = preload("res://native/severnaya/wings.gdshader")
+		var catalog = preload("res://assets/pbr_library/catalog.gd")
+		catalog.bind(mat,"masonry","brick")
+		catalog.bind(mat,"cladding","tile")
+		catalog.bind(mat,"joinery","window")
+		catalog.bind(mat,"cap","snow")
 		var source := preload("res://native/morozov_facades/library.gd").new()
 		for key in ["reflection","water_spots","room_sheet"]:
 			mat.set_shader_parameter(key,source.rooms() if key=="room_sheet" else source.texture(key))
-		for channel in ["diffuse","nor_gl","arm"]:
-			var name: String = "cladding_"+channel
-			mat.set_shader_parameter(name,source.texture(name))
+		var facade = scene.facades
+		var stair = scene.get_node("Stairwell")
+		# No per-piece meshes. Keep the existing MultiMesh transforms,
+		# visible instance counts and section-to-destruction correspondence.
+		_bind_batches(facade,mat,{facade.concrete:0,facade.trim:5,facade.rust:6,
+			facade.snow_cap:4,facade.glass:24,facade.lit_glass:25})
+		_bind_batches(stair,mat,{stair.metal:1,stair.concrete:29})
 		stair_mesh.material_override = mat
 		scene.get_node("Interiors/WinterFronts").material_override = mat
 	mat.set_shader_parameter("night",float(mode==1))
+	mat.set_shader_parameter("frost",[.36,.53,.94][mode])
+
+static func _bind_batches(parent: Node3D, mat: ShaderMaterial, tags: Dictionary):
+	for child in parent.get_children():
+		if not child is MultiMeshInstance3D: continue
+		var original := child.material_override as StandardMaterial3D
+		if not tags.has(original): continue
+		child.material_override = mat
+		child.set_instance_shader_parameter("section_finish",tags[original])
+		child.set_instance_shader_parameter("section_tint",original.albedo_color)
 
 static func stair(parent: Node3D):
 	preload("res://native/severnaya/portal.gd").assemble(parent)
@@ -137,8 +153,7 @@ static func wings(parent: Node3D):
 						_pane(m,Vector3(cx,y,.063),Vector3(1.75,1.39,.04),26 if retail else (25 if warm else 24),int(x+z+y+i)+face)
 						# Solid lintel and side returns leave a recess behind the sash.
 						m.fine_detail = true
-						for edge in [-.93,.93]:
-							m.jamb(Vector3(cx+edge,y,.092),Vector3(.116,1.63,.257),PANEL)
+						_reveals(m,cx,y)
 						m.box(Vector3(cx,y+.789,.128),Vector3(2.11,.148,.356),PANEL)
 						m.fine_detail = false
 						m.box(Vector3(cx+.25,y,.104),Vector3(.08,1.45,.07),PANEL)
@@ -157,6 +172,25 @@ static func wings(parent: Node3D):
 			m.pose = Transform3D.IDENTITY
 	Kit.place(parent,m.bake(),"WinterFronts",110.)
 
+# A 155 mm splay from each seal to a rebated exterior casing. Retain
+# structural backing in the coarse index buffer. No duplicate window plane.
+static func _reveals(m: Kit, x: float, y: float):
+	for side in [-1.,1.]:
+		var outer := Vector3(x+side*.937,y-.75,.244)
+		var inner := Vector3(x+side*.859,y-.694,.085)
+		var rise := Vector3.UP*1.388
+		var top := outer+Vector3.UP*1.5
+		if side>0.:
+			m.face(inner,outer,top,inner+rise,PANEL,Kit.STONE)
+		else:
+			m.face(outer,inner,inner+rise,top,PANEL,Kit.STONE)
+		m.jamb(Vector3(x+side*.978,y,.098),Vector3(.099,1.62,.301),PANEL)
+		m.jamb(Vector3(x+side*.84,y,.092),Vector3(.047,1.413,.056),IRON,Kit.METAL)
+	var lip := Vector3(x-1.,y-.688,.096)
+	var end := lip+Vector3(0,-.077,.29)
+	m.face(lip,end,end+Vector3.RIGHT*2.,lip+Vector3.RIGHT*2.,IRON,Kit.METAL)
+	m.jamb(Vector3(x,y-.772,.372),Vector3(2.03,.042,.047),GREEN,Kit.PAINT)
+
 static func _workshop(m: Kit, repair: bool):
 	preload("res://native/morozov_street_kit.gd").window(m,repair)
 	var accent := RUST if repair else GREEN
@@ -170,14 +204,17 @@ static func _skin(m: Kit, width: float, entry: bool, retail: bool, north: bool):
 	var stone := Color("908779")
 	var panel := Color("82635e") if retail else Color("988e7b")
 	if not north: panel = Color("849792") if retail else Color("b6b4a2")
+	# The shop retains its brick plane, the flats have worn lime render.
+	var finish := 27 if retail or north else 28
+	var plinth := 11 if retail else 29
 	var half := width*.5
 	var start := 1. if entry else 0.
 	for side in [-1.,1.]:
 		var a: float = minf(side*start,side*half)
 		var b: float = maxf(side*start,side*half)
-		_sheet(m,a,b,-.09,.54,.023,IRON,0)
-		_sheet(m,a,b,.54,3.15,.006,panel,27)
-		_sheet(m,a,b,3.15,5.97,.006,panel,27)
+		_sheet(m,a,b,-.09,.54,.023,IRON,plinth)
+		_sheet(m,a,b,.54,3.15,.006,panel,finish)
+		_sheet(m,a,b,3.15,5.97,.006,panel,finish)
 		if entry:
 			m.jamb(Vector3(side*.941,1.285,.08),Vector3(.13,2.57,.18),IRON,Kit.METAL)
 		var p := Vector3(side*(half-.265),.05,.153)
@@ -186,7 +223,7 @@ static func _skin(m: Kit, width: float, entry: bool, retail: bool, north: bool):
 		for y in [.39,2.83,5.28]:
 			m.taper(p+Vector3.UP*y,.045,.067,.067,RUST,Kit.METAL)
 		m.fine_detail = false
-	if entry: _sheet(m,-1.,1.,2.61,5.97,.006,panel,27)
+	if entry: _sheet(m,-1.,1.,2.61,5.97,.006,panel,finish)
 	# Sloped runout and the rolled zinc lip catch different parts of the sky.
 	for section in [[.53,.0,.557,.086],[.557,.086,.6,0.],[5.74,0.,5.84,.192],[5.84,.192,5.94,.192]]:
 		var a := Vector3(-half,section[0],section[1])
