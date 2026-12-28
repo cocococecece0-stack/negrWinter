@@ -10,6 +10,7 @@ func _run():
 	var far: ArrayMesh = fleet.distant_mesh
 	assert(fleet.cars.size()==5 and near.get_surface_count()==far.get_surface_count())
 	assert(near.get_aabb().size.distance_to(Vector3(2.292,1.57,4.629))<.18)
+	assert(near.get_surface_count()==5)
 	var tris := 0
 	for i in near.get_surface_count():
 		assert(near.surface_get_material(i)==far.surface_get_material(i))
@@ -24,5 +25,8 @@ func _run():
 		assert(car.get_child(1).shape.size.is_equal_approx(Vector3(1.92,1.32,3.91)))
 	var cast = load("res://assets/morozov_v3/cast.png")
 	assert(cast.get_width()==1024 and cast.get_image().has_mipmaps())
+	for name in ["registration","road"]:
+		var map = load("res://assets/morozov_v3/"+name+".png")
+		assert(map.get_image().has_mipmaps())
 	print("PASS: fastback ",near.get_aabb()," triangles ",fleet.triangles_per_car," -> ",tris)
 	quit()

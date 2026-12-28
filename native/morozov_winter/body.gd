@@ -20,10 +20,11 @@ func assemble(vehicle: Node3D, wheel: Mesh, far := false):
 	var source: Node = load("res://assets/morozov_v3/fastback_"+tier+".glb").instantiate()
 	var seal := StandardMaterial3D.new()
 	vehicle.material(seal,Color("181c21"),.67,.08)
-	var plate := StandardMaterial3D.new()
-	vehicle.material(plate,Color("bcb9ad"),.46,.24)
-	var materials := {"Body":vehicle.paint,"Glass":vehicle.glass,"Seal":seal,"Plate":plate,
-		"Optic":vehicle.light_material,"Tail":vehicle.tail_material,"Satin":vehicle.metal}
+	var fitting := ShaderMaterial.new()
+	fitting.shader = preload("res://native/morozov_winter/fittings.gdshader")
+	fitting.set_shader_parameter("marks",preload("res://assets/morozov_v3/registration.png"))
+	var materials := {"Body":vehicle.paint,"Glass":vehicle.glass,"Seal":seal,"Plate":fitting,
+		"Optic":fitting,"Tail":fitting,"Satin":fitting}
 	# Use the same order for both LODs even if an exporter sorts by name.
 	for key in materials:
 		var piece := source.find_child(key,true,false) as MeshInstance3D

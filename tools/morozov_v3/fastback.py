@@ -67,6 +67,19 @@ for s in [-1,1]:
             strip('Body',last[1:],ribbon[1:],s*X+Y,True)
         last=ribbon
     if not far:
+        # Fold the cut edges back against the wheel tub. The tyre is
+        # independently instanced and sits just inside this stamped lip.
+        for axle in [-1.35,1.28]:
+            prev=None
+            for i in range(n+1):
+                angle=pi*i/n
+                lip=[]
+                for r,delta in [(.462,-.024),(.476,.014),(.504,.009)]:
+                    az=axle-r*cos(angle)
+                    lip.append(V((s*(width(az)+delta),.442+r*sin(angle),az)))
+                if prev:
+                    strip('Body',prev,lip,X*s,True)
+                prev=lip
         rod((s*.936,.223,-.836),(s*.946,.223,.768),.045,'Seal')
         rod((s*.959,.279,-.836),(s*.966,.279,.768),.015)
         rod((s*.958,.826,.237),(s*.96,.84,.468),.022)
@@ -77,7 +90,11 @@ for s in [-1,1]:
                 return V((s*(1.018+.128*cos(t)*d),1.127+.066*sin(t)*d,-.558-(1-d)*.15))
             face('Body',[mirror(a,1),mirror(b,1),mirror(b,.48),mirror(a,.48)],-Z,True)
             face('Glass',[mirror(a,1),mirror(b,1),mirror(b,0)+Z*.15],Z)
-        rod((s*.818,.934,-.856),(s*.906,1.016,1.11),.014)
+        rod((s*.818,.961,-.856),(s*.873,1.056,1.11),.009)
+        # Vertical panel closeout and two lower tail valance creases.
+        rod((s*.57,.282,2.214),(s*.818,.294,2.106),.036,'Seal')
+        rod((s*.732,.698,2.185),(s*.88,.681,2.085),.012,'Satin')
+        rod((s*.29,.904,2.236),(s*.612,.932,2.207),.013,'Satin')
     # Flush greenhouse. B pillars and rear quarter lights lie on shell cuts.
     path=[(-1.056,0.,.807),(-.878,.176,.79),(-.466,.452,.708),(-.316,.499,.679),
           (-.07,.521,.662),(.163,.521,.663),(.228,.519,.662),(.47,.481,.667),(.699,.414,.682),
@@ -89,7 +106,7 @@ for s in [-1,1]:
         roof=h+.069+r
         land=v(width(z)-.102,h+.033)
         arc=[land,v(width(z)-.106,h+.064),v(w+.021,roof-.052),v(w,roof-.016),
-             v(w*.951,roof),v(w*.74,roof+.027),v(0,roof+.041)]
+             v(w*.951,roof),v(w*.76,roof+.022),v(w*.45,roof+.038),v(0,roof+.042)]
         if prev:
             frame=i in (1,2,6,10,11)
             strip('Seal',prev[:2],arc[:2],X*s)
@@ -123,6 +140,11 @@ for end in [-1,1]:
             strip(layer,seg(a),seg(b),Z*end+X*s,True)
             if not far:
                 rod(seg(a)[1],seg(b)[1],.011,'Satin' if front else 'Tail')
+                if not front:
+                    rod(seg(a)[2],seg(b)[2],.009,'Satin')
+                    for sub in range(5):
+                        x=a+(b-a)*(sub+.5)/5
+                        rod(seg(x)[1]+Z*.006,seg(x)[2]+Z*.011,.004,'Tail',4)
                 if front:
                     q=lamp((a+b)/2,-.099+((a+b)/2-.4)*.21,.02)
                     for j in range(8):
@@ -140,9 +162,16 @@ for end in [-1,1]:
         rod((0,.29,z+end*.062),(s*.691,.29,z+end*.041),.039,'Seal')
     def panel(r,y,dh,depth,material):
         face(material,[(u,y+v,z+end*depth) for u,v in [(-r,-dh),(r,-dh),(r,dh),(-r,dh)]],end*Z)
-    panel(.312,.479,.088,.105,'Seal')
+    panel(.312,.479,.081,.105,'Seal')
+    for sign in (-1,1):
+        x=sign*.312
+        face('Seal',[(x,.398,z),(x,.56,z),(x,.56,z+end*.105),(x,.398,z+end*.105)],sign*X)
+        y=.479+sign*.081
+        face('Seal',[(-.312,y,z),(.312,y,z),(.312,y,z+end*.105),(-.312,y,z+end*.105)],sign*Y)
     panel(.293,.479,.066,.108,'Plate')
-    if not front: panel(.544,.814,.036,.118,'Tail')
+    if not front:
+        panel(.401,.814,.018,.08,'Tail')
+        panel(.053,.845,.023,.085,'Satin')
 face('Seal',[(-.809,.198,2.15),(.809,.198,2.15),(.809,.198,-2.18),(-.809,.198,-2.18)],-Y)
 
 total=0
@@ -169,7 +198,14 @@ for label,faces in groups.items():
         bitangent=n.cross(tangent)
         for j in f.loop_indices:
             p=mesh.vertices[mesh.loops[j].vertex_index].co
-            uv.data[j].uv=(p.dot(tangent),p.dot(bitangent))
+            if label=='Plate':
+                uv.data[j].uv=(.5+p.x*(1 if p.y<0 else -1)/.586,(p.z-.413)/.132)
+            elif label in ('Optic','Satin','Tail'):
+                # Separate finish bands above the plate's 0..1 aperture.
+                lane={'Satin':2,'Optic':4,'Tail':6}[label]
+                uv.data[j].uv=(p.dot(tangent),lane+p.z*.34)
+            else:
+                uv.data[j].uv=(p.dot(tangent),p.dot(bitangent))
     obj=bpy.data.objects.new(label,mesh)
     bpy.context.collection.objects.link(obj)
     mat=bpy.data.materials.new(label)
