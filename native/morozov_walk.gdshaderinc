@@ -1,17 +1,7 @@
 // All dimensions in metres, U east, V north (-Z). The same plates serve the
 // streamed city batch and the raised M10 pedestrian strip. No per-tile state.
 #include "res://native/morozov_press.gdshaderinc"
-uniform sampler2D ground_ch : source_color, repeat_disable, filter_linear_mipmap;
-uniform sampler2D ground_xyar : repeat_disable, filter_linear_mipmap;
-
-// 16 wrapped pixels on all sides. Choose mips from the continuous surface,
-// not the discontinuity in fract(). Clamp before a tap could see another tile.
-void ground_plate(vec2 coordinates, vec2 cell, float size_m, float pixel_m, out vec4 ch, out vec4 xyar) {
-	vec2 uv = (cell*768.+16.+fract(coordinates/size_m)*736.)/1536.;
-	float mip = clamp(log2(max(1.,pixel_m*(736./size_m))),0.,4.);
-	ch = textureLod(ground_ch,uv,mip);
-	xyar = textureLod(ground_xyar,uv,mip);
-}
+#include "res://native/morozov_plate.gdshaderinc"
 
 void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone,
 		float wind, bool gallery, inout vec3 col, inout float rough,
@@ -25,10 +15,10 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 	bool lateral = block.y<block.x;
 	float edge = min(block.x,block.y)-(lobby ? 5. : 7.);
 	float axis = lateral ? pos.x : -pos.y;
-	float path_m = gallery ? 2.39 : 3.64;
+	float path_m = lobby ? 2.1 : (gallery ? 2.39 : 3.64);
 	float path = abs(edge-path_m);
 	float storm = smoothstep(.54,.94,frost_level);
-	float drift = clamp((wind-.71)*2.2,-.62,.53);
+	float drift = clamp((wind-.71)*2.2,-.56,.53);
 	float compact = 1.-smoothstep(.62,2.58,path+drift);
 	float door = 0.;
 	if (gallery) {
@@ -68,14 +58,14 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 		float melt = .69*compact+.35*zone.w-.50*zone.x-.44*storm;
 		float height = elevation + (.46-crust.a)*.94-.42*drift;
 		float bare = smoothstep(.19,.66,melt+height)*compact*fade;
-		float ice = smoothstep(.08,.45,.28+height*.53-melt*.19+.22*(1.-grain.b));
-		ice *= compact*(1.-.66*storm)*fade;
+		float ice = smoothstep(.06,.43,.24-height*.34-melt*.09+.17*(1.-grain.b));
+		ice *= compact*(1.-.68*storm)*(.51+.46*bare)*fade;
 		vec3 stone = slab.rgb*vec3(.92,1.02,1.17)*(1.-.26*ice);
 		col = mix(col,stone,bare);
 		col *= 1.-.16*ice;
 		bump.xy = mix(bump.xy,grain.rg,bare);
 		bump.xy = mix(bump.xy,vec2(.5),.57*ice);
-		rough = mix(mix(rough,grain.a,bare),.198,ice);
+		rough = mix(mix(rough,grain.a,bare),.256,ice);
 		ao = mix(ao,grain.b,bare);
 		if (path<.78 && px<.044) {
 			vec2 heading = vec2(lateral ? -sign(cell.y) : sign(cell.x),1.);

@@ -51,3 +51,17 @@ Equivalent local invocation for either of the two authoring scripts:
 blender -b -t 2 --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/morozov_ground/pack.py -- "$tmp/scans" "$tmp" --download
 ```
+
+## Roadside plough cut
+
+[berm.py](../../tools/morozov_ground/berm.py) authors the original ten-metre
+mesh from 22 transverse sections in Blender. The shipped mobile export
+`plough.glb` has one surface and 336 triangles, with no collision. Its
+world-space material shares the city scans. The validated mobile_far export
+has 67 triangles. It stays outside the game, which sinks and culls the
+entire bank at distance instead of swapping its silhouette.
+
+```bash
+bash "$BLENDER_CLOUD" run "$PWD/tools/morozov_ground/berm.py" -- "$tmp"
+bash "$BLENDER_CLOUD" export "$tmp/berm.blend" "$tmp/plough.glb" --profile mobile
+```

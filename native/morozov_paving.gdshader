@@ -179,6 +179,24 @@ void fragment(){
 			occlusion = arm.r;
 			rough = mix(rough,clamp(arm.g,.36,.96),near_detail);
 		}
+		if (frost>0. && world.y<.02 && distance_m<72.) {
+			// One-metre precast kerbstones. The same joint turns down
+			// both faces. Snow only caps the upper edge of the kerb.
+			float width = max(.001,fwidth(world.z));
+			float seam = abs(fract(world.z)-.5);
+			float joint = (1.-smoothstep(.003,.01+width,seam))*.016/(.016+width);
+			vec4 slab;
+			vec4 data;
+			float px = max(length(dFdx(metres)),length(dFdy(metres)));
+			ground_plate(metres,vec2(0.,1.),2.,px,slab,data);
+			float salt = smoothstep(.39,.59,slab.a+.2*stone.r+.27*(frost-.36));
+			float foot = smoothstep(-.08,.007,world.y);
+			vec3 block = mix(slab.rgb*vec3(.84,.96,1.09),vec3(.54,.63,.68),foot*salt*.81);
+			colour = mix(colour,block*(.60+.40*foot)*(1.-.69*joint),near_detail);
+			bump.xy = mix(bump.xy,data.rg,.64);
+			occlusion = data.b*(1.-.51*joint);
+			rough = mix(.58,data.a,foot);
+		}
 		if(obsidian) {
 			// Keep the scanned mortar. Only the processional path carries inlay.
 			colour *= vec3(.83,.81,.96)*(.56+.91*stone.g)*occlusion;

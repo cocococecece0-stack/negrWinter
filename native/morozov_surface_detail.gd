@@ -85,3 +85,26 @@ static func winter_ground(mat: ShaderMaterial, active: bool) -> void:
 	for key in ["ground_ch","ground_xyar","pressure_atlas"]:
 		var name: String = "winter_press" if key=="pressure_atlas" else key
 		mat.set_shader_parameter(key,street._plate("res://assets/ground/%s.png" % name) if active else null)
+
+
+static func city_ground(city, active: bool, frost: float) -> void:
+	winter_ground(city.basic,active)
+	var bank: MultiMeshInstance3D = city.get_node_or_null("MorozovSnowBanks")
+	# Replace just the two original 4 x 42 m starter slabs. They have
+	# their own MultiMesh. Keep the shared concrete material untouched.
+	var street = city.scene.get_node("WinterStreet")
+	for child in street.get_children():
+		if child is MultiMeshInstance3D:
+			if active and child.material_override==street.materials.concrete:
+				child.material_override = load("res://native/morozov_walk_surface.gd").new(street,true)
+			elif not active and child.material_override.get_script()==load("res://native/morozov_walk_surface.gd"):
+				child.material_override = street.materials.concrete
+	if not active:
+		if bank:
+			city.remove_child(bank)
+			bank.queue_free()
+		return
+	if not bank:
+		bank = preload("res://native/morozov_bank.gd").new(city.basic)
+		city.add_child(bank)
+	bank.material_override.set_shader_parameter("frost",frost)
