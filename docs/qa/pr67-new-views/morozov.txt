@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+PROFILE llvmpipe (LLVM 20.1.2, 256 bits) mobile n=3
+aerial-north (960, 540) draws=95 prim=93252 shadow=15012 static_MiB=74.0 video_MiB=482.4 median_ms=215.751 p95_ms=239.136 banks=0 texture_MiB=422.5 buffer_MiB=21.5
+aerial-port (960, 540) draws=48 prim=26771 shadow=636 static_MiB=73.4 video_MiB=437.8 median_ms=675.477 p95_ms=1282.97 banks=3 texture_MiB=381.2 buffer_MiB=18.2
+aerial-airfield (960, 540) draws=38 prim=15985 shadow=600 static_MiB=72.6 video_MiB=437.8 median_ms=108.551 p95_ms=140.849 banks=3 texture_MiB=381.2 buffer_MiB=18.2
+ice (960, 540) draws=33 prim=22489 shadow=1056 static_MiB=73.4 video_MiB=437.8 median_ms=189.519 p95_ms=205.955 banks=7 texture_MiB=381.2 buffer_MiB=18.2
+walkway (960, 540) draws=39 prim=24634 shadow=540 static_MiB=73.1 video_MiB=438.2 median_ms=129.169 p95_ms=129.452 banks=7 texture_MiB=381.2 buffer_MiB=18.7
+pine (960, 540) draws=72 prim=132645 shadow=24736 static_MiB=74.5 video_MiB=482.4 median_ms=454.737 p95_ms=457.683 banks=4 texture_MiB=422.5 buffer_MiB=21.5
+masonry (960, 540) draws=42 prim=28215 shadow=1404 static_MiB=73.4 video_MiB=438.1 median_ms=236.191 p95_ms=1229.176 banks=7 texture_MiB=381.2 buffer_MiB=18.6
+blizzard (960, 540) draws=44 prim=32455 shadow=636 static_MiB=73.4 video_MiB=436.8 median_ms=156.741 p95_ms=174.409 banks=6 texture_MiB=381.2 buffer_MiB=17.2
