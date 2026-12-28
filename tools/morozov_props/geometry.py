@@ -50,6 +50,7 @@ class Part:
         self.pc = profile == "pc"
         self.verts, self.faces, self.keys, self.uvs, self.smooth = [], [], [], [], []
         self.frame = Matrix.Identity(4)
+        self.board = 0
 
     def steps(self, mobile, pc, far=5):
         return far if self.far else pc if self.pc else mobile
@@ -69,6 +70,21 @@ class Part:
             u = (UP if abs(n.y) < .9 else -Z).cross(n).normalized()
             v = n.cross(u)
             uv = [(u.dot(self.verts[i]),v.dot(self.verts[i])) for i in ids]
+        if key[0] == WOOD:
+            # True atlas UVs on a photographed board. V follows the long
+            # axis, including on crown bevels. Leave a four-pixel gutter.
+            a,b,c = (self.verts[i] for i in ids[:3])
+            n = (b-a).cross(c-a).normalized()
+            v = max([X,UP,Z],key=lambda d: max(d.dot(self.verts[i]) for i in ids)
+                    - min(d.dot(self.verts[i]) for i in ids))
+            u = v.cross(n).normalized()
+            v = n.cross(u)
+            st = [(u.dot(self.verts[i]),v.dot(self.verts[i])) for i in ids]
+            ss,tt = zip(*st)
+            w,h = max(ss)-min(ss),max(tt)-min(tt)
+            sx = (.581,.628,.694,.742)[self.board%4]
+            uv = [(sx+(s-.5*(min(ss)+max(ss)))*min(.34,.032/w),
+                   .584+(t-.5*(min(tt)+max(tt)))*min(.34,.298/h)) for s,t in st]
         self.uvs.extend(uv)
 
     def sheet(self, points, key, uv=None):
@@ -126,6 +142,7 @@ class Part:
 
     def stock(self, at, size, key, bevel=0., rot=None):
         """Milled stock. Bevel the exposed long edges and the two end cuts."""
+        if key[0] == WOOD: self.board += 1
         p = Vector(at)
         a,b,c = (d*.5 for d in size)
         r = min(bevel,.30*min(size)) if not self.far else 0.

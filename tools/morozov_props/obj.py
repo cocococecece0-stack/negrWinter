@@ -76,6 +76,11 @@ def write_obj(dest,name,vertices,triangles):
     corners = ["/".join(c) for c in corners]
     lines += ["f "+" ".join(corners[i] for i in face) for face in triangles]
     dest.mkdir(exist_ok=True,parents=True)
+    recipe = dest/(name+".obj.import")
+    if not recipe.exists():
+        # Seed the importer for new models. Godot fills in paths and UIDs.
+        recipe.write_text('[remap]\n\nimporter="wavefront_obj"\ntype="Mesh"\n\n'
+                          '[params]\n\ngenerate_tangents=true\nforce_disable_mesh_compression=true\n')
     (dest/(name+".obj")).write_text("\n".join(lines)+"\n",encoding="ascii")
 
 

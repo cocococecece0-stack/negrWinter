@@ -25,11 +25,27 @@ func _filter_test():
 		src.resize(src.size()-Stream.STRIDE)
 		assert(Stream.compact(src,spec)==src)
 
+func _garden_test(demo):
+	var yard: Node = demo.get_node("Interiors/SnowGardens")
+	var counts := {}
+	for batch in yard.get_children():
+		var mesh_path: String = batch.multimesh.mesh.resource_path
+		var name := mesh_path.get_file().get_basename()
+		var tier := "far" if batch.visibility_range_begin>0. else "near"
+		assert(batch.custom_aabb.has_volume())
+		counts[name+tier] = counts.get(name+tier,0)+batch.multimesh.visible_instance_count
+	assert(counts=={"seatnear":4,"seatfar":4,"railnear":8,"railfar":8})
+	var posts: MultiMeshInstance3D = demo.get_node("StreetDressing/CurbPosts")
+	assert(posts.multimesh.mesh.resource_path.ends_with("/post.obj"))
+	assert(posts.multimesh.visible_instance_count==24)
+	assert(posts.custom_aabb.has_volume())
+
 func _run():
 	_filter_test()
 	var demo = Demo.instantiate()
 	demo.sandbox_run = true
 	root.add_child(demo)
+	_garden_test(demo)
 	var city = demo.districts
 	var stream: Node = city.get_node("MorozovProps")
 	var rendered := DisplayServer.get_name()!="headless"

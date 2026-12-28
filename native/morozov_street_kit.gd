@@ -71,30 +71,7 @@ static func _seat(m: Kit, length_m: float):
 	m.box(Vector3(-length_m*.21,.525,.325),Vector3(length_m*.49,.067,.28),SNOW,Kit.SNOW)
 
 static func yard(parent: Node3D):
-	# Short garden runs along the snowbank. Breaks align with the side
-	# entrances, tram approach and the centre of the playable courtyard.
-	var m := Kit.new()
-	m.lod_error = .12
-	for side in [-1.,1.]:
-		var turn := Basis(Vector3.UP,-side*PI*.5)
-		for bay in [-1.,1.]:
-			m.pose = Transform3D(turn,Vector3(9.34*side,0,13.2*bay))
-			_seat(m,2.16)
-			for s in [-1.,1.]:
-				for j in 3:
-					var x: float = s*(1.34+j*1.31)
-					m.box(Vector3(x,.46,0),Vector3(.092,1.08,.098),IRON,Kit.OXIDE)
-					m.taper(Vector3(x,1.,0),.136,.107,.03,SNOW,Kit.SNOW,6)
-					if j==2: continue
-					var cx: float = x+s*.655
-					for y in [.29,.9]:
-						m.box(Vector3(cx,y,0),Vector3(1.3,.071,.067),IRON,Kit.METAL)
-					m.box(Vector3(cx,.96,0),Vector3(1.32,.054,.091),SNOW,Kit.SNOW)
-					m.fine_detail = true
-					for sign_x in [-1.,1.]:
-						m.beam(Vector3(cx,.31,0),Vector3(cx+.54*sign_x,.9,0),.044,.053,IRON)
-					m.fine_detail = false
-	Kit.place(parent,m.bake(),"SnowGardens",56.)
+	preload("res://native/morozov_props/garden.gd").yard(parent)
 
 static func window(m: Kit, repair: bool):
 	# Recessed stock behind a raised transom. No sheet of transparent glass.

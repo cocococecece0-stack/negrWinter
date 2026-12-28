@@ -4,6 +4,12 @@ shader_type spatial;
 uniform sampler2D plate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plate_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plate_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D timber : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D timber_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D timber_arm : filter_linear_mipmap, repeat_disable;
+uniform sampler2D cover_diff : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cover_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cover_arm : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform float service_power = 1.;
 varying flat float kind;
@@ -29,8 +35,26 @@ void fragment() {
 		// A single frosted lamp envelope. No additive geometry or local lights.
 		light = color*1.52*service_power;
 		rough = .33;
+	} else if (kind==3.) {
+		// The grain, scuffed stain, normals and roughness use the same
+		// four UV islands of the photographed tabletop atlas.
+		vec3 arm = texture(timber_arm,UV).rgb;
+		vec3 grain = texture(timber,UV).rgb;
+		vec3 grain_tint = clamp(grain*vec3(2.13,5.72,11.12),vec3(.28),vec3(1.68));
+		color *= mix(vec3(1.),grain_tint,detail);
+		// Weathering greys the softer fibres between the latewood bands.
+		float grey = dot(color,vec3(.27,.57,.16));
+		color = mix(color,vec3(grey),.13+.24*arm.g);
+		n = texture(timber_normal,UV).rgb;
+		occ = arm.r;
+		rough = clamp(.21+.68*arm.g,.36,.84);
 	} else if (kind==4.) {
-		rough = .89;
+		vec2 uv = UV*.5;
+		vec2 arm = texture(cover_arm,uv).rg;
+		n = texture(cover_nor_gl,uv).rgb;
+		color *= .52+.68*texture(cover_diff,uv).rgb;
+		occ = arm.r;
+		rough = clamp(.45+.51*arm.g,.67,.95);
 	} else {
 		vec2 uv = UV*.4;
 		vec3 arm = texture(plate_arm,uv).rgb;
@@ -38,12 +62,12 @@ void fragment() {
 		n = texture(plate_normal,uv).rgb;
 		float dirt = 1.-smoothstep(.0,.54,height);
 		float wear = smoothstep(.49,.78,arm.g+.29*(1.-arm.r)+.083*dirt);
-		float bare = kind==1. ? .86 : kind==2. ? .49 : .025;
+		float bare = kind==1. ? .86 : (kind==2. ? .49 : .025);
 		float rust = kind==1. ? .12 : kind==2. ? .81 : .39;
 		occ = arm.r;
 		rough = clamp(.21+.69*arm.g+.11*dirt,.24,.91);
 		metal = bare*(1.-wear);
-		color *= mix(1.,clamp(.46+scan.g*3.7,.38,1.78),detail);
+		color *= mix(1.,clamp(.62+scan.g*5.1,.38,1.78),detail);
 		if (kind==7.) {
 			metal = 0.;
 			rough = .62+.18*arm.g;
