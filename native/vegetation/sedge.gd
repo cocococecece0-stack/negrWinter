@@ -3,37 +3,91 @@ extends RefCounted
 ## consume the gameplay generator's random stream. No transparent overdraw.
 const BLADE = preload("res://native/vegetation/sedge.gdshader")
 enum Site { FROST, BED, WATER, STONE }
-const COLORS := ["a79366","86a345","6c934a","948964"]
+# Root, leaf and spent-tip swatches. Converted once per blade, never per frame.
+const COLORS := [
+	["51462f","a59462","bcab86"], # last season's bent fescue and straw
+	["34452c","677e46","a79b65"], # combed tufts in planted city beds
+	["364c3b","587b4f","76704a"], # short rush leaves among the wetter shrubs
+	["494232","79724f","aa936b"]] # sunless, narrow masonry joints
+# Radius, nominal height, outward arch in metres, blade half-width.
+const FORM := [
+	Vector4(.082,.40,.15,.008), Vector4(.116,.34,.23,.012),
+	Vector4(.076,.43,.095,.013), Vector4(.053,.26,.11,.0065)]
+const LEAVES := [12,17,13,10]
+const HEADS := [2,0,2,2]
+# All loaded beds of one habitat reuse the same immutable mesh/material.
+# Weak references let the renderer release it when the last sector departs.
+static var prototypes: Dictionary = {}
+
+static func _vertex(st: SurfaceTool,p: Vector3,n: Vector3,uv: Vector2,c: Color):
+	st.set_normal(n)
+	st.set_uv(uv)
+	st.set_color(Color(c.r,c.g,c.b,1.))
+	st.add_vertex(p)
 
 static func _tuft(site: int) -> ArrayMesh:
+	if prototypes.has(site):
+		var existing := (prototypes[site] as WeakRef).get_ref() as ArrayMesh
+		if existing: return existing
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tint := Color(COLORS[site]).srgb_to_linear()
 	var mat := ShaderMaterial.new()
 	mat.shader = BLADE
 	st.set_material(mat)
-	for i in 17:
-		var angle := i*2.39996
-		var axis := Vector3(cos(angle),0,sin(angle))
-		var fan := Vector3(-axis.z,0,axis.x)
-		var age := sqrt((i+.4)/17.)
-		var length := (.43-.21*age+.068*sin(5.3*i))
-		var foot := axis*.105*age
-		var knee := foot+axis*(.018+.068*age)+Vector3.UP*length*.7
-		var tip := foot+axis*(.038+.168*age)+Vector3.UP*length*(1.25-.56*age)
-		var width := fan*(.009+.004*cos(5.7*i))
-		var points := [foot-width,foot+width,knee-width*.69,knee+width*.69,tip]
-		var shade := tint*(.84+.21*sin(angle*3.1))
+	var f: Vector4 = FORM[site]
+	var root := Color(COLORS[site][0]).srgb_to_linear()
+	var green := Color(COLORS[site][1]).srgb_to_linear()
+	var dry := Color(COLORS[site][2]).srgb_to_linear()
+	for i: int in LEAVES[site]:
+		var t := sqrt((i+.4)/float(LEAVES[site]))
+		var a := i*2.39996+.24*sin(i*2.71+site)
+		var axis := Vector3(cos(a),0.,sin(a))
+		var side := Vector3(-axis.z,0.,axis.x)
+		var start := axis*f.x*t
+		var h := f.y*(1.-.40*t+.16*sin(i*4.77))
+		var spread := f.z*(.28+1.05*t)
+		var cant := Vector3(.05,0.,-.013) if site==Site.FROST else Vector3.ZERO
+		if site==Site.STONE: # Growth follows the crevice instead of a round rosette.
+			start.z *= .24
+			axis.z *= .44
+		var knee := start+axis*spread*.31+Vector3.UP*h*.72+cant*.36
+		var tip := start+axis*spread+Vector3.UP*h*(1.08-.34*t)+cant
+		if site==Site.FROST and i%3==1: # Older blades folded at snow height.
+			tip.y = knee.y-.035
+			tip += axis*.087
+		if site==Site.BED: tip += side*.037*sin(a+.76)
+		var width := f.w*(.92+.27*cos(i*5.71))
+		var wl := side*width
+		var wk := (side*cos(.36)+Vector3.UP*sin(.36))*(width*.72)
+		var positions := [start-wl,start+wl,knee-wk,knee+wk,tip]
+		var edge := dry if i%5==0 else green.lerp(dry,.16+.17*t)
 		for j in [0,2,1,1,2,3,2,4,3]:
-			var u: float = [0.,0.,.53,.53,1.][j]
-			st.set_uv(Vector2(j%2,u))
-			var color := shade*(.52+.61*u)
-			color.a = 1.
-			st.set_color(color)
-			st.set_normal((axis+Vector3.UP*u).normalized())
-			st.add_vertex(points[j])
+			var u: float = [0.,0.,.57,.57,1.][j]
+			var c := root.lerp(green,.17+.83*u) if j<4 else edge
+			var n := (axis*.67+Vector3.UP*(.44+.6*u)+side*(.16 if j%2 else -.16)).normalized()
+			_vertex(st,positions[j],n,Vector2(.5 if j==4 else float(j%2),u),c)
+	for k: int in HEADS[site]:
+		# Two spent culms, each 6 triangles: stem ribbon and a folded seed spike.
+		# The head has the same growth coordinate as the stalk where they join.
+		var a := .57+2.93*k+.39*site
+		var axis := Vector3(cos(a),0,sin(a))
+		var side := Vector3(-axis.z,0,axis.x)
+		var start := axis*f.x*(.23+.13*k)
+		var h := f.y*(1.12+.14*k)
+		var head := start+Vector3.UP*h+axis*(.055+.031*k)
+		var mid := head+axis*.011+Vector3.UP*.042
+		var tip := mid+axis*.025+Vector3.UP*.049
+		var w := .014 if site==Site.WATER else .009
+		var v := [start-side*.0034,start+side*.0034,head-side*.003,head+side*.003,
+			head,mid-side*w,mid+axis*w*.73,mid+side*w,tip]
+		for j in [0,2,1,1,2,3,4,5,6,4,6,7,5,8,6,6,8,7]:
+			var u: float = [0.,0.,.82,.82,.82,.91,.91,.91,1.][j]
+			var c := root if j<2 else green.lerp(dry,.64) if j<4 else dry*(.75 if j==6 else 1.)
+			_vertex(st,v[j],(axis+Vector3.UP*.54).normalized(),Vector2(.5,u),c)
 	st.index()
-	return st.commit()
+	var result := st.commit()
+	prototypes[site] = weakref(result)
+	return result
 
 static func batch(parent: Node3D, site: int, points: Array[Vector3], reach: float, scale := 1.) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
