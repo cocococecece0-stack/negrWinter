@@ -1,0 +1,187 @@
+{
+  "license": "CC0-1.0",
+  "terms": "https://polyhaven.com/license",
+  "inputs": {
+    "asphalt_snow": {
+      "source": "https://polyhaven.com/a/asphalt_snow",
+      "tile_metres": 2,
+      "map_size": 1024,
+      "outputs": [
+        "winter",
+        "winter_surface"
+      ],
+      "files": {
+        "asphalt_snow_diff.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_snow/asphalt_snow_diff_1k.jpg",
+          "sha256": "07ca86302150f68f3cf72735fb3d0eb5657d180cc53cfaf48aae9c36305def84"
+        },
+        "asphalt_snow_disp.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_snow/asphalt_snow_disp_1k.jpg",
+          "sha256": "fae78389c0f47168f693d6729f01f266c876831da4e543a45dcfe2aa95bf2dee"
+        },
+        "asphalt_snow_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_snow/asphalt_snow_nor_gl_1k.jpg",
+          "sha256": "0ad8a2f05611f68e78e9a3bc5f117b6998ee796867fef1b077f23bfb2069ebfa"
+        },
+        "asphalt_snow_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_snow/asphalt_snow_arm_1k.jpg",
+          "sha256": "22b3cf34d5205aa9727132fe2473b41358d7ef998f07fa4cde5a9f0ac1385969"
+        }
+      }
+    },
+    "muddy_tracks": {
+      "source": "https://polyhaven.com/a/muddy_tracks",
+      "tile_metres": 2.25,
+      "map_size": 1024,
+      "outputs": [
+        "winter"
+      ],
+      "files": {
+        "muddy_tracks_disp.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/muddy_tracks/muddy_tracks_disp_1k.jpg",
+          "sha256": "b1e75428b3983e46c8f590aa3a0141ff1250592315d26c3b5354b6d08558ff7c"
+        },
+        "muddy_tracks_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/muddy_tracks/muddy_tracks_arm_1k.jpg",
+          "sha256": "c99bad686d5285a73d3278e227d4dd115193b4394f223bf764850879ef2a939c"
+        }
+      }
+    },
+    "precast_stone_paving": {
+      "source": "https://polyhaven.com/a/precast_stone_paving",
+      "tile_metres": 2.24,
+      "map_size": 1024,
+      "outputs": [
+        "quay_diff_1k",
+        "quay_armh",
+        "quay_nor_gl"
+      ],
+      "files": {
+        "precast_stone_paving_diff.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/precast_stone_paving/precast_stone_paving_diff_1k.jpg",
+          "sha256": "83d6110f02fa32fe61fd3f74fe511eb72db63e1aa1699754b9dc9b40071717df"
+        },
+        "precast_stone_paving_disp.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/precast_stone_paving/precast_stone_paving_disp_1k.jpg",
+          "sha256": "1919779850d6e9d4411dcbbe953a6498cd477bd9c2be3a9e29e011db24700613"
+        },
+        "precast_stone_paving_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/precast_stone_paving/precast_stone_paving_nor_gl_1k.jpg",
+          "sha256": "24af97032098a5dee5a043cb517ea49e862abc486f41cbc1bc225007bb55d4f2"
+        },
+        "precast_stone_paving_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/precast_stone_paving/precast_stone_paving_arm_1k.jpg",
+          "sha256": "a416a0496df42cccdf556ee93bab50b68780e1c9f13728d8587ce56dd9c2cee7"
+        }
+      }
+    },
+    "concrete_floor_worn_02": {
+      "source": "https://polyhaven.com/a/concrete_floor_worn_02",
+      "tile_metres": 2,
+      "map_size": 1024,
+      "outputs": [
+        "deck",
+        "deck_n"
+      ],
+      "files": {
+        "concrete_floor_worn_02_diff.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_02/concrete_floor_worn_02_diff_1k.jpg",
+          "sha256": "ff489f9196bb19d908981f4e9cde48f915a9860986b6718357c04e8a088bb744"
+        },
+        "concrete_floor_worn_02_disp.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_02/concrete_floor_worn_02_disp_1k.jpg",
+          "sha256": "b5b6bff74cf89a7d4627e864e278795512057f2cc7c5624bf2e3dd054eaa0588"
+        },
+        "concrete_floor_worn_02_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_02/concrete_floor_worn_02_nor_gl_1k.jpg",
+          "sha256": "9bfd5d33849043dc13d938b2901b51c2cfd03b4e9a87b52a629b86a8bdbe1dc7"
+        },
+        "concrete_floor_worn_02_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_02/concrete_floor_worn_02_arm_1k.jpg",
+          "sha256": "5a4f5ca4f93c3c61d1ebf535af1f0300da8ae0138189639ff25b9dd99c5adb2b"
+        }
+      }
+    },
+    "fir_tree_01": {
+      "source": "https://polyhaven.com/a/fir_tree_01",
+      "tile_metres": null,
+      "map_size": 1024,
+      "outputs": [
+        "fir",
+        "fir_nor_gl",
+        "fir_arm"
+      ],
+      "files": {
+        "fir_tree_01_twig_diff.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_twig_diff_1k.jpg",
+          "sha256": "8c0833a10e4fd44498d848cf9e659fe250a3813984cbd679f42430eb98c61fb8"
+        },
+        "fir_tree_01_twig_alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_twig_alpha_1k.jpg",
+          "sha256": "1f0607dd457c32406717daffe5049b1d2248c497589c83795c623c5e8b03e542"
+        },
+        "fir_tree_01_twig_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_twig_nor_gl_1k.jpg",
+          "sha256": "d470dc39b1d02bbeba06feb0ad818680ef3c24623b4db597270301a5fb8c9369"
+        },
+        "fir_tree_01_twig_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_twig_arm_1k.jpg",
+          "sha256": "d66c81fc073ee7ea97a76b6da2399769f16944e50ef0e007f09c95619f597c79"
+        }
+      }
+    },
+    "shrub_02": {
+      "source": "https://polyhaven.com/a/shrub_02",
+      "tile_metres": null,
+      "map_size": 512,
+      "outputs": [
+        "shrub",
+        "shrub_rgba",
+        "shrub_arm",
+        "shrub_nor_gl"
+      ],
+      "files": {
+        "shrub_02_Alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_alpha_1k.jpg",
+          "sha256": "b506f2e34bd9ed974050c30308e77ec5b5d391b110fad394e806d9889e0450f1"
+        },
+        "shrub_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_02/shrub_02_1k.gltf",
+          "sha256": "99de0a70fe88ad414615cc8d8e020617c8512e2abfe08b911b153a6fcc40d93e"
+        },
+        "textures/shrub_02_arm_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_arm_1k.jpg",
+          "sha256": "7186bf604d5c02f873aef6de2346cc06b6fa48f47d054edbef36d2c3772c0890"
+        },
+        "textures/shrub_02_nor_gl_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_nor_gl_1k.jpg",
+          "sha256": "54c24e433365d5410223b7ebd2b33042b80831f80976e10768114db5ef6911d7"
+        },
+        "shrub_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_02/shrub_02.bin",
+          "sha256": "5c1b79da1cfdbac90599542ccd1f75ba433a3a4d356b1ea03655adb39b0e2c96"
+        },
+        "textures/shrub_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_diff_1k.jpg",
+          "sha256": "9956eff294034d70516d867e9668428a23d782feb3d4c34061dce5e44bacd5a8"
+        }
+      }
+    }
+  },
+  "output_sha256": {
+    "deck.png": "e17138bc9d902befc808b2587855e1492dc21f2454b47fd4e0e28682615c6c2d",
+    "deck_n.jpg": "203f761fd5db0389fce3e7b1e4f145f73687001b83bdb3d0b85e1ee18d79e53a",
+    "fir.png": "48e8a11cc3133680bad62c06147f362f1bf233dbf6bd876af418b03e3fdb4515",
+    "fir_arm.jpg": "eea981d846d2d8a33865e9bbbba4a7ccf3975c5fa41142421710fd0819ad3e9e",
+    "fir_nor_gl.jpg": "13df7558ed91293a748c2a21b9ad41db42dd742a2120a2c5e39d9292dc0086ae",
+    "quay_armh.png": "46b9fb19f0c0a519f6edbc5b94b2e7585e14be082c5602ecc8cd863a1081c336",
+    "quay_diff_1k.jpg": "83d6110f02fa32fe61fd3f74fe511eb72db63e1aa1699754b9dc9b40071717df",
+    "quay_nor_gl_1k.jpg": "24af97032098a5dee5a043cb517ea49e862abc486f41cbc1bc225007bb55d4f2",
+    "shrub.glb": "2d927244545b17c2d0441ded0640da994da0f21034c2a9572f0206fa198f151b",
+    "shrub_arm.jpg": "138d2fa03a3b71defc93e3ee59c33fefdacadd8046380d6d1b29d0afc6927392",
+    "shrub_nor_gl.jpg": "f593fc27c85dee6df21551528c61fd7c10d195bd66d56b9d0eb3624806e7ce77",
+    "shrub_rgba.png": "189c5d5496f38b05fc1fa5f0d89e54712a80b73d7e1570bedbf38ffcf72bd69c",
+    "winter.png": "6438b23057b16387b02b61fcddc531d101337fdf8c8d0a13854d4599ffc8ae8a",
+    "winter_surface.png": "5bb63641b905503002f8a5827f29be046bacdfd5618fcd45fc0b5a5e0fe01b14"
+  }
+}
