@@ -99,6 +99,20 @@ func verify_flow():
 	assert(absf(group.state[2].x-Flow.WALK_STOP)<.02)
 	for tick in 120: group.advance(1./60.,20.+tick/60.,high,false,false)
 	assert(group.state[2].x<Flow.WALK_STOP-1.)
+	# A person sharing the pavement must not force a pedestrian into traffic.
+	var bypass := Flow.new(2)
+	bypass.state[1] = Vector4(32.,1.4,0.,0.)
+	var witness := Vector3(-8.8,1,36.)
+	var mid := Vector4.ZERO
+	for tick in 240:
+		bypass.advance(1./60.,tick/60.,witness,false,false)
+		var walker := bypass.positions[1]
+		assert(walker.x<=-8.79 and walker.distance_to(Vector2(witness.x,witness.z))>.8)
+		if tick==119: mid = bypass.state[1]
+	print("Sidewalk clearance ",mid," ",bypass.state[1])
+	assert(bypass.state[1].x>36. and mid.w<-.6)
+	for tick in 120: bypass.advance(1./60.,4.-tick/60.,witness,false,true)
+	assert(bypass.state[1]==mid)
 	var turn := Flow.new(1)
 	turn.state[0] = Vector4(-65.,7.,0.,0.)
 	for tick in 480:
