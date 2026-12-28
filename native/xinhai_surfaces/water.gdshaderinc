@@ -1,3 +1,4 @@
+#include "res://native/environment/conditions.gdshaderinc"
 #include "res://native/xinhai_surfaces/ripples.gdshaderinc"
 #ifdef XH_TRACE
 #include "res://native/xinhai_surfaces/screen_ray.gdshaderinc"
@@ -33,12 +34,24 @@ float canal_distance(vec2 p, vec3 ray, float boat, float cell) {
 	return clamp(t,.15,74.);
 }
 
+// Counter-propagating wind waves with fixed phases across neighbouring
+// strips. Vary the amplitudes, never the phase, when the wind turns.
+// Peak displacement < 53 mm. The last two channels are dh/dx and dh/dz.
+vec3 wind_swell(vec2 p, float time) {
+	float drive = clamp(dot(world_wind,vec2(.906,.423))/14.,-1.,1.);
+	vec2 k = vec2(1.48,.69);
+	vec2 phase = vec2(dot(p,k))+vec2(-2.7,2.7)*time;
+	vec2 amount = max(vec2(drive,-drive),vec2(0.))*(.009+.003*world_film.w);
+	vec3 chop = vec3(dot(amount,sin(phase)),k*dot(amount,cos(phase)));
+	return swell(p,time)*(1.+.25*world_film.x+.21*abs(drive))+chop;
+}
+
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz - vec3(12000.,0.,0.);
 	canal = origin + mat3(MODEL_MATRIX) * VERTEX;
 	vec2 eye = CAMERA_POSITION_WORLD.xz - vec2(12000.,0.);
 	float active_wave = 1.-smoothstep(24.,42.,distance(eye, canal.xz));
-	float h = swell(canal.xz,TIME).x * active_wave * (1.+.32*rain);
+	float h = wind_swell(canal.xz,TIME).x * active_wave;
 	VERTEX.y += h / max(length(MODEL_MATRIX[1].xyz), .001);
 	canal.y += h;
 }
@@ -49,8 +62,8 @@ void fragment() {
 	float pixel = length(fwidth(p));
 	float bank = max(0., 10.-abs(p.y));
 	float near_wave = 1.-smoothstep(24.,99.,dist);
-	vec2 slope = swell(p,TIME).yz * (1.+.32*rain);
-	slope += capillaries(p,TIME,pixel,full_detail) * (1.+.69*rain);
+	vec2 slope = wind_swell(p,TIME).yz;
+	slope += capillaries(p,TIME,pixel,full_detail) * (1.+.46*world_film.x+.34*world_film.w+.026*min(length(world_wind),16.));
 	float cell = floor(p.x*.01+.5);
 	float boat = ferries[int(clamp(cell+1.,0.,3.))];
 	if (cell >= -1. && cell <= 2. && abs(boat)<9. && dist<44.) {
@@ -59,9 +72,9 @@ void fragment() {
 		float r = length(hull);
 		slope += sign(delta)*hull/max(r,.01) * (.047*exp(-.9*r)*sin(13.*r-TIME*4.3));
 	}
-	if (rain > 0. && dist<37.) {
+	if (world_film.x > 0. && dist<37.) {
 		float fade = 1.-smoothstep(.012,.064,pixel);
-		slope += impact(p*1.23, TIME*1.38) * (.23*rain*fade);
+		slope += impact(p*1.23, TIME*1.38) * (.23*world_film.x*fade);
 	}
 	vec3 n = normalize(vec3(-slope.x*near_wave, 1., -slope.y*near_wave));
 	vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
@@ -99,13 +112,13 @@ void fragment() {
 		incident = mix(incident, hit.rgb, hit.a*(1.-smoothstep(48.,80.,dist)));
 	}
 #endif
-	vec3 transmission = exp(-vec3(1.56,.81,.67)*path*(1.+.21*rain+.26*eddy));
+	vec3 transmission = exp(-vec3(1.56,.81,.67)*path*(1.+.21*world_film.x+.26*eddy));
 	vec3 deep = vec3(.009,.064,.069);
 	vec3 bed = vec3(.079,.112,.081);
 	float shade = .47+.53*smoothstep(.0,1.17,bank);
 	ALBEDO = mix(deep,bed,transmission) * shade * (1.-fresnel);
 	NORMAL = normalize(mat3(VIEW_MATRIX)*n);
-	ROUGHNESS = .094 + .071*rain + .098*(1.-near_wave) + .074*eddy;
+	ROUGHNESS = .094 + .071*world_film.x + .098*(1.-near_wave) + .074*eddy;
 	SPECULAR = .36;
 	// Supply incident radiance to the BRDF, leaving specular highlights,
 	// directional shadows and the environment's exposure in the engine.

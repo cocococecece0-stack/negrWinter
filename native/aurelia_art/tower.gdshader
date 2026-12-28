@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 #include "bays.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2DArray suites : source_color, filter_linear_mipmap, repeat_disable;
@@ -66,6 +67,7 @@ vec3 neighbour(vec3 r, vec3 at, float mip) {
 	return mix(sky,shell,cover*(1.-.49*mip))*(.26+.74*smoothstep(-.47,.07,r.y));
 }
 void fragment(){
+	float moisture = world_film.y;
 	int area = int(parcel.x);
 	float seed = parcel.w;
 	float distance_m = length(VERTEX);
@@ -111,7 +113,9 @@ void fragment(){
 	if (abs(face.y)>.5) {
 		vec2 flashing = abs(fract(span/vec2(1.1,3.2))-.5);
 		colour *= .42+.12*step(.483,max(flashing.x,flashing.y));
-		rough = mix(.82,.44,wet);
+		float cover = moisture*step(.5,face.y)*clamp(.67+.84*(1.-orm.r),0.,1.);
+		colour *= 1.-.32*cover;
+		rough = mix(.82,.28+.14*orm.g,cover);
 	} else {
 		vec3 eye = normalize(CAMERA_POSITION_WORLD-world);
 		vec3 right = cross(vec3(0.,1.,0.),face);
@@ -165,9 +169,14 @@ void fragment(){
 		content *= mix(1.,.19+.81*reveal,lod);
 		if(area==3) glass *= vec3(.61,1.,1.43);
 		glass += content*(.093-.074*night)*(1.-fresnel);
+		// Windward walls catch spray, eaves shield the recessed glass.
+		float windward = clamp(dot(-world_wind,face.xz)*.12,.0,1.);
+		float runoff = moisture*lod*(.17+.53*windward+.26*(1.-orm.r));
+		colour *= 1.-.32*runoff;
+		rough = mix(rough,rough*.62,runoff);
 		colour = mix(colour,glass,pane);
 		lit = (lamps*content*(.26+1.31*night)*(1.-.74*fresnel)+reflection)*pane;
-		rough = mix(rough,.106+.072*density+.025*wet,pane);
+		rough = mix(rough,.106+.072*density+.025*moisture,pane);
 		metal = mix(metal,.052,pane);
 		normal = mix(normal,vec3(.5,.5,1.),pane);
 		orm.r = mix(orm.r,.57+.43*smoothstep(.0,.085,depth),pane);

@@ -11,6 +11,10 @@ var heading := .3
 var sector := -1
 var trail: Array[Vector4] = []
 var samples := PackedVector4Array()
+# Two world-space load modes instead of per-tree state. Each keeps its
+# own displacement and velocity. Leaves interpolate between both bands.
+var heavy := Vector2.ZERO
+var light := Vector2.ZERO
 var weather
 var scene
 
@@ -54,6 +58,27 @@ func track(at: Vector3, reset: bool):
 		p.w = .47+.53*drive
 		samples[k] = p
 
+# Exact solution for a constant target over dt, in seconds. The underdamped
+# response remains bounded when rendering stalls or the tick rate changes.
+static func spring(state: Vector2, target: float, dt: float, omega: float, ratio: float) -> Vector2:
+	var decay := ratio*omega
+	var frequency := omega*sqrt(1.-ratio*ratio)
+	var a := state.x-target
+	var b := (state.y+decay*a)/frequency
+	var angle := frequency*dt
+	var settle := exp(-decay*dt)
+	var x := settle*(a*cos(angle)+b*sin(angle))
+	var v := settle*frequency*(b*cos(angle)-a*sin(angle))-decay*x
+	return Vector2(target+x,v)
+
+func advance(load_factor: float, dt: float, reset: bool):
+	if reset:
+		heavy = Vector2(load_factor,0.)
+		light = heavy
+	else:
+		heavy = spring(heavy,load_factor,dt,5.4,.61)
+		light = spring(light,load_factor,dt,14.2,.43)
+
 func _process(delta: float):
 	var now: int = scene.districts.district
 	var change := now != sector
@@ -67,8 +92,21 @@ func _process(delta: float):
 	snow = lerpf(snow,state.w,fade)
 	var gust := .72+.21*sin(clock*1.71)+.17*sin(clock*3.09+.64)
 	var dir := Vector2.from_angle(heading+.21*sin(clock*.53))
-	RenderingServer.global_shader_parameter_set(&"flora_wind",Vector4(dir.x,dir.y,clock,speed*gust))
-	RenderingServer.global_shader_parameter_set(&"flora_weather",Vector4(wet,snow,0,0))
+	var load_factor := speed*gust
+	var rain_film := wet
+	var powder := snow
+	var atmosphere = scene.get_node_or_null("Climate")
+	if atmosphere:
+		var flow: Vector2 = atmosphere.wind_velocity
+		if flow.length_squared()>.0001: dir = flow.normalized()
+		load_factor = clampf(flow.length()/13.,0.,1.2)
+		rain_film = atmosphere.wetness
+		powder = atmosphere.snow_cover
+	advance(load_factor,delta,change)
+	# Only two previously unused channels are required for the spring
+	# residuals. The seven existing scene uniforms still cover every mesh.
+	RenderingServer.global_shader_parameter_set(&"flora_wind",Vector4(dir.x,dir.y,clock,load_factor))
+	RenderingServer.global_shader_parameter_set(&"flora_weather",Vector4(rain_film,powder,heavy.x-load_factor,light.x-load_factor))
 	track(scene.player.global_position,change)
 	for k in KEYS.size():
 		RenderingServer.global_shader_parameter_set(KEYS[k],samples[k])

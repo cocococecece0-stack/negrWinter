@@ -97,6 +97,9 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 				var slope := Vector3(0,.34,-1.04)
 				m.face(a,tip,tip+slope,a+slope,color,Kit.CLOTH)
 				m.face(a-Vector3.UP*.177,tip-Vector3.UP*.177,tip,a,color,Kit.CLOTH)
+				# The wall edge stays fixed. The valance clears the rail.
+				const FREE_EDGE := [-.18,-.18,0.,0.,-1.,-1.,-.18,-.18]
+				for j in 8: m.finishes[m.finishes.size()-8+j].y = FREE_EDGE[j]
 		elif area==0:
 			for k in 7:
 				m.jamb(Vector3(center+(k-3)*.26,head-.518,1.416),Vector3(.104,.157,.089),trim,Kit.METAL)

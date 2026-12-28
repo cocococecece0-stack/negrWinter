@@ -6,6 +6,7 @@ const DEPTH := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 var origin: Vector3
 var groups := {}
 var previous := {}
+var flexible := {}
 
 class Section:
 	var packed := PackedFloat32Array()
@@ -24,6 +25,8 @@ func group(chapter: Node3D, id, mesh: Mesh, mat: Material, shadow: bool, boxes :
 	node.cast_shadow = DEPTH if shadow else OFF
 	node.name = "StreetBatch%d"%groups.size()
 	chapter.add_child(node)
+	if id is String and id in ["painted_wooden_bench","metal_trash_can"]:
+		flexible[id] = node
 	groups[id] = mm
 	previous[id] = []
 
@@ -124,3 +127,5 @@ func update(tiles: Dictionary, planes: Array[Plane], eye: Vector3, outside: Call
 			if list.size()>mm.instance_count: mm.instance_count = ceili(list.size()/8.)*8
 			for i in list.size(): mm.set_instance_transform(i,list[i])
 			mm.visible_instance_count = list.size()
+			if flexible.has(id):
+				preload("res://native/environment/props.gd").bind(flexible[id],id,list)
