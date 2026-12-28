@@ -127,13 +127,7 @@ static func _station_signs(wing: Node3D):
 	Kit.place(wing,m.bake(),"Route",34.)
 
 static func _walk(body: Node3D, first: bool):
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://native/north/walk.gdshader")
-	for key in ["snow","salt"]:
-		for channel in ["diff","nor_gl","arm"]:
-			var stem := "snow_02" if key=="snow" else "asphalt_snow"
-			var suffix := "" if channel=="diff" else "_n" if channel=="nor_gl" else "_arm"
-			mat.set_shader_parameter(key+suffix,_plate(ROOT+"%s_%s.jpg"%[stem,channel]))
+	var mat := preload("res://native/morozov_walk_surface.gd").new(body)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var origin := 0

@@ -136,6 +136,7 @@ static func atmosphere(city, mode: int):
 		material.set_shader_parameter("zenith",sky.sky_top_color)
 		material.set_shader_parameter("canal_city",kind==2)
 		material.set_shader_parameter("frost",frost)
+	preload("res://native/morozov_surface_detail.gd").city_ground(city,kind==0,frost)
 	city.basic.set_shader_parameter("winter_night",kind==0 and dark)
 	city.basic.set_shader_parameter("frost",frost)
 	city.basic.set_shader_parameter("obsidian",kind==3)
