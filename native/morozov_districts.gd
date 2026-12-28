@@ -317,6 +317,12 @@ func travel(i: int) -> bool:
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
 		if chapter.direction != 0: return false
+		# A second tap on Aurelia is a local journey. Resident tiles keep
+		# the current chapter's venues, traffic, weather and signal bindings.
+		if i == 8:
+			chapter.visit(0)
+			seconds = 0
+			return true
 		tower_material.set_shader_parameter("echo_radius",-1.0)
 		remove_child(chapter)
 		chapter.queue_free()
