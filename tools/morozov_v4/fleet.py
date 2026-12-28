@@ -7,6 +7,9 @@ import bmesh
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'morozov_props'))
 from geometry import Part, Vector, Matrix, X, Z, BLACK, DARK, BONE, ZINC, FROST, PANE, SIGNAL, DISTRICT, PAINT, CLOTH, PAPER
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import estate
+
 red = (PAINT,'be3319')
 cloth = (CLOTH,'455963')
 reflector = (PAINT,'eae4ce')
@@ -113,7 +116,10 @@ def coach(profile):
             m.stock((-1.266,1.817,z+d),(.023,1.096,.291),PANE)
             if not m.far: m.stock((-1.265,.75,z+d),(.021,.611,.286),DISTRICT)
         m.stock((-1.24,.296,z),(.139,.044,.901),ZINC)
-    for part in [m] if m.far else [m,pane]:
+    return [m] if m.far else [m,pane]
+
+def finish(parts):
+    for part in parts:
         ob = part.finish()
         bm = bmesh.new()
         bm.from_mesh(ob.data)
@@ -128,7 +134,7 @@ def coach(profile):
         modifier.keep_sharp = True
         bpy.context.view_layer.objects.active = ob
         bpy.ops.object.modifier_apply(modifier=modifier.name)
-        low.objects.link(ob)
+        (wagon if part.name=="estate" else low).objects.link(ob)
         scene.collection.objects.unlink(ob)
         print(profile,ob.name,len(ob.data.loop_triangles))
 
@@ -139,5 +145,7 @@ for profile in ('mobile','pc','mobile_far'):
     scene.unit_settings.system = 'METRIC'
     low = bpy.data.collections.new('LOW')
     scene.collection.children.link(low)
-    coach(profile)
+    wagon = bpy.data.collections.new('ESTATE')
+    scene.collection.children.link(wagon)
+    finish(coach(profile)+[estate.build(profile)])
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(profile+'.blend')))

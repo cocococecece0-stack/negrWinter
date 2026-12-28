@@ -19,6 +19,7 @@ uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform sampler2D town : source_color, filter_linear_mipmap, repeat_enable;
 uniform float night = -1.;
+uniform bool estate = false;
 uniform bool coach = false;
 uniform sampler2D die_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D die_orm : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -169,11 +170,18 @@ void fragment() {
 			color *= 1.-.24*dirt;
 		}
 	}
-	if (coach && (kind==11. || kind==0.)) {
+	if ((coach || estate) && (kind==11. || kind==0.)) {
 		float filth = 1.-smoothstep(.25,1.12,height+.3*(occ-.7));
 		color = mix(color,vec3(.195,.164,.133)*occ,.37*filth);
 		rough = .168+.129*rough+.33*filth;
 		metal = .13;
+	}
+	if (estate && kind==11.) {
+		float crust = texture(spots,UV*vec2(1.7,.37)).r;
+		float salt = smoothstep(.24,.67,crust)*(1.-smoothstep(.23,.67,height));
+		color = mix(color,vec3(.42,.423,.401),.51*salt);
+		rough = clamp(.178+.09*crust+.47*salt,.158,.81);
+		metal = .19;
 	}
 	if (m10 && kind==2.) {
 		PlateUV addr = plate_uv(UV*.5,1);

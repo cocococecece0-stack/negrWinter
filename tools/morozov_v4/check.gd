@@ -17,6 +17,10 @@ func _run():
 		await process_frame
 		var stream = city.get_node("MorozovProps")
 		var tile = city.tiles[city.CENTERS[id]]
+		var estate: MeshInstance3D = tile.get_node("UtilityEstate")
+		assert(estate.mesh.surface_get_array_index_len(0)==3*(7652 if mobile else 14368))
+		assert(estate.get_node("Distant").mesh.surface_get_array_index_len(0)==4392)
+		assert(estate.visibility_range_end==estate.get_node("Distant").visibility_range_begin)
 		var coach: MeshInstance3D = tile.get_node("CrewCoach")
 		assert(coach.mesh.get_surface_count()==1)
 		assert(coach.mesh.surface_get_array_index_len(0)==3*(7224 if mobile else 12892))
@@ -45,7 +49,7 @@ func _run():
 	assert(city.travel(8))
 	await process_frame
 	await process_frame
-	for tile in city.tiles.values(): assert(not tile.has_node("CrewCoach"))
+	for tile in city.tiles.values(): assert(not tile.has_node("CrewCoach") and not tile.has_node("UtilityEstate"))
 	demo.free()
 	print("MOROZOV_V4_PASS")
 	quit()
