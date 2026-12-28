@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/xinhai_surfaces/weather.gdshaderinc"
 uniform sampler2D mill : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D mill_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D mill_arm : repeat_enable, filter_linear_mipmap;
@@ -48,7 +49,8 @@ void fragment(){
 		vec2 grain = texture(mill_arm,metres*vec2(.32,6.)).rg;
 		rgb = vec3(.43,.46,.48)*(.64+.38*grain.x);
 		metal = .92;
-		rough = clamp(.12+.28*grain.y,.17,.39);
+		rough = .149+.107*grain.y;
+		bump.xy += .13*(texture(mill_n,metres*vec2(.32,6.)).rg-.5);
 	} else if(kind==17.) {
 		rgb = vec3(.017,.014,.012);
 		rough = wet ? .32 : .87;
@@ -66,13 +68,13 @@ void fragment(){
 		rough = .32;
 	} else if(kind==0. || kind==15.) {
 		bool apron = kind==15.;
-		vec2 st = apron ? metres*.5 : metres/2.1023;
-		vec3 concrete = apron ? texture(pavers,st).rgb : texture(slab,st).rgb;
-		rgb *= concrete*(apron ? 1.69 : 2.92);
+		vec2 st = metres/2.1023;
+		vec3 concrete = texture(slab,st).rgb;
+		rgb *= concrete*2.81;
 		if(near_m>0.){
-			vec2 arm = apron ? texture(pavers_arm,st).rg : texture(slab_arm,st).rg;
-			bump = apron ? texture(pavers_n,st).rgb : texture(slab_n,st).rgb;
-			rough = arm.y;
+			vec2 arm = texture(slab_arm,st).rg;
+			bump = texture(slab_n,st).rgb;
+			rough = clamp(arm.y,.65,.95);
 			ao = arm.x;
 			if(apron){
 				bool west = site.x<0.;
@@ -92,23 +94,27 @@ void fragment(){
 				contact = min(.92,contact+.51*joint+.11*(1.-smoothstep(.0,.08,cut)));
 				rgb *= 1.-contact*near_m;
 				ao *= 1.-.67*contact*near_m;
+				// Two wheel paths through the loading aisle. Track width
+				// follows the parked forklift. The arc meets the straight tangentially.
+				float hand = west ? -1. : 1.;
+				vec2 turn = vec2(site.x*hand-26.,site.z*hand-5.);
+				float lateral = turn.x<0. ? turn.y+5. : length(turn)-5.;
+				float track = abs(abs(lateral)-.687);
+				float tyre = (1.-smoothstep(.057,.166,track))*(1.-smoothstep(-.42,.0,turn.y));
+				vec2 grit = texture(pavers_arm,site.xz*.53).rg;
+				float rubber = tyre*smoothstep(.26,.87,grit.y+.38*(1.-arm.x));
+				vec2 patch = site.xz-vec2(west ? -13.1 : 27.8,west ? 1.74 : -2.04);
+				float oil = 1.-smoothstep(.49,.92,length(patch*vec2(.68,1.35))+.44*(grit.y-.5)+.23*(arm.x-.7));
+				rgb *= 1.-.34*rubber;
+				rgb = mix(rgb,rgb*vec3(.35,.31,.27),oil);
+				rough = mix(rough,.283+.084*grit.x,oil);
+				bump.xy += .18*(texture(pavers_n,st*2.73).rg-.5);
 				if(wet) {
-					// Fill low, occluded parts of the scan first. A roof
-					// over the west stacks keeps their centre strip dry.
-					float exposed = west ? smoothstep(2.24,3.69,abs(across-7.)) : 1.;
-					float low = texture(mill_arm,site.xz*.087).g;
-					float pool = smoothstep(.08,.23,1.-arm.r+.17*film+.25*joint+.4*(.24-concrete.g)+.51*(low-.55));
-					float water = exposed*(.31+.67*pool)*near_m;
-					rough = mix(rough,.115,water);
-					bump.xy = mix(bump.xy,vec2(.5),water*.8);
-					rgb *= 1.-water*.39;
-					// Intersect the reflected ray with the gallery's
-					// lowest service-light plane, in local metres.
-					vec2 hit = site.xz+ray.xz*5.98/max(.05,ray.y);
-					vec2 delta = vec2(max(abs(abs(hit.x+20.)-6.)-3.,0.),abs(abs(hit.y)-5.26));
-					float spec = 1./(1.+dot(delta,delta)*1.84);
-					glow += water*smoothstep(.1,.3,ray.y)*spec*vec3(.47,.27,.09);
-					glow += sky*water*(.016+.19*pow(grazing,5.));
+					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint,xh_yard_exposure(site.xz),1.-arm.r,1.);
+					rgb *= 1.-.31*sat.x;
+					rough = mix(rough,.41+.13*arm.y,sat.x*(1.-oil));
+					rough = mix(rough,.092,sat.y);
+					bump.xy = mix(bump.xy,vec2(.5),sat.y*.84);
 				}
 			}
 		}
@@ -125,7 +131,8 @@ void fragment(){
 			ao = arm.r;
 			float wear = smoothstep(.61,.93,arm.g+.38*(1.-ao));
 			float sill = 1.-smoothstep(.22,1.65,site.y);
-			float oxide = kind==6. ? wear*(.085+.36*sill) : 0.;
+			float edge_wear = 1.-smoothstep(.01,.093,abs(fract(metres.y*1.32)-.5));
+			float oxide = kind==6. ? wear*(.085+.36*sill+.14*edge_wear) : 0.;
 			if(kind==6.) {
 				float streaks = texture(mill,st*vec2(3.8,.32)).r;
 				rgb *= clamp(.47+2.6*coat.r+1.4*streaks,.38,1.28)*(1.-.37*sill);

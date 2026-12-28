@@ -65,6 +65,16 @@ static func _station(stop: int) -> ArrayMesh:
 		for edge in [-1.,1.]:
 			m.box(Vector3(side*3.4+edge*1.4,-.035,0),Vector3(.11,.02,3.8),LIGHT,Kit.LIGHT)
 		m.fine_detail = true
+		# Drain channels and fixings stay outside the sliding-gate envelope.
+		for end: float in [-1.,1.]:
+			var head := Vector3(side*4.4,12.54,end*5.)
+			m.jamb(head,Vector3(.61,.39,.57),BRASS,Kit.METAL)
+			for bolt: float in [-.19,.19]:
+				m.taper(head+Vector3(bolt,-.26,.17*end),.073,.058,.058,INK,Kit.METAL,6)
+			var drain := Vector3(side*4.87,-.053,end*3.07)
+			m.box(drain,Vector3(.19,.016,1.82),INK,Kit.METAL)
+			for tooth in 13:
+				m.box(drain+Vector3(0,.013,(tooth-6)*.14),Vector3(.18,.017,.049),PALE,Kit.METAL)
 		for j in 7:
 			m.box(Vector3(side*3.4,-.036,j*.45-1.36),Vector3(1.68,.017,.065),PALE,Kit.METAL)
 		m.fine_detail = false

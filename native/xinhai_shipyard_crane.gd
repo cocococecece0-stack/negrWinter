@@ -16,6 +16,16 @@ func build() -> ArrayMesh:
 			var rib := edge+Vector3((i-8)*1.58,0,s*.22)
 			box(rib,Vector3(.115,1.2,.234),RED,METAL)
 			box(rib+Vector3.UP*1.32,Vector3(.073,1.17,.071),SAFETY,METAL)
+			fine_detail = true
+			for h: float in [-.405,.405]:
+				var anchor := rib+Vector3(0,h,s*.11)
+				tube(anchor,anchor+Vector3.BACK*s*.076,.066,STEEL,6)
+			if i<16:
+				var lead := rib+Vector3(0,-.21,-s*.417)
+				var loop := lead+Vector3(.79,-.421,0)
+				tube(lead,loop,.031,CHARCOAL,5)
+				tube(loop,lead+Vector3.RIGHT*1.58,.031,CHARCOAL,5)
+			fine_detail = false
 		for h: float in [1.33,1.87]:
 			box(edge+Vector3(0,h,s*.22),Vector3(26,.074,.081),SAFETY,METAL)
 		for j in 4:

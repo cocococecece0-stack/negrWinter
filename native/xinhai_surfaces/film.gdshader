@@ -27,6 +27,12 @@ float street_distance(vec2 p, vec3 ray) {
 	vec2 inv = mix(vec2(-1.),vec2(1.),step(vec2(0.),ray.xz))/max(vec2(.001),abs(ray.xz));
 	float t = min(lot_near(cell,inv,vec2(26.,z)),lot_near(cell,inv,vec2(-26.,z)));
 	t = min(t,min(lot_near(cell,inv,vec2(26.,-z)),lot_near(cell,inv,vec2(-26.,-z))));
+	// Use the real shed line and the inner edge of the tea house.
+	if (abs(p.x)<46. && abs(abs(p.y)-300.)<14.){
+		float opening = p.y>0. ? 3.7 : 5.24;
+		float row = (sign(ray.z)*opening-cell.y)*inv.y;
+		if (row>.12 && row*ray.y<5.9) t = min(t,row);
+	}
 	// At a grazing angle pick up the actual rail before the distant bank.
 	if (z == 35. && abs(p.y)>10.2 && p.y*ray.z<0.) {
 		float rail = (abs(p.y)-10.2)*abs(inv.y);
