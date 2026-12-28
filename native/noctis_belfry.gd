@@ -1,4 +1,5 @@
 extends Node3D
+const Finishes = preload("res://assets/noctis/finish.gd")
 ## Coordinates are relative to the lift shaft. The west bridge meets court 1.
 const Spire = preload("res://native/noctis_spire.gd")
 const KEY := "noctis_belfry"
@@ -103,7 +104,7 @@ func _tower():
 	for y in [0.,UP]:
 		_stone(body,a,Vector3(-2,y+.8,0),Vector3(.15,1.8,4),BRASS)
 		_sign(Vector3(-2.3,y+2.6,0),"Спуск" if y>0 else "Подъём · 32 м")
-	city._batch(body,a,city.basic,true)
+	Finishes.batch(city,body,a,true)
 	add_child(lift)
 	var car := [[Vector3(0,-.24,0),Vector3(3.6,.28,3.6),BRASS,3],
 		[Vector3(0,3.1,0),Vector3(3.6,.25,3.6),INK,4]]
@@ -111,7 +112,7 @@ func _tower():
 		car.append([Vector3(0,.5,1.7*edge),Vector3(3.5,1.2,.14),BRASS,3])
 		for side in [-1,1]:
 			car.append([Vector3(1.68*side,1.5,1.68*edge),Vector3(.16,3.2,.16),INK,3])
-	city._batch(lift,car,city.basic)
+	Finishes.batch(city,lift,car)
 	_sign(Vector3(-30,2.8,0),"Колокольня →")
 	_sign(Vector3(-2,UP+2.6,-11),"Архив")
 	_sign(Vector3(-2,UP+2.6,11),"Обсерватория")
@@ -141,7 +142,7 @@ func _hall(side: int):
 	var trim := []
 	night._gate(body,a,trim,Vector3(0,0,10*side))
 	for bar in trim: a.append([bar[0],bar[1],BLUE if side<0 else ROSE,3])
-	city._batch(body,a,city.basic,true)
+	Finishes.batch(city,body,a,true)
 	if side<0: _library(body)
 	else: _sky(body)
 	_indicator(origin,side)
@@ -162,7 +163,7 @@ func _library(body):
 				for j in 9:
 					var h := .42+posmod(j+z+shelf,4)*.09
 					books.append([base+Vector3(0,shelf*.85+h*.5+.06,j*.56-2.24),Vector3(1,h,.46),[STONE,ROSE,INK,BRASS][(j+shelf)%4],0])
-	city._batch(stacks,books,city.basic)
+	Finishes.batch(city,stacks,books)
 	# Shelves retract to the ceiling. Separate collision follows the resting state.
 	var racks := StaticBody3D.new()
 	racks.name = "Racks"
@@ -179,7 +180,7 @@ func _sky(body):
 		var ray := Vector3(cos(angle),0,sin(angle))
 		stars.append([ray*7.,Vector3(.46,.38,.46),BRASS,3])
 		if j%3==0: stars.append([ray*4.+Vector3.UP*sin(angle)*2.,Vector3(.75,.75,.75),BLUE,0])
-	city._batch(orbits,stars,city.basic)
+	Finishes.batch(city,orbits,stars)
 	for i in 3:
 		var hoop := TorusMesh.new()
 		hoop.inner_radius = 2.+i*1.55
@@ -225,15 +226,15 @@ func _bell():
 		piece.position.y = -.41-.82*i
 		bell.add_child(piece)
 	bell.add_child(clapper)
-	city._batch(clapper,[[Vector3(0,-2,0),Vector3(.19,4,.19),INK,3],
-		[Vector3(0,-4,0),Vector3(.62,.62,.62),BRASS,3]],city.basic)
+	Finishes.batch(city,clapper,[[Vector3(0,-2,0),Vector3(.19,4,.19),INK,3],
+		[Vector3(0,-4,0),Vector3(.62,.62,.62),BRASS,3]])
 	var base := _body(BELL)
 	var parts := []
 	_stone(base,parts,Vector3(2,.49,0),Vector3(1.2,1.18,1.8),INK)
 	for side in [-1,1]:
 		_stone(base,parts,Vector3(1.4,4.45,3*side),Vector3(.58,9,.58),BRASS)
 	parts.append([Vector3(1.4,9,0),Vector3(.64,.66,7.),BRASS,3])
-	city._batch(base,parts,city.basic)
+	Finishes.batch(city,base,parts)
 	_indicator(BELL,0)
 	add_child(sound)
 	sound.position = bell.position
@@ -475,13 +476,13 @@ func _roof():
 			var foot := Vector3(11*edge,0,11*side)
 			_stone(body,a,foot+Vector3.UP*3.,Vector3(1.,6.,1.),INK)
 	_stone(body,a,Vector3(0,.45,-8),Vector3(2.6,1.1,1),INK)
-	city._batch(body,a,city.basic,true)
+	Finishes.batch(city,body,a,true)
 	var threshold := _body(WEST)
 	var frame := []
 	for side in [-1,1]:
 		_stone(threshold,frame,Vector3(-1,2.4,side*2.),Vector3(.6,4.8,.6),BRASS)
 	frame.append([Vector3(-1,4.8,0),Vector3(.9,.7,4.7),INK,4])
-	city._batch(threshold,frame,city.basic)
+	Finishes.batch(city,threshold,frame)
 	roof_board = _sign(WEST+Vector3(-1,3,0),"")
 	_sign(ROOF+Vector3(0,2,9),"Спуск в Звонницу")
 	roof_light.emission_enabled = true
@@ -499,7 +500,7 @@ func _roof():
 		var sign_y := 1. if i%2 else -1.
 		district.append([anchor+Vector3.UP*sign_y*(h*.5+4.),Vector3(5,h,5),INK,4])
 	Spire.crown(body,skyline)
-	city._batch(skyline,district,city.basic)
+	Finishes.batch(city,skyline,district)
 
 func roof_open() -> bool:
 	return night.progress==4 and (bits & 7)==7

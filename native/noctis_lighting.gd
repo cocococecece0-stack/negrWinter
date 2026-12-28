@@ -10,9 +10,14 @@ var colours: Array[Color] = []
 var slots: Array[OmniLight3D] = []
 var selected := PackedInt32Array()
 var delay := 0.
+var material: ShaderMaterial
+var spill_points := PackedVector4Array()
+var saved := {}
 
 func setup(owner_city):
 	host = owner_city
+	material = preload("res://assets/noctis/finish.gd").material()
+	spill_points.resize(6)
 	host.city.scene.get_node("Weather").weather_changed.connect(_night)
 	var profile = preload("res://native/morozov_visual_profile.gd")
 	var count := 3 if profile.mobile() else 6
@@ -34,13 +39,37 @@ func _night(_mode: int):
 	if not is_inside_tree() or host.city.night_city!=host: return
 	var env: Environment = host.city.scene.weather_environment.environment
 	var sky := env.sky.sky_material as ProceduralSkyMaterial
-	sky.sky_top_color = Color("060922")
-	sky.sky_horizon_color = Color("394571")
-	sky.ground_horizon_color = sky.sky_horizon_color
-	env.fog_light_color = Color("2e3058")
-	env.fog_density = .0063
-	env.ambient_light_color = Color("828abb")
-	env.ambient_light_energy = .46
+	if saved.is_empty():
+		for key in ["fog_mode","fog_depth_begin","fog_depth_end","fog_depth_curve","fog_sky_affect",
+				"glow_bloom","glow_intensity","tonemap_mode","tonemap_agx_white"]:
+			saved[key] = env.get(key)
+	sky.sky_top_color = Color("080f20")
+	sky.sky_horizon_color = Color("344462")
+	sky.ground_horizon_color = Color("192338")
+	sky.ground_bottom_color = Color("080e1d")
+	sky.sky_cover = load("res://assets/noctis/overcast.jpg")
+	sky.sky_cover_modulate = Color("485774")
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_agx_white = 12.8
+	env.glow_bloom = 0.
+	env.glow_intensity = .24
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 24.
+	env.fog_depth_end = 184.
+	env.fog_depth_curve = 1.27
+	env.fog_density = .91
+	env.fog_sky_affect = .17
+	env.fog_light_color = Color("1b2436")
+	env.ambient_light_color = Color("859dc2")
+	env.ambient_light_energy = .56
+
+func _exit_tree():
+	if saved.is_empty() or not is_instance_valid(host.city.scene): return
+	var env: Environment = host.city.scene.weather_environment.environment
+	for key in saved: env.set(key,saved[key])
+	var sky := env.sky.sky_material as ProceduralSkyMaterial
+	sky.sky_cover = null
+	sky.sky_cover_modulate = Color.WHITE
 
 func _add(p: Vector3, colour: Color):
 	anchors.append(p)
@@ -55,6 +84,13 @@ func rebuild():
 		_add(origin+host.SEALS[i]+Vector3(0,2,-1),tint)
 		_add(origin+Vector3(0,3,-31),tint)
 		_add(origin+Vector3(0,3,38),tint)
+		for side in [-1.,1.]:
+			for j in 5:
+				_add(origin+Vector3(side*(6+j*4),4.15,65),WARM)
+			for z in [5.,16.,27.]:
+				_add(origin+Vector3(5.25*side,4.,z),WARM)
+			for j in 3:
+				_add(origin+Vector3(15.95*side,3.1,78.+8.*j),WARM)
 		var lit: bool = (host.streets.bits & (1<<i))!=0
 		_add(origin+Vector3(0,4,88),host.streets.COLORS[i] if lit else PINK)
 		_add(origin+Vector3(9,3,65),WARM)
@@ -75,6 +111,7 @@ func _physics_process(dt: float):
 	delay = .10
 	var p := to_local(host.city.scene.player.global_position)
 	selected.fill(-1)
+	spill_points.fill(Vector4.ZERO)
 	for i in slots.size():
 		var best := 18.*18.
 		for j in anchors.size():
@@ -89,3 +126,7 @@ func _physics_process(dt: float):
 		lamp.position = anchors[index]
 		lamp.light_color = colours[index]
 		lamp.light_energy = 2.35*(1.-smoothstep(10.,18.,sqrt(best)))
+		var point := lamp.position
+		if lamp.light_color.r>lamp.light_color.b:
+			spill_points[i] = Vector4(point.x,point.y,point.z,lamp.light_energy*.48)
+	material.set_shader_parameter("spill",spill_points)

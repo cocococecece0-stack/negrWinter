@@ -1,4 +1,5 @@
 extends Node3D
+const Finishes = preload("res://assets/noctis/finish.gd")
 ## Three courts linked by portals and the southern workshop streets.
 const HUB := Vector3(16000,0,0)
 const KEY := "noctis_seals"
@@ -84,7 +85,7 @@ func _build(i: int):
 	_block(body,stone,seal+Vector3(0,.45,-1.55),Vector3(1.6,1.1,1.),BRASS)
 	for k in 3:
 		glow.append([seal+Vector3(0,1.25+.36*k,-1.55),Vector3(1.1-k*.32,.19,.58),Color.WHITE])
-	city._batch(body,stone,city.basic,true)
+	Finishes.batch(city,body,stone,true)
 	var light := StandardMaterial3D.new()
 	light.emission_enabled = true
 	lights.append(light)
@@ -96,9 +97,7 @@ func _build(i: int):
 	_block(bridge,deck,Vector3(0,-.36,-11.5),Vector3(5,.52,23),INK)
 	for edge in [-1,1]:
 		_block(bridge,deck,Vector3(2.4*edge,.43,-11.5),Vector3(.2,1.1,23),BRASS)
-	for j in 23:
-		deck.append([Vector3(0,-.101,-j-.5),Vector3(4.5,.04,.88),STONE,4])
-	city._batch(bridge,deck,city.basic)
+	Finishes.batch(city,bridge,deck)
 	preload("res://native/noctis_precinct.gd").deck(bridge,23.,2.57,Vector3(0,0,-11.5))
 
 func _refresh():

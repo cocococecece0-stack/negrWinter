@@ -1,5 +1,7 @@
 extends "res://native/architecture_mesh.gd"
 ## Noctis masonry in local wall coordinates. Front faces point along +Z.
+const Surface = preload("res://assets/noctis/finish.gd")
+const ROOF := 11
 const BASALT := Color("38364d")
 const SLATE := Color("515572")
 const ASHLAR := Color("837b91")
@@ -12,6 +14,11 @@ const PANES := [Color("ce813e"),Color("579bab"),Color("ae5c83")]
 
 func _init():
 	lod_error = .105
+
+func bake(shadow_only := false) -> ArrayMesh:
+	var mesh := super.bake(shadow_only)
+	if not shadow_only: mesh.surface_set_material(0,Surface.material())
+	return mesh
 
 func panel(p: Vector3, w: float, h: float, tint: Color, kind := STONE):
 	var x := Vector3.RIGHT*w*.5

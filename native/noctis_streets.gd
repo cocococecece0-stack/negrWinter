@@ -1,4 +1,5 @@
 extends Node3D
+const Finishes = preload("res://assets/noctis/finish.gd")
 ## Three southern terraces. Public crossings require both adjacent workshops.
 const Market = preload("res://native/noctis_market.gd")
 const Walker = preload("res://native/aurelia_walker.gd")
@@ -124,7 +125,7 @@ func _terrace(i: int):
 	var workshop := Market.new()
 	workshop.bind(body,machines[i])
 	workshops.append(workshop)
-	city._batch(body,a,city.basic,true)
+	Finishes.batch(city,body,a,true)
 	_label(base+Vector3(9,2.9,45),"↓ "+ROOMS[i])
 	_label(base+Vector3(0,3.,79.6),ROOMS[i])
 	_label(base+Vector3(9,2.9,59),"К площади")
@@ -164,7 +165,7 @@ func _machine(i: int, body, a: Array):
 				a.append([pivot.position+Vector3(side*2,0,0),Vector3(.34,6,.4),GOLD,3])
 			parts.append([Vector3.ZERO,Vector3(3.7,.7,3),COLORS[i],0])
 			parts.append([Vector3.UP*1.4,Vector3(.5,3,.5),GOLD,3])
-	city._batch(pivot,parts,city.basic)
+	Finishes.batch(city,pivot,parts)
 
 func _crossing(i: int):
 	var at := Vector3(50.+100*i,0,70)
@@ -178,11 +179,9 @@ func _crossing(i: int):
 		barriers.append(gate)
 		var bars := []
 		night._block(gate,bars,Vector3.UP*1.15,Vector3(.35,2.5,6),STONE)
-		city._batch(gate,bars,city.basic)
+		Finishes.batch(city,gate,bars)
 		signs.append(_label(gate.position+Vector3.UP*3.2,""))
-	for j in 22:
-		a.append([Vector3(j*2.-21.,-.1,0),Vector3(1.86,.03,5.6),STONE,4])
-	city._batch(deck,a,city.basic)
+	Finishes.batch(city,deck,a)
 	preload("res://native/noctis_precinct.gd").deck(deck,44.,3.11,Vector3.ZERO,true)
 
 func refresh():

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Stone ribs follow the existing pier line. Nothing added to either walk mask.
-const Kit = preload("res://native/architecture_mesh.gd")
+const Kit = preload("res://native/noctis_masonry.gd")
 const INK = Color("322c47")
 const ROCK = Color("696385")
 const CHALK = Color("92879e")
@@ -131,7 +131,7 @@ static func _skyline(body: Node3D, index: int):
 		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
 		var crown := foot+Vector3.UP*(h+10.)
 		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL)
-		m.taper(crown+Vector3.UP*.83,r*(2.1+posmod(j+index,4)),r*1.13,.02,INK)
+		m.taper(crown+Vector3.UP*.83,r*(2.1+posmod(j+index,4)),r*1.13,.02,INK,Kit.ROOF)
 		for k in [-1.,0.,1.]:
 			# Follow the sloped face even on the shortest towers.
 			var slope := r*.19*cos(PI/8.)/(h+10.)
