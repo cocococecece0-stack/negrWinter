@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+exchange (960, 540) draws=46 prim=77363 shadow=18784 static_MiB=94.7 video_MiB=484.9 median_ms=1546.767 p95_ms=1562.236
+storm (960, 540) draws=40 prim=68890 shadow=12562 static_MiB=96.4 video_MiB=484.9 median_ms=2073.547 p95_ms=2570.322
+copper_night (960, 540) draws=45 prim=86420 shadow=16138 static_MiB=98.0 video_MiB=490.2 median_ms=2057.291 p95_ms=2430.992
+gardens (960, 540) draws=44 prim=106468 shadow=23733 static_MiB=96.1 video_MiB=492.9 median_ms=1521.209 p95_ms=1836.251
+glass_cape (960, 540) draws=45 prim=78081 shadow=14060 static_MiB=96.0 video_MiB=495.8 median_ms=706.21 p95_ms=709.653
