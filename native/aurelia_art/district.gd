@@ -36,6 +36,7 @@ func setup(city):
 	panels.set_shader_parameter("panel",true)
 	street.shader = preload("res://native/aurelia_art/avenue.gdshader")
 	street.set_shader_parameter("parcels",ImageTexture.create_from_image(preload("res://native/aurelia_art/parcels.gd").survey()))
+	wall.set_shader_parameter("parcels",street.get_shader_parameter("parcels"))
 	street.set_shader_parameter("macro_asphalt",load("res://assets/morozov_v3/road.png"))
 	scan(street,"aggregate","aurelia_art/asphalt_05")
 	scan(street,"masonry","streets/concrete_slab_wall_02")
@@ -54,9 +55,9 @@ func setup(city):
 	sky.process_mode = previous_sky.process_mode
 	sky.sky_material = previous_sky.sky_material.duplicate()
 	environment.sky = sky
-	for key in ["tonemap_mode","fog_sky_affect","fog_light_energy","glow_bloom","glow_intensity","tonemap_exposure","fog_mode","fog_depth_begin","fog_depth_end","fog_depth_curve"]:
+	for key in ["tonemap_mode","fog_sky_affect","fog_light_energy","glow_bloom","glow_intensity","tonemap_exposure","fog_mode","fog_density","fog_light_color","fog_sun_scatter","ambient_light_color","ambient_light_energy","fog_depth_begin","fog_depth_end","fog_depth_curve"]:
 		saved[key] = environment.get(key)
-	for key in ["shadow_bias","shadow_normal_bias","shadow_blur","light_specular"]:
+	for key in ["shadow_bias","shadow_normal_bias","shadow_blur","light_specular","light_energy","light_color","rotation"]:
 		sun_saved[key] = sun.get(key)
 
 func release():
@@ -111,9 +112,11 @@ func weather(city, night: bool, rain: bool, noon: bool):
 	sky.ground_bottom_color = sky.sky_top_color.darkened(.45)
 	sky.sky_cover = load("res://assets/morozov_winter/overcast.png")
 	sky.sky_cover_modulate = Color("1c2e46" if night else ("8393a3" if rain else ("d3bda1" if dusk else "9cb4c7")))
-	for mat in [wall,city.tower_material,city.masonry]:
-		mat.set_shader_parameter("horizon",sky.sky_horizon_color)
-		mat.set_shader_parameter("zenith",sky.sky_top_color)
+	var far: ShaderMaterial = city.chapter.skyline.distance_material
+	far.set_shader_parameter("sun_direction",sun.global_basis.z)
+	far.set_shader_parameter("sun_color",sun.light_color)
+	far.set_shader_parameter("sky_color",sky.sky_horizon_color)
+	wall.set_shader_parameter("zenith",sky.sky_top_color)
 	for mat in [wall,street,curbs,lobby,quay]:
 		mat.set_shader_parameter("night",float(night))
 		mat.set_shader_parameter("wet",float(rain))

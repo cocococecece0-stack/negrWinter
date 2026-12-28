@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "bays.gdshaderinc"
+uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2DArray suites : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D brick_diff : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D brick_nor_gl : hint_normal, filter_linear_mipmap;
@@ -31,23 +32,37 @@ void vertex(){
 	span = vec2(dot(VERTEX*dim,TANGENT)+.5*axis,world.y+.09);
 	if (abs(face.y)>.5) span = vec2(world.x,-world.z);
 }
-// Intersect the reflected direction with the opposite side of the same
-// twenty-metre lots. The street grid is 100 m, with centres at +/-29 m.
-vec3 neighbour(vec3 r, vec3 at, float seed, float mip) {
-	vec2 block = mod(at.xz+50.,100.)-50.;
-	vec2 dist = mix(vec2(19.),vec2(61.),step(vec2(0.),block*sign(r.xz)));
-	vec2 t = (dist-block*sign(r.xz))/max(abs(r.xz),vec2(.001));
-	float run = abs(face.x)>.5 ? t.x : t.y;
-	vec3 hit = at+r*run;
-	float across = abs(face.x)>.5 ? hit.z : hit.x;
-	float lane = abs(mod(across+50.,100.)-50.);
-	float height = 27.+72.*lot_hash(floor((hit.xz+50.)*.01)+seed);
-	float cover = (1.-smoothstep(8.,11.,abs(lane-29.)))*(1.-smoothstep(height-1.,height+1.,hit.y));
+// Project onto the next row of real plots across the street. The first
+// estimate picks a parcel, the second uses its measured wall plane and roof.
+// No second viewport, reflection atlas or copies of the moving scene.
+vec3 neighbour(vec3 r, vec3 at, float mip) {
 	vec3 sky = mix(horizon,zenith,smoothstep(-.08,.71,r.y));
-	vec2 q = vec2(across*.59,hit.y/3.15);
+	vec2 origin = at.xz-vec2(8000.,0.);
+	vec2 n = face.xz;
+	vec2 tangent = vec2(-n.y,n.x);
+	float speed = max(.015,dot(n,r.xz));
+	float plane = dot(origin,n);
+	float row = floor((plane+50.)*.01)*100.;
+	float adjacent = row+(plane>row ? 71. : 29.);
+	float estimate = (adjacent-plane-10.)/speed;
+	vec2 local = origin+r.xz*estimate+n*10.;
+	vec2 tile = round(local*.01);
+	vec2 corner = step(vec2(0.),local-100.*tile);
+	ivec2 index = ivec2(vec2(30.)+2.*tile+corner);
+	vec4 dim = texelFetch(parcels,clamp(index,ivec2(0),ivec2(61)),0);
+	vec2 center = tile*100.+58.*corner-29.;
+	float run = (dot(center-origin,n)-dot(abs(n),dim.xy))/speed;
+	vec2 delta = origin+r.xz*run-center;
+	float across = dot(delta,tangent);
+	float height = at.y+r.y*run+.09;
+	float width = max(.25,dot(abs(tangent),dim.xy));
+	float cover = (1.-smoothstep(width-.07,width+.16,abs(across)))*step(dim.a,height)*(1.-smoothstep(dim.z-.4,dim.z+.21,height));
+	cover *= step(.1,dim.z)*step(.1,run)*(1.-smoothstep(74.,139.,run));
+	float panes = tile.y<2. ? (tile.x<2. ? 11. : 8.) : (tile.x<2. ? 9. : 13.);
+	vec2 q = vec2((.5+.5*across/width)*panes,height/3.15);
 	vec2 edge = abs(fract(q)-.5);
 	float trim = smoothstep(.39,.49,max(edge.x,edge.y));
-	vec3 shell = sky*(.112+.14*trim)+tenancy(floor(q),seed,night)*(.064+.46*night)*(1.-trim);
+	vec3 shell = sky*(.112+.14*trim)+tenancy(floor(q),lot_hash(center-n),night)*(.064+.46*night)*(1.-trim);
 	return mix(sky,shell,cover*(1.-.49*mip))*(.26+.74*smoothstep(-.47,.07,r.y));
 }
 void fragment(){
@@ -99,7 +114,7 @@ void fragment(){
 	} else {
 		vec3 eye = normalize(CAMERA_POSITION_WORLD-world);
 		vec3 right = cross(vec3(0.,1.,0.),face);
-		float facing = max(.013,dot(eye,face));
+		float facing = clamp(dot(eye,face),.013,1.);
 		vec2 slope = vec2(dot(eye,right),eye.y)/max(.28,facing);
 		vec2 uv = (q*metres-width)/(metres-2.*width);
 		vec2 inset = uv-slope*(masonry ? .175 : .082)/metres;
@@ -136,7 +151,7 @@ void fragment(){
 		}
 		vec3 ray = reflect(-eye,face);
 		ray.y += .018*(density-.5);
-		vec3 sky = neighbour(ray,world,seed,1.-lod);
+		vec3 sky = neighbour(ray,world,1.-lod);
 		float fresnel = pow(1.-facing,4.);
 		vec3 glass = mix(vec3(.017,.046,.06),tint*.13,.38);
 		float coat = .108+.36*fresnel;

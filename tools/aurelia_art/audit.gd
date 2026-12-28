@@ -4,6 +4,21 @@ func _initialize():
 	call_deferred("_run")
 
 func _run():
+	var counts := {}
+	for profile in ["pc","mobile","mobile_far"]:
+		var scene = load("res://assets/aurelia_art/roof_"+profile+".glb").instantiate()
+		for id in ["Chiller","Cistern"]:
+			var part: MeshInstance3D = scene.find_child(id,true,false)
+			var aabb := part.get_aabb()
+			assert(absf(aabb.position.y)<.023)
+			assert(aabb.size.y > (9.7 if id=="Cistern" else 2.25))
+			var faces: int = part.mesh.surface_get_array_index_len(0)/3
+			assert(faces>0 and faces<counts.get(id,5000))
+			counts[id] = faces
+			var arrays := part.mesh.surface_get_arrays(0)
+			assert(arrays[Mesh.ARRAY_TEX_UV].size()==arrays[Mesh.ARRAY_VERTEX].size())
+			print(profile," ",id," tris ",faces," size ",aabb.size)
+		scene.free()
 	var demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
 	demo.sandbox_run = true
 	root.add_child(demo)
@@ -24,6 +39,8 @@ func _run():
 	demo.player.set_physics_process(false)
 	var home: Vector3 = demo.districts.point(8)
 	var chapter = demo.districts.chapter
+	var layers: TextureLayered = chapter.art.wall.get_shader_parameter("suites")
+	assert(layers.get_layers()==16 and layers.has_mipmaps())
 	var seen := {}
 	var totals := [0,0,0,0]
 	var fronts := [0,0,0,0]
