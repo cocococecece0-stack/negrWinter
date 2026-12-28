@@ -114,7 +114,7 @@ float parked_occlusion(vec2 pos) {
 	float index = clamp(round(pos.y*.125),-2.,2.);
 	float side = 2.*mod(index,2.)-1.;
 	vec2 p = vec2(pos.x-3.*side,(index*8.-pos.y)*side)/.88;
-	vec2 wheel = vec2(abs(p.x)-.90,min(abs(p.y+1.35),abs(p.y-1.28)));
+	vec2 wheel = vec2(abs(p.x)-.83,min(abs(p.y+1.35),abs(p.y-1.28)));
 	vec2 box = abs(p)-vec2(.77,1.84);
 	float hull = 1.-smoothstep(-.16,.58,length(max(box,vec2(0.)))+min(max(box.x,box.y),0.));
 	return max(.77*hull,.95*(1.-smoothstep(.07,.29,length(wheel))));
