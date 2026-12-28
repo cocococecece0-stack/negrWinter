@@ -32,6 +32,9 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 	if library in [Library.STOP,Library.ROOM]:
 		var spots = load("res://native/north/street.gd")._plate("res://assets/north/water_spots.jpg")
 		mat.set_shader_parameter("spots",spots)
+	if library==Library.STOP:
+		var town = load("res://native/north/street.gd")._plate("res://assets/morozov/facades/reflection.svg")
+		mat.set_shader_parameter("town",town)
 	if library!=Library.COLUMN:
 		mat.set_shader_parameter("timber",load(BOARD+"diff_1k.jpg"))
 		mat.set_shader_parameter("timber_normal",load(BOARD+"nor_gl_1k.jpg"))

@@ -15,6 +15,8 @@ uniform sampler2D cement_normal : hint_normal, filter_linear_mipmap_anisotropic,
 uniform sampler2D cement_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
+uniform sampler2D town : source_color, filter_linear_mipmap, repeat_enable;
+uniform float night = -1.;
 uniform float service_power = 1.;
 varying flat float kind;
 varying vec3 base_color;
@@ -61,6 +63,16 @@ void fragment() {
 		color *= .43+.73*smoothstep(-.32,.64,sky.y);
 		color += vec3(.14,.2,.25)*(fresnel+.137*marks*detail);
 		rough = .193+.251*marks;
+		if (night>=0.) {
+			vec2 st = vec2(atan(sky.z,sky.x)*.159155+.5,.25-asin(clamp(sky.y,-.99,.99))*.159155);
+			st.y = clamp(st.y,.038,.462)+.5*night;
+			vec3 image = textureLod(town,st,1.15+2.3*marks+(1.-detail)*1.8).rgb;
+			float frost = (1.-smoothstep(.93,1.36,height+.19*marks))*detail;
+			color = mix(color*.37,image*vec3(.52,.67,.73),.41+.38*fresnel);
+			color = mix(color,vec3(.32,.41,.45),frost*.56);
+			light = image*(.15+.32*fresnel)*(1.-.73*frost);
+			rough += .28*frost;
+		}
 	} else if (kind==10.) {
 		rough = .79;
 	} else if (kind==3.) {

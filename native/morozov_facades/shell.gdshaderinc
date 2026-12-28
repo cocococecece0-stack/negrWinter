@@ -60,11 +60,24 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float wear = (recent ? .22 : .83) * (.73+.41*parcel.w);
 	if (id==2) wear = max(wear,.87);
 	float near = 1.-smoothstep(32.,85.,depth);
+	// Choose the physical facing before the fetch, so even at a
+	// material change the surface uses one set of colour/normal/ARM.
+	bool civic = area==4 || area==5;
+	float apron = abs(fract(bays.y+.5)-.5)*3.15;
+	bool belt = civic ? apron<.48 : factory ? world.y<1.26 : area==1 ? world.y<3.07 :
+		(int(floor(bays.x))==2+(street ? variant&1 : yard) && apron<.48);
+	belt = belt && !setback && abs(facing.y)<.6;
+	if (belt) {
+		id = civic ? 4 : factory ? 3 : area==1 ? 1 : 0;
+		deck = false;
+	}
 	float span = id==0 ? 4. : id==1 ? 3. : id==2 ? 1.85 : id==3 ? 2.1023 :
 		id==4 ? 2.105 : id==7 ? 1.90 : 2.;
 	vec2 st = vec2(run_m.x * round(dimensions.x/span)/dimensions.x + parcel.w,
 		-(run_m.y+dimensions.z) / span);
-	PlateUV addr = plate_uv(st,id);
+	// Differentiate metres before changing scan scale at the drip edge.
+	vec2 per_m = vec2(round(dimensions.x/span)/dimensions.x,-1./span);
+	PlateUV addr = plate_grad(st,id,dFdx(run_m)*per_m,dFdy(run_m)*per_m);
 	vec3 photo = id<4 ? plate_colour(masonry_diffuse,addr) : plate_colour(cladding_diffuse,addr);
 	vec3 arm = vec3(1.,deck ? .45 : .83,0.);
 	vec3 normal = vec3(.5,.5,1.);
@@ -90,6 +103,13 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	if (id==5) colour = paint*(.14+4.1*photo.r);
 	if (id==6) colour = paint*(.1+3.78*luma);
 	if (id==7) colour = mix(photo,paint*luma*1.87,.54);
+	if (belt) {
+		if (civic) colour = photo*mix(vec3(.28,.45,.56),vec3(.93,.81,.63),step(.52,parcel.w));
+		else if (factory) colour = photo*vec3(.56,.53,.48);
+		else if (area==1) colour = photo*vec3(.88,.66,.51);
+		else colour = photo*paint*.84;
+		arm.g = max(.51,arm.g);
+	}
 	Front surface = Front(colour,vec3(0.),mix(vec3(.5,.5,1.),normal,near*(1.-addr.mean)),
 		clamp(arm.g,.3,.97),deck ? mix(.12,.56,arm.b) : 0.,mix(1.,arm.r,near));
 	if (abs(facing.y)>.6) {
@@ -143,33 +163,6 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		bevel *= sign(uv-.5)*(1.-smoothstep(vec2(.025),vec2(.104),footprint));
 		surface.normal.xy = clamp(surface.normal.xy+bevel*near*.28,vec2(.04),vec2(.96));
 		course *= 1.-.17*max(bevel.x,bevel.y);
-	}
-	// Follow the building's structural grid, not the texture repeat.
-	// Tile spandrels on the two civic estates, precast plinths below
-	// corrugated sheds and exposed common brick on older station lots.
-	bool civic = area==4 || area==5;
-	float apron = 1.-smoothstep(.43,.52+w,edges.y);
-	float panel_run = civic ? apron : factory ? 1.-smoothstep(1.23,1.30+w,world.y)
-		: area==1 ? 1.-smoothstep(3.01,3.13+w,world.y) : float(column==2+entrance)*apron;
-	if (setback) panel_run = 0.;
-	if (panel_run>.001) {
-		int backing = civic ? 4 : factory ? 3 : area==1 ? 1 : 0;
-		float width = civic ? 2.105 : factory ? 2.1023 : area==1 ? 3. : 4.;
-		PlateUV pl = plate_uv(vec2(run_m.x,-world.y)/width,backing);
-		vec3 base = civic ? plate_colour(cladding_diffuse,pl) : plate_colour(masonry_diffuse,pl);
-		if (civic) base *= mix(vec3(.28,.45,.56),vec3(.93,.81,.63),step(.52,parcel.w));
-		else if (factory) base *= vec3(.56,.53,.48);
-		else if (area==1) base *= vec3(.88,.66,.51);
-		else base *= paint*.84;
-		surface.colour = mix(surface.colour,base,panel_run);
-		surface.metal *= 1.-panel_run;
-		if (near>.0) {
-			vec3 n = civic ? plate_detail(cladding_nor_gl,pl) : plate_detail(masonry_nor_gl,pl);
-			vec3 controls = civic ? plate_detail(cladding_arm,pl) : plate_detail(masonry_arm,pl);
-			surface.normal = mix(surface.normal,n,panel_run*near*(1.-pl.mean));
-			surface.ao *= mix(1.,controls.r,panel_run*near);
-			surface.rough = mix(surface.rough,max(.51,controls.g),panel_run*near);
-		}
 	}
 	// Dark recess behind each projecting balcony and an uneven shadow
 	// beneath the roof flashing. Both remain in the shell after trim LOD.

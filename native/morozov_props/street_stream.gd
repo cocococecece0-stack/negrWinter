@@ -33,6 +33,9 @@ func _weather(mode: int):
 	_eye = Vector3.INF
 	for id in _batches:
 		Kit.finish(id).set_shader_parameter("service_power",1. if mode==1 else 0.)
+		var stop: WeakRef = Kit.finishes.get(Vector2i(id,Kit.Library.STOP))
+		if stop and stop.get_ref():
+			stop.get_ref().set_shader_parameter("night",float(mode==1))
 
 # All four components must match both the size and placement before
 # retiring a lamp. Keys are in tile-local metres rounded to millimetres.
