@@ -1,0 +1,60 @@
+extends RefCounted
+## The last streamed batch owns the plates and meshes. Never pin a departed city.
+const Visual = preload("res://native/morozov_visual_profile.gd")
+static var sheets := {}
+
+static func _material(sheet: String) -> ShaderMaterial:
+	var material: ShaderMaterial
+	if sheets.has(sheet):
+		material = sheets[sheet].get_ref()
+	if material: return material
+	var path := "res://assets/streetside/"+sheet
+	material = ShaderMaterial.new()
+	material.shader = preload("res://native/streetside/patina.gdshader")
+	material.set_shader_parameter("pigment",load(path+"_diff.jpg"))
+	material.set_shader_parameter("relief",load(path+"_nor_gl.jpg"))
+	material.set_shader_parameter("response",load(path+"_arm.jpg"))
+	if sheet=="winter": material.set_shader_parameter("splash",.84)
+	var scene: Node = load(path+".glb").instantiate()
+	for part in scene.find_children("*","MeshInstance3D",true,false):
+		material.set_meta(part.name,part.mesh)
+	scene.free()
+	sheets[sheet] = weakref(material)
+	return material
+
+static func at(p: Vector3, yaw := 0., factor := 1.) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*factor),p)
+
+static func zone(parent: Node3D, label: String, pose := Transform3D.IDENTITY) -> Node3D:
+	var node := Node3D.new()
+	node.name = label
+	node.transform = pose
+	node.set_meta("streetside",true)
+	parent.add_child(node)
+	return node
+
+static func put(parent: Node3D, sheet: String, model: String, poses: Array, limit := 33.):
+	if poses.is_empty(): return
+	var finish := _material(sheet)
+	var bounds: AABB
+	var quality := 1. if Visual.mobile() else 1.45
+	var split := 11. * quality
+	for level in (2 if limit>16. else 1):
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = finish.get_meta(model+("Far" if level else ""))
+		batch.instance_count = poses.size()
+		for i in poses.size():
+			batch.set_instance_transform(i,poses[i])
+			var box: AABB = poses[i]*batch.mesh.get_aabb()
+			if level==0: bounds = box if i==0 else bounds.merge(box)
+		# A matching centre keeps distance selection identical across the LOD pair.
+		batch.custom_aabb = bounds.grow(.02)
+		var node := MultiMeshInstance3D.new()
+		node.name = model+str(level)
+		node.multimesh = batch
+		node.material_override = finish
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_begin = split if level else 0.
+		node.visibility_range_end = split if level==0 and limit>16. else limit*quality
+		parent.add_child(node)
