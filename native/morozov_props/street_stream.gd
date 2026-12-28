@@ -3,6 +3,7 @@ extends Node3D
 ## This adapter operates once per new tile. It leaves the city generator,
 ## its RNG, surface data, lights and physical bodies under their original owner.
 const Kit = preload("res://native/morozov_props/kit.gd")
+const Transit = preload("res://native/morozov_props/transit.gd")
 const STYLES := ["swan","lantern","gantry","gantry","swan","swan","gantry","gantry"]
 const STRIDE := 20 # Transform3D (12), color (4), custom data (4)
 var _centre_id := 0
@@ -46,7 +47,9 @@ static func compact(raw: PackedFloat32Array, spec: Dictionary) -> PackedFloat32A
 		var p := Vector3i((Vector3(raw[i+3],raw[i+7],raw[i+11])*1000.).round())
 		if spec.has(p) and not seen.has(p):
 			var size := Vector3i((Vector3(raw[i],raw[i+5],raw[i+10])*1000.).round())
-			if spec[p]==size:
+			# Authored placeholder transforms are axis aligned. A rotated or
+			# sheared record at the same origin belongs to a different prop.
+			if spec[p]==size and raw[i+1]==0. and raw[i+2]==0. and raw[i+4]==0. and raw[i+6]==0. and raw[i+8]==0. and raw[i+9]==0.:
 				seen[p] = true
 				continue
 		rest.append_array(raw.slice(i,i+STRIDE))
@@ -63,10 +66,13 @@ static func retire(tile: StaticBody3D, material: Material, spec: Dictionary) -> 
 		# be exercised headless. The visual filter is verified on a device.
 		if raw.is_empty() and DisplayServer.get_name()=="headless": return true
 		if raw.size()!=mm.instance_count*STRIDE: return false
+		# A previous swap on this tile may have left a hidden tail.
+		var capacity := raw.size()
+		if mm.visible_instance_count>=0: raw.resize(mm.visible_instance_count*STRIDE)
 		var kept := compact(raw,spec)
 		if kept.size()==raw.size(): return false
 		var count := kept.size()/STRIDE
-		kept.resize(raw.size())
+		kept.resize(capacity)
 		mm.buffer = kept
 		mm.visible_instance_count = count
 		return true
@@ -86,6 +92,10 @@ func _rebuild(city) -> void:
 		var id: int = city.region(tile.position)
 		if id>=8: continue
 		var centre: bool = tile.position==Vector3.ZERO
+		var station: Node3D = tile.get_node_or_null("WaitingRoom")
+		if station and not station.has_node("Receiver"):
+			if retire(tile,city.basic,Transit.receiver(station.position)):
+				Transit.fit_receiver(station,id)
 		if not tile.has_meta("street_lamps"):
 			if not retire(tile,city.basic,_lamps(centre)): continue
 			tile.set_meta("street_lamps",true)

@@ -22,6 +22,9 @@ func _filter_test():
 			expected.append_array(unrelated)
 			src.append_array(_record(p,spec[p]))
 		assert(Stream.compact(src,spec)==expected)
+		src[Stream.STRIDE+2] = .03
+		assert(Stream.compact(src,spec)==src)
+		src[Stream.STRIDE+2] = 0.
 		src.resize(src.size()-Stream.STRIDE)
 		assert(Stream.compact(src,spec)==src)
 
@@ -39,6 +42,25 @@ func _garden_test(demo):
 	assert(posts.multimesh.mesh.resource_path.ends_with("/post.obj"))
 	assert(posts.multimesh.visible_instance_count==24)
 	assert(posts.custom_aabb.has_volume())
+
+func _receiver_test(city,id: int):
+	var origin: Vector3 = city.STOPS[id]
+	var tile: StaticBody3D = city.tiles[city.center]
+	var station: Node3D = tile.get_node("WaitingRoom")
+	var receiver: MeshInstance3D = station.get_node("Receiver")
+	assert(receiver.global_position.is_equal_approx(city.relay(id)+Vector3.RIGHT*signf(origin.x)*1.84))
+	assert(receiver.get_node("Distant").custom_aabb==receiver.custom_aabb)
+	var records := Stream.Transit.receiver(origin)
+	assert(records.size()==12)
+	var shapes := 0
+	for child in tile.get_children():
+		if not child is CollisionShape3D or not child.shape is BoxShape3D: continue
+		var key := Vector3i((child.position*1000.).round())
+		if not records.has(key): continue
+		assert(not child.disabled)
+		assert(Vector3i((child.shape.size*1000.).round())==records[key])
+		shapes += 1
+	assert(shapes==3)
 
 func _run():
 	_filter_test()
@@ -67,7 +89,8 @@ func _run():
 				if rendered:
 					assert(mm.visible_instance_count>0)
 					retired += mm.instance_count-mm.visible_instance_count
-		if rendered: assert(retired==count*4)
+		_receiver_test(city,id)
+		if rendered: assert(retired==count*4+12)
 		var weather = demo.get_node("Weather")
 		for mode in [1,2,0]:
 			weather.set_weather(mode)
@@ -87,5 +110,5 @@ func _run():
 	await process_frame
 	assert(stream._poses[0].size()==196)
 	demo.free()
-	print("PASS: 8 districts, lamp grouping, partial and complete replacement, release and revisit")
+	print("PASS: 8 districts, lamps, garden, relay colliders, complete and partial swaps, release and revisit")
 	quit()

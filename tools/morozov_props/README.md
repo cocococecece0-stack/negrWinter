@@ -7,6 +7,9 @@ installation. From the game checkout run the following commands.
 ```bash
 (cd /workspace/blender46 && bash tools/blender/cloud.sh smoke)
 bash tools/morozov_props/build.sh /workspace/blender46 /workspace/scratch/models
+# Optional validation using the project QA scripts installed from PR48
+(cd /workspace/blender46 && bash tools/blender/cloud.sh run \
+  /workspace/negrWinter/tools/morozov_props/inspect_library.py -- /workspace/scratch/models)
 godot --headless --editor --import --quit
 godot --headless -s tools/morozov_props/verify_meshes.gd
 godot --headless --fixed-fps 60 -s native/tests/test_morozov_props.gd -- --touch
@@ -31,3 +34,14 @@ for sub-parts or real-time lights. The active camera selects two grouped
 distance tiers per visible district. The renderer test verifies that the
 original parts are actually retired, a check the dummy rendering driver
 cannot perform. A partial match leaves the old visual in place.
+
+The same check covers the relay cabinets. Each one replaces twelve pieces
+while preserving the three original body shapes. In the library coordinates
++Z faces the viewer. The receiver sits 1.84 metres behind the activation
+point, as in the base revision. Separate lettering is culled at close range.
+
+The Blender QA pass treats each mesh as an independent part. Inspect the
+JSON reports next to the exported files for diagnostics, including stacked
+UVs on tiling scans, flat cap polygons triangulated by the GLB exporter,
+internal contact surfaces and footings sunk to street level at −0.09 m.
+The engine check then tests every imported triangle, tangent and UV.

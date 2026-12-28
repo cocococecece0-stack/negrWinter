@@ -25,6 +25,9 @@ static func finish(district: int, library := Library.COLUMN) -> ShaderMaterial:
 	mat.set_shader_parameter("plate",preload("res://assets/blue_metal_plate_diff_1k.jpg"))
 	mat.set_shader_parameter("plate_normal",preload("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
 	mat.set_shader_parameter("plate_arm",preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
+	if library in [Library.STOP,Library.ROOM]:
+		var spots = load("res://native/north/street.gd")._plate("res://assets/north/water_spots.jpg")
+		mat.set_shader_parameter("spots",spots)
 	if library!=Library.COLUMN:
 		mat.set_shader_parameter("timber",load(BOARD+"diff_1k.jpg"))
 		mat.set_shader_parameter("timber_normal",load(BOARD+"nor_gl_1k.jpg"))
@@ -76,3 +79,26 @@ static func group(parent: Node3D, model: String, district: int, poses: Array, sp
 	far.visibility_range_begin = split
 	far.visibility_range_end = end
 	far.visibility_range_end_margin = 3.
+
+# For a single fixture, two MeshInstances avoid two one-entry instance
+# buffers. The children also follow an articulated or streamed parent.
+static func fixture(parent: Node3D, label: String, model: String, district: int, pose: Transform3D, split: float, end: float, library := Library.STOP) -> MeshInstance3D:
+	var near := MeshInstance3D.new()
+	var far := MeshInstance3D.new()
+	near.name = label
+	far.name = "Distant"
+	near.mesh = mesh(model)
+	far.mesh = mesh(model,true)
+	var box := near.mesh.get_aabb().merge(far.mesh.get_aabb())
+	for node in [near,far]:
+		node.material_override = finish(district,library)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = box
+	near.transform = pose
+	near.visibility_range_end = split
+	far.visibility_range_begin = split
+	far.visibility_range_end = end
+	if end>0.: far.visibility_range_end_margin = 3.
+	near.add_child(far)
+	parent.add_child(near)
+	return near

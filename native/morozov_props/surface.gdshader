@@ -10,6 +10,7 @@ uniform sampler2D timber_arm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cover_diff : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cover_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cover_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
 uniform vec4 enamel : source_color = vec4(.15,.32,.38,1.);
 uniform float service_power = 1.;
 varying flat float kind;
@@ -35,6 +36,17 @@ void fragment() {
 		// A single frosted lamp envelope. No additive geometry or local lights.
 		light = color*1.52*service_power;
 		rough = .33;
+	} else if (kind==6.) {
+		// Opaque safety glass over a dark cavity. Micro-scratches and
+		// mineral deposits soften highlights without a screen texture.
+		float marks = texture(spots,UV*.8).r;
+		vec3 sky = (INV_VIEW_MATRIX*vec4(reflect(-VIEW,NORMAL),0.)).xyz;
+		float fresnel = pow(1.-max(dot(VIEW,NORMAL),0.),4.);
+		color *= .52+.62*smoothstep(-.25,.68,sky.y);
+		color += vec3(.14,.2,.25)*(fresnel+.36*marks*detail);
+		rough = .13+.46*marks;
+	} else if (kind==10.) {
+		rough = .79;
 	} else if (kind==3.) {
 		// The grain, scuffed stain, normals and roughness use the same
 		// four UV islands of the photographed tabletop atlas.
