@@ -96,7 +96,14 @@ void fragment() {
 		vec3 image = winter_reflection(ray,night,clamp(log2(distance_m*.073)+dirt,.5,4.6));
 		float cell = lot_noise(vec3(floor(metres.x*.95),floor(position_m.y/3.15),floor(position_m.z)));
 		tint = mix(paint*.38,image,.36+.42*side)*(.7+.36*cell+.21*dirt);
-		light = image*(.21+.22*side)+vec3(.20,.113,.042)*night*step(.76,cell);
+		light = image*(.18+.24*side);
+		if (detail>.0) {
+			vec2 opening = fract(metres*vec2(.51,.48));
+			vec2 behind = VIEW.xy/max(.38,abs(dot(NORMAL,VIEW)));
+			vec3 room = interior_at(opening,behind,cell,distance_m*.003,detail);
+			tint += room*.085*detail;
+			light += vec3(.53,.32,.15)*night*step(.74,cell)*(.22+room)*detail;
+		}
 		rough = .14+.31*dirt;
 		shiny = .09;
 	} else if (slot==14) {

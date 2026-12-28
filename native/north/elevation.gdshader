@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/morozov_facades/rooms.gdshaderinc"
 uniform sampler2D slab : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slab_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D slab_arm : filter_linear_mipmap, repeat_enable;
@@ -64,8 +65,13 @@ void fragment(){
 		float marks = texture(water_spots,uv*.8).r;
 		tint *= .86+.29*marks;
 		arm.g = .17+.37*marks;
+		float range_m = length(VERTEX);
+		float near = 1.-smoothstep(24.,65.,range_m);
+		vec2 frame = fract(vec2(uv.x*.5,pos.y/3.15));
+		vec3 interior = interior_at(frame,-VIEW.xy/max(.34,dot(NORMAL,VIEW)),UV2.y+floor(pos.y/3.15)*.137,.002*range_m,near);
+		tint = mix(tint,interior*.35,.29*near);
 		if(slot==6){
-			EMISSION = vec3(1.,.60,.29)*folds*UV2.y*(1.-.54*blind)*(.26+night*.91);
+			EMISSION = vec3(1.,.60,.29)*folds*UV2.y*(1.-.54*blind)*(.30+night*.89)*mix(vec3(.62),.17+interior*1.46,near);
 		}
 	} else if(slot==8){
 		EMISSION = vec3(1.,.68,.39)*(1.2+night);
