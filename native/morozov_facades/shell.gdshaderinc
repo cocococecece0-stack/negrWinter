@@ -134,7 +134,43 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	float joint = max(joint_coverage(edges.x,panel ? .019 : .012,footprint.x),
 		joint_coverage(edges.y,panel ? .022 : .014,footprint.y));
 	float joint_shade = (panel ? .62 : deck ? .36 : .0)*joint;
-	float course = panel ? .87+.165*room : 1.;
+	float course = panel ? .81+.23*room : 1.;
+	// Cast panel lips catch raking light on the outer edge and darken
+	// inside the seal. Attenuate the slope before a lip becomes subpixel.
+	if (panel || deck) {
+		vec2 bevel = smoothstep(vec2(.008),vec2(.027),edges)
+			*(1.-smoothstep(vec2(.033),vec2(.078),edges));
+		bevel *= sign(uv-.5)*(1.-smoothstep(vec2(.025),vec2(.104),footprint));
+		surface.normal.xy = clamp(surface.normal.xy+bevel*near*.28,vec2(.04),vec2(.96));
+		course *= 1.-.17*max(bevel.x,bevel.y);
+	}
+	// Follow the building's structural grid, not the texture repeat.
+	// Tile spandrels on the two civic estates, precast plinths below
+	// corrugated sheds and exposed common brick on older station lots.
+	bool civic = area==4 || area==5;
+	float apron = 1.-smoothstep(.43,.52+w,edges.y);
+	float panel_run = civic ? apron : factory ? 1.-smoothstep(1.23,1.30+w,world.y)
+		: area==1 ? 1.-smoothstep(3.01,3.13+w,world.y) : float(column==2+entrance)*apron;
+	if (setback) panel_run = 0.;
+	if (panel_run>.001) {
+		int backing = civic ? 4 : factory ? 3 : area==1 ? 1 : 0;
+		float width = civic ? 2.105 : factory ? 2.1023 : area==1 ? 3. : 4.;
+		PlateUV pl = plate_uv(vec2(run_m.x,-world.y)/width,backing);
+		vec3 base = civic ? plate_colour(cladding_diffuse,pl) : plate_colour(masonry_diffuse,pl);
+		if (civic) base *= mix(vec3(.28,.45,.56),vec3(.93,.81,.63),step(.52,parcel.w));
+		else if (factory) base *= vec3(.56,.53,.48);
+		else if (area==1) base *= vec3(.88,.66,.51);
+		else base *= paint*.84;
+		surface.colour = mix(surface.colour,base,panel_run);
+		surface.metal *= 1.-panel_run;
+		if (near>.0) {
+			vec3 n = civic ? plate_detail(cladding_nor_gl,pl) : plate_detail(masonry_nor_gl,pl);
+			vec3 controls = civic ? plate_detail(cladding_arm,pl) : plate_detail(masonry_arm,pl);
+			surface.normal = mix(surface.normal,n,panel_run*near*(1.-pl.mean));
+			surface.ao *= mix(1.,controls.r,panel_run*near);
+			surface.rough = mix(surface.rough,max(.51,controls.g),panel_run*near);
+		}
+	}
 	// Dark recess behind each projecting balcony and an uneven shadow
 	// beneath the roof flashing. Both remain in the shell after trim LOD.
 	float crown = 1.-smoothstep(.0,.48,dimensions.y-run_m.y);
@@ -157,9 +193,12 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float base = (1.-smoothstep(.05,1.02+.84*patch,world.y))*(.45+.51*run_seed);
 		float salt = (1.-smoothstep(.06,.37,abs(world.y-.71-.77*patch)))*(.17+.83*patch);
 		salt += .37*leak+.13*smoothstep(.51,.83,patch);
-		float soot = (base*.71+streak*.71+leak*.53)*wear*near;
+		float soot = (base*.83+streak*.92+leak*.66)*wear*near;
+		float damp = (1.-smoothstep(.04,.23+.34*patch,world.y))*near;
+		surface.colour *= 1.-damp*vec3(.28,.34,.4);
+		surface.normal.xy = clamp(.5+(surface.normal.xy-.5)*(1.+near*.28),vec2(.03),vec2(.97));
 		surface.colour *= 1.-vec3(.72,.87,.91)*min(.91,soot);
-		if (!deck) surface.colour = mix(surface.colour,vec3(.69,.65,.53),salt*wear*near*.44);
+		if (!deck) surface.colour = mix(surface.colour,vec3(.69,.65,.53),salt*wear*near*.22);
 		surface.rough = mix(surface.rough,.92,min(1.,soot+salt*.24*wear*near));
 		surface.ao *= 1.-.31*soot;
 	}
@@ -180,8 +219,8 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		vec2 coord = tile + .015625 + .46875*vec2(uv.x,1.-uv.y);
 		float occ = textureLod(bay_ao,coord,clamp(log2(max(px.x,px.y)*480.),.0,4.)).r;
 		float contact = (1.-occ)*near;
-		surface.colour *= 1.-.31*contact;
-		surface.ao *= 1.-.56*contact;
+		surface.colour *= 1.-.60*contact;
+		surface.ao *= 1.-.69*contact;
 	}
 	if (border<.02+w && visible>0. && !loading && !entry) {
 		vec2 direction = vec2(dot(cross(vec3(0.,1.,0.),facing),eye),eye.y)/max(.21,incidence);
@@ -283,7 +322,11 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	}
 	if (factory && !setback && !loading) {
 		float pilaster = 1.-smoothstep(.182,.229+w,edges.x*20./(pitch*6.));
-		surface.colour = mix(surface.colour,mix(vec3(.089,.126,.132),paint,.41),pilaster*.72);
+		float flange = joint_coverage(abs(edges.x*20./(pitch*6.)-.166),.027,footprint.x);
+		vec3 pier = mix(vec3(.089,.126,.132),paint,.41)*(.61+.52*arm.r+.22*flange);
+		surface.colour = mix(surface.colour,pier,pilaster*.78);
+		surface.colour *= 1.-.55*flange;
+		surface.normal.x = mix(surface.normal.x,.5+.34*sign(local.x),flange*near);
 	}
 	return surface;
 }

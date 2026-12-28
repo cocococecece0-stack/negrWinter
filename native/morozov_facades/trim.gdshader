@@ -162,7 +162,12 @@ void fragment() {
 			if (detail>0.) {
 				normal = profile ? plate_detail(cladding_nor_gl,addr) : plate_detail(joinery_nor_gl,addr);
 				arm = profile ? plate_detail(cladding_arm,addr) : plate_detail(joinery_arm,addr);
-				if (slot==18) normal.xy = normal.yx;
+				if (slot==18) {
+					normal.xy = mix(normal.yx,vec2(.5),addr.mean);
+					float joint = joint_coverage(abs(fract(position_m.y/.39+.5)-.5)*.39,.012,fwidth(position_m.y));
+					photo *= 1.-.68*joint;
+					arm.r *= 1.-.48*joint;
+				}
 			}
 			float luma = dot(photo,vec3(.34,.52,.14));
 			if (tile) {
