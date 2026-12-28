@@ -5,7 +5,7 @@ on:
     branches: [main, 'work/photographic-streets', 'work/photo-material-optimization']
     paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
   push:
-    branches: [main]
+    branches: [main, 'work/four-city-integrated-qa-v1']
     paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-15
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install verified Godot 4.7.2 and iOS template
@@ -48,14 +48,17 @@ jobs:
             if (( count > limit )); then exit 1; fi
             if (( count )); then echo "::warning::$spec — $known"; fi
           }
+          Godot --version | grep '^4\.7\.2\.stable'
           Godot --headless --import
           for spec in native/tests/*.gd; do
             verbose=()
             if [[ "$spec" == */mesh_inventory.gd ]]; then verbose=(--verbose); fi
-            Godot "${verbose[@]}" --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
+            sandbox="$(mktemp -d)"
+            HOME="$sandbox" CFFIXED_USER_HOME="$sandbox" Godot "${verbose[@]}" --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
             check_log /tmp/spec.log "${spec##*/}"
           done
-          Godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/check.log
+          sandbox="$(mktemp -d)"
+          HOME="$sandbox" CFFIXED_USER_HOME="$sandbox" Godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/check.log
           grep 'WINTER PASS' /tmp/check.log
           check_log /tmp/check.log touch
       - name: Export iOS project
@@ -71,6 +74,7 @@ jobs:
           name: negrWinter-Xcode
           path: negrWinter-Xcode.zip
           compression-level: 0
+          retention-days: ${{ github.ref_name == 'work/four-city-integrated-qa-v1' && 3 || 0 }}
       - name: Compile iPhone and iPad arm64 without private signing credentials
         run: |
           xcodebuild -project build/ios/negrWinter.xcodeproj -scheme negrWinter -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
@@ -85,3 +89,4 @@ jobs:
           name: negrWinter-iOS-unsigned
           path: negrWinter-unsigned.ipa
           compression-level: 0
+          retention-days: ${{ github.ref_name == 'work/four-city-integrated-qa-v1' && 3 || 0 }}
