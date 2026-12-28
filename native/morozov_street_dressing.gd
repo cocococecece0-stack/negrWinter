@@ -159,7 +159,7 @@ func _snowy_tree_tips() -> Array[Transform3D]:
 func _real_firs() -> bool:
 	var bark_path := TREE_PATH + "bark.jpg"
 	var normal_path := TREE_PATH + "bark_normal.jpg"
-	var foliage_path := TREE_PATH + "fir_foliage.png"
+	var foliage_path := "res://assets/two_city_v5/fir.png"
 	if not ResourceLoader.exists(bark_path) or not ResourceLoader.exists(normal_path) or not ResourceLoader.exists(foliage_path):
 		return false
 	var maps = preload("res://native/morozov_surface_detail.gd")
@@ -174,9 +174,9 @@ func _real_firs() -> bool:
 	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	foliage = ShaderMaterial.new()
 	foliage.shader = preload("res://native/morozov_fir.gdshader")
-	foliage.set_shader_parameter("needles", load(foliage_path))
-	foliage.set_shader_parameter("needle_n",maps.vram_plate("res://assets/pbr_library/fir_nor_gl_1k.jpg",true))
-	foliage.set_shader_parameter("needle_arm",maps.vram_plate("res://assets/pbr_library/fir_arm_1k.jpg"))
+	foliage.set_shader_parameter("needles", maps.vram_plate(foliage_path))
+	foliage.set_shader_parameter("needle_n",maps.vram_plate("res://assets/two_city_v5/fir_nor_gl.jpg",true))
+	foliage.set_shader_parameter("needle_arm",maps.vram_plate("res://assets/two_city_v5/fir_arm.jpg"))
 	preload("res://assets/pbr_library/catalog.gd").bind(foliage,"powder","snow")
 	var meshes := {}
 	for variant in 2:
