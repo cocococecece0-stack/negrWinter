@@ -66,11 +66,6 @@ static func plant(parent: MeshInstance3D, material: ShaderMaterial, bamboo: Mesh
 	var library := tile.get_parent().get_node("CanalExpress/WorldAssets")
 	preload("res://native/xinhai_garden_tea.gd").mount(library,parent)
 	_rockery(parent)
-	var source := (load("res://assets/environment/broadleaf_1_far.glb") as PackedScene).instantiate()
-	var tree: Mesh = source.find_children("*","MeshInstance3D",true,false)[0].mesh.duplicate()
-	source.free()
-	preload("res://native/aurelia_venue.gd")._tree_materials(tree)
-	tree.surface_get_material(1).albedo_color = Color("e8ffb6")
 	var west: Array[Transform3D] = []
 	var east: Array[Transform3D] = []
 	var shrub: Array[Transform3D] = []
@@ -82,11 +77,11 @@ static func plant(parent: MeshInstance3D, material: ShaderMaterial, bamboo: Mesh
 			var p := Vector3(x+.71*s,.809,s*7.64)
 			west.append(Transform3D(Basis(Vector3.UP,x*1.45).scaled(Vector3(.89,y+.25,.79)),p))
 			if i%2==0:
-				var bush := Basis(Vector3.UP,x*s).scaled(Vector3(.31,y*.296,.22))
+				var bush := Basis(Vector3.UP,x*s).scaled(Vector3(1.54,1.03+y*.45,1.18))
 				shrub.append(Transform3D(bush,Vector3(x-.5*s,.734,s*6.47)))
 		for x: float in [26.12,37.88]:
 			# The irrigation head stops at x = 26.5/37.5, y = 4.
 			east.append(Transform3D(Basis(Vector3.UP,x*s).scaled(Vector3(.68,.83,.7)),Vector3(x,1.022,7.32*s)))
-	Groups.batch(parent,"CloudShrubs",tree,null,shrub,45.).lod_bias = .53
+	preload("res://native/two_city_v5/shrub.gd").place(parent,"CloudShrubs",shrub,44.)
 	Groups.batch(parent,"BambooGrove",bamboo,material,west,53.)
 	Groups.batch(parent,"Reeds",bamboo,material,east,43.)

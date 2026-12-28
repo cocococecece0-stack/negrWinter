@@ -1,0 +1,50 @@
+name: Two city CC0 shrub roundtrip
+on:
+  push:
+    branches: [work/two-city-art-integration-v5]
+    paths: ['tools/two_city_v5/shrub.py', 'tools/two_city_v5/shrub.sha256']
+permissions:
+  contents: read
+jobs:
+  author:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/two_city_v5
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 307e420fb37884ae3ef08ab542462d673dfc3b7a
+          path: infrastructure
+          sparse-checkout: tools/blender
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: infrastructure/tools/blender/.cache/downloads
+          key: two-city-blender-5.3.1-4.7.2
+      - name: Verify source bytes, Blender toolchain and headless scene import
+        run: |
+          set -euo pipefail
+          tool="$PWD/infrastructure/tools/blender/cloud.sh"
+          src="$PWD/tools/two_city_v5"
+          mkdir -p "$RUNNER_TEMP/source/textures" "$RUNNER_TEMP/game"
+          cd "$RUNNER_TEMP/source"
+          url=https://dl.polyhaven.org/file/ph-assets/Models
+          curl -fsSL "$url/gltf/1k/shrub_02/shrub_02_1k.gltf" -o shrub_02.gltf
+          curl -fsSL "$url/gltf/4k/shrub_02/shrub_02.bin" -o shrub_02.bin
+          for map in arm nor_gl diff; do
+            name="shrub_02_${map}_1k.jpg"
+            curl -fsSL "$url/jpg/1k/shrub_02/$name" -o "textures/$name"
+          done
+          sha256sum -c "$src/shrub.sha256"
+          bash "$tool" smoke
+          bash "$tool" doctor
+          bash "$tool" run "$src/shrub.py" -- "$PWD"
+          bash "$tool" export shrub.blend ../game/shrub.glb --profile mobile --ratio .54
+          cd ../game
+          printf 'config_version=5\n' > project.godot
+          "$(dirname "$tool")/.cache/godot-4.7.2/godot" --headless --path . --import
+          test -s shrub.glb.import
+          test -s .godot/imported/shrub.glb-*.scn
