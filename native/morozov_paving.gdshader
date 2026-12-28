@@ -42,6 +42,7 @@ void vertex(){
 	TANGENT = across;
 	BINORMAL = axis;
 }
+#include "res://native/morozov_facades/ironwork.gdshaderinc"
 void fragment(){
 	float distance_m = length(VERTEX);
 	float near_detail = 1.-smoothstep(30.,92.,distance_m);
@@ -139,6 +140,8 @@ void fragment(){
 		if(frost>0. && top>.5 && world.y<0.) rough = max(rough,.52);
 		if(frost>0. && top>.5 && world.y<0. && distance_m<92.) {
 			road_frost(world.xz,metres,near_detail,aggregate,damp,colour,rough,bump,strength,occlusion);
+			inspection_lid(world.xz,max(length(dFdx(metres)),length(dFdy(metres))),aggregate,
+				frost,colour,rough,bump,metalness,occlusion);
 		}
 	} else if(kind > 1.5 && kind < 2.5){
 		vec2 st = metres*(frost>0. ? .5 : .52);
@@ -293,6 +296,9 @@ void fragment(){
 		// Static footplate positions match StreetStream.layout(), including
 		// the absent inner posts in the starter cell.
 		if (distance_m<26.) {
+			float under = vehicle_contact(world.xz)*(1.-smoothstep(8.,13.,distance_m));
+			colour *= 1.-.51*under;
+			occlusion *= 1.-.75*under;
 			vec2 cell = abs(mod(world.xz+50.,100.)-50.);
 			float dz = abs(abs(cell.y-29.)-10.);
 			if (max(abs(world.x),abs(world.z))<50.) dz = abs(cell.y-39.);

@@ -37,6 +37,10 @@ func _run():
 		for param in ["die_gl","die_orm"]:
 			var map: Texture2D = coach.material_override.get_shader_parameter(param)
 			assert(map.get_size()==Vector2(512,512) and map.get_image().has_mipmaps())
+		var local: ReflectionProbe = stream._forecourt.probe
+		assert(local.box_projection and local.update_mode==ReflectionProbe.UPDATE_ONCE)
+		var anchors: Vector4 = city.basic.get_shader_parameter("parked_xz")
+		assert(anchors.is_equal_approx(Vector4(coach.global_position.x,coach.global_position.z,estate.global_position.x,estate.global_position.z)))
 		var grove = stream._verge
 		assert(grove.trees.size()>0)
 		var eye: Vector3 = grove.trees[0].origin
@@ -49,6 +53,7 @@ func _run():
 	assert(city.travel(8))
 	await process_frame
 	await process_frame
+	assert(not city.get_node("MorozovProps")._forecourt.probe)
 	for tile in city.tiles.values(): assert(not tile.has_node("CrewCoach") and not tile.has_node("UtilityEstate"))
 	demo.free()
 	print("MOROZOV_V4_PASS")

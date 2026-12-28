@@ -15,6 +15,7 @@ var _poses := {}
 var _batches := {}
 var _light_eye := Vector3.INF
 var _verge := preload("res://native/morozov_winter/verge.gd").new()
+var _forecourt := preload("res://native/morozov_props/forecourt.gd").new()
 var _pool := preload("res://native/morozov_props/pools.gd").new()
 var _eye := Vector3.INF
 var _look := Vector3.ZERO
@@ -30,6 +31,7 @@ static func install(city):
 
 func _weather(mode: int):
 	_light_eye = Vector3.INF
+	_forecourt.sync(self,mode)
 	_pool.active = mode==1
 	if not _pool.active:
 		_pool.blackout()
@@ -141,10 +143,11 @@ func _rebuild(city) -> void:
 		_cargo.release()
 		_cargo = null
 	_verge.rebuild(self,city,_poses)
+	_forecourt.contact(city)
 	_weather(city.scene.get_node("Weather").mode)
 
-# Mirror only two emitter records, including on desktop. No probe or
-# viewport attachment. Inactive lights never leave a stale highlight.
+# Mirror only two emitter records, including on desktop. Independent of
+# the hub capture. Inactive lights never leave a stale highlight.
 func _reflect(material: ShaderMaterial):
 	for i in 2:
 		var socket := Vector4.ZERO
