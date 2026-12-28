@@ -437,6 +437,8 @@ func lighting(dark: bool, persist := true):
 		env.fog_sun_scatter = .075
 	art.weather(city,night,raining,daytime)
 	fittings.bulb.emission_energy_multiplier = 2.8 if night else (.63 if raining else .025)
+	for id in cars:
+		cars[id].get_surface_override_material(0).set_shader_parameter("rain",float(raining))
 	headlamp.emission_energy_multiplier = 3.1 if night else (1.55 if raining else .34)
 	if persist:
 		city.scene.world.progress["aurelia_day"] = daytime
@@ -448,15 +450,8 @@ func _build_life():
 	traffic.name = "StreetLife"
 	add_child(traffic)
 	var mobile := OS.has_feature("mobile") or OS.has_feature("ios")
-	var builder := preload("res://native/morozov_parked_cars.gd").new()
-	var axle := preload("res://native/morozov_parked_cars.gd").new()
-	builder.bake_model(false,axle)
-	headlamp = builder.light_material
-	builder.glass.roughness = .112
-	axle._bake()
-	var tail := -1
-	for surface in builder.shared_mesh.get_surface_count():
-		if builder.shared_mesh.surface_get_material(surface)==builder.tail_material: tail = surface
+	var fleet := preload("res://native/aurelia_art/fleet.gd").new(city.Visual.mobile())
+	headlamp = fleet.heads
 	var shape := SphereMesh.new()
 	shape.radial_segments = 10
 	shape.rings = 5
@@ -472,20 +467,9 @@ func _build_life():
 		var actor := Node3D.new()
 		traffic.add_child(actor)
 		actors.append(actor)
-		var parts := []
 		if i % 3 == 0:
 			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
-			var coupe := MeshInstance3D.new()
-			coupe.mesh = builder.shared_mesh
-			var finish := builder.paint.duplicate() as StandardMaterial3D
-			finish.albedo_color = paint
-			finish.clearcoat_enabled = true
-			finish.clearcoat = .77
-			finish.clearcoat_roughness = .18
-			finish.roughness = .29
-			coupe.set_surface_override_material(builder.paint_surface,finish)
-			actor.add_child(coupe)
-			cars[i] = coupe
+			fleet.mount(self,actor,i,paint)
 			var hull := AnimatableBody3D.new()
 			hull.sync_to_physics = false
 			hull.collision_layer = 0
@@ -507,33 +491,13 @@ func _build_life():
 			beam.visible = false
 			actor.add_child(beam)
 			beams[i] = beam
-			tails[i] = builder.tail_material.duplicate()
-			coupe.set_surface_override_material(tail,tails[i])
-			axles[i] = []
-			for z in preload("res://native/coupe_model.gd").WHEEL_Z:
-				var pair := MeshInstance3D.new()
-				pair.mesh = axle.shared_mesh
-				pair.position = Vector3(0,.442,z)
-				coupe.add_child(pair)
-				axles[i].append(pair)
-			parts = [[Vector3(0,.65,0),Vector3(1.8,.65,4.2),paint,3],
-				[Vector3(0,1.15,-.25),Vector3(1.55,.65,2.1),STEEL,3],
-				[Vector3(0,1.49,-.25),Vector3(1.5,.12,1.9),paint,3]]
-			for side in [-1,1]:
-				for end in [-1,1]:
-					parts.append([Vector3(side*.89,.35,end*1.35),Vector3(.32,.65,.68),Color("171c22"),0])
-				parts.append([Vector3(side*.64,.68,-2.12),Vector3(.42,.18,.05),Color("fff2ce"),0])
-				parts.append([Vector3(side*.64,.68,2.12),Vector3(.42,.18,.05),Color("b82d39"),0])
-			city._batch(actor,parts,city.basic)
-			proxies[i] = actor.get_child(-1)
 		else:
 			var walker := Walker.new()
 			actor.add_child(walker)
 			walker.setup(shape,cloth,TONES[i%4],i)
 			walkers[i] = walker
 			attire[i] = fittings.wardrobe(walker,i)
-	builder.free()
-	axle.free()
+
 
 func _update_life(dt: float):
 	var p: Vector3 = city.scene.player.position-HUB
@@ -585,9 +549,8 @@ func _update_life(dt: float):
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
 			cars[i].visible = close
 			proxies[i].visible = not close
-			if close:
-				for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
-				tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
+			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
+			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
 			if distance<29.:

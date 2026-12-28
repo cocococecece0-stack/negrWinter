@@ -1,0 +1,97 @@
+extends RefCounted
+## The hinged wheels and signal lenses stay independent of the painted body.
+## All fastbacks share two chassis buffers and the same paired-axle mesh.
+var near := ArrayMesh.new()
+var distant := ArrayMesh.new()
+var wheels := ArrayMesh.new()
+var heads := StandardMaterial3D.new()
+var stop := StandardMaterial3D.new()
+var coat := ShaderMaterial.new()
+var shadow := PlaneMesh.new()
+
+func _init(mobile: bool):
+	for lens in [heads,stop]:
+		lens.emission_enabled = true
+		lens.metallic = .51
+		lens.roughness = .158
+		lens.clearcoat_enabled = true
+	heads.emission = Color("ffefd7")
+	heads.albedo_color = Color("7995a6")
+	stop.emission = Color("fb2816")
+	stop.albedo_color = Color("971721")
+	coat.shader = preload("res://native/aurelia_art/automotive.gdshader")
+	coat.set_shader_parameter("stamp",load("res://assets/morozov_v3/registration.png"))
+	coat.set_shader_parameter("deposits",load("res://assets/north/water_spots.jpg"))
+	assemble(near,"mobile" if mobile else "pc")
+	assemble(distant,"mobile_far")
+	var rim: Node = load("res://assets/morozov_winter/wheel.glb").instantiate()
+	var source := rim as MeshInstance3D
+	if not source: source = rim.find_children("*","MeshInstance3D",true,false)[0]
+	var ax := SurfaceTool.new()
+	ax.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.,1.]:
+		var t := Transform3D(Basis(Vector3.UP,PI if side<0. else 0.),Vector3(.83*side,0,0))
+		ax.append_from(source.mesh,0,t)
+	var rubber := ShaderMaterial.new()
+	rubber.shader = preload("res://native/aurelia_art/tyre.gdshader")
+	ax.set_material(rubber)
+	ax.commit(wheels)
+	rim.free()
+	shadow.size = Vector2(2.83,5.48)
+	var contact := ShaderMaterial.new()
+	contact.shader = preload("res://native/aurelia_art/contact.gdshader")
+	shadow.material = contact
+
+func assemble(mesh: ArrayMesh, profile: String):
+	var car: Node = load("res://assets/morozov_v3/fastback_"+profile+".glb").instantiate()
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lane := 0
+	for label in ["Body","Glass","Satin","Plate","Seal"]:
+		var piece := car.find_child(label,true,false) as MeshInstance3D
+		var data := piece.mesh.surface_get_arrays(0)
+		var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+		for index in indices:
+			skin.set_normal(data[Mesh.ARRAY_NORMAL][index])
+			skin.set_uv(data[Mesh.ARRAY_TEX_UV][index])
+			skin.set_uv2(Vector2(lane,0))
+			skin.add_vertex(data[Mesh.ARRAY_VERTEX][index])
+		lane+=1
+	skin.index()
+	skin.set_material(coat)
+	skin.commit(mesh)
+	for label in ["Optic","Tail"]:
+		var light := car.find_child(label,true,false) as MeshInstance3D
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,light.mesh.surface_get_arrays(0))
+		mesh.surface_set_material(mesh.get_surface_count()-1,heads if label=="Optic" else stop)
+	car.free()
+
+func mount(chapter, actor: Node3D, index: int, paint: Color):
+	var finish := coat.duplicate() as ShaderMaterial
+	finish.set_shader_parameter("enamel",paint)
+	finish.set_shader_parameter("number",float((index/3)%5))
+	chapter.tails[index] = stop.duplicate()
+	for model in [near,distant]:
+		var skin := MeshInstance3D.new()
+		skin.mesh = model
+		skin.set_surface_override_material(0,finish)
+		skin.set_surface_override_material(2,chapter.tails[index])
+		actor.add_child(skin)
+		if model==near: chapter.cars[index] = skin
+		else:
+			chapter.proxies[index] = skin
+			skin.visible = false
+			skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chapter.axles[index] = []
+	for z in preload("res://native/coupe_model.gd").WHEEL_Z:
+		var pair := MeshInstance3D.new()
+		pair.mesh = wheels
+		pair.position = Vector3(0,.442,z)
+		pair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		actor.add_child(pair)
+		chapter.axles[index].append(pair)
+	var pad := MeshInstance3D.new()
+	pad.mesh = shadow
+	pad.position.y = .039
+	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	actor.add_child(pad)
