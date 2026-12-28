@@ -10,7 +10,10 @@ void fragment() {
 	// No screen copy, depth write, shadow pass or full-screen fog.
 	float edge = clamp(dot(NORMAL,VIEW),0.,1.);
 	float rim = smoothstep(.10,.76,edge);
-	float column = rim*edge*edge*pow(1.-fall,2.65)*smoothstep(0.,.09,fall);
+	// MSAA can extrapolate the bottom ring beyond 1. Clamp at the sample
+	// before fractional powers to prevent invalid HDR values entering bloom.
+	float drop = clamp(fall,0.,1.);
+	float column = rim*edge*edge*pow(1.-drop,2.65)*smoothstep(0.,.09,drop);
 	float camera_fade = smoothstep(.45,2.6,length(VERTEX));
 	ALBEDO = vec3(.32,.166,.069);
 	ALPHA = column*power*camera_fade;

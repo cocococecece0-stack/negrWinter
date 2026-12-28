@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [work/morozov-full-realism-v2, work/morozov-citywide-visual-finish]
-    paths: ['.github/workflows/morozov-realism.yml']
+    paths: ['.github/workflows/morozov-realism.yml', 'native/morozov_props/mist.gdshader']
 permissions:
   contents: read
 concurrency:
