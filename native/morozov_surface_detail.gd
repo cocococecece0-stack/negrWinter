@@ -108,6 +108,8 @@ static func city_ground(city, active: bool, frost: float) -> void:
 	if (city.basic.get_shader_parameter("ice_town")!=null)!=active:
 		var north = load("res://native/north/street.gd")
 		city.basic.set_shader_parameter("yard_orm",vram_plate("res://assets/pbr_library/asphalt_02_arm_1k.jpg",false,true) if active else null)
+		for plate in ["winter","winter_surface"]:
+			city.basic.set_shader_parameter(plate,vram_plate("res://assets/two_city_v5/"+plate+".png") if active else null)
 		city.basic.set_shader_parameter("aggregate_scan",vram_plate("res://assets/morozov_v3/road.png") if active else null)
 		city.basic.set_shader_parameter("ice_town",north._plate("res://assets/morozov/facades/reflection.svg") if active else null)
 	var bank: MultiMeshInstance3D = city.get_node_or_null("MorozovSnowBanks")
