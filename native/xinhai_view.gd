@@ -40,7 +40,11 @@ func setup(line):
 	for suffix in ["","_n","_arm"]:
 		trim.set_shader_parameter("brick"+suffix,line.city.masonry.get_shader_parameter("wall"+suffix))
 	line.city.canal.water.set_shader_parameter("full_detail",ultra)
-	Scan.bind(paving,"cement","stone_pavers")
+	# Keep all four linear channels. A is the photographed bed height.
+	const QUAY := "res://assets/two_city_v5/quay_"
+	paving.set_shader_parameter("cement",Scan.Surface.vram_plate(QUAY+"diff_1k.jpg"))
+	paving.set_shader_parameter("cement_n",Scan.Surface.vram_plate(QUAY+"nor_gl_1k.jpg",true))
+	paving.set_shader_parameter("cement_arm",Scan.Surface.vram_plate(QUAY+"armh.png"))
 	for key in ["asphalt","asphalt_n","metal","metal_n","metal_arm"]:
 		paving.set_shader_parameter(key,line.city.basic.get_shader_parameter(key))
 	for batch in [skyline,streets]:

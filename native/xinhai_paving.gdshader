@@ -3,9 +3,9 @@ shader_type spatial;
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
-uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap;
+uniform sampler2D cement : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D cement_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D aggregate_arm : repeat_enable, filter_linear_mipmap;
@@ -29,26 +29,37 @@ void vertex() {
 	metres = vec2(dot(world,TANGENT),dot(world,BINORMAL));
 }
 
-// The scan contains four 50 cm courses. Stagger along real bed joints.
-// Use the unbroken gradients so the UV jump does not fetch a grey mip.
-Ground xh_flags(vec2 p, vec2 dx, vec2 dy, bool turn, vec3 tint) {
+// Four 560 mm beds in a 2.24 m scan. Keep the fractured grout and
+// the contact shadow in register with the normal, including mirrored rows.
+Ground xh_flags(vec2 p, vec2 dx, vec2 dy, bool turn, vec3 tint, out float soak) {
 	vec2 a = turn ? p.yx : p;
-	vec2 du = (turn ? dx.yx : dx)*.5;
-	vec2 dv = (turn ? dy.yx : dy)*.5;
-	float row = floor(a.y*2.-.012);
-	float seed = xh_hash(vec2(row,3.));
-	float flip = seed>.52 ? 1. : -1.;
-	vec2 uv = vec2(a.x*.5*flip+seed,a.y*.5);
-	du.x *= flip;
-	dv.x *= flip;
+	float row = floor(a.y/.56);
+	float flip = xh_hash(vec2(row,3.))>.5 ? 1. : -1.;
+	vec2 scale = vec2(flip,1.)/2.24;
+	vec2 uv = a*scale;
+	uv.x += .25*floor(4.*xh_hash(vec2(row,15.)));
+	vec2 du = (turn ? dx.yx : dx)*scale;
+	vec2 dv = (turn ? dy.yx : dy)*scale;
 	vec3 scan = textureGrad(cement,uv,du,dv).rgb;
-	vec2 arm = textureGrad(cement_arm,uv,du,dv).rg;
+	vec4 armh = textureGrad(cement_arm,uv,du,dv);
 	vec2 tilt = xh_slope(textureGrad(cement_n,uv,du,dv).rg);
 	tilt.x *= flip;
-	float joint = 1.-smoothstep(.62,.87,arm.r);
-	vec3 granite = mix(scan*vec3(.86,1.05,1.41),vec3(xh_luma(scan)),.56);
-	granite *= tint*(.91+.17*seed)*(1.-.28*joint);
-	return Ground(granite,turn ? tilt.yx : tilt,arm.r,.93*arm.g,0.);
+	float width = max(length(dx),length(dy));
+	vec2 bed = fract(a/.56)-.5;
+	vec2 dist = (.5-abs(bed))*.56;
+	float edge = min(dist.x,dist.y);
+	float lip = (1.-smoothstep(.003,.016+width*.5,edge))*(1.-smoothstep(.012,.07,width));
+	float pore = 1.-smoothstep(.607,.708,armh.a);
+	float cut = max(lip*.91,pore*(1.-smoothstep(.74,.928,armh.r)));
+	float seed = xh_hash(floor(a/.56));
+	vec2 axis = dist.x<dist.y ? vec2(sign(bed.x),0.) : vec2(0.,sign(bed.y));
+	tilt = tilt*1.46+axis*lip*.29;
+	vec3 stone = scan*vec3(.58,.69,1.02)*tint;
+	stone *= mix(vec3(.83,.87,.94),vec3(1.14,1.06,.98),seed);
+	stone *= (1.-.51*cut)*(.93+.09*armh.r);
+	soak = max(pore*.64,cut);
+	return Ground(stone,turn ? tilt.yx : tilt,armh.r*(1.-.52*cut),
+		clamp(armh.g+.095*(seed-.5)-.12*soak,.46,.96),0.);
 }
 
 // A second, oblique repair course interrupts the repeated longitudinal
@@ -114,10 +125,11 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		// The distant ring needs only the dominant diffuse and its mip chain.
 		bool tar = road && lane<5.;
 		vec3 coarse = tar ? texture(asphalt,p/3.).rgb*vec3(.75,.83,.89) :
-			vec3(xh_luma(texture(cement,p*.5).rgb))*vec3(1.83,1.93,1.94);
+			vec3(xh_luma(texture(cement,p/2.24).rgb))*vec3(1.38,1.42,1.47);
 		return Ground(coarse,vec2(0.),1.,.81,0.);
 	}
 	vec4 site = street_site(p);
+	float soak = 0.;
 	Ground s;
 	if (road && lane<4.995) {
 		s = xh_road(p,lane,close_up,pixel,!turn);
@@ -142,14 +154,14 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		} else if (z>18.5) {
 			tint = vec3(1.86,1.79,1.62);
 		}
-		s = xh_flags(p,dx,dy,rotated,tint);
+		s = xh_flags(p,dx,dy,rotated,tint,soak);
 		if (!road && !bridge && abs(z-15.65)<.15) {
 			xh_tactile(s,vec2(p.x,z-15.65),pixel,b.x<4.2);
 			s.tilt.y *= sign(p.y);
 		}
 	}
 	if (close_up>0.) {
-		float joint = 1.-smoothstep(.59,.89,s.ao);
+		float joint = max(.72*soak,1.-smoothstep(.59,.89,s.ao));
 		if (!road && abs(z-18.38)<.57 && b.x>8.) {
 			float runoff = length(vec2(mod(local.x-.5*sign(p.y)+2.5,5.)-2.5,(z-18.38)*2.));
 			float rim = (1.-smoothstep(.27,.97,runoff))*close_up*step(b.x,46.);
@@ -161,8 +173,11 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		s.albedo *= mix(1.,.83+.31*patch,close_up)*(1.-.27*site.y*close_up);
 		s.ao *= 1.-.55*site.y*close_up;
 		if (!economy && site.x+joint>.17) xh_deposit(s,p,site.x*(.38+.78*patch),joint,close_up);
-		if (rain>0.) {
-			vec2 wet = xh_wetness(p,site.z,site.w,joint,rain);
+		// Spray stays near the canal lip. Only sheltered pores retain it
+		// on clear days. Ordinary streets still dry completely.
+		float spray = !road && !bridge ? (1.-smoothstep(10.,14.9,z))*(.24+.49*patch) : 0.;
+		if (rain>0. || spray>0.) {
+			vec2 wet = xh_wetness(p,site.z+.21*soak,site.w,joint,max(spray,rain));
 			xh_dampen(s,wet*close_up,road && lane<5. ? .82 : 1.);
 		}
 	}
@@ -196,7 +211,7 @@ void fragment() {
 			bump.xy = .5 + s.tilt*vec2(.5,-.5);
 			depth = 1.;
 		} else {
-			vec2 slab = metres*.5;
+			vec2 slab = metres/2.24;
 			color *= .32+3.45*texture(cement,slab).rgb;
 			rough = .79;
 			if (d<92.) {
