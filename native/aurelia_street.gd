@@ -4,6 +4,8 @@ const PROPS := ["painted_wooden_bench", "metal_trash_can", "fire_hydrant"]
 var meshes := {}
 var finishes := {}
 var lens_mesh := CylinderMesh.new()
+var gardens := preload("res://native/aurelia_art/gardens.gd").new()
+var branches := MultiMesh.new()
 var trees := MultiMesh.new()
 
 func _init():
@@ -38,7 +40,12 @@ func _planters():
 	bark.albedo_texture = load(path+"bark.jpg")
 	bark.normal_enabled = true
 	bark.normal_texture = load(path+"bark_normal.jpg")
-	bark.roughness = .88
+	bark.roughness_texture = load("res://assets/pbr_library/bark_arm_1k.jpg")
+	bark.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	bark.ao_enabled = true
+	bark.ao_texture = bark.roughness_texture
+	bark.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	tree.surface_set_material(0,bark)
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://native/aurelia_canopy.gdshader")
@@ -53,14 +60,34 @@ func _planters():
 		var p := Vector3(-11 if i<2 else 11,.81,-36 if i%2 else 36)
 		trees.set_instance_transform(i,Transform3D(basis,p))
 
+	source = load(path+"broadleaf_0_near.glb").instantiate()
+	part = source as MeshInstance3D
+	if not part: part = source.find_children("*","MeshInstance3D",true,false)[0]
+	var high := part.mesh.duplicate() as ArrayMesh
+	source.free()
+	high.surface_set_material(0,bark)
+	high.surface_set_material(1,leaves)
+	branches.transform_format = MultiMesh.TRANSFORM_3D
+	branches.mesh = high
+	branches.instance_count = trees.instance_count
+	for i in trees.instance_count: branches.set_instance_transform(i,trees.get_instance_transform(i))
+
 func furnish(body: StaticBody3D, manager, station: bool):
 	var foliage := MultiMeshInstance3D.new()
 	foliage.name = "PlanterTrees"
 	foliage.multimesh = trees
 	foliage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	foliage.visibility_range_end = 103.
+	foliage.visibility_range_begin = 51.
+	foliage.visibility_range_begin_margin = 0.
+	foliage.visibility_range_end = 126.
 	foliage.visibility_range_end_margin = 8.
 	body.add_child(foliage)
+	var close := MultiMeshInstance3D.new()
+	close.name = "PlaneTrees"
+	close.multimesh = branches
+	close.visibility_range_end = 51.
+	body.add_child(close)
+	gardens.finish(body)
 	for id in PROPS:
 		var placements: Array[Transform3D] = []
 		for side in [-1,1]:

@@ -4,6 +4,7 @@ extends RefCounted
 var street := ShaderMaterial.new()
 var podium := preload("res://native/aurelia_art/podium.gd").new()
 var lobby := ShaderMaterial.new()
+var quay: ShaderMaterial
 var curbs: ShaderMaterial
 var wall := ShaderMaterial.new()
 var previous_sky: Sky
@@ -32,6 +33,9 @@ func setup(city):
 	scan(street,"aggregate","aurelia_art/asphalt_05")
 	scan(street,"masonry","streets/concrete_slab_wall_02")
 	scan(street,"slab","aurelia_art/concrete_pavement_02")
+	quay = street.duplicate()
+	scan(quay,"slab","streets/stone_pavers")
+	quay.set_shader_parameter("paver_span",2.)
 	curbs = street.duplicate()
 	curbs.set_shader_parameter("joinery",true)
 	environment = city.scene.weather_environment.environment
@@ -66,7 +70,8 @@ func _bind(node: Node, city):
 	if node.material_override==city.tower_material or node.material_override==city.masonry:
 		node.material_override = wall
 	elif node.material_override==city.basic:
-		node.material_override = street
+		var p: Vector3 = node.get_parent().global_position
+		node.material_override = quay if p.x>=8200. else street
 
 func weather(city, night: bool, rain: bool, noon: bool):
 	var env := environment
@@ -102,7 +107,7 @@ func weather(city, night: bool, rain: bool, noon: bool):
 	for mat in [wall,city.tower_material,city.masonry]:
 		mat.set_shader_parameter("horizon",sky.sky_horizon_color)
 		mat.set_shader_parameter("zenith",sky.sky_top_color)
-	for mat in [wall,street,curbs,lobby]:
+	for mat in [wall,street,curbs,lobby,quay]:
 		mat.set_shader_parameter("night",float(night))
 		mat.set_shader_parameter("wet",float(rain))
 		mat.set_shader_parameter("horizon",sky.sky_horizon_color)

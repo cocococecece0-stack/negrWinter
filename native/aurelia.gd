@@ -98,7 +98,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				for side in [-1,1]:
 					var planter := base+Vector3(0,.4,side*6)
 					road.append([planter,Vector3(18,1,2),STONE,4])
-					road.append([planter+Vector3.UP*.85,Vector3(17,.86,1.8),Color("456955"),0])
+					manager.chapter.street.gardens.bed(planter)
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
 			# Public indoor galleries occupy selected podiums, with an open entrance.

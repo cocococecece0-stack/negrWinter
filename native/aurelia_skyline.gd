@@ -236,6 +236,8 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 	var orient := (0 if sx<0 else 3) if sz<0 else (1 if sx<0 else 2)
 	node.transform = Transform3D(Basis.from_scale(Vector3(dims.x*.05,1.,dims.y*.05))*Basis(Vector3.UP,orient*PI*.5),p-Vector3.UP*.09)
 
+	if area==2: body.get_parent().chapter.street.gardens.balcony(node.transform,variant)
+
 func _front(area: int, variant: int, floors: int) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
@@ -264,12 +266,7 @@ func _front(area: int, variant: int, floors: int) -> ArrayMesh:
 				var x := (k-1)*5.65
 				var y := 9.94+3.15*((k+variant+face)%2)
 				m.box(Vector3(x,y,.71),Vector3(4.53,.44,1.28),ALLOY,Kit.METAL)
-				for j in 5:
-					var h := .36+.12*posmod(k+j*3+face,5)
-					var plant := Vector3(x+j*.83-1.66,y+.21,.76)
-					var leaf := GREEN if j%2 else Color("678749")
-					m.taper(plant,h,.48,.29,leaf,Kit.PAINT,6)
-					m.taper(plant+Vector3.UP*h,.17,.29,.002,leaf,Kit.PAINT,6)
+				m.jamb(Vector3(x,y+.216,.71),Vector3(4.45,.035,1.16),Color("544537"),Kit.STONE)
 		elif area==3:
 			for j in 4:
 				m.beam(Vector3(-10+j*5.,6.3,.72),Vector3(-5+j*5.,15.6,.72),.26,.32,tint)

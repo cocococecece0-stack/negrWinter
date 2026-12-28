@@ -12,6 +12,7 @@ uniform sampler2D masonry_diff : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2D masonry_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D masonry_arm : filter_linear_mipmap, repeat_enable;
 uniform vec3 horizon : source_color;
+uniform float paver_span = 1.8;
 uniform float wet;
 uniform float night;
 uniform bool joinery = false;
@@ -117,7 +118,7 @@ void fragment(){
 		foot = max(foot,cap*(1.-smoothstep(.38,1.17,pier)));
 		float water = wet*(1.-.935*max(roof,max(cover,cap*.82)));
 		float shadow = 1.-.65*foot-.18*roof;
-		vec2 uv = metres*(road || line ? .5 : 1./1.8);
+		vec2 uv = metres*(road || line ? .5 : 1./paver_span);
 		vec3 arm;
 		float pond = 0.;
 		if(road || line) {

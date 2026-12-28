@@ -46,7 +46,7 @@ func _run():
 				for node in tile.get_children():
 					if node is MultiMeshInstance3D:
 						wall = wall or node.material_override==chapter.art.wall
-						street = street or node.material_override==chapter.art.street
+						street = street or node.material_override==(chapter.art.quay if area%2 else chapter.art.street)
 					if not node is MeshInstance3D: continue
 					var p: Vector3 = node.global_position-home
 					if maxf(absf(p.x),absf(p.z))>=1000.: continue
