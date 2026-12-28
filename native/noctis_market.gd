@@ -217,7 +217,7 @@ static func interior(body: Node3D, i: int, pivot: Node3D):
 			var base := Vector3(5.39*side,4.96,z-2.15)
 			m.taper(base,.38,.17,.47,M.BONE)
 			m.beam(base,Vector3(11.37*side,4.87,base.z),.21,.23,WALNUT,M.ASH)
-		m.beam(base+Vector3.UP*.23,base+Vector3(0,.23,4.32),.21,.28,WALNUT,M.ASH)
+			m.beam(base+Vector3.UP*.23,base+Vector3(0,.23,4.32),.21,.28,WALNUT,M.ASH)
 			if j==3:
 				m.beam(base+Vector3(0,.23,4.32),Vector3(11.37*side,4.87,base.z+4.32),.21,.23,WALNUT,M.ASH)
 		for angle: float in [-.38,.38]:

@@ -47,7 +47,7 @@ func _run():
 	var site := Node3D.new()
 	root.add_child(site)
 	Market.square(site,0)
-	Arcade.workshop(site)
+	Arcade.workshop(site,0)
 	Market.distant(site,0)
 	var procession := Node3D.new()
 	site.add_child(procession)
