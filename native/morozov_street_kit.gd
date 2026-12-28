@@ -123,6 +123,7 @@ static func window(m: Kit, repair: bool):
 # One CC0 scan per relay, released with the station tile. Normalise the
 # imported origin from bounds instead of assuming the author pivot is at grade.
 static func roadside(body: StaticBody3D, origin: Vector3, district: int, manager):
+	preload("res://native/morozov_props/street_stream.gd").install(manager)
 	var id := "metal_trash_can" if district in [0,1,4,5] else "fire_hydrant"
 	var source: Node = load("res://assets/scans/%s.glb" % id).instantiate()
 	var part: MeshInstance3D = source.find_children("*","MeshInstance3D",true,false)[0]
