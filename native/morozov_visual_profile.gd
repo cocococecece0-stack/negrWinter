@@ -194,6 +194,8 @@ static func atmosphere(city, mode: int):
 		preload("res://native/morozov_courtyard.gd").finish(city.scene,mode)
 		var dressing = city.scene.get_node_or_null("StreetDressing")
 		if dressing and dressing.foliage: dressing.foliage.set_shader_parameter("load_snow",frost)
+		if dressing and dressing.has_node("Kerbstones"):
+			dressing.get_node("Kerbstones").material_override.set_shader_parameter("frost",frost)
 	var fleet = city.scene.get_node_or_null("WinterStreet/ParkedCars")
 	if fleet: fleet.set_winter(kind==0,mode)
 	preload("res://native/morozov_surface_detail.gd").city_ground(city,kind==0,frost)

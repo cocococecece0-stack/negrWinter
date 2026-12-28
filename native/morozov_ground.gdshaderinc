@@ -70,10 +70,25 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec2 watershed = mat2(vec2(.8,.6),vec2(-.6,.8))*uv_m;
 	vec2 tile = (16.+fract(watershed/11.7)*736.)/1536.;
 	float basin = textureLod(ground_ch,tile,clamp(log2(max(1.,footprint*63.)),0.,4.)).a;
-	if (yard && abs(pos.y)<21. && abs(pos.x)<5.) {
+	// The two-metre threshold blends back into the road batch at the
+	// boundary. Only pixels inside that threshold calculate both finishes.
+	float yard_weight = (1.-smoothstep(18.8,21.,abs(pos.y)))*(1.-smoothstep(4.84,5.,abs(pos.x)));
+	vec3 approach = albedo;
+	float response = rough;
+	vec3 slope = normal_map;
+	float depth = strength;
+	float shade = ao;
+	if (yard_weight>0.) {
 		ploughed_lane(pos,uv_m,detail,scan,salt_ch,salt_xyar,storm,basin,slop,drift,
-			albedo,rough,normal_map,strength,ao);
-		return;
+			approach,response,slope,depth,shade);
+		if (yard_weight>=1.) {
+			albedo = approach;
+			rough = response;
+			normal_map = slope;
+			strength = depth;
+			ao = shade;
+			return;
+		}
 	}
 	float broken = .69*(basin-.60)+.32*(grain-.62);
 	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
@@ -148,6 +163,13 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 			if (lateral) mark.xy = mark.yx;
 			press_snow(mark,visible*(.31+.63*packed)*(1.-.32*storm),albedo,rough,normal_map,ao);
 		}
+	}
+	if (yard_weight>0.) {
+		albedo = mix(albedo,approach,yard_weight);
+		rough = mix(rough,response,yard_weight);
+		normal_map = mix(normal_map,slope,yard_weight);
+		strength = mix(strength,depth,yard_weight);
+		ao = mix(ao,shade,yard_weight);
 	}
 }
 

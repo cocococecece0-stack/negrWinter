@@ -38,7 +38,10 @@ static func bind(target: ShaderMaterial, prefix: String, id: String, active := t
 			if SETS[id][3]>=0:
 				plate = load("res://native/north/street.gd")._plate(path(id,i))
 			else:
-				plate = Maps.vram_plate(path(id,i),i==1)
+				# These scans are dielectrics. Share the road's RG-only
+				# software decode. The GPU keeps all native ORM channels.
+				var dielectric := i==2 and id in ["ice","snow","wet_lane","oak","marble"]
+				plate = Maps.vram_plate(path(id,i),i==1,dielectric)
 		target.set_shader_parameter(prefix+"_"+CHANNELS[i],plate)
 
 static func finish(id: String) -> ORMMaterial3D:
