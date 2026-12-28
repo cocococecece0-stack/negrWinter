@@ -1,5 +1,11 @@
 # Состояние проекта
 
+## Четыре города · игровая проверка, Draft PR #70
+
+[C] [PR #70](https://github.com/cocococecece0-stack/negrWinter/pull/70) объединяет точные версии #67, #68 и #69. Ветка `work/four-city-gameplay-qa`. Игровой SHA `2dd390c75fc172910766c5534c433d2029841318`.
+
+[T] [Реестр 15 исправлений и условия проверки](FOUR_CITY_GAMEPLAY_QA.md). Godot 4.7.2, четыре города. Визуальная проверка и испытания на физическом iPhone отдельно.
+
 ## Аурелия · четыре района, Draft PR #68
 
 [C] [PR #68](https://github.com/cocococece0-stack/negrWinter/pull/68) из work/aurelia-citywide-art-v1 в work/two-city-v5-visual-corrections, база #67 `9696096`. Игровой SHA `fd3666d`. Изменены генераторы и ресурсы Аурелии. Общие библиотеки и другие города не менялись.
