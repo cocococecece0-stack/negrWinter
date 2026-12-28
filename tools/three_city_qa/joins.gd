@@ -60,7 +60,7 @@ func _run():
 func _xinhai():
 	var view := preload("res://native/xinhai_view.gd")
 	var tile := Node.new()
-	for pair in [[84.,false],[85.8,false],[87.,true],[84.8,true],[84.,false]]:
+	for pair in [[84.,false],[85.,false],[85.1,true],[84.8,true],[84.,false]]:
 		assert(view.in_ring(tile,pair[0])==pair[1])
 	tile.free()
 	var garden := preload("res://native/xinhai_garden_water.gd").new()

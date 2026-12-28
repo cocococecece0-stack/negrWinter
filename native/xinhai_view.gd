@@ -101,7 +101,8 @@ static func _upload(mm: MultiMesh, data: PackedFloat32Array, stride: int):
 # A cell owns its hysteresis state, released with the streamed tile.
 static func in_ring(tile: Node, distance: float) -> bool:
 	var previous_far := bool(tile.get_meta("xh_ring",distance>85.))
-	var far := distance>(84.25 if previous_far else 86.25)
+	# Preserve the original 85 m upper bound. Only delay re-entry.
+	var far := distance>(84.25 if previous_far else 85.)
 	if far!=previous_far or not tile.has_meta("xh_ring"):
 		tile.set_meta("xh_ring",far)
 	return far
