@@ -172,7 +172,12 @@ void fragment(){
 			base *= (.53+1.12*aerial.b)*(1.-.30*rut)*(1.-.47*crack);
 			// Rubber deposits start on the approach to each stop bar. The
 			// aggregate and plate height interrupt the narrow tread shoulders.
-			float approach = smoothstep(8.,11.,along)*(1.-smoothstep(12.,21.,along));
+			// The stop bar is on the incoming half of the road only.
+			// Rotate the offset with the four signal arms; the two sealed
+			// lift approaches have no stop bar or braking deposit.
+			float inbound = side.y>side.x ? p.x*sign(p.y) : -p.y*sign(p.x);
+			float controlled = (tile.y==-1. && (tile.x==0. || tile.x==1.)) ? 0. : 1.;
+			float approach = controlled*step(.1,inbound)*smoothstep(10.6,11.4,along)*(1.-smoothstep(13.,22.,along));
 			float tire = approach*(1.-smoothstep(.05,.135,trough+.07*(aerial.r-.5)));
 			float chips = smoothstep(.05,.31,arm.g-relief+.44*(1.-arm.r));
 			float grit = smoothstep(.14,.59,1.-arm.r+.33*crack);

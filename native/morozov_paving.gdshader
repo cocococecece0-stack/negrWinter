@@ -283,6 +283,15 @@ void fragment(){
 		float wear = smoothstep(.65,.84,scuff)*near_detail;
 		colour *= (.78-.57*wear);
 		rough = .73+.19*wear;
+		// A zebra is paint, not an opaque plate above the wheel lanes.
+		// Use the existing concrete/asphalt roughness as the chip mask,
+		// and leave the snow, primary tread normals and puddles untouched.
+		vec2 block = abs(mod(world.xz+50.,100.)-50.);
+		float lane = min(block.x,block.y);
+		float track = 1.-smoothstep(.095,.30,abs(abs(lane-3.38)-.88));
+		float chips = track*smoothstep(.61,.86,scuff)*(1.-smoothstep(20.,48.,distance_m));
+		colour = mix(colour,vec3(.059,.068,.077),chips*.84);
+		rough = mix(rough,.59, chips*.68);
 	}
 	if (frost>0. && top>.5 && world.y<.03 && distance_m<85.) {
 		if (abs(world.x)<5. && abs(world.z)<20.) {

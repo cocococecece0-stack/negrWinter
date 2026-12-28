@@ -123,7 +123,25 @@ void fragment(){
 				ao *= 1.-.31*low;
 				rough = mix(rough,.44,film*.81);
 				bump.xy = .5+(bump.xy-.5)*(1.29-.54*film);
-				float rubber = tyre*smoothstep(.26,.87,grit.y+.38*(1.-arm.x));
+				// This is the single electric forklift parked in the north-west
+				// bay; local rear axle (-1.68, +/- .687) faces towards -X.
+				// A reversing arc starts tangent to the actual rear tyres.
+				vec2 rear = site.xz-vec2(-15.32,7.);
+				float t = clamp(rear.x/6.8,0.,1.);
+				float fall = t*t*(3.-2.*t);
+				float slope = 1.9*6.*t*(1.-t)/6.8;
+				float across_path = (rear.y+1.9*fall)*inversesqrt(1.+slope*slope);
+				float gap = abs(abs(across_path)-.687);
+				float pressure = smoothstep(-.46,.15,rear.x)*(1.-smoothstep(5.5,6.8,rear.x));
+				float bay_rut = (1.-smoothstep(.061,.148,gap))*pressure;
+				float rubber = max(tyre,bay_rut)*smoothstep(.26,.87,grit.y+.38*(1.-arm.x));
+				// Twin fork scuffs from loading pallets. Preserve recesses in
+				// the scan and the concrete saw cuts, not immaculate stripes.
+				vec2 fork = site.xz-vec2(-19.05,7.);
+				float nick = (1.-smoothstep(.012,.052,abs(abs(fork.y)-.447)))
+					*smoothstep(-2.66,-1.82,fork.x)*(1.-smoothstep(.12,.59,fork.x))
+					*(1.-joint)*smoothstep(.32,.76,bed.g);
+				rgb = mix(rgb,rgb*1.34+vec3(.021,.018,.014),nick*near_m);
 				vec2 patch = site.xz-vec2(west ? -13.1 : 27.8,west ? 1.74 : -2.04);
 				float oil = 1.-smoothstep(.49,.92,length(patch*vec2(.68,1.35))+.44*(grit.y-.5)+.23*(arm.x-.7));
 				rgb *= 1.-.34*rubber;
