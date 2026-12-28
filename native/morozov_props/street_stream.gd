@@ -27,7 +27,9 @@ static func install(city):
 func _weather(mode: int):
 	_light_eye = Vector3.INF
 	_pool.active = mode==1
-	if not _pool.active: _pool.blackout()
+	if not _pool.active:
+		_pool.blackout()
+	_reflect(get_parent().basic)
 	_eye = Vector3.INF
 	for id in _batches:
 		Kit.finish(id).set_shader_parameter("service_power",1. if mode==1 else 0.)
@@ -122,11 +124,24 @@ func _rebuild(city) -> void:
 	_verge.rebuild(self,city,_poses)
 	_weather(city.scene.get_node("Weather").mode)
 
+# Mirror only two emitter records, including on desktop. No probe or
+# viewport attachment. Inactive lights never leave a stale highlight.
+func _reflect(material: ShaderMaterial):
+	for i in 2:
+		var socket := Vector4.ZERO
+		if i<_pool.lights.size() and _pool.lights[i].visible:
+			var lamp := _pool.lights[i]
+			var p: Vector3 = lamp.global_position
+			socket = Vector4(p.x,p.y,p.z,lamp.light_energy/17.8)
+		material.set_shader_parameter("socket_a" if i==0 else "socket_b",socket)
+
 func _process(_dt: float):
 	var city = get_parent()
 	var tile: Node = city.tiles.get(city.center)
 	if not tile:
-		if _pool.active and _light_eye.is_finite(): _pool.blackout()
+		if _pool.active and _light_eye.is_finite():
+			_pool.blackout()
+			_reflect(city.basic)
 		_light_eye = Vector3.INF
 		_eye = Vector3.INF
 		return
@@ -135,7 +150,10 @@ func _process(_dt: float):
 		_rebuild(city)
 		_eye = Vector3.INF
 	if _poses.is_empty():
-		_pool.blackout()
+		if _light_eye.is_finite():
+			_pool.blackout()
+			_reflect(city.basic)
+			_light_eye = Vector3.INF
 		return
 	var cam := get_viewport().get_camera_3d()
 	if not cam: return
@@ -143,6 +161,7 @@ func _process(_dt: float):
 	if _pool.active and pos.distance_squared_to(_light_eye)>.0064:
 		_light_eye = pos
 		_pool.update(self,pos,_poses,STYLES)
+		_reflect(city.basic)
 	var forward := -cam.global_basis.z
 	var projection := cam.get_camera_projection()
 	if (pos.distance_squared_to(_eye)<.64 and forward.dot(_look)>.999

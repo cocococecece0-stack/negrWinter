@@ -138,3 +138,21 @@ vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_
 	town = mix(town,vec3(dot(town,vec3(.28,.60,.12))),.36+.52*dark);
 	return town*cover*mix(vec3(.31,.34,.38),vec3(.42,.39,.35),dark);
 }
+
+// Actual downlight centres and fade weights in this tile stream. A rough
+// plane sees a long, narrow image at grazing incidence. Resolve in the
+// eye's horizontal basis to avoid a divide by the ray's elevation.
+uniform vec4 socket_a = vec4(0.);
+uniform vec4 socket_b = vec4(0.);
+float socket_image(vec4 lamp, vec3 point_m, vec3 to_eye, float range_m, vec2 slope, float roughness) {
+	if (lamp.w<=.001) return 0.;
+	vec3 source = lamp.xyz-point_m;
+	float aperture = 1.-smoothstep(5.4,7.6,length(source.xz));
+	vec3 half_ray = normalize(normalize(source)+to_eye);
+	vec2 forward = to_eye.xz/max(.001,length(to_eye.xz));
+	vec2 error = half_ray.xz-slope;
+	vec2 width = vec2(.049,.153)+vec2(.20,.45)*roughness*roughness;
+	vec2 d = vec2(dot(error,vec2(forward.y,-forward.x)),dot(error,forward))/width;
+	float den = 1.+dot(d,d);
+	return lamp.w*aperture*smoothstep(.6,1.6,range_m)*(.72/(den*den)+.28/den);
+}

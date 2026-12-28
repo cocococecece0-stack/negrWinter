@@ -288,6 +288,17 @@ void fragment(){
 			occlusion *= 1.-shadow;
 			rough = mix(rough,.86,shadow);
 		}
+		// Static footplate positions match StreetStream.layout(), including
+		// the absent inner posts in the starter cell.
+		if (distance_m<26.) {
+			vec2 cell = abs(mod(world.xz+50.,100.)-50.);
+			float dz = abs(abs(cell.y-29.)-10.);
+			if (max(abs(world.x),abs(world.z))<50.) dz = abs(cell.y-39.);
+			float foot = length(vec2(cell.x-7.5,dz));
+			float contact = (1.-smoothstep(.09,.51,foot))*(1.-smoothstep(18.,26.,distance_m));
+			colour *= 1.-.58*contact;
+			occlusion *= 1.-.86*contact;
+		}
 		if (rough<.38 && distance_m<37.) {
 			vec3 eye = normalize(CAMERA_POSITION_WORLD-world);
 			vec3 n = normalize(vec3((bump.x-.5)*strength,1.,(.5-bump.y)*strength));
@@ -295,6 +306,14 @@ void fragment(){
 			float f = .036+.68*pow(1.-clamp(dot(n,eye),0.,1.),5.);
 			float smooth_ice = (1.-smoothstep(.18,.38,rough))*(1.-smoothstep(22.,37.,distance_m));
 			radiance += ice_image(ray,world.xz,float(winter_night),rough,distance_m)*f*smooth_ice;
+		}
+		if (winter_night && distance_m<19. && rough<.66) {
+			vec3 eye = normalize(CAMERA_POSITION_WORLD-world);
+			vec2 tilt = (bump.xy-.5)*vec2(1.,-1.)*strength;
+			float shine = socket_image(socket_a,world,eye,distance_m,tilt,rough)
+				+socket_image(socket_b,world,eye,distance_m,tilt,rough);
+			float film = 1.-smoothstep(.14,.66,rough);
+			radiance += vec3(1.34,.70,.26)*shine*film*occlusion*(1.-smoothstep(13.,19.,distance_m));
 		}
 		if (winter_night) {
 			// Broad indirect bounce. Direct and specular are evaluated by
