@@ -25,6 +25,11 @@ func _run():
 	assert(cell.get_node("CloudPagoda").mesh==garden.tower)
 	assert(garden.tower.get_aabb().position.y>11.31)
 	assert(cell.get_node("BambooWalk").get_node("TeaDrawers").multimesh.instance_count==2)
+	var caps: MultiMesh = cell.get_node("BambooWalk/LotusCaps").multimesh
+	assert(caps.instance_count==32 and caps.mesh.get_surface_count()==1)
+	assert(is_equal_approx(caps.mesh.get_aabb().size.y,.218))
+	var metal: StandardMaterial3D = caps.mesh.surface_get_material(0)
+	assert(metal.normal_enabled and metal.ao_enabled and metal.albedo_texture.get_width()==512)
 	assert(cell.get_node("BambooWalk").get_node("LilyBridges").mesh==garden.court)
 	assert(cell.get_node("IrrigationBeds").mesh==garden.nursery)
 	var high: bool = not city.Visual.mobile() and city.Visual.selected()==preload("res://native/quality.gd").ULTRA

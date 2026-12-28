@@ -1,4 +1,9 @@
 shader_type spatial;
+#include "res://native/xinhai_surfaces/weather.gdshaderinc"
+#include "res://native/xinhai_surfaces/ripples.gdshaderinc"
+uniform sampler2D soil : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D soil_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D soil_r : repeat_enable, filter_linear_mipmap;
 // One opaque finish for the garden joinery. UV.x follows ArchitectureMesh.
 uniform sampler2D wood : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D wood_n : hint_normal, repeat_enable, filter_linear_mipmap;
@@ -19,6 +24,7 @@ varying flat vec3 dye;
 void vertex(){
 	p = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz - vec3(12000.,0.,-300.);
 	kind = UV.x;
+	if (kind==13.) VERTEX.y += .104*swell(p.xz*2.4,TIME*.67).x;
 	dye = COLOR.rgb*COLOR.rgb;
 	vec3 axis = abs(NORMAL.y)>.9 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	TANGENT = normalize(cross(axis,NORMAL));
@@ -40,8 +46,10 @@ void fragment(){
 	vec3 wn = mat3(INV_VIEW_MATRIX)*NORMAL;
 	float z = abs(p.z);
 	float x = p.x+20.;
-	bool shelter = abs(x)<6.93 && z<7.17 && p.y<5.3;
-	float damp = wet && !shelter ? .29+.71*max(0.,wn.y) : 0.;
+
+	float exposed = p.y>5.3 ? 1. : xh_garden_exposure(p.xz);
+	float damp = wet ? (.22+.78*max(0.,wn.y))*exposed : 0.;
+	float film = 0.;
 	bool floor_tile = kind==12.;
 	bool pool = kind==13.;
 	if (kind==0. || floor_tile){
@@ -62,6 +70,11 @@ void fragment(){
 		c = mix(c,vec3(.058,.12,.031),moss*.85);
 		dark *= 1.-.39*joint;
 		if (floor_tile){
+			if (wet){
+				vec2 sat = xh_wetness(p.xz-vec2(0.,300.),.086*joint,exposed,1.-arm.r,1.);
+				damp = sat.x;
+				film = sat.y;
+			}
 			float line = abs(z-(p.x>15. ? 3.21 : 3.84));
 			float aa = clamp(fwidth(z),.007,.17);
 			float border = 1.-smoothstep(.21,.21+aa,line);
@@ -75,14 +88,23 @@ void fragment(){
 		}
 		c *= mix(.71,1.,dark);
 	} else if (kind==7.){
-		vec2 st = uv_m*vec2(.48,.61);
+		bool vertical = abs(wn.y)<.24;
+		vec2 st = (vertical ? uv_m.yx : uv_m)*vec2(.49,.85);
 		vec3 grain = texture(wood,st).rgb;
 		vec2 arm = texture(wood_arm,st).rg;
 		n = texture(wood_n,st).rgb;
+		if (vertical) n.xy = n.yx;
 		dark = arm.r;
 		c = mix(c,c*(.32+grain*3.8)+.18*grain,closeup);
 		c *= .77+.28*arm.r;
-		rough = .29+.47*arm.g;
+		float lacquer = smoothstep(.026,.164,c.r-c.g);
+		rough = mix(.37+.47*arm.g,.152+.15*arm.g,lacquer);
+	} else if (kind==15.) {
+		vec2 st = p.xz/3.15;
+		c = texture(soil,st).rgb*.56;
+		n = texture(soil_n,st).rgb;
+		rough = .49+.34*texture(soil_r,st).r;
+		dark = .79;
 	} else if (kind==8.) {
 		float chase = texture(filigree,uv_m*.59).r;
 		c = mix(c*.54,vec3(.69,.39,.115),smoothstep(.28,.69,chase));
@@ -97,49 +119,44 @@ void fragment(){
 		float joint = smoothstep(.88,.99,fract(st.y*2.85));
 		c *= 1.28+fade*(.29*flute-.42*joint);
 		n.x += .29*fade*sin(6.28318*rib);
-		rough = .31-.14*damp;
+		vec2 glaze = texture(stone_arm,st*.56).rg;
+		n.xy += .19*(texture(stone_n,st*.56).xy-.5);
+		c *= .78+.25*glaze.r;
+		rough = .179+.168*glaze.g+.14*joint*fade-.069*damp;
 	} else if (kind==3.) {
 		glow = c*(night ? 2.13 : .64);
 	} else if (kind==1.) {
-		metal = .62;
-		rough = .33;
+		vec2 patina = texture(wood_arm,uv_m*2.).rg;
+		metal = .84*patina.r;
+		rough = .174+.29*patina.g;
 	} else if (kind==14.) {
 		// Backlit thin leaves and petals keep some colour inside a shaded pool.
 		glow = c*(night ? .16 : .31);
 		rough = .52;
 	} else if (pool) {
-		vec2 waves = texture(stone_n,p.xz*.24+TIME*vec2(.018,.011)).rg-.5;
-		if (ultra) waves += texture(stone_n,p.zx*.57-TIME*.012).rg-.5;
-		n.xy += waves*(wet ? .34 : .14);
-		float depth = texture(stone,p.xz*.35+waves*.14).g;
-		c = mix(vec3(.019,.082,.067),vec3(.076,.244,.167),depth);
+		float pixel = length(fwidth(p.xz));
+		vec2 slope = capillaries(p.xz*1.7,TIME*.81,pixel*1.7,ultra);
+		if (wet && pixel<.087) slope += impact(p.xz*3.2,TIME*2.1)*.11*exposed;
+		n.xy += vec2(-slope.x,slope.y)*.68;
+		float depth = texture(stone,p.xz*.35+slope*.14).g;
+		c = mix(vec3(.015,.061,.054),vec3(.063,.178,.127),depth);
+		SPECULAR = .32;
 		float fringe = abs(mod(p.x+23.,6.)-3.);
 		float ledge = min(1.67-abs(z-7.),2.4-fringe);
 		if (p.x>15.) ledge = min(1.96-abs(z-6.),6.96-abs(p.x-32.));
 		dark = .44+.56*smoothstep(.03,.34,ledge);
 		c *= dark;
-		rough = .21;
+		rough = wet ? .146 : .091;
 	}
-	if ((floor_tile && damp>.1) || pool || kind==9.){
-		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-		ray.xz += (n.xy-.5)*(pool ? .68 : .24);
-		vec3 sky = mix(horizon,zenith,smoothstep(.01,.71,ray.y));
-		vec2 hit = p.xz+ray.xz*(5.1-p.y)/max(.075,ray.y);
-		float cover = footprint(hit+vec2(20.,0.),vec2(7.3,7.5));
-		float kiosk = footprint(abs(hit+vec2(20.,0.))-vec2(12.,7.),vec2(3.12,2.51));
-		float occlusion = smoothstep(-.66,.66,min(cover,kiosk));
-		if (kind!=9.){
-			sky = mix(vec3(.075,.039,.016),sky,occlusion);
-			vec2 lamp = abs(p.xz+vec2(20.,0.)+ray.xz*(3.15-p.y)/max(.075,ray.y));
-			float glint = length(vec2(abs(lamp.x-6.),lamp.y-4.38));
-			sky += vec3(1.,.37,.085)*(night ? 3. : 1.1)*(1.-smoothstep(.08,.63,glint));
-		}
-		float grazing = pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.);
-		glow += sky*dark*(.09+.79*grazing)*(pool ? .31 : (kind==9. ? .29 : .37*damp));
-	}
+	// Opaque pools receive the renderer's sky and reflection probes.
 	if (kind!=3. && !pool){
 		c *= 1.-.25*damp;
-		rough = mix(rough,.23,.74*damp);
+		if (floor_tile) {
+			rough = mix(mix(rough,.44,damp),.082,film);
+			n.xy = mix(n.xy,vec2(.5),.76*film);
+		} else {
+			rough *= 1.-.21*damp;
+		}
 		if (night) glow += c*vec3(.105,.081,.061);
 	}
 	ALBEDO = c;

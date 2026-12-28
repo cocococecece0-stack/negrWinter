@@ -11,7 +11,7 @@ var capture: ReflectionProbe
 var last_site := -1
 var previous := {}
 
-const ENV_KEYS := ["tonemap_mode","tonemap_agx_white","fog_mode","fog_depth_begin",
+const ENV_KEYS := ["tonemap_mode","tonemap_agx_white","fog_mode","fog_density","fog_depth_begin",
 	"fog_depth_end","fog_depth_curve","glow_intensity","glow_bloom","fog_sky_affect"]
 const SUN_KEYS := ["shadow_bias","shadow_normal_bias","shadow_blur"]
 
@@ -26,6 +26,9 @@ func _local_light(env: Environment, sun: DirectionalLight3D, sky: ProceduralSkyM
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 25. if mode!=3 else 21.
 	env.fog_depth_end = [354.,268.,395.,227.][mode]
+	# Godot resets density to 1 when switching to depth fog. It is now
+	# opacity at the far end, independent of the exponential coefficient.
+	env.fog_density = [.53,.63,.46,.72][mode]
 	env.fog_depth_curve = 1.39
 	env.fog_sky_affect = .65
 	env.glow_intensity = .31 if mode==1 else .205
@@ -109,7 +112,6 @@ func _on_weather(preset: int):
 		sky.ground_bottom_color = Color("52404b")
 		sky.sun_angle_max = 4.2
 		env.fog_light_color = Color("d29879")
-		env.fog_density = .0021
 		env.ambient_light_color = Color("acc0db")
 		env.ambient_light_energy = .55
 		env.tonemap_exposure = .98
@@ -123,7 +125,6 @@ func _on_weather(preset: int):
 		sky.ground_horizon_color = sky.sky_horizon_color
 		sky.ground_bottom_color = sky.sky_top_color.darkened(.42)
 		env.fog_light_color = Color("162541") if night else sky.sky_horizon_color
-		env.fog_density = .0024 if night else (.0042 if wet else .00165)
 		env.ambient_light_color = Color("657fa3") if night else Color("afc2d6")
 		env.ambient_light_energy = .33 if night else (.66 if wet else .64)
 		env.tonemap_exposure = 1.02 if night else .91
