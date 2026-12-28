@@ -19,8 +19,9 @@ layout(local_size_x=1) in;
 layout(set=0,binding=0,std430) buffer Trace { vec4 records[]; };
 """ + kernel + bend.substr(bend.find("global uniform")).replace("global uniform ","") + """
 void main() {
-	int id = int(gl_GlobalInvocationID.x)*7;
+	int id = int(gl_GlobalInvocationID.x)*9;
 	flora_body = records[id];
+	flora_weather = vec4(0.);
 	flora_trail1 = records[id+1];
 	flora_trail2 = records[id+2];
 	flora_trail3 = records[id+3];
@@ -42,6 +43,17 @@ void main() {
 	next_tree[3].x=6.;
 	vec3 other = bend_plant(limb,next_tree,.11*branch_flex(limb),0.)-limb;
 	records[id+6] = vec4(error,length(crown),length(crown-other),length(bend_plant(tip,mat4(1.),.127,0.)-tip));
+	// Keep the exact same point and flex in each test. This isolates the
+	// species kernel and its weather damping from the authored mesh weights.
+	vec3 root2=vec3(0.);
+	vec2 fir = breeze(limb,root2,flora_wind,flora_weather,FIR_RESPONSE,1.);
+	vec2 oak = breeze(limb,root2,flora_wind,flora_weather,TREE_RESPONSE,1.);
+	vec2 cane = breeze(limb,root2,flora_wind,flora_weather,BAMBOO_RESPONSE,1.);
+	vec2 hedge = breeze(limb,root2,flora_wind,flora_weather,SHRUB_RESPONSE,1.);
+	records[id+7] = vec4(length(fir-oak),length(oak-cane),length(cane-hedge),length(fir));
+	vec2 snow = breeze(limb,root2,flora_wind,vec4(0.,1.,0.,0.),FIR_RESPONSE,1.);
+	vec2 rain = breeze(limb,root2,flora_wind,vec4(1.,0.,0.,0.),FIR_RESPONSE,1.);
+	records[id+8] = vec4(length(snow),length(rain),0.,0.);
 }
 """
 	var code := rd.shader_compile_spirv_from_source(src)
@@ -55,8 +67,7 @@ void main() {
 		sim.clock = i*STEP
 		sim.track(Vector3((i-24)*STEP*8.,.81,0.),false)
 		data.append_array(sim.samples)
-		data.append(Vector4.ZERO)
-		data.append(Vector4.ZERO)
+		for slot in 4: data.append(Vector4.ZERO)
 	sim.free()
 	var bytes := data.to_byte_array()
 	var buffer := rd.storage_buffer_create(bytes.size(),bytes)
@@ -82,9 +93,14 @@ void main() {
 	var crown := 0.
 	var difference := 0.
 	var grass := 0.
+	var separation := Vector3.ZERO
 	for i in COUNT:
-		var shift := results[i*7+5]
-		var check := results[i*7+6]
+		var shift := results[i*9+5]
+		var check := results[i*9+6]
+		var species := results[i*9+7]
+		var weather := results[i*9+8]
+		assert(weather.x<weather.y and weather.y<species.w)
+		separation += Vector3(species.x,species.y,species.z)/COUNT
 		assert(shift.y==0. and shift.w==0. and check.x==0.)
 		if shift.length()>.0001:
 			if first<0: first=i
@@ -94,6 +110,8 @@ void main() {
 		crown = maxf(crown,check.y)
 		difference = maxf(difference,check.z)
 		grass = maxf(grass,check.w)
+	assert(separation[separation.min_axis_index()]>.08)
+	print("SPECIES mean delta at unit flex ",separation)
 	print("RESPONSE first=",first," last=",last," peak_m=",peak," rebound_m=",rebound,
 		" crown_m=",crown," neighbours_m=",difference," blade_m=",grass)
 	assert(first==20 and last<54 and rebound<0. and peak>.09)
