@@ -1,6 +1,7 @@
 extends RefCounted
 ## The street furniture and planted verges are culled per streamed tile.
 const PROPS := ["painted_wooden_bench", "metal_trash_can", "fire_hydrant"]
+var tables: Array[Transform3D] = []
 var arcade: Array[Transform3D] = []
 var meshes := {}
 var finishes := {}
@@ -8,23 +9,38 @@ var lens_mesh := CylinderMesh.new()
 var gardens := preload("res://native/aurelia_art/gardens.gd").new()
 var branches := MultiMesh.new()
 var trees := MultiMesh.new()
+var planted: Array[Transform3D] = []
 
 func _init():
 	lens_mesh.top_radius = .136
 	lens_mesh.bottom_radius = .136
 	lens_mesh.height = .072
 	lens_mesh.radial_segments = 12
-	for id in PROPS:
-		var source: Node = load("res://assets/scans/%s.glb" % id).instantiate()
-		var model: MeshInstance3D = source.find_children("*","MeshInstance3D",true,false)[0]
+	var mobile := preload("res://native/morozov_visual_profile.gd").mobile()
+	for id in PROPS+["bistro"]:
+		var file: String = "aurelia_art/bistro" if id=="bistro" else "scans/"+id
+		var source: Node = load("res://assets/%s.glb" % file).instantiate()
+		var model: MeshInstance3D = source if source is MeshInstance3D else source.find_children("*","MeshInstance3D",true,false)[0]
 		meshes[id] = model.mesh
 		source.free()
+		# Reuse the resident campaign bench sheets. The other two street
+		# scans only need 512px maps on mobile.
+		var compact: bool = id=="bistro" or (mobile and id!="painted_wooden_bench")
+		var path := "res://assets/aurelia_art/%s_"%id
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = load("res://assets/%s_diff_1k.jpg" % id)
+		mat.albedo_texture = load(path+"diff.png" if compact else "res://assets/%s_diff_1k.jpg"%id)
 		mat.normal_enabled = true
-		mat.normal_texture = load("res://assets/%s_nor_gl_1k.jpg" % id)
+		mat.normal_texture = load(path+"nor_gl.png" if compact else "res://assets/%s_nor_gl_1k.jpg"%id)
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		mat.roughness = .76
+		var orm: Texture2D = load(path+"arm.png")
+		mat.ao_enabled = true
+		mat.ao_texture = orm
+		mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		mat.roughness_texture = orm
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		mat.metallic = 1.
+		mat.metallic_texture = orm
+		mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		finishes[id] = mat
 	_planters()
 
@@ -59,7 +75,8 @@ func _planters():
 		var scale_value := .43+.04*posmod(i*3,4)
 		var basis := Basis(Vector3.UP,i*1.73).scaled_local(Vector3.ONE*scale_value)
 		var p := Vector3(-11 if i<2 else 11,.81,-36 if i%2 else 36)
-		trees.set_instance_transform(i,Transform3D(basis,p))
+		planted.append(Transform3D(basis,p))
+		trees.set_instance_transform(i,planted[i])
 
 	source = load(path+"broadleaf_0_near.glb").instantiate()
 	part = source as MeshInstance3D
@@ -71,7 +88,7 @@ func _planters():
 	branches.transform_format = MultiMesh.TRANSFORM_3D
 	branches.mesh = high
 	branches.instance_count = trees.instance_count
-	for i in trees.instance_count: branches.set_instance_transform(i,trees.get_instance_transform(i))
+	for i in trees.instance_count: branches.set_instance_transform(i,planted[i])
 
 func furnish(body: StaticBody3D, manager, station: bool):
 	var foliage := MultiMeshInstance3D.new()
@@ -82,12 +99,19 @@ func furnish(body: StaticBody3D, manager, station: bool):
 	foliage.visibility_range_begin_margin = 0.
 	foliage.visibility_range_end = 126.
 	foliage.visibility_range_end_margin = 8.
+	foliage.hide()
 	body.add_child(foliage)
 	var close := MultiMeshInstance3D.new()
 	close.name = "PlaneTrees"
 	close.multimesh = branches
 	close.visibility_range_end = 51.
+	close.hide()
 	body.add_child(close)
+	var sources := {"canopy":planted}
+	if not tables.is_empty():
+		sources["bistro"] = tables.duplicate()
+		tables.clear()
+	body.set_meta("street_props",sources)
 	gardens.finish(body)
 	for id in PROPS:
 		var placements: Array[Transform3D] = []
@@ -122,6 +146,8 @@ func furnish(body: StaticBody3D, manager, station: bool):
 		batch.material_override = finishes[id]
 		batch.visibility_range_end = 115
 		batch.visibility_range_end_margin = 8
+		sources[id] = placements
+		batch.hide()
 		body.add_child(batch)
 
 

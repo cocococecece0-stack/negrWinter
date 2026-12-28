@@ -52,6 +52,14 @@ static func span() -> Mesh:
 		m.beam(Vector3(-1.28,7.711,z),Vector3(1.28,7.711,z),.18,.27,OX)
 	m.box(Vector3(-.387,2.914,0),Vector3(.132,5.78,.183),INK,K.METAL)
 	for h in [1.,3.,5.]: m.box(Vector3(-.418,h,0),Vector3(.109,.064,.34),ZINC,K.METAL)
+	# Conduit inspection cover, flange and anchors on the pedestrian face.
+	m.fine_detail = true
+	m.box(Vector3(-.486,1.56,0),Vector3(.111,.62,.37),INK,K.METAL)
+	m.box(Vector3(-.55,1.56,0),Vector3(.024,.56,.32),OX,K.METAL)
+	for h in [1.34,1.78]:
+		for z in [-.123,.123]:
+			m.box(Vector3(-.571,h,z),Vector3(.022,.034,.034),ZINC,K.METAL)
+	m.fine_detail = false
 	return m.bake()
 
 static func coach() -> Mesh:

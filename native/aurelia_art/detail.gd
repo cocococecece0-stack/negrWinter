@@ -8,6 +8,10 @@ const BONE := Color("dad3c3")
 
 static func crossing(m: K):
 	var p := Vector3(3.35,3.86,11.596)
+	# Bolt the hoods to a folded backplate, clear of the moving lens faces.
+	m.jamb(Vector3(3.35,4.24,11.573),Vector3(.497,1.23,.047),INK,K.METAL)
+	for x in [-.239,.239]:
+		m.jamb(Vector3(3.35+x,4.24,11.59),Vector3(.025,1.24,.061),IRON,K.METAL)
 	for k in 3:
 		var lens := p+Vector3.UP*k*.38
 		for j in 9:
@@ -35,8 +39,12 @@ static func ironwork(m: K, i: int, district: int):
 	for j in 20:
 		var angle := TAU*j/20.
 		var u := Vector3(cos(angle),0,sin(angle))
-		var v := Vector3(cos(angle+.314159),0,sin(angle+.314159))
-		for k in 3:
+		var v := Vector3(cos(angle+TAU/20.),0,sin(angle+TAU/20.))
+		# Two fan triangles per sector pair, no repeated centre vertex.
+		if j%2==0:
+			var w := Vector3(cos(angle+TAU/10.),0,sin(angle+TAU/10.))
+			m.face(p,p+w*.318,p+v*.318,p+u*.318,IRON,K.METAL)
+		for k in [1,2]:
 			var r1: float = [.0,.318,.343][k]
 			var r2: float = [.318,.343,.395][k]
 			m.face(p+v*r1,p+v*r2,p+u*r2,p+u*r1,[IRON,INK,RIM][k],K.METAL)

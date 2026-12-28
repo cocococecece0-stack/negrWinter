@@ -41,6 +41,8 @@ func _run():
 	var chapter = demo.districts.chapter
 	var layers: TextureLayered = chapter.art.wall.get_shader_parameter("suites")
 	assert(layers.get_layers()==16 and layers.has_mipmaps())
+	check_materials(chapter,demo.districts.Visual.mobile())
+	var tables := 0
 	var seen := {}
 	var totals := [0,0,0,0]
 	var fronts := [0,0,0,0]
@@ -56,12 +58,29 @@ func _run():
 				var tile = demo.districts.tiles[key]
 				var area: int = chapter.zone(tile.position-home)
 				tiles[area] += 1
+				assert(not tile.has_meta("street_source"))
+				var props: Dictionary = tile.get_meta("street_props")
+				assert(props.canopy.size()==4)
+				for t: Transform3D in props.get("bistro",[]):
+					assert(area==1 and is_equal_approx(t.origin.y,.086))
+					tables += 1
+				var packed := {}
+				for part in tile.get_meta("street_sections"):
+					var stride := 16 if part.material==chapter.art.wall else 20
+					assert(part.packed.size()%stride==0 and part.box.has_volume())
+					packed[part.material] = packed.get(part.material,0)+part.packed.size()
 				var wall := false
 				var street := false
 				var skins := 0
 				var shops := 0
 				for node in tile.get_children():
 					if node is MultiMeshInstance3D:
+						if packed.has(node.material_override):
+							var shell: bool = node.material_override==chapter.art.wall
+							assert(packed[node.material_override]==node.multimesh.instance_count*(16 if shell else 20))
+							if shell: assert(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+							else: assert(not node.visible)
+							packed.erase(node.material_override)
 						wall = wall or node.material_override==chapter.art.wall
 						street = street or node.material_override==(chapter.art.quay if area%2 else chapter.art.street)
 					if not node is MeshInstance3D: continue
@@ -69,7 +88,7 @@ func _run():
 					if maxf(absf(p.x),absf(p.z))>=1000.: continue
 					if node.has_meta("retail") and node.material_override==chapter.art.lobby: shops+=1
 					if node.mesh in chapter.skyline.meshes.values() and absf(node.position.x)==29.: skins+=1
-				assert(wall and street)
+				assert(wall and street and packed.is_empty())
 				var lots := 0
 				for i in 2:
 					for j in 2:
@@ -81,7 +100,8 @@ func _run():
 				fronts[area]+=shops
 			await process_frame
 	print("Tiles ",tiles," shells ",totals," podiums ",fronts)
-	assert(seen.size()==441)
+	assert(seen.size()==441 and tables>0)
+	print("Bistro placements in streamed tiles ",tables)
 	var original = chapter.art.previous_sky
 	assert(demo.districts.travel(0))
 	assert(demo.weather_environment.environment.sky==original)
@@ -89,3 +109,35 @@ func _run():
 	assert(demo.districts.travel(0))
 	print("PASS: all streamed tiles, podiums, skyline, weather ownership and round trips")
 	quit()
+
+func check_materials(chapter, mobile: bool):
+	var art = chapter.art
+	for pair in [[art.street,["aggregate","slab","masonry"]],[art.quay,["aggregate","slab","masonry"]],
+			[art.wall,["brick","stone"]],[art.lobby,["alloy","stone","oak"]]]:
+		for slot in pair[1]:
+			for ch in ["diff","nor_gl","arm"]:
+				var tex: Texture2D = pair[0].get_shader_parameter(slot+"_"+ch)
+				assert(tex and tex.get_width()==1024,slot+"_"+ch)
+	assert(art.street.get_shader_parameter("macro_asphalt").get_width()==(1024 if mobile else 2048))
+	assert(art.quay.get_shader_parameter("slab_diff")!=art.street.get_shader_parameter("slab_diff"))
+	for id in chapter.street.PROPS+["bistro"]:
+		var mat: StandardMaterial3D = chapter.street.finishes[id]
+		assert(mat.ao_enabled and mat.normal_enabled and mat.ao_texture.get_width()==512)
+		assert(mat.ao_texture==mat.roughness_texture and mat.ao_texture==mat.metallic_texture)
+		assert(mat.ao_texture_channel==BaseMaterial3D.TEXTURE_CHANNEL_RED)
+		assert(mat.roughness_texture_channel==BaseMaterial3D.TEXTURE_CHANNEL_GREEN)
+		assert(mat.metallic_texture_channel==BaseMaterial3D.TEXTURE_CHANNEL_BLUE)
+		var compact: bool = id=="bistro" or (mobile and id!="painted_wooden_bench")
+		assert(mat.normal_texture.get_width()==(512 if compact else 1024))
+		assert(mat.albedo_texture.get_size()==mat.normal_texture.get_size())
+		var model: Mesh = art.streets.groups[id].mesh
+		var data := model.surface_get_arrays(0)
+		assert(data[Mesh.ARRAY_TEX_UV] and data[Mesh.ARRAY_NORMAL] and data[Mesh.ARRAY_TANGENT])
+		if id=="bistro":
+			assert(model.get_aabb().size.z<=2.8 and model.get_aabb().size.x<=.8)
+			continue
+		var caster: Mesh = art.streets.groups[id+"_depth"].mesh
+		assert(caster.surface_get_array_index_len(0)<model.surface_get_array_index_len(0))
+		assert(caster.get_aabb().size.distance_to(model.get_aabb().size)<.01)
+		assert(absf(caster.get_aabb().position.y)<.002)
+	print("PASS: actual shader bindings, geometry, prop channels and shadow bounds, mobile=",mobile)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Retain one transform per visible service unit and span. Whole-city
 ## MultiMesh bounds alone would submit every roof and all 23 piers.
 var groups: Array[MultiMesh] = []
+var ring := [[],[]]
 var previous := [[],[],[],[]]
 var guideway: MultiMesh
 var track_mask := -1
@@ -15,7 +16,7 @@ func setup(chapter: Node3D, kit):
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var model := "Chiller_low" if i%2==0 else "Cistern_low"
 		mm.mesh = kit.parts[model] if i<2 else kit.skyline(i==3)
-		mm.instance_count = 100
+		mm.instance_count = 100 if i<2 else 100+56*4
 		mm.visible_instance_count = 0
 		groups.append(mm)
 		group.multimesh = mm
@@ -52,13 +53,16 @@ func update(planes: Array[Plane], eye: Vector3, plants: Dictionary, test: Callab
 		if test.call(planes,center,Vector3(3.58,5.1,3.58)): continue
 		var group: int = plant.get_meta("type")
 		if d>139.*139.: group+=2
-		lists[group].append(plant)
+		var placement: Transform3D = plant.global_transform
+		placement.origin -= origin
+		lists[group].append(placement)
+	# Same two skyline meshes on either side of the streaming boundary.
+	if not sealed:
+		for i in 2: lists[i+2].append_array(ring[i])
 	for i in 4:
 		if lists[i]==previous[i]: continue
 		previous[i] = lists[i]
 		var mm := groups[i]
 		for j in lists[i].size():
-			var transform: Transform3D = lists[i][j].global_transform
-			transform.origin -= origin
-			mm.set_instance_transform(j,transform)
+			mm.set_instance_transform(j,lists[i][j])
 		mm.visible_instance_count = lists[i].size()
