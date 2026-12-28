@@ -1,9 +1,11 @@
 extends SceneTree
 ## Use the same file as an external --script on both trees. The first
-## three positions are frame zero of the unified Morozov flyovers.
+## two views and 03-foundry match the earlier flyovers. 03-bakery
+## faces the signed bakery on the west side of the station approach.
 const REFERENCE := [
 	["01-snow",0,Vector3(0,1.1,19),Vector3(-1.5,1.7,6),0],
 	["02-tower",5,Vector3(-7,11,-11),Vector3(-26,27,-29),1],
+	["03-bakery",1,Vector3(-4.9,1.02,48),Vector3(-10,1.4,31),1],
 	["03-foundry",2,Vector3(-4.8,.95,48),Vector3(-7,.45,32),1],
 ]
 const STREET := [
@@ -45,6 +47,10 @@ func _run():
 	demo.get_node("MissionHUD").hide()
 	demo.get_node("TouchControls").hide()
 	var views := REFERENCE.duplicate()
+	if OS.get_environment("WINTER_APPROACH")=="1":
+		for i in 5:
+			var shift := Vector3(-.18*i,0.,-.83*i)
+			views.append(["lamp%d"%i,1,REFERENCE[2][2]+shift,REFERENCE[2][3]+shift,1])
 	for street in STREET:
 		for mode in [0,1]:
 			var shot: Array = street.duplicate()

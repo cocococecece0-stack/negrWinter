@@ -47,7 +47,11 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 				else: fronts._door(m,x,accent,shop)
 				continue
 			# The scanned facade and the profile use the same six axes.
-			if factory or office:
+			var framed := row==0 and (bay==3-variant%2 if district==0 else bay in [1,4] or (shop and bay==3))
+			if framed:
+				var stone := district in [0,1,4]
+				parts.surround(m,Vector3(x,1.607,0.),casing if stone else frame,stone)
+			elif factory or office:
 				_grid(m,x,y,frame,district)
 			else:
 				parts.stamp(m,mobile or row>0,"reveal",Vector3(x,y,0),casing,row>=2)
@@ -69,6 +73,15 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 			m.jamb(Vector3(x,rows*1.575,.19),Vector3(.135,rows*3.15,.5),casing,Parts.MULLION)
 	Parts.tag(m,start,Parts.STREET)
 	if shop:
+		# A deep display return and a brass perimeter bead inside the
+		# existing awning. Keep shelves, lettering and display unobstructed.
+		m.fine_detail = true
+		for side in [-1.,1.]:
+			m.jamb(Vector3(1.66+1.17*side,1.34,.315),Vector3(.088,1.97,.35),Color("916137"),Kit.METAL)
+			m.beam(Vector3(3.18*side,1.78,.085),Vector3(3.18*side,2.11,1.44),.054,.062,STEEL)
+		m.box(Vector3(1.66,.638,.311),Vector3(2.46,.129,.45),accent,Kit.PAINT)
+		m.box(Vector3(1.66,2.149,.393),Vector3(2.28,.042,.11),Color("ffbd75"),Kit.LIGHT)
+		m.fine_detail = false
 		fronts._shop(m,accent,variant)
 	elif not factory and not office:
 		var x := (door-2.5)*20./6.
@@ -135,6 +148,22 @@ static func _loading(m: Kit, district: int, variant: int, tint: Color):
 	m.jamb(Vector3(0,h+.095,.154),Vector3(w+.59,.27,.57),tint,Parts.MULLION)
 	m.box(Vector3(0,h+.34,.66),Vector3(w+.67,.126,1.41),ZINC,Parts.CANOPY)
 	m.jamb(Vector3(0,h+.33,1.384),Vector3(w+.71,.237,.097),tint,Kit.METAL)
+	# Triangulated knee brackets, runners and steel impact plates.
+	m.fine_detail = true
+	for side in [-1.,1.]:
+		var x: float = side*(w*.5+.19)
+		m.beam(Vector3(x,h-1.04,.216),Vector3(x,h+.275,1.256),.098,.098,STEEL)
+		m.jamb(Vector3(x,h*.5,.17),Vector3(.126,h+.58,.56),STEEL,Parts.MULLION)
+		m.jamb(Vector3(x,.48,.282),Vector3(.28,1.01,.43),Color("ae7334"),Kit.PAINT)
+		for y in [.26,.62]:
+			m.jamb(Vector3(x,y,.502),Vector3(.28,.139,.027),STEEL,Kit.METAL)
+		m.box(Vector3(.128*side,1.23,.254),Vector3(.079,.52,.115),ZINC,Kit.METAL)
+		m.jamb(Vector3(w*.25*side,.315,.201),Vector3(w*.49,.546,.096),STEEL,Kit.OXIDE)
+	if district in [2,6]:
+		m.taper(Vector3(-4.82,0.,.353),h+.41,.141,.141,tint,Kit.OXIDE,8)
+		for y in [.45,2.8,h+.22]:
+			m.box(Vector3(-4.82,y,.256),Vector3(.355,.092,.524),STEEL,Kit.METAL)
+	m.fine_detail = false
 
 static func _lobby(m: Kit, x: float, tint: Color, tv: bool):
 	m.jamb(Vector3(x,1.35,.06),Vector3(2.84,2.73,.15),STEEL,Parts.MULLION)

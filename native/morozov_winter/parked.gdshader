@@ -36,8 +36,14 @@ void fragment() {
 	float rough = .28;
 	float metal = .42;
 	vec3 reflected = vec3(0.);
+	SPECULAR = .5;
 	if (panel==0) {
 		float gap = min(abs(p.z-.31),abs(p.z+.79));
+		// The rolled lip is clean metal at the very edge. Thrown brine
+		// collects at the trailing end, with a thin dark rubber liner.
+		float lip = side*(1.-smoothstep(.005,.022,abs(radius-.49)));
+		float spray = smoothstep(-.24,.41,z)*(1.-smoothstep(.26,.8,p.y))*side;
+		mud = max(mud,spray*salt);
 		float seam = (1.-smoothstep(.004,.014+fwidth(p.z),gap))*side;
 		float trim = 1.-smoothstep(.006,.021,abs(p.y-.931));
 		float lower = 1.-smoothstep(.002,.024,abs(p.y-.335));
@@ -46,7 +52,13 @@ void fragment() {
 		base *= 1.-.64*side*(1.-smoothstep(.44,.48,radius));
 		base = mix(base,vec3(.207,.162,.119),mud*(.14+.46*brine));
 		base += vec3(.23,.23,.20)*side*arch*smoothstep(.43,.67,salt+.21*grit);
-		rough = .205+.41*mud+.14*brine;
+		base = mix(base,lacquer*.41,lip*.53);
+		float inset = 1.-smoothstep(.007,.023,abs(radius-.47));
+		base *= 1.-.66*inset*side;
+		float tail = smoothstep(1.76,2.13,p.z);
+		float gasket = 1.-smoothstep(.002,.014,abs(p.y-.70));
+		base *= 1.-.58*tail*gasket;
+		rough = .174+.47*mud+.14*brine;
 		metal *= 1.-.7*mud;
 		reflected = city*(.036+.28*grazing)*(1.-mud);
 		CLEARCOAT = .79*(1.-.89*mud);
@@ -54,11 +66,17 @@ void fragment() {
 	} else if (panel==1) {
 		float pillar = (1.-smoothstep(.036,.064,abs(p.z-.22)))*smoothstep(.52,.65,abs(p.x));
 		float edge = 1.-smoothstep(.956,1.,p.y);
+		float back = smoothstep(.54,.66,p.z);
+		float heater = abs(fract((p.z-.6)*21.)-.5);
+		float lines = (1.-smoothstep(.014,.058,heater))*back*(1.-smoothstep(.009,.031,fwidth(p.z)));
 		float seal = max(edge,pillar);
+		seal = max(seal,back*smoothstep(1.04,1.135,p.z));
 		float thaw = smoothstep(.52,.8,grit+.37*salt+.32*frost);
 		base = mix(vec3(.011,.021,.028),vec3(.33,.39,.45),thaw*.25);
 		base *= 1.-seal*.73;
-		reflected = city*(.156+.47*grazing)*(1.-.95*seal);
+		base = mix(base,vec3(.108,.067,.039),lines*.72);
+		reflected = city*(.152+.29*grazing)*(1.-.95*seal)*(1.-.62*lines);
+		SPECULAR = .265;
 		metal = .09;
 		rough = .125+.26*seal+.31*thaw;
 	} else if (panel==2) {

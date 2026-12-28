@@ -2,8 +2,8 @@ name: Morozov winter integration
 on:
   workflow_dispatch:
   push:
-    branches: [work/morozov-full-realism-v2]
-    paths: ['.github/workflows/morozov-realism.yml']
+    branches: [work/morozov-full-realism-v2, work/morozov-citywide-visual-finish]
+    paths: ['.github/workflows/morozov-realism.yml', 'native/morozov_props/mist.gdshader']
 permissions:
   contents: read
 concurrency:
@@ -24,7 +24,7 @@ jobs:
           path: infrastructure
           sparse-checkout: tools/blender
           persist-credentials: false
-      - name: Rebuild the window sheet and cast wheel with the pinned Blender toolchain
+      - name: Rebuild the room sheet, surround and cast wheel with the pinned Blender toolchain
         run: |
           set -euo pipefail
           tool="$PWD/infrastructure/tools/blender/cloud.sh"
@@ -35,7 +35,10 @@ jobs:
           bash "$tool" run "$PWD/tools/morozov_winter/rooms.py" -- "$out/rooms.png"
           test -s "$out/rooms.png"
           bash "$tool" run "$PWD/tools/morozov_winter/wheel.py" -- "$out"
+          bash "$tool" run "$PWD/tools/morozov_winter/surround.py" -- "$out"
           for profile in mobile pc; do
+            bash "$tool" export "$out/surround.blend" "$out/surround-$profile.glb" --profile "$profile" --ratio 1
+            test -s "$out/surround-$profile.glb"
             bash "$tool" export "$out/wheel.blend" "$out/$profile.glb" --profile "$profile" --ratio 1
             test -s "$out/$profile.glb"
           done
@@ -66,6 +69,9 @@ jobs:
           godot --headless --import
           timeout 60 godot --headless --script res://tools/morozov_winter/test_pools.gd 2>&1 | tee /tmp/pools.log
           test "$(grep -c 'POOL PASS' /tmp/pools.log)" = 2
+          timeout 60 godot --headless --script res://tools/morozov_winter/test_profiles.gd 2>&1 | tee /tmp/profiles.log
+          grep -q 'SURROUND PASS' /tmp/profiles.log
+          if grep -Ei 'script error|parse error|shader error|^ERROR:' /tmp/profiles.log; then exit 1; fi
           for spec in native/tests/*.gd; do
             timing=(--fixed-fps 60)
             # The atlas round-trip drains the audio thread for 150 ms.

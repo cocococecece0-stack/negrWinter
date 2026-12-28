@@ -9,14 +9,18 @@ struct PlateUV {
 	float mean;
 };
 
-PlateUV plate_uv(vec2 continuous_uv, int cell) {
+PlateUV plate_grad(vec2 continuous_uv, int cell, vec2 grad_x, vec2 grad_y) {
 	vec2 base = vec2(float(cell & 1),float((cell >> 1) & 1)) * .5;
-	vec2 dx = dFdx(continuous_uv) * .46875;
-	vec2 dy = dFdy(continuous_uv) * .46875;
+	vec2 dx = grad_x * .46875;
+	vec2 dy = grad_y * .46875;
 	float rho = max(length(dx),length(dy));
 	float limit = min(1.,.0078/max(.000001,rho));
 	return PlateUV(base + .015625 + .46875*fract(continuous_uv),dx*limit,dy*limit,
 		base+.25,smoothstep(.007,.032,rho));
+}
+
+PlateUV plate_uv(vec2 continuous_uv, int cell) {
+	return plate_grad(continuous_uv,cell,dFdx(continuous_uv),dFdy(continuous_uv));
 }
 
 vec3 plate_colour(sampler2D image, PlateUV addr) {

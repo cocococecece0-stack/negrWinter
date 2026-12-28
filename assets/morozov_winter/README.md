@@ -22,3 +22,19 @@ PR 46 tool with `--profile mobile --ratio 1` or `--profile pc`. The shipped
 18,384 byte GLB contains one 386-triangle mesh reused by both profiles.
 The paint and glass share the previously licensed facade panorama and
 mineral deposits from [the North kit](../north/SOURCES.md).
+
+`surround.glb` is original mitred joinery, 5,856 bytes and 80 triangles.
+No third-party geometry, images or fonts. Run `tools/morozov_winter/surround.py`
+under bpy with an output directory after `--`, then PR 46 export of the
+generated `surround.blend` with `--profile mobile --ratio 1`. Local export
+used Blender 4.3.2. The 2.72 × 2.24 m frame is centred at the aperture.
+UV.x selects the casing, bevel and rubber seal. Parts.surround transforms
+normals by inverse scale and maps the strips to existing Morozov materials
+in the opaque facade batch. The shell underneath keeps its own reveal in
+the distant index set. Both device profiles share this GLB.
+
+The GLB SHA-256 is `c21be96ad5d7fcb59509fd2134edae65915a56eb2b3334e4844f975d6dfd722b`.
+The plinths, civic tile courses and shelter glass use [existing Poly Haven CC0
+records](../morozov/facades/SOURCES.json). Casing, glazing and wet road
+response reuse the same imported texture resources. No reference image or
+new external photograph is embedded in the geometry.

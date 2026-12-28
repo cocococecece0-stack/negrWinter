@@ -57,10 +57,14 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float broken = .69*(basin-.60)+.32*(grain-.62);
 	float packed = smoothstep(.18,.75,zone.x*.59+pile*.65+scatter+broken+.38*storm+.13);
 	float clear = (.63*wheels.x+.24*wheels.y)*(1.-.37*storm);
-	float cover = packed*(1.-clear);
+	// Graders push a ridge to the kerb. In ploughed lanes the high
+	// aggregate is bare first, while salt remains in the indentations.
+	float ridges = smoothstep(.76,.96,edge+broken*.35+scatter*.24);
+	float relief = .56*(salt_ch.a-basin)+.29*(.64-grain);
+	float cover = max(ridges*.91,smoothstep(.06,.91,packed+relief))*(1.-clear);
 	float mud = (.12+.75*zone.z)*(.17+.83*pile)*(.94-.46*storm);
 	float hollow = .58-basin+.4*(.54-salt_ch.a)+.09*damp+.08*wheels.y-.085*grain;
-	float film = smoothstep(.074,.16,hollow)*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
+	float film = smoothstep(.092,.205,hollow+.32*(.55-basin))*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
 	float salt = zone.w*smoothstep(.15,.47,packed)*(1.-smoothstep(.51,.83,packed));
 	float glaze = smoothstep(.19,.87,.36*damp+.48*wheels.x+.34*wheels.y+.14*zone.w-.29*grit);
 	glaze *= (1.-.78*cover)*(1.-.47*storm);
@@ -68,14 +72,21 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	vec3 slush = mix(crust*vec3(1.19,1.23,1.28),vec3(.64,.72,.79)*drift,
 		smoothstep(.6,1.,cover)*(.63+.31*storm));
 	vec3 colour = mix(albedo*vec3(.81,.78,.73),slush,cover);
-	colour *= 1.-.32*film;
+	float scoured = (.53*wheels.y+.47*wheels.x)*(1.-cover)*(1.-.82*storm);
+	colour *= (1.-.43*film)*(1.-.52*scoured);
+	colour *= mix(.81,1.13,cover);
+	ao *= 1.-.22*ridges*(1.-arm.r);
 	colour *= 1.-vec3(.14,.21,.26)*pile*zone.w;
 	colour *= mix(vec3(1.),vec3(.85,.57,.39),mud);
 	colour += salt*max(.0,grain-.6)*vec3(.17,.153,.12);
 	// Specular response comes from the scene's actual sky and lights.
 	// Compacted ice fills pores, darkens the substrate and smooths normals.
 	albedo = mix(albedo,colour*(1.-.24*glaze),detail);
-	rough = mix(rough,mix(mix(rough,arm.g,cover),.211-.095*film,glaze),detail);
+	// Only the depressions form continuous films. Wet rubber on a
+	// raised patch still scatters the sun over its rough aggregate.
+	float broken_surface = mix(.46+.26*grain,max(.73,arm.g),cover);
+	float water = mix(.32,winter_night ? .14 : .245,film);
+	rough = mix(max(.52,rough),mix(broken_surface,water,glaze),detail);
 	normal_map = mix(normal_map,snow_normal,cover);
 	strength *= (1.-.46*glaze-.37*film)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
@@ -103,7 +114,7 @@ float parked_occlusion(vec2 pos) {
 	float index = clamp(round(pos.y*.125),-2.,2.);
 	float side = 2.*mod(index,2.)-1.;
 	vec2 p = vec2(pos.x-3.*side,(index*8.-pos.y)*side)/.88;
-	vec2 wheel = vec2(abs(p.x)-.90,min(abs(p.y+1.35),abs(p.y-1.28)));
+	vec2 wheel = vec2(abs(p.x)-.83,min(abs(p.y+1.35),abs(p.y-1.28)));
 	vec2 box = abs(p)-vec2(.77,1.84);
 	float hull = 1.-smoothstep(-.16,.58,length(max(box,vec2(0.)))+min(max(box.x,box.y),0.));
 	return max(.77*hull,.95*(1.-smoothstep(.07,.29,length(wheel))));
@@ -126,4 +137,22 @@ vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_
 	vec3 town = textureLod(ice_town,uv,clamp(roughness*8.+distance_m*.052,1.,5.)).rgb;
 	town = mix(town,vec3(dot(town,vec3(.28,.60,.12))),.36+.52*dark);
 	return town*cover*mix(vec3(.31,.34,.38),vec3(.42,.39,.35),dark);
+}
+
+// Actual downlight centres and fade weights in this tile stream. A rough
+// plane sees a long, narrow image at grazing incidence. Resolve in the
+// eye's horizontal basis to avoid a divide by the ray's elevation.
+uniform vec4 socket_a = vec4(0.);
+uniform vec4 socket_b = vec4(0.);
+float socket_image(vec4 lamp, vec3 point_m, vec3 to_eye, float range_m, vec2 slope, float roughness) {
+	if (lamp.w<=.001) return 0.;
+	vec3 source = lamp.xyz-point_m;
+	float aperture = 1.-smoothstep(5.4,7.6,length(source.xz));
+	vec3 half_ray = normalize(normalize(source)+to_eye);
+	vec2 forward = to_eye.xz/max(.001,length(to_eye.xz));
+	vec2 error = half_ray.xz-slope;
+	vec2 width = vec2(.049,.153)+vec2(.20,.45)*roughness*roughness;
+	vec2 d = vec2(dot(error,vec2(forward.y,-forward.x)),dot(error,forward))/width;
+	float den = 1.+dot(d,d);
+	return lamp.w*aperture*smoothstep(.6,1.6,range_m)*(.72/(den*den)+.28/den);
 }

@@ -48,7 +48,10 @@ func bake_model(with_snow := true, axle: Node3D = null) -> void:
 		if not mesh_node: mesh_node = model.find_children("*","MeshInstance3D",true,false)[0]
 		wheel = mesh_node.mesh
 		model.free()
-	preload("res://native/coupe_model.gd").new().build_parked(self,axle,wheel)
+	if wheel:
+		preload("res://native/morozov_winter/body.gd").new().assemble(self,wheel)
+	else:
+		preload("res://native/coupe_model.gd").new().build_parked(self,axle,wheel)
 	if not with_snow:
 		for child in get_children():
 			if child is MeshInstance3D and child.material_override == snow:
@@ -96,7 +99,7 @@ func _shadow_shell() -> ArrayMesh:
 	# Sample the same body and glass curves once for the five parked cars.
 	# Neither wheel spokes, snow caps nor mirrors enter a shadow cascade.
 	var m := preload("res://native/architecture_mesh.gd").new()
-	var model := preload("res://native/coupe_model.gd").new()
+	var model := preload("res://native/morozov_winter/body.gd").new()
 	for sample in [model.body_point,model.canopy_point]:
 		for i in 12:
 			for j in 10:
@@ -105,7 +108,7 @@ func _shadow_shell() -> ArrayMesh:
 				var c: Vector3 = sample.call((i+1)/12.,(j+1)/10.)
 				var d: Vector3 = sample.call(i/12.,(j+1)/10.)
 				m.face(a,b,c,d,Color.WHITE,0)
-	for x in [-.90,.90]:
+	for x in [-model.TRACK,model.TRACK]:
 		for z in model.WHEEL_Z:
 			m.box(Vector3(x,.44,z),Vector3(.30,.81,.69),Color.WHITE)
 	return m.bake(true)

@@ -10,6 +10,32 @@ const SNOW = Color("e1eff6")
 const LAMP = Color("ffbd70")
 const ENAMEL = Color("244768")
 
+# Keep the two existing draws. Glass boxes carry a local 0..1 aperture
+# and a stable room number on both large faces, even on rotated wings.
+static func _pane(m: Kit, p: Vector3, size: Vector3, kind: int, seed: int):
+	var first := m.finishes.size()
+	m.box(p,size,Color("314954"),Kit.GLASS)
+	for i in 8:
+		var u := .875 if i%4 in [1,2] else .125
+		var v := 1. if i%4>1 else 0.
+		m.finishes[first+i] = Vector2(kind+u,16.*(10+posmod(seed,8))+v)
+
+static func finish(scene, mode: int):
+	var stair_mesh := scene.get_node("Stairwell/StairEnclosure") as MeshInstance3D
+	var mat := stair_mesh.material_override as ShaderMaterial
+	if not mat:
+		mat = ShaderMaterial.new()
+		mat.shader = preload("res://native/morozov_facades/trim.gdshader")
+		var shared := preload("res://native/architecture_trim.tres")
+		for key in ["plaster","plaster_n","plaster_arm","metal","metal_n","metal_arm"]:
+			mat.set_shader_parameter(key,shared.get_shader_parameter(key))
+		var source := preload("res://native/morozov_facades/library.gd").new()
+		for key in ["reflection","water_spots","room_sheet"]:
+			mat.set_shader_parameter(key,source.texture(key))
+		stair_mesh.material_override = mat
+		scene.get_node("Interiors/WinterFronts").material_override = mat
+	mat.set_shader_parameter("night",float(mode==1))
+
 static func stair(parent: Node3D):
 	var m := Kit.new()
 	m.lod_error = .128
@@ -38,7 +64,11 @@ static func stair(parent: Node3D):
 			var x := (j-2)*.866
 			# A central open light and a band of green wired glass on either side.
 			if j!=2:
-				m.box(Vector3(x,y+1.74,7.74),Vector3(.84,1.65,.06),Color("3c626e"),Kit.GLASS)
+				_pane(m,Vector3(x,y+1.74,7.74),Vector3(.84,1.65,.06),23,5*floor_id+j)
+				m.fine_detail = true
+				m.jamb(Vector3(x-.368,y+1.74,7.814),Vector3(.037,1.57,.08),RUST if j==1 and floor_id==1 else GREEN,Kit.PAINT)
+				m.jamb(Vector3(x,y+.987,7.82),Vector3(.74,.044,.11),IRON,Kit.METAL)
+				m.fine_detail = false
 			m.box(Vector3(x-.43,y+1.74,7.87),Vector3(.069,1.72,.11),IRON,Kit.METAL)
 		m.box(Vector3(2.16,y+1.74,7.87),Vector3(.07,1.72,.11),IRON,Kit.METAL)
 		m.box(Vector3(0,y+2.03,7.87),Vector3(4.48,.07,.11),IRON,Kit.METAL)
@@ -62,6 +92,20 @@ static func stair(parent: Node3D):
 	m.box(Vector3(0,3.08,8.45),Vector3(3.13,.16,1.48),IRON,Kit.METAL)
 	m.box(Vector3(0,3.22,8.45),Vector3(3.21,.13,1.51),SNOW,Kit.SNOW)
 	m.box(Vector3(0,2.98,8.73),Vector3(1.52,.07,.15),LAMP,Kit.LIGHT)
+	m.fine_detail = true
+	# Standing seams on the soffit and a returned gutter under the lip.
+	for k in range(-3,4):
+		m.jamb(Vector3(k*.453,2.985,8.45),Vector3(.032,.052,1.44),IRON,Kit.METAL)
+	m.jamb(Vector3(0,2.981,9.174),Vector3(3.16,.054,.127),IRON,Kit.METAL)
+	for side in [-1.,1.]:
+		m.box(Vector3(2.37*side,.187,7.67),Vector3(.52,.55,.54),IRON,Kit.METAL)
+		m.box(Vector3(2.37*side,.48,7.67),Vector3(.5,.046,.52),PANEL)
+		for k in range(1,4):
+			var y := 1.45+k*2.9
+			m.jamb(Vector3(side*1.375,y+.72,8.019),Vector3(1.66,.054,.114),IRON,Kit.METAL)
+			m.jamb(Vector3(side*1.375,y+.051,8.019),Vector3(1.66,.073,.114),IRON,Kit.METAL)
+			m.jamb(Vector3(side*2.153,y+.38,8.018),Vector3(.067,.67,.115),IRON,Kit.METAL)
+	m.fine_detail = false
 	# A municipal plate on the concrete landing. Nothing across the opening.
 	m.box(Vector3(0,1.85,7.97),Vector3(3.01,.59,.11),SNOW,Kit.PAINT)
 	m.box(Vector3(0,1.85,8.036),Vector3(2.94,.52,.04),ENAMEL,Kit.PAINT)
@@ -130,7 +174,13 @@ static func wings(parent: Node3D):
 					for y in [1.69,4.66]:
 						m.box(Vector3(cx,y,.009),Vector3(1.97,1.62,.08),IRON,Kit.METAL)
 						var warm: bool = (side<0.)==(i<0.) and y>3.
-						m.box(Vector3(cx,y,.063),Vector3(1.75,1.39,.04),Color("b8733a") if warm else Color("2b4353"),Kit.LIGHT if warm else Kit.GLASS)
+						_pane(m,Vector3(cx,y,.063),Vector3(1.75,1.39,.04),25 if warm else 24,int(x+z+y+i)+face)
+						# Solid lintel and side returns leave a recess behind the sash.
+						m.fine_detail = true
+						for edge in [-.93,.93]:
+							m.jamb(Vector3(cx+edge,y,.092),Vector3(.116,1.63,.257),PANEL)
+						m.box(Vector3(cx,y+.789,.128),Vector3(2.11,.148,.356),PANEL)
+						m.fine_detail = false
 						m.box(Vector3(cx+.25,y,.104),Vector3(.08,1.45,.07),PANEL)
 						m.box(Vector3(cx,y+.29,.103),Vector3(1.8,.07,.07),PANEL)
 						m.box(Vector3(cx,y-.84,.14),Vector3(2.15,.12,.35),SNOW,Kit.SNOW)

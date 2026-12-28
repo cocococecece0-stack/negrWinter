@@ -78,6 +78,7 @@ static func atmosphere(city, mode: int):
 		sun.shadow_normal_bias = .85
 		sun.shadow_bias = .045
 		sun.shadow_blur = 1.
+		sun.light_specular = 1.
 		env.fog_sky_affect = 1.
 		env.fog_light_energy = 1.
 		env.glow_intensity = .46
@@ -92,7 +93,8 @@ static func atmosphere(city, mode: int):
 		sky.sky_horizon_color = [Color("8998aa"),Color("283244"),Color("9eabb6")][mode]
 		env.fog_light_color = [Color("b8c3d0"),Color("354057"),Color("b5c0cb")][mode]
 		env.fog_sky_affect = [.22,.14,.78][mode]
-		env.fog_light_energy = [.82,.83,.97][mode]
+		env.fog_light_energy = [.71,.83,.97][mode]
+		sun.light_specular = .24 if mode==0 else 1.
 		sun.shadow_normal_bias = .49
 		sun.shadow_bias = .026
 		sun.shadow_blur = 1.28 if mode!=2 else 1.52
@@ -108,8 +110,8 @@ static func atmosphere(city, mode: int):
 			sun.light_energy = 1.13
 			exposure = .98
 			env.ambient_light_color = Color("bfcedd")
-			env.ambient_light_energy = .46
-			env.fog_density = .00325
+			env.ambient_light_energy = .395
+			env.fog_density = .00285
 			scatter = .052
 		if mode==2: env.fog_density = .055
 		if dark:
@@ -178,6 +180,7 @@ static func atmosphere(city, mode: int):
 		material.set_shader_parameter("canal_city",kind==2)
 		material.set_shader_parameter("frost",frost)
 	if kind==0:
+		preload("res://native/morozov_courtyard.gd").finish(city.scene,mode)
 		var dressing = city.scene.get_node_or_null("StreetDressing")
 		if dressing and dressing.foliage: dressing.foliage.set_shader_parameter("load_snow",frost)
 	var fleet = city.scene.get_node_or_null("WinterStreet/ParkedCars")

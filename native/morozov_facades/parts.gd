@@ -71,3 +71,30 @@ static func tag(m: Kit, start: int, range_id: int):
 		var uv := m.finishes[i]
 		uv.y += float(group)*16.
 		m.finishes[i] = uv
+
+# The mitred surround has one surface with three finish strips. Its wall
+# backing is in the shell shader, so the entire profile can drop at LOD1.
+func surround(m: Kit, centre: Vector3, colour: Color, stone: bool, scale := Vector3.ONE):
+	if not sources.has("surround"):
+		var model: Node = load("res://assets/morozov_winter/surround.glb").instantiate()
+		var node := model as MeshInstance3D
+		if not node: node = model.find_children("*","MeshInstance3D",true,false)[0]
+		sources["surround"] = node.mesh.surface_get_arrays(0)
+		model.free()
+	var part: Array = sources["surround"]
+	var vertices: PackedVector3Array = part[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = part[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = part[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = part[Mesh.ARRAY_INDEX]
+	var first := m.vertices.size()
+	var pose := m.pose.translated_local(centre)
+	for i in vertices.size():
+		var strip := floori(uv[i].x)
+		var slot := SANDSTONE if stone else MULLION
+		if strip==1: slot = Kit.METAL
+		if strip==2: slot = SEAL
+		m.vertices.append(pose*(vertices[i]*scale))
+		m.normals.append(pose.basis*(normals[i]/scale).normalized())
+		m.finishes.append(Vector2(slot,0.))
+		m.colors.append(colour.lightened(.28) if strip==1 else colour)
+	for index in indices: m.indices.append(first+index)
