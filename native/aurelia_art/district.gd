@@ -37,7 +37,8 @@ func setup(city):
 	street.shader = preload("res://native/aurelia_art/avenue.gdshader")
 	street.set_shader_parameter("parcels",ImageTexture.create_from_image(preload("res://native/aurelia_art/parcels.gd").survey()))
 	wall.set_shader_parameter("parcels",street.get_shader_parameter("parcels"))
-	street.set_shader_parameter("macro_asphalt",load("res://assets/morozov_v3/road.png"))
+	var macro := "aurelia_art/asphalt_macro.png" if city.Visual.mobile() else "morozov_v3/road.png"
+	street.set_shader_parameter("macro_asphalt",load("res://assets/"+macro))
 	scan(street,"aggregate","aurelia_art/asphalt_05")
 	scan(street,"masonry","streets/concrete_slab_wall_02")
 	scan(street,"slab","aurelia_art/concrete_pavement_02")

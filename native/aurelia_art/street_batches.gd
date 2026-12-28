@@ -38,6 +38,7 @@ func setup(chapter):
 		group(chapter,id,street.meshes[id],street.finishes[id],false)
 		group(chapter,id+"_depth",casts.find_child(id,true,false).mesh,null,true)
 	casts.free()
+	group(chapter,"bistro",street.meshes.bistro,street.finishes.bistro,false)
 	group(chapter,"canopy",street.branches.mesh,null,false)
 	group(chapter,"distant",street.trees.mesh,null,false)
 	group(chapter,"shade",street.trees.mesh,null,true)
@@ -96,7 +97,10 @@ func update(tiles: Dictionary, planes: Array[Plane], eye: Vector3, outside: Call
 				var point := t.origin+origin
 				var dist := eye.distance_squared_to(point)
 				if dist>(126.*126. if tree else 115.*115.): continue
-				if dist<54.*54.: visible["shade" if tree else id+"_depth"].append(t)
+				if id=="bistro":
+					if dist>64.*64.: continue
+				elif dist<54.*54.:
+					visible["shade" if tree else id+"_depth"].append(t)
 				var bounds: AABB = t*groups[id].mesh.get_aabb()
 				if outside.call(planes,origin+bounds.get_center(),bounds.size*.5+Vector3.ONE*.4): continue
 				visible["distant" if tree and dist>51.*51. else id].append(t)

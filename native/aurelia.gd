@@ -125,7 +125,12 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 						manager._solid(body,pillar,Vector3(.85,5,.85))
 				for j in 3:
 					var bench := base+Vector3(j*4-4,.48,0)
-					manager.chapter.street.arcade.append(Transform3D(Basis.from_scale(Vector3(2.32,1.,1.39)),bench-Vector3.UP*.394))
+					var seat := bench-Vector3.UP*.394
+					if area==1 and j==posmod(key.x+key.y+sx,3):
+						# Fold-out seats fit the existing 2.8 x .8 m seating bay.
+						manager.chapter.street.tables.append(Transform3D(Basis(Vector3.UP,sz*PI*.5),seat))
+					else:
+						manager.chapter.street.arcade.append(Transform3D(Basis.from_scale(Vector3(2.32,1.,1.39)),seat))
 					manager._solid(body,bench,Vector3(2.8,.5,.8))
 				road.append([base+Vector3.UP*.025,Vector3(w,.12,d),STONE,4])
 				road.append([base+Vector3.UP*4.9,Vector3(w+1,.18,d+1),GOLD,3])
