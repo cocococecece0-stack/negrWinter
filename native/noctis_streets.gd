@@ -103,8 +103,8 @@ func _terrace(i: int):
 				a.append([pos+Vector3(side*1.8,2,end*2.6),Vector3(.19,4,.19),GOLD,3])
 		for j in 5:
 			var post := Vector3(side*(6+j*4),2,65)
-			night._block(body,a,post,Vector3(.22,4.2,.22),INK)
-			glow.append([post+Vector3.UP*2.2,Vector3(.68,1,.68),Color.WHITE])
+			city._solid(body,post,Vector3(.22,4.2,.22))
+			glow.append([post+Vector3.UP*1.18,Vector3(.213,.061,.213),Color.WHITE])
 	night._block(body,a,Vector3(-11,.65,60.2),Vector3(34,1.5,.4),INK)
 	night._block(body,a,Vector3(20,.65,60.2),Vector3(16,1.5,.4),INK)
 	night._block(body,a,Vector3(0,.65,99.8),Vector3(56,1.5,.4),INK)
@@ -114,7 +114,7 @@ func _terrace(i: int):
 	Market.square(body,i)
 	for x in [-4,0,4]:
 		for z in [84,89,94]:
-			glow.append([Vector3(x,6.68,z),Vector3(.42,.66,.42),Color.WHITE])
+			glow.append([Vector3(x,6.07,z),Vector3(.18,.066,.18),Color.WHITE])
 	var mat := StandardMaterial3D.new()
 	mat.emission_enabled = true
 	indicators.append(mat)
@@ -186,6 +186,7 @@ func _crossing(i: int):
 
 func refresh():
 	lanterns.visible = delivery==3
+	Finishes.material().set_shader_parameter("guilds",bits)
 	for i in 3:
 		var color: Color = COLORS[i]
 		indicators[i].emission = color*(.92 if bits & (1<<i) else .12)

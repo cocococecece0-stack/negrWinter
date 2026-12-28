@@ -23,13 +23,19 @@ varying vec3 dye;
 varying float cavity;
 varying float wear;
 varying flat float fitted;
+uniform int guilds = 0;
 uniform vec4 spill[6];
 
 void vertex() {
 	site = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz-vec3(16000.,0.,0.);
 	fitted = step(31.5,UV2.x);
 	kind = fitted>0.5 ? round(UV2.x)-32. : (INSTANCE_CUSTOM.b>0.5 ? round(INSTANCE_CUSTOM.r*16.) : round(UV.x));
-	dye = COLOR.rgb;
+	dye = fitted>.5 ? sqrt(max(COLOR.rgb,vec3(0.))) : COLOR.rgb;
+	if (kind==15.) {
+		float lift = smoothstep(.92,1.55,VERTEX.y);
+		VERTEX.x += lift*.056*sin(6.3*TIME+site.x*4.1+site.z);
+		VERTEX.y += lift*.088*sin(8.1*TIME+site.z*3.3);
+	}
 	cavity = fitted>0.5 ? COLOR.a : 1.;
 	wear = fitted>0.5 ? UV2.y : 0.;
 }
@@ -56,7 +62,12 @@ void fragment() {
 	float damp = 0.;
 	vec3 glow = vec3(0.);
 	float polish = clamp(wear,0.,1.);
-	if (kind==7. || kind==8.) {
+	if (kind==15.) {
+		base = dye*dye;
+		bump = vec3(.5,.5,1.);
+		orm = vec3(1.,.96,0.);
+		glow = base*(2.4+.31*sin(TIME*7.+site.x*4.));
+	} else if (kind==7. || kind==8.) {
 		vec2 q = fitted>0.5 ? UV : p*0.5;
 		base = texture(oak_diffuse,q).rgb*(0.45+1.6*dye);
 		orm = texture(oak_arm,q).rgb;
@@ -85,6 +96,14 @@ void fragment() {
 			relief = .12;
 			float centre = clamp(dot(NORMAL,VIEW),0.,1.);
 			glow = dye*dye*(kind==12. ? 3.2 : 1.22)*(.69+.31*centre)*(1.-grime)*cavity;
+			if (kind==12.) {
+				float soot = smoothstep(.68,1.,abs(UV.y*2.-1.));
+				glow *= (1.-.56*soot)*(.84+.14*base.r);
+				if (abs(site.z-65.)<.6 || (site.z>81. && site.z<97. && site.y>5.9 && site.y<7.6)) {
+					int ward = clamp(int(round(site.x/100.)),0,2);
+					if ((guilds & (1<<ward))==0) glow *= .18;
+				}
+			}
 		} else {
 			float oxide = smoothstep(.53,.89,orm.g)*(1.-polish);
 			base = mix(dye*dye*(.37+.85*base),vec3(.101,.076,.048),oxide*.49);

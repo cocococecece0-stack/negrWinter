@@ -31,7 +31,8 @@ static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, de
 			a = d
 			b = c
 
-static func _lanterns(m: Kit):
+static func _lanterns(m: Kit, body: Node3D):
+	var poses: Array[Transform3D] = []
 	# Chains terminate inside existing piers. The lowest finial clears the player.
 	for z in [5.,16.,27.]:
 		for side in [-1.,1.]:
@@ -39,14 +40,9 @@ static func _lanterns(m: Kit):
 			m.beam(Vector3(0,5.1,z),hook,.052,.052,GOLD)
 			m.beam(hook,Vector3(side*10.5,6.5,z),.052,.052,GOLD)
 			m.beam(Vector3(side*10.5,6.5,z),Vector3(side*15.8,8.6,z),.052,.052,GOLD)
-			var base := hook-Vector3.UP*2.59
-			m.taper(base,.48,.025,.35,GOLD,Kit.METAL,6)
-			m.taper(base+Vector3.UP*.48,.12,.47,.41,INK,Kit.METAL,6)
-			m.taper(base+Vector3.UP*.6,1.03,.31,.43,Color("f2994a"),Kit.LIGHT,6)
-			m.taper(base+Vector3.UP*1.63,.52,.58,.06,GOLD,Kit.METAL,6)
-			m.taper(base+Vector3.UP*2.15,.45,.045,.045,INK,Kit.METAL,4)
-			for edge in [-1.,1.]:
-				m.beam(base+Vector3(edge*.28,.55,.19),base+Vector3(edge*.39,1.65,.23),.064,.07,INK)
+			m.taper(hook-Vector3.UP*.68,.68,.021,.029,INK,Kit.METAL,6)
+			poses.append(Transform3D(Basis.from_scale(Vector3.ONE*1.18),hook-Vector3.UP*1.78))
+	preload("res://assets/noctis/kit.gd").place(body,"PR_Vesper","NaveLights",poses,20.,99.)
 
 static func _gate(m: Kit, at: Vector3):
 	for side in [-1.,1.]:
@@ -103,7 +99,7 @@ static func court(body: Node3D, index: int):
 		m.pose = Transform3D.IDENTITY
 		shadow.pose = Transform3D.IDENTITY
 	m.fine_detail = true
-	_lanterns(m)
+	_lanterns(m,body)
 	m.fine_detail = false
 	_gate(m,Vector3(0,0,-31))
 	_rib(shadow,Vector3(0,5.2,-31),3.04,4.32,.82,1.62,ROCK,Kit.STONE,4)

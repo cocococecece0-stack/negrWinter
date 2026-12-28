@@ -1,5 +1,6 @@
 extends RefCounted
 ## All shop fittings stay on the old stalls, counter footprints and walls.
+const Kit = preload("res://assets/noctis/kit.gd")
 const M = preload("res://native/noctis_masonry.gd")
 const OAK := Color("976643")
 const WALNUT := Color("503239")
@@ -19,24 +20,14 @@ static func _lamp(m: M, p: Vector3, tint: Color):
 	m.fine_detail = false
 
 static func procession(parent: Node3D):
-	var model := M.new()
-	_lamp(model,Vector3.DOWN*.7,Color("e48638"))
-	var mesh := model.bake()
-	# Five spatial batches, sharing a single hanging lamp model and bobbing root.
+	# Keep the original five moving clusters and all 82 local pivots.
 	for start in range(0,41,9):
-		var lights := MultiMesh.new()
-		lights.transform_format = MultiMesh.TRANSFORM_3D
-		lights.mesh = mesh
-		lights.instance_count = mini(9,41-start)*2
-		for k in lights.instance_count:
+		var poses: Array[Transform3D] = []
+		for k in mini(9,41-start)*2:
 			var j := start+(k>>1)
 			var p := Vector3(j*5.,4.8+.85*cos(j*PI*.25),70.+(-2.65 if k%2 else 2.65))
-			lights.set_instance_transform(k,Transform3D(Basis.IDENTITY,p))
-		var batch := MultiMeshInstance3D.new()
-		batch.name = "Procession%d" % start
-		batch.multimesh = lights
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(batch)
+			poses.append(Transform3D(Basis.IDENTITY,p))
+		Kit.place(parent,"PR_Vesper","Procession%d"%start,poses,22.,111.)
 
 static func _cask(m: M, p: Vector3):
 	m.taper(p,.54,.36,.46,OAK,M.ASH,8)
@@ -93,21 +84,30 @@ static func _stall(i: int) -> M:
 static func square(body: Node3D, i: int):
 	var m := M.new()
 	var poses: Array[Transform3D] = []
+	var lights: Array[Transform3D] = []
+	var posts: Array[Transform3D] = []
+	var fires: Array[Transform3D] = []
+	var drops: Array[Transform3D] = []
+	for x in [-4,0,4]:
+		for z in [84,89,94]:
+			drops.append(Transform3D(Basis.IDENTITY,Vector3(x,6.68,z)))
+			m.taper(Vector3(x,7.54,z),.29,.024,.035,M.IRON,M.METAL,6)
 	for s: int in [-1,1]:
 		for j in 3:
 			poses.append(Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*19,0,78.+j*8.)))
 		for j in 5:
 			var p := Vector3(s*(6+j*4),0,65)
-			m.taper(p,.84,.38,.21,M.SLATE,M.STONE,6)
-			m.taper(p+Vector3.UP*3.58,.18,.27,.56,M.BRONZE,M.METAL,6)
-			m.taper(p+Vector3.UP*4.72,.64,.62,.036,M.BRONZE,M.METAL,6)
-			for dx: int in [-1,1]:
-				m.beam(p+Vector3(dx*.33,3.72,-.34),p+Vector3(dx*.33,4.72,-.34),.064,.077,M.IRON)
+			posts.append(Transform3D(Basis.IDENTITY,p))
+			lights.append(Transform3D(Basis.IDENTITY,p+Vector3.UP*4.22))
 		m.box(Vector3(s*14,1.46,99.81),Vector3(28.,.18,.62),M.ASHLAR)
 		m.box(Vector3(s*27.8,1.46,86.5),Vector3(.62,.18,27.),M.ASHLAR)
 		for j in 7:
 			var p := Vector3(s*27.8,1.5,74.+4.*j)
-			m.taper(p,.62,.32,.21,M.BRONZE,M.METAL,5)
+			fires.append(Transform3D(Basis.IDENTITY,p+Vector3.UP*.044))
+	Kit.place(body,"PR_Standard","CastStandards",posts,20.,82.)
+	Kit.place(body,"PR_Vesper","GuildLights",lights,21.,104.)
+	Kit.place(body,"PR_Cresset","Cressets",fires,16.,56.)
+	Kit.place(body,"PR_Vesper","Pendants",drops,14.,46.)
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
 	_roof(m,i)
 	# Double-sided iron trade sign hung clear of the six-metre doorway.
@@ -275,7 +275,7 @@ var interior_visible := true
 
 func bind(body: Node3D, pivot: Node3D):
 	center_x = body.position.x
-	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild"]:
+	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets"]:
 		outside.append(body.get_node(part))
 	inside.append(body.get_node("GuildTools"))
 	inside.append(pivot.get_node("MovingWorks"))
