@@ -89,7 +89,7 @@ void fragment() {
 			float mesh = min(abs(fract((pane.x+pane.y)*24.)-.5),abs(fract((pane.x-pane.y)*24.)-.5));
 			tint *= 1.-.27*(1.-smoothstep(.02,.07,mesh))*(1.-smoothstep(.009,.026,fwidth(q.y)));
 			tint *= vec3(.63,.92,.93);
-			light += vec3(.01,.034,.047)*(1.-night);
+			light += vec3(.002,.015,.022)*(1.-night);
 		}
 		if (slot==23) light += vec3(.34,.21,.09)*night*smoothstep(.65,1.,q.y);
 		float seal = smoothstep(.004,.038,edge);
@@ -153,6 +153,7 @@ void fragment() {
 			vec3 room = interior_at(opening,behind,cell,distance_m*.003,detail);
 			tint += room*.085*detail;
 			light += vec3(.53,.32,.15)*night*step(.74,cell)*(.22+room)*detail;
+			light += vec3(.017,.026,.041)*night*detail*(.59+.41*cell);
 		}
 		rough = .14+.31*dirt;
 		shiny = .09;

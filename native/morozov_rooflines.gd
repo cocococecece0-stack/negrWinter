@@ -260,7 +260,7 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 			var bay_x := 5. if (variant+face)%2==0 else -5.
 			var first_row := 1 if district==5 else 2
 			for floor_id in range(first_row,floors):
-				var glazed := (floor_id+face+variant)%4==1
+				var glazed := (floor_id+face+variant)%5 in [1,3]
 				_loggia(m,bay_x,floor_id*3.15,enamel,glazed,district==5)
 			_ledge(m,Vector3(bay_x,h-.05,.77),Vector3(3.22,.19,1.67),SNOW,Kit.SNOW)
 		if district==5 and yard!=back_only:
@@ -342,7 +342,8 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 # occasional enclosed winter garden. Narrow mullions drop from the far LOD.
 func _loggia(m: Kit, x: float, y: float, paint: Color, glazed: bool, tower: bool):
 	var depth := 1.41 if tower else 1.19
-	var apron := paint.darkened(.17) if tower else paint
+	var apron := paint.darkened(.11) if tower else paint
+	if int(round(y/3.15))%3==1: apron = apron.lerp(ZINC,.31)
 	# Folded, thermally broken return. The cavity under the projecting slab
 	# stays darker than the snow loading its upper lip.
 	var anchor := m.pose
@@ -356,8 +357,16 @@ func _loggia(m: Kit, x: float, y: float, paint: Color, glazed: bool, tower: bool
 		var flank: Vector3 = Vector3.BACK*(depth+.04)*side
 		var a: Vector3 = line+Vector3.BACK*(depth+.04)*(.5-.5*side)
 		m.face(a,a+Vector3.UP,a+Vector3.UP+flank,a+flank,apron,Kit.PAINT)
+	# Expansion joints split each solid balcony panel into three cassettes.
+	# The visible fold faces and slab toe survive the first LOD switch.
+	for j in [-.49,.49]:
+		m.jamb(Vector3(x+j,y+.676,depth+.054),Vector3(.041,.908,.034),ZINC,Kit.METAL)
+	_ledge(m,Vector3(x,y+.247,depth+.068),Vector3(3.02,.065,.088),ZINC,Kit.METAL)
 	_ledge(m,Vector3(x,y+1.23,depth),Vector3(3.,.085,.17),SNOW,Kit.SNOW)
 	if glazed:
+		for j in [-1.42,-.476,.476,1.42]:
+			m.jamb(Vector3(x+j,y+2.,depth+.01),Vector3(.085,1.55,.089),STONE,Kit.METAL)
+		m.jamb(Vector3(x,y+2.404,depth+.019),Vector3(2.91,.061,.066),STONE,Kit.METAL)
 		m.jamb(Vector3(x,y+1.99,depth-.075),Vector3(2.92,1.48,.12),GLASS,Kit.GLASS)
 		_ledge(m,Vector3(x,y+2.8,depth*.5),Vector3(3.14,.15,depth+.24),STONE)
 	m.fine_detail = true
@@ -365,8 +374,8 @@ func _loggia(m: Kit, x: float, y: float, paint: Color, glazed: bool, tower: bool
 		m.box(Vector3(x+side*1.46,y+1.24,depth*.5),Vector3(.11,.074,depth+.1),SNOW,Kit.SNOW)
 		if glazed:
 			m.box(Vector3(x+side*1.43,y+2.,depth*.5),Vector3(.075,1.54,depth),GLASS,Kit.GLASS)
-	for j in 4:
-		var post := x+(j-1.5)*.953
+	for j in [0,3]:
+		var post: float = x+(j-1.5)*.953
 		m.jamb(Vector3(post,y+(1.45 if glazed else .68),depth+.069),
 			Vector3(.058,2.59 if glazed else 1.04,.063),STONE if glazed else ZINC,Kit.METAL)
 	m.fine_detail = false

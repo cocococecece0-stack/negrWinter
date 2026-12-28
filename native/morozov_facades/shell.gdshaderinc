@@ -186,6 +186,11 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	course *= 1.-.24*crown-.34*awning;
 	surface.ao *= 1.-.37*crown-.41*awning;
 	surface.colour *= course*(1.-joint_shade);
+	if (area==5 || area==4) {
+		// Weathered precast reflects more of the sky than the dark
+		// window reveals. Leave the glazing out of this diffuse lift.
+		surface.colour = mix(surface.colour,vec3(.44,.457,.469),(.12+.11*room)*night);
+	}
 	surface.ao *= 1.-.42*joint_shade;
 	// Weathering has a physical origin: capillary rise, runoff at sill
 	// corners, deposits at imperfect joints and softer wash near drains.
@@ -281,6 +286,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		if (near>.001) {
 			vec3 interior = interior_at(q,direction,street && row==0 ? -room : room+floor_seed,w,near);
 			float drape = clamp(curtain*.77+obscured*.52,.0,.93);
+			if (street && row==0 && area==1) drape *= .24;
 			vec3 transmission = mix(vec3(.087)+1.66*interior,vec3(.55,.494,.432),drape);
 			inside_light = mix(inside_light,transmission,near*(1.-.56*grazing));
 			glass = mix(glass,interior*vec3(.32,.35,.40),near*(1.-grazing)*(.31-.18*night));

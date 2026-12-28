@@ -40,9 +40,9 @@ func _windrow() -> ArrayMesh:
 		for i in N:
 			var a := i*TAU/N
 			var v := Vector3(cos(a),0.,sin(a))
-			var r := .48+.052*cos(3.*a)+.037*sin(4.*a)
+			var r := .475+.051*cos(3.*a)+.043*sin(4.*a)+.034*sin(6.*a+.9)
 			var p: Vector3 = v*r*[.665,1.][row]
-			p.y = [.255,-.23][row]+.036*sin(3.*a+.51*row)
+			p.y = [.244,-.28][row]+.065*sin(3.*a+.51*row)+.054*sin(5.*a)
 			st.set_normal((Vector3.UP+v*[.59,1.23][row]).normalized())
 			st.set_uv(Vector2(.5+p.x,.5+p.z))
 			st.add_vertex(p)
@@ -106,7 +106,7 @@ func _snow_drifts() -> Array[Transform3D]:
 			var width := .97+.33*cos(i*2.1+side)+.17*sin(i*9.1)
 			var yaw := .18*cos(i*3.8)
 			items.append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3(1.6+width,.4+width*.4,3.25)),Vector3(side*9.2,.015,z)))
-			items.append(Transform3D(Basis(Vector3.UP,-yaw).scaled_local(Vector3(width*1.23,width*.56,3.97)),Vector3(side*5.01,-.047,z+.33)))
+			items.append(Transform3D(Basis(Vector3.UP,-yaw).scaled_local(Vector3(width*1.32,.29+width*.32,3.42+.34*sin(i*3.47))),Vector3(side*5.01,-.047,z+.33)))
 	return items
 
 func _curbs() -> Array[Transform3D]:

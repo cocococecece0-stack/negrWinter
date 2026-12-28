@@ -38,7 +38,7 @@ void fragment() {
 	vec4 salt;
 	vec4 data;
 	ground_plate(planar,vec2(0.),2.,px,salt,data);
-	vec3 fresh = texture(snow,planar*.52).rgb*vec3(.74,.781,.83);
+	vec3 fresh = texture(snow,planar*.52).rgb*vec3(.88,.925,.98);
 	vec3 grain = texture(snow_n,planar*.52).rgb;
 	float storm = smoothstep(.54,.94,frost);
 	float crest = smoothstep(.016,.157,packed_height+.086*(salt.a-.55));
@@ -46,10 +46,10 @@ void fragment() {
 	float thaw = max(ice,splash*smoothstep(.21,.58,.71-salt.a));
 	vec3 slush = salt.rgb*mix(vec3(.92,.91,.87),vec3(.65,.545,.45),splash);
 	float granular = smoothstep(.29,.74,salt.a+.36*crest-.15*data.b);
-	float cover = clamp(.19+.42*crest+.41*granular+.24*storm,0.,1.)*(1.-ice);
+	float cover = clamp(.34+.42*crest+.41*granular+.24*storm,0.,1.)*(1.-ice);
 	ALBEDO = mix(slush,fresh,cover)*(1.-.33*thaw);
-	ALBEDO *= mix(vec3(1.),vec3(.34,.295,.264),ice);
-	ALBEDO *= .77+.23*crest;
+	ALBEDO *= mix(vec3(1.),vec3(.58,.535,.51),ice);
+	ALBEDO *= (.86+.14*crest)*(1.+vec3(.072,.12,.18)*cover);
 	AO = data.b*(.8+.2*crest);
 	NORMAL_MAP = mix(vec3(data.rg,1.),grain,cover);
 	NORMAL_MAP_DEPTH = .79-.48*thaw;

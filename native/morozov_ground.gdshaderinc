@@ -90,18 +90,23 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float hollow = .58-basin+.4*(.54-salt_ch.a)+.09*damp+.08*wheels.y-.085*grain;
 	hollow += .27*(.52-pitch)+.12*cut;
 	float film = smoothstep(.063,.166,hollow+.37*(.55-basin)+.29*(.51-slop))*(1.-smoothstep(.44,.91,cover))*(1.-.9*storm);
-	film = max(film,runnel*(.98-.87*storm));
+	film = max(film,runnel*(.89-.79*storm));
 	float salt = zone.w*smoothstep(.15,.47,packed)*(1.-smoothstep(.51,.83,packed));
 	float glaze = smoothstep(.19,.87,.36*damp+.48*wheels.x+.34*wheels.y+.14*zone.w-.29*grit);
 	glaze *= (1.-.78*cover)*(1.-.47*storm);
 	glaze = max(glaze*.92,film);
-	glaze = max(glaze,track*.87*(1.-storm)*(1.-cover));
+	glaze = max(glaze,track*.89*(1.-storm)*(1.-cover));
+	glaze *= 1.-.25*smoothstep(.47,.73,slop+.21*(grain-.54));
 	vec3 slush = mix(crust*vec3(1.19,1.23,1.28),vec3(.64,.72,.79)*drift,
 		smoothstep(.6,1.,cover)*(.63+.31*storm));
 	vec3 colour = mix(albedo*vec3(.81,.78,.73),slush,cover);
 	float scoured = (.53*wheels.y+.47*wheels.x)*(1.-cover)*(1.-.82*storm);
 	colour *= (1.-.34*film)*(1.-.58*scoured);
 	float bare = (1.-cover)*(1.-.76*storm);
+	// Exposed cracks cut through churned snow even in the wet lane.
+	float split = 1.-smoothstep(.292,.362,scan.b+.093*(scan.a-.61));
+	colour *= 1.-.47*split*bare;
+	colour += (.088*max(0.,grain-.48)+.034*slurry)*vec3(.92,.93,.98)*bare*(1.-track);
 	colour *= mix(vec3(1.),vec3(.69,.73,.8)*(.65+.55*slurry),bare);
 	colour += vec3(.073,.079,.087)*bare*slurry*(1.-track)*smoothstep(.43,.72,slop);
 	colour *= mix(.81,1.13,cover);
@@ -120,7 +125,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float water = mix(.26,winter_night ? .081 : .113,film);
 	rough = mix(max(.52,rough),mix(broken_surface,water,glaze),detail);
 	normal_map = mix(normal_map,snow_normal,cover);
-	strength *= (1.-.51*glaze-.36*film)*(1.-.19*cover);
+	strength *= (1.-.39*glaze-.32*film)*(1.-.19*cover);
 	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
 	float visible = 1.-smoothstep(.013,.054,footprint);
 	if (visible>.01 && wheels.x>.01) {
@@ -180,6 +185,8 @@ vec3 ice_image(vec3 ray, vec2 plan, float dark, float roughness, float distance_
 		cover = max(cover,.46+.54*court);
 		town = mix(town,vec3(.087,.176,.196),frame*.64);
 		town *= 1.-.87*aperture;
+		// Opaque vehicles also occlude the reflected sky.
+		town *= .98-.72*parked_occlusion(plan+ray.xz*.59);
 	}
 	return town*cover*mix(vec3(.43,.49,.61),vec3(.44,.40,.36),dark);
 }
