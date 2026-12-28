@@ -125,6 +125,15 @@ void fragment(){
 		n = texture(stone_nor_gl,uv).rgb;
 		rough = mix(.71+.16*orm.g,.49,wet);
 		shade = orm.r;
+		if (!panel && UV.y>.5) {
+			float y = (INV_VIEW_MATRIX*vec4(VERTEX,1.)).y;
+			float deposit = texture(stone_arm,uv*vec2(1.61,.116)).g;
+			float footing = 1.-smoothstep(.01,.61,y+.39*(deposit-.71));
+			float stain = wet*smoothstep(.58,.89,deposit)*detail;
+			base *= 1.-.34*footing-.18*stain;
+			shade *= 1.-.46*footing;
+			rough = mix(rough,.44,stain);
+		}
 	} else if(finish==1. || finish==6.) {
 		vec2 uv = metres*.4;
 		vec3 orm = texture(alloy_arm,uv).rgb;

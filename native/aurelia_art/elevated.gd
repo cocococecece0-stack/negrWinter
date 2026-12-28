@@ -29,6 +29,10 @@ static func span() -> Mesh:
 		if not last.is_empty():
 			for k in 8: m.face(last[k-1],row[k-1],row[k],last[k],STONE if level.y>.64 else OX,K.STONE)
 		last = row
+	# Flag only the cast-in-place shaft for rain streaks. Other joinery and
+	# the moving coach use the same shader and keep their previous finish.
+	for j in m.finishes.size():
+		m.finishes[j].y = 1.
 	# Close the cap, including the chamfered wings.
 	for i in 3: m.face(last[i],last[7-i],last[6-i],last[i+1],STONE,K.STONE)
 	for s in [-1.,1.]:
@@ -38,6 +42,17 @@ static func span() -> Mesh:
 		m.box(Vector3(0,8.24,0),Vector3(.159,.22,20),ZINC,K.METAL)
 		m.box(Vector3(.52,8.255,0),Vector3(.17,.339,20),OX,K.METAL)
 		m.fine_detail = true
+		# Half-splice at each end, clamped around the web between flanges.
+		for end in [-1.,1.]:
+			var center := Vector3(.112,7.61,end*9.752)
+			m.box(center,Vector3(.056,.312,.475),OX,K.METAL)
+			for dz in [-.137,.137]:
+				for y in [-.089,.089]:
+					m.box(center+Vector3(.043,y,dz),Vector3(.041,.065,.065),ZINC,K.METAL)
+			m.box(Vector3(.0,7.137,end*9.973),Vector3(.841,.053,.049),ZINC,K.METAL)
+		# Elastomer bearing shims on the cap, recessed from the rail guide.
+		for y in [6.998,7.086]:
+			m.box(Vector3(0,y,0),Vector3(.917,.024,.909),ZINC,K.METAL)
 		m.box(Vector3(.587,7.89,0),Vector3(.13,.091,20),ZINC,K.METAL)
 		for j in 5:
 			var p := Vector3(.116,7.47,-8.+j*4)
