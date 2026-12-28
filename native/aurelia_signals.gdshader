@@ -40,5 +40,11 @@ void fragment(){
 	float ridges = .105*cos(radius*50.)*(1.-smoothstep(.025,.12,spread))*(1.-state.y);
 	float signal = aperture*plate*state.x*max(.26,face+ridges);
 	vec3 smoked = vec3(.019,.024,.026)+aperture*(.025*hue+vec3(.007));
-	ALBEDO = smoked+1.63*hue*signal;
+	vec2 grid=fract(lens_xy*10.)-.5;
+	float dots=1.-smoothstep(.29,.46,length(grid));
+	float emit=mix(.57+1.18*dots,1.,smoothstep(.019,.079,pixel));
+	vec3 n=normalize(vec3(.59*lens_xy.x,1.,.59*lens_xy.y));
+	vec3 eye=normalize((inverse(VIEW_MATRIX*MODEL_MATRIX)*vec4(VIEW,0.)).xyz);
+	float glint=pow(max(0.,dot(n,normalize(eye+vec3(-.4,.65,-.49)))),32.);
+	ALBEDO = smoked+1.63*hue*signal*emit+aperture*glint*vec3(.18,.221,.26);
 }

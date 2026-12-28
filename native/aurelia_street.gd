@@ -5,6 +5,7 @@ var tables: Array[Transform3D] = []
 var arcade: Array[Transform3D] = []
 var meshes := {}
 var finishes := {}
+var hardware := preload("res://native/living/signal_kit.gd").new()
 var lens_mesh := CylinderMesh.new()
 var gardens := preload("res://native/aurelia_art/gardens.gd").new()
 var branches := MultiMesh.new()
@@ -168,10 +169,6 @@ func crossing(body: StaticBody3D, road: Array, local: Vector3, flow, manager):
 		for stripe in 9:
 			road.append([axis*Vector3(stripe*1.4-5.6,-.064,8.8),axis_scale(i,.7,.01,3.),paint,0])
 		road.append([axis*Vector3(3.5,-.06,11.),axis_scale(i,6.6,.015,.32),paint,0])
-		road.append([axis*Vector3(7.52,2.4,11.4),Vector3(.17,5,.17),dark,3])
-		road.append([axis*Vector3(5.4,4.86,11.4),axis_scale(i,4.4,.16,.16),dark,3])
-		road.append([axis*Vector3(3.35,4.24,11.4),axis_scale(i,.52,1.27,.32),dark,3])
-		road.append([axis*Vector3(7.52,2.25,11.4),axis_scale(i,.45,.48,.35),dark,3])
 		for j in 4:
 			var point := Vector3(7.52,2.25,11.6) if j==3 else Vector3(3.35,3.86+j*.38,11.58)
 			lenses.set_instance_transform(i*4+j,Transform3D(axis*Basis(Vector3.RIGHT,PI*.5),axis*point))
@@ -186,6 +183,7 @@ func crossing(body: StaticBody3D, road: Array, local: Vector3, flow, manager):
 	lights.visibility_range_end = 135.
 	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(lights)
+	hardware.install(mount)
 
 static func axis_scale(i: int, x: float,y: float,z: float) -> Vector3:
 	return Vector3(x,y,z) if i%2==0 else Vector3(z,y,x)

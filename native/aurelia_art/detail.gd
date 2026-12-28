@@ -6,44 +6,6 @@ const OAK := Color("ca8451")
 const INK := Color("243339")
 const BONE := Color("dad3c3")
 
-static func crossing(m: K):
-	var p := Vector3(3.35,3.86,11.596)
-	# Bolt the hoods to a folded backplate, clear of the moving lens faces.
-	m.jamb(Vector3(3.35,4.24,11.573),Vector3(.497,1.23,.047),INK,K.METAL)
-	for x in [-.239,.239]:
-		m.jamb(Vector3(3.35+x,4.24,11.59),Vector3(.025,1.24,.061),IRON,K.METAL)
-	for k in 3:
-		var lens := p+Vector3.UP*k*.38
-		# Machined rim surrounds the existing moving signal lens.
-		for j in 12:
-			var start := j*TAU/12.
-			var u := Vector3(sin(start),cos(start),0)
-			var v := Vector3(sin(start+TAU/12.),cos(start+TAU/12.),0)
-			var rim := lens+Vector3.BACK*.024
-			m.face(rim+u*.14,rim+v*.14,rim+v*.17,rim+u*.17,RIM,K.METAL)
-		for j in 9:
-			var a := (float(j)/9.-.5)*3.83
-			var u := Vector3(sin(a),cos(a),0)*.172
-			var v := Vector3(sin(a+.426),cos(a+.426),0)*.172
-			var x := lens+u
-			var y := lens+v
-			var far_x := x+Vector3.BACK*(.168+u.y*.61)
-			var far_y := y+Vector3.BACK*(.168+v.y*.61)
-			m.face(x,y,far_y,far_x,INK,K.METAL)
-			m.face(y,x,far_x,far_y,IRON,K.METAL)
-	for h in [3.76,4.79]:
-		m.box(Vector3(3.622,h,11.457),Vector3(.046,.137,.176),RIM,K.METAL)
-	m.box(Vector3(3.36,4.907,11.4),Vector3(.425,.105,.34),IRON,K.METAL)
-	var last := Vector3(3.47,4.88,11.34)
-	for k in range(1,10):
-		var t := k/9.
-		var next := Vector3(3.47+4.05*t,4.88-.38*sin(t*PI),11.34)
-		m.beam(last,next,.028,.027,INK)
-		last = next
-	m.beam(Vector3(5.75,4.85,11.4),Vector3(7.52,4.13,11.4),.076,.072,RIM)
-	for h in [1.21,3.97,4.23]:
-		m.taper(Vector3(7.52,h,11.4),.073,.14,.14,RIM,K.METAL)
-
 static func ironwork(m: K, i: int, district: int):
 	# A few paper folds and leaf fragments trapped at the upstream grate.
 	for j in 7:
