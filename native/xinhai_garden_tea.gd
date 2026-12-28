@@ -38,6 +38,7 @@ func _pillar(p: Vector3, height: float):
 func _tea_counter():
 	# The original stone plinth and its solid footprint remain in the yard.
 	serving = pose
+	preload("res://native/streetside/quay.gd").valance(self)
 	box(Vector3(0,3.64,.96),Vector3(3.52,.86,.16),JADE,PARQUET)
 	lettering("ЧАЙНАЯ",Vector3(0,3.64,1.06),2.97,.47,IVORY,LIGHT)
 	for x: float in [-1.98,1.98]:

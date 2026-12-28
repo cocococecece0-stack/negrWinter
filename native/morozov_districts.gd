@@ -266,6 +266,7 @@ func _build(key: Vector2i):
 			var colour := Color(COLORS[id]).lightened(rng.randf_range(.0,.23))
 			if id == 7 and x > 0: continue
 			if id == 3 and z < 0:
+				if key == CENTERS[id]: preload("res://native/streetside/winter.gd").dock(body,base)
 				for n in 4:
 					var pos := base + Vector3(n*4-6,1.45,0)
 					ground.append([pos,Vector3(3,3,12),Color("985342") if n%2 else colour])
@@ -274,6 +275,8 @@ func _build(key: Vector2i):
 			var size := Vector3(width,height,depth)
 			var pos := base + Vector3.UP*(height*.5-.09)
 			buildings.append([pos,size,colour])
+			if key == CENTERS[id] and x<0 and z>0:
+				preload("res://native/streetside/winter.gd").court(body,base,depth,id)
 			_solid(body,pos,size)
 			ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow,surface])
 			if id==1: ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
