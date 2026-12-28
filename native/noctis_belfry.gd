@@ -133,7 +133,6 @@ func _hall(side: int):
 			var at := Vector3(edge*11.8,6,k*5-10)
 			_stone(body,a,at,Vector3(1.,13.,1.3),INK)
 			a.append([at+Vector3(-edge*.56,0,0),Vector3(.18,10,.3),BRASS,3])
-			a.append([Vector3(edge*2.38,1.35,-side*(16.+8.*k)),Vector3(.36,3.,.36),BRASS,3])
 			# Flanking towers descend below the upper walkways.
 			var h := 26.+k*6.
 			a.append([Vector3(edge*(19.+k*2.),-h*.5+6.,k*7.-14.),Vector3(6.,h,6.),INK,4])

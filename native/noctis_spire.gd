@@ -1,9 +1,14 @@
 extends RefCounted
 const M = preload("res://native/noctis_masonry.gd")
+const Crossing = preload("res://native/noctis_precinct.gd")
 const Arcade = preload("res://native/noctis_architecture.gd")
 
 static func tower(body: Node3D):
 	var m := M.new()
+	var approach := M.new()
+	approach.pose = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(-22,0,0))
+	Crossing.span(approach,18.,2.48,1.5,false)
+	M.place(body,approach.bake(),"Approach",99.)
 	var shade := M.new()
 	for q in 4:
 		m.pose = Transform3D(Basis(Vector3.UP,q*PI*.5),Vector3.ZERO)
@@ -111,15 +116,15 @@ static func hall(body: Node3D, side: int):
 	M.place(body,m.bake(),"Scriptorium" if archive else "Orrery",184.,shade.bake(true))
 	# A separate run follows only the real 37 m high crossing.
 	var truss := M.new()
-	truss.pose.origin = Vector3(0,-1.26,-side*32.5)
+	truss.pose.origin = Vector3(0,0,-side*32.5)
+	Crossing.span(truss,37.,2.48,1.66,false)
+	var fires: Array[Transform3D] = []
 	for s: int in [-1,1]:
-		var a := Vector3(2.47*s,0,-18.5)
-		truss.box(Vector3(2.47*s,0,0),Vector3(.46,.72,37),M.ASHLAR)
-		for j in 10:
-			var b := Vector3(2.47*s,-sin((j+1)*PI*.1)*5.2,(j+1)*3.7-18.5)
-			truss.beam(a,b,.38,.45,M.BRONZE)
-			if j<9: truss.beam(b,Vector3(b.x,0,b.z),.18,.18,M.ASHLAR,M.STONE)
-			a = b
+		for k in 5:
+			var at := Vector3(s*2.38,1.68,-side*(16.+8.*k))
+			truss.taper(at-truss.pose.origin,.44,.29,.2,M.BRONZE,M.METAL,6)
+			fires.append(Transform3D(Basis.from_scale(Vector3.ONE*.71),at+Vector3.UP*.44))
+	preload("res://assets/noctis/kit.gd").place(body,"PR_Cresset","Watchfires",fires,22.,87.)
 	M.place(body,truss.bake(),"Underbridge",125.)
 
 static func crown(body: Node3D, sky: Node3D):
@@ -131,7 +136,16 @@ static func crown(body: Node3D, sky: Node3D):
 		for j in 17:
 			var p := Vector3(j*1.45-11.6,.71,12.48)
 			m.taper(p-Vector3.UP*.78,1.57,.21,.12,M.SLATE,M.STONE,5)
-			m.taper(p+Vector3.UP*.77,.49,.19,.05,M.AMBER,M.LIGHT,5)
+			var tip := p+Vector3(0,.99,.33)
+			m.taper(tip,.24,.082,.146,M.BRONZE,M.METAL,6)
+			m.taper(tip+Vector3.UP*.24,.44,.146,.008,M.BRASS,M.METAL,6)
+			if j<16:
+				var iris := p+Vector3(.725,.163,-.085)
+				m.wheel(iris,.51,.078,M.BRONZE,M.METAL,12)
+				m.fine_detail = true
+				for k in 4:
+					m.wheel(iris+m.radial(k*PI*.5)*.245,.225,.043,M.BRASS,M.METAL,8)
+				m.fine_detail = false
 	m.pose = Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(0,-.073,0))
 	m.wheel(Vector3.ZERO,8.,.27,M.BRONZE,M.METAL,48)
 	m.wheel(Vector3.ZERO,5.2,.21,M.BRASS,M.METAL,48)
@@ -151,6 +165,8 @@ static func crown(body: Node3D, sky: Node3D):
 		var rot := Basis(Vector3.UP,phi+PI)*Basis(Vector3.BACK,0. if sign_y>0 else PI)
 		city.pose = Transform3D(rot,axis*(44.+(i%3)*8.))
 		city.pinnacle(Vector3.UP*(4.+h),4.31,6.+i%5)
+		city.box(Vector3.UP*(h+4.),Vector3(5.51,.43,5.51),M.ASHLAR)
+		city.box(Vector3.UP*4.,Vector3(5.3,.39,5.3),M.BRONZE,M.METAL)
 		city.taper(Vector3.UP*-2.,6.,.11,3.58,M.SLATE,M.STONE,4)
 		for s: int in [-1,1]:
 			city.lancet(Vector3(s*1.18,4.54,2.6),1.4,h-.98,M.PANES[i%3])

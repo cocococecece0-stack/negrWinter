@@ -176,6 +176,10 @@ static func square(body: Node3D, i: int):
 	Kit.place(body,"PR_Vesper","Pendants",drops,14.,46.)
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
 	_roof(m,i)
+	var walk := m.pose
+	m.pose = Transform3D(Basis.IDENTITY,Vector3(9,0,53))
+	preload("res://native/noctis_precinct.gd").span(m,14.,2.96,1.2,false)
+	m.pose = walk
 	# Double-sided iron trade sign hung clear of the six-metre doorway.
 	for s: int in [-1,1]:
 		var at := Vector3(s*5.,3.57,1.5)

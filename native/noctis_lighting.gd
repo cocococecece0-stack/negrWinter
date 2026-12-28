@@ -94,11 +94,18 @@ func rebuild():
 		var lit: bool = (host.streets.bits & (1<<i))!=0
 		_add(origin+Vector3(0,4,88),host.streets.COLORS[i] if lit else PINK)
 		_add(origin+Vector3(9,3,65),WARM)
+		for j in 7:
+			for side in [-1,1]:
+				_add(origin+Vector3(side*27.8,2.61,74.+4.*j),WARM)
 	if host.streets.delivery==3:
 		for i in 10: _add(Vector3(10+i*20,3,70),WARM)
 	if host.tower and host.court==1:
 		var tower = host.tower
 		_add(tower.position+Vector3(-4,3,0),WARM)
+		for side: int in [-1,1]:
+			for k in 5:
+				var x := 2.38 if k%2 else -2.38
+				_add(tower.position+Vector3(x,33.89,side*(16.+k*8.)),WARM)
 		for i in 3:
 			_add(tower.position+tower.LOCATIONS[i]+Vector3.UP*3.,COOL if tower.bits & (1<<i) else PINK)
 		_add(tower.position+tower.ROOF+Vector3(0,2,-7),COOL)

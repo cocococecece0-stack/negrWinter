@@ -17,10 +17,11 @@ static func _rib(m: Kit, at: Vector3, span: float, rise: float, width: float, de
 		var b := Vector3.ZERO
 		for i in range(steps+1):
 			var t := float(i if side<0 else steps-i)/steps
-			var offset := (rise*rise-span*span)/(2.*span)
-			var x := sqrt(maxf(0.,pow(span+offset,2)-pow(t*rise,2)))-offset
+			var offset := maxf(.35*span,(rise*rise-span*span)/(2.*span))
+			var axis := span*(span+2.*offset)
+			var x := sqrt(maxf(0.,pow(span+offset,2)-axis*t*t))-offset
 			var p := Vector3(side*x,t*rise,0)
-			var n := Vector3(side*(x+offset),t*rise,0).normalized()
+			var n := Vector3(side*(x+offset),t*axis/rise,0).normalized()
 			if is_equal_approx(t,1.): n = Vector3.UP*1.14
 			var c := front+p-n*width*.5
 			var d := front+p+n*width*.5

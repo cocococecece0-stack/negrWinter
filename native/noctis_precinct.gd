@@ -65,7 +65,9 @@ static func _gallery(m: M, district: int, s: int):
 			var b := start.lerp(end,(k+1.)/18.)
 			var c := Vector3(a.x,b.y,0)
 			m.face(a+Vector3.BACK*1.11,c+Vector3.BACK*1.11,c+Vector3.FORWARD*1.11,a+Vector3.FORWARD*1.11,M.SLATE,M.STONE)
-			m.face(c+Vector3.BACK*1.11,b+Vector3.BACK*1.11,b+Vector3.FORWARD*1.11,c+Vector3.FORWARD*1.11,M.ASHLAR,M.STONE)
+			m.face(c+Vector3.BACK*1.11,b+Vector3.BACK*1.11,b+Vector3.FORWARD*1.11,c+Vector3.FORWARD*1.11,M.ASHLAR,14)
+			m.box(c+Vector3(.036,-.023,0),Vector3(.098,.074,2.265),M.BONE)
+			m.box(c+Vector3(.11,.009,0),Vector3(.034,.024,2.22),M.BRONZE,M.METAL)
 			if k%3==0: m.taper(a+Vector3.BACK*1.1,1.05,.085,.07,M.BRONZE,M.METAL,4)
 		m.fine_detail = false
 		if j!=1:
@@ -120,27 +122,61 @@ static func _sanctum(m: M, district: int):
 			var p := center+Vector3.UP*2.+m.radial(j*TAU/7.)*6.6
 			m.box(p,Vector3(.81,2.61,.94),M.ASHLAR,M.STONE,Basis(Vector3.BACK,j*TAU/7.-PI*.5))
 
+# Solid parapet core is supplied by gameplay. Face it on both sides and
+# key the deck to tapered piers, with a second cable only on opening spans.
+static func span(m: M, length: float, half: float, top: float, suspended: bool):
+	var frame := m.pose
+	var bays := ceili(length/2.78)
+	var step := length/bays
+	var depth := minf(8.,length*.26)
+	for s: int in [-1,1]:
+		m.pose = frame*Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*half,0,0))
+		m.box(Vector3(0,top,.095),Vector3(length,.16,.48),M.ASHLAR)
+		m.box(Vector3(0,-.91,0),Vector3(length,.47,.72),M.SLATE)
+		m.box(Vector3(0,top-.12,.089),Vector3(length,.085,.428),M.BRONZE,M.METAL)
+		var a := Vector3(-length*.5,-1.04-depth,0)
+		var line := Vector3(-length*.5,5.,0)
+		for j in range(bays+1):
+			var t := 2.*j/bays-1.
+			var x := length*.5*t
+			var p := Vector3(x,-1.04-depth*(1.-sqrt(maxf(0.,1.-t*t))),0)
+			var cable := Vector3(x,top+.58+(4.42-top)*t*t,0)
+			if j:
+				m.beam(a,p,.62,.74,M.SLATE,M.STONE)
+				if suspended: m.beam(line,cable,.114,.114,M.BRONZE)
+			if j==0 or j==bays:
+				var foot := Vector3(x,-depth-4.6,0)
+				m.taper(foot,depth+4.,.18,.92,M.SLATE,M.STONE,6)
+				if suspended:
+					m.taper(Vector3(x,-.71,0),5.74,.41,.215,M.SLATE,M.STONE,6)
+					m.pinnacle(line if j==0 else cable,.48,2.04)
+			m.fine_detail = true
+			if absf(t)>.61 and absf(t)<.99:
+				m.jamb((p+Vector3(x,-1.,0))*.5,Vector3(.28,-1.-p.y,.6),M.ASHLAR)
+			var shoe := Vector3(x,top,0)
+			if suspended and j and j<bays:
+				m.taper(shoe,cable.y-top,.052,.046,M.IRON,M.METAL,5)
+				m.taper(cable-Vector3.UP*.09,.17,.094,.099,M.BRASS,M.METAL,5)
+			m.box(Vector3(x,(top-.63)*.5,.06),Vector3(.196,top+.72,.485),M.IRON,M.METAL)
+			for y: float in [.11,top-.31]:
+				m.taper(Vector3(x,y,.293),.078,.073,.057,M.BRASS,M.METAL,5)
+			if j:
+				var centre := Vector3(x-step*.5,top*.47,.32)
+				m.wheel(centre,top*.302,.046,M.BRONZE,M.METAL,10)
+				for sign_x: int in [-1,1]:
+					var anchor := Vector3(x-step*.5+sign_x*step*.47,.1,.32)
+					m.strip(anchor,centre+Vector3(sign_x*.16,top*.22,0),.059,Vector3.BACK,M.BRONZE)
+			m.fine_detail = false
+			a = p
+			line = cable
+	m.pose = frame
+	for j in bays:
+		m.box(Vector3(0,-.996,step*(j+.5)-length*.5),Vector3(half*2.,.33,.39),M.SLATE)
+
 static func deck(body: Node3D, length: float, half: float, at: Vector3, across := false):
 	var m := M.new()
 	m.pose = Transform3D(Basis(Vector3.UP,PI*.5 if across else 0.),at)
-	for s: int in [-1,1]:
-		var x := s*half
-		var mid := Vector3(x,2.,0)
-		for end: int in [-1,1]:
-			var p := Vector3(x,-.78,end*(length*.5-1.))
-			m.taper(p,6.,.46,.21,M.SLATE,M.STONE,6)
-			m.pinnacle(p+Vector3.UP*6.,.62,2.32)
-			m.beam(p+Vector3.UP*5.82,mid,.105,.105,M.BRASS)
-			m.beam(p-Vector3.UP*4.,Vector3(x,-.82,end*length*.19),.78,.56,M.SLATE,M.STONE)
-			m.taper(p-Vector3.UP*6.,6.,.05,.64,M.SLATE,M.STONE,5)
-		m.box(Vector3(x,-.88,0),Vector3(.56,.42,length),M.ASHLAR)
-		m.fine_detail = true
-		for j in 15:
-			var u := (j-7.)/8.
-			var p := Vector3(x,.94,u*(length*.5-1.))
-			m.taper(p,1.06+absf(u)*3.04,.06,.06,M.BRONZE,M.METAL,4)
-			m.box(Vector3(x,-.02,p.z),Vector3(.32,2.1,.22),M.BRONZE,M.METAL)
-		m.fine_detail = false
+	span(m,length,half,1.4 if across else .98,true)
 	M.place(body,m.bake(),"Suspension",116.)
 
 static func _distant(body: Node3D, district: int):
