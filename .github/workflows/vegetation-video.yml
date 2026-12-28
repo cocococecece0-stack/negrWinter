@@ -1,0 +1,166 @@
+name: PR77 actual live vegetation
+on:
+  push:
+    branches: ['qa/pr77-vegetation-east-20261228']
+    paths: ['.github/workflows/vegetation-video.yml']
+concurrency:
+  group: mobile-touch-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot and Mesa
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers ffmpeg
+      - name: Capture living plants in actual game
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export VEGETATION_OUT=/tmp/vegetation-frames GROUP=east
+          mkdir -p "$VEGETATION_OUT" "docs/qa/pr77-vegetation-east"
+          cat > /tmp/vegetation-video.gd <<'GDSCRIPT'
+          extends SceneTree
+          var demo
+          var out: String
+          
+          func _initialize():
+          	call_deferred("_run")
+          
+          func _clip(label: String, eye: Vector3, target: Vector3, fov: float):
+          	var cam: Camera3D = demo.player.camera
+          	demo.player.set_physics_process(false)
+          	demo.player.rotation = Vector3.ZERO
+          	demo.player.position = eye-cam.position
+          	demo.districts.stream(demo.player.position)
+          	cam.fov = fov
+          	cam.look_at(target)
+          	for i in 10:
+          		await RenderingServer.frame_post_draw
+          	var path := out.path_join(label)
+          	DirAccess.make_dir_recursive_absolute(path)
+          	var wind = demo.get_node("VegetationWind")
+          	for i in 90:
+          		if i==15:
+          			if demo.districts.xinhai:
+          				demo.districts.line.sky.select(3)
+          			elif demo.districts.aurelia:
+          				demo.districts.chapter.set_rain(true,false)
+          			elif not demo.districts.night_city:
+          				demo.get_node("Weather").set_weather(2)
+          		await RenderingServer.frame_post_draw
+          		assert(root.get_texture().get_image().save_jpg(path.path_join("%04d.jpg"%i),.94)==OK)
+          		if i%30==0: print("WIND ",label," frame=",i," speed=",wind.speed," clock=",wind.clock)
+          
+          func _grass():
+          	var city = demo.districts
+          	assert(city.travel(0))
+          	demo.get_node("Weather").set_weather(1)
+          	demo.player.set_physics_process(false)
+          	demo.player.position=Vector3(10,1,2.5)
+          	city.stream(demo.player.position)
+          	for i in 10: await RenderingServer.frame_post_draw
+          	var verge = city.get_node("MorozovProps")._verge
+          	var point := Vector3.ZERO
+          	var dist := INF
+          	for pose: Transform3D in verge.sedges:
+          		var d := pose.origin.distance_squared_to(Vector3(10,-.115,2.5))
+          		if d<dist:
+          			dist=d
+          			point=pose.origin
+          	assert(dist<9.)
+          	var cam := Camera3D.new()
+          	demo.add_child(cam)
+          	cam.position = point+Vector3(-.87,.48,1.15)
+          	cam.fov=48.
+          	cam.look_at(point+Vector3.UP*.16)
+          	cam.make_current()
+          	demo.player.position=point+Vector3(1.35,.925,0)
+          	for i in 10: await RenderingServer.frame_post_draw
+          	var path := out.path_join("grass-response")
+          	DirAccess.make_dir_recursive_absolute(path)
+          	for i in 90:
+          		var x := 1.35
+          		if i>=20 and i<35: x=lerpf(1.35,.23,float(i-20)/15.)
+          		elif i>=35 and i<46: x=.23
+          		elif i>=46 and i<64: x=lerpf(.23,-1.35,float(i-46)/18.)
+          		elif i>=64: x=-1.35
+          		demo.player.position=point+Vector3(x,.925,0)
+          		await RenderingServer.frame_post_draw
+          		assert(root.get_texture().get_image().save_jpg(path.path_join("%04d.jpg"%i),.94)==OK)
+          	print("GRASS response scripted player path crosses actual tuft at ",point)
+          	cam.queue_free()
+          
+          func _run():
+          	demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
+          	demo.sandbox_run=true
+          	root.add_child(demo)
+          	demo.world.transient=true
+          	demo.mission._set_stage(3)
+          	demo.mission._process(.016)
+          	var city=demo.districts
+          	city.signals=255
+          	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
+          	demo.player.viewmodel.hide()
+          	demo.get_node("MissionHUD").hide()
+          	demo.get_node("TouchControls").hide()
+          	out=OS.get_environment("VEGETATION_OUT")
+          	if OS.get_environment("GROUP")=="east":
+          		assert(city.travel(9))
+          		city.line.sky.select(2)
+          		await _clip("xinhai-bamboo",Vector3(11983,1.5,-300),Vector3(11980,2,-294),68.)
+          		assert(city.travel(10))
+          		var court: Vector3=city.night_city.HUB
+          		await _clip("noctis-grass",court+Vector3(4.6,.55,78.2),court+Vector3(4.6,.20,79.57),63.)
+          	else:
+          		assert(city.travel(0))
+          		demo.get_node("Weather").set_weather(0)
+          		await _clip("morozov-firs",Vector3(4,1.55,8),Vector3(10,2,1),70.)
+          		assert(city.travel(8))
+          		demo.districts.chapter.set_rain(false,false)
+          		var plaza: Vector3=city.point(8)
+          		await _clip("aurelia-trees",plaza+Vector3(4,1.55,26),plaza+Vector3(11,3,36),70.)
+          		await _grass()
+          	print("VEGETATION_VIDEO_PASS")
+          	quit()
+          GDSCRIPT
+          godot --headless --import >/tmp/import.log 2>&1
+          tail -20 /tmp/import.log
+          if grep -Ei 'script error|parse error|shader error' /tmp/import.log; then exit 1; fi
+          timeout 1700 xvfb-run -a godot --path "$PWD" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 15 --rendering-method mobile --resolution 780x360 --script /tmp/vegetation-video.gd -- --touch 2>&1 | tee "docs/qa/pr77-vegetation-east/capture.txt"
+      - name: Publish genuine videos
+        if: always()
+        run: |
+          set -euo pipefail
+          d="docs/qa/pr77-vegetation-east"
+          mkdir -p "$d"
+          n=0
+          for clip in /tmp/vegetation-frames/*/; do
+            test -d "$clip" || continue
+            count=$(find "$clip" -name '*.jpg' | wc -l)
+            if [ "$count" -lt 45 ]; then continue; fi
+            label="$(basename "$clip")"
+            ffmpeg -hide_banner -loglevel warning -y -framerate 15 -i "$clip/%04d.jpg" -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -r 30 -movflags +faststart "$d/$label.mp4"
+            n=$((n+1))
+          done
+          test "$n" -gt 0
+          printf '%s\n' 'Gameplay tree: ad9a0469275c4546f72a2d7d7fc9d2ead0d67ce0; Godot 4.7.2 Mobile software Vulkan; fixed 15fps simulation encoded 30fps; real game visuals with scripted weather and player position for grass test; no physical iPhone benchmark; silent.' > "$d/source.txt"
+          git config user.name "negrWinter QA"
+          git config user.email "qa@users.noreply.github.com"
+          git add "$d"
+          git commit -m "QA: actual PR77 vegetation motion east"
+          git push origin HEAD:refs/heads/qa/pr77-vegetation-east-20261228
