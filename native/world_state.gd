@@ -7,6 +7,9 @@ signal state_changed(object_id: String, state: Dictionary)
 # synthesize history events for visual effects or call save from the observer.
 signal history_step(action: StringName, record: Dictionary)
 
+const Atomic = preload("res://native/release/atomic.gd")
+var extra_fields := {}
+var incompatible_slot := false
 const FORMAT_VERSION := 1
 @export var save_slot := "slot_01"
 @export var sector_id := "morozov_north_004"
@@ -142,44 +145,38 @@ func _write_world() -> bool:
 		push_error("Cannot create world save directory: %s" % err)
 		return false
 	var payload := {"progress": progress, "version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
-	var tmp := path + ".tmp"
-	var file := FileAccess.open(tmp, FileAccess.WRITE)
-	if file == null:
-		push_error("Cannot open temporary world save: %s" % FileAccess.get_open_error())
-		return false
-	file.store_string(JSON.stringify(payload))
-	file.flush()
-	var write_error := file.get_error()
-	file.close()
-	if write_error != OK:
-		return false
-	# Preserve last complete save before replacing it.
-	if not recovered_backup and FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path + ".bak")
-		var backup_error := DirAccess.copy_absolute(path, path + ".bak")
-		if backup_error != OK:
-			push_error("Cannot back up world save: %s" % backup_error)
-			return false
-	var move_error := DirAccess.rename_absolute(tmp, path)
-	if move_error != OK:
-		push_error("Cannot replace world save: %s" % move_error)
-		return false
+	if incompatible_slot: return false
+	payload.merge(extra_fields)
+	var previous := ""
+	if FileAccess.file_exists(path):
+		previous = FileAccess.get_file_as_string(path)
+		if _decode(previous).is_empty():
+			if incompatible_slot or _read_valid_save(path+".bak").is_empty(): return false
+			previous = ""
+	if Atomic.store(path, JSON.stringify(payload), previous)!=OK: return false
 	recovered_backup = false
 	return true
 
 func _read_valid_save(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return {}
+	if not FileAccess.file_exists(path): return {}
+	return _decode(FileAccess.get_file_as_string(path))
+
+func _valid_state(value: Variant) -> bool:
+	if not value is Dictionary: return false
+	var health = value.get("health",100.)
+	return (health is int or health is float) and is_finite(health) and value.get("destroyed",false) is bool
+
+func _decode(text: String) -> Dictionary:
 	var parser := JSON.new()
-	if parser.parse(file.get_as_text()) != OK:
+	if parser.parse(text) != OK:
 		return {}
 	var parsed = parser.data
 	if not (parsed is Dictionary):
 		return {}
-	if parsed.get("version") != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
+	if parsed.has("version") and parsed.version!=FORMAT_VERSION:
+		incompatible_slot = true
+		return {}
+	if not parsed.has("version") or parsed.get("sector", "") != sector_id:
 		return {}
 	if not (parsed.get("states", null) is Dictionary) or not (parsed.get("events", null) is Array):
 		return {}
@@ -192,12 +189,12 @@ func _read_valid_save(path: String) -> Dictionary:
 		return {}
 	for records in [parsed.states, parsed.get("baseline", {})]:
 		for state in records.values():
-			if not state is Dictionary:
+			if not _valid_state(state):
 				return {}
 	for event in parsed.events:
-		if not event is Dictionary or not event.get("object_id") is String or not event.get("before") is Dictionary:
+		if not event is Dictionary or not event.get("object_id") is String or not _valid_state(event.get("before")):
 			return {}
-		if event.has("after") and not event.after is Dictionary:
+		if event.has("after") and not _valid_state(event.after):
 			return {}
 	return parsed
 
@@ -205,13 +202,21 @@ func load_world() -> bool:
 	if transient:
 		return false
 	var path := _save_path()
+	incompatible_slot = false
 	var parsed = _read_valid_save(path)
 	recovered_backup = false
-	if parsed.is_empty():
+	if parsed.is_empty() and not incompatible_slot:
 		parsed = _read_valid_save(path + ".bak")
 		recovered_backup = not parsed.is_empty()
-	if parsed.is_empty():
-		return false
+	if parsed.is_empty() and not incompatible_slot:
+		parsed = _read_valid_save(path+".tmp")
+		if not parsed.is_empty() and DirAccess.rename_absolute(path+".tmp",path)!=OK:
+			save_failed = true
+			return false
+	if parsed.is_empty(): return false
+	extra_fields = parsed.duplicate()
+	for key in ["progress","version","sector","states","baseline","events","next_event_id"]:
+		extra_fields.erase(key)
 	progress = parsed.get("progress", {})
 	states = parsed.states
 	baseline = parsed.get("baseline", {})

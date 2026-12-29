@@ -1,4 +1,5 @@
 extends Control
+const DiskProfile = preload("res://native/release/profile.gd")
 const Glass = preload("skin.gd")
 const ICON := {"VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const PREFS = "user://touch_controls.cfg"
@@ -35,7 +36,7 @@ var desktop := false
 func _ready():
 	scene = controller.get_parent()
 	book = preload("cases.gd").new(scene)
-	pref.load(PREFS)
+	DiskProfile.read(pref,PREFS)
 	mirror = bool(pref.get_value("touch","stick_on_right",false))
 	sense = clampi(int(pref.get_value("touch","sensitivity",1)),0,2)
 	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
@@ -275,7 +276,7 @@ func choose(key: String):
 	if key in ["LEFT","SENSE","SIZE","ALPHA"]:
 		for entry in [["stick_on_right",mirror],["sensitivity",sense],["alpha",alpha_id],["size",scale_id]]:
 			pref.set_value("touch",entry[0],entry[1])
-		if not scene.sandbox_run: pref.save(PREFS)
+		if not scene.sandbox_run: DiskProfile.write(pref,PREFS)
 		layout()
 	queue_redraw()
 

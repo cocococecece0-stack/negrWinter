@@ -304,7 +304,12 @@ func _build(key: Vector2i):
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
 func stream(p: Vector3):
+	# Retain the loaded side of each seam for one extra metre. The 5×5
+	# neighbourhood covers both sides. Warps still resolve in one pass.
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
+	if next!=center:
+		if absf(p.x-center.x*STEP)<STEP*.5+1.: next.x=center.x
+		if absf(p.z-center.y*STEP)<STEP*.5+1.: next.y=center.y
 	if next == center: return
 	# A jump of five tiles leaves no shared cell between the two 5 × 5 grids.
 	# Keep meshes shared on every walking seam, release them on long transfers.
@@ -390,6 +395,10 @@ func travel(i: int) -> bool:
 	journey.resume.call_deferred(i)
 	if aurelia: chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
 	seconds = 0
+	# Settle the input context before accepting any post-arrival touches.
+	# A deferred HUD refresh would otherwise clear the first new gesture.
+	var pad = scene.get_node_or_null("TouchControls")
+	if pad and pad.overlay: pad.overlay.sync()
 	return true
 
 func _process(_delta: float):

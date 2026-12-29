@@ -1,4 +1,5 @@
 extends Node3D
+const DiskProfile = preload("res://native/release/profile.gd")
 var city = preload("res://native/city.gd").new()
 var hero = preload("res://native/courier.gd").new()
 var car = preload("res://native/coupe.gd").new()
@@ -266,6 +267,14 @@ func letter():
 	return letters[stage] if stage < 7 else endings[ending]
 
 
+func _notification(what):
+	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
+	if not ready_to_play or not mobile or smoke or entering_morozov: return
+	ui.touch.reset()
+	if ui.menu=="": ui.toggle("pause")
+	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging: save_game()
+
+
 func save_game():
 	if smoke:
 		return
@@ -274,12 +283,12 @@ func save_game():
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
-	profile.save("user://tide.cfg")
+	DiskProfile.write(profile)
 
 
 func setup():
 	smoke = args.has("--smoke") or args.has("--motion-demo")
-	if not smoke and profile.load("user://tide.cfg") == OK:
+	if not smoke and DiskProfile.read(profile) == OK:
 		quality = clampi(int(profile.get_value("graphics", "quality", quality)), 0, 2)
 		for key in ["stage", "xp", "seals", "ending", "best"]:
 			set(key, profile.get_value("run", key, get(key)))
@@ -290,10 +299,12 @@ func setup():
 		if stage == 1:
 			stage = 0
 	add_child(music)
-	music.stream = load("res://assets/second-sky.mp3")
-	music.stream.loop = true
+	# Local development may provide the optional track. Distribution requires clearance.
+	if ResourceLoader.exists("res://assets/second-sky.mp3"):
+		music.stream = load("res://assets/second-sky.mp3")
+		music.stream.loop = true
 	music.volume_db = -10.
-	if not smoke and not args.has("--mesh-inventory"):
+	if music.stream and not smoke and not args.has("--mesh-inventory"):
 		music.play()
 		music.stream_paused = profile.get_value("audio", "paused", false) == true
 	light = OmniLight3D.new()
@@ -506,7 +517,7 @@ func cycle_quality():
 	apply_quality()
 	if not smoke:
 		profile.set_value("graphics", "quality", quality)
-		profile.save("user://tide.cfg")
+		DiskProfile.write(profile)
 
 
 func _input(e):
@@ -624,7 +635,7 @@ func command(key):
 			music.stream_paused = not music.stream_paused
 			if not smoke:
 				profile.set_value("audio", "paused", music.stream_paused)
-				profile.save("user://tide.cfg")
+				DiskProfile.write(profile)
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(
@@ -1306,6 +1317,10 @@ func checks():
 	# audio mixer has ever consumed its start/stop pair.
 	car.audio.silence()
 	for emitter in car.convoy.voices: emitter.silence()
-	await get_tree().create_timer(.16).timeout
+	# The mixer runs on wall time even under accelerated fixed-fps QA.
+	var until := Time.get_ticks_msec()+170
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(5)
+		await get_tree().process_frame
 	print("WINTER PASS" if failures.is_empty() else str(failures))
 	get_tree().quit(0 if failures.is_empty() else 1)
