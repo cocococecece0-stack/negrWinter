@@ -212,7 +212,7 @@ func _avenue(city, body, items: Array):
 	for edge in [-1,1]:
 		items.append([Vector3(8.+edge,7.5,0),Vector3(.42,.56,100),JADE,3])
 		items.append([Vector3(8.+edge,7.81,0),Vector3(.21,.08,100),GOLD,3])
-	for offset in [-32.,-9.,17.,42.]:
+	for offset in preload("res://native/horizon/embankment.gd").BENTS:
 		if z==0. and absf(offset)<20.: continue
 		var post := Vector3(8,3.45,offset)
 		items.append([post,Vector3(.84,7.1,.84),JADE,3])

@@ -11,6 +11,8 @@ var batches := {}
 var silhouettes := {}
 var material: ShaderMaterial
 var freight: ShaderMaterial
+var showroom: ShaderMaterial
+var sky_mode := -2
 var changed := true
 var previous := Transform3D.IDENTITY
 var last_projection := Projection.IDENTITY
@@ -37,7 +39,7 @@ static func attach(body: Node3D, city: String):
 
 func _load_kit():
 	add_to_group("architecture_orders")
-	pc = RenderingServer.get_current_rendering_method()=="forward_plus"
+	pc = RenderingServer.get_current_rendering_method()=="forward_plus" and not preload("res://native/morozov_visual_profile.gd").mobile()
 	material = ShaderMaterial.new()
 	material.shader = preload("res://native/architecture_identity/order.gdshader")
 	material.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
@@ -48,12 +50,20 @@ func _load_kit():
 		# A painted gantry shares the same slot as lacquered joinery.
 		freight = material.duplicate()
 		freight.set_shader_parameter("industrial",true)
-	var packed := load(ROOT+library+".glb") as PackedScene
+		showroom = material.duplicate()
+		showroom.shader = preload("res://native/horizon/display.gdshader")
+		for key in ["district","colour_plate","normal_plate","orm_plate","finish_base","finish_normal","finish_orm"]:
+			showroom.set_shader_parameter(key,material.get_shader_parameter(key))
+		_append("horizon")
+	_append(library)
+	process_priority = 90
+
+func _append(label: String):
+	var packed := load(ROOT+label+".glb") as PackedScene
 	var scene := packed.instantiate()
 	for item in scene.find_children("*","MeshInstance3D",true,false):
 		meshes[String(item.name)] = item.mesh
 	scene.free()
-	process_priority = 90
 
 func place(body: Node3D, style: String, local: Transform3D, reach := 185.):
 	var pose := body.transform*local
@@ -80,6 +90,9 @@ func _process(_delta):
 	if guard!=null:
 		var state = guard.get_ref()
 		if state!=null:
+			if showroom and sky_mode!=state.last_sky:
+				sky_mode = state.last_sky
+				showroom.set_shader_parameter("hall_night",sky_mode==1)
 			visible = not (state.sealed if library=="aurelia" else state.interior)
 			if not visible: return
 	var cam := get_viewport().get_camera_3d()
@@ -112,7 +125,13 @@ func _process(_delta):
 			var point: Vector3 = rec[2]
 			var dist := eye.distance_to(point)-radius
 			var next := ""
-			if dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
+			# The ticket hall backs are inside solid walls. Keep corner reveals
+			# within a small guard band and skip entire occluded elevations.
+			var reverse := false
+			if showroom and rec[0] in ["GuildScreen","CustomsFan"]:
+				var pose: Transform3D = rec[1]
+				reverse = pose.basis.z.dot(eye-pose.origin)<-1.1
+			if not reverse and dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
 				if dist>(55. if rec[5]==next else 47.)*scale_lod: next += "Far"
 			if next!=rec[5]:
@@ -146,7 +165,11 @@ func _on_screen(point: Vector3, margin: float, planes: Array) -> bool:
 func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
 	var instance := MultiMeshInstance3D.new()
 	instance.name = key
-	instance.material_override = freight if key.begins_with("WharfBridge") else material
+	if key.begins_with("CustomsFan") or key.begins_with("GuildScreen"):
+		instance.material_override = showroom
+	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent"):
+		instance.material_override = freight
+	else: instance.material_override = material
 	instance.multimesh = MultiMesh.new()
 	instance.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	instance.multimesh.mesh = section

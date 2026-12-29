@@ -5,6 +5,7 @@ static func dress(body: Node3D, towers: Array, guard):
 	var kit = preload("res://native/architecture_identity/batches.gd").attach(body,"xinhai")
 	if kit==null: return
 	kit.guard = weakref(guard)
+	preload("res://native/horizon/embankment.gd").fit(kit,body,guard)
 	for item in towers:
 		var dims: Vector3 = item[1]
 		if dims.x!=26. or dims.z!=20.: continue
