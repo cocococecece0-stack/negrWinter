@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+GALLERY xinhai-east-bank (1440, 810) (12049.0, 1.45, 56.0) camera_far=235.0
+LOD xinhai-east-bank { "near": 8, "far": 51, "culled": 376, "cells": 25 }
+GALLERY xinhai-garden-walk (1440, 810) (11990.0, 1.0, -270.0) camera_far=235.0
+LOD xinhai-garden-walk { "near": 7, "far": 51, "culled": 380, "cells": 25 }
+GALLERY xinhai-port-side (1440, 810) (12005.0, 1.0, 349.0) camera_far=235.0
+LOD xinhai-port-side { "near": 2, "far": 47, "culled": 323, "cells": 25 }
+GALLERY noctis-silence-court (1440, 810) (16001.0, 1.35, 4.0) camera_far=235.0
+LOD noctis-silence-court { "near": 20, "far": 6, "culled": 46, "cells": 3 }
+GALLERY noctis-belfry-court (1440, 810) (16099.0, 1.35, 6.0) camera_far=235.0
+LOD noctis-belfry-court { "near": 22, "far": 8, "culled": 42, "cells": 3 }
+GALLERY noctis-rift (1440, 810) (16200.0, 2.35, 8.0) camera_far=235.0
+LOD noctis-rift { "near": 18, "far": 5, "culled": 49, "cells": 3 }
