@@ -42,6 +42,14 @@ func bake():
 			if x and z:
 				var i:=xyz.size()-1
 				join(i-242,i-241,i-1,i)
+	var surface:=[]
+	surface.resize(Mesh.ARRAY_MAX)
+	surface[Mesh.ARRAY_VERTEX]=xyz.duplicate()
+	surface[Mesh.ARRAY_COLOR]=colors.duplicate()
+	surface[Mesh.ARRAY_INDEX]=indices.duplicate()
+	var ridges:=ArrayMesh.new()
+	ridges.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,surface)
+	assert(ResourceSaver.save(ridges,"res://native/country/ridges.res",ResourceSaver.FLAG_COMPRESS)==OK)
 	var sea:=G.SEA
 	quad(Vector3(-4950,sea,-2650),Vector3(7050,sea,-2650),Vector3(-4950,sea,9350),Vector3(7050,sea,9350),Color("23516a"))
 	for j in G.tracks.size():

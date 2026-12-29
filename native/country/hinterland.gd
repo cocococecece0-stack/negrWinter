@@ -1,0 +1,77 @@
+extends Node3D
+## L2 reuses the baked building survey, one set per city, including the
+## tapered/stepped roof tiers. The active city's Horizon owns its inner disk.
+const G=preload("geo.gd")
+const Shade=preload("haze.gdshader")
+var towns:Dictionary
+var layers:=[]
+var ground:=ShaderMaterial.new()
+var old:=Vector2.INF
+var previous:=-1
+var count:=0
+var radius:=0.
+var dome:MeshInstance3D
+
+func _new_material() -> ShaderMaterial:
+	var m:=ShaderMaterial.new()
+	m.shader=Shade
+	return m
+
+func _load():
+	dome=MeshInstance3D.new()
+	var survey:Mesh=load("res://native/country/relief.res")
+	towns=survey.get_meta("towns")
+	dome.mesh=load("res://native/country/ridges.res")
+	dome.material_override=ground
+	ground.shader=Shade
+	ground.set_shader_parameter("terrain",true)
+	ground.set_shader_parameter("inner",875.)
+	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dome)
+	var prism:=PrismMesh.new()
+	var spire:=CylinderMesh.new()
+	spire.height=1.
+	spire.radial_segments=8
+	spire.rings=0
+	spire.top_radius=.23
+	for shape in [BoxMesh.new(),prism,spire]:
+		for state in 2:
+			var part:=MultiMeshInstance3D.new()
+			part.material_override=_new_material()
+			part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mm:=MultiMesh.new()
+			mm.transform_format=MultiMesh.TRANSFORM_3D
+			mm.use_colors=true
+			mm.mesh=shape
+			part.multimesh=mm
+			add_child(part)
+			layers.append(part)
+
+func update_range(q:Vector2,reach,depth:float):
+	var active:int=reach.frame
+	var far:float=reach.city.horizon.radius
+	if depth< -535.:
+		visible=false
+		return
+	if not dome: _load()
+	visible=true
+	radius=3380. if reach.pc else 2240.
+	reach.city.scene.player.camera.far=radius
+	if previous==active and q.distance_to(old)<155.: return
+	old=q
+	previous=active
+	var bags:=[]
+	for i in 6: bags.append(PackedFloat32Array())
+	for key:Vector3i in towns:
+		var d:=q.distance_to(Vector2(400*key.y+200,400*key.z+200))
+		if d>radius+485. or (key.x==active and d<far-472.): continue
+		for kind in 3:
+			bags[kind*2+int(key.x==active)].append_array(towns[key][kind])
+	count=0
+	for i in 6:
+		var mm:MultiMesh=layers[i].multimesh
+		var buf:PackedFloat32Array=bags[i]
+		mm.instance_count=buf.size()/16
+		if not buf.is_empty(): mm.buffer=buf
+		count+=mm.instance_count
+		layers[i].material_override.set_shader_parameter("inner",far+12. if i%2 else 0.)

@@ -15,6 +15,7 @@ var desired:={}
 var queue:Array[Vector2i]=[]
 var jobs:={}
 var flora:=preload("woodland.gd").new()
+var ridges:=preload("hinterland.gd").new()
 var sites:=preload("places.gd").new()
 var land:ShaderMaterial
 var water:MeshInstance3D
@@ -32,6 +33,7 @@ func setup(districts):
 	city.add_child(self)
 	add_child(flora)
 	add_child(sites)
+	add_child(ridges)
 	pc=city.horizon.pc
 
 func _exit_tree():
@@ -222,6 +224,7 @@ func tick(dt:float) -> bool:
 	else:
 		if player.is_on_floor(): last_ground=p
 		if city.horizon.radius>0.: player.camera.far=city.horizon.radius
+	if depth> -535. or ridges.visible: ridges.update_range(q,self,depth)
 	return outside
 
 # An additive sector field. Classic transfers and transport tickets still own

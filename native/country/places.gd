@@ -21,7 +21,7 @@ func setup(manager):
 	# Foundation heights coincide with the terraces in watershed.py.
 	for item in [[-1234,6232,PI],[-1209,6228,PI],[-1187,6244,-1.27],[-1202,6274,.11],[-1231,6270,.04]]:
 		add_model("wayhouse",Vector3(item[0],-6,item[1]),item[2])
-	for item in [[148,7180,.26],[187,7188,-.22],[214,7164,.1],[222,7194,-.51],[131,7217,.73]]:
+	for item in [[148,7180,.26],[144,7158,-.22],[214,7164,.1],[222,7194,-.51],[131,7217,.73]]:
 		add_model("inundated",Vector3(item[0],-34.12,item[1]),item[2],.06)
 	add_model("beacon",Vector3(1059,-23,8180),0.,0.,1400.)
 	add_model("wayhouse",Vector3(1032,-23,8197),-.34)
