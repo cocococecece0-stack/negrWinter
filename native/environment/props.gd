@@ -71,6 +71,9 @@ class Spring:
 	var travel := Vector3.ZERO
 	var push_axis := Vector3.ZERO
 	var room := Vector2.ONE
+	var lateral_room := Vector2.ONE
+	var tangent := Vector3.ZERO
+	var damping := 1.
 
 	var velocity := Vector3.ZERO
 	var contact := false
@@ -79,13 +82,16 @@ class Spring:
 	var sliding := false
 
 	func guard():
-		if room==Vector2.ONE: return
-		var d := travel.dot(push_axis)
-		var stop := clampf(d,-room.y,room.x)
+		if room!=Vector2.ONE: _limit(push_axis,room)
+		if lateral_room!=Vector2.ONE: _limit(tangent,lateral_room)
+
+	func _limit(axis: Vector3, bounds: Vector2):
+		var d := travel.dot(axis)
+		var stop := clampf(d,-bounds.y,bounds.x)
 		if d==stop: return
-		travel += push_axis*(stop-d)
-		if velocity.dot(push_axis)*d>0.:
-			velocity -= 1.13*velocity.dot(push_axis)*push_axis
+		travel += axis*(stop-d)
+		if velocity.dot(axis)*d>0.:
+			velocity -= 1.13*velocity.dot(axis)*axis
 
 	func wake(target: Item, push: Vector3):
 		item = target
@@ -114,7 +120,7 @@ class Spring:
 		# Exact damped oscillator in normalised stroke units. A sleeping
 		# body recovers to the identical local pose at any physics rate.
 		var omega := 3.74 if suspended else (6.2 if hinge else 10.+2./sqrt(spec.x))
-		var decay := 1.98 if suspended else (2.95 if hinge else 4.8)
+		var decay := (1.98 if suspended else (2.95 if hinge else 4.8))*damping
 		var c := cos(omega*dt)
 		var s := sin(omega*dt)
 		var scale := exp(-decay*dt)
@@ -350,32 +356,50 @@ func impulse(point: Vector3, velocity: Vector3) -> int:
 					struck.emit(item.kind,item.centre,clampf(approach*.18,.07,1.))
 	return count
 
-# Two short sweeps on wake, never a query per prop per tick. The volume
-# covers the mesh, including the part outside the inset solver proxy. Reserve
-# the maximum arc of a rotated corner in addition to translational travel.
-func _clearance(spring: Spring, kick: Vector3):
+# Always constrain forward stroke and rebound. A glancing second kick
+# changes the frame of reference, but cannot erase the original momentum.
+# Also check the tangent in that case and for bouncing loose tools.
+func _clearance(spring: Spring, kick: Vector3, redirect := false):
 	var item := spring.item
 	var spec: Vector3 = SPECS[item.kind]
 	spring.push_axis = kick.normalized()
 	spring.room = Vector2.ONE
-	if not host or spec.y<=0.: return
+	spring.lateral_room = Vector2.ONE
+	spring.damping = 1.
+	if not host: return
+	var climate = get_parent()
+	if climate and climate.get("canopy") and not climate.indoors and not climate.canopy.dry(item.centre):
+		# Water loads porous sacks. Fresh powder resists a sliding base,
+		# while a glaze reduces energy loss. Sample only at the impulse.
+		var absorbent := item.kind in ["Sack","PR_Sack","PR_Pannier","PR_Folio"]
+		var grip: float = climate.snow_cover*.18-climate.state.ice*.23 if item.centre.y<.67 else 0.
+		spring.damping = 1.+grip+(.21*climate.wetness if absorbent else 0.)
 	var distance := spec.y if spring.sliding else spec.y+2.*item.half.length()*spec.z
+	if distance<=0.: return
 	envelope.size = (item.half*2.-Vector3(.002,.024,.002)).max(Vector3.ONE*.005)
 	sweep.transform = Transform3D(Basis.IDENTITY,item.centre)
 	var world: PhysicsDirectSpaceState3D = host.get_world_3d().direct_space_state
-	sweep.motion = (item.axes.inverse()*spring.push_axis)*(distance+.004)
+	spring.room = _room(world,item.axes.inverse()*spring.push_axis,distance)
+	if redirect or spring.sliding:
+		spring.tangent = Vector3.UP.cross(spring.push_axis)
+		spring.lateral_room = _room(world,item.axes.inverse()*spring.tangent,distance)
+
+func _room(world: PhysicsDirectSpaceState3D, axis: Vector3, distance: float) -> Vector2:
+	var limits := Vector2.ONE
+	sweep.motion = axis*(distance+.004)
 	for i in 2:
 		var hit := world.cast_motion(sweep)
 		if hit.size()==2 and hit[0]<1.:
-			spring.room[i] = clampf((hit[0]*(distance+.004)-.003)/distance,0.,1.)
+			limits[i] = clampf((hit[0]*(distance+.004)-.003)/distance,0.,1.)
 		sweep.motion = -sweep.motion
+	return limits
 
 func _strike(item: Item, kick: Vector3) -> bool:
 	if resting.has(item): return false
 	for spring in active:
 		if spring.item!=item: continue
 		if spring.contact: return false
-		_clearance(spring,kick)
+		_clearance(spring,kick,true)
 		if spring.slider:
 			spring.slider.apply_central_impulse(item.axes.inverse()*kick*.042)
 		else: spring.velocity += kick
