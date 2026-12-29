@@ -92,7 +92,16 @@ static func _stall(i: int) -> M:
 			var to := _sail((j+1)/8.,t)-Vector3.UP*.16
 			m.beam(at,to,.119,.123,OAK,M.ASH)
 			at = to
+	# Both rails and the side rafters stay fixed. The scalloped hem and
+	# embroidered trim lie beyond the front rail and catch the full gust.
+	var start := m.finishes.size()
 	_awning(m,i)
+	for j in range(start,m.finishes.size()):
+		var p := m.vertices[j]
+		var free := 1.-smoothstep(1.65,2.6,absf(p.x))
+		var t := clampf((p.z+2.54)/5.18,0.,1.)
+		var hem := .87*smoothstep(2.641,2.697,p.z)
+		m.finishes[j].y = -maxf(hem,free*sin(PI*t))
 	m.fine_detail = true
 	for j in (0 if i==2 else 3):
 		var p := Vector3((j-1)*1.22,1.09,1.31)
@@ -153,9 +162,12 @@ static func _stock(body: Node3D, poses: Array[Transform3D], i: int, row: int):
 	Kit.place(body,"PR_Sack","Sacks",sacks,13.,41.,"benches")
 	var stock := M.Surface.stock()
 	Kit.place(body,"PR_Coffer","Cases",coffers,24.,56.,"cargo",stock)
-	Kit.place(body,"PR_Pannier","Wicker",trays,18.,52.,"cargo",stock)
-	Kit.place(body,"PR_Apple","Apples",apples,16.,46.,"cargo",stock)
-	Kit.place(body,"PR_Grenade","Pomegranates",fruit,16.,46.,"cargo",stock)
+	var basket := Kit.place(body,"PR_Pannier","Wicker",trays,18.,52.,"cargo",stock)
+	var orchard := Kit.place(body,"PR_Apple","Apples",apples,16.,46.,"cargo",stock)
+	var garnet := Kit.place(body,"PR_Grenade","Pomegranates",fruit,16.,46.,"cargo",stock)
+	var props = preload("res://native/environment/props.gd")
+	props.carry(basket,orchard,apples)
+	props.carry(basket,garnet,fruit)
 
 static func square(body: Node3D, i: int):
 	var m := M.new()
@@ -208,6 +220,7 @@ static func square(body: Node3D, i: int):
 		var at := Vector3(s*5.,3.57,1.5)
 		m.beam(at+Vector3(0,1.75,-1.7),at+Vector3(0,1.75,.4),.13,.13,M.IRON)
 		m.beam(at+Vector3(0,2.5,-1.7),at+Vector3(0,1.75,.16),.095,.095,M.BRONZE)
+		var hinge := m.finishes.size()
 		m.beam(at+Vector3.UP,at+Vector3.UP*1.8,.08,.08,M.BRASS)
 		m.box(at,Vector3(2.02,2.02,.19),WALNUT,M.ASH)
 		m.wheel(at+Vector3.BACK*.13,.95,.076,M.BRASS)
@@ -221,6 +234,8 @@ static func square(body: Node3D, i: int):
 			2:
 				m.panel(at+Vector3.BACK*.15,.89,1.2,VELLUM)
 				for j in 4: m.panel(at+Vector3(0,.36-j*.21,.18),.61,.062,M.IRON)
+		# A separate rigid weight for the rod, plaque and inlaid crest.
+		for k in range(hinge,m.finishes.size()): m.finishes[k].y = -2.
 	# Separate AABBs keep the near tier reachable on either side of the square.
 	for row in 2:
 		var goods := Node3D.new()

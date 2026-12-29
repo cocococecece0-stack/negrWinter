@@ -170,6 +170,9 @@ func _market(wall: Color, kind: int, plan: int):
 		for j in 12:
 			var p := Vector3(x+(j-5.5)*.355,4.6,1.949)
 			_panel(p,.356,-.24-.05*sin(j*PI*.5),.07,canvas if j%4!=0 else BONE,CLOTH)
+			# Only the two bottom corners are free of the roller.
+			finishes[finishes.size()-4].y = -.71
+			finishes[finishes.size()-3].y = -.71
 		box(Vector3(x,4.47,1.02),Vector3(3.28,.07,.12),NIGHT,LIGHT)
 
 func _lantern(t: Array, roof: float, flank: float, plan: int, bank: float):

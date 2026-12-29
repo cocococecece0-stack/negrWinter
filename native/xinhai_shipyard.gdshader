@@ -66,7 +66,7 @@ void fragment(){
 		bump.xy += .13*(texture(mill_n,metres*vec2(.32,6.)).rg-.5);
 	} else if(kind==17.) {
 		rgb = vec3(.017,.014,.012);
-		rough = wet ? .32 : .87;
+		rough = mix(.87,.32,world_film.y);
 		ao = .47;
 	} else if(kind==2.) {
 		rgb = mix(paint*.67,sky,.29+.63*pow(grazing,4.));
@@ -161,8 +161,8 @@ void fragment(){
 				rgb *= 1.-.34*rubber;
 				rgb = mix(rgb,rgb*vec3(.35,.31,.27),oil);
 				rough = mix(rough,.283+.084*grit.x,oil);
-				if(wet) {
-					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint+.26*(low-.42),xh_yard_exposure(site.xz),1.-arm.r,1.);
+				if(world_film.y>.001) {
+					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint+.26*(low-.42),xh_yard_exposure(site.xz),1.-arm.r,world_film.y);
 					rgb *= 1.-.31*sat.x;
 					rough = mix(rough,.41+.13*arm.y,sat.x*(1.-oil));
 					rough = mix(rough,.092,sat.y);
@@ -193,7 +193,7 @@ void fragment(){
 			rgb = mix(rgb,vec3(.31,.087,.028)*ao,oxide*near_m);
 			rough = mix(.41,clamp(arm.g,.22,.91),near_m)+.14*oxide;
 			metal *= (1.-oxide)*(.81+.19*arm.b);
-			if(wet) rough *= .67;
+			rough *= 1.-.33*world_film.y;
 		}
 	}
 	ALBEDO = rgb;

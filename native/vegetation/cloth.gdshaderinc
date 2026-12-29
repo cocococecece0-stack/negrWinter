@@ -1,0 +1,17 @@
+#include "res://native/environment/conditions.gdshaderinc"
+// Finishes encode a negative free-edge weight in UV.y. Offset in metres,
+// after building the material projection, so the weave moves with the edge.
+vec3 lift_fabric(vec3 cloth_position, mat4 model, float t, float weight) {
+	vec2 cloth_site = (model*vec4(cloth_position,1.)).xz;
+	float phase = dot(cloth_site,vec2(1.12,1.64))-t*5.2;
+	float billow = sin(phase)+.32*sin(phase*2.26-t*3.3);
+	float give = weight*(1.-.32*world_film.y);
+	vec2 drift = world_wind*(.0048+.0024*billow);
+	float lift = length(world_wind)*(.0019+.0031*billow);
+	vec3 motion = vec3(drift.x,lift,drift.y)*give;
+	// Corner kits use independent frontage and depth scales.
+	vec3 local_motion = transpose(mat3(model))*motion;
+	vec3 scale2 = vec3(dot(model[0].xyz,model[0].xyz),
+		dot(model[1].xyz,model[1].xyz),dot(model[2].xyz,model[2].xyz));
+	return local_motion/max(scale2,vec3(.00001));
+}

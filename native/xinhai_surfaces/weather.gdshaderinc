@@ -1,3 +1,4 @@
+#include "res://native/environment/conditions.gdshaderinc"
 #include "res://native/xinhai_surfaces/shelter.gdshaderinc"
 // Xinhai-local horizontal coordinates in metres, shared by the opaque
 // substrate and the thin rain film. No TIME in any standing water mask.
@@ -97,6 +98,9 @@ vec2 xh_wetness(vec2 p, float depression, float exposure, float pores, float amo
 	float low = xh_low_spots(p) + depression;
 	float moisture = amount * mix(.055,1.,exposure);
 	float damp = clamp(moisture*(.29+.70*low+.41*pores),0.,1.);
-	float film = smoothstep(.605,.724,moisture*(low+.085*pores));
+	// A moving waterline drains high joints first, retaining pooled water
+	// below the camber as the thin surface film evaporates.
+	float film = smoothstep(.605,.724,low+.085*pores-.34*(1.-moisture))
+		* smoothstep(.13,.71,moisture);
 	return vec2(damp,film);
 }

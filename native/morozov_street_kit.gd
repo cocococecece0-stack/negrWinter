@@ -129,6 +129,7 @@ static func roadside(body: StaticBody3D, origin: Vector3, district: int, manager
 	var frame := Basis(Vector3.UP,signf(origin.x)*PI*.5).scaled(Vector3.ONE*scale_factor)
 	var foot := bounds.get_center()-Vector3.UP*bounds.size.y*.5
 	model.transform = Transform3D(frame,base-frame*foot)
+	preload("res://native/environment/props.gd").bind(model,id,[model.transform])
 	var size := bounds.size*scale_factor
 	manager._solid(body,base+Vector3.UP*size.y*.5,Vector3(size.z,size.y,size.x))
 

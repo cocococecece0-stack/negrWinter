@@ -106,6 +106,9 @@ func _ready() -> void:
 	transit.name = "Transit"
 	add_child(transit)
 	transit.configure(self)
+	var climate := preload("res://native/environment/climate.gd").new()
+	climate.name = "Climate"
+	add_child(climate)
 	var wind := preload("res://native/vegetation/wind.gd").new()
 	wind.name = "VegetationWind"
 	add_child(wind)

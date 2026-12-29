@@ -23,12 +23,13 @@ varying vec3 p;
 varying vec2 uv_m;
 varying flat float kind;
 varying flat vec3 dye;
+#include "res://native/vegetation/cloth.gdshaderinc"
 void vertex(){
 	p = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz - vec3(12000.,0.,-300.);
 	kind = UV.x;
 	if (flexible) {
 		float load = smoothstep(.035,3.25,VERTEX.y);
-		VERTEX = bend_plant(VERTEX,MODEL_MATRIX,.31*load,.18*smoothstep(.02,1.38,VERTEX.y));
+		VERTEX = bend_species(VERTEX,MODEL_MATRIX,.31*load,.18*smoothstep(.02,1.38,VERTEX.y),BAMBOO_RESPONSE);
 	}
 	if (kind==13.) VERTEX.y += .104*swell(p.xz*2.4,TIME*.67).x;
 	dye = COLOR.rgb*COLOR.rgb;
@@ -36,6 +37,7 @@ void vertex(){
 	TANGENT = normalize(cross(axis,NORMAL));
 	BINORMAL = cross(NORMAL,TANGENT);
 	uv_m = vec2(dot(VERTEX,TANGENT),dot(VERTEX,BINORMAL));
+	if (kind==10. && UV.y<0.) VERTEX += lift_fabric(VERTEX,MODEL_MATRIX,TIME,-UV.y);
 }
 float footprint(vec2 v, vec2 half_extent){
 	vec2 edge = abs(v)-half_extent;
@@ -54,7 +56,7 @@ void fragment(){
 	float x = p.x+20.;
 
 	float exposed = p.y>5.3 ? 1. : xh_garden_exposure(p.xz);
-	float damp = wet ? (.22+.78*max(0.,wn.y))*exposed : 0.;
+	float damp = world_film.y*clamp(.14+.79*max(0.,wn.y)+max(.0,dot(-wn.xz,world_wind))*.03,.0,1.)*exposed;
 	float film = 0.;
 	bool floor_tile = kind==12.;
 	bool pool = kind==13.;
@@ -76,8 +78,8 @@ void fragment(){
 		c = mix(c,vec3(.058,.12,.031),moss*.85);
 		dark *= 1.-.39*joint;
 		if (floor_tile){
-			if (wet){
-				vec2 sat = xh_wetness(p.xz-vec2(0.,300.),.086*joint,exposed,1.-arm.r,1.);
+			if (world_film.y>.001){
+				vec2 sat = xh_wetness(p.xz-vec2(0.,300.),.086*joint,exposed,1.-arm.r,world_film.y);
 				damp = sat.x;
 				film = sat.y;
 			}
@@ -148,7 +150,7 @@ void fragment(){
 	} else if (pool) {
 		float pixel = length(fwidth(p.xz));
 		vec2 slope = capillaries(p.xz*1.7,TIME*.81,pixel*1.7,ultra);
-		if (wet && pixel<.087) slope += impact(p.xz*3.2,TIME*2.1)*.11*exposed;
+		if (world_film.x>.001 && pixel<.087) slope += impact(p.xz*3.2,TIME*2.1)*.11*exposed*world_film.x;
 		n.xy += vec2(-slope.x,slope.y)*.68;
 		float depth = texture(stone,p.xz*.35+slope*.14).g;
 		c = mix(vec3(.015,.061,.054),vec3(.063,.178,.127),depth);
@@ -158,7 +160,7 @@ void fragment(){
 		if (p.x>15.) ledge = min(1.96-abs(z-6.),6.96-abs(p.x-32.));
 		dark = .44+.56*smoothstep(.03,.34,ledge);
 		c *= dark;
-		rough = wet ? .146 : .091;
+		rough = .091+.055*world_film.x;
 	}
 	// Opaque pools receive the renderer's sky and reflection probes.
 	if (kind!=3. && !pool){

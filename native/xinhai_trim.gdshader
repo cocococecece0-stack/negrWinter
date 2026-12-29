@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 #include "res://native/xinhai_surfaces/shelter.gdshaderinc"
 // UV.x is a per-face finish ID. No alpha sorting, screen copy or extra lights.
 uniform sampler2D plaster : source_color, filter_linear_mipmap, repeat_enable;
@@ -25,6 +26,7 @@ varying vec3 world_pos;
 varying flat float finish;
 varying flat vec3 base;
 varying vec2 uv_m;
+#include "res://native/vegetation/cloth.gdshaderinc"
 void vertex(){
 	world_pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz-vec3(12000.,0.,0.);
 	finish = UV.x;
@@ -35,6 +37,7 @@ void vertex(){
 	BINORMAL = cross(NORMAL,TANGENT);
 	vec3 p = VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	uv_m = vec2(dot(p,TANGENT),dot(p,BINORMAL));
+	if (finish==10. && UV.y<0.) VERTEX += lift_fabric(VERTEX,MODEL_MATRIX,TIME,-UV.y);
 }
 void fragment(){
 	vec3 albedo = base;
@@ -167,7 +170,7 @@ void fragment(){
 			metallic = .69-.36*worn;
 		}
 	}
-	if(rain>0. && detail>0. && finish!=3. && finish<11.){
+	if(world_film.y>.001 && detail>0. && finish!=3. && finish<11.){
 		vec2 lot = mod(world_pos.xz+50.,100.)-50.;
 		float height = world_pos.y;
 		float open_air = height>12. ? 1. : xh_stop_exposure(world_pos.xz);
@@ -177,8 +180,10 @@ void fragment(){
 			if (abs(world_pos.x)<50. && abs(world_pos.z-300.)<50.) open_air *= xh_yard_exposure(lot);
 			if (abs(world_pos.x)<50. && abs(world_pos.z+300.)<50.) open_air *= xh_garden_exposure(lot);
 		}
-		float up = max((mat3(INV_VIEW_MATRIX)*NORMAL).y,0.);
-		float coat = rain*detail*open_air*(.24+.61*up+.12*(1.-arm.x));
+		vec3 facing = mat3(INV_VIEW_MATRIX)*NORMAL;
+		float up = max(facing.y,0.);
+		float spray = clamp(dot(-facing.xz,world_wind)*.038,.0,.31);
+		float coat = world_film.y*detail*open_air*clamp(.14+.72*up+spray+.12*(1.-arm.x),0.,1.);
 		float target = finish==1. ? .24 : (finish==7. ? .31 : .44);
 		albedo *= 1.-.31*coat;
 		rough = mix(rough,min(rough,target),coat);

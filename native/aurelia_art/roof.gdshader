@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 uniform sampler2D timber_diff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D timber_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D timber_nor_gl : hint_normal, repeat_enable, filter_linear_mipmap;
@@ -43,6 +44,14 @@ void fragment() {
 		metal = .41;
 		roughness = .47;
 	}
+	// Exposure depends on the true transformed slope. Slat recesses
+	// retain moisture longer than the metal vent shrouds.
+	vec3 outside = mat3(INV_VIEW_MATRIX)*NORMAL;
+	float spray = clamp(dot(-outside.xz,world_wind)*.039,.0,.34);
+	float cover = clamp(max(outside.y,.0)+spray+.24*(1.-ao),0.,1.);
+	float film = world_film.y*cover;
+	coat *= 1.-film*mix(.27,.09,metal);
+	roughness *= 1.-film*mix(.41,.29,metal);
 	ALBEDO = coat;
 	METALLIC = metal;
 	ROUGHNESS = roughness;

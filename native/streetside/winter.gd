@@ -52,6 +52,8 @@ static func court(body: Node3D, base: Vector3, depth: float, id: int):
 	var unit := Stock.zone(body,"ServiceCourt",Stock.at(base+Vector3(0,-.09,depth*.5)))
 	var m := Kit.new()
 	m.lod_error = .072
+	var leaf := Kit.new()
+	leaf.lod_error = m.lod_error
 	var works := id in [2,6,7]
 	var enamel := Color(["345350","734d39","75513a","465c67","486478","425560","805337","5b635b"][id])
 	var w := 2.48 if works else 1.34
@@ -59,8 +61,9 @@ static func court(body: Node3D, base: Vector3, depth: float, id: int):
 	m.box(Vector3(0,h*.5,.063),Vector3(w+.26,h+.2,.19),SEAL,Kit.METAL)
 	m.box(Vector3(0,.047,.269),Vector3(w+.36,.094,.59),ZINC)
 	for s in [-1.,1.]:
-		m.box(Vector3(s*w*.25,h*.5+.05,.163),Vector3(.5*w-.017,h-.095,.081),enamel,Kit.PAINT)
-		m.box(Vector3(s*w*.25,.245,.21),Vector3(.5*w-.025,.29,.018),IRON,Kit.METAL)
+		var panel := leaf if s<0. else m
+		panel.box(Vector3(s*w*.25,h*.5+.05,.163),Vector3(.5*w-.017,h-.095,.081),enamel,Kit.PAINT)
+		panel.box(Vector3(s*w*.25,.245,.21),Vector3(.5*w-.025,.29,.018),IRON,Kit.METAL)
 		m.box(Vector3(s*(.5*w+1.68),.18,.036),Vector3(3.07,.36,.083),Color("695f52"),Kit.OXIDE)
 		m.beam(Vector3(s*w*.51,h-.22,.135),Vector3(s*w*.51,h+.205,1.035),.052,.052,IRON)
 	m.box(Vector3(0,h+.222,.596),Vector3(w+.66,.089,1.21),IRON,Kit.METAL)
@@ -76,15 +79,19 @@ static func court(body: Node3D, base: Vector3, depth: float, id: int):
 	for s in [-1.,1.]:
 		for y in [.32,h-.19]:
 			m.taper(Vector3(s*.5*w,y,.215),.134,.029,.029,ZINC,Kit.METAL)
-		m.box(Vector3(.13*s,1.15,.249),Vector3(.031,.229,.098),ZINC,Kit.METAL)
+		var panel := leaf if s<0. else m
+		panel.fine_detail = true
+		panel.box(Vector3(.13*s,1.15,.249),Vector3(.031,.229,.098),ZINC,Kit.METAL)
 		for j in 6:
-			m.box(Vector3(s*w*.25,h-.28-.051*j,.222),Vector3(w*.34,.025,.056),IRON,Kit.METAL,Basis(Vector3.RIGHT,.32))
+			panel.box(Vector3(s*w*.25,h-.28-.051*j,.222),Vector3(w*.34,.025,.056),IRON,Kit.METAL,Basis(Vector3.RIGHT,.32))
 	for i in 9:
 		var x := w*.5+.27+.334*i
 		var length := .09+.24*absf(sin(7.4*i+id))
 		m.strip(Vector3(x,.36,.08),Vector3(x+.024,.36-length,.081),.027+.012*(i%3),Vector3.BACK,RUST,Kit.OXIDE)
-	m.lettering(("ЦЕХ " if works else "М ")+str(id+1),Vector3(-w*.25,1.53,.207),w*.34,.126,ZINC,Kit.PAINT)
+	leaf.lettering(("ЦЕХ " if works else "М ")+str(id+1),Vector3(-w*.25,1.53,.207),w*.34,.126,ZINC,Kit.PAINT)
 	Kit.place(unit,m.bake(),"Hatch",37.)
+	var shutter := Kit.place(unit,leaf.bake(),"ServiceLeaf",37.)
+	preload("res://native/environment/props.gd").bind(shutter,"ServiceLeaf",[shutter.transform])
 	if works:
 		var p := Vector3(-w*.5-.69,0,.47)
 		Stock.put(unit,"winter","Mix",[Stock.at(p,.14),Stock.at(p+Vector3.LEFT*.52,-.12),

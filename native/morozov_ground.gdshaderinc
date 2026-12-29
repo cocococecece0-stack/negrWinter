@@ -41,7 +41,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	// Follow the grader out of the 10 m throat onto the 14 m street.
 	float throat = (1.-smoothstep(21.,30.,abs(pos.y)))*(1.-smoothstep(5.,7.,abs(pos.x)));
 	float edge = min(road.x,road.y)/(7.-2.*throat);
-	float storm = smoothstep(.54,.94,frost);
+	float storm = smoothstep(.54,.94,trapped_snow(frost));
 	float footprint = max(length(dFdx(uv_m)),length(dFdy(uv_m)));
 	vec4 salt_ch;
 	vec4 salt_xyar;

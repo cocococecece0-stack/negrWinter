@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://native/vegetation/wind.gdshaderinc"
+uniform vec4 blade_response = vec4(.9,1.56,.27,.089);
+uniform float yield_metres = .127;
 varying float blade;
 
 void vertex() {
@@ -8,7 +10,7 @@ void vertex() {
 	blade = UV.y;
 	float scale = min(1.22,length(MODEL_MATRIX[1].xyz));
 	float weight = blade*blade*scale;
-	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,.127*weight,.18*weight);
+	VERTEX = bend_species(VERTEX,MODEL_MATRIX,yield_metres*weight,.18*weight,blade_response);
 }
 
 void fragment() {

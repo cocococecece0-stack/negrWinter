@@ -14,7 +14,15 @@ varying float contact;
 varying float polish;
 varying flat float room;
 
+#include "res://native/environment/knot.gdshaderinc"
 void vertex() {
+	if (INSTANCE_CUSTOM.a<-.5) {
+		vec3 arc = knot_axis(MODEL_MATRIX,TIME);
+		VERTEX = turn_at_knot(VERTEX,arc);
+		NORMAL = turn_at_knot(NORMAL,arc);
+		TANGENT = turn_at_knot(TANGENT,arc);
+		BINORMAL = turn_at_knot(BINORMAL,arc);
+	}
 	float code = floor(UV2.x + 0.5);
 	swatch = mod(code, 16.0);
 	flags = floor(code / 16.0);
@@ -23,7 +31,7 @@ void vertex() {
 		dye *= INSTANCE_CUSTOM.rgb;
 	}
 	contact = COLOR.a;
-	room = INSTANCE_CUSTOM.a;
+	room = abs(INSTANCE_CUSTOM.a);
 	polish = clamp(UV2.y, 0.0, 1.0);
 }
 

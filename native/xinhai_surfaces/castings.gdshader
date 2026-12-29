@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_arm : repeat_enable, filter_linear_mipmap;
@@ -22,7 +23,7 @@ void fragment() {
 		arm = texture(cast_stone_arm,chart).rgb;
 		n = texture(cast_stone_n,chart).rgb;
 		METALLIC = 0.;
-		ROUGHNESS = clamp(arm.g,raining ? .44 : .79,raining ? .58 : .95);
+		ROUGHNESS = mix(clamp(arm.g,.79,.95),clamp(arm.g,.44,.58),world_film.y);
 	} else {
 		bool bed = COLOR.g<.2;
 		bool key = COLOR.g>.2 && COLOR.g<.8;
@@ -33,9 +34,9 @@ void fragment() {
 		tint = bed ? vec3(.012,.014,.012) : mix(tint,vec3(.205,.065,.023),.67*rust);
 		METALLIC = bed ? 0. : .86*(1.-rust);
 		ROUGHNESS = bed ? .78 : mix(key ? .27 : .42,.87,rust);
-		if (raining) ROUGHNESS *= .67;
+		ROUGHNESS *= 1.-.33*world_film.y;
 	}
-	ALBEDO = tint*mix(.75,1.,ao)*(raining ? .73 : 1.);
+	ALBEDO = tint*mix(.75,1.,ao)*(1.-.27*world_film.y);
 	NORMAL_MAP = n;
 	AO = ao*arm.r;
 }

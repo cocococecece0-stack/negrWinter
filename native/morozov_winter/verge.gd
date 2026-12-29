@@ -41,6 +41,8 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 			const Sedge = preload("res://native/vegetation/sedge.gd")
 			shoots = _batch(owner,"DryGrass",Sedge._tuft(Sedge.Site.FROST))
 			twigs = _batch(owner,"WinterCoppice",preload("res://native/vegetation/wood.gd").bare())
+			shoots.add_to_group(&"brush_sites")
+			shoots.set_meta(&"brush_roots",sedges)
 			shoots.extra_cull_margin = .54
 			twigs.extra_cull_margin = .34
 			crown = _batch(owner,"LowerBoughs",close.multimesh.mesh)

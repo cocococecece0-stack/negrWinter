@@ -41,6 +41,7 @@ static func place(parent: Node3D, part: String, label: String, poses: Array[Tran
 	low.visibility_range_end_margin = 2.
 	var high := _group(low,part,"Near",poses,false,family,finish)
 	high.visibility_parent = NodePath("..")
+	preload("res://native/environment/props.gd").bind(high,part,poses,low.multimesh)
 	return low
 
 # One material for eight chart regions. Keep the LOD bounds local to the room.
