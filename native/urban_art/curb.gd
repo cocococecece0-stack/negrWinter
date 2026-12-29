@@ -65,3 +65,25 @@ static func avenue(kit, body: Node3D, zone: int):
 				if zone==2:
 					for j in 3:
 						kit.place(body,"StreetBed",at(p+Vector3.RIGHT*sx*1.15*j,hand),41.)
+
+static func canal(kit, body: Node3D):
+	var region := preload("res://native/urban_art/bund.gd").zone(roundi(body.position.z*.01))
+	for lot: Plan.Lot in body.get_meta("parcels"):
+		if lot.entrance: continue
+		var sx := signf(lot.base.x)
+		var sz := signf(lot.base.z)
+		var yaw := -sx*PI*.5
+		# Clear of the 1.3 m service spine, both platforms and canal rail.
+		var end := Vector3(sx*42.43,-.09,lot.base.z-5.12*sz)
+		if region==2:
+			kit.place(body,"StreetGully",at(end,yaw),28.)
+			if lot.frontage==0:
+				kit.place(body,"StreetHydrant",at(end+Vector3.BACK*2.32*sz,yaw),42.)
+		elif region==1:
+			kit.place(body,"StreetBench",at(end,yaw),54.)
+			for side in [-1.,1.]:
+				kit.place(body,"StreetBed",at(end+Vector3.BACK*1.47*side,yaw),44.)
+		elif lot.frontage%2==0:
+			kit.place(body,"StreetCafe",at(end,yaw+.24*sz),46.)
+		else:
+			kit.place(body,"StreetBench",at(end,yaw),52.)

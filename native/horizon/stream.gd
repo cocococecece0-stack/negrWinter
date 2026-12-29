@@ -19,6 +19,8 @@ const FIN := 88
 const MOUNT := 92
 const FOLDED := 96
 const CREST := 128
+const BANK := 132
+const Bund = preload("res://native/urban_art/bund.gd")
 const Downtown = preload("res://native/urban_art/downtown.gd")
 const Sections = preload("res://native/urban_art/sections.gd")
 const Streets = preload("streets.gd")
@@ -124,6 +126,16 @@ class Sector:
 				put(CREST+zone,Transform3D(cap,p+shift+Vector3.UP*1.572))
 
 	func _bund(r: Plan.Lot, p: Vector3, size: Vector3):
+		var region := Bund.zone(address.y)
+		# This corner retains its authored folded clerestory. The other
+		# 34 cells accept a parapet on the outer edge of the main plate.
+		if address!=Plan.CENTERS[9]:
+			var orientation := r.bearing
+			if r.frontage&2: orientation = orientation*Basis(Vector3.UP,PI)
+			put(BANK+region*2+r.frontage%2,Transform3D(orientation,p+Vector3.UP*(size.y-.09)))
+		if r.frontage!=0:
+			var depth := Basis.from_scale(Vector3(1.,(size.y-12.6)*.1,1.))
+			put(FOLDED+24+region,Transform3D(depth*r.bearing,p+Vector3.UP*12.51))
 		for t in Plan.Canal.PLANS[r.style]:
 			var h := float(t[4])*3.15
 			box(WALL,p+Vector3(t[0],size.y-.09+t[3]*3.15+h*.5,0),Vector3(t[1],h,t[2]),r.finish.lightened(.07))
@@ -347,7 +359,9 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=CREST: mm.mesh = Downtown.crest(group-CREST)
+	if group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
+	elif group>=CREST: mm.mesh = Downtown.crest(group-CREST)
+	elif group>=FOLDED+24: mm.mesh = Bund.ribs(group-FOLDED-24)
 	elif group>=FOLDED+16: mm.mesh = Downtown.elevation((group-FOLDED-16)/2,group%2==1)
 	elif group>=FOLDED: mm.mesh = Sections.winter((group-FOLDED)/2,group%2==1)
 	elif group>=MOUNT: mm.mesh = Streets.mount(group-MOUNT)

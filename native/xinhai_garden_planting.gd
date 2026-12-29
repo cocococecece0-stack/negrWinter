@@ -77,6 +77,10 @@ static func plant(parent: MeshInstance3D, material: ShaderMaterial, bamboo: Mesh
 			var p := Vector3(x+.71*s,.809,s*7.64)
 			west.append(Transform3D(Basis(Vector3.UP,x*1.45).scaled(Vector3(.89,y+.25,.79)),p))
 			if i%2==0:
+				# Secondary terrace on the same raised stone bed. Do not
+				# cross the water court or the tea pavilion walking strip.
+				var low := Basis(Vector3.UP,x*.83).scaled(Vector3(.55,y*.73,.5))
+				west.append(Transform3D(low,p+Vector3(-1.21*s,0.,-.34*s)))
 				var bush := Basis(Vector3.UP,x*s).scaled(Vector3(1.54,1.03+y*.45,1.18))
 				shrub.append(Transform3D(bush,Vector3(x-.5*s,.734,s*6.47)))
 		for x: float in [26.12,37.88]:
