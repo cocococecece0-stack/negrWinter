@@ -72,7 +72,10 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	add_child(room)
 	var shell := Kit.new()
 	_box(room, Vector3(0, -0.1, 0), Vector3(8, 0.25, 7), Color(0.33, 0.35, 0.37), shell)
-	_box(room, Vector3(0, 3, -3.5), Vector3(8, 6, 0.25), tint, shell)
+	if label.begins_with("Flat"):
+		preload("res://native/interior_world/winter_window.gd").opening(room,shell,tint)
+	else:
+		_box(room, Vector3(0, 3, -3.5), Vector3(8, 6, 0.25), tint, shell)
 	_box(room, Vector3(-4, 3, 0), Vector3(0.25, 6, 7), tint, shell)
 	_box(room, Vector3(4, 3, 0), Vector3(0.25, 6, 7), tint, shell)
 	_box(room, Vector3(-2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
@@ -100,7 +103,8 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 	walls.material_override = finish
 	preload("res://native/morozov_rooms.gd").new().build(room, label)
 	var display_id := ["Flat 01","Flat 02","Shop","Workshop"].find(label)
-	preload("res://native/living/bay.gd").fit(room,Vector3(0,.962,-3.357),[0,1,4,5][display_id],Vector3(.853,.874,.321))
+	if display_id>=2:
+		preload("res://native/living/bay.gd").fit(room,Vector3(0,.962,-3.357),[0,1,4,5][display_id],Vector3(.853,.874,.321))
 	var key := label.to_lower().replace(" ","")
 	suites[key] = room.get_node("Fittings")
 

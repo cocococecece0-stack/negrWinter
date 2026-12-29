@@ -17,6 +17,22 @@ static func sample(key: String, city: int, index: int, at: Vector3, yaw: float) 
 static func locate(demo, p: Vector3) -> Dictionary:
 	var city = demo.districts
 	if city and city.night_city:
+		var tower = city.night_city.tower
+		if is_instance_valid(tower) and tower.is_inside_tree() and p.y>30.:
+			var q: Vector3 = tower.to_local(p)
+			var level := ""
+			var anchor := Vector3.ZERO
+			for name in ["archive","dome","crown"]:
+				var center: Vector3 = {"archive":tower.ARCHIVE,"dome":tower.DOME,"crown":tower.ROOF}[name]
+				var delta := (q-center).abs()
+				if delta.x<13. and delta.y<4. and delta.z<14.:
+					level=name
+					anchor=center
+					break
+			if level.is_empty(): return {}
+			var hall := room("noctis/"+level,3,0,tower.to_global(anchor+Vector3.DOWN*.1),0.,true)
+			hall.upper=level
+			return hall
 		var i := roundi((p.x-16000.)/100.)
 		if i<0 or i>2: return {}
 		var base := Vector3(16000.+i*100.,0,0)
@@ -68,6 +84,7 @@ static func locate(demo, p: Vector3) -> Dictionary:
 				var lease := room("aurelia/"+gallery.save_key,1,4+posmod(gallery.save_key.hash(),4),
 					gallery.to_global(Vector3(side*4.65,-.07,-back+1.1)),0.,q.z>-back)
 				var center: Vector3 = tile.global_position-Vector3(8000,0,0)
+				lease.side = side
 				lease.district = int(center.x>=200.)+2*int(center.z>=200.)
 				return lease
 		return {}
