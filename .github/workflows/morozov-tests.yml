@@ -59,14 +59,14 @@ jobs:
         run: XDG_DATA_HOME="$(mktemp -d)" timeout 150 godot --verbose --headless --path . --script res://native/tests/test_morozov_atlas.gd -- --touch --atlas-test
       # These QA branches have separate visual acceptance. No captures there.
       - name: Render actual Morozov frames (desktop compatibility renderer)
-        if: github.ref_name != 'work/four-city-integrated-qa-v1' && github.ref_name != 'work/four-city-vegetation-physics-v1' && github.ref_name != 'work/four-city-living-world-v1' && github.ref_name != 'work/living-world-performance-v2'
+        if: github.ref_name != 'work/four-city-integrated-qa-v1' && github.ref_name != 'work/four-city-vegetation-physics-v1' && github.ref_name != 'work/four-city-living-world-v1' && github.ref_name != 'work/living-world-performance-v2' && github.ref_name != 'work/four-city-architecture-identity-v1' && github.ref_name != 'work/four-city-unified-world-horizon-v1'
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
           set -eo pipefail
           timeout 480 xvfb-run -a godot --audio-driver Dummy --path . --rendering-method gl_compatibility --display-driver x11 --resolution 1280x720 --script res://native/morozov_capture.gd -- --touch 2>&1 | tee frames.log
           if grep -Ei "shader error|shader compilation failed|script error" frames.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'work/four-city-integrated-qa-v1' && github.ref_name != 'work/four-city-vegetation-physics-v1' && github.ref_name != 'work/four-city-living-world-v1' && github.ref_name != 'work/living-world-performance-v2'
+        if: github.ref_name != 'work/four-city-integrated-qa-v1' && github.ref_name != 'work/four-city-vegetation-physics-v1' && github.ref_name != 'work/four-city-living-world-v1' && github.ref_name != 'work/living-world-performance-v2' && github.ref_name != 'work/four-city-architecture-identity-v1' && github.ref_name != 'work/four-city-unified-world-horizon-v1'
         with:
           name: morozov-viewport-frames
           path: /tmp/morozov-frames/*.png

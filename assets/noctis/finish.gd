@@ -17,7 +17,12 @@ static func material() -> ShaderMaterial:
 	for key in plates:
 		for channel in ["diff","nor_gl","arm"]:
 			var id: String = plates[key]+"_"+channel+(".jpg" if key=="trim" else "_1k.jpg")
-			shared.set_shader_parameter(key+"_"+channel,Surface.vram_plate(ROOT+id,channel=="nor_gl"))
+			var path := ROOT+id
+			# The cobble drainage pass samples wall_arm. Keep that original
+			# photograph and the wall's 2.5 m coordinate frame unchanged.
+			if key=="wall" and channel!="arm":
+				path = "res://assets/pbr_refinement/ashlar_"+channel+"_1k.jpg"
+			shared.set_shader_parameter(key+"_"+channel,Surface.vram_plate(path,channel=="nor_gl"))
 	Registry.bind(shared,"oak","oak")
 	resident = weakref(shared)
 	return shared

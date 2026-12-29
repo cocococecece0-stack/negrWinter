@@ -19,6 +19,12 @@ static func scan(mat: ShaderMaterial, slot: String, path: String):
 	for channel in ["diff","nor_gl","arm"]:
 		mat.set_shader_parameter(slot+"_"+channel,load("res://assets/"+path+"_"+channel+"_1k.jpg"))
 
+static func facing(mat: ShaderMaterial, slot: String, source: String, surface: String):
+	# Keep ORM, including the exact rainfall film inputs, on the original scan.
+	for channel in ["diff","nor_gl","arm"]:
+		var stem := "aurelia_art/"+source if channel=="arm" else "pbr_refinement/"+surface
+		mat.set_shader_parameter(slot+"_"+channel,load("res://assets/"+stem+"_"+channel+"_1k.jpg"))
+
 func setup(city):
 	wall.shader = preload("res://native/aurelia_art/tower.gdshader")
 	wall.set_shader_parameter("suites",load("res://assets/xinhai_facades/windows.png"))
@@ -42,9 +48,9 @@ func setup(city):
 	wall.set_shader_parameter("parcels",street.get_shader_parameter("parcels"))
 	var macro := "aurelia_art/asphalt_macro.png" if city.Visual.mobile() else "morozov_v3/road.png"
 	street.set_shader_parameter("macro_asphalt",load("res://assets/"+macro))
-	scan(street,"aggregate","aurelia_art/asphalt_05")
+	facing(street,"aggregate","asphalt_05","aggregate")
 	scan(street,"masonry","streets/concrete_slab_wall_02")
-	scan(street,"slab","aurelia_art/concrete_pavement_02")
+	facing(street,"slab","concrete_pavement_02","flags")
 	quay = street.duplicate()
 	scan(quay,"slab","streets/stone_pavers")
 	quay.set_shader_parameter("paver_span",2.)
