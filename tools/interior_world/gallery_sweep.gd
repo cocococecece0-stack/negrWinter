@@ -42,6 +42,8 @@ func _run():
 		by_region[Chapter.zone(Vector3(roundf(o.x/100.)*100.,0,roundf(o.z/100.)*100.)-Chapter.HUB)] += 1
 		if issues.size()>10: break
 	check(visited.size()+edge==sites.size() and visited.size()>100,"grid")
+	check(visited.size()==137 and trades.size()==4,"live tenants")
+	print("TENANTS ",trades)
 	print("GALLERY_SWEEP rooms=",visited.size()," regions=",by_region," outside=",edge," inputs=",actions," seats=",seats," checks=",checks," fails=",issues.size())
 	demo.free()
 	quit(0 if issues.is_empty() else 1)

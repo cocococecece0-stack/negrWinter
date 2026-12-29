@@ -8,6 +8,7 @@ var issues := []
 var actions := 0
 var seats := 0
 var checks := 0
+var trades := {}
 
 func check(ok: bool, label: String):
 	checks += 1
@@ -60,14 +61,17 @@ func inspect(expected: String):
 	var bounds: AABB = exhibit.transform*exhibit.mesh.get_aabb()
 	check(absf(bounds.position.y)<.002,"exhibit pivot")
 	var probe := PhysicsShapeQueryParameters3D.new()
-	probe.shape = f.housing.get_child(0).shape.duplicate()
-	probe.shape.size -= Vector3.ONE*.038
-	probe.transform = f.housing.get_child(0).global_transform
+	trades[f.desk.name] = trades.get(f.desk.name,0)+1
+	check(f.housing.get_child_count()==2,"carcass and side unit")
+	var space = p.get_world_3d().direct_space_state
 	probe.exclude = [f.housing.get_rid()]
 	probe.collision_mask = 1
-	var space = p.get_world_3d().direct_space_state
-	var hits = space.intersect_shape(probe)
-	for hit in hits: check(false,"overlap "+str(hit.collider.get_path()))
+	for part in f.housing.get_children():
+		probe.shape = part.shape.duplicate()
+		probe.shape.size -= Vector3.ONE*.038
+		probe.transform = part.global_transform
+		for hit in space.intersect_shape(probe):
+			check(false,"overlap "+str(part.name)+" "+str(hit.collider.get_path()))
 	var initial: int = demo.world.events.size()
 	for i in 4:
 		aim_at(f.to_global(f.point(i)))
@@ -208,6 +212,7 @@ func _run():
 	await ticks(6)
 	for id in demo.world.objects: check(not id.begins_with("interior_v1/"),"stale registration")
 	check(count>0 and visited.size()==count,"count")
+	print("PROFILES ",trades)
 	print("INTERIOR_ROUTES rooms=",visited.size()," inputs=",actions," seats=",seats," checks=",checks," fails=",issues.size())
 	demo.free()
 	quit(0 if issues.is_empty() else 1)

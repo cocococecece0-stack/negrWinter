@@ -79,7 +79,6 @@ func _joinery(data: Dictionary, distant: bool):
 		skin.set_shader_parameter(channel,Maps.vram_plate(ROOT+channel+".jpg",channel=="nor_gl"))
 	skin.set_shader_parameter("shade",data.shade)
 	desk = _mesh(self,Profiles.choose(data))
-	Profiles.sideboard(housing,desk.name)
 	slide = _mesh(self,"Slide")
 	shutter = _mesh(self,"Shutter")
 	shutter.position = Vector3(-.877,1.528,-.069)
@@ -102,6 +101,7 @@ func _joinery(data: Dictionary, distant: bool):
 	collider.shape = box
 	collider.position.y = .425
 	housing.add_child(collider)
+	Profiles.sideboard(housing,desk.name)
 
 func _mesh(node: Node, title: String) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
