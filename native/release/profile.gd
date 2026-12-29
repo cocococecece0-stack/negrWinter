@@ -1,0 +1,47 @@
+extends RefCounted
+const Atomic = preload("atomic.gd")
+const RUN := "user://tide.cfg"
+const HEAD := "; negrWinter profile v1\n"
+const END := "; end profile\n"
+
+static func _valid(text: String) -> bool:
+	if text.is_empty() or (text.begins_with(HEAD) and not text.ends_with(END)): return false
+	var cfg := ConfigFile.new()
+	if cfg.parse(text) != OK or cfg.get_sections().is_empty(): return false
+	for key in ["stage","xp","ending"]:
+		if not cfg.get_value("run",key,0) is int: return false
+	if cfg.get_value("run","stage",0) not in range(8): return false
+	if cfg.get_value("run","ending",0) not in range(3): return false
+	if not cfg.get_value("run","seals",[]) is Array: return false
+	if typeof(cfg.get_value("run","best",0)) not in [TYPE_FLOAT,TYPE_INT]: return false
+	if not cfg.get_value("graphics","quality",0) is int: return false
+	for key in ["sensitivity","size","alpha"]:
+		if not cfg.get_value("touch",key,1) is int: return false
+	return true
+
+static func read(cfg: ConfigFile, path := RUN) -> Error:
+	for suffix in ["",".bak",".tmp"]:
+		var candidate: String = path+suffix
+		if not FileAccess.file_exists(candidate): continue
+		var text := FileAccess.get_file_as_string(candidate)
+		if not _valid(text): continue
+		if suffix==".tmp" and DirAccess.rename_absolute(candidate,path)!=OK:
+			return ERR_FILE_CANT_WRITE
+		cfg.clear()
+		return cfg.parse(text)
+	return ERR_FILE_NOT_FOUND
+
+static func write(cfg: ConfigFile, path := RUN) -> Error:
+	var text := HEAD + cfg.encode_to_text() + "\n" + END
+	if not _valid(text): return ERR_INVALID_DATA
+	var previous := ""
+	if FileAccess.file_exists(path):
+		previous = FileAccess.get_file_as_string(path)
+		if not _valid(previous):
+			# Preserve an unreadable profile if even the backup is damaged.
+			if not FileAccess.file_exists(path+".bak") or not _valid(FileAccess.get_file_as_string(path+".bak")):
+				return ERR_FILE_CORRUPT
+			previous = ""
+	var err := Atomic.store(path, text, previous)
+	if err!=OK: push_warning("Profile write failed for %s (%s)" % [path,error_string(err)])
+	return err

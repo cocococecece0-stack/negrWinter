@@ -12,11 +12,11 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FAILED|COMPILE ERROR|^ERROR:|ObjectDB instances leaked|resources still in use|Program crashed|Assertion failed', re.I | re.M)
+ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FAILED|COMPILE ERROR|^ERROR:|ObjectDB instances (?:were )?leaked|resources still in use|Program crashed|Assertion failed', re.I | re.M)
 MARKERS = {'mesh_inventory': 'MESH_INVENTORY ', 'test_city_art': 'CITY ART:',
            'cases': 'CASES_PASS 4 stories', 'layout': 'LAYOUT_DONE ',
            'test_aurelia': 'PASS: Aurelia street', 'retention': 'PASS: retired tiles released=400'}
-QUICK = ('test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
+QUICK = ('recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
 
 
 def jobs(group):
@@ -25,9 +25,11 @@ def jobs(group):
         return
     if group in ('quick', 'full'):
         for mode in ('touch', 'pc'):
-            yield 'main-' + mode, ['--headless', '--fixed-fps', '60', '--quit-after', '480',
+            yield 'main-' + mode, ['--headless', '--max-fps', '60', '--quit-after', '480',
                                     '--', '--' + mode, '--smoke'], 'WINTER PASS', 120
     specs = sorted(Path('native/tests').glob('*.gd')) if group in ('quick', 'full') else []
+    if group in ('quick','full'):
+        specs.append(Path('tools/release/recovery.gd'))
     if group == 'quick':
         specs = [p for p in specs if p.stem in QUICK]
     if group in ('routes', 'full'):
@@ -37,6 +39,9 @@ def jobs(group):
     for path in specs:
         name = path.stem
         args = ['--headless', '--fixed-fps', '60', '--script', str(path), '--', '--touch']
+        if name == 'recovery': args.append('--release-qa')
+        if name in ('paths', 'cases'):
+            args.append('--case-test')
         if name == 'test_morozov_atlas':
             args[1] = '--max-fps'
             args.append('--atlas-test')
