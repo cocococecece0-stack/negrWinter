@@ -103,8 +103,11 @@ static func court(body: Node3D, index: int):
 			m.fine_detail = true
 			_rib(m,at+Vector3.BACK*1.29,4.3,6.85,.22,.32,GOLD,Kit.METAL)
 			_rib(m,at+Vector3.BACK*1.37,3.89,6.1,.11,.19,CHALK,Kit.STONE)
-			m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
-			m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
+			if index==0 and j!=1:
+				m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
+				m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
+			m.fine_detail = false
+			_tracery(m,index,j,at)
 			m.fine_detail = false
 		m.pose = Transform3D.IDENTITY
 		shadow.pose = Transform3D.IDENTITY
@@ -171,3 +174,38 @@ static func workshop(body: Node3D, guild: int):
 	for side in [-1.,1.]:
 		preload("res://native/living/bay.gd").fit(body,Vector3(side*7.36,1.,79.235),6+(guild+int(side>0))%2,Vector3(.88,1.35,.83),PI)
 	Kit.place(body,m.bake(),"LanternHall",108.)
+
+# Heraldry sits in the reveal above each arch, in the court's inward frame.
+# The broken rings in the rift intentionally terminate on different ribs.
+static func _tracery(m: Kit, index: int, bay: int, at: Vector3):
+	var centre := at+Vector3(0,4.31,1.42)
+	match index:
+		0:
+			if bay==1:
+				m.rose(centre,1.43,Color("6988b0"),8)
+			else:
+				_rib(m,at+Vector3(0,1.18,1.43),2.55,4.64,.16,.21,CHALK,Kit.METAL,5)
+				for hand in [-1.,1.]:
+					m.strip(centre+Vector3(hand*2.55,-3.14,0),centre+Vector3(hand*3.68,-3.14,0),.15,Vector3.BACK,GOLD)
+		1:
+			if bay==1:
+				m.wheel(centre,1.62,.19,GOLD,Kit.METAL,20)
+				m.wheel(centre,1.39,.06,CHALK,Kit.STONE,20)
+				for i in 12:
+					var spoke := m.radial(i*PI/6.)
+					m.strip(centre+spoke*1.06,centre+spoke*1.32,.118,Vector3.BACK,CHALK)
+				m.strip(centre,centre+Vector3(.39,.76,0),.13,Vector3.BACK,GOLD)
+				m.strip(centre,centre+Vector3(-.94,.41,0),.086,Vector3.BACK,GOLD)
+			else:
+				# Flared hanging bells, with yokes supported on the arch springings.
+				m.beam(centre+Vector3(-2.87,.46,0),centre+Vector3(2.87,.46,0),.18,.21,INK)
+				m.taper(centre-Vector3.UP*1.18,.79,1.03,.578,GOLD,Kit.METAL,8)
+				m.taper(centre-Vector3.UP*.39,.91,.578,.39,GOLD,Kit.METAL,8)
+				m.taper(centre-Vector3.UP*1.62,.49,.096,.21,CHALK,Kit.METAL,6)
+		2:
+			for k in 2:
+				m.wheel(centre+Vector3.BACK*.14*k,1.86-.59*k,.21 if k==0 else .086,
+					CHALK if k==0 else GOLD,Kit.STONE if k==0 else Kit.METAL,12,4.48,1.58*bay-2.26*k)
+			var diagonal := Vector3(1.76 if bay%2 else -1.76,1.98,0)
+			m.beam(centre-diagonal*1.43,centre+diagonal,.238,.278,INK)
+			m.strip(centre-diagonal*1.38+Vector3.BACK*.15,centre+diagonal+Vector3.BACK*.15,.067,Vector3.BACK,Color("88adce"),Kit.LIGHT)

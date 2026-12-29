@@ -50,8 +50,6 @@ static func crown(area: int) -> ArrayMesh:
 		5:
 			m.taper(Vector3.ZERO,2.6,6.3,4.1,ZINC,Kit.METAL,6)
 			m.box(Vector3(0,2.66,0),Vector3(8.4,.23,8.4),ICE,Kit.SNOW)
-			m.taper(Vector3.UP*2.6,6.9,1.36,.23,BRICK,Kit.OXIDE,4)
-			m.taper(Vector3.UP*9.,3.,.31,.12,ZINC,Kit.METAL,4)
 		6:
 			for x: float in [-5.,5.]:
 				var h := 4.28 if x<0 else 2.92

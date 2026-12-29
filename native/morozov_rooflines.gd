@@ -164,12 +164,7 @@ func _roof(district: int) -> ArrayMesh:
 			m.box(Vector3(0,0,0),Vector3(20.7,.26,20.7),SNOW,Kit.SNOW)
 			m.taper(Vector3.ZERO,2.6,6.3,4.1,ZINC,Kit.METAL,12)
 			m.box(Vector3(0,2.66,0),Vector3(8.4,.23,8.4),SNOW,Kit.SNOW)
-			for i in 3:
-				var p := Vector3(cos(i*TAU/3.),0,sin(i*TAU/3.))
-				m.beam(p*1.63+Vector3.UP*2.6,p*.22+Vector3.UP*9.5,.18,.18,COPPER)
-				m.beam(p*1.61+Vector3.UP*2.6,-p*.52+Vector3.UP*6.7,.12,.12,STONE)
-			m.taper(Vector3.UP*9.,3.,.29,.086,ZINC,Kit.METAL,6)
-			m.box(Vector3.UP*12.,Vector3(.32,.42,.32),Color("ff4521"),Kit.LIGHT)
+			# Masts, ducts and radomes are now shared across the near/far handoff.
 		6:
 			for x in [-5.,5.]:
 				for j in 4:

@@ -29,7 +29,7 @@ void vertex(){
 	vec2 center = MODEL_MATRIX[3].xz-vec2(8000.,0.);
 	vec2 block = round(center*.01);
 	float axis = abs(face.x)>.5 ? dim.z : dim.x;
-	float style = mod(block.x*5.+block.y*3.+step(0.,center.x-100.*block.x)+2.*step(0.,center.y-100.*block.y),4.);
+	float style = office_style(block,step(vec2(0.),center-100.*block));
 	parcel = vec4(step(2.,block.x)+2.*step(2.,block.y),style,axis,lot_hash(floor(center)+face.xz));
 	span = vec2(dot(VERTEX*dim,TANGENT)+.5*axis,world.y+.09);
 	if (abs(face.y)>.5) span = vec2(world.x,-world.z);
@@ -60,7 +60,7 @@ vec3 neighbour(vec3 r, vec3 at, float mip) {
 	float width = max(.25,dot(abs(tangent),dim.xy));
 	float cover = (1.-smoothstep(width-.07,width+.16,abs(across)))*step(dim.a,height)*(1.-smoothstep(dim.z-.4,dim.z+.21,height));
 	cover *= step(.1,dim.z)*step(.1,run)*(1.-smoothstep(74.,139.,run));
-	float panes = tile.y<2. ? (tile.x<2. ? 11. : 8.) : (tile.x<2. ? 9. : 13.);
+	float panes = reflected_bays(tile,corner);
 	vec2 q = vec2((.5+.5*across/width)*panes,height/3.15);
 	vec2 edge = abs(fract(q)-.5);
 	float trim = smoothstep(.39,.49,max(edge.x,edge.y));
@@ -75,7 +75,7 @@ void fragment(){
 	float lod = 1.-smoothstep(47.,114.,distance_m);
 	bool masonry = area==1 || (area==0 && parcel.y==1.);
 	bool lobby = span.y<4.95;
-	float count = area==1 ? 8. : (area==2 ? 9. : (area==3 ? 13. : 11.));
+	float count = office_bays(parcel.x,parcel.y);
 	float pitch = parcel.z/count;
 	vec2 bay = vec2(span.x/pitch,span.y/3.15);
 	vec2 cell = floor(bay);
