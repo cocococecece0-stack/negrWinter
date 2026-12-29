@@ -1,7 +1,8 @@
 extends Node3D
 ## Horizontal coordinates are metres. A separate island hosts the Aurelia pilot.
 const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал","Синьхай","Ноктис"]
-const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(80,0),Vector2i(120,0),Vector2i(160,0)]
+const Plan = preload("res://native/horizon/parcel.gd")
+const CENTERS := Plan.CENTERS
 const NOTES := [
 	"Диспетчерская замолчала в 22:37. На ленте остался голос Лики.",
 	"В журнале прибытия один и тот же поезд записан семь раз.",
@@ -13,7 +14,6 @@ const NOTES := [
 	"На посадочном талоне Лики проступает название города. Аурелия.",
 	"На табло снова 22:37. След Лики ведёт к стеклянной башне."
 ]
-const Plan = preload("res://native/horizon/parcel.gd")
 const COLORS := Plan.COLORS
 const HEIGHTS := Plan.HEIGHTS
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]

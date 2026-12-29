@@ -72,6 +72,7 @@ static func build(parent: StaticBody3D, district: int, city):
 		_: return
 	var node := Kit.place(parent,m.bake(),label,248.,shade.bake(true))
 	node.position = at
+	node.set_meta("district_relay",true)
 
 # Slightly recessed panes between projecting courses. The same lathed
 # profile can form a saucer, a chimney cap or the domed roof lantern.

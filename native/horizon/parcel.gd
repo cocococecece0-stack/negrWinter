@@ -4,6 +4,7 @@ extends RefCounted
 const Winter = preload("res://native/morozov_facades/library.gd")
 const Business = preload("res://native/aurelia_skyline.gd")
 const Canal = preload("res://native/xinhai_blocks.gd")
+const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(80,0),Vector2i(120,0),Vector2i(160,0)]
 const HEIGHTS := [5,3,2,3,6,10,4,2,24]
 const COLORS := ["88919b","a57961","805f53","557583","acaca0","6e8196","75756e","879996","4f7892"]
 const PITCH := 3.15
@@ -105,7 +106,7 @@ static func _business(r: Lot, key: Vector2i, x: int, z: int, rng: RandomNumberGe
 	elif a==2 and x==z: r.kind = Use.PERGOLA
 	elif x==1 and z==(-1 if a==2 else 1) and posmod(key.x+key.y,3)==0: r.kind = Use.GALLERY
 	elif a==1 or (a==0 and x==z): r.kind = Use.ARCADE
-	r.rise = 38. if key==Business.ANCHORS[a] and x==1 and z==-1 else (r.style+1)*PITCH+4.
+	r.rise = 38. if key==Business.ANCHORS[a] and x==1 and z==-1 else (r.style+1)*PITCH+6.
 
 static func _canal(r: Lot, key: Vector2i, x: int, z: int, rng: RandomNumberGenerator):
 	var cell := key-Vector2i(120,0)

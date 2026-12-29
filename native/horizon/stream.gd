@@ -4,14 +4,17 @@ extends Node3D
 ## its existing 56-cell transit/roof-service ring, then uses the same shells.
 const Plan = preload("res://native/horizon/parcel.gd")
 const Profiles = preload("res://native/horizon/roofs.gd")
+const Dominants = preload("res://native/horizon/dominants.gd")
 const MOBILE := [760.,970.,710.,346.]
 const DESKTOP := [1120.,1350.,840.,418.]
 const WALL := 32
 const LAND := 33
 const CANAL := 34
 const CARGO := 35
+const RELAY := 40
 const HIGH := 48
 const EDGE := 64
+const FIN := 80
 
 class Sector:
 	var address: Vector2i
@@ -21,6 +24,8 @@ class Sector:
 	var lots: Array[Plan.Lot]
 	var simple := false
 	var cluster: WeakRef
+	var relay: Node3D
+	var low_relay := false
 	var geometry: Array[Node3D] = []
 
 	func put(slot: int, pose: Transform3D, tint := Color.WHITE):
@@ -44,6 +49,8 @@ class Sector:
 		area = Plan.district(key)
 		if tile: lots = tile.get_meta("parcels")
 		else: lots = Plan.survey(key)
+		if area<8 and address==Plan.CENTERS[area]:
+			put(RELAY+area,Transform3D(Basis.IDENTITY,origin))
 		if area==9 and key.y==0:
 			for side: float in [-1.,1.]:
 				put(LAND,Transform3D(Basis.from_scale(Vector3(100,1,40)),origin+Vector3(0,-.09,30*side)))
@@ -91,6 +98,11 @@ class Sector:
 	func _exchange(r: Plan.Lot, p: Vector3, size: Vector3):
 		var zone := Plan.zone(address)
 		if address==Plan.Business.ANCHORS[zone] and r.id.z==2: return # persistent Summit
+		# Sun baffles, chimney stacks and fins are tied to the first terrace.
+		# Occupy alternate street corners, never a rooftop access landing.
+		if r.seed%5<2:
+			var basis := Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*r.bearing
+			put(FIN+zone,Transform3D(basis,p+Vector3.UP*(size.y+3.06)))
 		for tier in (r.style+1):
 			var k := .82-.145*tier
 			var shift := Vector3(signf(r.base.x)*.55*tier,size.y+3.15*tier+1.485,signf(r.base.z)*.46*tier)
@@ -109,6 +121,8 @@ class Sector:
 		if area>=8: return
 		if not tile:
 			simple = true
+			low_relay = true
+			relay = null
 			cluster = null
 			geometry.clear()
 			return
@@ -116,12 +130,21 @@ class Sector:
 		if fresh:
 			cluster = weakref(tile)
 			geometry.clear()
-			if area==1:
+			relay = null
+			if area==1 or address==Plan.CENTERS[area]:
 				for child in tile.get_children():
-					if child.name.begins_with("SnowRoof"): geometry.append(child)
-			elif tile.has_node("Rooflines"):
+					if child.has_meta("station_gable"): geometry.append(child)
+					if child.has_meta("district_relay"):
+						relay = child
+						child.visibility_range_end = 0.
+			if tile.has_node("Rooflines"):
 				geometry.append(tile.get_node("Rooflines").get_child(0))
 			for roof in geometry: roof.visibility_range_end = 0.
+		if relay:
+			var fallback := eye.distance_to(origin)>(192. if low_relay else 214.)
+			if fresh or fallback!=low_relay:
+				low_relay = fallback
+				relay.visible = not fallback
 		var threshold := (218. if pc else 178.) if area!=1 else 144.
 		var low := eye.distance_to(origin)>threshold+(-9. if simple else 9.)
 		if fresh or low!=simple:
@@ -238,7 +261,8 @@ func _process(_delta):
 	var view := cam.get_camera_transform()
 	var projection := cam.get_camera_projection()
 	if not pending.is_empty(): _build(32 if pc else 24,2500)
-	if not dirty and lens==projection and previous.origin.distance_squared_to(view.origin)<1. 			and previous.basis.z.dot(view.basis.z)>.99992 and previous.basis.x.dot(view.basis.x)>.99992:
+	if not dirty and lens==projection and previous.origin.distance_squared_to(view.origin)<1. \
+			and previous.basis.z.dot(view.basis.z)>.99992 and previous.basis.x.dot(view.basis.x)>.99992:
 		return
 	previous = view
 	lens = projection
@@ -268,12 +292,19 @@ func _select(cam: Camera3D, eye: Vector3):
 			for lot in cell.lots:
 				if not lot.built(): continue
 				visible_lots += 1
-				furthest = maxf(furthest,eye.distance_to(lot.position()))
+				var anchor := lot.position()+Vector3.UP*lot.extent.y*.72
+				var depth := -cam.global_basis.z.dot(anchor-eye)
+				if depth>furthest and depth<radius and not Plan.Business.outside(planes,anchor,Vector3.ZERO):
+					furthest = depth
 		for group in cell.boxes:
-			if group>=EDGE:
+			if group>=FIN:
+				pass # keep the profile through the 5x5 and 9x9 handoffs
+			elif group>=EDGE:
 				if d2>(430.*430. if pc else 338.*338.): continue
 			elif group>=HIGH:
 				if not cell.simple: continue
+			elif group>=RELAY:
+				if not cell.low_relay: continue
 			elif not outer: continue
 			if not chosen.has(group): chosen[group] = []
 			chosen[group].append(key)
@@ -301,8 +332,10 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=EDGE: mm.mesh = Profiles.elevation(group-EDGE)
+	if group>=FIN: mm.mesh = Dominants.parapet(group-FIN)
+	elif group>=EDGE: mm.mesh = Profiles.elevation(group-EDGE)
 	elif group>=HIGH: mm.mesh = Profiles.crown(group-HIGH)
+	elif group>=RELAY: mm.mesh = Dominants.relay(group-RELAY)
 	elif group==LAND:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2.ONE

@@ -58,6 +58,7 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		if district==1 and variant!=3:
 			if not roofs.has(variant): roofs[variant] = _gable(variant)
 			var roof := Kit.place(body,roofs[variant],"SnowRoof",155.)
+			roof.set_meta("station_gable",true)
 			roof.transform = node.transform.translated(Vector3.UP*(size.y+.25))
 
 func _gable(variant: int) -> ArrayMesh:
