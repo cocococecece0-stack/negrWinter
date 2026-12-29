@@ -13,6 +13,10 @@ var landing := 1.
 var action := &"idle"
 var elapsed := 0.
 var reversing := false
+var hold := false
+var late := false
+var exposure := 0.
+var braced := 0.
 
 func seed(id: int):
 	index = id
@@ -31,7 +35,8 @@ func arms(w, pose: Array, sit: float, dt: float):
 	if absf(sit-previous_sit)>.0001: rising = sit<previous_sit
 	previous_sit = sit
 	if w.current_lod=="mobile_far": return
-	var close: bool = absf(w.looking)>.14 or w.engaged
+	var close: bool = absf(w.looking)>.14 or w.engaged or w.speaking
+	braced = lerpf(braced,exposure if sit==0. else 0.,1.-exp(-3.*dt))
 	interest = lerpf(interest,float(close),1.-exp(-4.5*dt))
 	var still: float = 1.-w.blend
 	var beat := fposmod(elapsed,8.)
@@ -51,7 +56,7 @@ func arms(w, pose: Array, sit: float, dt: float):
 		if w.gesture>.001:
 			action = &"reach"
 			overlay(pose,action,.23+.34*w.gesture,w.gesture)
-	elif w.work>.001:
+	elif w.work>.001 and not w.speaking:
 		# One measured reach, a pause for inspection, then collect stock.
 		var t := fposmod(elapsed,5.7)
 		action = &"reach" if t<2.65 else &"lift"
@@ -59,13 +64,16 @@ func arms(w, pose: Array, sit: float, dt: float):
 		overlay(pose,action,u,w.work*smoothstep(0.,.15,u)*(1.-smoothstep(.78,1.,u)))
 	elif still>.01:
 		if interest>.001:
-			action = &"nod" if posmod(index,3)==1 else &"talk"
+			action = &"nod" if posmod(index,3)==1 and not w.speaking else &"talk"
 			overlay(pose,action,fposmod(elapsed/2.93,1.),interest*still)
-		elif beat<4.4:
+		elif beat<4.4 or late:
 			action = &"wait"
-			overlay(pose,action,fposmod(elapsed/2.5,1.),still*smoothstep(0.,.7,beat)*(1.-smoothstep(3.6,4.4,beat)))
+			overlay(pose,action,fposmod(elapsed/2.5,1.),still*(.79 if late else smoothstep(0.,.7,beat)*(1.-smoothstep(3.6,4.4,beat))))
 	# Gaze leads the turn, then the torso follows it. Both are additive.
 	pose[1] = Quaternion(Vector3.UP,.21*w.looking-.19*w.lag)*pose[1]
+	if braced>.001:
+		pose[1] = Quaternion(Vector3.RIGHT,-.09*braced)*pose[1]
+		pose[2] = Quaternion(Vector3.RIGHT,-.14*braced)*pose[2]
 
 func flight(w, pose: Array, dt: float) -> Array:
 	if w.airborne!=in_air:

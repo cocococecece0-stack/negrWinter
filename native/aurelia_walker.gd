@@ -29,6 +29,8 @@ var sit_fraction := 0.
 var is_player := false
 var airborne := false
 var engaged := false
+var speaking := false
+var memory: RefCounted
 var acting := preload("res://native/human_v3/performance.gd").new()
 var gesture := 0.
 var busy := false
@@ -111,9 +113,13 @@ func _lod(profile: String):
 	current_lod = profile
 	garment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if profile=="mobile_far" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
+func sync_plaza(flow, rewind: bool, moving: Vector4, wet: bool, dark: bool):
+	if not memory: memory = preload("res://native/human_v3/memory.gd").new()
+	memory.sample(self,flow,rewind,moving,wet,dark)
+
 func pose(distance: float, speed: float):
 	pace = absf(speed)
-	if distance!=stride: acting.reversing = distance<stride
+	if distance!=stride and not memory: acting.reversing = distance<stride
 	var jog := smoothstep(1.85,4.9,pace)
 	var run := smoothstep(5.3,8.,pace)
 	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y
@@ -140,7 +146,9 @@ func _process(dt: float):
 	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"))
 	var yaw := global_rotation.y
 	var delta_yaw := 0.
-	if is_finite(previous):
+	if acting.hold:
+		delta_yaw = 0.
+	elif is_finite(previous):
 		delta_yaw = angle_difference(previous,yaw)
 		var turn := -delta_yaw
 		lag = wrapf(lag+turn,-PI,PI)
@@ -151,21 +159,22 @@ func _process(dt: float):
 	rig.rotation.y = lag
 	var gaze := to_local(camera.global_position)
 	engaged = not is_player and dist<2.6 and gaze.z<-.1
-	looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
+	if not acting.hold: looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
-	_apply(span)
-	if dist<6.5 and not (seated or airborne or sit_fraction>0. or acting.landing<.23):
+	_apply(0. if acting.hold else span)
+	if dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
 		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
 	elif feet.active: feet.reset()
 	tick = 0.
 
 # Distant actors reuse Quaternius samples, never a mutable pose array.
 func _sample(clip: StringName, phase: float) -> Array:
-	if current_lod!="mobile_far": return motion.sample_phase(clip,phase)
+	if is_player or current_lod=="pc": return motion.sample_phase(clip,phase)
+	var bins := 32 if current_lod=="mobile_far" else 128
 	if not clips.has(clip): clips[clip] = {}
-	var frame := posmod(roundi(phase*32.),32)
+	var frame := posmod(roundi(phase*bins),bins)*(128/bins)
 	var cache: Dictionary = clips[clip]
-	if not cache.has(frame): cache[frame] = motion.sample_phase(clip,frame/32.)
+	if not cache.has(frame): cache[frame] = motion.sample_phase(clip,frame/128.)
 	return cache[frame].duplicate()
 
 func _apply(dt: float):
