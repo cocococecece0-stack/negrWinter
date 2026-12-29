@@ -1,0 +1,35 @@
+TEST native/tests/test_fronts.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS four fronts, thaw, ice, 30/60 Hz, interleaved trips and serialized continuation
+TEST native/tests/test_prop_clearance.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+CLEARANCE Sack 30 Hz side 1.0 stroke 0.0244026184082 m
+CLEARANCE Sack 30 Hz side -1.0 stroke 0.0244026184082 m
+CLEARANCE Sack 60 Hz side 1.0 stroke 0.0244026184082 m
+CLEARANCE Sack 60 Hz side -1.0 stroke 0.0244026184082 m
+CLEARANCE Spanner 30 Hz side 1.0 stroke 0.02975463867188 m
+CLEARANCE Spanner 30 Hz side -1.0 stroke 0.01742553710938 m
+CLEARANCE Spanner 60 Hz side 1.0 stroke 0.02975463867188 m
+CLEARANCE Spanner 60 Hz side -1.0 stroke 0.017578125 m
+PASS lateral clearance, shelf support, return and release
+TEST native/tests/test_prop_contacts.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+0 tested ["metal_trash_can", "Sack", "ServiceLeaf"]
+2 tested ["metal_trash_can", "Sack", "ServiceLeaf", "Mix"]
+8 tested ["metal_trash_can", "Sack", "ServiceLeaf", "Mix", "painted_wooden_bench"]
+9 tested ["metal_trash_can", "Sack", "ServiceLeaf", "Mix", "painted_wooden_bench", "Seat", "Tea"]
+9 tested ["metal_trash_can", "Sack", "ServiceLeaf", "Mix", "painted_wooden_bench", "Seat", "Tea", "Pendant"]
+9 tested ["metal_trash_can", "Sack", "ServiceLeaf", "Mix", "painted_wooden_bench", "Seat", "Tea", "Pendant"]
+SCRIPT ERROR: Assertion failed.
+          at: _run (res://native/tests/test_prop_contacts.gd:111)
+          GDScript backtrace (most recent call first):
+              [0] _run (res://native/tests/test_prop_contacts.gd:111)
+TEST native/tests/test_surface_contacts.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Player (6.0, 0.910117, 6.416679) contacts 7 stamps 7 materials 4
+Ferry wakes 8
+PASS local pressure, deposition, wheel input, real walk and ferry, release and return

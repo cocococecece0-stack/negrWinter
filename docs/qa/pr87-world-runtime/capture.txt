@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+CAPTURE snow-before-walk (960, 540) rain=0.0 wet=0.1883657389868 roof=false spray=(0, 0, 0)
+CAPTURE snow-after-walk (960, 540) rain=0.0 wet=0.13334151303939 roof=false spray=(0, 32, 0)
+FOOTSTEPS actual contacts=8 stamps=8 player=(6.0, 0.910117, 5.750011)
+CAPTURE xinhai-sheltered (960, 540) rain=0.8774687182977 wet=0.99999998438926 roof=true spray=(0, 32, 8)
+CAPTURE xinhai-open-rain (960, 540) rain=0.8768930707184 wet=0.99999998438926 roof=false spray=(21, 32, 8)
