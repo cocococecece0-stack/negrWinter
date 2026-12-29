@@ -22,6 +22,8 @@ var _published := false
 func _ready():
 	scene = get_parent()
 	weather = scene.get_node("Weather")
+	state.bind(scene.world.progress)
+	noctis_mode = state.preset_for(Air.Region.CHASM)
 	var props := preload("res://native/environment/props.gd").new()
 	props.name = "PropResponse"
 	add_child(props)
@@ -43,11 +45,15 @@ func _process(dt: float):
 		mode = noctis_mode
 	elif city.xinhai:
 		zone = Air.Region.CANAL
+		if state.region!=zone and city.line.sky.mode==0 and state.preset_for(zone)!=0:
+			city.line.sky.select(state.preset_for(zone))
 		mode = city.line.sky.mode
 	elif city.aurelia:
 		zone = Air.Region.COAST
 		mode = int(city.chapter.raining)
 	state.step(zone,mode,dt)
+	if zone==Air.Region.COAST and mode==0 and city.chapter.night:
+		state.phase = "Влажный вечер"
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true
