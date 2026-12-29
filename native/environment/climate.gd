@@ -18,6 +18,7 @@ var gust: float:
 var wind_velocity: Vector2:
 	get: return state.wind_velocity
 var _published := false
+var contact := preload("res://native/environment/contact.gd").new()
 var canopy := preload("res://native/environment/canopy.gd").new()
 var daylight := preload("res://native/environment/daylight.gd").new()
 var showers := preload("res://native/environment/showers.gd").new()
@@ -27,6 +28,7 @@ var indoors: bool:
 func _physics_process(dt: float):
 	var camera := get_viewport().get_camera_3d()
 	if camera: canopy.sample(scene,camera.global_position,dt)
+	contact.update(self,dt)
 
 
 func _ready():
