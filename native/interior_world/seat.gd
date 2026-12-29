@@ -25,8 +25,11 @@ func install(city: int, variant: int):
 	add_child(collider)
 	set_physics_process(false)
 
-func set_distance(far: bool):
-	if gothic:
+func set_distance(far: bool, swivel: Mesh):
+	if swivel:
+		model.material_override = get_parent().skin
+		model.mesh = swivel
+	elif gothic:
 		model.material_override = Gothic.Finish.stock("atelier")
 		model.mesh = Gothic.mesh("PR_Taboret",far,"atelier")
 	else:

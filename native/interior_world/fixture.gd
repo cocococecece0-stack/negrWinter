@@ -116,8 +116,10 @@ func set_distance(distant: bool):
 		var model: Node = load(ROOT+tier+".glb").instantiate()
 		for instance in [desk,slide,lamp,shutter]:
 			instance.mesh = model.find_child(instance.name,true,false).mesh
+		if seat:
+			var swivel: bool = area!=3 and item[0]=="tray"
+			seat.set_distance(far,model.find_child("Swivel",true,false).mesh if swivel else null)
 		model.free()
-		if seat: seat.set_distance(far)
 	var exhibit: MeshInstance3D = prop.get_child(0)
 	exhibit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if item[0]=="tray":
@@ -211,7 +213,7 @@ func inverse_basis_z(node: Node3D) -> Vector3:
 	return global_basis.inverse()*node.global_basis.z
 
 func animate(dt: float, supplied: bool, nearby: bool):
-	if target[2] and (nearby != (progress[2]==1.)): dirty = true
+	if target[2] and float(nearby)!=progress[2]: dirty = true
 	if power!=supplied:
 		power = supplied
 		dirty = true

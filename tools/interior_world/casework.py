@@ -125,3 +125,14 @@ def mailbox(tier):
     p.stock((0,.251,.019),(.275,.011,.026),BRASS,.002)
     p.pipe([(-.068,.121,0),(-.068,.121,.035),(.068,.121,.035),(.068,.121,0)],.008,BRASS,7)
     return p
+
+
+def swivel(tier):
+    """Counter stool. Split profile at the column so highlights follow the two collars."""
+    p = Part("Swivel",tier)
+    profile = [(0,.203),(.012,.211),(.023,.206),(.038,.114),(.068,.045),
+               (.081,.044),(.089,.031),(.344,.031),(.354,.064),(.369,.074),
+               (.379,.177),(.391,.213),(.405,.215),(.414,.209),(.441,.205),(.455,.189)]
+    p.turn((0,0,0),profile,[INK,INK,BRASS,BRASS,BRASS,INK,INK,BRASS,BRASS,
+                            INK,INK,BRASS,BOOKS[2],BOOKS[2],BOOKS[2]],p.steps(14,19,7))
+    return p

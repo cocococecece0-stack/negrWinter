@@ -10,7 +10,7 @@ from mathutils import Vector, Matrix
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'morozov_props'))
 from geometry import Part, Z, X
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from casework import hutch, shutter, pigeonholes, mailbox
+from casework import hutch, shutter, pigeonholes, mailbox, swivel
 
 out = Path(sys.argv[-1])
 wood = (0,'cb9160')
@@ -141,7 +141,8 @@ def finish(p, collection):
                     hit = tree.ray_cast(point+n*.0006,d.normalized(),.107)[3]
                     if hit is not None: ao -= .103*(1-hit/.107)
             col.data[idx].color_srgb = (*(int(rgb[j:j+2],16)/255 for j in (0,2,4)),ao)
-            uv.data[idx].uv = (k,.5)
+            # Opaque GLB strips vertex alpha. Preserve AO in the second UV.
+            uv.data[idx].uv = (k,(1.-ao)*.5)
         f.use_smooth = True
     mesh.uv_layers.active_index = 0
     mesh.uv_layers[0].active_render = True
@@ -178,6 +179,7 @@ for tier in ('mobile','pc','mobile_far'):
     finish(shutter(tier),low)
     finish(pigeonholes(tier),low)
     finish(mailbox(tier),low)
+    finish(swivel(tier),low)
     for i in range(4):
         finish(hutch(bench(i,tier),i,tier),low)
         finish(lamp(i,tier),low)

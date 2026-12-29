@@ -29,7 +29,7 @@ void fragment() {
 	METALLIC = metal ? max(orm.b,0.73) : 0.0;
 	NORMAL_MAP = textureGrad(nor_gl,uv,dx,dy).rgb;
 	NORMAL_MAP_DEPTH = lamp ? 0.16 : 1.0;
-	AO = COLOR.a * orm.r;
+	AO = (1.0 - 2.0 * min(UV2.y,1.0 - UV2.y)) * orm.r;
 	if (local.y > .847 && local.y < .86) {
 		float lamp_foot = smoothstep(.095,.152,distance(local.xz,vec2(.612,-.069)));
 		float base = smoothstep(.15,1.0,length((local.xz-vec2(-.232,.023))*vec2(5.1,8.0)));
