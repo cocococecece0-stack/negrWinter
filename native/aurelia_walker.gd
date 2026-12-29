@@ -35,6 +35,7 @@ var busy := false
 var looking := 0.
 var lag := 0.
 var previous := INF
+var feet := preload("res://native/human_v3/grounding.gd").new()
 var tick := 0.
 var current_lod := ""
 var motion := Motion.new()
@@ -76,6 +77,7 @@ func setup(color: Color, index: int, role: String):
 		set_process(is_player)
 
 func _wake():
+	feet.reset()
 	tick = .19
 	previous = INF
 	set_process(true)
@@ -137,8 +139,10 @@ func _process(dt: float):
 	var far := dist>(22. if current_lod=="mobile_far" else 25.)
 	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"))
 	var yaw := global_rotation.y
+	var delta_yaw := 0.
 	if is_finite(previous):
-		var turn := angle_difference(yaw,previous)
+		delta_yaw = angle_difference(previous,yaw)
+		var turn := -delta_yaw
 		lag = wrapf(lag+turn,-PI,PI)
 		lag = move_toward(lag,0.,tick*minf(8.,1.4+absf(lag)*10.))
 	else:
@@ -148,7 +152,11 @@ func _process(dt: float):
 	var gaze := to_local(camera.global_position)
 	engaged = not is_player and dist<2.6 and gaze.z<-.1
 	looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
-	_apply(minf(.18,tick))
+	var span := minf(.18,tick)
+	_apply(span)
+	if dist<6.5 and not (seated or airborne or sit_fraction>0. or acting.landing<.23):
+		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
+	elif feet.active: feet.reset()
 	tick = 0.
 
 # Distant actors reuse Quaternius samples, never a mutable pose array.
