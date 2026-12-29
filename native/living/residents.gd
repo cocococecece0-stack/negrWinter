@@ -35,7 +35,7 @@ func _physics_process(dt: float):
 				add_child(person)
 			else:
 				get_child(i).identify(i+zone)
-				get_child(i)._lod("mobile")
+				get_child(i)._lod("mobile",true)
 			var walker: Walker = get_child(i)
 			walker.feet.reset()
 			walker.position = Vector3(9.45 if i else -9.45,-.088,-33. if i else 27.)

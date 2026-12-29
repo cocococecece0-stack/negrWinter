@@ -39,7 +39,8 @@ func _run():
 			for k in range(0,w.size(),4):
 				assert(absf(w[k]+w[k+1]+w[k+2]+w[k+3]-1.)<.002)
 			var mat: ShaderMaterial = actor.garment.material_override
-			for label in ["portrait","details","cloth"]:
+			var layers := ["sheet"] if profile=="mobile_far" else ["portrait","details","cloth"]
+			for label in layers:
 				var image: Texture2D = mat.get_shader_parameter(label)
 				assert(image and image.get_width()<=1024)
 				if profile!="pc": assert(not "_pc" in image.resource_path)

@@ -7,6 +7,7 @@ const BONES = ["hips","chest","head","thigh_l","shin_l","boot_l","thigh_r","shin
 const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
 var worn: Wardrobe
 var person_id := -1
+var dormant := true
 var tone: Color
 static var clips := {}
 var detector: VisibleOnScreenNotifier3D
@@ -71,7 +72,7 @@ func setup(color: Color, index: int, role: String):
 	detector = VisibleOnScreenNotifier3D.new()
 	detector.aabb = garment.custom_aabb
 	add_child(detector)
-	_lod("mobile")
+	_lod("mobile",true)
 	_apply(.016)
 	if DisplayServer.get_name()!="headless":
 		detector.screen_entered.connect(_wake)
@@ -86,6 +87,9 @@ func _wake():
 
 func _sleep():
 	if not is_player: set_process(false)
+	if current_lod!="mobile_far" and not dormant:
+		garment.material_override = Wardrobe.material(person_id,"mobile_far",tone)
+		dormant = true
 
 func _bind(rest: Array):
 	if rig_size==rest.size(): return
@@ -102,14 +106,15 @@ func _bind(rest: Array):
 	for label in BONES: joints.append(rig.find_bone(label))
 	basis_to_clip = rig.get_bone_rest(joints[0]).basis.get_rotation_quaternion()
 
-func _lod(profile: String):
-	if profile==current_lod: return
+func _lod(profile: String, sleeping := false):
+	if profile==current_lod and dormant==sleeping: return
+	dormant = sleeping
 	person_id = Wardrobe.look(outfit,acting.index,is_player)
 	worn = Wardrobe.acquire(profile,person_id)
 	_bind(Wardrobe.rest[profile])
 	garment.mesh = worn.mesh
 	garment.skin = worn.skin
-	garment.material_override = Wardrobe.material(person_id,profile,tone)
+	garment.material_override = Wardrobe.material(person_id,"mobile_far" if sleeping else profile,tone)
 	current_lod = profile
 	garment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if profile=="mobile_far" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 

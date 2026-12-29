@@ -19,6 +19,12 @@ uniform vec3 piping : source_color;
 uniform float grey;
 uniform bool guild;
 uniform bool distant;
+uniform sampler2D sheet : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform vec2 cells;
+vec4 atlas(float index,vec2 uv){
+	vec2 cell=vec2(mod(index,4.),floor(index*.25));
+	return texture(sheet,(cell+(.015625+uv*.96875))*.25);
+}
 varying flat int lane;
 varying vec2 pattern;
 void vertex(){
@@ -33,7 +39,7 @@ void fragment(){
 	float normal_strength=1.;
 	vec2 st=clamp(pattern,vec2(.001),vec2(.999));
 	if(lane==0){
-		rgb=texture(cloth,st).rgb;
+		rgb=distant?atlas(cells.x,st).rgb:texture(cloth,st).rgb;
 		float light=dot(rgb,vec3(.23,.68,.09));
 		// Leave high-value trim, the shirt front and opaque buttons readable.
 		float ink=(1.-smoothstep(.26,.71,light))*(guild?.69:.38);
@@ -44,7 +50,7 @@ void fragment(){
 			arm.g=clamp(arm.g,.56,.92);
 		}
 	}else if(lane==1){
-		rgb=texture(portrait,st).rgb;
+		rgb=distant?atlas(cells.y,st).rgb:texture(portrait,st).rgb;
 		arm.g=.53;
 		if(!distant){
 			arm=texture(portrait_orm,st).rgb;
@@ -52,7 +58,7 @@ void fragment(){
 			n=texture(portrait_gl,st).rgb;
 		}
 	}else if(lane>=2 && lane<=4){
-		vec4 sample_kit=texture(details,st);
+		vec4 sample_kit=distant?atlas(15.,st):texture(details,st);
 		rgb=sample_kit.rgb;
 		if(!distant){
 			n=texture(details_gl,st).rgb;

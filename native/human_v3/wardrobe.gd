@@ -43,12 +43,11 @@ static func acquire(profile: String, id: int):
 	if recent.size()>4: recent.pop_front()
 	return piece
 
-static func _maps(mat: ShaderMaterial, parameter: String, stem: String, far: bool):
+static func _maps(mat: ShaderMaterial, parameter: String, stem: String):
 	var base := PATH+"maps/"+stem
 	mat.set_shader_parameter(parameter,load(base+(".png" if stem=="details" else ".jpg")))
-	if not far:
-		mat.set_shader_parameter(parameter+"_gl",load(base+"_gl.jpg"))
-		mat.set_shader_parameter(parameter+"_orm",load(base+"_orm.jpg"))
+	mat.set_shader_parameter(parameter+"_gl",load(base+"_gl.jpg"))
+	mat.set_shader_parameter(parameter+"_orm",load(base+"_orm.jpg"))
 
 static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
 	var key := profile+str(id)+colour.to_html(false)
@@ -59,10 +58,13 @@ static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
 	var far := profile=="mobile_far"
 	mat.shader = preload("res://native/human_v3/wear.gdshader")
 	var suffix := "_pc" if profile=="pc" and CUT[id]!=0 else ""
-	_maps(mat,"cloth","look"+str(CUT[id])+suffix,far)
-	_maps(mat,"portrait","skin"+str(SKIN[id]),far)
-	_maps(mat,"details","details",far)
-	if not far:
+	if far:
+		mat.set_shader_parameter("sheet",load(PATH+"maps/distance.png"))
+		mat.set_shader_parameter("cells",Vector2(CUT[id],9+SKIN[id]))
+	else:
+		_maps(mat,"cloth","look"+str(CUT[id])+suffix)
+		_maps(mat,"portrait","skin"+str(SKIN[id]))
+		_maps(mat,"details","details")
 		mat.set_shader_parameter("weave",load("res://assets/denim_fabric_diff_1k.jpg"))
 		mat.set_shader_parameter("fibre_gl",load("res://assets/denim_fabric_nor_gl_1k.jpg"))
 		mat.set_shader_parameter("fibre_orm",load("res://assets/living/denim_arm.jpg"))
