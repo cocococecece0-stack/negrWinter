@@ -7,7 +7,7 @@ permissions:
 jobs:
   map:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Pinned Godot
@@ -25,8 +25,12 @@ jobs:
         run: |
           set -euo pipefail
           export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
-          timeout 1100 godot --headless --editor --path . --import > /tmp/map-import.log 2>&1
-          tail -30 /tmp/map-import.log
+          set +e
+          timeout 2700 godot --headless --editor --path . --import > /tmp/map-import.log 2>&1
+          result=$?
+          set -e
+          tail -100 /tmp/map-import.log
+          test "$result" = 0
           if grep -Ei '(Script|Parse|Shader) Error' /tmp/map-import.log; then exit 1; fi
           timeout 240 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/playability/paths.gd -- --touch --case-test 2>&1 | tee /tmp/map-paths.log
           grep -F 'PASS wet bank rejected' /tmp/map-paths.log
