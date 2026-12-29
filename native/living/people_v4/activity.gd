@@ -19,10 +19,14 @@ func _layer(pose: Array, key: StringName, at: float, amount: float):
 		pose[j] = q.slerp(target,amount*(.42 if j==1 else .76))
 
 func apply(w, pose: Array, state, sit: float, dt: float):
-	if w.is_player: return
+	var strength := (1.-smoothstep(0.,.68,w.blend))*(1.-smoothstep(0.,.22,sit))
+	if state.hold:
+		if previous!=&"" and fade>.001: _layer(pose,previous,previous_phase,fade*strength)
+		if take!=&"" and envelope>.001: _layer(pose,take,phase,envelope*strength)
+		return
 	var key := &""
 	var duration := 2.5
-	var strength := (1.-smoothstep(0.,.68,w.blend))*(1.-smoothstep(0.,.22,sit))
+
 	var t := fposmod(state.elapsed,12.)
 	if w.speaking or w.engaged:
 		if state.index%2==0 and t<duration: key=&"demur"

@@ -168,9 +168,9 @@ func _process(dt: float):
 		lag = 0.
 	previous = yaw
 	rig.rotation.y = lag
-	var gaze := to_local(camera.global_position)
+	var gaze := to_local(camera.global_position) if dist<6. else Vector3.ZERO
 	engaged = not is_player and dist<2.6 and gaze.z<-.1
-	if not acting.hold: looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
+	if not acting.hold and (dist<3. or absf(looking)>.00001): looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
 	_apply(0. if acting.hold else span)
 	if dist<6. or face.last!=Vector4.ZERO: face.sample(self,dist,gaze)

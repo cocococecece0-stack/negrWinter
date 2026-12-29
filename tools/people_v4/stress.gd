@@ -4,6 +4,7 @@ extends SceneTree
 const Walker = preload("res://native/aurelia_walker.gd")
 func _initialize(): call_deferred("_run")
 func _run():
+	print("Viewport ",root.size," scale ",root.scaling_3d_scale)
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position.y=1.52
@@ -35,8 +36,8 @@ func _measure(n:int,wide:bool):
 	var rendered := DisplayServer.get_name()!="headless"
 	var times := []
 	var batch_size := 1 if rendered else 120
-	var warm := 24 if rendered else 2
-	for batch in warm+(48 if rendered else 9):
+	var warm := 16 if rendered else 2
+	for batch in warm+(32 if rendered else 9):
 		var start := Time.get_ticks_usec()
 		for j in batch_size:
 			var k := batch*batch_size+j
