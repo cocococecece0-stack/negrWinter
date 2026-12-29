@@ -8,6 +8,8 @@ const Steel = preload("res://native/xinhai_shipyard_steel.gd")
 const CELL := Vector2i(120,3)
 # Own generated buffers for one Xinhai visit. Streamed nodes and their
 # texture bindings can disappear without rebuilding trusses on a return.
+var lift_frame: MeshInstance3D
+var bundle: MeshInstance3D
 var meshes := {}
 var tools: Array[Node3D] = []
 var rain_source: ParticleProcessMaterial
@@ -58,6 +60,8 @@ func sync_cell():
 			panel.material_override = null
 			finish = null
 			lights.clear()
+			lift_frame = null
+			bundle = null
 			tools.clear()
 		return
 	if cell_id!=cell.get_instance_id():
@@ -139,6 +143,8 @@ func _mount(cell):
 		meshes["load_bay"] = shop.new().reserve()
 		meshes["bench"] = Fit.new().workbench()
 		meshes["truck"] = Fit.new().forklift()
+		meshes["forks"] = Fit.new().lift_frame()
+		meshes["bundle"] = Fit.new().bundle()
 		meshes["rack"] = shop.new().freight()
 		meshes["rack_shadow"] = shop.new().rack_shadow()
 		meshes["office"] = Front.new().build(true)
@@ -174,6 +180,14 @@ func _mount(cell):
 			var truck := Steel.place(shed,meshes.truck,"ElectricForklift",68.)
 			truck.position.x = -3.
 			_skin(truck)
+			lift_frame = Steel.place(truck,meshes.forks,"ForkCarriage",68.)
+			bundle = Steel.place(truck,meshes.bundle,"Pallet",68.)
+			_skin(lift_frame)
+			_skin(bundle)
+			var contact := preload("res://native/transport/carriage.gd")
+			var body := contact._body(bundle,"BundleVolume")
+			contact._box(body,Vector3(1.63,.336,0),Vector3(1.31,.79,2.52))
+			sync_forks(yard.clock)
 		else:
 			var bin := Steel.place(shed,meshes.load_bay,"Reserve",68.)
 			bin.position.x = -3.
@@ -224,3 +238,14 @@ func _shelter(cell):
 		sky.rain.process_material = sheltered
 	elif not near and sheltered and sky.rain.process_material==sheltered:
 		sky.rain.process_material = rain_source
+
+
+# A local loading cycle keyed to the existing HX 07 clock. Stopping or
+# retiring the cell preserves the phase without a second timer or tween.
+func sync_forks(time: float):
+	if not is_instance_valid(lift_frame): return
+	var phase := fposmod(time,6.)
+	var stroke := smoothstep(.46,2.04,phase)*(1.-smoothstep(3.33,5.36,phase))
+	var y := .892*stroke
+	lift_frame.position.y = y
+	bundle.position.y = maxf(-.03,y-.0325)

@@ -140,8 +140,6 @@ func forklift() -> ArrayMesh:
 		var mast := Vector3(.616,-.032,side*.447)
 		box(mast+Vector3.UP*1.28,Vector3(.169,2.56,.161),BLUE,OXIDE)
 		tube(mast+Vector3(.12,.08,0),mast+Vector3(.12,2.541,0),.047,STEEL)
-		box(mast+Vector3(.248,.647,0),Vector3(.131,1.31,.14),CHARCOAL,METAL)
-		box(mast+Vector3(.95,.068,0),Vector3(1.47,.076,.144),STEEL,METAL)
 		box(Vector3(.14,2.01,.47*side),Vector3(.18,.154,.23),WHITE,GLASS)
 		var tail := Vector3(-2.177,.925,.613*side)
 		var outward := Vector3(-.7,0,.7*side)
@@ -161,6 +159,27 @@ func forklift() -> ArrayMesh:
 		var b := a+TAU/10.
 		var pivot := Vector3(-.341,1.306,0)
 		beam(pivot+.212*Vector3(cos(a),.48*cos(a),sin(a)),pivot+.212*Vector3(cos(b),.48*cos(b),sin(b)),.031,.03,CHARCOAL)
+	return bake()
+
+func lift_frame() -> ArrayMesh:
+	lod_error = .047
+	for side in [-1.,1.]:
+		var mast := Vector3(.616,-.032,side*.447)
+		box(mast+Vector3(.248,.647,0),Vector3(.131,1.31,.14),CHARCOAL,METAL)
+		box(mast+Vector3(.95,.068,0),Vector3(1.47,.076,.144),STEEL,METAL)
+		box(mast+Vector3(.241,.702,0),Vector3(.172,.101,.232),SAFETY,PAINT)
+		tube(mast+Vector3(.245,.702,-.136),mast+Vector3(.245,.702,.136),.034,STEEL)
+	for y in [.183,.668,1.156]:
+		box(Vector3(.866,y,0),Vector3(.093,.061,.947),CHARCOAL,METAL)
+	return bake()
+
+func bundle() -> ArrayMesh:
+	lod_error = .061
+	# Bind all four rolls to the pallet. Both runners clear the tine slots.
+	for x in [1.289,1.956]:
+		for side in [-1.,1.]:
+			box(Vector3(x,.476,side*.972),Vector3(.044,.53,.018),BLUE,METAL)
+		box(Vector3(x,.724,0),Vector3(.044,.019,1.962),BLUE,METAL)
 	for j in 6:
 		box(Vector3(1.63,.172,.427*(j-2.5)),Vector3(1.31,.131,.383),Color("997658"),OXIDE)
 	for j in 3:
