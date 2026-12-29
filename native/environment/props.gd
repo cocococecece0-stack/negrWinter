@@ -69,11 +69,23 @@ class Item:
 class Spring:
 	var item: Item
 	var travel := Vector3.ZERO
+	var push_axis := Vector3.ZERO
+	var room := Vector2.ONE
+
 	var velocity := Vector3.ZERO
 	var contact := false
 	var slider: ToolBody
 	var duration := 0.
 	var sliding := false
+
+	func guard():
+		if room==Vector2.ONE: return
+		var d := travel.dot(push_axis)
+		var stop := clampf(d,-room.y,room.x)
+		if d==stop: return
+		travel += push_axis*(stop-d)
+		if velocity.dot(push_axis)*d>0.:
+			velocity -= 1.13*velocity.dot(push_axis)*push_axis
 
 	func wake(target: Item, push: Vector3):
 		item = target
@@ -90,6 +102,7 @@ class Spring:
 			# Once static friction has stopped the tool, pass the measured
 			# displacement to the existing return spring. No save record.
 			travel = item.axes*slider.offset/spec.y
+			guard()
 			item.write(item.rest.translated(travel*spec.y))
 			if duration<.33 and (slider.ticks<3 or slider.linear_velocity.length_squared()>.0004):
 				return false
@@ -111,6 +124,7 @@ class Spring:
 		if travel.length_squared()>1.:
 			travel = travel.normalized()
 			velocity = velocity.bounce(travel)*.18
+		guard()
 		if travel.length_squared()<.000004 and velocity.length_squared()<.0004:
 			item.write(item.rest)
 			return true
@@ -131,6 +145,8 @@ class Spring:
 		return false
 
 var host
+var envelope := BoxShape3D.new()
+var sweep := PhysicsShapeQueryParameters3D.new()
 var sliders: Array[ToolBody] = []
 var grid := {}
 var batches := {}
@@ -144,6 +160,9 @@ var _registered := 0
 
 func setup(scene):
 	host = scene
+	sweep.shape = envelope
+	sweep.collision_mask = 1
+	sweep.exclude = [host.player.get_rid()]
 	host.set_meta(TAG,self)
 	for i in LIMIT: spare.append(Spring.new())
 	for i in RIGID_LIMIT:
@@ -331,11 +350,32 @@ func impulse(point: Vector3, velocity: Vector3) -> int:
 					struck.emit(item.kind,item.centre,clampf(approach*.18,.07,1.))
 	return count
 
+# Two short sweeps on wake, never a query per prop per tick. The volume
+# covers the mesh, including the part outside the inset solver proxy. Reserve
+# the maximum arc of a rotated corner in addition to translational travel.
+func _clearance(spring: Spring, kick: Vector3):
+	var item := spring.item
+	var spec: Vector3 = SPECS[item.kind]
+	spring.push_axis = kick.normalized()
+	spring.room = Vector2.ONE
+	if not host or spec.y<=0.: return
+	var distance := spec.y if spring.sliding else spec.y+2.*item.half.length()*spec.z
+	envelope.size = (item.half*2.-Vector3(.002,.024,.002)).max(Vector3.ONE*.005)
+	sweep.transform = Transform3D(Basis.IDENTITY,item.centre)
+	var world: PhysicsDirectSpaceState3D = host.get_world_3d().direct_space_state
+	sweep.motion = (item.axes.inverse()*spring.push_axis)*(distance+.004)
+	for i in 2:
+		var hit := world.cast_motion(sweep)
+		if hit.size()==2 and hit[0]<1.:
+			spring.room[i] = clampf((hit[0]*(distance+.004)-.003)/distance,0.,1.)
+		sweep.motion = -sweep.motion
+
 func _strike(item: Item, kick: Vector3) -> bool:
 	if resting.has(item): return false
 	for spring in active:
 		if spring.item!=item: continue
 		if spring.contact: return false
+		_clearance(spring,kick)
 		if spring.slider:
 			spring.slider.apply_central_impulse(item.axes.inverse()*kick*.042)
 		else: spring.velocity += kick
@@ -344,11 +384,13 @@ func _strike(item: Item, kick: Vector3) -> bool:
 	if spare.is_empty(): return false
 	var response: Spring = spare.pop_back()
 	response.wake(item,kick)
+	_clearance(response,kick)
 	if response.sliding and host and host.is_inside_tree():
 		for proxy in sliders:
 			if not proxy.freeze: continue
 			response.slider = proxy
 			proxy.start_slide(item,SPECS[item.kind],item.axes.inverse()*kick*.042)
+			proxy.stroke *= response.room.x
 			break
 	active.append(response)
 	peak_active = maxi(peak_active,active.size())
