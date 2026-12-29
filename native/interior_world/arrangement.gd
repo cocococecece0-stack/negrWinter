@@ -124,7 +124,9 @@ static func _canal(s,trade: String,side: float):
 	s.cabinet(33,Vector3(x,0,.04),0.,.94)
 	if trade=="TeaCourt":
 		# Keep the substation crossing at world Z = -300 clear, including stools.
-		var table := Vector3(-3.63,0,-4.23)
+		# The northbound plank axis is x=11983. Move the whole set, including
+		# bench interaction and collision, out of the capsule sweep.
+		var table := Vector3(-4.55,0,-5.14)
 		var h: float=s.put(36,table,0.,1.15,true)
 		s.put(37,table+Vector3.UP*h,0.,.82)
 		s.put(35,table+Vector3(.06,0,-.94),0.,.71,true)
