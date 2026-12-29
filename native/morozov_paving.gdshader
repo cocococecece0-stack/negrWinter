@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 
 // One material for the entire street batch. Each box face has a constant
 // orientation, so one planar sample suffices even for vertical metal panels.
@@ -45,6 +46,8 @@ void vertex(){
 #include "res://native/morozov_facades/ironwork.gdshaderinc"
 void fragment(){
 	float distance_m = length(VERTEX);
+	// PR83 stores retained surface water separately from active rainfall.
+	float film_level = frost>0. ? 0. : world_film.y;
 	float near_detail = 1.-smoothstep(30.,92.,distance_m);
 	vec3 radiance = vec3(0.);
 	float metalness = 0.;
@@ -63,7 +66,7 @@ void fragment(){
 		if(distance_m<92.) bump = texture(asphalt_n,st).rgb;
 		strength = .67;
 		float puddle = 0.;
-		if(rain_wetness>.0) {
+		if(film_level>.001) {
 			// Separate metre-scale depressions from the grain of the scan.
 			// Sample the same filtered basin as the camera moves up the street.
 			float basin = textureLod(asphalt_r,metres*vec2(.036,.021),4.).r;
@@ -76,7 +79,7 @@ void fragment(){
 			float runoff = smoothstep(5.65,6.86,lane);
 			depth = clamp(depth+.26*runoff-.18*rubber,0.,1.);
 			colour *= 1.-.095*rubber*near_detail;
-			puddle = (.32+.52*depth+.10*aggregate)*rain_wetness*near_detail;
+			puddle = (.32+.52*depth+.10*aggregate)*film_level*near_detail;
 			rough = mix(rough,.215,puddle);
 			colour *= mix(1.,.57,puddle);
 			strength *= 1.-.73*puddle;
@@ -100,7 +103,7 @@ void fragment(){
 			float ring = (r-.31*age)*22.;
 			float wave = ring*max(0.,1.-abs(ring))*(1.-age)*smoothstep(0.,.085,age);
 			float visibility = (1.-smoothstep(8.,22.,distance_m))*smoothstep(.08,.36,dot(NORMAL,VIEW));
-			float ripple = wave*puddle*visibility;
+			float ripple = wave*puddle*visibility*world_film.x;
 			bump.xy += delta/max(r,.001)*ripple*.22;
 			rough += .09*abs(ripple);
 			// Reflect the actual 100 m lamp grid in the mean street plane.
@@ -130,16 +133,18 @@ void fragment(){
 			rough = mix(rough,.135,swell*.8);
 			radiance += vec3(.047,.155,.23)*strip*ribs*film*visibility;
 		}
-		if (rain_wetness>0.) {
+		if (film_level>.001) {
 			vec2 block = abs(mod(world.xz+50.,100.)-50.);
 			float curb = min(block.x,block.y);
-			float drain = smoothstep(6.42,6.86,curb);
+			float drain = smoothstep(6.42,6.86,curb)*film_level;
 			colour *= 1.-.41*drain;
-			rough = mix(rough,.23,drain);
+			rough = mix(rough,.25,drain);
 		}
 		if(frost>0. && top>.5 && world.y<0.) rough = max(rough,.52);
 		if(frost>0. && top>.5 && world.y<0. && distance_m<92.) {
 			road_frost(world.xz,metres,near_detail,aggregate,damp,colour,rough,bump,strength,occlusion);
+			recent_pressure(world.xz,max(length(dFdx(metres)),length(dFdy(metres))),distance_m,
+				smoothstep(.26,.78,rough),colour,rough,bump,occlusion);
 			inspection_lid(world.xz,max(length(dFdx(metres)),length(dFdy(metres))),aggregate,
 				frost,colour,rough,bump,metalness,occlusion);
 		}
@@ -265,7 +270,7 @@ void fragment(){
 			float base = 1.-smoothstep(1.22,2.07,max(pot.x,pot.y));
 			float grit = (1.-smoothstep(.0,.56,edge))*smoothstep(.06,.27,stone.r);
 			colour *= 1.-near_detail*(.49*max(joint.x,joint.y)+.52*base+.29*grit);
-			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*rain_wetness;
+			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*film_level;
 			colour *= 1.-.27*wet;
 			rough = mix(rough,.29,wet);
 			if (boulevard_night) {
@@ -274,7 +279,7 @@ void fragment(){
 				radiance += glow*vec3(.205,.09,.034)*(.48+.92*stone.r)*near_detail;
 			}
 		}
-	} else if (rain_wetness>0. && top>.5 && world.y<0.) {
+	} else if (film_level>.001 && top>.5 && world.y<0.) {
 		float wear = smoothstep(.65,.85,texture(asphalt_r,metres*.47).r);
 		colour *= 1.-.48*wear*near_detail;
 		rough = .35+.19*wear;

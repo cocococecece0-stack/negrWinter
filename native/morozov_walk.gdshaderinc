@@ -2,6 +2,7 @@
 // streamed city batch and the raised M10 pedestrian strip. No per-tile state.
 #include "res://native/morozov_press.gdshaderinc"
 #include "res://native/morozov_plate.gdshaderinc"
+#include "res://native/environment/prints.gdshaderinc"
 
 void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone,
 		float wind, bool gallery, inout vec3 col, inout float rough,
@@ -17,7 +18,7 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 	float axis = lateral ? pos.x : -pos.y;
 	float path_m = lobby ? 2.1 : (gallery ? 2.39 : 3.64);
 	float path = abs(edge-path_m);
-	float storm = smoothstep(.54,.94,frost_level);
+	float storm = smoothstep(.54,.94,trapped_snow(frost_level));
 	float drift = clamp((wind-.71)*2.2,-.56,.53);
 	float compact = 1.-smoothstep(.62,2.58,path+drift);
 	float door = 0.;
@@ -100,6 +101,7 @@ void winter_path(vec2 pos, float px, float range_m, float frost_level, vec4 zone
 			boot_track(vec2(edge-path_m-.29,axis),heading,lateral,zone.y,weight,px,col,rough,bump,ao);
 		}
 	}
+	recent_pressure(pos,px,range_m,.94,col,rough,bump,ao);
 	// Salty splashback, confined to the bank next to the actual kerb.
 	col *= 1.-vec3(.23,.29,.32)*brine*(.49+zone.z*.58)*fade;
 }
