@@ -203,8 +203,6 @@ func open(name_: String):
 	if name_=="ATLAS":
 		atlas=preload("../interface/atlas.gd").new()
 		atlas.start(self)
-		map_center = chart.eye
-		map_range = 104.
 	if name_ in ["LOG","BAG"]: book.page=book.index
 	sheet = name_
 	regions.clear()

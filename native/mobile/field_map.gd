@@ -22,6 +22,7 @@ var bounded := false
 var tick := 0
 var serial := ""
 var pin_origin:=""
+var overland:=preload("../country/path.gd").new()
 var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
@@ -137,7 +138,8 @@ func sync(scene,book):
 	target = pin if pin.is_finite() else flat(goal3)
 	if pin.is_finite(): goal_name = "Моя отметка"
 	span = 98. if aboard else (52. if night else 74.)
-	gps.update(self,city)
+	if not city.country.outside: gps.update(self,city)
+	overland.guide(self,city)
 	update_actions(scene)
 	tick+=1
 
