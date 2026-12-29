@@ -46,20 +46,21 @@ func avenue(game):
 		marks["Pacific GT"] = flat(game.car.position)
 		source = Vector2.INF
 	if game.car.occupied: marks.erase("Pacific GT")
+	else: marks["Pacific GT"]=flat(game.car.position)
 	var clearance := 2.6 if game.car.occupied else .65
 	path(clearance)
 
 func prepare_grid(_grid: AStarGrid2D,_origin: Vector2,_spacing: float): pass
 
 func path(clearance: float):
-	if eye.distance_to(source)<4. and target==last_goal: return
+	if eye.distance_to(source)<(1.5 if layer<0 else 4.) and target==last_goal: return
 	source = eye
 	last_goal = target
 	route.clear()
 	if not target.is_finite() or eye.distance_to(target)>1500.: return
 	# Restrict to the local loaded neighbourhood on foot. The original island
 	# has its entire building list resident and supports longer journeys.
-	var spacing := 1. if layer<0 else clampf(eye.distance_to(target)/120.,2.,8.)
+	var spacing := clampf(eye.distance_to(target)/160.,.32,1.) if layer<0 else clampf(eye.distance_to(target)/120.,2.,8.)
 	var origin := (eye.min(target)-Vector2.ONE*32.).snapped(Vector2.ONE*spacing)
 	var grid := AStarGrid2D.new()
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -69,7 +70,7 @@ func path(clearance: float):
 	grid.update()
 	prepare_grid(grid,origin,spacing)
 	for rect in blocks:
-		var box := rect.grow(clearance+spacing*.5)
+		var box := rect.grow(clearance+spacing*.25)
 		var start := Vector2i(((box.position-origin)/spacing).ceil())
 		var end := Vector2i(((box.end-origin)/spacing).floor())+Vector2i.ONE
 		var zone := Rect2i(start,end-start).intersection(grid.region)
@@ -80,8 +81,9 @@ func path(clearance: float):
 	var best := INF
 	var nearest := b
 	if grid.is_point_solid(b):
+		if pin.is_finite(): return
 		# End on the approach to a solid landmark, never inside its wall.
-		var limit := ceili(20./spacing)
+		var limit := ceili((2.4 if layer<0 else 20.)/spacing)
 		for x in range(-limit,limit+1):
 			for y in range(-limit,limit+1):
 				var test := b+Vector2i(x,y)

@@ -161,7 +161,7 @@ func track(chart):
 			2:
 				var at_yard := p.z>245.
 				var power: bool = (city.line.grid&2)!=0
-				focus=Vector3(12011.4,1,32) if not at_yard else Vector3(12024 if power else 11980,1,300)
+				focus=Vector3(12011.4,1,-300 if p.z< -165 else 32) if not at_yard else Vector3(12024 if power else 11980,1,300)
 				objective="Экспресс → Верфь" if not at_yard else ("Проверь тельфер" if power else "Подключи подстанцию")
 				if city.canal.step<3:
 					focus=city.canal.target()
@@ -190,7 +190,7 @@ func choose(ui,key: String):
 		"ACCEPT0","ACCEPT1":
 			if stage!=0: return
 			advance(1,int(key=="ACCEPT1"))
-			ui.chart.pin=Vector2.INF
+			ui.chart.place_pin(scene,Vector2.INF)
 			ui.close()
 		"TAKE":
 			if stage!=1: return
@@ -200,7 +200,7 @@ func choose(ui,key: String):
 		"READ":
 			if page==index and stage==2:
 				advance(3,pick)
-				ui.chart.pin=Vector2.INF
+				ui.chart.place_pin(scene,Vector2.INF)
 				ui.close()
 		"MATCH":
 			if stage!=3: return
@@ -209,11 +209,11 @@ func choose(ui,key: String):
 			ui.open("LOG")
 		"TRACK":
 			selected=index
-			ui.chart.pin=Vector2.INF
+			ui.chart.place_pin(scene,Vector2.INF)
 			ui.close()
 		"STORY":
 			selected=-2
-			ui.chart.pin=Vector2.INF
+			ui.chart.place_pin(scene,Vector2.INF)
 			ui.close()
 		"UNDO":
 			scene.world.rewind_object(KEY+str(page))

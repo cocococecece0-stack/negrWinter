@@ -723,6 +723,7 @@ func use_car():
 	var entering: bool = not car.occupied
 	var side := 1 if entering and car.to_local(hero.position).x>0. else -1
 	if not car.access(side,hero,entering): return
+	if mobile: ui.touch.reset()
 	anchor = null
 	flying = false
 	auto_glide = false

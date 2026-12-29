@@ -8,7 +8,6 @@ var controller
 var scene
 var chart := preload("field_map.gd").new()
 var sheet := ""
-var nav := Rect2()
 var pref := ConfigFile.new()
 var mirror := false
 var sense := 1
@@ -25,10 +24,8 @@ var map_center := Vector2.ZERO
 var map_range := 104.
 var previous_mouse := Input.MOUSE_MODE_VISIBLE
 var session := -2
-var pending := false
 var last_ride := false
 var resized_for := Vector2.ZERO
-var last_offset := Vector2.ZERO
 var active_touch := -1
 var selected := ""
 var book
@@ -61,7 +58,7 @@ func layout():
 	stick_pos = Vector2(safe.position.x+121,y-122)
 	var at := {"RUN":Vector2(safe.position.x+311,y-62),"VIEW":Vector2(x-1.95*d,y-1.99*d),
 		"JUMP":Vector2(x-.61*d,y-2.09*d),"BREAK":Vector2(x-3.18*d,y-.65*d),
-		"REWIND":Vector2(x-1.96*d,y-.65*d),"USE":Vector2(x-.68*d,y-.7*d)}
+		"REWIND":Vector2(x-1.96*d,y-.65*d),"USE":Vector2(x-.71*d,y-.71*d)}
 	if mirror:
 		stick_pos.x = safe.end.x-121
 		for key in at: at[key].x = safe.position.x+x-at[key].x
@@ -259,7 +256,7 @@ func choose(key: String):
 		"ALPHA": alpha_id=(alpha_id+1)%3
 		"IN","OUT": map_range=clampf(map_range*(.65 if key=="IN" else 1.54),25.,224.)
 		"CLEAR":
-			chart.pin=Vector2.INF
+			chart.place_pin(scene,Vector2.INF)
 			map_center=chart.eye
 			sync()
 		"TRAVEL":
@@ -332,7 +329,7 @@ func handle(event):
 		active_touch = -1
 		var tap: bool = not event.canceled and map_previous.distance_to(event.position)<18.
 		if tap and held_map==event.index:
-			chart.pin = map_center+(event.position-map_start)*(map_range/(minf(640.,safe.size.y)*.5-64.))
+			chart.place_pin(scene,map_center+(event.position-map_start)*(map_range/(minf(640.,safe.size.y)*.5-64.)))
 			sync()
 		elif tap and regions.has(selected) and regions[selected].has_point(event.position): choose(selected)
 		held_map=-1

@@ -6,8 +6,9 @@ var decks: Array[Rect2] = []
 var locks: Array[Vector2] = []
 var region := -1
 var altitude := 0.
-var focus := Vector2.ZERO
-var note := ""
+var envelope := Rect2()
+var pin_key := ""
+var borders: Array[Vector2] = []
 var chapter := ""
 var goal_name := ""
 var door: String
@@ -20,10 +21,28 @@ var dirty := true
 var bounded := false
 var tick := 0
 var serial := ""
-var local_range := 175.
+# One waypoint per district and level, stored beside existing journey data.
+func place_pin(scene,value: Vector2):
+	pin=value
+	source=Vector2.INF
+	if pin.is_finite():
+		scene.world.progress[pin_key]=[pin.x,pin.y]
+	elif not scene.world.progress.erase(pin_key):
+		return
+	scene.world.save_world()
+
+func read_pin(scene):
+	pin = Vector2.INF
+	var coords = scene.world.progress.get(pin_key)
+	if coords is Array and coords.size()==2:
+		for n in coords:
+			if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(n) or absf(n)>24000.: return
+		pin=Vector2(coords[0],coords[1])
 
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	super.draw(c,p,r,center,range_m)
+	for i in range(0,borders.size(),2):
+		segment(c,p,r-2.,(borders[i]-center)*r/range_m,(borders[i+1]-center)*r/range_m,Color("dfc58598"),1.5)
 	for point in locks:
 		var d := (point-center)*r/range_m
 		if d.length()<r-10.: Glass.icon(c,"close",p+d,24,Color("ff9477"))
@@ -40,9 +59,11 @@ func sync(scene,book):
 	altitude = xyz.y-.9
 	var current: int = city.district if city.active else -1
 	var deck := roundi(altitude/3.)
-	if current!=region:
+	var slot := "waypoint/v1/%d/%d"%[current,int(altitude>25.)]
+	if current!=region or slot!=pin_key:
 		region = current
-		pin = Vector2.INF
+		pin_key = slot
+		read_pin(scene)
 		dirty = true
 	var night = city.night_city
 	var key := str([city.center,deck,night.progress if night else -1,night.streets.bits if night else -1,scene.world.next_event_id])
@@ -79,8 +100,13 @@ func sync(scene,book):
 			goal_name = city.canal.STATIONS[city.canal.step]
 		elif city.line.grid!=7:
 			var station := -300. if city.line.grid&1==0 else (300. if city.line.grid&2==0 else 32.)
-			goal3 = Vector3(11980,1,station) if absf(eye.y-station)<70 else Vector3(12008,1,32)
-			goal_name = "Подстанция" if goal3.x==11980 else "Экспресс"
+			if absf(eye.y-station)<90:
+				goal3 = Vector3(12008 if station==32. else 11980,1,station)
+				goal_name = "Подстанция"
+			else:
+				var current_stop := 32. if absf(eye.y)<170 else signf(eye.y)*300.
+				goal3 = Vector3(12004.6 if station<0. else 12011.4,1,current_stop)
+				goal_name = "Экспресс · "+("Канал" if current_stop!=32. else ("Сады" if station<0 else "Верфь"))
 	elif city.aurelia:
 		var a = city.chapter
 		aboard = a.direction!=0
@@ -151,6 +177,7 @@ func _rebuild(scene):
 	marks.clear()
 	locks.clear()
 	decks.clear()
+	borders.clear()
 	var city = scene.districts
 	bounded = city.night_city!=null or city.aurelia and altitude>30.
 	channel = city.xinhai
@@ -176,9 +203,21 @@ func _rebuild(scene):
 					marks[n.tower.NAMES[i]]=stop
 					lanes.append_array([base,stop])
 		return
+	# Intersect the 5 x 5 streamed cells with the same clamps used by the player.
+	envelope = Rect2(Vector2(city.center)*100.-Vector2(249,249),Vector2(498,498))
+	if channel:
+		envelope = envelope.intersection(Rect2(11751,-349,498,698))
+	elif city.aurelia:
+		envelope = envelope.intersection(Rect2(7001,-999,1998,1998))
+		borders.append_array([Vector2(8200,-999),Vector2(8200,999),Vector2(7001,200),Vector2(8999,200)])
+	else:
+		envelope = envelope.intersection(Rect2(-2999,-1999,7998,7998))
+		for x in [-1000,1000,3000]: borders.append_array([Vector2(x,-1999),Vector2(x,5999)])
+		borders.append_array([Vector2(-2999,2000),Vector2(4999,2000)])
 	for tile in city.tiles.values():
 		var center := flat(tile.global_position)
 		_shapes(tile)
+		for body in tile.find_children("*","StaticBody3D",true,false): _shapes(body)
 		if channel and absf(center.y)<1.:
 			for sign_z in [-1,1]:
 				var side := center+Vector2(0,sign_z*17)
@@ -226,10 +265,10 @@ func _shapes(body: StaticBody3D):
 				block(aabb)
 
 func prepare_grid(grid: AStarGrid2D,origin: Vector2,spacing: float):
-	if bounded:
-		grid.fill_solid_region(grid.region,true)
-		for rect in decks:
-			var first := Vector2i(((rect.position-origin)/spacing).ceil())
-			var last := Vector2i(((rect.end-origin)/spacing).floor())+Vector2i.ONE
-			var zone := Rect2i(first,last-first).intersection(grid.region)
-			if zone.has_area(): grid.fill_solid_region(zone,false)
+	grid.fill_solid_region(grid.region,true)
+	var traversable: Array = decks if bounded else [envelope]
+	for rect: Rect2 in traversable:
+		var first := Vector2i(((rect.position-origin)/spacing).ceil())
+		var last := Vector2i(((rect.end-origin)/spacing).floor())+Vector2i.ONE
+		var zone := Rect2i(first,last-first).intersection(grid.region)
+		if zone.has_area(): grid.fill_solid_region(zone,false)
