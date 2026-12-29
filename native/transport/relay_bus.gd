@@ -148,7 +148,7 @@ func _pose(dt: float):
 func _physics_process(dt: float):
 	if not riding: return
 	var prev:=elapsed
-	elapsed=minf(TOTAL,elapsed+dt)
+	elapsed=clampf(elapsed+city.journey.delta_for(self,dt),HALF if prev>=HALF else 0.,TOTAL)
 	if prev<HALF and elapsed>=HALF:
 		transfer=true
 		var changed: bool=city.travel(destination)

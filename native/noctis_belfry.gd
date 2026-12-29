@@ -345,7 +345,7 @@ func _physics_process(dt: float):
 	var player = city.scene.player
 	if riding:
 		_prepare_sound()
-		elapsed = minf(TRIP,elapsed+dt)
+		elapsed = clampf(elapsed+city.journey.delta_for(self,dt),0.,TRIP)
 		gates.advance(self,player,dt)
 		if elapsed>=TRIP:
 			high = not high

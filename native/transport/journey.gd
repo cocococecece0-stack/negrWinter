@@ -4,12 +4,46 @@ extends Node
 const KEY := "passenger_v4"
 var subject: Node
 var ticket := {}
+var reverse_time:=0.
+
+func departures() -> Array[Dictionary]:
+	return preload("departures.gd").read(get_parent())
+
+func controls_time() -> bool:
+	return not ticket.is_empty() and ticket.route in ["express","ferry","tower","relay_bus"] and is_instance_valid(subject)
+
+func machine():
+	var city=get_parent()
+	if not city.xinhai or not city.line or city.canal.riding: return null
+	var yard=city.line._site(city.scene.player)
+	return yard if yard and yard.running else null
+
+func rewind() -> bool:
+	if controls_time():
+		var now: float=subject.get("elapsed")
+		if ticket.route=="relay_bus" and now>=subject.HALF:
+			# A local rollback never reopens the previous streamed district.
+			now-=subject.HALF
+		reverse_time=minf(1.5,now)
+		return true
+	var works=machine()
+	if not works: return false
+	works.reverse_time=1.5
+	return true
+
+func delta_for(vehicle: Node,dt: float) -> float:
+	if reverse_time<=0. or vehicle!=subject or dt<=0.: return dt
+	var portion:=minf(reverse_time,dt)
+	reverse_time-=portion
+	return dt-2.*portion
+
 
 func _ready():
 	process_physics_priority = 50
 	set_physics_process(false)
 
 func start(vehicle: Node, route: String, entry: Vector3, a := 0, b := 0):
+	reverse_time=0.
 	subject = vehicle
 	ticket = {"route":route,"city":get_parent().district,"x":entry.x,"y":entry.y,
 		"z":entry.z,"a":a,"b":b,"t":0.,"yaw":0.,"pitch":0.}
@@ -42,6 +76,7 @@ func _physics_process(_dt: float):
 		ticket.yaw = city.scene.player.rotation.y
 		ticket.pitch = city.scene.player.camera.rotation.x
 		return
+	reverse_time=0.
 	subject = null
 	set_physics_process(false)
 	ticket = {}

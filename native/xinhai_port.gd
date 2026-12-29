@@ -259,7 +259,7 @@ func use(player) -> bool:
 	return false
 
 func _cross(dt: float):
-	elapsed = minf(DURATION,elapsed+dt)
+	elapsed = clampf(elapsed+city.journey.delta_for(self,dt),0.,DURATION)
 	var t := Passage.travel(elapsed,DURATION,Passage.CAST_OFF)
 	Bridge.pose(self,elapsed)
 	var last := boat.position.z

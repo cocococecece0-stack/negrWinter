@@ -66,4 +66,10 @@ func _run():
 	assert(stops==8)
 	clear_slot()
 	print("PASS eight bus stops, cancellation, door interlocks, seated travel, F5 on both sides of transfer, on-foot return")
+	demo.queue_free()
+	# Allow the mixer to consume queued stops after fixed-step runs.
+	var end:=Time.get_ticks_msec()+180
+	while Time.get_ticks_msec()<end:
+		OS.delay_msec(4)
+		await process_frame
 	quit()

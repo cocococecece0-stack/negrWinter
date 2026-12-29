@@ -65,4 +65,9 @@ func _run():
 	game.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tide.cfg"))
 	print("PASS four garage cycles, touch selector, hinge, tyres, camera, motion, safe recovery and legacy slot ",speeds)
+	# Allow the mixer to consume queued stops after fixed-step runs.
+	var end:=Time.get_ticks_msec()+180
+	while Time.get_ticks_msec()<end:
+		OS.delay_msec(4)
+		await process_frame
 	quit()
