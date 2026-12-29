@@ -2,6 +2,8 @@ extends RefCounted
 ## GLBs are individual so a winter relay never has to import the other cities.
 ## Weak entries share active skinned resources, a small LRU absorbs LOD changes.
 const PATH = "res://assets/human_v3/"
+const PEOPLE = "res://assets/people_v4/"
+const EYES = [1,2,0,3,0,2,3,1,0,0,3,0,1,3,0,2,0]
 const START = {"Winter":0,"Office":4,"Dock":8,"Guild":12}
 const CUT = [0,1,2,0,8,1,4,5,6,5,1,4,5,7,2,3,0]
 const SKIN = [0,1,2,3,3,4,2,5,3,3,1,5,0,4,3,5,5]
@@ -25,7 +27,8 @@ static func acquire(profile: String, id: int):
 	var key := profile+str(id)
 	var piece = pool[key].get_ref() if pool.has(key) else null
 	if not piece:
-		var model: Node = load(PATH+profile+"/%02d.glb"%id).instantiate()
+		var base := PATH if profile=="mobile_far" else PEOPLE
+		var model: Node = load(base+profile+"/%02d.glb"%id).instantiate()
 		var sk: Skeleton3D = model.find_children("*","Skeleton3D",true,false)[0]
 		if not rest.has(profile):
 			var bones := []
@@ -65,6 +68,8 @@ static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
 		_maps(mat,"cloth","look"+str(CUT[id])+suffix)
 		_maps(mat,"portrait","skin"+str(SKIN[id]))
 		_maps(mat,"details","details")
+		mat.set_shader_parameter("irises",load(PEOPLE+"irises.jpg"))
+		mat.set_shader_parameter("iris_cell",Vector2(EYES[id]%2,EYES[id]/2))
 		mat.set_shader_parameter("weave",load("res://assets/human_v3/maps/trim.jpg"))
 		mat.set_shader_parameter("fibre_gl",load("res://assets/human_v3/maps/trim_gl.jpg"))
 		mat.set_shader_parameter("fibre_orm",load("res://assets/human_v3/maps/trim_orm.jpg"))

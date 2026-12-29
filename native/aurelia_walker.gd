@@ -32,6 +32,7 @@ var airborne := false
 var engaged := false
 var speaking := false
 var memory: RefCounted
+var face := preload("res://native/living/people_v4/expression.gd").new()
 var acting := preload("res://native/human_v3/performance.gd").new()
 var gesture := 0.
 var busy := false
@@ -170,6 +171,7 @@ func _process(dt: float):
 	if not acting.hold: looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
 	_apply(0. if acting.hold else span)
+	if dist<6. or face.last!=Vector4.ZERO: face.sample(self,dist,gaze)
 	if dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
 		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
 	elif feet.active: feet.reset()
