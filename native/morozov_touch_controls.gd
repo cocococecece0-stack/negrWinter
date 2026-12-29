@@ -25,17 +25,18 @@ func configure(target: CharacterBody3D, force_touch := false) -> void:
 
 func set_enabled(value: bool) -> void:
 	enabled = value
-	visible = value
+	visible = true
 	set_process_input(value)
 	if not value:
 		reset_touches()
-	if value and not is_instance_valid(overlay):
+	if not is_instance_valid(overlay):
 		overlay = TouchOverlay.new()
 		overlay.controller = self
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(overlay)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		overlay.desktop = not enabled
+	overlay.desktop = not enabled
+	overlay.queue_redraw()
 
 func stick_center(screen: Vector2) -> Vector2:
 	return overlay.stick_pos if overlay else screen*Vector2(.15,.78)
@@ -105,6 +106,10 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		if hud.city_label.get_global_rect().has_point(pos):
 			scene.call_deferred("return_to_city")
 		return
+	if overlay.case_box.has_point(pos) and not overlay.book.action.is_empty():
+		touches[index]="CASE"
+		menu_presses[index]=pos
+		return
 	if not overlay.chart.aboard and stick_index == -1 and pos.distance_to(stick_center(screen)) < stick_radius(screen) * 1.08:
 		stick_index = index
 		touches[index] = "stick"
@@ -131,7 +136,8 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 
 func _menu_action(key: String) -> void:
 	var scene = get_parent()
-	if key in ["ATLAS","BAG","LOG","PAUSE"]:
+	if key=="CASE": overlay.extra()
+	elif key in ["ATLAS","BAG","LOG","PAUSE"]:
 		overlay.open(key)
 	elif key == "VIEW":
 		player.toggle_view()

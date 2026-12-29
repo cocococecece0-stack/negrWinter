@@ -32,10 +32,12 @@ var last_offset := Vector2.ZERO
 var active_touch := -1
 var selected := ""
 var book
+var case_box := Rect2()
 var desktop := false
 
 func _ready():
 	scene = controller.get_parent()
+	book = preload("cases.gd").new(scene)
 	pref.load(PREFS)
 	mirror = bool(pref.get_value("touch","stick_on_right",false))
 	sense = clampi(int(pref.get_value("touch","sensitivity",1)),0,2)
@@ -48,6 +50,8 @@ func _ready():
 
 func layout():
 	if not controller: return
+	active_touch=-1
+	held_map=-1
 	var screen := get_viewport_rect().size
 	safe = Glass.bounds(screen)
 	resized_for = screen
@@ -93,7 +97,7 @@ func sync():
 	queue_redraw()
 
 func _process(dt):
-	if not controller.enabled or controller.finished or not visible: return
+	if controller.finished or not visible or (desktop and not scene.districts): return
 	if sheet!="": return
 	tick-=dt
 	if tick<=0:
@@ -108,6 +112,14 @@ func _draw():
 		_draw_sheet()
 		return
 	modulate.a = FADE[alpha_id]
+	case_box = Rect2()
+	if not book.tip.is_empty():
+		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))
+		if mirror: case_box.position.x=safe.position.x+4
+		Glass.panel(self,case_box,true)
+		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",case_box.position+Vector2(29,43),38)
+		Glass.text(self,case_box.position+Vector2(55,28),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),255,19)
+		Glass.text(self,case_box.position+Vector2(55,58),book.PEOPLE[book.index] if book.action=="DIALOG" else book.TITLES[book.index],255,17,Glass.GOLD)
 	if desktop: return
 	var p := safe.position
 	var cp := p+Vector2(103,103)
@@ -145,6 +157,14 @@ func _draw():
 			Glass.panel(self,box,true)
 			Glass.text(self,box.position+Vector2(8,32),chart.door,252,17,Glass.PEARL,true)
 		Glass.disc(self,pos,diameter(key)*.94,icon,controller.touches.values().has(key),key=="USE")
+		if key=="LOG" and book.unread: draw_circle(pos+Vector2(29,-29),7.,Glass.GOLD)
+
+func extra():
+	sync()
+	if book.action=="DIALOG": open("DIALOG")
+	elif book.action!="":
+		book.choose(self,book.action)
+		sync()
 
 func open(name_: String):
 	controller.reset_touches()
@@ -158,6 +178,7 @@ func open(name_: String):
 	if name_=="ATLAS":
 		map_center = chart.eye
 		map_range = 104.
+	if name_ in ["LOG","BAG"]: book.page=book.index
 	sheet = name_
 	regions.clear()
 	queue_redraw()
@@ -225,16 +246,7 @@ func _draw_sheet():
 		Glass.text(self,q+Vector2(28,485),"Откат возвращает последнее изменение выбранного предмета.",w-56,19,Glass.GOLD)
 		Glass.text(self,q+Vector2(28,525),"Откат сектора возвращает изменения всех предметов с контрольной точки.",w-56,18)
 		return
-	if book: book.draw_page(self,q,w,sheet)
-	else:
-		Glass.text(self,q+Vector2(32,145),chart.status.replace("\n","  ·  "),w-70)
-		var y := 202
-		for i in 8:
-			if scene.districts.signals&(1<<i):
-				Glass.text(self,q+Vector2(32,y),scene.districts.NOTES[i],w-70,18,Glass.GOLD)
-				y+=40
-		if y==202: Glass.text(self,q+Vector2(32,230),"На ретрансляторах Морозова остались записи Лики.",w-70)
-
+	book.draw_page(self,q,w,sheet)
 func choose(key: String):
 	match key:
 		"CLOSE": close()
@@ -269,6 +281,34 @@ func choose(key: String):
 		if not scene.sandbox_run: pref.save(PREFS)
 		layout()
 	queue_redraw()
+
+func _input(event):
+	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if sheet!="":
+			if event.keycode==KEY_ESCAPE: close()
+			elif event.keycode in [KEY_1,KEY_2] and sheet=="DIALOG" and book.stage==0:
+				choose("ACCEPT"+str(event.keycode-KEY_1))
+		elif event.keycode==KEY_Y: extra()
+		elif event.keycode in [KEY_J,KEY_I,KEY_TAB,KEY_ESCAPE] and not (event.keycode==KEY_TAB and scene.debug_panel.visible):
+			open({KEY_J:"LOG",KEY_I:"BAG",KEY_TAB:"ATLAS",KEY_ESCAPE:"PAUSE"}[event.keycode])
+		else: return
+		get_viewport().set_input_as_handled()
+	if sheet=="": return
+	if event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and sheet=="ATLAS" and event.pressed:
+			choose("IN" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "OUT")
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			var tap := InputEventScreenTouch.new()
+			tap.position=event.position
+			tap.pressed=event.pressed
+			handle(tap)
+		get_viewport().set_input_as_handled()
+	if event is InputEventMouseMotion and held_map==0:
+		var pan := InputEventScreenDrag.new()
+		pan.relative=event.relative
+		handle(pan)
+		get_viewport().set_input_as_handled()
 
 func handle(event):
 	if sheet=="": return false
