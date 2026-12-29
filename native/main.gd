@@ -737,6 +737,10 @@ func use_car():
 
 func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	car.step(dt, direction, brake, boost, weather!=1)
+	var orbit := Vector2.ZERO
+	if mobile:
+		ui.touch.drive.advance(dt)
+		orbit = ui.touch.drive.orbit
 	hero.position = car.position
 	yaw = car.heading
 	pitch = -.10
@@ -745,10 +749,11 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	rain.position = car.position + Vector3.UP * 14.
 	if car.cockpit:
 		cam.position = car.to_global(Vector3(-.35,1.302,.065))
-		cam.rotation = Vector3(-.081,yaw,0.)
+		cam.rotation = Vector3(-.081+orbit.y,yaw+orbit.x,0.)
 		camera_ready = true
 		return
 	var base: Vector3 = car.position + Vector3.UP * 1.15
+	front = Basis(Vector3.UP,yaw+orbit.x)*Basis(Vector3.RIGHT,orbit.y)*Vector3.FORWARD
 	var end: Vector3 = base - front * (5.7 + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
 	# Clip the actual interpolated path. Smoothing after a wall hit used
 	# to leave the chase camera inside the building for several frames.
@@ -783,8 +788,9 @@ func move(dt):
 		. limit_length()
 	)
 	if mobile:
-		dir = (dir + Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)).limit_length()
-	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and ui.touch.pad.length() > .96)
+		dir += Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)
+		dir = dir.clamp(Vector3(-1,0,-1),Vector3(1,0,1)) if car.occupied else dir.limit_length()
+	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and (absf(ui.touch.pad.y) if car.occupied else ui.touch.pad.length()) > .96)
 	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and ui.touch.held(KEY_SPACE))
 	if car.occupied:
 		drive(dt, dir, leap, boost)
