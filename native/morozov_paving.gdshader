@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://native/environment/conditions.gdshaderinc"
+#include "res://native/environment/open_air.gdshaderinc"
 
 // One material for the entire street batch. Each box face has a constant
 // orientation, so one planar sample suffices even for vertical metal panels.
@@ -47,7 +48,7 @@ void vertex(){
 void fragment(){
 	float distance_m = length(VERTEX);
 	// PR83 stores retained surface water separately from active rainfall.
-	float film_level = frost>0. ? 0. : world_film.y;
+	float film_level = frost>0. ? 0. : coastal_film(world,world_film.y);
 	float near_detail = 1.-smoothstep(30.,92.,distance_m);
 	vec3 radiance = vec3(0.);
 	float metalness = 0.;
@@ -79,14 +80,16 @@ void fragment(){
 			float runoff = smoothstep(5.65,6.86,lane);
 			depth = clamp(depth+.26*runoff-.18*rubber,0.,1.);
 			colour *= 1.-.095*rubber*near_detail;
-			puddle = (.32+.52*depth+.10*aggregate)*film_level*near_detail;
-			rough = mix(rough,.215,puddle);
-			colour *= mix(1.,.57,puddle);
+			float sheet = film_level*near_detail;
+			puddle = smoothstep(.31,.85,depth+.09*aggregate)*smoothstep(.24,.92,sheet);
+			rough = mix(rough,.46,sheet*.74);
+			rough = mix(rough,.105,puddle);
+			colour *= (1.-.14*sheet)*mix(1.,.66,puddle);
 			strength *= 1.-.73*puddle;
 		}
 		if (boulevard_night) {
 			// Wet aggregate keeps a cool, broken reflection between the lamps.
-			rough = max(rough,.234+.12*(1.-puddle));
+			rough = max(rough,mix(.354,.11,puddle));
 			colour *= vec3(.61,.78,1.);
 		}
 		// Ripples are anchored in street metres. Suppress at grazing angles
@@ -270,9 +273,10 @@ void fragment(){
 			float base = 1.-smoothstep(1.22,2.07,max(pot.x,pot.y));
 			float grit = (1.-smoothstep(.0,.56,edge))*smoothstep(.06,.27,stone.r);
 			colour *= 1.-near_detail*(.49*max(joint.x,joint.y)+.52*base+.29*grit);
-			float wet = smoothstep(.2,.65,texture(cement,metres*.12).r)*film_level;
+			float trough = max(joint.x,joint.y);
+			float wet = clamp(smoothstep(.2,.65,texture(cement,metres*.12).r)+.47*trough,0.,1.)*film_level;
 			colour *= 1.-.27*wet;
-			rough = mix(rough,.29,wet);
+			rough = mix(rough,.49-.086*trough,wet);
 			if (boulevard_night) {
 				vec2 lamp = vec2(block.x-6.8,abs(block.y-29.)-10.);
 				float glow = 1./(1.+.19*dot(lamp,lamp));
@@ -281,8 +285,8 @@ void fragment(){
 		}
 	} else if (film_level>.001 && top>.5 && world.y<0.) {
 		float wear = smoothstep(.65,.85,texture(asphalt_r,metres*.47).r);
-		colour *= 1.-.48*wear*near_detail;
-		rough = .35+.19*wear;
+		colour *= 1.-.48*wear*near_detail*film_level;
+		rough = mix(rough,.35+.19*wear,film_level);
 	} else if(frost>0. && top>.5 && world.y<0. && distance_m<72.) {
 		float scuff = texture(asphalt_r,metres*.48).r;
 		float wear = smoothstep(.65,.84,scuff)*near_detail;
