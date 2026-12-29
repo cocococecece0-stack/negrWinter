@@ -299,10 +299,12 @@ func setup():
 		if stage == 1:
 			stage = 0
 	add_child(music)
-	music.stream = load("res://assets/second-sky.mp3")
-	music.stream.loop = true
+	# Local development may provide the optional track. Distribution requires clearance.
+	if ResourceLoader.exists("res://assets/second-sky.mp3"):
+		music.stream = load("res://assets/second-sky.mp3")
+		music.stream.loop = true
 	music.volume_db = -10.
-	if not smoke and not args.has("--mesh-inventory"):
+	if music.stream and not smoke and not args.has("--mesh-inventory"):
 		music.play()
 		music.stream_paused = profile.get_value("audio", "paused", false) == true
 	light = OmniLight3D.new()

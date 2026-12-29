@@ -1,5 +1,7 @@
 config_version=5
 [application]
+config/version="1.0-rc.1"
+run/max_fps.ios=30
 config/name="negrWinter — Час прилива"
 config/icon="res://native/eclipse.svg"
 boot_splash/fullsize=true
