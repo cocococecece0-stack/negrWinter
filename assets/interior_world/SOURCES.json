@@ -1,0 +1,207 @@
+{
+  "dark_wood": {
+    "page": "https://polyhaven.com/a/dark_wood",
+    "authors": {
+      "Dario Barresi": "Baking",
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Tiling"
+    },
+    "files_hash": "889d13adefdcdcdd144068d2c22998ae47e7c777",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "streets/dark_wood_diff_1k.jpg": "d68da31655bf47024af893156a6a01a6c95bb60f55d97e2dc9bdd47be320e5b5",
+      "streets/dark_wood_nor_gl_1k.jpg": "c42541f1bda0a14b39f120c24407eeba699af8ac85b371c7cef98ffd7d7b13bf",
+      "streets/dark_wood_arm_1k.jpg": "01553cfe4659fa391ca05e0baf6e4f7f239927715ae2fd2cebec1413a69da1d6"
+    }
+  },
+  "metal_plate_02": {
+    "page": "https://polyhaven.com/a/metal_plate_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files_hash": "9b37fd795ff54dbd956f155a26e8d675490690ea",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "shipyard/metal_plate_02_diff_1k.jpg": "6e80877d0e9d5973d96298c6091df7ace906b0a6760afc4f3592e4855f3f1d4c",
+      "shipyard/metal_plate_02_nor_gl_1k.jpg": "58736fbb8aa4fc6690cf8152b174db65caf22a766375b625fb0087e1bc955bc7",
+      "shipyard/metal_plate_02_arm_1k.jpg": "e099a8385d53f4a515b7e0ce94f85d88657fcac49c23979474f5394b22dd550b"
+    }
+  },
+  "marble_01": {
+    "page": "https://polyhaven.com/a/marble_01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files_hash": "11a4d204569907b76e1c4f7ef06a8b3fa90b5930",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "streets/marble_01_diff_1k.jpg": "b10dabea976d68baa976a0d4e8dac58789df8d26a1b50697f320106f1b00a229",
+      "streets/marble_01_nor_gl_1k.jpg": "77c2a9b549a6a408659f8197be91945aeb0abc33e697f1dd2ce24ee8dc7c2bc0",
+      "streets/marble_01_arm_1k.jpg": "84b1516c27b4393230e77e0aa525186b4a8a415169661a4385f02dcb10c14104"
+    }
+  },
+  "denim_fabric": {
+    "page": "https://polyhaven.com/a/denim_fabric",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files_hash": "96b7861fe6bf60dcc6cd7f46f471123cb07c1e2a",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "denim_fabric_diff_1k.jpg": "d6d0254e2c90768482b0be8cfdc16e18117acc92bad00d406fd4b9be24facdec",
+      "denim_fabric_nor_gl_1k.jpg": "de0e9c5ed5cce7dacd50a67be16c6d8b8dc036907638e3702729c2f60296094e",
+      "living/denim_arm.jpg": "2f46deb1894bff05a9416f89ecdc42a33d8f879f5152d18b2e2dc3b6b675eb8e"
+    }
+  },
+  "tea_set_01": {
+    "page": "https://polyhaven.com/a/tea_set_01",
+    "authors": {
+      "James Ray Cock": "texturing",
+      "Rico Cilliers": "modeling",
+      "Jurita Burger": "graphic design"
+    },
+    "files_hash": "56e8ed17e683a9335871e8e8ad9a444ba44e6c1c",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "tea_set_01.gltf": "479b93c5e5f121994a5582b329132c70c2076b2990673f9169721541e5c389a2",
+      "tea_set_01.bin": "5ddd90f031a71832842f9030c2f7f0aa07b2c96f3d3cc4aa5cfaa5dbb14aa7b0",
+      "textures/tea_set_01_nor_gl_1k.jpg": "0b3d5998d1d60a46a9807ccdbc8245464de4ba479bbca3eda6257575dc25b342",
+      "textures/tea_set_01_diff_1k.jpg": "110eb0aa11b6f532792e8b161cbe8e7a9a2b94694f217b4d9745fe32f3945ed8",
+      "textures/tea_set_01_arm_1k.jpg": "160661eccada2ab02a78d4957ca804921d31633489433517f20f34f0db7ef502"
+    },
+    "sheet": "salon",
+    "slot": 2
+  },
+  "ceramic_pot": {
+    "page": "https://polyhaven.com/a/ceramic_pot",
+    "authors": {
+      "Aron Łyczek": "All"
+    },
+    "files_hash": "2581f4087799e186ae60c0b2da01eebf2a0698b3",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "ceramic_pot.gltf": "7d8c28f171f701a422341c82322d439ea5041a6edd4443a85e3c8f88ce12ab0e",
+      "textures/ceramic_pot_nor_gl_1k.jpg": "2102b4345882c9648de7ee3b3e547bf7a2a3c9fd35db0ded322df60df16a5c57",
+      "textures/ceramic_pot_diff_1k.jpg": "583e49e8be2ba460700f2dcd6466ab347f5285ccc651dd9054b59ef6a78d812b",
+      "textures/ceramic_pot_arm_1k.jpg": "b688549e4defe29de262ccba81278360cd2f42037a40b70f8f4693a96c14bc45",
+      "ceramic_pot.bin": "f47636aa57f9a258c0ae6874763b9fe5dc87943ea932367e9d5526cdf914ff04"
+    },
+    "sheet": "salon",
+    "slot": 3
+  },
+  "wooden_hammer_01": {
+    "page": "https://polyhaven.com/a/wooden_hammer_01",
+    "authors": {
+      "James Ray Cock": "All"
+    },
+    "files_hash": "c22831042768eda727123fc44399e4a897b99604",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "wooden_hammer_01.gltf": "c2149d9f54bd2115af7edeac528e4890e8e68f0d2e3e939367268547837c6b29",
+      "textures/wooden_hammer_01_nor_gl_1k.jpg": "ee7c8f5206c22e358aeab11a5054a5769f72e70b4ac437624d7757e0499b4dd9",
+      "wooden_hammer_01.bin": "06a8e9c61402fba101a538b7e30f87a76bbea45b65a0b4972789c56050660ec8",
+      "textures/wooden_hammer_01_arm_1k.jpg": "f4a09a140d3bfe8d542f0facf15d0fcfcf34a58b4e5772b8970c526079c01652",
+      "textures/wooden_hammer_01_diff_1k.jpg": "f4b2f9e151acd26028dc731677a776b885f51fc26e8f9155ae7ba5a959daed77"
+    },
+    "sheet": "guild",
+    "slot": 2
+  },
+  "wooden_candlestick": {
+    "page": "https://polyhaven.com/a/wooden_candlestick",
+    "authors": {
+      "Josh Dean": "All"
+    },
+    "files_hash": "e65687ac7e9e5ceebac628f1648e939f39347d9f",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "wooden_candlestick.gltf": "fea19adb5e06397d654d089c2852e599bd313063fec38912089f19d607220ca3",
+      "textures/wooden_candlestick_diff_1k.jpg": "b89345f84067f38b40b137f5eeebed64e8d4cbd84a089ecf886cf2d6c49fada3",
+      "textures/wooden_candlestick_nor_gl_1k.jpg": "8339a39429e777f3dc21a413778bfebffddee06e2bff9e574b382702efdca995",
+      "wooden_candlestick.bin": "2b772374c98f7f812b8cdf8852017410ca4c3cbb6567f29893516f32e2897894",
+      "textures/wooden_candlestick_arm_1k.jpg": "096024a3540cb878d087eeb35a1230437c8c4b83d04865e0c63f9035a5a816f7"
+    },
+    "sheet": "guild",
+    "slot": 3
+  },
+  "adjustable_wrench": {
+    "page": "https://polyhaven.com/a/adjustable_wrench",
+    "authors": {
+      "Mateusz Sadek": "All"
+    },
+    "files_hash": "ea0354dc8e0cb024b44e302bc60a9cf31ff69d49",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "adjustable_wrench.gltf": "1fc7df249bd4aa5f8cad48eb0b23381bad305b17a3095d06758d76ac1605fea1",
+      "textures/adjustable_wrench_nor_gl_1k.jpg": "68eb00858eefe4d80a75640c81dc4b202a3b946fd5800d7d2ea3cad29d8e0120",
+      "textures/adjustable_wrench_diff_1k.jpg": "d4725eb3c741e337c28c0ed57712ecdfb5f3ee34f130907e34cea0b8e7809595",
+      "textures/adjustable_wrench_arm_1k.jpg": "0fe9de7c2fce586621364cc02549d524e31b99831d93b330a51175b42e4a276a",
+      "adjustable_wrench.bin": "6a61050c0eb32f4139c49168fe403f04d255e9ca9255bc293e4cd4f503bd5883"
+    },
+    "sheet": "dock",
+    "slot": 1
+  },
+  "chinese_stool": {
+    "page": "https://polyhaven.com/a/chinese_stool",
+    "authors": {
+      "Kirill Sannikov": "All"
+    },
+    "files_hash": "996baf2756a969c5bd141d2867c92acaf2039b43",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "chinese_stool.gltf": "6db83b16076496830f956780890480d3cb1e34c80359b5ea8cb0e7afd42572c6",
+      "textures/chinese_stool_diff_1k.jpg": "a7f84ff302df80b079b47a268ecaea6e9f072b51d7e5dcebdeb7ee6278595e85",
+      "textures/chinese_stool_arm_1k.jpg": "59fb42eb0c3c1684905d94bbf11fd640921325e19dfe8b46cae04ac5b7be36d5",
+      "chinese_stool.bin": "e35c9440fc0751aa9346e6edbfe0bf948f0f7dd1b40be2ef57d0b6debec5b8af",
+      "textures/chinese_stool_nor_gl_1k.jpg": "a44344f2d8ea289ec7642272de42d449059f2f2b175cf64d5db5d2447c56f7aa"
+    },
+    "sheet": "salon",
+    "slot": 1
+  },
+  "chinese_tea_table": {
+    "page": "https://polyhaven.com/a/chinese_tea_table",
+    "authors": {
+      "Kirill Sannikov": "All"
+    },
+    "files_hash": "232962e125d74cee5faec1913585cd78d5f5d616",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "chinese_tea_table.gltf": "4c1987aa1978c4fe1dfd0f5f10739df399346fc4c9373315d8d4b0cc798d8b01",
+      "textures/chinese_tea_table_arm_1k.jpg": "5d93474de9d0560d8a9a46a498fc6f64fb030f9cec6e6eb8f95c36dfc8e09e94",
+      "chinese_tea_table.bin": "e584dbcf8d654c662ef849ef6111b11dc9f87e9a7ea8dc98c7d32dbfe10b7e52",
+      "textures/chinese_tea_table_nor_gl_1k.jpg": "4b6eea9bbf344912313a1046fd3e5183970a907b6dbd55d1ef465e27dd2d0859",
+      "textures/chinese_tea_table_diff_1k.jpg": "beaff8984d8fd498b7cfecc2e5decd4db3ba6c87583acc41d18767326cb3ae3c"
+    },
+    "sheet": "salon",
+    "slot": 0
+  },
+  "wooden_crate_02": {
+    "page": "https://polyhaven.com/a/wooden_crate_02",
+    "authors": {
+      "James Ray Cock": "modeling",
+      "Jurita Burger": "graphic design"
+    },
+    "files_hash": "2733eca1a1c1aaa3b4be262939692a4c02a9315a",
+    "spdx": "CC0-1.0",
+    "license": "https://polyhaven.com/license",
+    "sha256": {
+      "wooden_crate_02.gltf": "e90985d317664668988cb95ce707784c94ab0ccc6d13c980ca789fa69a5cf7b6",
+      "textures/wooden_crate_02_diff_1k.jpg": "a6e57123110d2899af9493c22b1918174f1c96c707e7126ac67738d98ee10c07",
+      "textures/wooden_crate_02_arm_1k.jpg": "a76af97005a66fe8c7cdcabf20174f06813e6a6d5cd9502157c93a57f3c89d5a",
+      "wooden_crate_02.bin": "e68e272641f704e5241e4108894f0b97363d511944db8b991a48787d0160ea5e",
+      "textures/wooden_crate_02_nor_gl_1k.jpg": "59342f730c9f336950f796ef5e4c3b8c794ce5adbd54d98a2ecb679a7e4ae5e8"
+    },
+    "sheet": "dock",
+    "slot": 3
+  }
+}
