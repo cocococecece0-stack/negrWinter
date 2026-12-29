@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+GALLERY exchange-other-avenue (1440, 810) (8100.0, 1.45, 5.0) camera_far=398.0
+LOD exchange-other-avenue { "near": 15, "far": 151, "culled": 1101, "cells": 25 }
+GALLERY copper-street-east (1440, 810) (8402.0, 1.0, 114.0) camera_far=398.0
+LOD copper-street-east { "near": 19, "far": 137, "culled": 831, "cells": 25 }
+GALLERY garden-boulevard (1440, 810) (8102.0, 1.0, 410.0) camera_far=398.0
+LOD garden-boulevard { "near": 4, "far": 56, "culled": 355, "cells": 25 }
+GALLERY glass-city-panorama (1440, 810) (8401.0, 44.35, 498.0) camera_far=398.0
+LOD glass-city-panorama { "near": 9, "far": 123, "culled": 689, "cells": 25 }
