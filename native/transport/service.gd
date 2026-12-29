@@ -20,6 +20,82 @@ var timer := 0.
 var near: Mesh
 var far: Mesh
 var yard := false
+const Winter = preload("winter.gd")
+var coach: Winter
+var wagon: Winter
+var climate
+var lane := 0.
+var stop := 0.
+var cursor := 0.
+var bus_speed := 0.
+var wait := 0.
+var served := false
+var crossing := false
+var stamps := 0.
+var approach := 0.
+
+func _dispatch(city, zone: int):
+	if not coach:
+		climate = city.scene.get_node_or_null("Climate")
+		coach = Winter.new()
+		add_child(coach)
+		coach.build(true)
+		wagon = Winter.new()
+		add_child(wagon)
+		wagon.build(false)
+		wagon.rotation.y = -PI*.5
+	wagon.assign(zone)
+	coach.assign(zone)
+	wagon.sleep()
+	coach.sleep()
+	var shelter: Vector3 = city.STOPS[zone]
+	lane = signf(shelter.x)*4.8
+	approach = -signf(lane)
+	stop = shelter.z-approach*2.92
+	coach.rotation.y = -PI*.5 if zone==0 else (PI if approach<0. else 0.)
+	cursor = stop-approach*18.
+	bus_speed = 0.
+	served = false
+	crossing = false
+	wait = 0.
+	stamps = 0.
+
+# The north mission block is obstructed. Its shuttle takes the verified
+# westbound service lane at z=100 instead of crossing the structural set.
+# Elsewhere the front leaf lines up with the existing relay shelter.
+func _shuttle(dt: float, eye: Vector3, grip: float, wet: bool):
+	if district==0: return
+	if absf(cursor-eye.z)>PERIOD*.5:
+		cursor += PERIOD*roundf((eye.z-cursor)/PERIOD)
+		served = false
+		bus_speed = 0.
+		crossing = false
+		wait = 0.
+	var gap := INF
+	if eye.y<3.3 and absf(eye.x-lane)<2.09 and (eye.z-cursor)*approach>=0.:
+		gap = maxf(0.,(eye.z-cursor)*approach-4.67)
+	var distance := (stop-cursor)*approach
+	if not served and distance>=-.001:
+		gap = minf(gap,maxf(distance,0.))
+		if distance<.002:
+			wait += dt
+			if wait>=3.8: served = true
+	# Acquire the crossing once the last horizontal vehicle has cleared.
+	# Reserve both lanes as a unit so nobody has to stop across the other.
+	if crossing and cursor*approach>9.: crossing = false
+	if not crossing and cursor*approach>=-24. and cursor*approach<=9.:
+		if absf(station[0]-lane)<6.1 or absf(station[1]-lane)<6.1:
+			gap = minf(gap,maxf(0.,-cursor*approach-8.55))
+		else: crossing = true
+	var decel := 4.4*grip
+	var aim := minf(7.2*sqrt(grip),sqrt(2.*decel*gap))
+	var brake := aim<bus_speed or aim==0.
+	bus_speed = move_toward(bus_speed,aim,dt*(decel if brake else 1.94*grip))
+	var step := minf(bus_speed*dt,gap)
+	if step>=gap: bus_speed = 0.
+	cursor += step*approach
+	coach.advance(Vector3(lane,-.085,cursor),eye,step,bus_speed,brake,dt,climate,wet)
+
 
 func _load(profile: String) -> Mesh:
 	var scene: Node = load("res://assets/transport/service_%s.glb"%profile).instantiate()
@@ -45,7 +121,7 @@ func build():
 	shader.set_shader_parameter("snow",0. if yard else 1.)
 	var bounds := BoxShape3D.new()
 	bounds.size = Vector3(2.22,2.47,4.88)
-	for i in (1 if yard else 2):
+	for i in (1 if yard or coach else 2):
 		var van := MeshInstance3D.new()
 		van.mesh = near
 		van.name = "Delivery%d"%i
@@ -77,6 +153,9 @@ func build():
 func _hide():
 	if not visible: return
 	visible = false
+	if coach:
+		coach.sleep()
+		wagon.sleep()
 	for i in vans.size():
 		hulls[i].collision_layer = 0
 		voices[i].silence()
@@ -157,7 +236,7 @@ func _physics_process(dt: float):
 	# The mission block has no east-west carriageway through its centre.
 	if zone==0: road.z += 100.
 	var eye := player-road
-	if absf(eye.z)>LIMIT+4. or absf(eye.x)>284.:
+	if (absf(eye.z)>LIMIT+4. and (zone==0 or absf(eye.x)>LIMIT+6. or absf(eye.z)>119.)) or absf(eye.x)>284.:
 		_hide()
 		return
 	var entering := district!=zone or not visible or vans.is_empty()
@@ -166,12 +245,26 @@ func _physics_process(dt: float):
 		position = road
 		station = [eye.x-53.,eye.x+68.]
 		speed = [0.,0.]
+		_dispatch(city,zone)
 	if vans.is_empty(): build()
+	if vans.size()==1:
+		vans.append(coach)
+		hulls.append(coach.hull)
+		voices.append(coach.sound)
+	if entering:
+		var second := coach if zone==0 else wagon
+		vans[1] = second
+		hulls[1] = second.hull
+		voices[1] = second.sound
 	visible = true
 	timer += dt
-	if not entering and absf(eye.z)>46. and timer<.10: return
+	if not entering and absf(eye.z)>46. and (zone==0 or eye.distance_squared_to(Vector3(lane,0,cursor))>2116.) and timer<.10: return
 	var delta := minf(timer,.15)
 	timer = 0.
+	var surface: StringName = climate.contact.surface(position+Vector3(eye.x,0,0),climate) if climate else &"snow"
+	var grip := .55 if surface==&"ice" else (.88 if surface==&"wet" else .77)
+	var wet := surface==&"wet"
+	_shuttle(delta,eye,grip,wet)
 	for i in 2:
 		var s := 1. if i==0 else -1.
 		var x: float = station[i]
@@ -180,12 +273,25 @@ func _physics_process(dt: float):
 			speed[i] = 0.
 		var p := Vector3(x,-.085,ALIGN*s)
 		var gap := clearance(p,eye,s)
+		if i==1 and zone==0 and eye.y<3.3 and absf(eye.z-p.z)<2.1 and (eye.x-x)*s>=0.:
+			gap = minf(gap,maxf(0.,(eye.x-x)*s-4.67))
+		if crossing and (lane-x)*s>=0.:
+			gap = minf(gap,maxf(0.,(lane-x)*s-5.9))
 		var junction := absf(x-roundf(x/100.)*100.)
-		var target := minf(4.2+3.1*smoothstep(7.,25.,junction),sqrt(7.*gap))
+		var target := minf((4.2+3.1*smoothstep(7.,25.,junction))*sqrt(grip),sqrt(9.*grip*gap))
 		var brake: bool = target<speed[i] or target==0.
-		speed[i] = move_toward(speed[i],target,delta*(4. if brake else 1.9))
+		speed[i] = move_toward(speed[i],target,delta*grip*(4.5 if brake else 2.1))
 		var step := minf(gap,delta*speed[i])
 		if step>=gap: speed[i] = 0.
 		p.x += step*s
 		station[i] = p.x
-		_present(i,p,eye,step,brake,delta)
+		if i==1:
+			var active := vans[i] as Winter
+			active.advance(p,eye,step,speed[i],brake,delta,climate,wet)
+		else:
+			_present(i,p,eye,step,brake,delta,wet)
+			stamps += step
+			if climate and step>0. and stamps>=.39 and p.distance_squared_to(eye)<64.:
+				stamps = fmod(stamps,.39)
+				for side in [-1.,1.]:
+					climate.contact.wheel_contact(position+p+Vector3(-1.352,0,.86*side),Vector2.RIGHT,.68)

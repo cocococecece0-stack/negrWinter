@@ -82,3 +82,25 @@ func carriage(body: Node3D, speed: float, gate: float):
 		effect.volume_db = -16.
 		effect.play()
 	gate_moving = moving
+
+# Either a wooden lift mechanism or water alongside a ferry. One loop
+# follows actual speed, one short latch transient follows each sweep.
+func mechanism(body: Node3D, clip: String, speed: float, gate: float):
+	if not _audible(body):
+		silence()
+		return
+	active = true
+	if speed>.08:
+		if not motor: motor = _voice(body,clip)
+		var drive := minf(speed*.126,1.)
+		motor.pitch_scale = .71+.38*drive
+		motor.volume_db = -31.+10.*drive
+		if not motor.playing: motor.play()
+	elif motor and motor.playing: motor.stop()
+	var sweeping := gate>.001 and gate<.999
+	if sweeping and not gate_moving:
+		if not effect: effect = _voice(body,"door")
+		effect.pitch_scale = .68
+		effect.volume_db = -22.
+		effect.play()
+	gate_moving = sweeping

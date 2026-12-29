@@ -21,6 +21,7 @@ func _run():
 	game.hero.position = car.position+Vector3.RIGHT*2.2
 	pad.refresh()
 	pad.press(KEY_E)
+	for tick in 60: game.move(1./60.)
 	pad.refresh()
 	var stick: Vector2 = pad.center+Vector2(54,-60)
 	var brake := button(pad,KEY_SPACE)
