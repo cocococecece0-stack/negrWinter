@@ -1302,5 +1302,10 @@ func checks():
 		if ending != index or stage != 7:
 			failures.append("ending " + str(index))
 	ui.paint()
+	# The single-tick smoke can create a motor voice and quit before the
+	# audio mixer has ever consumed its start/stop pair.
+	car.audio.silence()
+	for emitter in car.convoy.voices: emitter.silence()
+	await get_tree().create_timer(.16).timeout
 	print("WINTER PASS" if failures.is_empty() else str(failures))
 	get_tree().quit(0 if failures.is_empty() else 1)

@@ -93,10 +93,10 @@ func path(clearance: float):
 					best = cost
 					nearest = test
 		if best==INF: return
-	var raw := grid.get_point_path(a,nearest)
+	var raw := grid.get_id_path(a,nearest)
 	for i in raw.size():
 		if i==0 or i==raw.size()-1 or raw[i]-raw[i-1]!=raw[i+1]-raw[i]:
-			route.append(raw[i])
+			route.append(origin+Vector2(raw[i])*spacing)
 
 static func segment(c: CanvasItem,p: Vector2,r: float,a: Vector2,b: Vector2,col: Color,w: float):
 	var length := a.distance_to(b)
