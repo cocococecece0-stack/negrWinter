@@ -22,6 +22,9 @@ func _physics_process(_dt: float):
 	var active := is_instance_valid(subject) and subject.is_inside_tree()
 	if active:
 		match ticket.route:
+			"relay_bus":
+				active=subject.get("riding")
+				ticket.t=subject.get("elapsed")
 			"exchange":
 				var line = subject.get("exchange")
 				active = subject.get("direction")==line.RIDING
@@ -68,6 +71,11 @@ func resume(zone: int):
 	var b := int(data.b)
 	var t := float(data.t)
 	match data.get("route"):
+		"relay_bus":
+			var bus=city.bus
+			if a<0 or a>=8 or b<0 or b>=8 or a==b or t<0. or t>=bus.TOTAL: return
+			if zone!=(a if t<bus.HALF else b) or entry.distance_to(bus.curb(a))>3.6: return
+			bus.launch(a,b,entry,t)
 		"exchange":
 			if zone!=8 or not numbers(data,["began","arrival","release"]): return
 			var chapter = city.chapter

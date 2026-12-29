@@ -68,6 +68,34 @@ def reduce(name,me,budget):
     bpy.ops.object.modifier_apply(modifier=normal.name)
     return ob
 
+def sliding_leaf(ob):
+    # Split the actual offside entrance on the donor, after simplification.
+    # UV2.y=.38 is a door, .5 fixed coachwork. Keep UV0 continuous.
+    bm=bmesh.new()
+    bm.from_mesh(ob.data)
+    for axis,cut in [(1,.81),(1,2.15),(2,.724),(2,3.69),(0,1.34)]:
+        n=[0.,0.,0.]
+        n[axis]=1.
+        q=[x*cut for x in n]
+        faces=[f for f in bm.faces if any(v.co.x>1.27 for v in f.verts)
+               and min(v.co[axis] for v in f.verts)<cut<max(v.co[axis] for v in f.verts)]
+        geom=set(faces)
+        for f in faces: geom.update(f.edges);geom.update(f.verts)
+        bmesh.ops.bisect_plane(bm,geom=list(geom),dist=.00001,plane_co=q,plane_no=n)
+    layer=bm.loops.layers.uv['Finish']
+    count=0
+    for face in bm.faces:
+        x,y,z=face.calc_center_median()
+        if x>1.34 and .81<y<2.15 and .724<z<3.69:
+            for loop in face.loops: loop[layer].uv.y=.62
+            count+=1
+    assert count>10
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.validate()
+    ob.data.update()
+
 for source in sorted(tmp.glob('*.npz')):
     groups=defaultdict(list)
     with np.load(source) as data:
@@ -78,7 +106,9 @@ for source in sorted(tmp.glob('*.npz')):
     prefix=out/'street'/source.stem if road else out/source.stem
     prefix.mkdir(exist_ok=True,parents=True)
     meshes={name:section(name,rows) for name,rows in groups.items()}
-    for tier,mult in [('mobile',1.),('pc',2.45),('far',.144)]:
+    tiers=[('mobile',1.),('pc',2.45),('far',.144)]
+    if source.stem=='coach': tiers.append(('boarding',7.))
+    for tier,mult in tiers:
         objects=[]
         for name,me in meshes.items():
             if road:
@@ -88,6 +118,7 @@ for source in sorted(tmp.glob('*.npz')):
                 budget={'Trim':10100,'Coach':7600,'Steer':1470,'Panes':1600}.get(name,
                     2120 if name.startswith('Rim') else 1280 if name.startswith(('Inner','Leaf')) else 480)*mult
             ob=reduce(name,me,max(budget,36))
+            if name=='Hull' and source.stem=='coach' and tier!='far': sliding_leaf(ob)
             objects.append(ob)
         if road:
             for ob in objects: ob.select_set(True)
@@ -101,4 +132,4 @@ for source in sorted(tmp.glob('*.npz')):
             export_materials='NONE',export_normals=True,export_tangents=True,
             export_texcoords=True,export_animations=False,export_cameras=False,export_lights=False)
         for ob in objects: bpy.data.objects.remove(ob,do_unlink=True)
-        bpy.data.orphans_purge(do_recursive=True) if tier=='far' else None
+    bpy.data.orphans_purge(do_recursive=True)

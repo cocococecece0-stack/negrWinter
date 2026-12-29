@@ -7,6 +7,8 @@ uniform vec3 paint : source_color;
 uniform vec4 wheel; // front z, rear z, radius, half track
 uniform vec4 fit; // uniform scale, longitudinal centering, direction, half length
 uniform float roll;
+uniform float slide;
+uniform bool inside;
 uniform float turn;
 uniform float wheel_angle;
 uniform float braking;
@@ -39,6 +41,10 @@ void vertex() {
 		}
 		VERTEX += hub;
 	}
+	if (abs(UV2.y-.38)<.025) {
+		VERTEX.x+=smoothstep(.0,.20,slide)*.17;
+		VERTEX.z+=smoothstep(.20,1.,slide)*1.39;
+	}
 	VERTEX.z -= fit.y;
 	VERTEX *= fit.x;
 	p=VERTEX;
@@ -64,6 +70,7 @@ void fragment() {
 		r=clamp(arm.g,.17,.96);
 		m=arm.b;
 	} else if(k==2.) {
+		if (inside) { discard; }
 		base=vec3(.041,.089,.133)*(1.0+.35*max(p.y-.87,0.));
 		m=.38; r=.133;
 	} else if(k==5.) {

@@ -60,6 +60,7 @@ func canal_open() -> bool:
 
 const Journey = preload("res://native/transport/journey.gd")
 var journey: Journey
+var bus:=preload("res://native/transport/relay_bus.gd").new()
 var active := false
 var found_aurelia := false
 const Scan = preload("res://native/street_finish.gd")
@@ -68,7 +69,10 @@ func configure(owner_scene):
 	scene = owner_scene
 	journey = Journey.new()
 	add_child(journey)
-	add_child(preload("res://native/transport/service.gd").new())
+	var traffic:=preload("res://native/transport/service.gd").new()
+	add_child(traffic)
+	bus.install(self,traffic)
+	add_child(bus)
 	add_child(preload("res://native/living/residents.gd").new())
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
 	masonry.shader = tower_material.shader
@@ -329,6 +333,8 @@ func stream(p: Vector3):
 	horizon.move(center)
 
 func travel(i: int) -> bool:
+	if bus.riding and not bus.transfer: return false
+	if bus.waiting: bus.waiting=false
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
@@ -445,6 +451,9 @@ func _physics_process(dt: float):
 		seconds = 6
 
 func status() -> String:
+	if bus.riding: return "Автобус · "+NAMES[bus.destination]+" · "+str(ceili(bus.TOTAL-bus.elapsed))+" с"
+	if bus.waiting and bus.nearby(): return "Ждём автобус · "+NAMES[bus.destination]+" · M для отмены"
+	if bus.nearby() and seconds<=0.: return NAMES[district]+" · Остановка · M для выбора рейса"
 	if night_city: return night_city.status(scene.player)
 	if xinhai: return canal.status(scene.player,self)
 	var title := str(NAMES[district])

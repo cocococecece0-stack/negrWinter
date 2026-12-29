@@ -54,7 +54,7 @@ func _dispatch(city, zone: int):
 	var shelter: Vector3 = city.STOPS[zone]
 	lane = signf(shelter.x)*4.8
 	approach = -signf(lane)
-	stop = shelter.z-approach*2.92
+	stop = shelter.z-approach*1.38
 	coach.rotation.y = -PI*.5 if zone==0 else (PI if approach<0. else 0.)
 	cursor = stop-approach*18.
 	bus_speed = 0.
@@ -97,6 +97,7 @@ func _shuttle(dt: float, eye: Vector3, grip: float, wet: bool):
 	var step := minf(bus_speed*dt,gap)
 	if step>=gap: bus_speed = 0.
 	cursor += step*approach
+	coach.shader.set_shader_parameter("slide",smoothstep(0.,.45,wait)*(1.-smoothstep(3.32,3.8,wait)))
 	coach.advance(Vector3(lane,-.085,cursor),eye,step,bus_speed,brake,dt,climate,wet)
 
 
@@ -241,7 +242,7 @@ func _physics_process(dt: float):
 	if not is_instance_valid(city.scene) or city.aurelia or city.xinhai or city.night_city!=null or not city.active:
 		_hide()
 		return
-	if city.scene.transit.opened: return
+	if city.scene.transit.opened or city.bus.riding: return
 	var player: Vector3 = city.scene.player.position
 	var zone: int = city.region(player)
 	if zone<0 or zone>=8:
@@ -255,6 +256,7 @@ func _physics_process(dt: float):
 		_hide()
 		return
 	var entering := district!=zone or not visible or vans.is_empty()
+	if city.bus.waiting and (city.bus.origin!=zone or not city.bus.nearby()): city.bus.waiting=false
 	if district!=zone:
 		district = zone
 		position = road
@@ -286,8 +288,19 @@ func _physics_process(dt: float):
 		if absf(x-eye.x)>PERIOD*.5:
 			x += PERIOD*roundf((eye.x-x)/PERIOD)
 			speed[i] = 0.
+			if zone==0 and i==1:
+				wait=0.
+				served=false
 		var p := Vector3(x,-.085,ALIGN*s)
 		var gap := clearance(p,eye,s)
+		if i==1 and zone==0 and not served:
+			var to_bay: float=x-city.bus.NORTH_X-city.bus.DOOR
+			if to_bay>=-.001:
+				gap=minf(gap,maxf(0.,to_bay))
+				if to_bay<.002:
+					wait+=delta
+					if wait>=3.8: served=true
+			coach.shader.set_shader_parameter("slide",smoothstep(0.,.45,wait)*(1.-smoothstep(3.32,3.8,wait)))
 		if i==1 and zone==0 and eye.y<3.3 and absf(eye.z-p.z)<2.1 and (eye.x-x)*s>=0.:
 			gap = minf(gap,maxf(0.,(eye.x-x)*s-4.67))
 		if crossing and (lane-x)*s>=0.:
@@ -310,3 +323,4 @@ func _physics_process(dt: float):
 				stamps = fmod(stamps,.39)
 				for side in [-1.,1.]:
 					climate.contact.wheel_contact(position+p+Vector3(-1.352,0,.86*side),Vector2.RIGHT,.68)
+	city.bus.station_tick()
