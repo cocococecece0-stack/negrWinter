@@ -10,7 +10,10 @@ const GOLD := Color("eeb865")
 const BONE := Color("e0d7b9")
 const KEY := "xinhai_grid"
 const HEIGHT := 8.
-const TIME := 10.
+const Passage = preload("res://native/transport/passage.gd")
+const TIME := Passage.EXPRESS
+var entry := Vector3.ZERO
+var display := Label3D.new()
 const Yard = preload("res://native/xinhai_yard.gd")
 var yards: Array[Yard] = []
 var machines := 0
@@ -76,8 +79,19 @@ func setup(manager):
 		var gate := Node3D.new()
 		car.add_child(gate)
 		gates.append(gate)
-		city._batch(gate,[[Vector3(1.45,.44,0),Vector3(.15,.88,1.),GOLD,3],
-			[Vector3(1.45,1.7,side*.45),Vector3(.13,2.2,.1),INK,3]],city.basic)
+		var leaves := []
+		for x: float in [-1.66,1.66]:
+			leaves.append([Vector3(x,.44,0),Vector3(.072,.88,1.),GOLD,3])
+			leaves.append([Vector3(x,1.57,side*.45),Vector3(.07,1.44,.1),INK,3])
+			leaves.append([Vector3(x,2.25,0),Vector3(.07,.12,1.),INK,3])
+			leaves.append([Vector3(x,1.15,-side*.46),Vector3(.07,2.3,.065),JADE,3])
+		city._batch(gate,leaves,city.basic)
+	car.add_child(display)
+	display.position = Vector3(0,2.38,-4.78)
+	display.pixel_size = .005
+	display.font_size = 42
+	display.visibility_range_end = 18.
+	display.text = TITLES[station]
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
@@ -141,8 +155,8 @@ func moving() -> bool:
 	return station!=destination
 
 func _pose(t: float, dt := 0.):
-	var door := smoothstep(0.,1.25,t)*(1.-smoothstep(TIME-1.25,TIME,t))
-	for i in 2: gates[i].position.z = (-1. if i==0 else 1.)*(1.55-door)
+	var door := Passage.gates(t)
+	for i in 2: gates[i].position.z = (-1. if i==0 else 1.)*(.5+1.06*door)
 	# Walk through the open gate, leave the player's lane, turn in the
 	# aisle and settle on the existing port bench. Reverse for disembarkation.
 	var s := minf(t,TIME-t)
@@ -168,15 +182,14 @@ func _physics_process(dt: float):
 	error = maxf(0.,error-dt)
 	if not moving(): return
 	elapsed = minf(TIME,elapsed+dt)
-	var t := smoothstep(1.4,TIME-1.4,elapsed)
+	var t := Passage.travel(elapsed,TIME,Passage.LOCK)
 	car.position.z = lerpf(STOPS[station],STOPS[destination],t)
 	_pose(elapsed,dt)
 	var player = city.scene.player
-	if aboard: player.global_position = car.global_position+Vector3(.3,.92,0)
+	if aboard: player.global_position = to_global(Passage.express_rider(elapsed,entry,car.position.z))
 	if elapsed<TIME: return
 	station = destination
 	if aboard:
-		player.global_position = global_position+Vector3(4.6,.92,STOPS[station])
 		player.velocity = Vector3.ZERO
 		player.set_physics_process(true)
 		aboard = false
@@ -240,6 +253,8 @@ func use(player) -> bool:
 		return true
 	if moving(): return true
 	destination = _next(id,p.x)
+	display.text = TITLES[destination]
+	entry = p
 	elapsed = 0.
 	aboard = station==id
 	if aboard:
