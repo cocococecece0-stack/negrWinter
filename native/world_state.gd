@@ -136,6 +136,8 @@ func save_world() -> bool:
 	return not save_failed
 
 func _write_world() -> bool:
+	var district = get_parent().get_node_or_null("Districts") if get_parent() else null
+	if district and district.get("country"): district.country.snapshot()
 	var path := _save_path()
 	var err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if err != OK:

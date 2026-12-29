@@ -84,6 +84,9 @@ static func inspect(id:int) -> Dictionary:
 				var meta:=ConfigFile.new()
 				meta.load(INDEX)
 				var region=meta.get_value(slot(id),"region",-1)
+				var road=progress.get("open_road_v1")
+				if road is Dictionary and road.get("version")==1 and typeof(road.get("frame")) in [TYPE_INT,TYPE_FLOAT]:
+					if road.frame in [0.,1.,2.,3.]: region=int(road.frame)+7 if road.frame>0 else 0
 				var ticket=progress.get("passenger_v4")
 				if ticket is Dictionary and typeof(ticket.get("city")) in [TYPE_INT,TYPE_FLOAT]:
 					region=int(ticket.city)

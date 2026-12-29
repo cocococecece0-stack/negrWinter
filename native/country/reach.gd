@@ -1,0 +1,246 @@
+extends Node3D
+## Only one interactive chart owns the actors. Canonical terrain and its
+## bodies translate together on a chart change before the next physics step.
+const G=preload("geo.gd")
+const Section=preload("section.gd")
+const Session=preload("res://native/interface/session.gd")
+const SLOT="open_road_v1"
+var city
+var frame:=0
+var outside:=false
+var crossing:=false
+var center:=Vector2i(-999,-999)
+var cells:={}
+var desired:={}
+var queue:Array[Vector2i]=[]
+var jobs:={}
+var land:ShaderMaterial
+var water:MeshInstance3D
+var uploads:=0
+var peak:=0
+var pc:=false
+var last_ground:=Vector3.INF
+var blocked:=""
+var save_clock:=0.
+var wet:=-1.
+
+func setup(districts):
+	city=districts
+	name="Watershed"
+	city.add_child(self)
+	pc=city.horizon.pc
+
+func _exit_tree():
+	for job in jobs.values(): WorkerThreadPool.wait_for_task_completion(job.task)
+	jobs.clear()
+
+func _materials():
+	land=ShaderMaterial.new()
+	land.shader=load("res://native/country/land.gdshader")
+	for id in ["leafy_grass","rock_face_03","forest_ground_04"]:
+		var slot:String=["turf","cliff","litter"][["leafy_grass","rock_face_03","forest_ground_04"].find(id)]
+		for plate in {"":"Diffuse","_n":"nor_gl","_arm":"arm"}:
+			var name_part:String={"":"Diffuse","_n":"nor_gl","_arm":"arm"}[plate]
+			land.set_shader_parameter(slot+plate,load("res://assets/country/"+id+"_"+name_part+".jpg"))
+	for plate in ["","_n","_arm"]:
+		land.set_shader_parameter("street"+plate,city.basic.get_shader_parameter("asphalt"+plate) if plate!="_arm" else load("res://assets/pbr_library/asphalt_02_arm_1k.jpg"))
+	city.Scan.bind(land,"snow","snow_05")
+	land.set_shader_parameter("shift",G.SHIFT[frame])
+	water=MeshInstance3D.new()
+	var plane:=PlaneMesh.new()
+	plane.size=G.WORLD.size
+	water.mesh=plane
+	var sea:=ShaderMaterial.new()
+	sea.shader=load("res://native/country/sea.gdshader")
+	sea.set_shader_parameter("relief",land.get_shader_parameter("cliff_n"))
+	water.material_override=sea
+	water.position=Vector3(G.WORLD.get_center().x,G.SEA,G.WORLD.get_center().y)
+	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+func _put(k:Vector2i,s:Section):
+	var start:=Time.get_ticks_usec()
+	if cells.has(k): _drop(k)
+	var root:=s.create(land)
+	add_child(root)
+	cells[k]={"node":root,"step":s.step}
+	uploads+=1
+	peak=maxi(peak,Time.get_ticks_usec()-start)
+
+func _drop(k:Vector2i):
+	var node:Node3D=cells[k].node
+	remove_child(node)
+	node.queue_free()
+	cells.erase(k)
+
+func _recenter(k:Vector2i,heading:Vector2):
+	center=k
+	desired.clear()
+	queue.clear()
+	var reach:=8 if pc else 6
+	for z in range(-reach,reach+1):
+		for x in range(-reach,reach+1):
+			var at:=k+Vector2i(x,z)
+			var box:=Rect2(G.origin(at),Vector2.ONE*G.SIZE)
+			if not box.intersects(G.WORLD): continue
+			var dist:=Vector2(x,z).length()
+			if dist>reach+.6: continue
+			var skip:=false
+			for bounds:Rect2 in G.CITY:
+				if bounds.encloses(box) and not G.bins.has(at): skip=true
+			if skip: continue
+			var lod:=5 if dist<1.6 else (10 if dist<3.4 else 25)
+			if cells.has(at) and cells[at].step==5 and dist<2.4: lod=5
+			desired[at]=lod
+			if not cells.has(at) or cells[at].step!=lod: queue.append(at)
+	for old:Vector2i in cells.keys():
+		if not desired.has(old): _drop(old)
+	var focus:=Vector2(k)+heading.limit_length(.85)
+	queue.sort_custom(func(a,b): return Vector2(a).distance_squared_to(focus)>Vector2(b).distance_squared_to(focus))
+	if not land and not desired.is_empty(): _materials()
+	if water: water.visible=not desired.is_empty()
+
+func _pump():
+	for k:Vector2i in jobs.keys():
+		var job=jobs[k]
+		if not WorkerThreadPool.is_task_completed(job.task): continue
+		WorkerThreadPool.wait_for_task_completion(job.task)
+		jobs.erase(k)
+		if desired.get(k)==job.data.step and (not cells.has(k) or cells[k].step!=job.data.step):
+			_put(k,job.data)
+	while jobs.size()<3 and not queue.is_empty():
+		var k:Vector2i=queue.pop_back()
+		if cells.has(k) and cells[k].step==desired[k]: continue
+		if jobs.has(k):
+			queue.push_front(k)
+			break
+		var job:=Section.new()
+		jobs[k]={"task":WorkerThreadPool.add_task(job.build.bind(k,desired[k])),"data":job}
+
+func load_around(p:Vector3,velocity:Vector3):
+	var q:=G.xz(p)
+	var k:=G.key(q)
+	if k!=center and not Rect2(G.origin(center),Vector2.ONE*G.SIZE).grow(6.).has_point(q):
+		G.prepare()
+		_recenter(k,G.xz(velocity)*.04)
+	_pump()
+	if not land: return
+	# A resumed slot or a fast jump cannot fall through a pending collider.
+	for x in [-13.,13.]:
+		for z in [-13.,13.]:
+			var n:=G.key(q+Vector2(x,z))
+			if desired.get(n)!=5 or (cells.has(n) and cells[n].step==5): continue
+			var s:=Section.new()
+			s.build(n,5)
+			_put(n,s)
+	var w:=float(city.basic.get_shader_parameter("rain_wetness"))
+	if city.scene.get_node("Weather").mode==2: w=maxf(w,.58)
+	if absf(w-wet)>.01:
+		wet=w
+		land.set_shader_parameter("wetness",wet)
+
+func chart(index:int):
+	frame=G.chart(index)
+	position=-G.SHIFT[frame]
+	if land: land.set_shader_parameter("shift",G.SHIFT[frame])
+	outside=false
+	last_ground=Vector3.INF
+
+func allowed(i:int) -> bool:
+	return [true,city.signals==255,city.canal_open(),city.noctis_open()][i]
+
+func current() -> Vector3:
+	return city.scene.player.position+G.SHIFT[frame]
+
+func _transfer(target:int,p:Vector3) -> bool:
+	var actor=city.scene.player
+	var index:int=target+7 if target else city.region(Vector3(minf(5000,p.x),0,p.z))
+	crossing=true
+	var success:bool=city.travel(index,p-G.SHIFT[target])
+	crossing=false
+	if success:
+		Session.remember(city.scene,index)
+		save_clock=0.
+	return success
+
+func tick(dt:float) -> bool:
+	var player=city.scene.player
+	var p:=current()
+	var q:=G.xz(p)
+	blocked=""
+	if frame==0:
+		for i in range(1,4):
+			var dist:=G.margin(q,i)
+			if dist>215.: continue
+			if allowed(i):
+				if _transfer(i,p): break
+			elif dist<36.:
+				blocked=["","Соберите записи восьми районов","Завершите дело Архива","Восстановите сеть канала"][i]
+				if dist<6.:
+					var diff:Vector2=q-G.CITY[i].get_center()
+					var extent:Vector2=G.CITY[i].size*.5
+					if absf(diff.x)-extent.x>absf(diff.y)-extent.y: p.x=G.CITY[i].get_center().x+signf(diff.x)*(extent.x+6.)
+					else: p.z=G.CITY[i].get_center().y+signf(diff.y)*(extent.y+6.)
+					player.position=p
+					player.velocity=Vector3.ZERO
+	elif G.margin(q,frame)>355.:
+		_transfer(0,p)
+	var depth:=G.margin(q,frame)
+	outside=depth>0.
+	var b:=G.WORLD.grow(-10.)
+	var edge:=q.clamp(b.position,Vector2(minf(6890,b.end.x),b.end.y))
+	if edge!=q:
+		player.position+=Vector3(edge.x-q.x,0,edge.y-q.y)
+	if depth>-1670. or not cells.is_empty() or not jobs.is_empty():
+		load_around(p,player.velocity)
+	if outside:
+		city.pin.visible=false
+		if frame!=3:
+			var bounds:Rect2=G.CITY[frame].grow(302.)
+			var capped:=q.clamp(bounds.position,bounds.end)
+			city.stream(Vector3(capped.x,0,capped.y)-G.SHIFT[frame])
+		player.camera.far=1460. if pc else 1080.
+		if p.y<G.SEA-.45 or p.y< -128.:
+			if last_ground.is_finite():
+				player.position=last_ground-G.SHIFT[frame]+Vector3.UP*.14
+				player.velocity=Vector3.ZERO
+		elif p.y>G.SEA+1.05 and player.is_on_floor(): last_ground=p
+		save_clock+=dt
+		if save_clock>25. and player.is_on_floor() and not city.scene.sandbox_run:
+			save_clock=0.
+			city.scene.world.save_world()
+	else:
+		if player.is_on_floor(): last_ground=p
+		if city.horizon.radius>0.: player.camera.far=city.horizon.radius
+	return outside
+
+# An additive sector field. Classic transfers and transport tickets still own
+# indoor and transit resumes. Never write a slot mid chart translation.
+func snapshot():
+	if not city.active or crossing or city.scene.replay: return
+	var book:Dictionary=city.scene.world.progress
+	var p:=current()
+	if not outside or book.has("passenger_v4") or p.y<G.SEA+.5 or G.margin(G.xz(p),frame)<.05:
+		book.erase(SLOT)
+		return
+	book[SLOT]={"version":1,"frame":frame,"x":p.x,"z":p.z,"yaw":city.scene.player.rotation.y}
+
+func resume(row):
+	if not row is Dictionary or row.get("version")!=1 or not city.active or city.scene.world.progress.has("passenger_v4"): return
+	for name_key in ["x","z","frame","yaw"]:
+		if typeof(row.get(name_key)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(row[name_key]): return
+	var q:=Vector2(row.x,row.z)
+	if row.frame!=frame or not G.WORLD.grow(-9.).has_point(q) or q.x>6890. or G.inside(q)!=-1: return
+	if frame>0 and G.margin(q,frame)>356.: return
+	for i in range(1,4):
+		if G.margin(q,i)<6. and not allowed(i): return
+	G.prepare()
+	var y:=G.surface(q)
+	if y<G.SEA+.05: return
+	var p:=Vector3(q.x,y+1.08,q.y)
+	load_around(p,Vector3.ZERO)
+	city.scene.player.position=p-G.SHIFT[frame]
+	city.scene.player.rotation.y=wrapf(row.yaw,-PI,PI)
+	outside=true
+	last_ground=p
+	snapshot()
