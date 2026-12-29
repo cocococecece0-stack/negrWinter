@@ -31,6 +31,8 @@ void read_finish(int kind,vec2 uv,vec2 dx,vec2 dy,out vec3 base,out vec3 bump,ou
 		base = textureGrad(finish_base,fract(uv),dx,dy).rgb;
 		bump = textureGrad(finish_normal,fract(uv),dx,dy).rgb;
 		arm = textureGrad(finish_orm,fract(uv),dx,dy).rgb;
+		// Remove the scan-wide tilt of snow_01, including lower mips.
+		if(kind==1) bump.xy = clamp(bump.xy-vec2(.083,.092),vec2(.01),vec2(.99));
 		fade = 0.;
 	} else {
 		int cell = kind==8 ? 3 : (kind==7 ? 1 : (kind==6 ? 0 : kind-2));
@@ -45,6 +47,10 @@ void read_finish(int kind,vec2 uv,vec2 dx,vec2 dy,out vec3 base,out vec3 bump,ou
 		base = plate_colour(finish_base,a);
 		bump = plate_detail(finish_normal,a);
 		arm = plate_detail(finish_orm,a);
+		if(kind==2 || kind==6){
+			vec2 bias = kind==2 ? vec2(.054,.013) : vec2(.063,.053);
+			bump.xy = clamp(bump.xy+bias,vec2(.01),vec2(.99));
+		}
 		fade = a.mean;
 	}
 }

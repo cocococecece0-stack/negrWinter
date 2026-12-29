@@ -56,6 +56,13 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	float pitch = smoothstep(.43,.77,scan.a);
 	albedo *= mix(1.,clamp((scan.b-.11)*3.58,.33,1.57),detail);
 	normal_map.xy = clamp(normal_map.xy+(scan.xy-.533)*.88*detail,vec2(.01),vec2(.99));
+	// Use the paired AO/roughness plate at exactly the road's 3 m scale.
+	// Reuse the photographed crack exposure and pore relief from this scan.
+	// Leave weather masks, ruts and the later imprint samples untouched.
+	vec2 pores = texture(yard_orm,uv_m/3.).rg;
+	float stone_grain = (pores.r-.86)*.69+(pores.g-.74)*.35;
+	albedo *= 1.+detail*clamp(stone_grain,-.34,.18);
+	normal_map.xy = clamp(.5+(normal_map.xy-.5)*(1.+.24*detail),vec2(.01),vec2(.99));
 	float drift = texture(snow,uv_m*.047).r;
 	float grit = clamp(2.9*(crust.g-.15),-.36,.64);
 	float scatter = (drift-.68)*.74+.25*grit+.58*(salt_ch.a-.60);
@@ -203,7 +210,7 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	normal_map.xy = mix(normal_map.xy,vec2(.5),film*detail*.74);
 	rough = mix(rough,water,smoothstep(.56,.92,film)*detail);
 	strength *= (1.-.39*glaze-.32*film)*(1.-.19*cover);
-	ao = mix(1.,arm.r,cover)*(1.-.18*pile);
+	ao = mix(mix(1.,pores.r,.56*detail),arm.r,cover)*(1.-.18*pile);
 	float visible = 1.-smoothstep(.013,.054,footprint);
 	if (visible>.01 && max(wheels.x,older.x)>.01) {
 		vec2 d = abs(road-center)-axle;
