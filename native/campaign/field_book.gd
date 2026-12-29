@@ -18,16 +18,19 @@ func track(chart):
 	if not ticket.tracking: return
 	var live = ticket.cached
 	if not ticket.memory.data.is_empty():
-		if live.marker.is_finite(): chart.goal3 = live.marker
+		chart.goal3 = live.marker
 		if live.goal!="":
 			primary = live.goal
 			chart.goal_name = primary
+		if not action and ticket.memory.id()!="free":
+			action = "TICKET"
+			tip = "Текущая цель"
 	if live.event!="":
 		action = "OPEN_TICKET"
 		tip = live.label+("  %d с"%ceili(live.timer) if live.timer>0. else "")
 
 func subtitle() -> String:
-	if action=="OPEN_TICKET": return E.TITLES[ticket.memory.id()]
+	if action in ["OPEN_TICKET","TICKET"]: return E.TITLES[ticket.memory.id()]
 	return PEOPLE[index] if action=="DIALOG" else TITLES[index]
 
 func interrupt():
@@ -94,7 +97,7 @@ func choose(ui,key: String):
 func _row(ui,q: Vector2,w: float,y: float,keys: Array,labels: Array):
 	var dx := (w-48.)/keys.size()
 	for j in keys.size():
-		ui.option(keys[j],Rect2(q+Vector2(28.+dx*j,y),Vector2(dx-9.,83.)),labels[j],j==0)
+		ui.option(keys[j],Rect2(q+Vector2(28.+dx*j,y),Vector2(dx-9.,86.)),labels[j],j==0)
 
 func _say(ui,q: Vector2,w: float,y: float,content: String,lines:=3):
 	ui.draw_multiline_string(ThemeDB.fallback_font,q+Vector2(31,y),content,HORIZONTAL_ALIGNMENT_LEFT,w-62,21,lines,G.PEARL)
@@ -103,7 +106,7 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 	if sheet not in ["TICKET","LINE","SLOTS","SWITCH"]:
 		super.draw_page(ui,q,w,sheet)
 		if sheet=="LOG" and ticket:
-			ui.option("TICKET",Rect2(q+Vector2(w-372,5),Vector2(225,80)),"Обратный билет",true)
+			ui.option("TICKET",Rect2(q+Vector2(w-372,5),Vector2(225,86)),"Обратный билет",true)
 		return
 	var m = ticket.memory
 	if sheet=="LINE" and not ticket.opened.is_empty():
@@ -136,7 +139,10 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 	var log: Array = m.data.get("log",[])
 	G.text(ui,q+Vector2(31,130),str(E.act(m.id())+1)+"   /   "+E.TITLES[m.id()],w-64,23,G.GOLD)
 	_say(ui,q,w,187,m.error if m.error!="" else ticket.cached.goal,2)
-	_say(ui,q,w,262,m.data.get("notice","Два стука. На старой ленте Лики кто-то дышит."),2)
+	var note: String = m.data.get("notice","Два стука. На старой ленте Лики кто-то дышит.")
+	var optional: Array = ticket.optional()
+	_say(ui,q,w,250,note,2)
+	if optional: G.text(ui,q+Vector2(31,306),"По желанию · "+optional[0],w-62,17,G.GOLD)
 	var menu := ["START" if m.data.is_empty() else "FOLLOW","SIDE"]
 	var labels := ["Включить" if m.data.is_empty() else "Вести", "Поручения"]
 	if not ui.chart.aboard and not scene.world.transient:

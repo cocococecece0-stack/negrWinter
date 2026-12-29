@@ -9,7 +9,7 @@ var world
 var error := ""
 var locked := false
 const SIDE := {"rooms":["flat","work","shop"],"coach":["late"],"catalogue":["coffee","model"],
-	"crossing":["water"],"shift":["rescue","lost"],"peal":["letter"],"answer":ENDINGS}
+	"crossing":["water"],"shift":["rescue","lost"],"press":["walk"],"peal":["letter"],"answer":ENDINGS}
 
 func attach(host):
 	world = host
@@ -23,6 +23,16 @@ func attach(host):
 		if not raw.get(field) is Dictionary:
 			error = "Не удалось прочесть историю. Выберите другой слот."
 			return
+	if not raw.get("log") is Array or not raw.get("relaxed") is bool:
+		error = "Не удалось прочесть журнал. Выберите другой слот."
+		return
+	for entry in raw.log:
+		if not entry is Dictionary or entry.get("scene") not in E.ORDER or entry.get("line") not in preload("lines.gd").LINES:
+			error = "Запись из другой версии. Выберите другой слот."
+			return
+	if raw.episode in ["answer","credits","free"] and int(raw.choices.get("rift",-1)) not in [0,1,2]:
+		error = "Повреждён ответ Архива. Выберите другой слот."
+		return
 	locked = false
 	data = raw
 
@@ -42,7 +52,7 @@ func ending() -> String:
 	return ENDINGS[pick("rift")] if pick("rift") in [0,1,2] else ""
 
 func harmony() -> bool:
-	return flag("water") and pick("shift")==1 and trust("jun")>0 and trust("vera")>0 and flag("flat")
+	return (flag("water") or flag("walk")) and pick("shift")==1 and trust("jun")>0 and trust("vera")>0 and flag("flat")
 
 func write(next: Dictionary) -> bool:
 	world.progress[KEY] = next
@@ -95,6 +105,11 @@ func decide(event: String, choice: int, line: String) -> bool:
 				"shop":"У отца был второй экземпляр.","coffee":"Касса уже печатала 22:38.",
 				"water":"Орра ответила на низкой частоте.","letter":"Отец тоже был пассажиром."}[event]
 			advance = false
+		"walk":
+			advance = false
+			next.flags.walk = true
+			next.notice = "Под мостом слышен тот же низкий ответ Орры."
+			_bond(next,"ruta",1)
 		"model","rescue","lost":
 			advance = false
 			next.flags[event] = true

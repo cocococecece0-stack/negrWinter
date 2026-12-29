@@ -11,6 +11,7 @@ var story
 var save
 var clicks := 0
 var flags := OS.get_cmdline_user_args()
+var deep := flags.has("--deep")
 var other := flags.has("--other")
 var together := flags.has("--together")
 var rate := 30 if flags.has("--hz30") else 60
@@ -65,8 +66,10 @@ func act(key: String):
 	assert(ui.available(key),key+" "+str(p.position)+" "+ui.chart.door)
 	await tap(pad.ACTIONS[key]*ui.size)
 
-func enter():
-	assert(change_scene_to_file("res://native/main.tscn")==OK)
+func enter(resume:=false):
+	if resume:
+		game.return_to_city()
+	else: assert(change_scene_to_file("res://native/main.tscn")==OK)
 	await frames(4)
 	var start = current_scene.ui.touch
 	await tap(start.buttons[0][0].get_center())
@@ -96,10 +99,58 @@ func travel(id: int):
 	assert(c.district==id and c.active and not game.transit.opened)
 	await sync()
 
+func reopen():
+	var old: Dictionary = save.data.duplicate(true)
+	var mark: int = c.district if c.active else -1
+	assert(game.world.save_world())
+	await enter(true)
+	assert(JSON.parse_string(JSON.stringify(old))==JSON.parse_string(JSON.stringify(save.data)))
+	if mark>=0: await travel(mark)
+	print("RELOAD ",save.id()," district=",mark," slot=",game.save_slot)
+
+func backtrack(local: int, earlier: int):
+	var count: int = save.data.log.size()
+	for i in 2:
+		await travel(earlier)
+		await travel(local)
+		assert(save.data.log.size()==count and story.opened.is_empty())
+	print("REVISIT ",local," via ",earlier," twice")
+
+func switch_to(number: int):
+	await act("LOG")
+	await button("TICKET")
+	await button("SLOTS")
+	await button("SL"+str(number))
+	await button("LOAD_TICKET")
+	await frames(7)
+	bind()
+	assert(game.save_slot==ui.book.Slots.KEYS[number])
+
+func audit():
+	var conclusion: String = save.ending()
+	await reopen()
+	for i in [3,2,1,0]:
+		if i!=3: await travel(0 if i==0 else i+7)
+		await meet(i)
+		var line: String = story.cached.line
+		assert(story.L.LINES[line][0]==["semyon","vera","jun","ruta"][i])
+		await say("visit",0,true)
+		assert(save.ending()==conclusion)
+	await switch_to(1)
+	assert(save.data.is_empty() and not c.active and not game.mission.completed)
+	await say("spool",1)
+	await switch_to(0)
+	assert(save.id()=="free" and save.ending()==conclusion)
+	await travel(0)
+	print("SLOTS independent, all four afterwords, restored ",conclusion)
+
 func meet(id: int):
 	var actor = ui.book.person(id)
 	assert(actor!=null)
-	await arrive(actor.global_position+Vector3(0,1,-1.45))
+	for side in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
+		await arrive(actor.global_position+Vector3.UP+side*1.45)
+		if story.cached.actor==actor: return
+	assert(false,"No clear approach for "+str(id))
 
 func say(event: String, choice:=0, cancel_first:=false):
 	await sync()
@@ -107,7 +158,9 @@ func say(event: String, choice:=0, cancel_first:=false):
 	assert(story.cached.event==event and ui.book.action=="OPEN_TICKET" and ui.case_box.has_area())
 	var before: String = save.id()
 	var lens: float = p.camera.fov
-	await tap(ui.case_box.get_center())
+	if event in ["archive","rift"]:
+		await act("USE")
+	else: await tap(ui.case_box.get_center())
 	assert(paused and ui.sheet=="LINE" and not story.opened.is_empty())
 	if cancel_first:
 		await frames(5)
@@ -127,6 +180,26 @@ func say(event: String, choice:=0, cancel_first:=false):
 
 func _north():
 	assert(save.data.is_empty() and game.mission.stage==0 and not c.active)
+	if deep:
+		assert(not story.begin("rift"))
+		await act("VIEW")
+		assert(p.shoulder.enabled)
+		await sync()
+		var stick: Vector2 = ui.stick_pos+Vector2(48,10)
+		finger(stick,true,1)
+		finger(ui.size*.5,true,2)
+		finger(pad.ACTIONS.RUN*ui.size,true,3)
+		assert(pad.touches.size()==3 and p.touch_sprint and p.touch_move.length()>.1)
+		await tap(ui.case_box.get_center())
+		assert(paused and pad.touches.is_empty() and p.touch_move==Vector2.ZERO and not p.touch_sprint)
+		for j in [1,2,3]: finger(stick,false,j)
+		await button("CH1")
+		assert(story.confirm==1)
+		await button("NO")
+		await button("CLOSE")
+		assert(not paused and save.data.is_empty())
+		await act("VIEW")
+		assert(not p.shoulder.enabled)
 	await say("spool",int(other),true)
 	assert(game.get_node("Weather").mode==2)
 	await arrive(Vector3(-2,1,-7))
@@ -142,23 +215,53 @@ func _north():
 	await act("REWIND")
 	assert(save.flag("restore") and game.structure.bodies.is_empty())
 	await say("breach")
+	if deep:
+		await reopen()
+		assert(save.flag("restore") and game.mission.stage==3)
 	for place in (["work","flat"] if other else ["flat","work"]):
 		var door := Vector3(-15,1.3,-.5) if place=="flat" else Vector3(15,1.3,8.5)
 		await arrive(door+Vector3(0,-.36,1.94))
 		await aim(door)
 		await act("USE")
 		await arrive(door+Vector3(0,-.36,-2.))
+		var desk = p.interior_world.active
+		var part := 0 if place=="flat" else 2
+		assert(story.cached.event=="")
+		await arrive(desk.to_global(Vector3(0,1,1.52)))
+		await aim(desk.to_global(desk.point(part)))
+		assert(desk.aim(p)==part)
+		await act("USE")
+		assert(desk.target[part])
 		await say(place)
+		await frames(ceili(rate*.5))
+		await aim(desk.to_global(desk.point(part)))
+		assert(desk.aim(p)==part)
+		await act("REWIND")
+		assert(not desk.target[part] and save.flag(place))
 	await say("rooms",int(not other))
 	await arrive(Vector3(-3.6,1,19))
 	assert(game.mission.completed)
 	await travel(0)
 	await meet(0)
+	if deep:
+		await sync()
+		await tap(ui.case_box.get_center())
+		assert(paused)
+		p.position+=Vector3.RIGHT*6.
+		await frames(4)
+		assert(not paused and story.opened.is_empty() and save.id()=="passenger")
+		await meet(0)
 	await say("passenger",int(other),true)
 	for district in [0,5 if other else 1,3]:
 		if c.district!=district: await travel(district)
 		await arrive(c.relay(district)+Vector3.UP)
 		assert(c.signals&(1<<district))
+	if deep:
+		await sync()
+		await tap(ui.case_box.get_center())
+		await button("CH0")
+		assert(paused and story.confirm==-1 and not story.hint.is_empty())
+		await button("CLOSE")
 	await say("receiver",1)
 	assert(c.signals==255 and save.id()=="reader")
 
@@ -167,14 +270,20 @@ func _run():
 	await enter()
 	session=Engine.get_physics_frames()
 	began=session
-	if save.data.is_empty():
-		await _north()
-		await _capital()
-	elif save.id()=="archive":
-		await travel(8)
-		await _roof(c.chapter)
-	if save.id()=="lantern": await _canal()
-	if save.id()=="press": await _bells()
+	await _north()
+	if deep:
+		await backtrack(3,0)
+		await reopen()
+	await _capital()
+	if deep:
+		await backtrack(8,3)
+		await reopen()
+	await _canal()
+	if deep:
+		await backtrack(9,8)
+		await reopen()
+	await _bells()
+	if deep: await audit()
 	assert(save.id()=="free")
 	print("PASS main.tscn ",save.ending()," rate=",rate," touches=",clicks," loads=",entries," ticks=",Engine.get_physics_frames()-session)
 	game.queue_free()
@@ -279,6 +388,7 @@ func _canal():
 
 func _bells():
 	await travel(10)
+	if deep: await backtrack(10,9)
 	var n = c.night_city
 	for j in 3:
 		await _stop(16000+100*j,87.5)
@@ -324,6 +434,10 @@ func _bells():
 	assert(n.progress==3 and save.harmony()==together)
 	await say("rift",2 if together else int(other),true)
 	assert(n.progress==4 and save.ending()==("chorus" if together else ("stay" if other else "depart")))
+	if deep:
+		await reopen()
+		n = c.night_city
+		assert(n.progress==4 and save.data.checkpoint.event=="rift")
 	await say(save.ending())
 	if together:
 		await _stop(16200,38)

@@ -31,6 +31,9 @@ var was_speaking := false
 var mode := ""
 var tracking := true
 var origin := Vector3.ZERO
+var shot := Basis.IDENTITY
+var focus := Basis.IDENTITY
+var escort := preload("escort.gd").new()
 
 
 func _ready():
@@ -40,17 +43,46 @@ func _ready():
 	book = game.get_node("TouchControls").overlay.book
 	memory.attach(game.world)
 	game.world.history_step.connect(_history)
+	set_process_input(memory.id() in ["archive","rift"])
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
+
+# Intercept only the two original irreversible terminal actions, while
+# their matching story scene is live. Keep USE and REWIND elsewhere intact.
+func _input(event):
+	if not tracking or not opened.is_empty() or get_tree().paused or game.transit.opened: return
+	var episode := memory.id()
+	if episode not in ["archive","rift"]: return
+	if episode=="archive" and (not city.aurelia or city.chapter.stage!=2 or not city.chapter.at(city.chapter.ARCHIVE)): return
+	if episode=="rift" and (not city.night_city or city.night_city.progress!=3 or not _near(PIT,2.6)): return
+	var ui = game.get_node("TouchControls").overlay
+	if event is InputEventKey:
+		if not event.pressed or event.echo or (event.keycode!=KEY_E and (episode!="archive" or event.keycode!=KEY_R)): return
+	elif event is InputEventScreenTouch and ui.controller.enabled:
+		if not event.pressed or event.canceled: return
+		var buttons := ["USE","REWIND"] if episode=="archive" else ["USE"]
+		var hit := false
+		for key in buttons:
+			if event.position.distance_to(ui.size*ui.controller.ACTIONS[key])<=ui.diameter(key)*.5: hit = true
+		if not hit: return
+	else: return
+	refresh()
+	if cached.event==episode:
+		ui.extra()
+		get_viewport().set_input_as_handled()
 
 func _history(action: StringName, item: Dictionary):
 	if memory.data.is_empty() or memory.id()!="breach": return
 	var key: String = item.get("object_id","")
 	if not game.structure.nodes.has(key): return
+	# WorldState is already committing this transaction. Attach knowledge
+	# to its payload without making a second save from a history observer.
+	var facts: Dictionary = memory.data.flags
 	if action==&"record" and item.after.get("destroyed",false):
-		memory.stamp("gap",key)
-	elif action==&"object" and item.before.get("destroyed",true)==false:
-		memory.stamp("restore",key)
+		facts.gap = key
+	elif action==&"object" and item.after.get("destroyed",false) and not item.before.get("destroyed",true):
+		facts.gap = key
+		facts.restore = key
 
 func _goal(label: String, marker:=Vector3.INF):
 	cached.goal = label
@@ -101,7 +133,7 @@ func refresh():
 	cached = {"event":"","line":"","actor":null,"label":"","goal":"","marker":Vector3.INF,"timer":-1.}
 	if memory.data.is_empty():
 		_goal("Прослушай кассету у входа в экспедицию")
-		if not game.replay and not city.active: _give("spool","Включить кассету")
+		if not game.world.transient and not memory.locked and not city.active: _give("spool","Включить кассету")
 		return
 	_observe()
 	var act := E.act(id)
@@ -118,7 +150,8 @@ func refresh():
 		_goal("Заверши экспедицию")
 		return
 	if act!=here or (not city.active and act!=0):
-		_goal("Через Атлас → "+E.ACTS[act])
+		var reason: String = ["Сверь плёнку дома","В списке есть подпись Веры","Смена не слышит ответ","Рута сможет прочесть оттиск"][act]
+		_goal(reason+". Атлас → "+E.ACTS[act])
 		return
 	match act:
 		0: _morozov(id)
@@ -128,6 +161,9 @@ func refresh():
 
 func _morozov(id: String):
 	if id=="breach":
+		if city.active and city.district!=0:
+			_goal("Атлас → Северный · пролом у западного щита.")
+			return
 		if not memory.flag("restore"):
 			if not game.mission.completed and game.mission.stage<2:
 				_goal("Подъезд → щит у западного тротуара. Отключи питание.",
@@ -146,7 +182,13 @@ func _morozov(id: String):
 		var site: String = {"morozov/flat01":"flat","morozov/workshop":"work","morozov/shop":"shop"}.get(room.zone,"")
 		if city.district!=0: _goal("Атлас → Северный")
 		elif room.inside and site!="" and not memory.flag(site):
-			_goal("Осмотри комнату. Следующее решение сохранит обе улики.")
+			var desk = room.active
+			var part := 0 if site=="flat" else 2
+			if not desk: return
+			if not desk.target[part]:
+				_goal("Выдвини ящик под вазой." if part==0 else "Осмотри предмет на рабочем столе.",desk.to_global(desk.point(part)))
+				return
+			_goal("Сравни находку с записью Лики.")
 			_give(site,{"flat":"Слушать кухню","work":"Осмотреть жетон","shop":"Перевернуть ленту"}[site])
 		elif not memory.flag("flat"): _goal("Квартира 01 · открой дверь и послушай кухню.",Vector3(-15,1,-.5))
 		elif not memory.flag("work"): _goal("Мастерская · сравни жетон с билетом.",Vector3(15,1,8.5))
@@ -176,11 +218,14 @@ func _aurelia(id: String):
 	elif id=="coach":
 		_goal("Биржа · поднимись в монорельс и жди объявления.",a.HUB+a.exchange.ENTRY)
 		var t: float = a.clock-a.exchange.arrival
-		if a.direction==a.exchange.RIDING and t>=6. and t<30. and a.exchange.release<0.:
-			var easy: bool = memory.data.relaxed
+		var easy: bool = memory.data.relaxed
+		if easy and memory.flag("on_air") and a.direction==0:
+			_give("coach","Ответить на запись")
+		elif a.direction==a.exchange.RIDING and t>=6. and t<30. and a.exchange.release<0.:
 			if t<17. or easy:
 				cached.timer = -1. if easy else 17.-t
-				_give("coach","Ответить в вагоне")
+				var rider = a.exchange.commute.rider
+				_give("coach","Ответить в вагоне","coach",rider if rider.seated else null)
 			else: _give("late","Разобрать эхо")
 		elif memory.flag("on_air") and a.direction==0: _give("late","Запись диспетчера")
 	elif id=="catalogue":
@@ -233,7 +278,9 @@ func _xinhai(id: String):
 			_goal("Сверь путь парома · "+city.canal.STATIONS[city.canal.step],city.canal.target())
 		else:
 			_goal("Сядь в экспресс. Выбери, где вернуть свет.",Vector3(12011.4,1,32))
-			if memory.flag("outage"): _give("express","Распределить свет")
+			if memory.flag("outage"):
+				_goal("Сады или Верфь · реши, куда позвать смену.")
+				_give("express","Распределить свет")
 	elif id=="shift":
 		var first: int = memory.data.paths.first
 		var grid: int = rail.grid
@@ -283,6 +330,10 @@ func _noctis(id: String):
 					return
 		if street.delivery<3:
 			_goal("Оттиск идёт против хода часов · "+street.TASKS[street.delivery],BRIDGE+Vector3.RIGHT*(100*(2-street.delivery)))
+			if not memory.flag("walk"):
+				escort.sample(street,p.global_position)
+				if is_instance_valid(escort.answer):
+					_give("walk","Слушать под мостом","walk",escort.answer)
 		else: _talk(3,"press","Разобрать оттиск")
 	elif id in ["mirror","peal"]:
 		if night.court==0:
@@ -315,6 +366,17 @@ func _noctis(id: String):
 			_goal("У края Разлома выбери исход.",PIT)
 			if _near(PIT): _give("rift","Решить судьбу рейса")
 
+func optional() -> Array:
+	var id := memory.id()
+	var goals := []
+	if id in ["answer","credits","free"]: return goals
+	var act := E.act(id)
+	if id=="press" and not memory.flag("walk"):
+		goals.append("Иди рядом с подмастерьем по открытому мосту, затем остановись у него.")
+	if not memory.flag(["shop","coffee","water","letter"][act]) and id in ["rooms","catalogue","crossing","peal"]:
+		goals.append(E.OPTIONAL[act])
+	return goals
+
 func snapshot(locale := "ru") -> Dictionary:
 	refresh()
 	var id := memory.id()
@@ -322,9 +384,10 @@ func snapshot(locale := "ru") -> Dictionary:
 	var live: Dictionary = memory.data
 	var key: String = opened.get("line",cached.line)
 	return {"episode":id,"act":E.act(id)+1,"title":E.TITLES[id],"required":[cached.goal],
-		"optional":[E.OPTIONAL[E.act(id)]],"clues":live.get("flags",{}).duplicate(true),
+		"optional":optional(),"clue":live.get("scene",""),"clues":live.get("flags",{}).duplicate(true),
 		"choices":live.get("choices",{}).duplicate(true),"relationships":live.get("trust",{}).duplicate(),
-		"paths":live.get("paths",{}).duplicate(),"notice":live.get("notice",""),"ending":memory.ending(),
+		"paths":live.get("paths",{}).duplicate(),"phase":"line" if not opened.is_empty() else live.get("phase","start"),
+		"checkpoint":live.get("checkpoint",{}).duplicate(true),"notice":live.get("notice",""),"ending":memory.ending(),
 		"markers":[{"world":at,"caption":cached.goal}] if at.is_finite() else [],
 		"offer":cached.event,"seconds":cached.timer,"speaker":L.LINES[key][0] if key!="" else "",
 		"line_id":key,"subtitle":L.text(key,locale) if key!="" else "",
@@ -348,7 +411,7 @@ func begin(event: String, replay_key := "") -> bool:
 			if entry.line==replay_key: known = true
 		if not known: return false
 		opened = {"event":"replay","line":replay_key,"actor":null}
-	elif event=="spool" and memory.data.is_empty():
+	elif event=="spool" and memory.data.is_empty() and not game.world.transient and not memory.locked:
 		opened = {"event":"spool","line":"spool","actor":null}
 	elif event!="" and cached.event==event:
 		opened = cached.duplicate()
@@ -365,6 +428,12 @@ func begin(event: String, replay_key := "") -> bool:
 	lens = get_viewport().get_camera_3d()
 	if not lens: lens = p.camera
 	fov = lens.fov
+	shot = lens.global_basis
+	focus = shot
+	if is_instance_valid(witness):
+		var offset: Vector3 = witness.global_position+Vector3.UP*(1.18 if witness.seated else 1.53)-lens.global_position
+		if offset.length_squared()>.04 and -shot.z.dot(offset.normalized())>.62:
+			focus = Basis.looking_at(offset,Vector3.UP)
 	pose_age = 0.
 	mode = memory.id()
 	set_process(true)
@@ -382,6 +451,7 @@ func _process(dt: float):
 	var u := smoothstep(0.,.5,pose_age)
 	var ease := u*(1.-smoothstep(1.8,2.4,pose_age))
 	lens.fov = fov-3.6*ease
+	lens.global_basis = shot.slerp(focus,ease*.75)
 	if is_instance_valid(witness) and witness.is_inside_tree() and witness is Actor:
 		var offset: Vector3 = witness.to_local(p.global_position)
 		var yaw := clampf(atan2(-offset.x,-offset.z),-.72,.72)
@@ -392,7 +462,9 @@ func _process(dt: float):
 
 func cancel():
 	if opened.is_empty(): return
-	if is_instance_valid(lens): lens.fov = fov
+	if is_instance_valid(lens):
+		lens.fov = fov
+		if lens.is_inside_tree(): lens.global_basis = shot
 	if is_instance_valid(witness):
 		witness.transform = start_pose
 		if witness is Actor:
@@ -469,6 +541,7 @@ func answer(number: int, accept := false) -> bool:
 		hint = memory.error
 		return false
 	_effect(event,number)
+	set_process_input(memory.id() in ["archive","rift"])
 	cancel()
 	changed.emit()
 	return true
