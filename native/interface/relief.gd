@@ -32,6 +32,27 @@ var build_us:=0
 var section_mask:=0
 var roof_open:=false
 var zoom := 100.
+var basin:MeshInstance3D
+
+func whole():
+	if not basin:
+		basin=MeshInstance3D.new()
+		basin.mesh=load("res://native/country/relief.res")
+		var ink:=StandardMaterial3D.new()
+		ink.vertex_color_use_as_albedo=true
+		ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.cull_mode=BaseMaterial3D.CULL_DISABLED
+		basin.material_override=ink
+		add_child(basin)
+	basin.visible=true
+	var towns:Dictionary=basin.mesh.get_meta("towns")
+	for k:Vector3i in towns:
+		if not window.intersects(Rect2(k.y*400,k.z*400,400,400).grow(58)): continue
+		for i in 3:
+			var source:PackedFloat32Array=towns[k][i]
+			buffers[i].append_array(source)
+			count+=source.size()/16
+
 
 func _init():
 	world_3d = World3D.new()
@@ -86,15 +107,18 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	var pixels := Vector2i((area.size*minf(ratio,1024./area.size.x)).ceil())
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
+	if c==5:
+		var geo=preload("../country/geo.gd")
+		focus_y=geo.height(center)*clampf(1.-r/1200.,0.,1.)
 	var aspect := area.size.x/area.size.y
 	cam.fov = minf(31.,rad_to_deg(2.*atan(r/200.)))
-	var distance := r/tan(deg_to_rad(cam.fov)*.5)
+	var distance := maxf(570. if c==5 else 0.,r/tan(deg_to_rad(cam.fov)*.5))
 	var az := Basis(Vector3.UP,yaw)
 	var tilt := PI*.5 if flat else deg_to_rad(pitch)
 	var point := Vector3(center.x,focus_y,center.y)
 	cam.near = maxf(.3,distance*.002)
 	cam.far = distance*5.+400.
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat else Camera3D.PROJECTION_PERSPECTIVE
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat or c==5 else Camera3D.PROJECTION_PERSPECTIVE
 	cam.size = r*2.
 	cam.position = point+az*Vector3(0,sin(tilt),cos(tilt))*distance
 	cam.look_at(point,az*Vector3.FORWARD)
@@ -117,7 +141,13 @@ func ground(p: Vector2) -> Vector2:
 	var uv := (p-frame.position)/frame.size*Vector2(size)
 	var a := cam.project_ray_origin(uv)
 	var b := cam.project_ray_normal(uv)
-	return G.xz(a+b*((focus_y-a.y)/b.y))
+	var pos:=G.xz(a+b*((focus_y-a.y)/b.y))
+	if city==5:
+		var geo=preload("../country/geo.gd")
+		for i in 4:
+			var y:=maxf(geo.SEA,geo.height(pos))
+			pos=G.xz(a+b*((y-a.y)/b.y))
+	return pos
 
 func screen(p: Vector2,y:=0.) -> Vector2:
 	var v := Vector3(p.x,y,p.y)
@@ -127,7 +157,9 @@ func screen(p: Vector2,y:=0.) -> Vector2:
 func rebuild(locks: Array):
 	count=0
 	for data in buffers: data.clear()
-	if city==4:
+	if basin: basin.visible=false
+	if city==5: whole()
+	elif city==4:
 		block(0,0,2160,2160,1,-1.38,LAND)
 		for a in pacific:
 			var p: Vector3 = a.get_center()

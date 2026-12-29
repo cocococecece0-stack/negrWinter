@@ -166,6 +166,7 @@ func _save_weather(mode: int) -> void:
 	world.save_world()
 
 func _physics_process(_delta: float) -> void:
+	if districts and districts.active and districts.country.G.margin(districts.country.G.xz(districts.country.current()),districts.country.frame)>0.: return
 	if player.position.y < -4:
 		if districts != null and districts.active:
 			districts.travel(districts.district)

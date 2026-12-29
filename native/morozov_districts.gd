@@ -1,5 +1,7 @@
 extends Node3D
-## Horizontal coordinates are metres. A separate island hosts the Aurelia pilot.
+## Gameplay addresses in metres. Country maps each legacy chart to world coordinates.
+const Geo=preload("res://native/country/geo.gd")
+var country:=preload("res://native/country/reach.gd").new()
 const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал","Синьхай","Ноктис"]
 const Plan = preload("res://native/horizon/parcel.gd")
 const CENTERS := Plan.CENTERS
@@ -82,8 +84,8 @@ func configure(owner_scene):
 	basic.set_shader_parameter("metal_arm", preload("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
 	_street_surfaces(0)
 	signals = int(scene.world.progress.get("relays",0)) & 255
-	_ground(Vector3(1000,-.34,2000),8000)
-	_ground(Aurelia.HUB-Vector3.UP*.34,2000)
+	_ground(Vector3(1000,-.34,2000),8100)
+	_ground(Aurelia.HUB-Vector3.UP*.34,2100)
 	pin = Node3D.new()
 	add_child(pin)
 	var beacon := MeshInstance3D.new()
@@ -101,6 +103,7 @@ func configure(owner_scene):
 	pin.add_child(beacon)
 	pin.hide()
 	horizon.setup(self)
+	country.setup(self)
 	var weather = scene.get_node("Weather")
 	weather.weather_changed.connect(_weather_light)
 	_weather_light(weather.mode)
@@ -214,6 +217,9 @@ func _build(key: Vector2i):
 	tiles[key] = body
 	var id := region(body.position)
 	if id==10: return
+	if Geo.margin(Geo.xz(Geo.address(body.position,id)),Geo.chart(id))>0.:
+		body.set_meta("parcels",[])
+		return
 	var lots := Plan.survey(key)
 	body.set_meta("parcels",lots)
 	if id==9:
@@ -328,7 +334,8 @@ func stream(p: Vector3):
 		for yard in line.yards: yard.terminal.sync_cell()
 	horizon.move(center)
 
-func travel(i: int) -> bool:
+func travel(i: int, arrival:=Vector3.INF) -> bool:
+	if (country.driving() or country.rail.riding) and not country.crossing: return false
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
@@ -353,6 +360,7 @@ func travel(i: int) -> bool:
 		line = null
 		if i!=9: canal.roofs.release()
 	active = true
+	country.chart(i)
 	if i!=district and (i>=8 or district>=8): _street_surfaces(i)
 	district = i
 	aurelia = i == 8
@@ -371,18 +379,20 @@ func travel(i: int) -> bool:
 		add_child(chapter)
 		chapter.setup(self)
 		if chapter.stage == 2: p = Aurelia.HUB + Aurelia.DECK
+	if arrival.is_finite(): p=arrival
 	stream(p)
 	scene.player.position = p
-	scene.player.velocity = Vector3.ZERO
-	scene.player.rotation = Vector3.ZERO
-	scene.player.look_at(relay(i)+Vector3.UP,Vector3.UP)
-	if aurelia and chapter.stage > 0:
-		scene.player.look_at(Aurelia.HUB+chapter.goal(),Vector3.UP)
-	scene.player.camera.rotation = Vector3.ZERO
+	if not arrival.is_finite():
+		scene.player.velocity = Vector3.ZERO
+		scene.player.rotation = Vector3.ZERO
+		scene.player.look_at(relay(i)+Vector3.UP,Vector3.UP)
+		if aurelia and chapter.stage > 0:
+			scene.player.look_at(Aurelia.HUB+chapter.goal(),Vector3.UP)
+		scene.player.camera.rotation = Vector3.ZERO
 	if i==10:
 		night_city = Noctis.new()
 		add_child(night_city)
-		night_city.setup(self)
+		night_city.setup(self,arrival.is_finite())
 	scene.get_node("Snowfall").visible = not aurelia and not xinhai and i!=10
 	scene.get_node("Snowfall").particles.restart()
 	scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
@@ -410,17 +420,18 @@ func _process(_delta: float):
 
 func _physics_process(dt: float):
 	if not is_instance_valid(scene): return
+	if active and country.tick(dt): return
 	if night_city:
 		night_city.update(scene.player)
 		return
 	var p: Vector3 = scene.player.position
 	if xinhai:
-		p.x = clampf(p.x,11751.,12249.)
-		p.z = clampf(p.z,-349.,349.)
+		if not active: p.x = clampf(p.x,11751.,12249.)
+		if not active: p.z = clampf(p.z,-349.,349.)
 		if p.y < -3.:
 			p = Xinhai.HUB+Vector3(0,1,43)
 			scene.player.velocity = Vector3.ZERO
-	else:
+	elif not active:
 		p.x = clampf(p.x,7001 if aurelia else -2999,8999 if aurelia else 4999)
 		p.z = clampf(p.z,-999 if aurelia else -1999,999 if aurelia else 5999)
 	scene.player.position = p
@@ -445,6 +456,7 @@ func _physics_process(dt: float):
 		seconds = 6
 
 func status() -> String:
+	if country.outside: return country.blocked if country.blocked else "Межгород · Свободный путь"
 	if night_city: return night_city.status(scene.player)
 	if xinhai: return canal.status(scene.player,self)
 	var title := str(NAMES[district])

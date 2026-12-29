@@ -22,6 +22,7 @@ var bounded := false
 var tick := 0
 var serial := ""
 var pin_origin:=""
+var overland:=preload("../country/path.gd").new()
 var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
@@ -136,8 +137,14 @@ func sync(scene,book):
 	if book!=null and book.has_method("track"): book.track(self)
 	target = pin if pin.is_finite() else flat(goal3)
 	if pin.is_finite(): goal_name = "Моя отметка"
+	if city.country.rail.riding:
+		aboard=true
+		var train=city.country.rail
+		chapter=train.G.LANDMARKS[train.index]
+		status="Поезд\n"+("Морозов" if train.reverse else "Синьхай")+" · %d с · "%ceili((train.duration-train.elapsed)/(3. if train.fast else 1.))+train.nameplate()
 	span = 98. if aboard else (52. if night else 74.)
-	gps.update(self,city)
+	if not city.country.outside: gps.update(self,city)
+	overland.guide(self,city)
 	update_actions(scene)
 	tick+=1
 
@@ -147,6 +154,18 @@ func update_actions(scene):
 	door = ""
 	can_break = false
 	can_rewind = false
+	if city.country.rail.near or city.country.rail.riding:
+		door=city.country.rail.nameplate()
+		return
+	if city.country.driving():
+		if absf(city.country.tour.car.velocity)<.35: door="Выйти из GT"
+		return
+	if city.country.sites.selected>=0:
+		door=city.country.sites.action()
+		return
+	if city.country.near_car():
+		door="Сесть в Pacific GT"
+		return
 	if aboard:
 		if city.aurelia and city.chapter.direction==city.chapter.exchange.RIDING and city.chapter.clock<city.chapter.exchange.arrival and city.chapter.clock-city.chapter.exchange.began>1.8 and city.chapter.exchange.release<0.:
 			door = "Отменить поездку"

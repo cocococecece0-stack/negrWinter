@@ -36,7 +36,7 @@ func _ensure_tower():
 	tower.visible = true
 	spill.rebuild()
 
-func setup(manager):
+func setup(manager, approach:=false):
 	city = manager
 	position = HUB
 	var saved = city.scene.world.progress.get(KEY,0)
@@ -48,7 +48,7 @@ func setup(manager):
 	add_child(spill)
 	spill.setup(self)
 	_refresh()
-	_arrive(mini(progress,2),false)
+	if not approach: _arrive(mini(progress,2),false)
 
 func _block(body, items: Array, at: Vector3, size: Vector3, tint: Color):
 	items.append([at,size,tint,4])

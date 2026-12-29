@@ -108,7 +108,13 @@ func boot():
 			S.arrival=-1
 			if game.mission.completed and not game.districts.active and not game.transit.opened:
 				game.transit.toggle()
-				if game.transit.opened: game.transit.choose(destination)
+				if game.transit.opened:
+					var road=game.world.progress.get("open_road_v1")
+					game.transit.choose(destination)
+					var reach=game.districts.country
+					if reach.rail.KEY in game.world.progress:
+						reach.rail.resume(reach,game.world.progress[reach.rail.KEY])
+					else: reach.resume(road)
 		return
 	if game.smoke: return
 	O.apply(game,false)

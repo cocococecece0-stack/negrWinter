@@ -5,6 +5,7 @@ enum Road { ASPHALT, RAIN, SNOW, ICE }
 const GRIP := [1., .74, .56, .34]
 const HEIGHT := .445
 const RADIUS := .438
+var road_query:=Callable()
 var pedal := 0.
 var slip := 0.
 var yaw_rate := 0.
@@ -69,7 +70,15 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	var rear := Vector3(sin(yaw),0,cos(yaw))
 	var right := Vector3(rear.z,0,-rear.x)
 	var next: Vector3 = car.position-(rear*cos(slip)+right*sin(slip))*v*dt
-	if absf(next.x)>1075. or absf(next.z)>1075. or blocked(car,next,right,rear):
+	if road_query.is_valid():
+		if road_query.call(next-car.position,yaw):
+			car.heading=yaw
+			car.wheel_roll=fposmod(car.wheel_roll+v*dt/RADIUS,TAU)
+		else:
+			car.velocity=0.
+			slip=0.
+			yaw_rate=0.
+	elif absf(next.x)>1075. or absf(next.z)>1075. or blocked(car,next,right,rear):
 		# Approach the true contact point even if the first blocked step
 		# was long. Never rotate a stopped corner through the obstacle.
 		if absf(next.x)<=1075. and absf(next.z)<=1075. and not blocked(car,car.position,right,rear):

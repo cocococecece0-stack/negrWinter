@@ -14,10 +14,16 @@ var touch_sprint := false
 var touch_jump := false
 var last_breach := ""
 var viewmodel: Node3D
+var driver
+var passenger
 var shoulder: Node3D
 var interior_world: Node
 
 func toggle_view():
+	if passenger: return
+	if driver:
+		driver.car.cockpit=not driver.car.cockpit
+		return
 	if not is_physics_processing(): return
 	if not shoulder:
 		shoulder = preload("res://native/living/shoulder.gd").new()
@@ -62,6 +68,9 @@ func configure(s: Node3D, i: Node3D, w: Node) -> void:
 	interior_world.setup(self)
 
 func apply_look(relative: Vector2) -> void:
+	if driver:
+		driver.look(relative)
+		return
 	viewmodel.look_impulse(relative)
 	rotate_y(-relative.x * mouse_sensitivity)
 	camera.rotate_x(-relative.y * mouse_sensitivity)
@@ -75,6 +84,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 			KEY_X: toggle_view()
+			KEY_K:
+				var district=get_parent().get_node_or_null("Districts")
+				if district: district.country.call_car()
 			KEY_E:
 				interact_aimed()
 			KEY_F:
@@ -83,6 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				rewind_aimed()
 
 func _physics_process(delta: float) -> void:
+	if driver or passenger: return
 	if not is_on_floor():
 		velocity.y -= 18.0 * delta
 	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
@@ -139,6 +152,13 @@ func _city_action(rewind: bool) -> bool:
 	return false
 
 func interact_aimed() -> bool:
+	if driver: return driver.leave()
+	var yards=get_parent().get_node_or_null("Districts")
+	if yards and (yards.country.rail.interact() or yards.country.sites.use()): return true
+	var manager=get_parent().get_node_or_null("Districts")
+	if manager and manager.country.near_car():
+		manager.country.tour.board()
+		return true
 	if _city_action(false): return true
 	var id := aimed_id()
 	if interiors.devices.has(id):
