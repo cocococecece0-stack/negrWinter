@@ -40,6 +40,7 @@ func _transition(data: Dictionary):
 	inside = data.get("inside",false)
 	_shelter(inside and data.get("city",-1)==0)
 	if next==zone: return
+	if player.life: player.life.grip.clear()
 	if active:
 		if hint: hint.hide()
 		active.free()
@@ -92,11 +93,20 @@ func _physics_process(dt: float):
 		close=(stock.front and stock.front.global_position.distance_squared_to(eye)<10.) or (stock.extra and stock.extra.global_position.distance_squared_to(eye)<6.)
 	if inside and close and player.is_physics_processing():
 		i = active.aim(player)
+	if player.life and player.life.grip.held:
+		_display("Действие · Вернуть на место")
+		return
 	if i<0:
 		_feedback()
 		return
 	var controls := "Действие" if Fixture.Visual.mobile() else "E"
-	_display(controls+"  ·  "+active.prompt(i))
+	var text: String = controls+"  ·  "+active.prompt(i)
+	if player.life and active is Fixture:
+		var clue: String = player.life.echoes.clue(zone,active,i)
+		if i==2 and not active.target[2] and clue.is_empty(): clue = "Удерживайте, чтобы взять"
+		if not player.life.message.is_empty(): clue = player.life.message
+		if not clue.is_empty(): text += "\n"+clue
+	_display(text)
 
 func _feedback():
 	var life = player.life
@@ -125,6 +135,7 @@ func _display(text: String):
 	hint.show()
 
 func try_use(rewind: bool) -> bool:
+	if player.life and player.life.grip.put(rewind): return true
 	if not active or not inside: return false
 	var i: int = active.aim(player)
 	if i<0: return false
@@ -132,7 +143,13 @@ func try_use(rewind: bool) -> bool:
 		var place=active.seat if i==4 else active.stock.extra
 		if not rewind or place.sitting: place.toggle(player)
 		return true
-	if active.activate(i,rewind):
+	var ok: bool
+	if player.life and active is Fixture:
+		ok = player.life.echoes.use(zone,active,i,rewind)
+		if ok and not rewind and i==2: player.life.grip.arm(active)
+	else:
+		ok = active.activate(i,rewind)
+	if ok:
 		player.viewmodel.play_action("rewind" if rewind else "interact")
 	# Never pass a targeted rewind without history on to a different quest/object.
 	return true

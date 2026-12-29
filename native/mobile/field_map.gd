@@ -138,6 +138,10 @@ func update_actions(scene):
 		if city.aurelia and city.chapter.direction==city.chapter.exchange.RIDING and city.chapter.clock<city.chapter.exchange.arrival and city.chapter.clock-city.chapter.exchange.began>1.8 and city.chapter.exchange.release<0.:
 			door = "Отменить поездку"
 		return
+	if p.life and p.life.grip.held:
+		door = "Вернуть на место"
+		can_rewind = true
+		return
 	var inside = p.interior_world
 	if inside and inside.active and inside.inside:
 		var i: int = inside.active.aim(p)

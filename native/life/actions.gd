@@ -1,6 +1,8 @@
 extends Node
 ## Optional world interactions. The mission, venue, seat and vehicle handlers
 ## retain first refusal. The field guide consumes a read-only prompt.
+var echoes := preload("res://native/life/echoes.gd").new()
+var grip := preload("res://native/life/grip.gd").new()
 var climate
 var scene
 var player
@@ -21,6 +23,8 @@ func setup(node):
 	player = scene.player
 	pool = node.get_node("PropResponse")
 	player.life = self
+	echoes.setup(self)
+	grip.setup(self)
 	scene.world.after_rewind.connect(_after)
 
 func _after(kind: StringName, ids: Array):
@@ -33,12 +37,13 @@ func notify(text: String, duration := 2.2):
 	until = climate.clock.seconds+duration
 
 func free_hands() -> bool:
-	if scene.transit.opened or not player.is_physics_processing() or not player.is_inside_tree(): return false
+	if grip.held or scene.transit.opened or not player.is_physics_processing() or not player.is_inside_tree(): return false
 	var stream = player.interior_world
 	if stream.inside and stream.active and stream.active.aim(player)>=0: return false
 	return player.aimed_id().is_empty()
 
 func _physics_process(dt: float):
+	grip.update(dt)
 	if district!=climate.journal.sector():
 		district = climate.journal.sector()
 		message = ""
