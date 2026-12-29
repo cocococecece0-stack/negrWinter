@@ -88,6 +88,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
 	var aspect := area.size.x/area.size.y
+	cam.fov = minf(31.,rad_to_deg(2.*atan(r/200.)))
 	var distance := r/tan(deg_to_rad(cam.fov)*.5)
 	var az := Basis(Vector3.UP,yaw)
 	var tilt := PI*.5 if flat else deg_to_rad(pitch)
@@ -127,6 +128,7 @@ func rebuild(locks: Array):
 	count=0
 	for data in buffers: data.clear()
 	if city==4:
+		block(0,0,2160,2160,1,-1.38,LAND)
 		for a in pacific:
 			var p: Vector3 = a.get_center()
 			if window.has_point(G.xz(p)):

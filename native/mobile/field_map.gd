@@ -21,9 +21,11 @@ var dirty := true
 var bounded := false
 var tick := 0
 var serial := ""
+var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
 	pin=value
+	if pin!=gps.pending: gps.select(pin,roundi(altitude),0)
 	source=Vector2.INF
 	if pin.is_finite():
 		scene.world.progress[pin_key]=[pin.x,pin.y]
@@ -41,11 +43,14 @@ func read_pin(scene):
 
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	super.draw(c,p,r,center,range_m)
+	if heading_up: c.draw_set_transform(p-p.rotated(-bearing),-bearing)
 	for i in range(0,borders.size(),2):
 		segment(c,p,r-2.,(borders[i]-center)*r/range_m,(borders[i+1]-center)*r/range_m,Color("dfc58598"),1.5)
 	for point in locks:
 		var d := (point-center)*r/range_m
 		if d.length()<r-10.: Glass.icon(c,"close",p+d,24,Color("ff9477"))
+
+	if heading_up: c.draw_set_transform(Vector2.ZERO)
 
 func watch(_id: String, _data: Dictionary):
 	dirty = true
@@ -61,9 +66,12 @@ func sync(scene,book):
 	var deck := roundi(altitude/3.)
 	var slot := "waypoint/v1/%d/%d"%[current,int(altitude>25.)]
 	if current!=region or slot!=pin_key:
+		var carry := gps.pending.is_finite() and pin==gps.pending and gps.G.family(current)==gps.G.family(region)
 		region = current
 		pin_key = slot
-		read_pin(scene)
+		if not carry:
+			read_pin(scene)
+			gps.select(pin,roundi(altitude),0)
 		dirty = true
 	var night = city.night_city
 	var key := str([city.center,deck,night.progress if night else -1,night.streets.bits if night else -1,scene.world.next_event_id])
@@ -121,10 +129,7 @@ func sync(scene,book):
 	target = pin if pin.is_finite() else flat(goal3)
 	if pin.is_finite(): goal_name = "Моя отметка"
 	span = 98. if aboard else (52. if night else 74.)
-	if aboard or eye.distance_to(target)>225. or absf(altitude)>1.2 and not bounded:
-		route.clear()
-		source = Vector2.INF
-	else: path(.42)
+	gps.update(self,city)
 	update_actions(scene)
 	tick+=1
 

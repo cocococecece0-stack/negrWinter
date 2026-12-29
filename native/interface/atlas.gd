@@ -12,6 +12,7 @@ var moved := false
 var used := []
 var selected := []
 var page := 0
+var method:=0
 var tab := 0
 var search: LineEdit
 var visible_rows := []
@@ -26,6 +27,7 @@ var notice := ""
 func start(h):
 	current=G.family(h.chart.region)
 	city=current
+	method=h.chart.gps.method
 	board=Board.new()
 	h.add_child(board)
 	board.name="AtlasRelief"
@@ -91,6 +93,10 @@ func draw(h):
 	if active:
 		var on_deck: bool=deck<0 or absf(c.altitude-deck)<6.
 		if on_deck:
+			for i in range(1,c.gps.transfer.size()):
+				var a:=board.screen(c.gps.transfer[i-1])
+				var b:=board.screen(c.gps.transfer[i])
+				if a.is_finite() and b.is_finite(): c.map_line(h,area.grow(-4),a,b,Glass.GOLD,4.)
 			for i in range(1,c.route.size()):
 				var a:=board.screen(c.route[i-1],board.focus_y)
 				var b:=board.screen(c.route[i],board.focus_y)
@@ -126,10 +132,11 @@ func draw(h):
 	var message: String="Обзор города"
 	if active:
 		message="Коснитесь места"
-		if c.target.is_finite(): message="Проход недоступен" if c.route.is_empty() else "%d м  ·  GPS"%roundi(metres(c.route))
+		if c.target.is_finite(): message=c.gps.why if c.route.is_empty() else "%d м  ·  "%roundi(c.gps.metres)+(c.gps.advice if c.gps.advice else c.gps.cue)
 	if notice: message=notice
 	Glass.text(h,rail.position+Vector2(4,48),message,side-8,17,MINT)
 	var rows: Array = [[["OUT","−"],["IN","+"],["FIT","Весь"]],[["TOP","3D" if board.flat else "План"],["ROT","↻ 30°"],["TILT","Угол"]]]
+	if city in [1,2] and active: rows.append([["METHOD",["Пешком","Экспресс","Паром","Монорельс"][method]+"  ›"]])
 	if city==3: rows.append([["DECK","Ярус   "+("все" if deck<0 else str(deck)+" м")]])
 	rows.append([["HOME","Я"],["CLEAR","К заданию"]])
 	if selected: rows.append([["GO","Маршрут" if active else "Город"],["STAR","Убрать" if selected in saved("fav") else "Сохранить"]])
@@ -244,6 +251,9 @@ func choose(h,key:String):
 			"NEXT": page+=1
 			"DECK": deck=[0,32,64,-1][[-1,0,32,64].find(deck)]
 			"STAR": remember("fav")
+			"METHOD":
+				method=(method+1)%3 if city==2 else (3 if method==0 else 0)
+				if selected: navigate(h)
 			"GO": navigate(h)
 	search.visible=query
 	limit(h)
@@ -253,9 +263,7 @@ func navigate(h):
 	if city!=current:
 		notice="Смените город в Атласе"
 		return
-	if city==3 and absf(selected[3]-h.chart.altitude)>8.:
-		notice="Нужен другой ярус"
-		return
+	h.chart.gps.select(selected[1],int(selected[3]),method)
 	h.chart.place_pin(h.scene,selected[1])
 	h.sync()
 	remember("recent")

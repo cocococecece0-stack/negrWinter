@@ -125,6 +125,8 @@ func _draw():
 	var cp := p+Vector2(103,103)
 	chart.draw(self,cp,100.,chart.eye,chart.span)
 	var distance := "" if not chart.target.is_finite() else "   ·   %d м"%roundi(chart.eye.distance_to(chart.target))
+	if chart.target.is_finite():
+		distance = "   ·   "+(chart.gps.why if chart.route.is_empty() else "%d м  "%roundi(chart.gps.metres)+chart.gps.cue)
 	var label := chart.chapter
 	var subtitle := chart.goal_name
 	var title := "Курьер   ·   "+label

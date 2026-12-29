@@ -10,6 +10,7 @@ var route := PackedVector2Array()
 var eye := Vector2.ZERO
 var target := Vector2.INF
 var bearing := 0.
+var heading_up := false
 var span := 83.
 var source := Vector2.INF
 var last_goal := Vector2.INF
@@ -29,7 +30,7 @@ func block(b: AABB):
 func avenue(game):
 	eye = flat(game.hero.position)
 	bearing = -game.yaw
-	span = 115. if game.car.occupied else 73.
+	span = clampf(105.+absf(game.car.velocity)*2.4,105.,202.) if game.car.occupied else 73.
 	var objective = game.goal()
 	target = pin if pin.is_finite() else (flat(objective) if objective!=null else Vector2.INF)
 	if last_build.distance_to(eye)>28 or layer!=game.stage or revision!=game.city.solids.size():
@@ -110,6 +111,7 @@ static func segment(c: CanvasItem,p: Vector2,r: float,a: Vector2,b: Vector2,col:
 	if hi>lo: c.draw_line(p+a+dir*lo,p+a+dir*hi,col,w)
 
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
+	if heading_up: c.draw_set_transform(p-p.rotated(-bearing),-bearing)
 	var k := r/range_m
 	c.draw_circle(p,r,Color("32393eea"),true,-1,true)
 	if channel:
@@ -139,7 +141,8 @@ func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 		var s := d.orthogonal()
 		c.draw_colored_polygon(PackedVector2Array([p+here+d*14,p+here-d*9+s*9,p+here-d*6,p+here-d*9-s*9]),Color("96d4ff"))
 	c.draw_arc(p,r,0,TAU,72,Color("d1dbd8ba"),2.,true)
-	Glass.text(c,p+Vector2(-14,-r+13),"N",28,16,Glass.PEARL,true)
+	if heading_up: c.draw_set_transform(Vector2.ZERO)
+	Glass.text(c,p+Vector2(0,-r+13).rotated(-bearing if heading_up else 0.)-Vector2(14,0),"N",28,16,Glass.PEARL,true)
 	var metres := 10. if range_m<130. else 50.
 	var line := minf(r*.56,metres*k)
 	c.draw_line(p+Vector2(-line/2,r-14),p+Vector2(line/2,r-14),Glass.PEARL,2.)
