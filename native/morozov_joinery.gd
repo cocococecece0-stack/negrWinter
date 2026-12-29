@@ -24,8 +24,9 @@ static func dress(m: Kit, label: String, accent: Color):
 		m.box(Vector3(.93*s,1.3,3.34),Vector3(.18,2.6,.19),DARK,Kit.ASH)
 	m.box(Vector3(0,2.93,-3.32),Vector3(7.66,.19,.12),CREAM)
 	m.box(Vector3(0,2.71,0),Vector3(.35,.064,.35),LAMP,Kit.LIGHT)
-	m.box(Vector3(0,2.48,-3.32),Vector3(1.42,.48,.035),accent,Kit.PAINT)
+	m.box(Vector3(0,2.53,-3.32),Vector3(1.42,.31,.035),accent,Kit.PAINT)
 	if flat:
+		preload("res://native/interior_world/winter_window.gd").trim(m,accent,12 if label=="Flat 01" else 8)
 		_flat(m,label=="Flat 02",accent)
 	elif label=="Shop":
 		_grocery(m)
