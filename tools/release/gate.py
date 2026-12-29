@@ -27,6 +27,15 @@ def jobs(group):
         for mode in ('touch', 'pc'):
             yield 'main-' + mode, ['--headless', '--max-fps', '60', '--quit-after', '480',
                                     '--', '--' + mode, '--smoke'], 'WINTER PASS', 120
+    if group == 'soak':
+        yield 'soak', ['--headless','--fixed-fps','30','--script','tools/release/soak.gd',
+                       '--','--touch','--release-qa'], 'PASS 1200s', 600
+        return
+    if group in ('full', 'routes'):
+        for name,path,marker in [('aurelia-audit','aurelia_art/audit','PASS: all streamed tiles'),
+                                 ('interiors','authentic/routes','INTERIOR_ROUTES rooms='),
+                                 ('visits','authentic/visits','GUEST_VISITS guests=7')]:
+            yield name,['--headless','--fixed-fps','60','--script','tools/'+path+'.gd','--','--touch'],marker,360
     specs = sorted(Path('native/tests').glob('*.gd')) if group in ('quick', 'full') else []
     if group in ('quick','full'):
         specs.append(Path('tools/release/recovery.gd'))
@@ -87,8 +96,10 @@ def run(cmd, log, env, timeout, marker):
 
 def main():
     os.chdir(ROOT)
+    (ROOT/"build").mkdir(exist_ok=True)
+    (ROOT/"build"/".gdignore").touch()
     parser = argparse.ArgumentParser()
-    parser.add_argument('group', choices=['import', 'quick', 'routes', 'full'])
+    parser.add_argument('group', choices=['import', 'quick', 'routes', 'full', 'soak'])
     parser.add_argument('--only', help='regular expression for names')
     parser.add_argument('--out', type=Path, default=Path('build/qa'))
     parser.add_argument('--godot', default=os.getenv('GODOT', 'godot'))
