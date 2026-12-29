@@ -325,6 +325,7 @@ func use(player) -> bool:
 			player.set_physics_process(false)
 			lift.position.y = UP if high else 0.
 			boarding_offset = player.global_position-lift.global_position
+			city.journey.start(self,"tower",boarding_offset,int(high))
 		5,6:
 			if (bits & 3)==3:
 				player.global_position = global_position+(DOME if id==5 else ARCHIVE)+Vector3(0,1,7 if id==5 else -7)

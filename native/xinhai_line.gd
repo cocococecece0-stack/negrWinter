@@ -189,12 +189,15 @@ func _physics_process(dt: float):
 		yard.advance(dt,yard.to_local(city.scene.player.global_position))
 	error = maxf(0.,error-dt)
 	if not moving(): return
+	_move_car(dt)
+
+func _move_car(dt: float):
 	elapsed = minf(TIME,elapsed+dt)
 	var t := Passage.travel(elapsed,TIME,Passage.LOCK)
 	var last_z := car.position.z
 	car.position.z = lerpf(STOPS[station],STOPS[destination],t)
 	_pose(elapsed,dt)
-	audio.carriage(car,(car.position.z-last_z)/dt,Passage.gates(elapsed))
+	if dt>0.: audio.carriage(car,(car.position.z-last_z)/dt,Passage.gates(elapsed))
 	var player = city.scene.player
 	if aboard:
 		var side := signf(entry.x-8.)
@@ -221,7 +224,9 @@ func _near(p: Vector3) -> int:
 	return -1
 
 func _next(i: int, x: float) -> int:
-	if i!=station: return i
+	return i if i!=station else departure(i,x)
+
+static func departure(i: int, x: float) -> int:
 	return (0 if x<8. else 2) if i==1 else 1
 
 func _site(player) -> Yard:
@@ -280,6 +285,7 @@ func use(player) -> bool:
 		player.set_physics_process(false)
 		player.rotation.y = PI if destination>station else 0.
 		player.camera.rotation = Vector3.ZERO
+		city.journey.start(self,"express",entry,station,destination)
 	return true
 
 func _save(key: String, value: int) -> bool:

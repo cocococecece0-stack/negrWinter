@@ -121,6 +121,7 @@ func use(chapter):
 	chapter.direction = RIDING
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
+	chapter.city.journey.start(chapter,"exchange",origin)
 
 func caption(clock: float) -> String:
 	if release>=0. or returning: return "Биржа · Выход"

@@ -67,10 +67,10 @@ func advance(tower, player, dt: float):
 		leaves[i].position.z = (-1. if i%2==0 else 1.)*(.46+.921*travel)
 	# Square up to the centre before crossing the threshold. Even a player
 	# approaching at the extreme edge of the prompt clears the two jambs.
-	var lane := Vector3(-3.22,1.,0)
+	var lane := Vector3(-3.22,.804,0)
 	var step: Vector3 = tower.boarding_offset.lerp(lane,smoothstep(0.,.27,t))
-	step = step.lerp(Vector3.UP,smoothstep(.27,.91,t))
+	step = step.lerp(Vector3.UP*.804,smoothstep(.27,.91,t))
 	step = step.lerp(lane,1.-smoothstep(.27,.91,remaining))
-	step = step.lerp(Vector3(-4,1,0),1.-smoothstep(0.,.27,remaining))
+	step = step.lerp(Vector3(-4,.804,0),1.-smoothstep(0.,.27,remaining))
 	player.global_position = tower.lift.global_position+step
 	if dt>0.: audio.mechanism(tower.lift,"capstan",absf(tower.lift.position.y-old)/dt,aperture)
