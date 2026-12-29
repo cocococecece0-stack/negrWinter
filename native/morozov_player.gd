@@ -151,6 +151,8 @@ func _city_action(rewind: bool) -> bool:
 
 func interact_aimed() -> bool:
 	if driver: return driver.leave()
+	var yards=get_parent().get_node_or_null("Districts")
+	if yards and yards.country.sites.use(): return true
 	var manager=get_parent().get_node_or_null("Districts")
 	if manager and manager.country.near_car():
 		manager.country.tour.board()

@@ -152,6 +152,9 @@ func update_actions(scene):
 	if city.country.driving():
 		if absf(city.country.tour.car.velocity)<.35: door="Выйти из GT"
 		return
+	if city.country.sites.selected>=0:
+		door=city.country.sites.action()
+		return
 	if city.country.near_car():
 		door="Сесть в Pacific GT"
 		return

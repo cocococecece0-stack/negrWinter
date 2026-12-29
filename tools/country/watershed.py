@@ -71,6 +71,10 @@ def basin(x,z):
         y=h+(y-h)*smooth(0,r,dist)
     for a,b,h in [(-1210,6250,-6),(1040,8180,-23),(5970,4090,218),(180,7160,-31),(5730,2620,7),(-1630,6970,-21),(4260,7860,-22)]:
         y+=(h-y)*smooth(116,50,np.hypot(x-a,z-b))
+    # Drowned terrace. Keep the spur dry, with two submerged lanes and
+    # a disused approach opposite the west bank.
+    flood=np.hypot((x-176)*.82,z-7196)
+    y+=(-35.2-y)*smooth(100,41,flood)
     # Grade shoulders along track, leave rivers and the gorge below viaducts.
     ds,ix=tree.query(np.c_[x.ravel(),z.ravel()],distance_upper_bound=112,workers=3)
     near=ix<len(beds)

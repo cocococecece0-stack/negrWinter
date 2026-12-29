@@ -15,6 +15,7 @@ var desired:={}
 var queue:Array[Vector2i]=[]
 var jobs:={}
 var flora:=preload("woodland.gd").new()
+var sites:=preload("places.gd").new()
 var land:ShaderMaterial
 var water:MeshInstance3D
 var uploads:=0
@@ -30,6 +31,7 @@ func setup(districts):
 	name="Watershed"
 	city.add_child(self)
 	add_child(flora)
+	add_child(sites)
 	pc=city.horizon.pc
 
 func _exit_tree():
@@ -197,6 +199,8 @@ func tick(dt:float) -> bool:
 	var edge:=q.clamp(b.position,Vector2(minf(6890,b.end.x),b.end.y))
 	if edge!=q:
 		player.position+=Vector3(edge.x-q.x,0,edge.y-q.y)
+	if not sites.scene and depth>-1670.: sites.setup(city)
+	sites.update(p,dt,wet)
 	if depth>-1670. or not cells.is_empty() or not jobs.is_empty():
 		load_around(p,-player.basis.z*tour.car.velocity if driving() else player.velocity)
 	if outside:
