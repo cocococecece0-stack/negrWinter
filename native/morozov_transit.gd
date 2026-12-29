@@ -63,7 +63,7 @@ func _choice(parent: Control, minimum: Vector2) -> Label:
 	return label
 
 func toggle():
-	if scene.districts.country.driving(): return
+	if scene.districts.country.driving() or scene.districts.country.rail.riding: return
 	if scene.districts.canal.riding: return
 	var night = scene.districts.night_city
 	if night and night.tower and night.tower.riding: return

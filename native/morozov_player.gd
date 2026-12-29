@@ -15,10 +15,12 @@ var touch_jump := false
 var last_breach := ""
 var viewmodel: Node3D
 var driver
+var passenger
 var shoulder: Node3D
 var interior_world: Node
 
 func toggle_view():
+	if passenger: return
 	if driver:
 		driver.car.cockpit=not driver.car.cockpit
 		return
@@ -93,7 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				rewind_aimed()
 
 func _physics_process(delta: float) -> void:
-	if driver: return
+	if driver or passenger: return
 	if not is_on_floor():
 		velocity.y -= 18.0 * delta
 	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
@@ -152,7 +154,7 @@ func _city_action(rewind: bool) -> bool:
 func interact_aimed() -> bool:
 	if driver: return driver.leave()
 	var yards=get_parent().get_node_or_null("Districts")
-	if yards and yards.country.sites.use(): return true
+	if yards and (yards.country.rail.interact() or yards.country.sites.use()): return true
 	var manager=get_parent().get_node_or_null("Districts")
 	if manager and manager.country.near_car():
 		manager.country.tour.board()

@@ -166,6 +166,7 @@ func _draw():
 	if chart.aboard:
 		Glass.panel(self,Rect2(p+Vector2(214,10),Vector2(469,114)))
 		var mode:String=scene.districts.journey.ticket.get("route","lift")
+		if scene.districts.country.rail.riding: mode="express"
 		var tags:={"ferry":"Паром","exchange":"Монорельс","express":"Экспресс","tower":"Башенный лифт","lift":"Лифт"}
 		Glass.icon(self,"rail" if mode in ["exchange","express"] else "out",p+Vector2(254,56),48,O.accent())
 		Glass.text(self,p+Vector2(291,44),tags[mode]+"   ·   "+chart.chapter,380,19)

@@ -2,7 +2,7 @@ extends RefCounted
 ## Single metric frame for the atlas, landscape, crossings and saved addresses.
 ## Legacy game logic and physics remain in the currently occupied city chart.
 const SHIFT := [Vector3.ZERO,Vector3(-10600,-32,8100),Vector3(-8500,-32,7550),Vector3(-10000,68,3000)]
-const CITY := [Rect2(-3050,-2050,8100,8100),Rect2(-3650,7050,2100,2100),Rect2(3250,7200,500,700),Rect2(5950,2950,300,200)]
+const CITY := [Rect2(-3050,-2050,8100,8100),Rect2(-3650,7050,2100,2100),Rect2(3250,7200,500,700),Rect2(5950,2900,350,250)]
 const WORLD := Rect2(-4950,-2650,12000,12000)
 const SEA := -32.68
 const SIZE := 200

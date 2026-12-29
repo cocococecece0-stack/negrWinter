@@ -16,6 +16,7 @@ var queue:Array[Vector2i]=[]
 var jobs:={}
 var flora:=preload("woodland.gd").new()
 var ridges:=preload("hinterland.gd").new()
+var rail:=preload("service.gd").new()
 var sites:=preload("places.gd").new()
 var land:ShaderMaterial
 var water:MeshInstance3D
@@ -33,6 +34,7 @@ func setup(districts):
 	city.add_child(self)
 	add_child(flora)
 	add_child(sites)
+	add_child(rail)
 	add_child(ridges)
 	pc=city.horizon.pc
 
@@ -175,6 +177,7 @@ func _transfer(target:int,p:Vector3) -> bool:
 func tick(dt:float) -> bool:
 	var player=city.scene.player
 	if driving(): tour.drive(dt)
+	rail.update(self,current(),dt)
 	var p:=current()
 	var q:=G.xz(p)
 	blocked=""
@@ -212,7 +215,7 @@ func tick(dt:float) -> bool:
 			var capped:=q.clamp(bounds.position,bounds.end)
 			city.stream(Vector3(capped.x,0,capped.y)-G.SHIFT[frame])
 		player.camera.far=1460. if pc else 1080.
-		if p.y<G.SEA-.45 or p.y< -128.:
+		if not rail.riding and p.y<G.SEA-.45:
 			if last_ground.is_finite():
 				player.position=last_ground-G.SHIFT[frame]+Vector3.UP*.14
 				player.velocity=Vector3.ZERO
@@ -232,6 +235,10 @@ func tick(dt:float) -> bool:
 func snapshot():
 	if not city.active or crossing or city.scene.replay: return
 	var book:Dictionary=city.scene.world.progress
+	if rail.riding:
+		book[rail.KEY]={"line":rail.index,"returning":rail.reverse,"time":rail.elapsed}
+		book.erase(SLOT)
+		return
 	var p:=current()
 	if (not outside and not driving()) or book.has("passenger_v4") or p.y<G.SEA+.5:
 		book.erase(SLOT)
@@ -274,7 +281,7 @@ func _vehicle():
 
 func call_car() -> bool:
 	var a=city.scene.player
-	if not city.active or frame==3 or driving() or not a.is_physics_processing() or not city.journey.ticket.is_empty(): return false
+	if not city.active or frame==3 or rail.riding or driving() or not a.is_physics_processing() or not city.journey.ticket.is_empty(): return false
 	if a.interior_world and a.interior_world.inside: return false
 	if not outside and (a.position.y>1.5 or minf(absf(wrapf(a.position.x,-50.,50.)),absf(wrapf(a.position.z,-50.,50.)))>6.): return false
 	_vehicle()

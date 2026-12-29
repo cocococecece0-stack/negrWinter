@@ -111,7 +111,10 @@ func boot():
 				if game.transit.opened:
 					var road=game.world.progress.get("open_road_v1")
 					game.transit.choose(destination)
-					game.districts.country.resume(road)
+					var reach=game.districts.country
+					if reach.rail.KEY in game.world.progress:
+						reach.rail.resume(reach,game.world.progress[reach.rail.KEY])
+					else: reach.resume(road)
 		return
 	if game.smoke: return
 	O.apply(game,false)
