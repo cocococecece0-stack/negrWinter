@@ -105,6 +105,9 @@ func sync():
 	queue_redraw()
 
 func _process(dt):
+	if O.values.calm and scene.player and scene.player.viewmodel and sheet=="":
+		scene.player.viewmodel.sway*=.2
+		scene.player.viewmodel.landing*=.4
 	if controller.finished or not visible or (desktop and not scene.districts): return
 	if sheet!="": return
 	tick-=dt
@@ -145,11 +148,14 @@ func _draw():
 		if city.aurelia: progress = city.chapter.stage/3.
 		if city.xinhai: progress = (city.canal.step+String.num_uint64(city.line.grid,2).count("1"))/6.
 		if city.night_city: progress = city.night_city.progress/4.
+	if chart.gps.advice!="" and chart.pin.is_finite(): subtitle=chart.gps.advice
 	if scene.world.save_failed: subtitle = "Ошибка записи"
 	if chart.aboard:
 		Glass.panel(self,Rect2(p+Vector2(214,10),Vector2(469,114)))
-		Glass.icon(self,"rail",p+Vector2(254,56),48,Glass.GOLD)
-		Glass.text(self,p+Vector2(291,44),chart.status.get_slice("\n",0),380,19)
+		var mode:String=scene.districts.journey.ticket.get("route","lift")
+		var tags:={"ferry":"Паром","exchange":"Монорельс","express":"Экспресс","tower":"Башенный лифт","lift":"Лифт"}
+		Glass.icon(self,"rail" if mode in ["exchange","express"] else "out",p+Vector2(254,56),48,O.accent())
+		Glass.text(self,p+Vector2(291,44),tags[mode]+"   ·   "+chart.chapter,380,19)
 		Glass.text(self,p+Vector2(291,87),chart.status.get_slice("\n",1) if "\n" in chart.status else "Возврат на платформу",382,17,Glass.GOLD)
 	else:
 		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,("Пешком"+distance) if distance!="" else label)
@@ -289,6 +295,10 @@ func choose(key: String):
 
 func _input(event):
 	if hub.visible: return
+	if desktop and sheet=="" and event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and not controller.finished and scene.transit and not scene.transit.opened:
+		scene.player.apply_look(event.relative*O.axis())
+		get_viewport().set_input_as_handled()
+		return
 	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if sheet!="":
@@ -328,13 +338,18 @@ func handle(event):
 	if sheet=="":
 		if event is InputEventScreenDrag and event.index==controller.look_index:
 			scene.player.apply_look(event.relative*O.axis()*1.35*[.67,1.,1.42][sense])
+			if O.values.calm: scene.player.viewmodel.sway*=.15
 			return true
 		if event is InputEventScreenTouch and event.pressed:
 			for k in ["JUMP","USE","REWIND","BREAK"]:
 				if scene.mission and available(k) and event.position.distance_to(size*controller.ACTIONS[k])<=diameter(k)*.5: O.feedback()
 		return false
 	if atlas:
-		if event is InputEventScreenTouch and atlas.search.visible and atlas.search.get_rect().has_point(event.position) and not atlas.fingers.has(event.index): return false
+		if event is InputEventScreenTouch and atlas.search.visible and atlas.search.get_rect().has_point(event.position) and not atlas.fingers.has(event.index):
+			atlas.search.grab_focus()
+			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+				DisplayServer.virtual_keyboard_show(atlas.search.text,atlas.search.get_global_rect())
+			return true
 		if atlas.handle(self,event): return true
 	if not event is InputEventScreenTouch: return true
 	if event.pressed and not event.canceled:

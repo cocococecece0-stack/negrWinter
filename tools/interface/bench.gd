@@ -20,8 +20,14 @@ func _run():
 			var base := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)
 			var t := Time.get_ticks_usec()
 			hud.open("ATLAS")
+			var logic:=Time.get_ticks_usec()-t
 			await RenderingServer.frame_post_draw
 			var first := Time.get_ticks_usec()
+			var cpu:=0
+			if "atlas" in hud:
+				cpu=hud.atlas.board.build_us
+				assert(hud.atlas.board.world_3d!=game.get_world_3d())
+			print("SETUP_US ",[zone,lap,logic,cpu])
 			var calls := 0
 			var tris := 0
 			var mem := base

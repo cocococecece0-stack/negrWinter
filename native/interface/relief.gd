@@ -28,6 +28,9 @@ var focus_y := 0.
 var pacific := []
 var network := []
 var stamp := []
+var build_us:=0
+var section_mask:=0
+var roof_open:=false
 var zoom := 100.
 
 func _init():
@@ -72,12 +75,15 @@ func block(x: float,z: float,w: float,d: float,h: float,base: float,tone: Color,
 	count+=1
 
 func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Array):
+	var begin:=Time.get_ticks_usec()
 	var signature := [c,area,center,r,deck,locks.duplicate(),yaw,pitch,flat]
 	if signature==stamp: return
 	stamp = signature
 	frame = area
 	zoom = r
-	var pixels := Vector2i((area.size*minf(1.,1024./area.size.x)).ceil())
+	# Canvas units may be larger than the physical display. Text remains native.
+	var ratio:=clampf(get_parent().get_viewport().get_final_transform().get_scale().x,.5,1.)
+	var pixels := Vector2i((area.size*minf(ratio,1024./area.size.x)).ceil())
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
 	var aspect := area.size.x/area.size.y
@@ -105,6 +111,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 		revision=rev
 		rebuild(locks)
 	render_target_update_mode=UPDATE_ONCE
+	build_us=Time.get_ticks_usec()-begin
 
 func ground(p: Vector2) -> Vector2:
 	var uv := (p-frame.position)/frame.size*Vector2(size)
@@ -137,7 +144,13 @@ func rebuild(locks: Array):
 		var keys := G.cover(window,city)
 		for k in keys:
 			var p := Vector2(k)*100.
-			if city==2 and k.y==0:
+			if k==Vector2i.ZERO:
+				block(0,0,10,42,.18,-.35,ROAD)
+				for side in [-1,1]:
+					block(0,side*35.5,14,29,.18,-.35,ROAD)
+					block(side*35.5,0,29,14,.18,-.35,ROAD)
+				if lod<2: north()
+			elif city==2 and k.y==0:
 				block(p.x,0,100,20,.2,-.28,BLUE)
 				block(p.x,0,8,20,1,-.7,WALK)
 				for side in [-1,1]:
@@ -165,7 +178,8 @@ func rebuild(locks: Array):
 		elif city==2:
 			rail(12008,0,600,8.)
 			for z in G.X.STOPS: block(12008,z,12,8,.7,7.4,WALK)
-			for i in 4: block(11926+100*i,(-1 if i%2==0 else 1)*14,8,9,1,0,LINE)
+			for i in 4:
+				for side in [-1,1]: block(11926+100*i,side*G.Dock.PIER,4,3,.6,0,LINE)
 	for i in batches.size():
 		var mm: MultiMesh = batches[i].multimesh
 		var data: PackedFloat32Array = buffers[i]
@@ -224,6 +238,24 @@ func parcels(k: Vector2i):
 			if city==0 and (district not in [2,3,6,7] or n%3==0):
 				block(k.x*100+a*(14.25+.31*(n%5)),k.y*100+b*(45.+.35*((n>>3)%5)),4,4,6,0,GREEN,2)
 
+func north():
+	for j in 15:
+		if section_mask&(1<<j): continue
+		block((j%3-1)*3.8,0,3.6,2.2,2.86,.08+floori(j/3.)*2.9,STONE)
+	block(0,-4.2,3.2,4.5,3.,0,SLATE)
+	block(0,5.1,4.8,7.4,.16,-.16,WALK)
+	for j in 4:
+		block(0,7.2,4.8,1.4,.16,j*2.9+1.45,STONE)
+		block(0,2.5,4.8,1.4,.16,j*2.9,STONE)
+		for step in (9 if lod==0 else 1):
+			var u:float=(step+.5)/(9 if lod==0 else 1)
+			for side in [-1,1]:
+				block(side*1.1,5.05+side*(.5-u)*3.5,1.9,.4 if lod==0 else 3.5,.18,j*2.9+1.45*(u+int(side==1)),LINE)
+
+func arch(x:float,z:float,y:float):
+	for side in [-1,1]: block(x+side*3,z,.9,1.6,6,y,SLATE)
+	block(x,z,7,1.7,3,y+6,STONE,1)
+
 func noctis(locks: Array):
 	if level<=0:
 		for i in 3:
@@ -231,6 +263,8 @@ func noctis(locks: Array):
 			parcels(Vector2i(160+i,0))
 			block(x,23,38,46,3,-3,WALK)
 			block(x,-31,18,16,3,-3,WALK)
+			arch(x,-31,0)
+			if i: arch(x,38,0)
 			if not locks.has(Vector2(x,-8)): block(x,-11.5,5,23,1,-1,LINE)
 			block(x+9,53,6,14,1,-1,LINE)
 			block(x,80,56,40,3,-3,LAND)
@@ -241,8 +275,26 @@ func noctis(locks: Array):
 		block(16150,21.5,26,26,3,-3,WALK)
 	block(16146,21.5,5,5,32,0,LINE)
 	if level in [-1,32]:
-		block(16150,21.5,26,26,2,30,STONE)
+		for side in [-1,1]:
+			block(16150+7.5*side,21.5,11,26,1,31,STONE)
+			block(16150,21.5+side*7.5,4,11,1,31,STONE)
+			if level==-1:
+				for edge in [-1,1]:
+					block(16150+side*12.5,21.5+edge*7.75,1,10.5,44,0,SLATE)
+					block(16150+side*7.75,21.5+edge*12.5,10.5,1,44,0,SLATE)
 		for side in [-1,1]:
 			block(16150,21.5+side*32.5,5,37,1,31,LINE)
 			block(16150,21.5+side*64,28,28,2,30,STONE)
-	if level in [-1,64]: block(16150,21.5,21,21,3,61,SLATE)
+			arch(16150,21.5+side*74,32)
+			for edge in [-1,1]:
+				block(16150+edge*13.5,21.5+side*64,1,28,13,32,SLATE)
+				for k in 5:
+					var h:=26.+k*6.
+					block(16150+edge*(19+k*2),21.5+side*64+k*7-14,6,6,h,38-h,CONTACT)
+	if level in [-1,64]:
+		block(16150,21.5,26,26,1.8,62.2,SLATE)
+		if roof_open:
+			for i in 24:
+				var pos:=Vector2(16150,21.5)+Vector2.from_angle(PI*.5-TAU*i/24.)*(44.+(i%3)*8.)
+				var h:=6.+(7*i)%11
+				block(pos.x,pos.y,5,5,h,68. if i%2 else 60.-h,SLATE)

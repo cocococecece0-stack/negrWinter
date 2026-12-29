@@ -19,7 +19,6 @@ var foot:Label
 var grid:GridContainer
 var buttons:={}
 var captured:={}
-var previous_mouse:=0
 var before:={}
 var trial:=0.
 var notice:=""
@@ -27,14 +26,25 @@ var return_page:=""
 var training:=0
 var start:=Vector2.ZERO
 var training_id:=-1
-var custom_entries:=[]
+var feed:=preload("overlay.gd").new()
+
+func publish(entries:Array,places:Array,closures:Array) -> bool:
+	if not feed.publish(entries,places,closures): return false
+	if field:
+		host.chart.dirty=true
+		host.chart.gps.closures=feed.closures
+		host.chart.gps.version+=1
+		host.sync()
+	else:
+		if page=="journal": go("journal")
+	return true
+
 var slot_id:=-1
-var decision:=false
-var loaded:=false
 var background:ColorRect
 
 func _ready():
 	game=host.scene if field else host.game
+	add_to_group("world_interface")
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_STOP
@@ -116,7 +126,6 @@ func reflow():
 
 func open(next:String):
 	if not visible:
-		previous_mouse=Input.mouse_mode
 		if field:
 			host.controller.reset_touches()
 		else:
@@ -226,8 +235,8 @@ func go(next:String):
 			foot.text=game.letter()
 			add("log","Письмо","Letter")
 			add("map","К цели","Show objective",true)
-			for i in mini(4,custom_entries.size()):
-				var entry:Dictionary=custom_entries[i]
+			for i in mini(4,feed.journal.size()):
+				var entry:Dictionary=feed.journal[i]
 				add("event"+str(i),entry.title,entry.get("en",entry.title))
 		"loading":
 			title.text=O.tr2("Загрузка…","Loading…")
@@ -363,10 +372,12 @@ func choose(key:String):
 			_: foot.text=summary(rec)
 		return
 	if key.begins_with("event"):
-		objective_requested.emit(custom_entries[int(key.substr(5))].id)
+		objective_requested.emit(feed.journal[int(key.substr(5))].id)
 		return
 	if key in O.DEFAULT:
 		before=O.values.duplicate()
+		if before.quality<0 and page=="picture":
+			before.quality=preload("../morozov_visual_profile.gd").selected() if field else game.quality
 		var val:int=O.values[key]
 		if val<0: val=preload("../morozov_visual_profile.gd").selected() if field else game.quality
 		O.values[key]=(val+1)%O.maximum(key)

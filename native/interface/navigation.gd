@@ -5,6 +5,7 @@ const G=preload("geography.gd")
 const Radar=preload("../mobile/radar.gd")
 const Shift=preload("../transport/exchange.gd")
 static var networks: Dictionary={}
+var closures:=[]
 var itinerary := []
 var advice := ""
 var why := ""
@@ -49,11 +50,12 @@ static func street(city:int) -> AStar2D:
 
 # Unloaded approach tiles use generator footprints, not the streamed collider
 # list. A far leg is recalculated against live solids as the player advances.
-static func approach(city:int,a:Vector2,b:Vector2) -> PackedVector2Array:
+static func approach(city:int,a:Vector2,b:Vector2,extra:=[]) -> PackedVector2Array:
 	var r:=Radar.new()
 	r.eye=a
 	r.target=b
 	r.pin=b
+	r.blocks.append_array(extra)
 	for k in G.cover(Rect2(a,Vector2.ZERO).expand(b).grow(48),city):
 		var row:=G.tile(k)
 		for i in range(0,row.size(),G.STRIDE):
@@ -126,7 +128,10 @@ func update(c,manager):
 	var b:Vector2=c.target
 	var city:=G.family(c.region)
 	var key:=[city,c.serial,c.pin_key,c.aboard,b,version]
+	if city==1 and manager.chapter: key.append(manager.chapter.stage)
+	if city==3 and manager.night_city and manager.night_city.tower: key.append(manager.night_city.tower.bits)
 	if key==signature and c.eye.distance_to(saved_source)<1.5 and c.source.is_finite(): return
+	if key!=signature: c.source=Vector2.INF
 	signature=key
 	saved_source=c.eye
 	advice=""
@@ -148,7 +153,7 @@ func update(c,manager):
 	elif city==3 or c.bounded or c.eye.distance_to(b)<178.:
 		local(c,b)
 	else:
-		intercity(c,city,b)
+		intercity(c,city,b,closures)
 	if c.route.size()>0:
 		itinerary.append(["walk",c.route[0],c.route[-1]])
 		if transfer.size()>1: itinerary.append(["express" if method==1 else "ferry",transfer[0],transfer[-1]])
@@ -169,9 +174,20 @@ static func local(c,point:Vector2):
 	c.path(.42)
 	c.target=final
 
-static func intercity(c,city:int,b:Vector2):
+static func intercity(c,city:int,b:Vector2,barriers:=[]):
 	var graph:=street(city)
+	var removed:=[]
+	for rect:Rect2 in barriers:
+		for id in graph.get_point_ids():
+			var a:=graph.get_point_position(id)
+			if not rect.grow(104.).has_point(a): continue
+			for edge in graph.get_point_connections(id):
+				var p:=graph.get_point_position(edge)
+				if Rect2(a,Vector2.ZERO).expand(p).grow(.51).intersects(rect):
+					removed.append(Vector2i(id,edge))
+					graph.disconnect_points(id,edge)
 	var chain:=graph.get_point_path(graph.get_closest_point(c.eye),graph.get_closest_point(b))
+	for link in removed: graph.connect_points(link.x,link.y)
 	c.route.clear()
 	if chain.is_empty(): return
 	# Replace the first one or two sectors with the actual collision path.
@@ -180,7 +196,7 @@ static func intercity(c,city:int,b:Vector2):
 	c.source=Vector2.INF
 	local(c,chain[index])
 	if c.route.is_empty(): return
-	var tail:=approach(city,chain[-1],b)
+	var tail:=approach(city,chain[-1],b,barriers)
 	if tail.is_empty():
 		c.route.clear()
 		return

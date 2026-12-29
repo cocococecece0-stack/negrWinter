@@ -87,19 +87,31 @@ static func poi(c: int) -> Array:
 			var p := Vector2(P.CENTERS[i])*100.
 			list.append([D.NAMES[i],p,"district",0])
 			list.append(["Ретранслятор · "+D.NAMES[i],p+xz(D.STOPS[i]),"signal",0])
-		list.append(["Северная 12",Vector2(0,8),"place",0])
+		list.append(["Северная 12",Vector2(0,-7),"place",0])
+		list.append(["Лестница · Северная",Vector2(0,8),"stairs",0])
 	elif c==1:
 		for i in 4:
 			list.append([A.NAMES[i],xz(A.HUB+A.PLAZAS[i]),"district",0])
-			list.append(["Зал · "+A.NAMES[i],xz(A.HUB+A.PLAZAS[i])+Vector2(-29,39.6),"place",0])
+			list.append([A.Venue.NAMES[i]+" · "+A.NAMES[i],xz(A.HUB+A.PLAZAS[i])+Vector2(-29,39.6),"place",0])
 		list.append(["Монорельс",xz(A.HUB+preload("res://native/transport/exchange.gd").ENTRY),"train",0])
 		list.append(["Лифт",xz(A.HUB+A.LIFT),"lift",0])
 		list.append(["Архив",xz(A.HUB+A.ARCHIVE),"place",48])
+		for k in cover(LIMIT[1],1):
+			var data:=tile(k)
+			for offset in range(0,data.size(),STRIDE):
+				if data[offset+Col.USE]!=P.Use.GALLERY: continue
+				var plan:=footprint(data,offset)
+				var entrance:=Vector2(plan.get_center().x,plan.end.y+1.)
+				list.append(["Галерея %d·%d"%[k.x,k.y],entrance,"gallery",0])
 	elif c==2:
-		for i in 3: list.append([X.TITLES[i],Vector2(12008.,X.STOPS[i]),"train",0])
+		for i in 3:
+			list.append([X.TITLES[i],Vector2(12004.6,X.STOPS[i]),"train",0])
+			list.append(["Подстанция · "+X.TITLES[i],Vector2(12008. if i==1 else 11980.,X.STOPS[i]),"signal",0])
 		for i in 4:
 			var bank := 1. if i%2 else -1.
-			list.append([Dock.NAMES[i],Vector2(11926.+100.*i,bank*21.),"ferry",0])
+			list.append([Dock.NAMES[i],Vector2(11926.+100.*i,bank*21.),"place",0])
+			for side in [-1,1]:
+				list.append(["%s · %d"%["Северный причал" if side<0 else "Южный причал",i+1],Vector2(11926.+100.*i,side*Dock.PIER),"ferry",0])
 		list.append(["Чайный павильон",Vector2(11980,-303),"place",0])
 		list.append(["Верфь · HX-07",Vector2(11980,300),"place",0])
 	else:
@@ -112,5 +124,7 @@ static func poi(c: int) -> Array:
 		list.append(["Подъёмник",base+xz(Tower.LAND),"lift",0])
 		for i in 3: list.append([Tower.NAMES[i],base+xz(Tower.LOCATIONS[i]),"place",32])
 		list.append(["Венец",base+Vector2(0,9),"gate",64])
+		list.append(["Западная арка",base+xz(Tower.WEST),"gate",32])
+		list.append(["Улица Фонарей",Vector2(16100,70),"place",0])
 	places[c] = list
 	return list

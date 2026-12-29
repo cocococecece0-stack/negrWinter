@@ -50,7 +50,8 @@ static func inspect(id:int) -> Dictionary:
 		if not FileAccess.file_exists(p): continue
 		var data:=world._read_valid_save(p)
 		if data.is_empty():
-			var parsed=JSON.parse_string(FileAccess.get_file_as_string(p))
+			var reader:=JSON.new()
+			var parsed=reader.data if reader.parse(FileAccess.get_file_as_string(p))==OK else null
 			if parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION:
 				record.state="incompatible"
 				break

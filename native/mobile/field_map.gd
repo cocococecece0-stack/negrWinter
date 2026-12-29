@@ -21,6 +21,7 @@ var dirty := true
 var bounded := false
 var tick := 0
 var serial := ""
+var pin_origin:=""
 var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
@@ -28,12 +29,15 @@ func place_pin(scene,value: Vector2):
 	if pin!=gps.pending: gps.select(pin,roundi(altitude),0)
 	source=Vector2.INF
 	if pin.is_finite():
+		if pin_origin!="" and pin_origin!=pin_key: scene.world.progress.erase(pin_origin)
+		pin_origin=pin_key
 		scene.world.progress[pin_key]=[pin.x,pin.y]
-	elif not scene.world.progress.erase(pin_key):
+	elif not scene.world.progress.erase(pin_origin if pin_origin else pin_key):
 		return
 	scene.world.save_world()
 
 func read_pin(scene):
+	pin_origin=pin_key
 	pin = Vector2.INF
 	var coords = scene.world.progress.get(pin_key)
 	if coords is Array and coords.size()==2:
@@ -82,6 +86,7 @@ func sync(scene,book):
 		last_build = eye
 		source = Vector2.INF
 		_rebuild(scene)
+		blocks.append_array(gps.closures)
 	goal3 = Vector3.INF
 	chapter = "Морозов"
 	status = city.status() if city.active else scene.mission.objective

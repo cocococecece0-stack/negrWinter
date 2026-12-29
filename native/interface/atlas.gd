@@ -18,19 +18,21 @@ var search: LineEdit
 var visible_rows := []
 var history := ConfigFile.new()
 var path := ""
+var feed
 var query := false
-var query_area := Rect2()
 var current := 0
 var locks := []
 var notice := ""
 
 func start(h):
+	feed=h.hub.feed
 	current=G.family(h.chart.region)
 	city=current
 	method=h.chart.gps.method
 	board=Board.new()
 	h.add_child(board)
 	board.name="AtlasRelief"
+	board.flat=bool(preload("options.gd").values.calm)
 	path="user://atlas_"+h.scene.save_slot.validate_filename()+".cfg"
 	history.load(path)
 	search=LineEdit.new()
@@ -41,9 +43,19 @@ func start(h):
 	search.text_changed.connect(func(_s): page=0; h.queue_redraw())
 	if city==3: deck = 64 if h.chart.altitude>50 else (32 if h.chart.altitude>25 else 0)
 	collect_locks(h)
+	for i in h.scene.structure.sections.size():
+		if not h.scene.structure.nodes[h.scene.structure.sections[i]].visible: board.section_mask|=1<<i
+
+func places() -> Array:
+	if feed.places.is_empty(): return G.poi(city)
+	var result:=G.poi(city).duplicate()
+	for row in feed.places:
+		if row[4]==city: result.push_front(row.slice(0,4))
+	return result
 
 func collect_locks(h):
 	var night=h.scene.districts.night_city
+	board.roof_open=night!=null and night.tower!=null and night.tower.roof_open()
 	for i in 3:
 		if not night or not night.bridges[i].collision_layer: locks.append(Vector2(16000+100*i,-8))
 		if i<2 and (not night or not night.streets.bridges[i].collision_layer): locks.append(Vector2(16050+100*i,70))
@@ -82,6 +94,7 @@ func draw(h):
 	board.show_area(city,area,h.map_center,h.map_range,deck,locks if city==3 else [])
 	h.draw_texture_rect(board.get_texture(),area,false)
 	used.clear()
+	var accent:=preload("options.gd").accent()
 	var rose:=area.position+Vector2(40,42)
 	used.append(Rect2(rose-Vector2(38,38),Vector2(76,76)))
 	h.draw_circle(rose,30,Glass.INK)
@@ -102,7 +115,7 @@ func draw(h):
 				var b:=board.screen(c.route[i],board.focus_y)
 				if a.is_finite() and b.is_finite():
 					c.map_line(h,area.grow(-5),a,b,Color("102e3f"),8.)
-					c.map_line(h,area.grow(-5),a,b,MINT,4.)
+					c.map_line(h,area.grow(-5),a,b,accent,4.)
 			var p:=board.screen(c.eye,board.focus_y)
 			if area.grow(-19).has_point(p):
 				h.draw_circle(p,18,Glass.INK)
@@ -111,13 +124,16 @@ func draw(h):
 		if c.target.is_finite() and on_deck: mark(h,c.target,"pin",Glass.GOLD)
 	if city==3 and deck<=0:
 		for p in locks: mark(h,p,"close",Color("ff9777"))
-	if selected: mark(h,selected[1],"pin",MINT)
-	for item in G.poi(city):
+	if selected and (not active or selected[1]!=c.target): mark(h,selected[1],"pin",accent)
+	for item in places():
+		if item[2]=="gallery" and h.map_range>180: continue
 		if deck>=0 and item[3]!=deck: continue
 		if item[2]!="district" and h.map_range>550: continue
 		label(h,item[0],item[1],item[3],item[2]=="district")
 	if active and h.map_range<105:
 		for key in c.marks: label(h,key,c.marks[key],board.focus_y,false)
+	if active:
+		for box:Rect2 in feed.closures: mark(h,box.get_center(),"close",Color("ff9777"))
 	var y:=area.end.y+24.
 	var length:=pow(10.,floorf(log(115./h.map_ppm)/log(10.)))
 	if length*h.map_ppm<37: length*=3
@@ -197,7 +213,7 @@ func results(h,r:Rect2):
 	h.option("TAB",Rect2(r.position+Vector2(0,52),Vector2(r.size.x,48)),names[tab]+"  ›")
 	var rows:=maxi(1,int((r.size.y-162)/52))
 	visible_rows=[]
-	var array: Array=G.poi(city) if tab<3 else saved("fav" if tab==3 else "recent")
+	var array: Array=places() if tab<3 else saved("fav" if tab==3 else "recent")
 	for item in array:
 		if tab==1 and item[2] not in ["train","ferry","lift"]: continue
 		if tab==2 and item[2]!="district": continue
