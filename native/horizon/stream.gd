@@ -17,6 +17,8 @@ const EDGE := 64
 const RETURN := 76
 const FIN := 88
 const MOUNT := 92
+const FOLDED := 96
+const Sections = preload("res://native/urban_art/sections.gd")
 const Streets = preload("streets.gd")
 
 class Sector:
@@ -80,8 +82,10 @@ class Sector:
 				if size.y-base<2.: continue
 				var axes := Basis.from_scale(Vector3(size.x*.05,(size.y-base)*.1,size.z*.05))*r.bearing
 				if r.seed&16: axes = axes*Basis(Vector3.UP,PI)
-				var family := RETURN if r.seed&1024 else EDGE
-				put(family+channel,Transform3D(axes,p+Vector3.UP*(base-.09)))
+				var order := (RETURN if r.frontage==1 else EDGE)+channel
+				if area<8 and r.frontage>=2:
+					order = FOLDED+channel*2+r.frontage-2
+				put(order,Transform3D(axes,p+Vector3.UP*(base-.09)))
 
 	func _winter(r: Plan.Lot, p: Vector3, size: Vector3):
 		var y := size.y+.16
@@ -303,7 +307,7 @@ func _select(cam: Camera3D, eye: Vector3):
 				if depth>furthest and depth<radius and not Plan.Business.outside(planes,anchor,Vector3.ZERO):
 					furthest = depth
 		for group in cell.boxes:
-			if group>=FIN:
+			if group>=FIN and group<FOLDED:
 				pass # keep the profile through the 5x5 and 9x9 handoffs
 			elif group>=EDGE:
 				if d2>(430.*430. if pc else 338.*338.): continue
@@ -338,7 +342,8 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=MOUNT: mm.mesh = Streets.mount(group-MOUNT)
+	if group>=FOLDED: mm.mesh = Sections.winter((group-FOLDED)/2,group%2==1)
+	elif group>=MOUNT: mm.mesh = Streets.mount(group-MOUNT)
 	elif group>=FIN: mm.mesh = Dominants.parapet(group-FIN)
 	elif group>=RETURN: mm.mesh = Streets.order(group-RETURN)
 	elif group>=EDGE: mm.mesh = Profiles.elevation(group-EDGE)

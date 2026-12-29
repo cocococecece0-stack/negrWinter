@@ -35,6 +35,7 @@ void winter_vertex(mat4 model, vec3 v, vec3 n, vec3 along, vec4 colour, out vec4
 	local_m = vec2(offset + (dot(v,along)+.5)*dims.w,(v.y+.5)*size.y);
 }
 
+#include "res://native/urban_art/sky.gdshaderinc"
 struct Front {
 	vec3 colour;
 	vec3 emission;
@@ -367,6 +368,16 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.rough = mix(surface.rough,mix(.55,.142+.29*stains,clear),opening_mask);
 		surface.metal *= 1.-opening_mask;
 		surface.ao *= 1.-.43*near*opening_mask*(1.-edge);
+	}
+	if (visible<1. && !entry && !loading && abs(facing.y)<.6) {
+		vec2 run = urban_bands(bay,px,factory,civic);
+		float amount = (1.-visible)*run.x;
+		vec3 film = factory ? vec3(.083,.116,.127) : vec3(.065,.107,.144);
+		float tenants = lot_noise(vec3(floor(bay.x*.5),floor(bay.y),floor(plane)));
+		surface.colour = mix(surface.colour,film*(.78+.42*room),amount);
+		surface.emission += mix(vec3(.79,.54,.31),vec3(.48,.63,.78),step(.69,tenants))
+			*amount*night*step(factory ? .74 : .61,tenants)*.34;
+		surface.rough = mix(surface.rough,.29,amount);
 	}
 	// Continuous backing under the opaque door, sill and pier meshes.
 	// Reuse the exact axes of front.gd as their depth approaches zero.

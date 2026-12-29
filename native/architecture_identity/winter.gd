@@ -44,9 +44,9 @@ static func dress(body: Node3D, district: int, block: Transform3D, floors: int, 
 				kit.place(body,"Faculty",front.translated_local(Vector3(x,row*3.15,10.)),148.)
 				if style==1 or (district==4 and style==2):
 					kit.place(body,"Faculty",front.translated_local(Vector3(-x,row*3.15,10.)),148.)
-			if district==5 and style in [0,3]:
-				kit.place(body,"Relay",shoulder,233.)
-			elif district==4 and style==3:
+			# The sector already owns the broadcast mast at every distance.
+			# Do not stack a second lattice transmitter on this plinth.
+			if district==4 and style==3:
 				kit.place(body,"StairHead",shoulder,202.)
 		7:
 			# The long vault always ends on the local Z face, including mirrored lots.
