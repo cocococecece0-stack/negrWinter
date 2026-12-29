@@ -335,6 +335,7 @@ func stream(p: Vector3):
 	horizon.move(center)
 
 func travel(i: int, arrival:=Vector3.INF) -> bool:
+	if country.driving() and not country.crossing: return false
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):

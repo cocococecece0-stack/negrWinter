@@ -165,6 +165,7 @@ func _transfer(target:int,p:Vector3) -> bool:
 
 func tick(dt:float) -> bool:
 	var player=city.scene.player
+	if driving(): tour.drive(dt)
 	var p:=current()
 	var q:=G.xz(p)
 	blocked=""
@@ -192,7 +193,7 @@ func tick(dt:float) -> bool:
 	if edge!=q:
 		player.position+=Vector3(edge.x-q.x,0,edge.y-q.y)
 	if depth>-1670. or not cells.is_empty() or not jobs.is_empty():
-		load_around(p,player.velocity)
+		load_around(p,-player.basis.z*tour.car.velocity if driving() else player.velocity)
 	if outside:
 		city.pin.visible=false
 		if frame!=3:
@@ -206,7 +207,7 @@ func tick(dt:float) -> bool:
 				player.velocity=Vector3.ZERO
 		elif p.y>G.SEA+1.05 and player.is_on_floor(): last_ground=p
 		save_clock+=dt
-		if save_clock>25. and player.is_on_floor() and not city.scene.sandbox_run:
+		if save_clock>25. and (driving() or player.is_on_floor()) and not city.scene.sandbox_run:
 			save_clock=0.
 			city.scene.world.save_world()
 	else:
@@ -220,27 +221,60 @@ func snapshot():
 	if not city.active or crossing or city.scene.replay: return
 	var book:Dictionary=city.scene.world.progress
 	var p:=current()
-	if not outside or book.has("passenger_v4") or p.y<G.SEA+.5 or G.margin(G.xz(p),frame)<.05:
+	if (not outside and not driving()) or book.has("passenger_v4") or p.y<G.SEA+.5:
 		book.erase(SLOT)
 		return
-	book[SLOT]={"version":1,"frame":frame,"x":p.x,"z":p.z,"yaw":city.scene.player.rotation.y}
+	book[SLOT]={"version":1,"frame":frame,"x":p.x,"z":p.z,"yaw":city.scene.player.rotation.y,"gt":driving(),"view":driving() and tour.car.cockpit}
 
 func resume(row):
 	if not row is Dictionary or row.get("version")!=1 or not city.active or city.scene.world.progress.has("passenger_v4"): return
 	for name_key in ["x","z","frame","yaw"]:
 		if typeof(row.get(name_key)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(row[name_key]): return
 	var q:=Vector2(row.x,row.z)
-	if row.frame!=frame or not G.WORLD.grow(-9.).has_point(q) or q.x>6890. or G.inside(q)!=-1: return
-	if frame>0 and G.margin(q,frame)>356.: return
+	if row.frame!=frame or not G.WORLD.grow(-9.).has_point(q) or q.x>6890. or (G.inside(q)!=-1 and (row.get("gt")!=true or G.inside(q)!=frame or frame==3)): return
+	if G.margin(q,frame)>356. and frame>0: return
 	for i in range(1,4):
 		if G.margin(q,i)<6. and not allowed(i): return
 	G.prepare()
-	var y:=G.surface(q)
+	var y:float=G.SHIFT[frame].y-.09 if G.inside(q)>=0 else G.surface(q)
 	if y<G.SEA+.05: return
 	var p:=Vector3(q.x,y+1.08,q.y)
 	load_around(p,Vector3.ZERO)
 	city.scene.player.position=p-G.SHIFT[frame]
 	city.scene.player.rotation.y=wrapf(row.yaw,-PI,PI)
-	outside=true
+	outside=G.inside(q)<0
+	if row.get("gt")==true:
+		if not outside: city.stream(city.scene.player.position)
+		_restore_car.call_deferred(p-Vector3.UP*1.08,city.scene.player.rotation.y,row.get("view")==true)
 	last_ground=p
 	snapshot()
+
+var tour
+func driving() -> bool: return tour!=null and tour.riding
+func near_car() -> bool:
+	return tour!=null and tour.visible and not tour.riding and current().distance_to(tour.position)<3.25 and city.scene.player.is_physics_processing()
+
+func _vehicle():
+	if not tour:
+		tour=preload("touring.gd").new()
+		add_child(tour)
+		tour.setup(self)
+
+func call_car() -> bool:
+	var a=city.scene.player
+	if not city.active or frame==3 or driving() or not a.is_physics_processing() or not city.journey.ticket.is_empty(): return false
+	if a.interior_world and a.interior_world.inside: return false
+	if not outside and (a.position.y>1.5 or minf(absf(wrapf(a.position.x,-50.,50.)),absf(wrapf(a.position.z,-50.,50.)))>6.): return false
+	_vehicle()
+	var pose:=current()-Vector3.UP*.9
+	for hand in [1.,-1.]:
+		if tour.park(pose+a.basis.x*float(hand)*2.1,a.rotation.y): return true
+	return false
+
+func _restore_car(at:Vector3,yaw:float,view:bool):
+	if current().distance_to(at)>3.: return
+	_vehicle()
+	if tour.park(at,yaw):
+		tour.board()
+		tour.car.cockpit=view
+		snapshot()

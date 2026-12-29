@@ -149,6 +149,12 @@ func update_actions(scene):
 	door = ""
 	can_break = false
 	can_rewind = false
+	if city.country.driving():
+		if absf(city.country.tour.car.velocity)<.35: door="Выйти из GT"
+		return
+	if city.country.near_car():
+		door="Сесть в Pacific GT"
+		return
 	if aboard:
 		if city.aurelia and city.chapter.direction==city.chapter.exchange.RIDING and city.chapter.clock<city.chapter.exchange.arrival and city.chapter.clock-city.chapter.exchange.began>1.8 and city.chapter.exchange.release<0.:
 			door = "Отменить поездку"

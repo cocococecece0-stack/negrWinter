@@ -88,6 +88,9 @@ func diameter(key: String) -> float:
 
 func available(key: String) -> bool:
 	if scene.mission==null: return true
+	if scene.districts.country.driving():
+		if key=="USE": return absf(scene.districts.country.tour.car.velocity)<.35
+		return key in ["VIEW","RUN","JUMP","PAUSE","ATLAS"]
 	if key=="USE": return not chart.door.is_empty()
 	if key=="BREAK": return chart.can_break
 	if key=="REWIND": return chart.can_rewind
@@ -99,7 +102,7 @@ func sync():
 	if not scene or scene.mission==null or not scene.districts: return
 	chart.sync(scene,book)
 	if session!=chart.region or last_ride!=chart.aboard:
-		if session!=-2: controller.reset_touches()
+		if session!=-2 and not scene.districts.country.driving(): controller.reset_touches()
 		session = chart.region
 		preload("../interface/session.gd").remember(scene,session)
 		last_ride = chart.aboard
@@ -125,15 +128,19 @@ func _draw():
 		return
 	modulate.a = FADE[alpha_id]
 	case_box = Rect2()
-	if not book.tip.is_empty():
+	if not scene.districts.country.driving() and not book.tip.is_empty():
 		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))
 		if mirror: case_box.position.x=safe.position.x+4
 		Glass.panel(self,case_box,true)
 		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",case_box.position+Vector2(29,43),38)
 		Glass.text(self,case_box.position+Vector2(55,28),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),255,19)
 		Glass.text(self,case_box.position+Vector2(55,58),book.PEOPLE[book.index] if book.action=="DIALOG" else book.TITLES[book.index],255,17,Glass.GOLD)
+	var wheel=scene.districts.country.tour if scene.districts.country.driving() else null
+	if wheel:
+		Glass.gauge(self,safe.position+Vector2(safe.size.x*.5,safe.size.y-86),wheel.car.velocity,wheel.car.velocity<0.)
 	if desktop:
-		if chart.pin.is_finite():
+		if wheel: Glass.text(self,safe.position+Vector2(16,45),"GT  ·  WASD   Shift   Space   X   E",420,19)
+		if chart.pin.is_finite() or chart.overland.destination.is_finite():
 			var box:=Rect2(safe.end.x-356,safe.position.y,346,66)
 			Glass.panel(self,box)
 			Glass.text(self,box.position+Vector2(19,33),chart.gps.why if chart.route.is_empty() else "GPS    %d м     "%roundi(chart.gps.metres)+chart.gps.cue,310,19,O.accent())
@@ -164,12 +171,17 @@ func _draw():
 		Glass.text(self,p+Vector2(291,44),tags[mode]+"   ·   "+chart.chapter,380,19)
 		Glass.text(self,p+Vector2(291,87),chart.status.get_slice("\n",1) if "\n" in chart.status else "Возврат на платформу",382,17,Glass.GOLD)
 	else:
-		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(O.tr2("Пешком","Walk")+distance) if distance!="" else label)
+		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(("Pacific GT" if wheel else O.tr2("Пешком","Walk"))+distance) if distance!="" else label)
 		Glass.stick(self,stick_pos,controller.stick_radius(size),controller.stick)
 	for key in controller.ACTIONS:
 		if key=="ATLAS" or not available(key): continue
 		var pos: Vector2 = size*controller.ACTIONS[key]
 		var icon: String = ICON[key]
+		if wheel and key=="USE": icon="out"
+		if wheel and key in ["JUMP","RUN"]:
+			Glass.disc(self,pos,diameter(key)*.94,"glass",controller.touches.values().has(key),false)
+			Glass.text(self,pos-Vector2(48,0),"Тормоз" if key=="JUMP" else "Турбо",96,17,Glass.PEARL,true)
+			continue
 		if key=="SKY" and not scene.districts.active: icon="sky"
 		if key=="USE":
 			if "Поговорить" in chart.door: icon="talk"

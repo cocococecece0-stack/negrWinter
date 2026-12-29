@@ -254,7 +254,10 @@ func draw(h):
 		var actions:=[["STAR","Убрать" if selected in saved("fav") else "Сохранить"]]
 		if active: actions.push_front(["GO","Маршрут"])
 		rows.append(actions)
-	if current>=0 and h.scene.mission.completed and not c.aboard: rows.append([["TRAVEL","Атлас городов"]])
+	if current>=0 and h.scene.mission.completed and not c.aboard and not h.scene.districts.country.driving():
+		var actions:=[["TRAVEL","Переезд"]]
+		if h.scene.districts.active and current!=3: actions.append(["GT","Вызвать GT"])
+		rows.append(actions)
 	var height:=minf(73.,(rail.size.y-68)/rows.size())
 	for j in rows.size():
 		var step:float=side/rows[j].size()
@@ -348,6 +351,12 @@ func choose(h,key:String):
 			"CENTER":
 				if wide: fit(h)
 				else: overview(h)
+			"GT":
+				if h.scene.districts.country.call_car():
+					h.sync()
+					h.close()
+					return
+				notice="Выйдите на свободную дорогу"
 			"WAY":
 				h.chart.overland.select(h.scene,world_pick,"Межгород")
 				h.sync()
