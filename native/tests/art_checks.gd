@@ -32,17 +32,20 @@ func run():
 	root.add_child(g)
 	var car=g.car
 	var mesh_node: MeshInstance3D=car.get_node_or_null("SculptedBody")
-	check(mesh_node!=null,"sculpted car body exists")
+	check(mesh_node!=null,"licensed shell")
+	check(car.get_node_or_null("DistantBody")!=null,"distant silhouette")
+	check(car.leaves.size()==2 and car.leaves[-1].get_node_or_null("DoorVolume")!=null,"moving door collision")
 	if mesh_node:
-		var a:=mesh_node.mesh.surface_get_arrays(0)
-		check(a[Mesh.ARRAY_VERTEX].size()==6161,"continuous 100 by 60 body")
-		check(a[Mesh.ARRAY_NORMAL][30*61].y>.65,"outward smooth body normal")
-		var sane:=true
-		for v in a[Mesh.ARRAY_VERTEX]:
-			sane=sane and v.is_finite()
-		check(sane,"finite curved surfacing")
-	var model=preload("res://native/coupe_model.gd").new()
-	check(model.arch(-1.35)>.90 and model.arch(0.)<.30,"physical wheelwell contours")
+		var bb := mesh_node.mesh.get_aabb()
+		check(bb.size.x>1.75 and bb.size.x<2.40 and bb.size.z>3.95 and bb.size.z<4.80,"real vehicle envelope")
+		var sane := true
+		var uv2 := 0
+		for i in mesh_node.mesh.get_surface_count():
+			var arr := mesh_node.mesh.surface_get_arrays(i)
+			for v in arr[Mesh.ARRAY_VERTEX]: sane = sane and v.is_finite()
+			if arr[Mesh.ARRAY_TEX_UV2] != null and arr[Mesh.ARRAY_TEX_UV2].size() > 0: uv2 += 1
+		check(sane,"finite licensed shell vertices")
+		check(uv2>=9,"material surfaces retain UV2")
 	check(car.wheels.size()==4 and car.head.size()==2,"four real rotating wheels and lights")
 	check(car.glass.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED and car.glass.albedo_color.a<.60,
 		"separate translucent glazing")

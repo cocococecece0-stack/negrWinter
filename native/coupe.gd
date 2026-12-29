@@ -17,6 +17,7 @@ var cockpit := false
 var steering := 0.
 var column := Node3D.new()
 var gauge := Node3D.new()
+var instrument: ShaderMaterial
 var sweep := 0.
 var damp := false
 var blades: Array[Node3D] = []
@@ -58,7 +59,7 @@ func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
 	for i in 7:
 		var axis := Basis(Vector3.UP,side*.98*i/6.)
 		for j in 5:
-			var local := pivot.position+axis*Vector3(0,0,.295*j)
+			var local := pivot.position+axis*Vector3(0,0,.368*j)
 			if blocked(to_global(local),.205): return []
 	var points := PackedVector3Array([start if entering else curb])
 	if entering:
@@ -199,7 +200,7 @@ func configure(world):
 	tail_material.emission_enabled=true
 	tail_material.emission=Color("df293d")
 	tail_material.emission_energy_multiplier=1.35
-	preload("res://native/coupe_model.gd").new().build(self)
+	preload("res://native/transport/pacific_gt_art.gd").new().build(self)
 	handling.suspension.bind(self)
 	handling.suspension.update(self,0.)
 	handling.pose(self)
@@ -230,6 +231,7 @@ func park():
 	steering = 0.
 	column.rotation.z = 0.
 	gauge.rotation.z = 2.18
+	if instrument: instrument.set_shader_parameter(&"kmh",0.)
 	handling.pose(self)
 	cockpit = false
 	velocity = 0.
@@ -257,6 +259,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	sweep = fposmod(sweep+dt*4.51,TAU) if wet else move_toward(sweep,TAU if sweep>PI else 0.,dt*6.)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
+	if instrument: instrument.set_shader_parameter(&"kmh",absf(velocity)*3.6)
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
 	if occupied: audio.road(self,velocity,handling.braking,wet,dt)
 	for l in head:
