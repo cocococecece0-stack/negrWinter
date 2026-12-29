@@ -18,6 +18,16 @@ var gust: float:
 var wind_velocity: Vector2:
 	get: return state.wind_velocity
 var _published := false
+var canopy := preload("res://native/environment/canopy.gd").new()
+var daylight := preload("res://native/environment/daylight.gd").new()
+var showers := preload("res://native/environment/showers.gd").new()
+var indoors: bool:
+	get: return canopy.inside
+
+func _physics_process(dt: float):
+	var camera := get_viewport().get_camera_3d()
+	if camera: canopy.sample(scene,camera.global_position,dt)
+
 
 func _ready():
 	scene = get_parent()
@@ -57,15 +67,9 @@ func _process(dt: float):
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true
-	if zone==Air.Region.NORTH:
-		var snow: GPUParticles3D = weather.snowfall.particles
-		snow.amount_ratio = snowfall
-		snow.process_material.gravity = Vector3(.095*wind_velocity.x,-.44,.095*wind_velocity.y)
-	elif zone==Air.Region.COAST or zone==Air.Region.CANAL:
-		var drops: GPUParticles3D = city.chapter.rain if city.aurelia else city.line.sky.rain
-		if drops and drops.emitting:
-			drops.amount_ratio = maxf(.025,rainfall)
-			drops.process_material.direction = Vector3(wind_velocity.x*.44,-15.,wind_velocity.y*.44).normalized()
+	daylight.update(scene,state,dt)
+	var camera := get_viewport().get_camera_3d()
+	if camera: showers.apply(self,camera.global_position)
 
 func _exit_tree():
 	if _published:

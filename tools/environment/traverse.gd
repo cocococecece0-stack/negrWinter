@@ -1,0 +1,85 @@
+extends SceneTree
+## Use a disposable XDG_DATA_HOME and -- --touch --isolated-weather.
+## Boots the project menu and exercises its real map, save writer and loader.
+var demo
+var city
+var climate
+var claps := 0
+
+func _initialize():
+	call_deferred("_run")
+
+func _at(p: Vector3, roof: bool, room: bool):
+	demo.player.position = p
+	city.stream(p)
+	for frame in 4: await physics_frame
+	assert(climate.canopy.blocked==roof,str(p))
+	assert(climate.indoors==room,str(p))
+	if roof:
+		if city.night_city: assert(not climate.showers.night.visible)
+		elif city.xinhai: assert(city.line.sky.rain.amount_ratio==0.)
+		elif city.aurelia: assert(city.chapter.rain.amount_ratio==0.)
+		else: assert(not climate.weather.snowfall.particles.visible)
+
+func _run():
+	if not OS.get_cmdline_user_args().has("--isolated-weather"):
+		quit(2)
+		return
+	assert(change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))==OK)
+	for frame in 3: await process_frame
+	current_scene.ui.touch.press(KEY_M)
+	assert(current_scene.ui.menu=="map")
+	current_scene.ui.touch.press(KEY_8)
+	for frame in 4: await process_frame
+	demo = current_scene
+	climate = demo.get_node("Climate")
+	city = demo.districts
+	demo.mission._set_stage(3)
+	demo.mission._process(.016)
+	city.signals = 255
+	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,
+		"xinhai_grid":7,"noctis_seals":4,"noctis_streets":7},true)
+	demo.player.set_physics_process(false)
+	assert(city.travel(0))
+	await _at(Vector3(-15,.94,-4),true,true)
+	await _at(city.STOPS[0]+Vector3.UP*.81,true,false)
+	await _at(Vector3(0,.81,21),false,false)
+	var sun = demo.weather_sun
+	var start: float = sun.light_energy
+	climate.weather.set_weather(2)
+	var end: float = sun.light_energy
+	climate._process(.12)
+	assert(sun.light_energy>lerpf(start,end,.1) and sun.light_energy<start)
+	for j in 32: climate._process(.1)
+	assert(is_equal_approx(sun.light_energy,end))
+	assert(city.travel(8))
+	city.chapter.set_rain(true)
+	await _at(Vector3(8003,.81,32),false,false)
+	climate.daylight.thunder.connect(func(_p): claps+=1)
+	for j in 314: climate._process(.1)
+	assert(claps==0 and climate.daylight.thunder_left>0.)
+	for j in 30: climate._process(.1)
+	assert(claps==1 and climate.wetness>.87)
+	assert(city.travel(9))
+	city.line.sky.select(3)
+	await _at(Vector3(11980,.81,-300),true,false)
+	await _at(Vector3(12022,.81,16),false,false)
+	assert(city.travel(10))
+	climate.noctis_mode = 1
+	await _at(Vector3(16000,.81,86),true,true)
+	await _at(Vector3(16000,.81,69),false,false)
+	assert(climate.showers.night.visible and climate.rainfall>.1)
+	assert(city.travel(9))
+	await _at(Vector3(12022,.81,16),false,false)
+	assert(city.line.sky.mode==3)
+	var elapsed: float = climate.state.elapsed
+	assert(demo.world.save_world())
+	assert(reload_current_scene()==OK)
+	for frame in 4: await process_frame
+	demo = current_scene
+	climate = demo.get_node("Climate")
+	assert(climate.noctis_mode==1 and climate.state.preset_for(2)==3)
+	assert(is_equal_approx(climate.state.records[2].elapsed,elapsed))
+	assert(climate.state.records[1].age>32.)
+	print("PASS main -> atlas -> expedition, roofs, eased light, delayed thunder, modes and real save reload")
+	quit()
