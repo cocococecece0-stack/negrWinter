@@ -16,6 +16,7 @@ var temperature := 0.
 var rain_mm_h := 0.
 var snow_mm_h := 0.
 var humidity := .6
+var evening := false
 var cloud := 0.
 var mist := 0.
 var lightning := 0.
@@ -144,6 +145,11 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 			rh = .51
 			cover = .09+front*.66
 			phase = "Облачно" if cover>.44 else "Ясно"
+			if evening:
+				heat -= 4.5
+				rh = .81
+				haze = .17
+				phase = "Влажный вечер"
 			if preset==1:
 				var local := fmod(age,81.)
 				var storm := smoothstep(10.,29.,local)*(1.-smoothstep(53.,79.,local))

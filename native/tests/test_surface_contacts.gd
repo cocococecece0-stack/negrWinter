@@ -50,6 +50,7 @@ func _run():
 	var map: Prints = layer.prints
 	print("Player ",p.position," contacts ",layer.impacts," stamps ",map.last," materials ",map.targets.size())
 	assert(map.last>=4 and map.last<=10 and map.targets.size()>=3)
+	assert(demo.get_node("Climate").spray.totals.y>=4*map.last)
 	assert(audio.foot_index==layer.impacts and audio.last_step.begins_with("snow"))
 	var heard := false
 	for voice in audio.spatial:

@@ -3,7 +3,7 @@ extends SceneTree
 func _initialize():
 	for target in ["native/morozov_paving","native/north/walk","native/xinhai_canal",
 			"assets/noctis/night","assets/xinhai_world/loom","native/xinhai_rain",
-			"native/aurelia_rain","native/environment/night_rain"]:
+			"native/aurelia_rain","native/environment/spray","native/environment/night_rain"]:
 		var shader: Shader = load("res://"+target+".gdshader")
 		var list := shader.get_shader_uniform_list()
 		print(target," ",list.size())

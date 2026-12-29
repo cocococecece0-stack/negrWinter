@@ -18,6 +18,7 @@ var gust: float:
 var wind_velocity: Vector2:
 	get: return state.wind_velocity
 var _published := false
+var spray := preload("res://native/environment/spray.gd").new()
 var sound := preload("res://native/environment/soundscape.gd").new()
 var contact := preload("res://native/environment/contact.gd").new()
 var canopy := preload("res://native/environment/canopy.gd").new()
@@ -28,7 +29,9 @@ var indoors: bool:
 
 func _physics_process(dt: float):
 	var camera := get_viewport().get_camera_3d()
-	if camera: canopy.sample(scene,camera.global_position,dt)
+	if camera:
+		canopy.sample(scene,camera.global_position,dt)
+		spray.update(self,camera,dt)
 	contact.update(self,dt)
 
 
@@ -42,6 +45,7 @@ func _ready():
 	add_child(props)
 	props.setup(scene)
 	sound.attach(self,props)
+	spray.attach(self)
 	_process(0.)
 
 func _unhandled_key_input(event):
@@ -65,9 +69,8 @@ func _process(dt: float):
 	elif city.aurelia:
 		zone = Air.Region.COAST
 		mode = int(city.chapter.raining)
+	state.evening = zone==Air.Region.COAST and city.chapter.night
 	state.step(zone,mode,dt)
-	if zone==Air.Region.COAST and mode==0 and city.chapter.night:
-		state.phase = "Влажный вечер"
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true

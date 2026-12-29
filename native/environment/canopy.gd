@@ -48,6 +48,16 @@ func sample(scene, p: Vector3, dt: float):
 	blocked = inside or awning(p)
 	roof = AABB()
 	edge = Vector3.INF
+	# Lip of the existing pavilion and the low hem of each market sail.
+	# Snap outlets to fixed stations on the authored edge.
+	if absf(p.x-11980.)<10. and absf(p.z+300.)<8. and p.y<5.3:
+		var side := 1. if p.x>=11980. else -1.
+		edge = Vector3(11980.+side*7.34,5.29,clampf(snappedf(p.z,2.),-304.,-296.))
+	elif p.x>15970. and p.x<16230. and absf(p.z-86.)<11.2:
+		var delta := wrapf(p.x,-50.,50.)
+		if absf(absf(delta)-16.3)<5.75:
+			var z := 78.+snappedf(p.z-78.,8.)
+			edge = Vector3(p.x-delta+signf(delta)*16.29,3.32,z+1.6)
 	ray.from = p
 	ray.to = p+Vector3.UP*19.
 	var hit: Dictionary = scene.get_world_3d().direct_space_state.intersect_ray(ray)

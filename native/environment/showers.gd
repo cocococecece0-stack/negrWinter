@@ -51,5 +51,11 @@ func apply(climate, eye: Vector3):
 	else:
 		drops = city.chapter.rain if city.aurelia else city.line.sky.rain
 	if not drops: return
+	if not city.night_city:
+		# A preset disables its emitter immediately. Let the last shower
+		# taper out with the live front and hide existing particles indoors.
+		var wet: bool = city.chapter.raining if city.aurelia else city.line.sky.mode==3
+		drops.visible = exposed>0. and (wet or climate.rainfall>.014)
+		drops.emitting = wet or climate.rainfall>.014
 	drops.amount_ratio = exposed*climate.rainfall
 	drops.process_material.direction = Vector3(velocity.x*.44,-15.,velocity.y*.44).normalized()

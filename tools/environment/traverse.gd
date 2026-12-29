@@ -17,8 +17,8 @@ func _at(p: Vector3, roof: bool, room: bool):
 	assert(climate.indoors==room,str(p))
 	if roof:
 		if city.night_city: assert(not climate.showers.night.visible)
-		elif city.xinhai: assert(city.line.sky.rain.amount_ratio==0.)
-		elif city.aurelia: assert(city.chapter.rain.amount_ratio==0.)
+		elif city.xinhai: assert(city.line.sky.rain.amount_ratio==0. and not city.line.sky.rain.visible)
+		elif city.aurelia: assert(city.chapter.rain.amount_ratio==0. and not city.chapter.rain.visible)
 		else: assert(not climate.weather.snowfall.particles.visible)
 
 func _run():
@@ -55,8 +55,10 @@ func _run():
 	assert(city.travel(8))
 	city.chapter.set_rain(true)
 	await _at(Vector3(8003,.81,32),false,false)
+	for j in 45: await physics_frame
+	assert(climate.spray.totals.x>0)
 	climate.daylight.thunder.connect(func(_p): claps+=1)
-	for j in 314: climate._process(.1)
+	for j in 308: climate._process(.1)
 	assert(claps==0 and climate.daylight.thunder_left>0.)
 	for j in 30: climate._process(.1)
 	assert(claps==1 and climate.wetness>.87)
@@ -64,6 +66,9 @@ func _run():
 	assert(city.travel(9))
 	city.line.sky.select(3)
 	await _at(Vector3(11980,.81,-300),true,false)
+	var splash: int = climate.spray.totals.x
+	for j in 26: await physics_frame
+	assert(climate.spray.totals.x==splash and climate.spray.totals.z>0)
 	for j in 28: climate._process(.1)
 	assert(climate.sound.strength.z>.04 and climate.sound.strength.y<.001)
 	await _at(Vector3(12022,.81,16),false,false)
@@ -75,6 +80,7 @@ func _run():
 	assert(city.travel(9))
 	await _at(Vector3(12022,.81,16),false,false)
 	assert(city.line.sky.mode==3)
+	print("Spray totals ",climate.spray.totals," cap ",climate.spray.multimesh.instance_count)
 	var elapsed: float = climate.state.elapsed
 	assert(demo.world.save_world())
 	assert(reload_current_scene()==OK)
