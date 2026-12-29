@@ -1,0 +1,69 @@
+extends RefCounted
+## Voices are allocated only within earshot. Each emitter belongs to the
+## moving object. No global bus, static player pool or per-frame node churn.
+var motor: AudioStreamPlayer3D
+var contact: AudioStreamPlayer3D
+var effect: AudioStreamPlayer3D
+var last_brake := false
+var gate_moving := false
+var cooldown := 0.
+
+func _voice(body: Node3D, clip: String) -> AudioStreamPlayer3D:
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = load("res://assets/transport/%s.ogg"%clip)
+	voice.unit_size = 4.
+	voice.max_distance = 44.
+	voice.attenuation_filter_cutoff_hz = 6200.
+	body.add_child(voice)
+	return voice
+
+func silence():
+	if motor and motor.playing: motor.stop()
+	if contact and contact.playing: contact.stop()
+	if effect and effect.playing: effect.stop()
+	last_brake = false
+	gate_moving = false
+
+func _audible(body: Node3D) -> bool:
+	var camera := body.get_viewport().get_camera_3d()
+	return camera!=null and camera.global_position.distance_squared_to(body.global_position)<44.*44.
+
+func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float):
+	if not _audible(body):
+		silence()
+		return
+	if not motor: motor = _voice(body,"motor")
+	var load_factor := clampf(absf(speed)/24.,0.,1.)
+	motor.pitch_scale = .69+load_factor*.95
+	motor.volume_db = -22.+load_factor*6.
+	if not motor.playing: motor.play()
+	if absf(speed)>1.:
+		if not contact: contact = _voice(body,"tyre")
+		contact.volume_db = -30.+load_factor*13.+(4. if wet else 0.)
+		contact.pitch_scale = .67+load_factor
+		if not contact.playing: contact.play()
+	elif contact and contact.playing: contact.stop()
+	cooldown = maxf(0.,cooldown-dt)
+	if brake and not last_brake and absf(speed)>3. and cooldown<=0.:
+		if not effect: effect = _voice(body,"air")
+		effect.volume_db = -20.
+		effect.play()
+		cooldown = .8
+	last_brake = brake
+
+func carriage(body: Node3D, speed: float, gate: float):
+	if not _audible(body):
+		silence()
+		return
+	if absf(speed)>.25:
+		if not motor: motor = _voice(body,"rail")
+		motor.pitch_scale = .68+minf(absf(speed)*.019,1.25)
+		motor.volume_db = -26.+minf(absf(speed)*.5,10.)
+		if not motor.playing: motor.play()
+	elif motor and motor.playing: motor.stop()
+	var moving := gate>.001 and gate<.999
+	if moving and not gate_moving:
+		if not effect: effect = _voice(body,"door")
+		effect.volume_db = -16.
+		effect.play()
+	gate_moving = moving
