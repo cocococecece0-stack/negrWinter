@@ -8,6 +8,7 @@ var bounds_by_tile := {}
 var active_tiles := {}
 var meshes := {}
 var batches := {}
+var silhouettes := {}
 var material: ShaderMaterial
 var changed := true
 var previous := Transform3D.IDENTITY
@@ -136,18 +137,34 @@ func _on_screen(point: Vector3, margin: float, planes: Array) -> bool:
 		if plane.distance_to(point)>margin: return false
 	return true
 
+func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
+	var instance := MultiMeshInstance3D.new()
+	instance.name = key
+	instance.material_override = material
+	instance.multimesh = MultiMesh.new()
+	instance.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	instance.multimesh.mesh = section
+	instance.cast_shadow = mode
+	add_child(instance)
+	return instance.multimesh
+
 func _upload(key: String, poses: Array):
 	if not batches.has(key):
-		var instance := MultiMeshInstance3D.new()
-		instance.name = key
-		instance.material_override = material
-		instance.multimesh = MultiMesh.new()
-		instance.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		instance.multimesh.mesh = meshes[key]
-		if key.ends_with("Far"): instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(instance)
-		batches[key] = instance.multimesh
-	var mm: MultiMesh = batches[key]
+		var distant := key.ends_with("Far")
+		var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if distant:
+			mode = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif not pc and meshes[key].surface_get_array_index_len(0)>3000:
+			# Keep the eave and hall shadow. Do not render individual corbels or
+			# pierced petals a second time in every directional cascade.
+			mode = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			silhouettes[key] = _instance(key+"Shadow",meshes[key+"Far"],
+					GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+		batches[key] = _instance(key,meshes[key],mode)
+	_write(batches[key],poses)
+	if silhouettes.has(key): _write(silhouettes[key],poses)
+
+func _write(mm: MultiMesh, poses: Array):
 	if mm.instance_count<poses.size(): mm.instance_count = nearest_po2(poses.size())
 	for i in poses.size(): mm.set_instance_transform(i,poses[i])
 	mm.visible_instance_count = poses.size()

@@ -68,14 +68,23 @@ func _window(label: String, point: Vector3, code: String):
 	for yaw in 4:
 		cam.rotation = Vector3(.27,.76+yaw*PI*.5,0)
 		kit._process(0.)
+		var expected := {}
+		for records in kit.owners.values():
+			for rec in records:
+				if rec[5]!="": expected[rec[5]] = expected.get(rec[5],0)+1
 		var batches := 0
 		for key in kit.batches:
 			var count: int = kit.batches[key].visible_instance_count
+			assert(count==expected.get(key,0),key)
+			if kit.silhouettes.has(key):
+				assert(kit.silhouettes[key].visible_instance_count==count)
+				assert(kit.silhouettes[key].mesh==kit.meshes[key+"Far"])
 			if count>0:
 				batches += 1
 				lod[int(key.ends_with("Far"))] = true
 		peak = maxi(peak,batches)
 	assert(peak>0 and lod[0],str(label,lod))
+	if not kit.pc and code in ["xinhai","noctis"]: assert(not kit.silhouettes.is_empty(),label)
 	if not court: assert(lod[1],label)
 	print("WINDOW ",label," sites=",1 if court else sites.size()," parts=",n," batches=",peak," types=",kinds)
 
