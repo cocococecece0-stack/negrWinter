@@ -29,6 +29,8 @@ var seated := false
 var sit_fraction := 0.
 var is_player := false
 var airborne := false
+var life_action := &""
+var life_pause := false
 var engaged := false
 var speaking := false
 var memory: RefCounted

@@ -23,6 +23,8 @@ var foot_index := 0
 var clang := 0.
 var trickle := 0.
 var wind_gap := 0.
+var last_beat := -1
+var machine := -1
 var loss := 0.
 var overhead := 0.
 var played := 0
@@ -124,6 +126,7 @@ func update(climate, eye: Vector3, dt: float):
 		for voice in spatial: voice.stop()
 		region = air.region
 		clang = 0.
+		machine = -1
 		trickle = .34
 		wind_gap = 1.3
 		strength = Vector3.ZERO
@@ -146,6 +149,7 @@ func update(climate, eye: Vector3, dt: float):
 	if wind_gap<=0. and air.gust>.73:
 		wind_gap = 6.6
 		_emit("gust",eye-flow*4.,-19.,TIMBRE[region])
+	if region==3: _mechanism(climate.scene.districts.night_city.streets,eye)
 	if trickle>0.: return
 	if climate.indoors: return
 	if region==2 and absf(eye.z)<15. and eye.y<6.:
@@ -170,3 +174,21 @@ func _foliage(p: Vector3) -> bool:
 func _exit_tree():
 	for bed in beds: bed.stop()
 	for voice in spatial: voice.stop()
+
+# Follow the authored clock wheel and the press at bottom dead centre.
+# Reuse two existing foley samples and the capped spatial pool.
+func _mechanism(streets, eye: Vector3):
+	var i := roundi((eye.x-16000.)/100.)
+	if i<1 or i>2 or (streets.bits & (1<<i))==0 or i>=streets.machines.size():
+		machine = -1
+		return
+	var pivot: Vector3 = streets.machines[i].global_position
+	if pivot.distance_squared_to(eye)>19.*19.:
+		machine = -1
+		return
+	var beat := floori(streets.clock*1.5) if i==1 else floori(streets.clock/PI+.25)
+	if machine==i and beat!=last_beat:
+		if i==1: _emit("iron1" if beat%2 else "iron2",pivot,-17.,1.17 if beat%2 else .98)
+		else: _emit("knock",pivot,-10.,.75)
+	machine = i
+	last_beat = beat

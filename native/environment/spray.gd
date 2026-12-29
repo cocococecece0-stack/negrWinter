@@ -45,7 +45,6 @@ func _send(at: Vector3, kind: int, power: float, count: int, drop_m := 0.):
 	show()
 
 func _foot(kind: StringName, at: Vector3, power: float):
-	if not exposed: return
 	if kind==&"snow" and loose>.035:
 		_send(at,POWDER,power*loose,4)
 		if power>.54: _send(at,CLUMP,power*loose,3)

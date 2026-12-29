@@ -138,6 +138,10 @@ func update_actions(scene):
 		if city.aurelia and city.chapter.direction==city.chapter.exchange.RIDING and city.chapter.clock<city.chapter.exchange.arrival and city.chapter.clock-city.chapter.exchange.began>1.8 and city.chapter.exchange.release<0.:
 			door = "Отменить поездку"
 		return
+	if p.life and p.life.grip.held:
+		door = "Вернуть на место"
+		can_rewind = true
+		return
 	var inside = p.interior_world
 	if inside and inside.active and inside.inside:
 		var i: int = inside.active.aim(p)
@@ -164,6 +168,9 @@ func update_actions(scene):
 			"light": door = "Погасить свет" if active else "Включить свет"
 			_: door = "Отключить щит" if active else "Подать питание"
 	can_rewind = _history(scene.world,p.rewind_target())
+	if id.is_empty() and not can_rewind and p.life:
+		door = p.life.prompt
+		can_rewind = p.life.reversible
 
 static func _history(world,id: String) -> bool:
 	if id.is_empty(): return false

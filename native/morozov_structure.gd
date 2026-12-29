@@ -146,6 +146,9 @@ func _clear_owned(id: String) -> void:
 			_expire_debris(body)
 
 func rewind_section(id: String) -> bool:
+	var targets := {}
+	for member in cascades.get(id,[id]): targets[member] = {"destroyed":false}
+	if world.clearance.is_valid() and not world.clearance.call(targets): return false
 	world.begin_batch()
 	var changed := false
 	for member in cascades.get(id, [id]):
@@ -157,9 +160,15 @@ func rewind_section(id: String) -> bool:
 	return changed
 
 func rewind_all() -> void:
-	cascades.clear()
-	world.progress.erase("cascades")
-	world.rewind_sector()
-	for body in bodies.duplicate():
-		_expire_debris(body)
+	var districts = get_parent().get_node_or_null("Districts")
+	if districts and districts.district!=0:
+		world.rewind_sector()
+		return
+	world.begin_batch()
+	if world.rewind_sector():
+		cascades.clear()
+		world.progress.erase("cascades")
+		for body in bodies.duplicate():
+			_expire_debris(body)
+	world.end_batch()
 

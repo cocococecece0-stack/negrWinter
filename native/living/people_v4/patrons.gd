@@ -88,7 +88,7 @@ func update(city, player: Vector3, dt: float):
 	actor.speaking=near
 	actor.busy=not near and dwell>.24
 	var turning := -actor.global_basis.z.normalized().dot(axis*side)<.96
-	var wait := near or dwell>0. or turning or blocked
+	var wait := actor.life_pause or near or dwell>0. or turning or blocked
 	pace=move_toward(pace,0. if wait else minf(.94,sqrt(4.*remaining)),dt*3.)
 	var step := 0. if wait else minf(remaining,dt*pace)
 	if step>0.:

@@ -29,7 +29,7 @@ var sequence := 0.
 var _speed := 0.
 var _angle := 0.
 
-# Local clocks stop when a city is unloaded, just like its water reservoir.
+# The expedition advances unattended reservoirs at a coarser cadence.
 # The four live records are JSON numbers in existing progress, never history events.
 const KEY := "climate_v2"
 const LIMITS := [2,1,3,2]

@@ -2,6 +2,8 @@ extends Node
 ## One controller per expedition. Authored presets remain the source of truth.
 const Air = preload("res://native/environment/air_mass.gd")
 var history := preload("res://native/environment/history.gd").new()
+var journal := preload("res://native/life/journal.gd").new()
+var clock := preload("res://native/life/clock.gd").new()
 var state := Air.new()
 var scene
 var weather
@@ -40,6 +42,7 @@ func _ready():
 	scene = get_parent()
 	weather = scene.get_node("Weather")
 	state.bind(scene.world.progress,scene.world.save_slot)
+	clock.bind(scene.world.progress,state)
 	noctis_mode = state.preset_for(Air.Region.CHASM)
 	var props := preload("res://native/environment/props.gd").new()
 	props.name = "PropResponse"
@@ -48,7 +51,12 @@ func _ready():
 	props.struck.connect(contact.on_struck)
 	sound.attach(self,props)
 	spray.attach(self)
+	journal.attach(self)
 	history.connect_world(self)
+	var life := preload("res://native/life/actions.gd").new()
+	life.name = "Life"
+	add_child(life)
+	life.setup(self)
 	_process(0.)
 
 func _unhandled_key_input(event):
@@ -72,14 +80,25 @@ func _process(dt: float):
 	elif city.aurelia:
 		zone = Air.Region.COAST
 		mode = int(city.chapter.raining)
+	dt = 0. if scene.transit.opened else clampf(dt,0.,.5)
+	var change := clock.advance(state,zone,scene.world.progress.get("aurelia_night")==true,dt)
+	if change:
+		scene.world.begin_batch()
+		clock.cycle_coast(scene,zone)
+		if zone==Air.Region.COAST: mode = int(city.chapter.raining)
+		if city.active:
+			clock.cycle_fronts(self,zone)
+			if zone==Air.Region.NORTH: mode = weather.mode
+			if zone==Air.Region.CANAL: mode = city.line.sky.mode
 	state.evening = zone==Air.Region.COAST and city.chapter.night
 	state.step(zone,mode,dt)
+	if change: scene.world.end_batch()
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true
 	daylight.update(scene,state,dt)
 	var camera := get_viewport().get_camera_3d()
-	if camera: showers.apply(self,camera.global_position)
+	if camera: showers.apply(self,camera.global_position,dt)
 	if camera: sound.update(self,camera.global_position,dt)
 
 func _exit_tree():

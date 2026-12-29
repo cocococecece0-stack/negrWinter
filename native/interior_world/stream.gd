@@ -40,6 +40,7 @@ func _transition(data: Dictionary):
 	inside = data.get("inside",false)
 	_shelter(inside and data.get("city",-1)==0)
 	if next==zone: return
+	if player.life: player.life.grip.clear()
 	if active:
 		if hint: hint.hide()
 		active.free()
@@ -69,7 +70,9 @@ func _physics_process(dt: float):
 		last_eye = eye
 		rescan = .1 if active or absf(eye.x)<20. else .25
 		_transition(Layout.locate(demo,eye))
-	if not active: return
+	if not active:
+		_feedback()
+		return
 	var d := active.global_position.distance_squared_to(eye)
 	if zone=="morozov/stairs": d = Vector2(eye.x+2.28,eye.z-2.5).length_squared()
 	# In a deep room the entrance display can be much closer than the desk.
@@ -90,9 +93,28 @@ func _physics_process(dt: float):
 		close=(stock.front and stock.front.global_position.distance_squared_to(eye)<10.) or (stock.extra and stock.extra.global_position.distance_squared_to(eye)<6.)
 	if inside and close and player.is_physics_processing():
 		i = active.aim(player)
-	if i<0:
-		if hint: hint.hide()
+	if player.life and player.life.grip.held:
+		_display("Действие · Вернуть на место")
 		return
+	if i<0:
+		_feedback()
+		return
+	var controls := "Действие" if Fixture.Visual.mobile() else "E"
+	var text: String = controls+"  ·  "+active.prompt(i)
+	if player.life and active is Fixture:
+		var clue: String = player.life.echoes.clue(zone,active,i)
+		if i==2 and not active.target[2] and clue.is_empty(): clue = "Удерживайте, чтобы взять"
+		if not player.life.message.is_empty(): clue = player.life.message
+		if not clue.is_empty(): text += "\n"+clue
+	_display(text)
+
+func _feedback():
+	var life = player.life
+	if life and not life.message.is_empty(): _display(life.message)
+	elif life and not life.prompt.is_empty() and not Fixture.Visual.mobile(): _display("E  ·  "+life.prompt)
+	elif hint: hint.hide()
+
+func _display(text: String):
 	if not hint:
 		var hud = demo.get_node_or_null("MissionHUD")
 		if not hud: return
@@ -109,11 +131,11 @@ func _physics_process(dt: float):
 		hint.offset_right = 205.
 		hint.offset_top = 52.
 		hint.offset_bottom = 112.
-	var controls := "Действие" if Fixture.Visual.mobile() else "E"
-	hint.text = controls+"  ·  "+active.prompt(i)
+	hint.text = text
 	hint.show()
 
 func try_use(rewind: bool) -> bool:
+	if player.life and (player.life.grip.returning>0. or player.life.grip.put(rewind)): return true
 	if not active or not inside: return false
 	var i: int = active.aim(player)
 	if i<0: return false
@@ -121,7 +143,13 @@ func try_use(rewind: bool) -> bool:
 		var place=active.seat if i==4 else active.stock.extra
 		if not rewind or place.sitting: place.toggle(player)
 		return true
-	if active.activate(i,rewind):
+	var ok: bool
+	if player.life and active is Fixture:
+		ok = player.life.echoes.use(zone,active,i,rewind)
+		if ok and not rewind and i==2: player.life.grip.arm(active)
+	else:
+		ok = active.activate(i,rewind)
+	if ok:
 		player.viewmodel.play_action("rewind" if rewind else "interact")
 	# Never pass a targeted rewind without history on to a different quest/object.
 	return true

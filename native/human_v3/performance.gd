@@ -76,7 +76,7 @@ func arms(w, pose: Array, sit: float, dt: float):
 		if talk>.001: overlay(pose,&"chat",fposmod(elapsed/2.933,1.),talk*settled)
 		if sit>=1.: action = &"chat" if talk>.5 else &"rest"
 	if not w.dormant:
-		if not w.is_player and (w.busy or close or activity.context!=&"" or activity.take!=&"" or activity.fade>.001):
+		if not w.is_player and (w.life_action!=&"" or w.busy or close or activity.context!=&"" or activity.take!=&"" or activity.fade>.001):
 			activity.apply(w,pose,self,sit,dt)
 		# Quiet shifts of weight and breath use independent frequencies.
 		var rest: float = still*(1.-w.work)*(1.-interest)
