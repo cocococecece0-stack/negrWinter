@@ -68,7 +68,7 @@ func inspect(expected: String):
 	var hits = space.intersect_shape(probe)
 	for hit in hits: check(false,"overlap "+str(hit.collider.get_path()))
 	var initial: int = demo.world.events.size()
-	for i in 3:
+	for i in 4:
 		aim_at(f.to_global(f.point(i)))
 		await ticks(2)
 		check(f.aim(p)==i,"aim %d"%i)
@@ -98,7 +98,7 @@ func inspect(expected: String):
 	var z: float = f.to_local(p.position).z
 	check(z>.76 and z<.86,"solid "+str(z))
 	await go(f.to_global(Vector3(0,0,1.52)))
-	for i in 2:
+	for i in [0,1,3]:
 		aim_at(f.to_global(f.point(i)))
 		keyboard(KEY_R)
 		await ticks(25)

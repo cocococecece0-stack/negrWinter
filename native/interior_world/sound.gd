@@ -46,7 +46,7 @@ func setup(fixture):
 	fixture.add_child(click)
 	click.volume_db = -10.
 	click.max_distance = 5.
-	strikes = [_voice(165.,.17,.78),_voice(1234.,.067,.73),_voice(648.,.124,.45)]
+	strikes = [_voice(165.,.17,.78),_voice(1234.,.067,.73),_voice(648.,.124,.45),_voice(228.,.18,.85)]
 	fixture.contact = func(index):
 		if DisplayServer.get_name()=="headless": return
 		click.position = fixture.point(index)

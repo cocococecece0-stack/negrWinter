@@ -14,11 +14,11 @@ const ITEMS := [
 	["guild","Taper",.295,"Подсвечник","Широкая чаша у основания собирает воск."]
 ]
 const SELECTION := [[0,1,1,2],[0,1,0,2,0,1,0,1],[2,1,0,2],[4,3,3]]
-const ACTIONS := ["drawer","lamp","study"]
-const TIMES := [.38,.21,.46]
+const ACTIONS := ["drawer","lamp","study","case"]
+const TIMES := [.38,.21,.46,.41]
 const PROMPTS := [["Выдвинуть ящик","Задвинуть ящик"],["Включить лампу","Погасить лампу"]]
 const LIGHTS := [Color("ffcf94"),Color("ffe2be"),Color("ffbc74"),Color("ffac62")]
-const EXTENT := [Vector3(.6,.145,.125),Vector3(.176,.305,.18),Vector3(.26,.2,.225)]
+const EXTENT := [Vector3(.6,.145,.125),Vector3(.176,.305,.18),Vector3(.26,.2,.225),Vector3(.204,.24,.152)]
 var key: String
 var area: int
 var item: Array
@@ -26,12 +26,13 @@ var world
 var desk: MeshInstance3D
 var slide: MeshInstance3D
 var lamp: MeshInstance3D
+var shutter: MeshInstance3D
 var prop := Node3D.new()
 var housing := StaticBody3D.new()
 var bulb := OmniLight3D.new()
 var skin := ShaderMaterial.new()
-var progress := [0.,0.,0.]
-var target := [false,false,false]
+var progress := [0.,0.,0.,0.]
+var target := [false,false,false,false]
 var dirty := true
 var far := false
 var power := true
@@ -51,6 +52,8 @@ func build(data: Dictionary, persistence, distant: bool):
 	skin.set_shader_parameter("shade",data.shade)
 	desk = _mesh(self,TABLE[area])
 	slide = _mesh(self,"Slide")
+	shutter = _mesh(self,"Shutter")
+	shutter.position = Vector3(-.877,1.528,-.069)
 	lamp = _mesh(self,LAMP[area])
 	lamp.position = Vector3(.612,.85,-.069)
 	bulb.light_color = LIGHTS[area]
@@ -91,7 +94,7 @@ func set_distance(distant: bool):
 	far = distant
 	var tier := "mobile_far" if far else ("mobile" if Visual.mobile() else "pc")
 	var model: Node = load(ROOT+tier+".glb").instantiate()
-	for instance in [desk,slide,lamp]:
+	for instance in [desk,slide,lamp,shutter]:
 		instance.mesh = model.find_child(instance.name,true,false).mesh
 	model.free()
 	var finish := Stock._material(item[0])
@@ -108,7 +111,7 @@ func set_distance(distant: bool):
 func _register(i: int):
 	var id: String = key+ACTIONS[i]
 	if not world.objects.has(id):
-		world.register_object(id,[slide,lamp,prop][i],1.)
+		world.register_object(id,[slide,lamp,prop,shutter][i],1.)
 
 func _exit_tree():
 	if not is_instance_valid(world): return
@@ -134,6 +137,7 @@ func activate(i: int, rewind: bool) -> bool:
 	return world.set_object_state(id,state)
 
 func prompt(i: int) -> String:
+	if i==3: return "Закрыть шкафчик" if target[i] else "Открыть шкафчик"
 	if i==2:
 		if target[i]: return item[4]+"  ·  Положить на место"
 		return ("Осмотреть ещё раз" if inspected else "Осмотреть")+"  ·  "+item[3]
@@ -143,6 +147,7 @@ func prompt(i: int) -> String:
 func point(i: int) -> Vector3:
 	if i==0: return slide.position+Vector3(0,.65,.39)
 	if i==1: return lamp.position+Vector3.UP*.236
+	if i==3: return shutter.transform*Vector3(.252,.222,.024)
 	return prop.position+Vector3.UP*.088
 
 func aim(player) -> int:
@@ -178,6 +183,7 @@ func animate(dt: float, supplied: bool):
 		if progress[i]!=goal: dirty = true
 		elif contact.is_valid(): contact.call(i)
 	# The slide travels inside the stand-off of the capsule. It is never a pusher.
+	shutter.rotation.y = -1.68*smoothstep(0.,1.,progress[3])
 	slide.position.z = .318*smoothstep(0.,1.,progress[0])
 	var t := smoothstep(0.,1.,progress[2])
 	prop.position = Vector3(-.232+.14*t,.858+.358*t,.023+.261*t)

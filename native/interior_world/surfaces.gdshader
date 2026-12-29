@@ -13,7 +13,7 @@ void fragment() {
 	bool metal = k == 1.0;
 	bool lamp = k == 5.0;
 	vec2 cell = vec2(metal || k == 4.0 ? 1.0 : 0.0,k >= 2.0 ? 1.0 : 0.0);
-	float span = k == 0.0 ? 2.0 : (metal ? 1.0 : (k == 4.0 ? 0.5 : 1.5));
+	float span = k < 2.0 ? 2.0 : (k == 4.0 ? 0.1 : 1.5);
 	vec2 st = UV / span + vec2(0.273,0.419);
 	vec2 uv = cell * 0.5 + (4.0 + 504.0 * fract(st)) / 1024.0;
 	vec2 dx = dFdx(st) * 0.4921875;

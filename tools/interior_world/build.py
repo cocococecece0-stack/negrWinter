@@ -9,6 +9,8 @@ from mathutils import Vector, Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'morozov_props'))
 from geometry import Part, Z, X
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from casework import hutch, shutter
 
 out = Path(sys.argv[-1])
 wood = (0,'cb9160')
@@ -173,7 +175,8 @@ for tier in ('mobile','pc','mobile_far'):
     attr.layer_name = 'Col'
     t.links.new(attr.outputs['Color'],t.nodes.get('Principled BSDF').inputs['Base Color'])
     finish(drawer(tier),low)
+    finish(shutter(tier),low)
     for i in range(4):
-        finish(bench(i,tier),low)
+        finish(hutch(bench(i,tier),i,tier),low)
         finish(lamp(i,tier),low)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(tier+'.blend')))
