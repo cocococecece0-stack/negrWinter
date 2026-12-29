@@ -71,8 +71,9 @@ func _build(i: int):
 	_block(body,stone,Vector3(0,-1.1,-31),Vector3(18,2,16),STONE)
 	for edge in [-1,1]:
 		for j in 4:
-			var base := Vector3(17.*edge,0,5.+11.*j)
-			var h := 12.+(j+i*2)%4*5.
+			var pier := preload("res://native/horizon/parcel.gd").pier(i,edge,j)
+			var base := pier.base
+			var h := pier.extent.y
 			_block(body,stone,base+Vector3.UP*(h*.5-3.),Vector3(3.,h+6.,4.),INK)
 			glow.append([base+Vector3(-1.54*edge,h*.5,0),Vector3(.1,h*.72,.27),Color.WHITE])
 		_block(body,stone,Vector3(edge*10.75,.58,.25),Vector3(16.5,1.35,.5),INK)

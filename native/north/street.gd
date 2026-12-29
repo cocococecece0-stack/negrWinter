@@ -7,8 +7,11 @@ var porch: OmniLight3D
 
 static func side(body: Node3D, p: Vector3) -> int:
 	# Face index in CityFronts' rotated corner, not a world cardinal.
-	if body.position == Vector3.ZERO and p.x == -35. and p.z == 35.: return 0
-	if body.position == Vector3(0,0,100) and p.z == -29. and absf(p.x)==29.:
+	return side_at(body.position,p)
+
+static func side_at(at: Vector3, p: Vector3) -> int:
+	if at == Vector3.ZERO and p.x == -35. and p.z == 35.: return 0
+	if at == Vector3(0,0,100) and p.z == -29. and absf(p.x)==29.:
 		return 1 if p.x<0. else 0
 	return -1
 

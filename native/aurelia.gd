@@ -63,7 +63,7 @@ const CAR_RANGE := 54.0
 static func zone(local: Vector3) -> int:
 	return int(local.x >= 200) + 2 * int(local.z >= 200)
 
-static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
+static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, lots: Array):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
 	# The generic east/west deck crossed the entire north/south one
@@ -81,16 +81,17 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 	manager.chapter.art.watch(body,manager,road,buildings)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
-			var base := Vector3(sx*29,0,sz*29)
-			var dims := Skyline.lot(key,area,sx,sz,rng)
-			var color: Color = TONES[area].lightened(dims.w)
+			var lot = lots[2*int(sx>0)+int(sz>0)]
+			var base: Vector3 = lot.base
+			var dims := Vector4(lot.extent.x,lot.extent.z,lot.extent.y,0.)
+			var color: Color = lot.tone
 			var height := dims.z
 			var w := dims.x
 			var d := dims.y
-			if area!=2 or sx!=sz:
+			if lot.built():
 				manager.chapter.skyline.dress(body,key,base,area,dims,road,buildings)
 			# Each stop has one publicly accessible podium southwest of the junction.
-			if sx==-1 and sz==1 and local==PLAZAS[area]:
+			if lot.kind==manager.Plan.Use.VENUE:
 				_roof(body,base,w,d)
 				var podium := Vector3(w,height-5.,d)
 				var top := base+Vector3.UP*(height*.5+2.41)
@@ -104,7 +105,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				_opening(body,base,w,venue.front,venue.back)
 				continue
 			# Low courtyards interrupt the skyline, with walkable pergolas.
-			if area == 2 and sx == sz:
+			if lot.kind==manager.Plan.Use.PERGOLA:
 				for j in 5:
 					for side in [-1,1]:
 						road.append([base+Vector3(j*4-8,2,side*4),Vector3(.25,4,.25),GOLD,3])
@@ -116,12 +117,12 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
 			# Public indoor galleries occupy selected podiums, with an open entrance.
-			if sx == 1 and sz == (-1 if area == 2 else 1) and posmod(key.x+key.y,3)==0:
+			if lot.kind==manager.Plan.Use.GALLERY:
 				_roof(body,base,w,d)
 				_gallery(body,manager,road,buildings,base,w,d,height,color,area)
 				continue
 			# Open ground-floor arcade: upper mass supported by columns.
-			var arcade: bool = area == 1 or (area == 0 and sx == sz)
+			var arcade: bool = lot.kind==manager.Plan.Use.ARCADE
 			if arcade:
 				_roof(body,base,w,d)
 				var upper := Vector3(w,height-5.0,d)
