@@ -1,0 +1,55 @@
+name: Open world map validation
+on:
+  push:
+    branches: ['work/open-world-cartography-v1']
+permissions:
+  contents: write
+jobs:
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned Godot
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip' | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers
+      - name: Validate native map and route
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
+          timeout 1100 godot --headless --editor --path . --import > /tmp/map-import.log 2>&1
+          tail -30 /tmp/map-import.log
+          if grep -Ei '(Script|Parse|Shader) Error' /tmp/map-import.log; then exit 1; fi
+          timeout 240 godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tools/playability/paths.gd -- --touch --case-test 2>&1 | tee /tmp/map-paths.log
+          grep -F 'PASS wet bank rejected' /tmp/map-paths.log
+      - name: Capture Mobile map
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
+          export MAP_CAPTURE_DIR="$PWD/docs/qa/open-world-map"
+          mkdir -p "$MAP_CAPTURE_DIR"
+          git rev-parse HEAD > "$MAP_CAPTURE_DIR/source.txt"
+          cp /tmp/map-paths.log "$MAP_CAPTURE_DIR/paths.txt"
+          timeout 600 xvfb-run -a godot --audio-driver Dummy --display-driver x11 --rendering-method mobile --resolution 1218x562 --path . --script res://tools/playability/map_capture.gd -- --touch 2>&1 | tee "$MAP_CAPTURE_DIR/run.txt"
+          test -f "$MAP_CAPTURE_DIR/03-xinhai-gps.jpg"
+          git config user.name 'negrWinter QA'
+          git config user.email 'qa@users.noreply.github.com'
+          git switch -c qa/open-world-cartography-v1
+          git add docs/qa/open-world-map
+          git commit -m 'QA: actual map frames and route test [skip ci]'
+          git push origin HEAD:refs/heads/qa/open-world-cartography-v1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-map-frames
+          path: docs/qa/open-world-map
