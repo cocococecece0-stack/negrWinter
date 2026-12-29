@@ -1,6 +1,11 @@
 extends Node3D
 ## Original non-combat touring coupe; native Godot geometry and PBR materials.
 ## Collision uses the same visible scene bounds as the courier.
+const Handling = preload("res://native/transport/handling.gd")
+var handling := Handling.new()
+var surface := Handling.Road.ASPHALT
+var audio := preload("res://native/transport/audio.gd").new()
+var convoy
 var city
 var occupied := false
 var cockpit := false
@@ -8,6 +13,7 @@ var steering := 0.
 var column := Node3D.new()
 var gauge := Node3D.new()
 var sweep := 0.
+var damp := false
 var blades: Array[Node3D] = []
 var velocity := 0.0
 var heading := 0.0
@@ -50,10 +56,10 @@ func configure(world):
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.42
 	paint.clearcoat_roughness=.19
-	material(glass,Color(.15,.23,.25,.43),.13,.26)
+	material(glass,Color(.15,.23,.25,.43),.115,.26)
 	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
-	material(rubber,Color("1a1d20"),.91,.02)
+	material(rubber,Color("1a1d20"),.86,.02)
 	material(metal,Color("b1b8bf"),.31,.78)
 	material(light_material,Color("c5daf7"),.23,.18)
 	light_material.emission_enabled=true
@@ -67,6 +73,7 @@ func configure(world):
 
 
 func blocked(pos: Vector3, radius: float = 1.04) -> bool:
+	if convoy and convoy.occupied_at(pos,Vector3.RIGHT,Vector3.BACK,radius,radius): return true
 	for entry in city.solids:
 		if not entry[1].visible:
 			continue
@@ -80,6 +87,12 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 
 func park():
 	occupied = false
+	audio.silence()
+	handling.reset()
+	steering = 0.
+	column.rotation.z = 0.
+	gauge.rotation.z = 2.18
+	handling.pose(self)
 	cockpit = false
 	velocity = 0.
 	sweep = 0.
@@ -88,34 +101,22 @@ func park():
 	tail_material.emission_energy_multiplier = 1.4
 
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
-	var throttle := clampf(-direction.z, -1.0, 1.0)
-	var top := 27.0 if boost else 20.0
-	var target := throttle * (top if throttle >= 0.0 else 7.0)
-	if brake:
-		target = 0.0
-	var rate := 12.5 if brake else (9.5 if absf(throttle) > .1 else 5.0)
-	velocity = move_toward(velocity, target, rate * (.74 if wet else 1.) * dt)
-	steering = move_toward(steering,-direction.x,dt*4.1)
+	if dt<=0.: return
+	if wet!=damp:
+		damp = wet
+		paint.roughness = .193 if wet else .245
+		paint.clearcoat_roughness = .116 if wet else .19
+		glass.roughness = .087 if wet else .115
+	var road := Handling.Road.RAIN if wet and surface==Handling.Road.ASPHALT else surface
+	var steps := maxi(1,ceili(dt*60.-.00001))
+	for i in steps:
+		handling.integrate(self,dt/steps,direction,brake,boost,road)
+	handling.pose(self)
 	column.rotation.z = steering*2.13
 	sweep = fposmod(sweep+dt*4.51,TAU) if wet else move_toward(sweep,TAU if sweep>PI else 0.,dt*6.)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
-	if absf(velocity) > .15:
-		heading += steering * clampf(absf(velocity) / 6., .25, 1.25) * dt * (1.0 if velocity > 0.0 else -1.0)
-	var old := position
-	var next := position + Vector3(-sin(heading), 0, -cos(heading)) * velocity * dt
-	next = next.clamp(Vector3(-1075, .03, -1075), Vector3(1075, .03, 1075))
-	if not blocked(next):
-		position = next
-	else:
-		velocity = 0.
-	rotation.y = heading
-	wheel_roll = fposmod(wheel_roll+signf(velocity)*old.distance_to(position)/.43,TAU)
-	for wheel in wheels:
-		var toe := 0.
-		if wheel.position.z<0.:
-			toe = steering*(.458-.093*steering*signf(wheel.position.x))
-		wheel.basis = Basis(Vector3.UP,toe)*Basis(Vector3.RIGHT,-wheel_roll)
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
-	tail_material.emission_energy_multiplier = 3.0 if brake else 1.4
+	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
+	if occupied: audio.road(self,velocity,handling.braking,wet,dt)
 	for l in head:
 		l.visible = occupied

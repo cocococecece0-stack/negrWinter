@@ -46,7 +46,7 @@ static func _station(stop: int) -> ArrayMesh:
 			m.box(base+Vector3.UP*2.1,Vector3(.29,4.2,.29),paint,Kit.METAL)
 			m.beam(base-Vector3.UP*3,base+Vector3(0,2,-2.5*end),.18,.22,BRASS)
 			m.beam(base-Vector3.UP*3,base+Vector3(0,-1.4,-2.5*end),.18,.22,paint)
-			m.box(Vector3(side*3.8,4.07,end*2.87),Vector3(3.3,.16,4.3),paint,Kit.METAL)
+			m.box(Vector3(side*3.8,4.07,end*3.17),Vector3(3.3,.16,3.66),paint,Kit.METAL)
 			m.box(Vector3(side*3.8,3.97,end*2.87),Vector3(2.78,.05,.14),LIGHT,Kit.LIGHT)
 		for i in 6:
 			var u := i/6.
@@ -60,7 +60,7 @@ static func _station(stop: int) -> ArrayMesh:
 				m.beam(a+e*z,b+e*z,.19,.18,BRASS)
 				m.strip(a+e*z-Vector3.UP*.16,b+e*z-Vector3.UP*.16,.079,Vector3.BACK*z,ICE,Kit.LIGHT)
 		m.box(Vector3(side*4.4,12.81,0),Vector3(.31,.43,13.4),paint,Kit.METAL)
-		m.box(Vector3(side*3.36,3.7,0),Vector3(4,.12,.45),BRASS,Kit.METAL)
+		m.box(Vector3(side*3.36,3.7,-1.12),Vector3(4,.12,.45),BRASS,Kit.METAL)
 		# Illuminated tactile edges on the platforms, leaving the boarding gap.
 		for edge in [-1.,1.]:
 			m.box(Vector3(side*3.4+edge*1.4,-.035,0),Vector3(.11,.02,3.8),LIGHT,Kit.LIGHT)

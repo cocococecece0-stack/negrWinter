@@ -10,7 +10,13 @@ const GOLD := Color("eeb865")
 const BONE := Color("e0d7b9")
 const KEY := "xinhai_grid"
 const HEIGHT := 8.
-const TIME := 10.
+const Passage = preload("res://native/transport/passage.gd")
+const TIME := Passage.EXPRESS
+var audio := preload("res://native/transport/audio.gd").new()
+var entry := Vector3.ZERO
+var display := Label3D.new()
+const Landing = preload("res://native/transport/landing.gd")
+var landings: Array[Landing] = []
 const Yard = preload("res://native/xinhai_yard.gd")
 var yards: Array[Yard] = []
 var machines := 0
@@ -76,8 +82,19 @@ func setup(manager):
 		var gate := Node3D.new()
 		car.add_child(gate)
 		gates.append(gate)
-		city._batch(gate,[[Vector3(1.45,.44,0),Vector3(.15,.88,1.),GOLD,3],
-			[Vector3(1.45,1.7,side*.45),Vector3(.13,2.2,.1),INK,3]],city.basic)
+		var leaves := []
+		for x: float in [-1.66,1.66]:
+			leaves.append([Vector3(x,.44,0),Vector3(.072,.88,1.),GOLD,3])
+			leaves.append([Vector3(x,1.57,side*.45),Vector3(.07,1.44,.1),INK,3])
+			leaves.append([Vector3(x,2.25,0),Vector3(.07,.12,1.),INK,3])
+			leaves.append([Vector3(x,1.15,-side*.46),Vector3(.07,2.3,.065),JADE,3])
+		city._batch(gate,leaves,city.basic)
+	car.add_child(display)
+	display.position = Vector3(0,2.38,-4.78)
+	display.pixel_size = .005
+	display.font_size = 42
+	display.visibility_range_end = 18.
+	display.text = TITLES[station]
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
@@ -108,16 +125,18 @@ func _station(i: int):
 	var pad := Vector3(8,0,z)
 	var console := Vector3(-20 if i!=1 else 8,0,z)
 	var metal := []
+	var landing := Landing.new()
+	landings.append(landing)
 	for side in [-1,1]:
 		var x: float = side*3.4
 		var color := JADE if side<0 else RED
 		metal.append([pad+Vector3(x,-.065,0),Vector3(3.1,.045,4.),color,3])
-		metal.append([pad+Vector3(x,3.25,0),Vector3(3.9,.7,.3),INK,3])
-		var board := _label(pad+Vector3(x,3.26,.18),0.,.006)
+		metal.append([pad+Vector3(x,3.25,-2.35),Vector3(3.9,.7,.3),INK,3])
+		var board := _label(pad+Vector3(x,3.26,-2.17),0.,.006)
 		board.text = TITLES[0 if side<0 else 2] if i==1 else TITLES[1]
 		for edge in [-1,1]:
 			metal.append([pad+Vector3(x+side,4.,edge*5.),Vector3(.28,8.,.28),INK,3])
-	metal.append([pad+Vector3(3.2,7.8,0),Vector3(3.2,.38,12.),GOLD,3])
+		landing.fit(metal,pad,side,GOLD,INK)
 	metal.append([pad+Vector3(3.2,11.25,0),Vector3(3.5,.3,12.),JADE,3])
 	metal.append([console+Vector3(0,1.4,-1.3),Vector3(2.4,3.,.38),INK,3])
 	var mat := StandardMaterial3D.new()
@@ -126,6 +145,7 @@ func _station(i: int):
 	city._batch(self,[[console+Vector3(0,2.68,-1.06),Vector3(2.3,.16,.1),BONE]],mat)
 	signs.append(_label(console+Vector3(0,1.6,-1.),0.,.004))
 	city._batch(self,metal,city.basic)
+	landing.batch = get_child(-1).multimesh
 
 func _refresh():
 	for yard in yards: yard.refresh(grid,machines)
@@ -141,8 +161,8 @@ func moving() -> bool:
 	return station!=destination
 
 func _pose(t: float, dt := 0.):
-	var door := smoothstep(0.,1.25,t)*(1.-smoothstep(TIME-1.25,TIME,t))
-	for i in 2: gates[i].position.z = (-1. if i==0 else 1.)*(1.55-door)
+	var door := Passage.gates(t)
+	for i in 2: gates[i].position.z = (-1. if i==0 else 1.)*(.5+1.06*door)
 	# Walk through the open gate, leave the player's lane, turn in the
 	# aisle and settle on the existing port bench. Reverse for disembarkation.
 	var s := minf(t,TIME-t)
@@ -168,15 +188,23 @@ func _physics_process(dt: float):
 	error = maxf(0.,error-dt)
 	if not moving(): return
 	elapsed = minf(TIME,elapsed+dt)
-	var t := smoothstep(1.4,TIME-1.4,elapsed)
+	var t := Passage.travel(elapsed,TIME,Passage.LOCK)
+	var last_z := car.position.z
 	car.position.z = lerpf(STOPS[station],STOPS[destination],t)
 	_pose(elapsed,dt)
+	audio.carriage(car,(car.position.z-last_z)/dt,Passage.gates(elapsed))
 	var player = city.scene.player
-	if aboard: player.global_position = car.global_position+Vector3(.3,.92,0)
+	if aboard:
+		var side := signf(entry.x-8.)
+		if elapsed<=Passage.CLOSE: landings[station].raise_pad(side,elapsed)
+		elif elapsed<Passage.LOCK: landings[station].raise_pad(side,(Passage.LOCK-elapsed)*2.1)
+		else: landings[station].raise_pad(side,0.)
+		if elapsed>TIME-Passage.LOCK:
+			landings[destination].raise_pad(-1.,minf(TIME-elapsed,(elapsed-TIME+Passage.LOCK)*2.2))
+		player.global_position = to_global(Passage.express_rider(elapsed,entry,car.position.z))
 	if elapsed<TIME: return
 	station = destination
 	if aboard:
-		player.global_position = global_position+Vector3(4.6,.92,STOPS[station])
 		player.velocity = Vector3.ZERO
 		player.set_physics_process(true)
 		aboard = false
@@ -240,6 +268,8 @@ func use(player) -> bool:
 		return true
 	if moving(): return true
 	destination = _next(id,p.x)
+	display.text = TITLES[destination]
+	entry = p
 	elapsed = 0.
 	aboard = station==id
 	if aboard:

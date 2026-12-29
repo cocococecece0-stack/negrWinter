@@ -18,6 +18,8 @@ var strides := [0.,0.]
 var powered := false
 var running := false
 var clock := 0.
+var van
+var crane: MeshInstance3D
 
 func _solid(city, at: Vector3, size: Vector3):
 	var body := StaticBody3D.new()
@@ -74,8 +76,11 @@ func setup(city, flag: int):
 		# The moving bridge follows the existing actuator. Keep the original
 		# pedestal collider, interaction distance, workers and cargo beds.
 		var iron = preload("res://native/xinhai_shipyard_steel.gd")
-		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
+		crane = iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
 		var port := preload("res://native/xinhai_shipyard.gd").new()
+		van = preload("res://native/transport/service.gd").new()
+		van.yard = true
+		add_child(van)
 		port.name = "Shipyard"
 		port.city = city
 		add_child(port)
@@ -111,10 +116,15 @@ func _point(index: int, side: int) -> Vector3:
 
 func advance(dt: float, visitor: Vector3):
 	visible = visitor.length_squared()<125.*125.
+	if van: van.yard_step(dt,visitor,running,get_parent().sky.mode==3)
 	if not visible: return
 	if running:
 		clock = fmod(clock+dt,12.)
-		machine.position.x = 32.+5.5*sin(clock*TAU/12.)
+		var travel := 5.5*sin(clock*TAU/12.)
+		machine.position.x = 32.+travel
+		if crane:
+			var stroke := .83*(1.-smoothstep(3.7,5.5,absf(travel)))
+			crane.set_instance_shader_parameter("hoist",Vector2(travel,stroke))
 	for i in 2:
 		var actor := workers[i]
 		var side := 2*i-1
