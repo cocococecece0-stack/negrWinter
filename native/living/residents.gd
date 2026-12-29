@@ -3,6 +3,9 @@ extends Node3D
 ## traffic or block a mission. The same slots follow district streaming.
 const Walker = preload("res://native/aurelia_walker.gd")
 var district := -1
+var resume := {}
+var detour := [0.,0.]
+var weather
 var direction := [-1.,1.]
 var pause := [0.,0.]
 var metres := [0.,0.]
@@ -17,7 +20,12 @@ func _physics_process(dt: float):
 	var zone: int = city.region(eye)
 	if zone<0 or zone>=8: return
 	var centre: Vector3 = city.point(zone)
+	if not weather: weather = city.scene.get_node("Weather")
 	if district!=zone:
+		if district>=0:
+			for i in 2:
+				var old: Walker = get_child(i)
+				resume[2*district+i] = [old.position,old.rotation.y,metres[i],direction[i],pause[i],old.cycle,old.clock,old.acting.elapsed]
 		district = zone
 		position = centre
 		for i in 2:
@@ -25,12 +33,39 @@ func _physics_process(dt: float):
 				var person := Walker.new()
 				person.setup(Color("374955") if i else Color("793b32"),i+zone,"Winter")
 				add_child(person)
-			get_child(i).position = Vector3(9.45 if i else -9.45,-.088,-33. if i else 27.)
+			else:
+				get_child(i).identify(i+zone)
+				get_child(i)._lod("mobile",true)
+			var walker: Walker = get_child(i)
+			walker.feet.reset()
+			walker.position = Vector3(9.45 if i else -9.45,-.088,-33. if i else 27.)
+			direction[i] = 1. if i else -1.
+			pause[i] = 0.
+			speed[i] = 0.
+			next_probe[i] = 0.
+			detour[i] = 0.
+			metres[i] = 0.
+			walker.cycle = 0.
+			walker.rotation.y = PI if i else 0.
+			if resume.has(2*zone+i):
+				var saved: Array = resume[2*zone+i]
+				walker.position = saved[0]
+				walker.rotation.y = saved[1]
+				metres[i] = saved[2]
+				direction[i] = saved[3]
+				pause[i] = saved[4]
+				walker.cycle = saved[5]
+				walker.clock = saved[6]
+				walker.acting.elapsed = saved[7]
+			walker.stride = metres[i]
+			walker.previous = INF
 	for i in 2:
 		var person: Walker = get_child(i)
 		var distance := person.global_position.distance_to(eye)
 		person.visible = distance<75.
 		if not person.visible: continue
+		person.acting.exposure = 1. if weather.mode==2 else .0
+		person.acting.late = weather.mode==1
 		pause[i] = maxf(0.,pause[i]-dt)
 		next_probe[i] -= dt
 		if next_probe[i]<=0. and pause[i]<=0.:
@@ -38,7 +73,17 @@ func _physics_process(dt: float):
 			var from := person.global_position+Vector3.UP*.88
 			var query := PhysicsRayQueryParameters3D.create(from,from+Vector3.BACK*direction[i]*.95,1)
 			var street := get_world_3d().direct_space_state
+			var gap := eye-person.global_position
+			var ahead: float = gap.z*direction[i]
 			var end := absf(person.position.z)
+			var outside := 1. if i else -1.
+			var edge: float = outside*9.45
+			var dodge: bool = absf(eye.x-centre.x-edge)<.79 and ahead> -1. and ahead<3.7 and gap.y<2.
+			detour[i] = 0.
+			if dodge:
+				query.to = from + Vector3(centre.x+edge+outside*.86-from.x,0.,direction[i]*.48)
+				if street.intersect_ray(query).is_empty(): detour[i] = outside*.85
+			query.to = from+Vector3.BACK*direction[i]*.95
 			if (end>39. or end<13.) or not street.intersect_ray(query).is_empty():
 				pause[i] = 1.1+i*.76
 				direction[i] *= -1.
@@ -47,9 +92,12 @@ func _physics_process(dt: float):
 			var foot := street.intersect_ray(PhysicsRayQueryParameters3D.create(from,from-Vector3.UP*1.45,1))
 			if foot and absf(foot.position.y)<.26: person.position.y = foot.position.y
 		var target := PI if direction[i]>0 else 0.
-		var stop: bool = pause[i]>0. or distance<1.34 or absf(angle_difference(person.rotation.y,target))>.12
-		speed[i] = move_toward(speed[i],0. if stop else 1.09+.23*i,dt*3.8)
+		var lateral: float = (9.45 if i else -9.45)+detour[i]
+		var old_x := person.position.x
+		if pause[i]<=0.: person.position.x = move_toward(old_x,lateral,dt*.8)
+		var stop: bool = pause[i]>0. or distance<1.21 or absf(angle_difference(person.rotation.y,target))>.12
+		speed[i] = move_toward(speed[i],0. if stop else 1.09+.23*i+.21*person.acting.exposure,dt*3.8)
 		person.rotation.y = rotate_toward(person.rotation.y,target,dt*4.)
-		metres[i]+=dt*speed[i]
+		metres[i]+=Vector2(person.position.x-old_x,dt*speed[i]).length()
 		person.position.z+=dt*speed[i]*direction[i]
 		person.pose(metres[i],speed[i])

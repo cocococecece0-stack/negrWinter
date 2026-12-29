@@ -10,7 +10,7 @@ varying float exposure;
 void vertex() {
 	exposure = smoothstep(.025,1.18,VERTEX.y);
 	float flex = exposure*(.62+.38*smoothstep(.04,.45,length(VERTEX.xz)));
-	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,.13*flex,.21*flex);
+	VERTEX = bend_species(VERTEX,MODEL_MATRIX,.13*flex,.21*flex,SHRUB_RESPONSE);
 }
 
 void fragment() {

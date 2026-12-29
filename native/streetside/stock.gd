@@ -45,6 +45,8 @@ static func put(parent: Node3D, sheet: String, model: String, poses: Array, limi
 	var bounds: AABB
 	var quality := 1. if Visual.mobile() else 1.45
 	var split := 11. * quality
+	var close: MultiMeshInstance3D
+	var distant: MultiMesh
 	for level in (2 if limit>16. else 1):
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -64,3 +66,6 @@ static func put(parent: Node3D, sheet: String, model: String, poses: Array, limi
 		node.visibility_range_begin = split if level else 0.
 		node.visibility_range_end = split if level==0 and limit>16. else limit*quality
 		parent.add_child(node)
+		if level: distant = batch
+		else: close = node
+	preload("res://native/environment/props.gd").bind(close,model,poses,distant)

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/xinhai_surfaces/ripples.gdshaderinc"
 // All ground batches share this opaque pass, including the distant ring.
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D metal_n : hint_normal, repeat_enable, filter_linear_mipmap;
@@ -109,8 +110,8 @@ void xh_tactile(inout Ground s, vec2 p, float width, bool warning) {
 }
 
 vec3 xh_coarse(vec2 p, bool tar) {
-	return tar ? texture(asphalt,p/3.).rgb*vec3(.75,.83,.89) :
-		vec3(xh_luma(texture(cement,p/2.24).rgb))*vec3(1.38,1.42,1.47);
+	return (1.-.21*world_film.y)*(tar ? texture(asphalt,p/3.).rgb*vec3(.75,.83,.89) :
+		vec3(xh_luma(texture(cement,p/2.24).rgb))*vec3(1.38,1.42,1.47));
 }
 
 Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
@@ -125,7 +126,7 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 	if (close_up<=0.) {
 		// The distant ring needs only the dominant diffuse and its mip chain.
 		vec3 coarse = xh_coarse(p,road && lane<5.);
-		return Ground(coarse,vec2(0.),1.,.81,0.);
+		return Ground(coarse,vec2(0.),1.,.81-.19*world_film.y,0.);
 	}
 	vec4 site = street_site(p);
 	float soak = 0.;
@@ -187,9 +188,14 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		// Spray stays near the canal lip. Only sheltered pores retain it
 		// on clear days. Ordinary streets still dry completely.
 		float spray = !road && !bridge ? (1.-smoothstep(10.,14.9,z))*(.24+.49*patch) : 0.;
-		if (rain>0. || spray>0.) {
-			vec2 wet = xh_wetness(p,site.z+.21*soak,site.w,joint,max(spray,rain));
+		if (world_film.y>.001 || spray>0.) {
+			vec2 wet = xh_wetness(p,site.z+.21*soak,site.w,joint,max(spray,world_film.y));
 			xh_dampen(s,wet*close_up,road && lane<5. ? .82 : 1.);
+			// Match impact phases in the optional local reflection layer.
+			float drops = world_film.x*wet.y*close_up;
+			if (drops>.01 && pixel<.056) {
+				s.tilt -= impact(p*2.98,TIME*1.99)*(.18*drops*(1.-smoothstep(.009,.056,pixel)));
+			}
 		}
 	}
 	// Resolve to the exact distant sample over the last part of the transition.
@@ -197,7 +203,7 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		float weight = smoothstep(0.,.28,close_up);
 		vec3 coarse = xh_coarse(p,road && lane<5.);
 		s.albedo = mix(coarse,s.albedo,weight);
-		s.rough = mix(.81,s.rough,weight);
+		s.rough = mix(.81-.19*world_film.y,s.rough,weight);
 	}
 	return s;
 }
@@ -217,7 +223,9 @@ void fragment() {
 		color *= .68+1.7*dot(texture(metal,st).rgb,vec3(.21,.72,.07));
 		if (d<92.) bump = texture(metal_n,st).rgb;
 		arm = texture(metal_arm,st).rg;
-		rough = .26+.55*arm.g;
+		float coat = world_film.y*max(top,.2);
+		rough = (.26+.55*arm.g)*(1.-.27*coat);
+		color *= 1.-.12*coat;
 		alloy = .28;
 	} else if (kind==4.) {
 		if (top>.5 && world.y<.03) {
@@ -237,6 +245,9 @@ void fragment() {
 				arm = texture(cement_arm,slab).rg;
 				rough = mix(rough,clamp(arm.g,.36,.96),close_up);
 			}
+			float coat = world_film.y*max(top,.18);
+			rough *= 1.-.41*coat;
+			color *= 1.-.29*coat;
 			depth = .78;
 		}
 	}

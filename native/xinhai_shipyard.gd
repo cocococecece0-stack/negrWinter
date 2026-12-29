@@ -47,9 +47,10 @@ func install_console(at: Vector3):
 	silhouette.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	far_asset.free()
 
-func _process(_dt: float):
+# Stream ownership is synchronous. Several physics ticks (including
+# contact queries and rewind) can run between two rendered frames.
+func sync_cell():
 	var cell = city.tiles.get(CELL)
-	_shelter(cell)
 	if not cell:
 		if cell_id:
 			cell_id = 0
@@ -63,6 +64,11 @@ func _process(_dt: float):
 		cell_id = cell.get_instance_id()
 		_mount(cell)
 		weather = -1
+
+func _process(_dt: float):
+	var cell = city.tiles.get(CELL)
+	_shelter(cell)
+	if not cell: return
 	var eye: Vector3 = city.scene.player.global_position
 	var distance := eye.distance_squared_to(panel.global_position)
 	if distance>16.*16. and panel.mesh!=distant_mesh: panel.mesh = distant_mesh

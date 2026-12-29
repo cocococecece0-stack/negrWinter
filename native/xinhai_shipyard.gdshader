@@ -11,6 +11,9 @@ uniform sampler2D slab_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slab_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D deck : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D deck_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+// Non-zero only for the existing HX 07 bridge. Other instances of
+// the yard material retain their imported local coordinates.
+instance uniform vec2 hoist;
 uniform bool night;
 uniform bool wet;
 uniform vec3 horizon : source_color;
@@ -21,6 +24,17 @@ varying flat float kind;
 varying flat vec3 paint;
 
 void vertex(){
+	if (hoist.y>0. || hoist.x!=0.) {
+		// The lower tackle is rigid, only the free span of cable pays out.
+		VERTEX.y += hoist.y*(1.-smoothstep(4.38,6.08,VERTEX.y));
+		vec2 hub = vec2(sign(VERTEX.x)*.87,6.093);
+		if (abs(abs(VERTEX.z)-6.)<.30 && distance(hub,VERTEX.xy)<.162) {
+			float a = -hoist.x/.16;
+			mat2 turn = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+			VERTEX.xy = hub+turn*(VERTEX.xy-hub);
+			NORMAL.xy = turn*NORMAL.xy;
+		}
+	}
 	vec3 ref = abs(NORMAL.y)>.95 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	TANGENT = normalize(cross(ref,NORMAL));
 	BINORMAL = cross(NORMAL,TANGENT);
@@ -52,7 +66,7 @@ void fragment(){
 		bump.xy += .13*(texture(mill_n,metres*vec2(.32,6.)).rg-.5);
 	} else if(kind==17.) {
 		rgb = vec3(.017,.014,.012);
-		rough = wet ? .32 : .87;
+		rough = mix(.87,.32,world_film.y);
 		ao = .47;
 	} else if(kind==2.) {
 		rgb = mix(paint*.67,sky,.29+.63*pow(grazing,4.));
@@ -147,8 +161,8 @@ void fragment(){
 				rgb *= 1.-.34*rubber;
 				rgb = mix(rgb,rgb*vec3(.35,.31,.27),oil);
 				rough = mix(rough,.283+.084*grit.x,oil);
-				if(wet) {
-					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint+.26*(low-.42),xh_yard_exposure(site.xz),1.-arm.r,1.);
+				if(world_film.y>.001) {
+					vec2 sat = xh_wetness(site.xz+vec2(0.,300.),.14*film+.09*joint+.26*(low-.42),xh_yard_exposure(site.xz),1.-arm.r,world_film.y);
 					rgb *= 1.-.31*sat.x;
 					rough = mix(rough,.41+.13*arm.y,sat.x*(1.-oil));
 					rough = mix(rough,.092,sat.y);
@@ -179,7 +193,7 @@ void fragment(){
 			rgb = mix(rgb,vec3(.31,.087,.028)*ao,oxide*near_m);
 			rough = mix(.41,clamp(arm.g,.22,.91),near_m)+.14*oxide;
 			metal *= (1.-oxide)*(.81+.19*arm.b);
-			if(wet) rough *= .67;
+			rough *= 1.-.33*world_film.y;
 		}
 	}
 	ALBEDO = rgb;

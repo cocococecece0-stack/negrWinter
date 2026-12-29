@@ -1,7 +1,8 @@
 extends Node3D
 ## Horizontal coordinates are metres. A separate island hosts the Aurelia pilot.
 const NAMES := ["Северный", "Старый вокзал", "Сталелитейный", "Речной порт", "Академгородок", "Телецентр", "ТЭЦ", "Аэродром", "Аурелия · Финансовый квартал","Синьхай","Ноктис"]
-const CENTERS := [Vector2i(0,0),Vector2i(-20,0),Vector2i(20,0),Vector2i(40,0),Vector2i(-20,40),Vector2i(0,40),Vector2i(20,40),Vector2i(40,40),Vector2i(80,0),Vector2i(120,0),Vector2i(160,0)]
+const Plan = preload("res://native/horizon/parcel.gd")
+const CENTERS := Plan.CENTERS
 const NOTES := [
 	"Диспетчерская замолчала в 22:37. На ленте остался голос Лики.",
 	"В журнале прибытия один и тот же поезд записан семь раз.",
@@ -13,11 +14,12 @@ const NOTES := [
 	"На посадочном талоне Лики проступает название города. Аурелия.",
 	"На табло снова 22:37. След Лики ведёт к стеклянной башне."
 ]
-const COLORS := ["88919b","a57961","805f53","557583","acaca0","6e8196","75756e","879996","4f7892"]
-const HEIGHTS := [5,3,2,3,6,10,4,2,24]
+const COLORS := Plan.COLORS
+const HEIGHTS := Plan.HEIGHTS
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
 var tiles := {}
+var horizon := preload("res://native/horizon/stream.gd").new()
 var _last_eye := Vector3.INF
 var center := Vector2i(-999,-999)
 var district := 0
@@ -62,6 +64,7 @@ const Scan = preload("res://native/street_finish.gd")
 
 func configure(owner_scene):
 	scene = owner_scene
+	add_child(preload("res://native/transport/service.gd").new())
 	add_child(preload("res://native/living/residents.gd").new())
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
 	masonry.shader = tower_material.shader
@@ -93,7 +96,7 @@ func configure(owner_scene):
 	beacon.material_override = glow
 	pin.add_child(beacon)
 	pin.hide()
-	scene.player.camera.far = 235
+	horizon.setup(self)
 	var weather = scene.get_node("Weather")
 	weather.weather_changed.connect(_weather_light)
 	_weather_light(weather.mode)
@@ -206,11 +209,11 @@ func _build(key: Vector2i):
 	body.position = Vector3(key.x*STEP,0,key.y*STEP)
 	tiles[key] = body
 	var id := region(body.position)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8831 + key.x*997 + key.y*7919
 	if id==10: return
+	var lots := Plan.survey(key)
+	body.set_meta("parcels",lots)
 	if id==9:
-		canal.build(self,body,rng)
+		canal.build(self,body,lots)
 		return
 	var ground := []
 	var buildings := []
@@ -251,38 +254,38 @@ func _build(key: Vector2i):
 			ground.append([Vector3(0,-.077,offset),Vector3(.16,.01,4),Color("dedbd0"),Finish.PAINT])
 		ground.append([Vector3(offset,-.075,0),Vector3(4,.01,.16),Color("dedbd0"),Finish.PAINT])
 	if id == 8:
-		Aurelia.decorate(key,ground,buildings,body,self,rng)
+		Aurelia.decorate(key,ground,buildings,body,self,lots)
 		if key == CENTERS[8]: _station(body,8,ground)
 		_batch(body,ground,basic)
 		fronts.decorate(body,buildings,id)
 		_batch(body,buildings,masonry if Aurelia.zone(body.position-Aurelia.HUB)==1 else tower_material)
 		return
-	for x in [-1,1]:
-		for z in [-1,1]:
-			var base := Vector3(x*29,0,z*29)
-			if key == Vector2i.ZERO: base = Vector3(x*35,0,z*35)
-			var width := rng.randf_range(17,24)
-			var depth := rng.randf_range(15,24)
-			var height := 3.15 * (int(HEIGHTS[id])+rng.randi_range(0,3))
-			var colour := Color(COLORS[id]).lightened(rng.randf_range(.0,.23))
-			if id == 7 and x > 0: continue
-			if id == 3 and z < 0:
-				if key == CENTERS[id]: preload("res://native/streetside/winter.gd").dock(body,base)
-				for n in 4:
-					var pos := base + Vector3(n*4-6,1.45,0)
-					ground.append([pos,Vector3(3,3,12),Color("985342") if n%2 else colour])
-					_solid(body,pos,Vector3(3,3,12))
-				continue
-			var size := Vector3(width,height,depth)
-			var pos := base + Vector3.UP*(height*.5-.09)
-			buildings.append([pos,size,colour])
-			if key == CENTERS[id] and x<0 and z>0:
-				preload("res://native/streetside/winter.gd").court(body,base,depth,id)
-			_solid(body,pos,size)
-			ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow,surface])
-			if id==1: ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
-			if id == 8 or id == 5:
-				buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
+	for lot in lots:
+		var base := lot.base
+		var x := signi(roundi(base.x))
+		var z := signi(roundi(base.z))
+		var width := lot.extent.x
+		var height := lot.extent.y
+		var depth := lot.extent.z
+		var colour := lot.tone
+		if lot.kind==Plan.Use.RUNWAY: continue
+		if lot.kind==Plan.Use.CARGO:
+			if key == CENTERS[id]: preload("res://native/streetside/winter.gd").dock(body,base)
+			for n in 4:
+				var pos := base + Vector3(n*4-6,1.45,0)
+				ground.append([pos,Vector3(3,3,12),Color("985342") if n%2 else colour])
+				_solid(body,pos,Vector3(3,3,12))
+			continue
+		var size := Vector3(width,height,depth)
+		var pos := base + Vector3.UP*(height*.5-.09)
+		buildings.append([pos,size,colour])
+		if key == CENTERS[id] and x<0 and z>0:
+			preload("res://native/streetside/winter.gd").court(body,base,depth,id)
+		_solid(body,pos,size)
+		ground.append([base+Vector3.UP*height,Vector3(width+.6,.32,depth+.6),snow,surface])
+		if id==1: ground.append([base+Vector3.UP*(height+1),Vector3(6,2,5),colour.darkened(.25)])
+		if id == 8 or id == 5:
+			buildings.append([base+Vector3.UP*(height+4),Vector3(width*.67,8,depth*.72),colour])
 	if key == CENTERS[id]:
 		if id==0 or id==7:
 			for i in 6:
@@ -317,6 +320,9 @@ func stream(p: Vector3):
 		for y in range(-2,3):
 			var key := center+Vector2i(x,y)
 			if not tiles.has(key): _build(key)
+	if line:
+		for yard in line.yards: yard.terminal.sync_cell()
+	horizon.move(center)
 
 func travel(i: int) -> bool:
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false

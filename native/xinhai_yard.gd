@@ -18,6 +18,9 @@ var strides := [0.,0.]
 var powered := false
 var running := false
 var clock := 0.
+var van
+var crane: MeshInstance3D
+var terminal
 
 func _solid(city, at: Vector3, size: Vector3):
 	var body := StaticBody3D.new()
@@ -63,7 +66,7 @@ func setup(city, flag: int):
 				cargo.append([Vector3(0,2.8,side*6.+jet*.44-1.54),Vector3(.035,2.2,.035),Color("74dedb"),3])
 		var worker := Walker.new()
 		add_child(worker)
-		worker.setup(accent if side<0 else GOLD,workers.size()+bit,"Dock")
+		worker.setup(accent if side<0 else GOLD,0 if side<0 else 1,"Dock")
 		worker.position = _point(0 if side<0 else 1,side)
 		worker.busy = true
 		workers.append(worker)
@@ -74,11 +77,15 @@ func setup(city, flag: int):
 		# The moving bridge follows the existing actuator. Keep the original
 		# pedestal collider, interaction distance, workers and cargo beds.
 		var iron = preload("res://native/xinhai_shipyard_steel.gd")
-		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
+		crane = iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
 		var port := preload("res://native/xinhai_shipyard.gd").new()
+		van = preload("res://native/transport/service.gd").new()
+		van.yard = true
+		add_child(van)
 		port.name = "Shipyard"
 		port.city = city
 		add_child(port)
+		terminal = port
 		port.install_console(console-Vector3.UP*.54)
 		board.position.y = 2.49
 	else:
@@ -89,6 +96,7 @@ func setup(city, flag: int):
 		gardens.name = "Gardens"
 		gardens.city = city
 		add_child(gardens)
+		terminal = gardens
 
 func refresh(grid: int, mask: int):
 	powered = (grid & bit)!=0
@@ -111,10 +119,15 @@ func _point(index: int, side: int) -> Vector3:
 
 func advance(dt: float, visitor: Vector3):
 	visible = visitor.length_squared()<125.*125.
+	if van: van.yard_step(dt,visitor,running,get_parent().sky.mode==3)
 	if not visible: return
 	if running:
 		clock = fmod(clock+dt,12.)
-		machine.position.x = 32.+5.5*sin(clock*TAU/12.)
+		var travel := 5.5*sin(clock*TAU/12.)
+		machine.position.x = 32.+travel
+		if crane:
+			var stroke := .83*(1.-smoothstep(3.7,5.5,absf(travel)))
+			crane.set_instance_shader_parameter("hoist",Vector2(travel,stroke))
 	for i in 2:
 		var actor := workers[i]
 		var side := 2*i-1
@@ -124,17 +137,21 @@ func advance(dt: float, visitor: Vector3):
 		var gap := visitor-actor.position
 		if gap.length_squared()<2.25:
 			if gap.x*gap.x+gap.z*gap.z>.01:
-				actor.rotation.y = atan2(-gap.x,-gap.z)
+				actor.rotation.y = rotate_toward(actor.rotation.y,atan2(-gap.x,-gap.z),dt*4.)
 			actor.pose(strides[i],0.)
 			continue
 		if pauses[i]>0.:
 			pauses[i] -= dt
-			actor.rotation.y = PI if side>0 else 0.
+			actor.rotation.y = rotate_toward(actor.rotation.y,PI if side>0 else 0.,dt*4.)
+			actor.pose(strides[i],0.)
+			continue
+		var yaw := -signf(offset.x)*PI*.5
+		actor.rotation.y = rotate_toward(actor.rotation.y,yaw,dt*4.)
+		if absf(angle_difference(actor.rotation.y,yaw))>.18:
 			actor.pose(strides[i],0.)
 			continue
 		var travel := minf(speed*dt,offset.length())
 		actor.position = actor.position.move_toward(aim,travel)
-		actor.rotation.y = -signf(offset.x)*PI*.5
 		strides[i] += travel
 		actor.pose(strides[i],speed)
 		if actor.position.is_equal_approx(aim):

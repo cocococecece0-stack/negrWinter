@@ -12,7 +12,8 @@ void vertex() {
 	float weight = branch_flex(VERTEX);
 	// Scale stiffness in metres. Main stems and root flares stay fixed.
 	float flex = sapling ? .086 : (winter ? .045 : .11);
-	VERTEX = bend_plant(VERTEX,MODEL_MATRIX,weight*flex,weight*(sapling ? .14 : .032));
+	VERTEX = bend_species(VERTEX,MODEL_MATRIX,weight*flex,weight*(sapling ? .14 : .032),
+		winter && !sapling ? FIR_RESPONSE : TREE_RESPONSE);
 }
 
 void fragment() {

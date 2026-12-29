@@ -23,7 +23,9 @@ var stage := 0
 var ending := ""
 var ride := 0.0
 var direction := 0
+var exchange := preload("res://native/transport/exchange.gd").new()
 var train: Node3D
+var engines := {}
 var clock := 0.0
 var pulse := 0.0
 var marker: MeshInstance3D
@@ -61,7 +63,7 @@ const CAR_RANGE := 54.0
 static func zone(local: Vector3) -> int:
 	return int(local.x >= 200) + 2 * int(local.z >= 200)
 
-static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, rng: RandomNumberGenerator):
+static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager, lots: Array):
 	var local: Vector3 = body.position - HUB
 	var area := zone(local)
 	# The generic east/west deck crossed the entire north/south one
@@ -79,16 +81,17 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 	manager.chapter.art.watch(body,manager,road,buildings)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
-			var base := Vector3(sx*29,0,sz*29)
-			var dims := Skyline.lot(key,area,sx,sz,rng)
-			var color: Color = TONES[area].lightened(dims.w)
+			var lot = lots[2*int(sx>0)+int(sz>0)]
+			var base: Vector3 = lot.base
+			var dims := Vector4(lot.extent.x,lot.extent.z,lot.extent.y,0.)
+			var color: Color = lot.tone
 			var height := dims.z
 			var w := dims.x
 			var d := dims.y
-			if area!=2 or sx!=sz:
+			if lot.built():
 				manager.chapter.skyline.dress(body,key,base,area,dims,road,buildings)
 			# Each stop has one publicly accessible podium southwest of the junction.
-			if sx==-1 and sz==1 and local==PLAZAS[area]:
+			if lot.kind==manager.Plan.Use.VENUE:
 				_roof(body,base,w,d)
 				var podium := Vector3(w,height-5.,d)
 				var top := base+Vector3.UP*(height*.5+2.41)
@@ -102,7 +105,7 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 				_opening(body,base,w,venue.front,venue.back)
 				continue
 			# Low courtyards interrupt the skyline, with walkable pergolas.
-			if area == 2 and sx == sz:
+			if lot.kind==manager.Plan.Use.PERGOLA:
 				for j in 5:
 					for side in [-1,1]:
 						road.append([base+Vector3(j*4-8,2,side*4),Vector3(.25,4,.25),GOLD,3])
@@ -114,12 +117,12 @@ static func decorate(key: Vector2i, road: Array, buildings: Array, body, manager
 					manager._solid(body,planter,Vector3(18,1,2))
 				continue
 			# Public indoor galleries occupy selected podiums, with an open entrance.
-			if sx == 1 and sz == (-1 if area == 2 else 1) and posmod(key.x+key.y,3)==0:
+			if lot.kind==manager.Plan.Use.GALLERY:
 				_roof(body,base,w,d)
 				_gallery(body,manager,road,buildings,base,w,d,height,color,area)
 				continue
 			# Open ground-floor arcade: upper mass supported by columns.
-			var arcade: bool = area == 1 or (area == 0 and sx == sz)
+			var arcade: bool = lot.kind==manager.Plan.Use.ARCADE
 			if arcade:
 				_roof(body,base,w,d)
 				var upper := Vector3(w,height-5.0,d)
@@ -184,7 +187,7 @@ func setup(manager):
 	city = manager
 	position = HUB
 	previous_far = city.scene.player.camera.far
-	city.scene.player.camera.far = 398.
+	city.scene.player.camera.far = city.horizon.clip(1,city.horizon.pc)
 	Venue.prepare(self)
 	art.setup(city)
 	skyline.setup(self)
@@ -295,6 +298,9 @@ func at(p: Vector3) -> bool:
 	return (city.scene.player.position-HUB).distance_to(p)<2.8
 
 func use(rewind: bool) -> bool:
+	if direction==exchange.RIDING or (direction==0 and pulse<=0. and not rewind and exchange.near(self)):
+		if not rewind: exchange.use(self)
+		return true
 	if direction != 0: return false
 	if not rewind:
 		var venue := nearby_venue()
@@ -337,10 +343,10 @@ func _physics_process(dt: float):
 		pulse = maxf(0.,pulse-dt)
 		for mat in [city.tower_material,city.masonry,art.wall]:
 			mat.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
-	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
+	exchange.update(self,dt)
 	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
 	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
-	if direction == 0: return
+	if direction == 0 or direction==exchange.RIDING: return
 	ride = minf(1,ride+dt/4.)
 	var t := smoothstep(0.,1.,ride)
 	var pos := LIFT.lerp(DECK,t if direction==1 else 1.-t)
@@ -367,9 +373,11 @@ func goal() -> Vector3:
 func status() -> String:
 	var p: Vector3 = city.scene.player.position-HUB
 	var title := "Аурелия · "+str(NAMES[zone(p)])
+	if direction==exchange.RIDING: return exchange.caption(clock)
 	if direction != 0: return title+"\nПанорамный лифт · %d м" % roundi(p.y)
 	var mobile: bool = city.scene.get_node("TouchControls").enabled
 	var key := "Действие" if mobile else "E"
+	if pulse<=0. and exchange.near(self): return "%s · Монорельс · Биржа и обратно"%key
 	var venue := nearby_venue()
 	if venue:
 		var prompt := venue.prompt(city.scene.player.global_position,key)
@@ -465,6 +473,7 @@ func _build_life():
 		if i % 3 == 0:
 			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
 			fleet.mount(self,actor,i,paint)
+			engines[i] = preload("res://native/transport/audio.gd").new()
 			var hull := AnimatableBody3D.new()
 			hull.sync_to_physics = false
 			hull.collision_layer = 0
@@ -522,11 +531,19 @@ func _update_life(dt: float):
 		actor.position = Vector3(pos.x,-.085,pos.y)
 		var distance := actor.position.distance_to(p)
 		actor.visible = distance<94. and absf(pos.x)<990. and absf(pos.y)<990.
+		if i%3!=0 and dt>0.:
+			walkers[i].sync_plaza(flow,reversing,flow.state[i],raining,night)
+			if i==Flow.Visit.SLOT:
+				walkers[i].busy = floori(flow.state[i].x)==Flow.Visit.LOOK and flow.state[i].w>0.
 		if i%3==0:
 			# Disable before a lane wraps or the city is left. Never shove
 			# the player during the archive's four-second reverse playback.
 			var solid := actor.visible and distance<28. and not reversing
 			contact[i].collision_layer = 1 if solid else 0
+			if solid:
+				engines[i].road(actor,flow.state[i].y,flow.state[i].w>.5,raining,dt)
+			else:
+				engines[i].silence()
 			if (night or raining) and actor.visible and distance<runner_up:
 				if distance<nearest:
 					second = first
@@ -548,8 +565,14 @@ func _update_life(dt: float):
 			proxies[i].visible = not close
 			if close:
 				preload("res://native/living/cabin.gd").tick(cars[i],axles[i][0],motion,flow.turns[i],dt,clock,raining)
-			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
-			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
+			var rotation_x := -fposmod(motion.z/Flow.RADIUS,TAU)
+			var rear := 4.2 if motion.w>0. else (.95 if night else .32)
+			for pair in axles[i]:
+				if pair.visible!=close: pair.visible = close
+				if close: pair.rotation.x = rotation_x
+			tails[i].emission_energy_multiplier = rear
+			if not close:
+				proxies[i].set_instance_shader_parameter("far_lamps",Vector3(headlamp.emission_energy_multiplier,rear,rotation_x))
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
 	for id in beams:

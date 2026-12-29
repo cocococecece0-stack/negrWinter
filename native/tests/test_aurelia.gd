@@ -158,7 +158,7 @@ func verify_districts():
 		assert(visible_count>0)
 		var tile = city.tiles[city.center]
 		assert(chapter.skyline.cells.size()==56 and city.tiles.size()==25)
-		assert(is_equal_approx(p.camera.far,398.))
+		assert(is_equal_approx(p.camera.far,1350. if city.horizon.pc else 970.))
 		for key in city.tiles: assert(not chapter.skyline.cells.has(key))
 		assert(chapter.has_node("Summit%d"%i))
 		var cover: Vector4 = chapter.rain_material.get_shader_parameter("shelter")
@@ -272,7 +272,7 @@ func verify_districts():
 	city.chapter.cycle_time()
 	assert(not city.chapter.daytime and not city.chapter.night)
 	assert(city.travel(0))
-	assert(is_equal_approx(p.camera.far,235.))
+	assert(is_equal_approx(p.camera.far,1120. if city.horizon.pc else 760.))
 	assert(is_zero_approx(city.basic.get_shader_parameter("rain_wetness")))
 	assert(not city.basic.get_shader_parameter("boulevard_night"))
 	assert(demo.get_node("Snowfall").visible)

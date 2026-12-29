@@ -26,13 +26,14 @@ func _run():
 		if i==0:
 			# The winter interaction walkthrough passes the fir at z=2.5. Verify
 			# all six exposed root positions (both sides), not just mesh presence.
-			var outer := 0
+			var toe := 0
 			for pose: Transform3D in verge.sedges:
 				if absf(pose.origin.z-2.5)<.85 and absf(pose.origin.x)<13.:
-					assert(absf(pose.origin.x)>10.85 and absf(pose.origin.x)<11.19)
+					assert(absf(pose.origin.x)>=7.30 and absf(pose.origin.x)<=7.58)
+					assert(absf(pose.origin.x)+.68<15.-4.125)
 					assert(is_equal_approx(pose.origin.y,-.115))
-					outer+=1
-			assert(outer==6)
+					toe+=1
+			assert(toe==6)
 		assert(verge.crown.multimesh.mesh.surface_get_material(1)==verge.grove.multimesh.mesh.surface_get_material(1))
 		assert(verge.crown.multimesh.mesh.surface_get_material(0)==verge.skyline.multimesh.mesh.surface_get_material(0))
 		assert(verge.twigs.multimesh.mesh.get_surface_count()==1)

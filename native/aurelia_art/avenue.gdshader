@@ -1,5 +1,7 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 #include "bays.gdshaderinc"
+#include "res://native/xinhai_surfaces/ripples.gdshaderinc"
 #include "fixtures.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
 uniform sampler2D macro_asphalt : filter_linear_mipmap, repeat_enable;
@@ -67,7 +69,7 @@ vec3 image_in_film(vec3 r,vec2 tile,vec2 local,float blur){
 		seed = lot_hash(100.*tile+29.*side+normal);
 		y = h;
 	}
-	if(nearest==200.) return horizon*(.26+.29*smoothstep(.0,.54,r.y));
+	if(nearest==200.) return horizon*(.42+.36*smoothstep(.0,.54,r.y));
 	vec3 bulbs = tenancy(floor(panel),seed,night);
 	if(y<4.95) bulbs = max(bulbs,vec3(.62,.36,.181));
 	vec2 trim = abs(fract(panel)-.5);
@@ -97,6 +99,7 @@ float furniture_contact(vec2 p,vec2 side,vec2 tile){
 	return 1.-smoothstep(.0,.46,near_base);
 }
 void fragment(){
+	float moisture = world_film.y;
 	vec2 tile = round(world.xz*.01);
 	vec2 p = world.xz-tile*100.;
 	vec2 side = abs(p);
@@ -117,20 +120,20 @@ void fragment(){
 	float amplitude = .66;
 	vec4 aerial = texture(macro_asphalt,(metres+vec2(3.45,11.1))/30.);
 	if(joinery && kind==-1.) {
-		fixture(UV,wet,base,n,ao,rough,metal);
+		fixture(UV,moisture,base,n,ao,rough,metal);
 		amplitude = .94;
 	} else if(joinery && kind==11.) {
 		// Reflective film responds most strongly near the viewing axis.
 		float axial = max(.0,dot(NORMAL,VIEW));
 		float return_lobe = axial*axial*axial*axial;
 		glow = paint*night*(.047+.45*return_lobe);
-		rough = .38-.075*wet;
+		rough = .38-.075*moisture;
 	} else if(ground && d>96.) {
 		// At this distance use only the low frequencies of the 30 m scan.
 		float falloff = .79+.42*aerial.b;
 		base = line ? paint*.64 : (road ? vec3(.071,.078,.085) : vec3(.231,.222,.204));
-		base *= falloff*(1.-.424*wet);
-		rough = mix(.78,.43,wet);
+		base *= falloff*(1.-.424*moisture);
+		rough = mix(.78,.43,moisture);
 	} else if(ground && (road || line || (!joinery && kind==4.) || (joinery && kind==0.))) {
 		vec4 dims = block(tile,p);
 		vec2 shade_edge = abs(side-29.)-dims.xy;
@@ -149,7 +152,11 @@ void fragment(){
 		cover = max(cover,1.-smoothstep(3.,3.54,max(kiosk.x,kiosk.y)));
 		float pier = length(vec2(viaduct,mod(world.z+10.,20.)-10.));
 		foot = max(foot,cap*(1.-smoothstep(.38,1.17,pier)));
-		float water = wet*(1.-.935*max(roof,max(cover,cap*.82)));
+		float exposure = 1.-max(roof,max(cover,cap*.82));
+		float water = moisture*(.065+.935*exposure);
+		// Drainage raises the waterline first in scanned depressions, then
+		// towards the wheel paths and paver joints. High crowns stay coarse.
+		float level = smoothstep(.07,.92,moisture)*exposure;
 		float shadow = 1.-.65*foot-.18*roof;
 		vec2 uv = metres*(road || line ? .5 : 1./paver_span);
 		vec3 arm;
@@ -166,8 +173,9 @@ void fragment(){
 			float along = max(side.x,side.y);
 			float grate = length(vec2(lane-6.54,min(abs(along-15.3),abs(along-44.3))));
 			float relief = texture(aggregate_arm,vec2(-uv.y,uv.x)*.38).g;
-			float low = .542-aerial.a+.091*kerb+.064*rut+.13*(1.-arm.r)-.18*(1.-smoothstep(.2,1.69,grate));
-			pond = water*smoothstep(.072,.256,low+.24*(relief-arm.g))*(1.-.59*crack);
+			float low = 1.-aerial.a+.062*kerb+.076*rut+.104*(1.-arm.r)-.21*(1.-smoothstep(.2,1.69,grate));
+			float head = low+.24*(relief-arm.g)+.196*level;
+			pond = smoothstep(.643,.766,head)*smoothstep(.04,.42,water)*(1.-.45*crack);
 			base = mix(grain,vec3(dot(grain,vec3(.28,.56,.16))),.74)*vec3(.69,.724,.78);
 			base *= (.53+1.12*aerial.b)*(1.-.30*rut)*(1.-.47*crack);
 			// Rubber deposits start on the approach to each stop bar. The
@@ -189,7 +197,7 @@ void fragment(){
 				base = mix(base,paint*.69,wear);
 			}
 			n.xy += (aerial.xy-.53)*.74;
-			rough = mix(clamp(arm.g,.54,.88),.332+.148*arm.g,water);
+			rough = mix(clamp(arm.g,.54,.88),.225+.14*arm.g,water);
 			ao = arm.r*(1.-.28*crack);
 		} else {
 			vec3 stone = texture(slab_diff,uv).rgb;
@@ -207,15 +215,25 @@ void fragment(){
 			float dirt = (1.-arm.r)*(.23+.47*border+.27*foot);
 			shadow *= 1.-.52*detail*furniture_contact(p,side,tile);
 			base *= 1.-min(.61,dirt+.39*cut);
-			float channel = .526-aerial.a+.23*(1.-arm.r)+.067*foot;
-			pond = water*smoothstep(.095,.286,channel)*.76;
+			float channel = 1.-aerial.a+.28*(1.-arm.r)+.074*foot+.066*border;
+			pond = smoothstep(.649,.77,channel+.162*level)*smoothstep(.07,.48,water);
 			ao = max(.58,arm.r);
-			rough = mix(clamp(arm.g,.71,.9),.408+.166*arm.g,water);
+			rough = mix(clamp(arm.g,.71,.9),.292+.126*arm.g,water);
 		}
-		base *= shadow*(1.-.36*water-.21*pond);
+		base *= shadow*(1.-.41*water-.135*pond);
 		ao *= shadow;
-		rough = mix(rough,.082+.038*arm.g,pond);
-		amplitude *= 1.-.49*pond;
+		float rain = world_film.x*exposure;
+		rough = mix(rough,.061+.033*arm.g+.032*rain,pond);
+		amplitude *= 1.-.28*water;
+		// Smooth the aggregate directly; the expanding ring disturbs both
+		// the material normal and the matching parcel reflection below.
+		n.xy = mix(n.xy,vec2(.5),.916*pond);
+		float footprint = length(fwidth(world.xz));
+		if(pond*rain>.015 && d<21.) {
+			float attenuation = 1.-smoothstep(.018,.077,footprint);
+			vec2 ring = impact(world.xz*2.39,TIME*1.84);
+			n.xy += ring*vec2(.22,-.22)*rain*pond*attenuation*(1.-smoothstep(15.,21.,d));
+		}
 		// Fold the eight real cantilevers onto a quadrant. The diffuse term
 		// also reaches the dry pavement and never follows the eye.
 		vec2 delta = sign(p)*(vec2(6.64,side.y<29. ? 19. : 39.)-side);
@@ -238,7 +256,7 @@ void fragment(){
 			vec2 slope = (n.xy-.5)*vec2(1.,-1.)*amplitude;
 			vec3 r = reflect(-eye,normalize(vec3(slope.x,1.,slope.y)));
 			float fresnel = .047+.67*pow(1.-clamp(eye.y,0.,1.),4.);
-			float clarity = (1.-smoothstep(.08,.53,rough))*(.32+.68*pond);
+			float clarity = (1.-smoothstep(.09,.59,rough))*(.26+.74*pond);
 			vec3 image = vec3(0.);
 			if (pond>.08) image = image_in_film(r,tile,p,1.-clarity*.68)*fresnel*smoothstep(.08,.36,pond);
 			image += vec3(.78,.43,.19)*spill(delta,eye,slope,rough)*night;
@@ -253,7 +271,7 @@ void fragment(){
 		vec3 arm = texture(masonry_arm,st).rgb;
 		float splatter = 1.-smoothstep(.06,.57,world.y+.42*(aerial.a-.54));
 		float runoff = texture(macro_asphalt,st*vec2(.13,.014)).b;
-		float soak = wet*clamp(.38+splatter+.62*runoff,0.,1.);
+		float soak = moisture*clamp(.38+splatter+.62*runoff,0.,1.);
 		base = mix(paint,cement,.77)*(.94-.38*soak-.39*splatter);
 		rough = mix(clamp(arm.g,.7,.89),.436+.123*arm.g,soak);
 		n = texture(masonry_nor_gl,st).rgb;
@@ -261,11 +279,11 @@ void fragment(){
 		ao = arm.r*(1.-.48*splatter);
 	} else {
 		metal = (deck || (!joinery && kind==3.)) ? .78 : .04;
-		rough = .43-.127*wet+.14*(aerial.b-.5);
+		rough = .43-.127*moisture+.14*(aerial.b-.5);
 		base *= .79+.46*aerial.b;
 	}
 	ALBEDO = base;
-	SPECULAR = wet>.1 && ground ? .26 : .46;
+	SPECULAR = ground ? mix(.46,.255,moisture) : .46;
 	EMISSION = glow;
 	METALLIC = metal;
 	ROUGHNESS = rough;

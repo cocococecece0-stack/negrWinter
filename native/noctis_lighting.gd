@@ -55,7 +55,7 @@ func _night(_mode: int):
 	env.glow_intensity = .24
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 24.
-	env.fog_depth_end = 184.
+	env.fog_depth_end = 275.
 	env.fog_depth_curve = 1.27
 	env.fog_density = .91
 	env.fog_sky_affect = .17

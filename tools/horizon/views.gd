@@ -1,0 +1,30 @@
+extends RefCounted
+## Relative to district centres, with Sonya's FOV 68°. Last argument is
+## weather, Aurelia light/rain, canal sky, or the Noctis arrival court.
+const POINTS := [
+	["north-courtyard-east",0,Vector3(-4,1.65,-74),Vector3(9,8,-21),2],
+	["station-side-street",1,Vector3(3,1.65,-44),Vector3(-13,9,14),0],
+	["foundry-industrial",2,Vector3(-2,4.5,47),Vector3(16,5,-10),1],
+	["port-warehouse-crossing",3,Vector3(-4,1.65,-67),Vector3(9,4,20),0],
+	["academy-avenue",4,Vector3(2,1.65,-55),Vector3(12,10,20),0],
+	["telecentre-street",5,Vector3(4,1.65,-45),Vector3(12,15,5),1],
+	["heat-plant",6,Vector3(0,9,50),Vector3(-18,6,-25),0],
+	["airfield-hangars",7,Vector3(-3,4.5,-55),Vector3(12,5,12),0],
+	["telecentre-far",5,Vector3(-3,18,-165),Vector3(14,15,4),0],
+	["exchange-other-avenue",8,Vector3(100,2.1,5),Vector3(100,18,95),0],
+	["copper-street-east",8,Vector3(402,1.65,114),Vector3(390,10,205),1],
+	["garden-boulevard",8,Vector3(102,1.65,410),Vector3(92,18,330),0],
+	["glass-city-panorama",8,Vector3(401,45,498),Vector3(420,18,394),0],
+	["xinhai-east-bank",9,Vector3(49,2.1,56),Vector3(49,3,-26),0],
+	["xinhai-garden-walk",9,Vector3(-10,1.65,-270),Vector3(5,5,-307),2],
+	["xinhai-port-side",9,Vector3(5,1.65,350),Vector3(16,4,290),3],
+	["noctis-silence-court",10,Vector3(1,2,4),Vector3(0,8,37),0],
+	["noctis-belfry-court",10,Vector3(99,2,6),Vector3(100,13,40),1],
+	["noctis-rift",10,Vector3(200,3,8),Vector3(200,12,38),2],
+	["relay-long-axis",5,Vector3(8,49,-385),Vector3(0,28,205),0],
+	["runway-perimeter",7,Vector3(840,12,95),Vector3(205,6,105),0],
+	["exchange-lift",8,Vector3(0,50.5,-94),Vector3(122,64,680),0],
+	["canal-crossing",9,Vector3(-221,8,2),Vector3(220,11,-8),2],
+	["upper-spans",10,Vector3(150,33.6,-23),Vector3(150,39,84),1],
+	["portals-west",10,Vector3(203,21,20),Vector3(-18,17,27),2],
+]

@@ -138,7 +138,7 @@ func status(player, city) -> String:
 	var arrow := ("↑" if local.z<0 else "↓") if absf(local.z)>absf(local.x) else ("←" if local.x<0 else "→")
 	return "Синьхай · %d/3 · %s\n%s  %d м · Переход по мосту" % [step+1,STATIONS[step],arrow,delta.length()]
 
-func build(city, body, rng):
+func build(city, body, lots: Array):
 	var cell := Vector2i(roundi((body.position.x-HUB.x)/100.),roundi(body.position.z/100.))
 	var street := []
 	var towers := []
@@ -178,11 +178,12 @@ func build(city, body, rng):
 				city._solid(body,post,Vector3(.55,5,.55))
 				barriers.append([post,Vector3(.55,5,.55),RED,3])
 		for edge in [-1,1]:
-			var center := Vector3(edge*26.,0,side*(35. if canal else 26.))
-			var height := _tower_height(rng)
-			var plan := roofs.blocks.style(cell,int(edge>0)+2*int(side>0))
-			var id := roundi((body.position.x-HUB.x)/100.)+1
-			var hall: bool = canal and edge==1 and id>=0 and id<4 and side==(1 if id%2==1 else -1)
+			var lot = lots[int(edge>0)+2*int(side>0)]
+			var center: Vector3 = lot.base
+			var height: float = lot.extent.y
+			var plan: int = lot.style
+			var id := cell.x+1
+			var hall: bool = lot.kind==city.Plan.Use.FERRY
 			if hall:
 				var room := Port.new()
 				room.name = "Port"
@@ -211,7 +212,7 @@ func _avenue(city, body, items: Array):
 	for edge in [-1,1]:
 		items.append([Vector3(8.+edge,7.5,0),Vector3(.42,.56,100),JADE,3])
 		items.append([Vector3(8.+edge,7.81,0),Vector3(.21,.08,100),GOLD,3])
-	for offset in [-32.,-9.,17.,42.]:
+	for offset in preload("res://native/horizon/embankment.gd").BENTS:
 		if z==0. and absf(offset)<20.: continue
 		var post := Vector3(8,3.45,offset)
 		items.append([post,Vector3(.84,7.1,.84),JADE,3])

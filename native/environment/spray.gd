@@ -1,0 +1,97 @@
+extends MultiMeshInstance3D
+## One local batch, one periodic surface query, no per-particle callbacks.
+const Profile = preload("res://native/morozov_visual_profile.gd")
+enum { SPLASH, POWDER, DRAIN }
+var ray := PhysicsRayQueryParameters3D.new()
+var shader := ShaderMaterial.new()
+var region := -1
+var cursor := 0
+var beat := 0
+var clock := 0.
+var last := -2.
+var ground := 0.
+var drip := 0.
+var loose := 0.
+var totals := Vector3i.ZERO
+var exposed := false
+
+func attach(climate):
+	name = "SurfaceSpray"
+	climate.add_child(self)
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = QuadMesh.new()
+	multimesh.instance_count = 36 if Profile.mobile() else 60
+	multimesh.visible_instance_count = 0
+	custom_aabb = AABB(Vector3.ONE*-32.,Vector3.ONE*64.)
+	shader.shader = preload("res://native/environment/spray.gdshader")
+	material_override = shader
+	ray.collision_mask = 1
+	climate.contact.footfall.connect(_foot)
+	hide()
+
+func _send(at: Vector3, kind: int, power: float, count: int):
+	for j in count:
+		var seed := fposmod(.31*beat+.61803399*cursor+.175*j,1.)
+		multimesh.set_instance_transform(cursor,Transform3D(Basis.IDENTITY,at-global_position))
+		multimesh.set_instance_custom_data(cursor,Color(clock,kind,seed,power))
+		cursor = (cursor+1)%multimesh.instance_count
+		if multimesh.visible_instance_count<multimesh.instance_count:
+			multimesh.visible_instance_count += 1
+	totals[kind] += count
+	last = clock
+	show()
+
+func _foot(kind: StringName, at: Vector3, power: float):
+	if not exposed: return
+	if kind==&"snow" and loose>.035:
+		_send(at,POWDER,power*loose,4)
+	elif kind in [&"water",&"wet"]:
+		_send(at,SPLASH,power,5)
+
+func update(climate, camera: Camera3D, dt: float):
+	var eye := camera.global_position
+	var air = climate.state
+	if region!=air.region or eye.distance_squared_to(global_position)>324.:
+		region = air.region
+		global_position = eye
+		multimesh.visible_instance_count = 0
+		cursor = 0
+		clock = 0.
+		last = -2.
+		beat = 0
+		ground = 0.
+		drip = 0.
+		hide()
+	clock += dt
+	exposed = not climate.canopy.blocked
+	loose = smoothstep(.04,.5,air.snow_cover)*(1.-air.slush)*(1.-air.ice)
+	ground -= dt
+	drip -= dt
+	var rain: float = air.rainfall
+	var runoff := maxf(rain,air.melt_mm_h*.044)
+	if drip<=0. and runoff>.07 and not climate.indoors and climate.canopy.edge.is_finite():
+		_send(climate.canopy.edge,DRAIN,runoff,2)
+		drip = .35-.23*runoff
+	if ground<=0. and exposed and (rain>.095 or air.gust*loose>.12):
+		ground = .15-.089*rain
+		beat += 1
+		var ahead := -camera.global_basis.z
+		ahead.y = 0.
+		var scatter := ahead.normalized().rotated(Vector3.UP,1.29*(fposmod(.618034*beat,1.)-.5))
+		var sample := eye+scatter*(1.2+fposmod(.317*beat,1.)*4.8)
+		if not climate.canopy.dry(sample):
+			ray.from = sample+Vector3.UP*19.
+			ray.to = sample-Vector3.UP*3.05
+			var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+			if not hit.is_empty() and hit.normal.y>.76 and hit.position.y<eye.y-.34:
+				var at: Vector3 = hit.position
+				# Canal rings have their own shader. Never splash on the bed.
+				if region!=2 or absf(at.z)>10. or at.y>.05:
+					if rain>.095: _send(at,SPLASH,rain,3)
+					elif absf(at.y)<.31: _send(at,POWDER,air.gust*loose,2)
+	if visible:
+		if clock-last>1.: hide()
+		else: shader.set_shader_parameter("local_seconds",clock)

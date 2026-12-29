@@ -75,7 +75,7 @@ static func court(body: Node3D, index: int):
 	for side in [-1.,1.]:
 		for j in 4:
 			var foot := Vector3(17.*side,0,5.+11.*j)
-			var h := 12.+(j+index*2)%4*5.
+			var h := preload("res://native/horizon/parcel.gd").pier(index,side,j).extent.y
 			m.fine_detail = true
 			for z in [-1.82,1.82]:
 				var shaft := foot+Vector3(-1.45*side,0,z)
@@ -145,7 +145,7 @@ static func _skyline(body: Node3D, index: int):
 			var x := Vector3.RIGHT*.12
 			var y := Vector3(0.,1.,-slope)*(1.65-absf(k)*.5)
 			m.face(slit-x-y,slit+x-y,slit+x+y,slit-x+y,Color("cc813e"),Kit.LIGHT)
-	Kit.place(body,m.bake(),"HangingCitadel",215.)
+	Kit.place(body,m.bake(),"HangingCitadel",0.)
 
 static func workshop(body: Node3D, guild: int):
 	var m := Kit.new()

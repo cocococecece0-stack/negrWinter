@@ -1,0 +1,299 @@
+{
+  "snow_footstep.1.ogg": {
+    "title": "default_snow_footstep",
+    "author": "Ryding via Minetest Game",
+    "version": "2617ea9081882955f16a98bb0298fab656e351eb",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/README.md",
+    "source": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/sounds/default_snow_footstep.1.ogg",
+    "sha256": "db0e8d254c09b99a72f6f23951a179bcb0e120f3693c0832d3cdd237fd1ba8b5",
+    "outputs": {
+      "snow1.ogg": {
+        "member": "snow_footstep.1.ogg",
+        "input_sha256": "db0e8d254c09b99a72f6f23951a179bcb0e120f3693c0832d3cdd237fd1ba8b5",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=65,volume=2.60dB"
+      }
+    },
+    "original": "https://freesound.org/people/Ryding/sounds/94337/"
+  },
+  "snow_footstep.2.ogg": {
+    "title": "default_snow_footstep",
+    "author": "Ryding via Minetest Game",
+    "version": "2617ea9081882955f16a98bb0298fab656e351eb",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/README.md",
+    "source": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/sounds/default_snow_footstep.2.ogg",
+    "sha256": "e522df1e1108b9ce4d26e48211eac73575d23c386d96f1d2a7c6bdf1052ad086",
+    "outputs": {
+      "snow2.ogg": {
+        "member": "snow_footstep.2.ogg",
+        "input_sha256": "e522df1e1108b9ce4d26e48211eac73575d23c386d96f1d2a7c6bdf1052ad086",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=65,volume=4.90dB"
+      }
+    },
+    "original": "https://freesound.org/people/Ryding/sounds/94337/"
+  },
+  "snow_footstep.3.ogg": {
+    "title": "default_snow_footstep",
+    "author": "Ryding via Minetest Game",
+    "version": "2617ea9081882955f16a98bb0298fab656e351eb",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/README.md",
+    "source": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/sounds/default_snow_footstep.3.ogg",
+    "sha256": "a5f95310d6a27549a2ec98bbb40f916cdcdbbd7f9836556aeffed3bf498cd206",
+    "outputs": {
+      "snow3.ogg": {
+        "member": "snow_footstep.3.ogg",
+        "input_sha256": "a5f95310d6a27549a2ec98bbb40f916cdcdbbd7f9836556aeffed3bf498cd206",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=65,volume=3.10dB"
+      }
+    },
+    "original": "https://freesound.org/people/Ryding/sounds/94337/"
+  },
+  "ice_footstep.1.ogg": {
+    "title": "default_ice_footstep",
+    "author": "InspectorJ via Minetest Game",
+    "version": "2617ea9081882955f16a98bb0298fab656e351eb",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/README.md",
+    "source": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/sounds/default_ice_footstep.1.ogg",
+    "sha256": "0358a591975c68106d52a072e88837e4442d448336ef12491df7d2674f5f52ef",
+    "outputs": {
+      "ice1.ogg": {
+        "member": "ice_footstep.1.ogg",
+        "input_sha256": "0358a591975c68106d52a072e88837e4442d448336ef12491df7d2674f5f52ef",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=65,volume=-1.60dB"
+      }
+    },
+    "original": "https://freesound.org/people/InspectorJ/sounds/416967/"
+  },
+  "ice_footstep.2.ogg": {
+    "title": "default_ice_footstep",
+    "author": "InspectorJ via Minetest Game",
+    "version": "2617ea9081882955f16a98bb0298fab656e351eb",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/README.md",
+    "source": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/sounds/default_ice_footstep.2.ogg",
+    "sha256": "02f95430c5245b7d4ea0931656f0bd22bab0b2ef6eefefafeef0c8d1bb195fb5",
+    "outputs": {
+      "ice2.ogg": {
+        "member": "ice_footstep.2.ogg",
+        "input_sha256": "02f95430c5245b7d4ea0931656f0bd22bab0b2ef6eefefafeef0c8d1bb195fb5",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=65,volume=-1.60dB"
+      }
+    },
+    "original": "https://freesound.org/people/InspectorJ/sounds/416967/"
+  },
+  "ice_footstep.3.ogg": {
+    "title": "default_ice_footstep",
+    "author": "InspectorJ via Minetest Game",
+    "version": "2617ea9081882955f16a98bb0298fab656e351eb",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/README.md",
+    "source": "https://raw.githubusercontent.com/luanti-org/minetest_game/2617ea9081882955f16a98bb0298fab656e351eb/mods/default/sounds/default_ice_footstep.3.ogg",
+    "sha256": "d925e7dddccb3b01a38d580c04ee048f38406e24d6663624a19bc71bf7d119fb",
+    "outputs": {
+      "ice3.ogg": {
+        "member": "ice_footstep.3.ogg",
+        "input_sha256": "d925e7dddccb3b01a38d580c04ee048f38406e24d6663624a19bc71bf7d119fb",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=65,volume=-2.90dB"
+      }
+    },
+    "original": "https://freesound.org/people/InspectorJ/sounds/416967/"
+  },
+  "footsteps_0.zip": {
+    "title": "Footsteps on different surfaces",
+    "author": "congusbongus, swuing, EminYILDIRIM",
+    "version": "2021-12-17",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://opengameart.org/content/footsteps-on-different-surfaces",
+    "source": "https://opengameart.org/sites/default/files/footsteps_0.zip",
+    "sha256": "542564e7f6b3a0b89a0d08542438e030e77a46303855fe5bf1644a48185861e9",
+    "outputs": {
+      "stone1.ogg": {
+        "member": "footsteps/boots/0.ogg",
+        "input_sha256": "28a77e3fc5cc53f5a45d08a429dd335bb6dd9fc3b6c5de23dd5fc0c6efc59cad",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.50dB"
+      },
+      "stone2.ogg": {
+        "member": "footsteps/boots/1.ogg",
+        "input_sha256": "638eb70bd1a36d83a81d123f59efa63b3619241f073a82bb318442f7cbd5048c",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      },
+      "stone3.ogg": {
+        "member": "footsteps/boots/2.ogg",
+        "input_sha256": "1d91bd437de4da810a27ce4c605e3f8e51a63f4c8a430d54d1209c0ef4a7e142",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.30dB"
+      },
+      "wood1.ogg": {
+        "member": "footsteps/wood/0.ogg",
+        "input_sha256": "b39505d62798011433ca7dea1a4a7422f7c90a005881dcbe76e9cb8a31957082",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      },
+      "wood2.ogg": {
+        "member": "footsteps/wood/1.ogg",
+        "input_sha256": "8148fe0946273b9126d29229f1e51be83267bf29b24c1ca4e4620dc830e8085b",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      },
+      "wood3.ogg": {
+        "member": "footsteps/wood/2.ogg",
+        "input_sha256": "34dcbec32271d56f1fdd61b212ce745ee755bbfd1799eb041857a24cb6987de1",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.40dB"
+      },
+      "wet1.ogg": {
+        "member": "footsteps/water/0.ogg",
+        "input_sha256": "7a4a2934576d03d765a640df07ad89b70b5a5b17ed7cc4b80c9de4c51da44b10",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-4.00dB"
+      },
+      "wet2.ogg": {
+        "member": "footsteps/water/1.ogg",
+        "input_sha256": "ed60614c620953220da1b3109e2bf5a6ff863f5aeeaba802f88d05595a9ec919",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      },
+      "wet3.ogg": {
+        "member": "footsteps/water/2.ogg",
+        "input_sha256": "b5d523ad6246c89c82a633c5a89c859aec3a8c7ac0fd5f3bcf890583fcd2805c",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-2.80dB"
+      },
+      "brush1.ogg": {
+        "member": "footsteps/grass/0.ogg",
+        "input_sha256": "8be12a0b02a130173a1d499b88ebdf9eabfd86e77a1f88ca4ac0d8a492be4dd2",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      },
+      "brush2.ogg": {
+        "member": "footsteps/grass/1.ogg",
+        "input_sha256": "4546dd9d4bb0d2380c44298eb7a8016e477e0ca61e60ce8edc2dbfcecb350551",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      },
+      "brush3.ogg": {
+        "member": "footsteps/grass/2.ogg",
+        "input_sha256": "9d76063b662aca8e9f3d85fecc2656383f15529c905d5b892d4023a72219cb8d",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.20dB"
+      }
+    },
+    "boots_credits": "Derived from footstep-concrete.wav by swuing\nhttp://www.freesound.org/people/swuing/sounds/38873/\n\nhttp://creativecommons.org/licenses/by/3.0/",
+    "wood_credits": "Derived from footstep-wood.wav by swuing\nhttps://freesound.org/people/swuing/sounds/38876/\n\nhttp://creativecommons.org/licenses/by/3.0/",
+    "water_credits": "Derived from Water Footsteps by EminYILDIRIM\nhttps://freesound.org/people/EminYILDIRIM/sounds/608663/\n\nAnd footstep-concrete.wav by swuing\nhttp://www.freesound.org/people/swuing/sounds/38873/\n\nhttp://creativecommons.org/licenses/by/3.0/\n",
+    "grass_credits": "Derived from footstep-grass.wav by swuing\nhttps://freesound.org/people/swuing/sounds/38874/\n\nhttp://creativecommons.org/licenses/by/3.0/"
+  },
+  "rpg_sound_pack.zip": {
+    "title": "RPG Sound Pack",
+    "author": "artisticdude",
+    "version": "2011-05-19",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://opengameart.org/content/rpg-sound-pack",
+    "source": "https://opengameart.org/sites/default/files/rpg_sound_pack.zip",
+    "sha256": "f80754a9c04854e30c9da89d0186540ad097309d98b41387b6e83029e2601421",
+    "outputs": {
+      "iron1.ogg": {
+        "member": "RPG Sound Pack/inventory/metal-small1.wav",
+        "input_sha256": "8ebfaf55f946fd2af5086c333551dfc7c774a908759022081010c32085d600b3",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=0.90dB"
+      },
+      "iron2.ogg": {
+        "member": "RPG Sound Pack/inventory/metal-small2.wav",
+        "input_sha256": "19c13a87e0f241cf05417506760d32eb1e2a61dc77c7798ea86b22fa9260f596",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.70dB"
+      },
+      "knock.ogg": {
+        "member": "RPG Sound Pack/inventory/wood-small.wav",
+        "input_sha256": "679184e2a0c37e68450f8f2b511daca8ce187af306789215197dc73c0193386e",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-4.00dB"
+      },
+      "cloth.ogg": {
+        "member": "RPG Sound Pack/inventory/cloth-heavy.wav",
+        "input_sha256": "73bbbd383b5bbc8b8313f6fee84040aecc1de09714afbe51ba4e5162cbac3528",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-2.80dB"
+      },
+      "ceramic.ogg": {
+        "member": "RPG Sound Pack/inventory/bottle.wav",
+        "input_sha256": "b80e52ce602f0e8f75b3a80516771a759b815416f749888f72cadcd9448ecea0",
+        "changes": "mono Vorbis, aresample=24000,anull,volume=-3.10dB"
+      }
+    }
+  },
+  "wind.zip": {
+    "title": "Wind",
+    "author": "IgnasD",
+    "version": "2015-03-04",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://opengameart.org/content/wind",
+    "source": "https://opengameart.org/sites/default/files/wind.zip",
+    "sha256": "8f6185f6eb836a5c35c492e8dabd276e507ba3e4dca0e7d551d04c689d0c0d63",
+    "outputs": {
+      "wind.ogg": {
+        "member": "wind/Wind.ogg",
+        "input_sha256": "ff4f8a48b824e88ef3a53c5bc726e1da2b9593d84ac1bd6048b4ed6ddd4bad69",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=52,afade=t=in:d=0.21,afade=t=out:st=6.22:d=0.4,volume=16.70dB"
+      },
+      "gust.ogg": {
+        "member": "wind/Wind2.ogg",
+        "input_sha256": "28a3eeea0a0d76f88ec686b8ff658ce1524e13ee835746cc9bca98ed9972d89b",
+        "changes": "mono Vorbis, aresample=24000,atrim=start=1:end=4.5,asetpts=PTS-STARTPTS,highpass=f=90,volume=16.80dB"
+      }
+    }
+  },
+  "rain_thunder_loop.wav": {
+    "title": "Rain and Thunder Loop",
+    "author": "DoKashiteru",
+    "version": "2009-06-25",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://opengameart.org/content/rain-and-thunder-loop",
+    "source": "https://opengameart.org/sites/default/files/rain_thunder_loop.wav",
+    "sha256": "a4246483a6f17a63042374212e670cda4ab1f7d7c7fbe6820c520673d99ccbc7",
+    "outputs": {
+      "rain.ogg": {
+        "member": "rain_thunder_loop.wav",
+        "input_sha256": "a4246483a6f17a63042374212e670cda4ab1f7d7c7fbe6820c520673d99ccbc7",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=560,highpass=f=560,volume=22.80dB"
+      },
+      "roof.ogg": {
+        "member": "rain_thunder_loop.wav",
+        "input_sha256": "a4246483a6f17a63042374212e670cda4ab1f7d7c7fbe6820c520673d99ccbc7",
+        "changes": "mono Vorbis, aresample=24000,highpass=f=315,lowpass=f=1100,volume=16.60dB"
+      }
+    }
+  },
+  "thunderclap_0.ogg": {
+    "title": "Thunder",
+    "author": "Jerimee (instrument by René Nyffenegger)",
+    "version": "2015-02-16",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://opengameart.org/content/thunder",
+    "source": "https://opengameart.org/sites/default/files/thunderclap_0.ogg",
+    "sha256": "f039b3c44ac8394289ce81faa1fa7d09fb46fa9c4ce4b14d67d467f01a71a32c",
+    "outputs": {
+      "thunder.ogg": {
+        "member": "thunderclap_0.ogg",
+        "input_sha256": "f039b3c44ac8394289ce81faa1fa7d09fb46fa9c4ce4b14d67d467f01a71a32c",
+        "changes": "mono Vorbis, aresample=24000,atrim=start=0.98:end=7.34,asetpts=PTS-STARTPTS,volume=0.00dB"
+      }
+    }
+  },
+  "water_sounds.wav": {
+    "title": "Water sounds",
+    "author": "Vinrax, https://opengameart.org/users/vinrax",
+    "version": "2018-07-23",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "page": "https://opengameart.org/content/water-sounds",
+    "source": "https://opengameart.org/sites/default/files/water_sounds.wav",
+    "sha256": "5d1c09cb1bdd3acd15947026eb92311108ae9705f5e2699b37dc3416002fe93a",
+    "outputs": {
+      "drop1.ogg": {
+        "member": "water_sounds.wav",
+        "input_sha256": "5d1c09cb1bdd3acd15947026eb92311108ae9705f5e2699b37dc3416002fe93a",
+        "changes": "mono Vorbis, aresample=24000,atrim=start=0.197:end=0.89,asetpts=PTS-STARTPTS,afade=t=out:st=0.6030000000000001:d=0.08,volume=-3.30dB"
+      },
+      "drop2.ogg": {
+        "member": "water_sounds.wav",
+        "input_sha256": "5d1c09cb1bdd3acd15947026eb92311108ae9705f5e2699b37dc3416002fe93a",
+        "changes": "mono Vorbis, aresample=24000,atrim=start=1.41:end=1.99,asetpts=PTS-STARTPTS,afade=t=out:st=0.4900000000000001:d=0.08,volume=4.70dB"
+      },
+      "splash.ogg": {
+        "member": "water_sounds.wav",
+        "input_sha256": "5d1c09cb1bdd3acd15947026eb92311108ae9705f5e2699b37dc3416002fe93a",
+        "changes": "mono Vorbis, aresample=24000,atrim=start=2.07:end=3.44,asetpts=PTS-STARTPTS,afade=t=out:st=1.28:d=0.08,volume=0.60dB"
+      }
+    }
+  }
+}

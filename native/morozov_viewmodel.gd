@@ -12,7 +12,7 @@ var lift := 0.
 var pads := StandardMaterial3D.new()
 var metal := StandardMaterial3D.new()
 var indicator := StandardMaterial3D.new()
-var sphere := SphereMesh.new()
+var index_curl := Vector2(.28,.28)
 var clock := 0.0
 var stride_phase := 0.0
 var motion_blend := 0.0
@@ -27,10 +27,6 @@ var gestures := Vector2.ZERO
 const ACTION_LENGTH := {"interact": .58, "break": .48, "rewind": .86}
 
 func _ready() -> void:
-	sphere.radius = .5
-	sphere.height = 1.0
-	sphere.radial_segments = 12
-	sphere.rings = 6
 	_material(coat, Color("3d4b51"), .90)
 	_material(cuff, Color("252e34"), .95)
 	_material(pads, Color("20282d"), .92)
@@ -39,16 +35,19 @@ func _ready() -> void:
 	indicator.emission_enabled = true
 	indicator.emission = Color("438d9c")
 	indicator.emission_energy_multiplier = .45
-	# Existing project's licensed CC0 photograph, if imported. Keep fallback
-	# deterministic so the model can also be tested without the asset library.
-	var fabric := "res://assets/denim_fabric_nor_gl_1k.jpg"
-	if ResourceLoader.exists(fabric):
-		coat.normal_texture = load(fabric)
-		coat.normal_enabled = true
-		coat.normal_scale = .68
-		coat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Use the expedition jacket UVs and open seams at the wrist.
+	coat.albedo_color = Color("c3d2de")
+	coat.albedo_texture = preload("res://assets/human_v3/maps/look0.jpg")
+	coat.normal_texture = preload("res://assets/human_v3/maps/look0_gl.jpg")
+	coat.normal_enabled = true
+	coat.normal_scale = 1.
+	coat.ao_enabled = true
+	coat.ao_texture = preload("res://assets/human_v3/maps/look0_orm.jpg")
+	coat.roughness_texture = coat.ao_texture
+	coat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	coat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var profile := "mobile" if preload("res://native/morozov_visual_profile.gd").mobile() else "pc"
-	var gloves: Node = load("res://assets/living/gloves_"+profile+".glb").instantiate()
+	var gloves: Node = load("res://assets/human_v3/"+profile+"/palms.glb").instantiate()
 	for side in [-1, 1]:
 		var arm := Node3D.new()
 		arm.name = "LeftGlove" if side < 0 else "RightGlove"
@@ -58,13 +57,15 @@ func _ready() -> void:
 		add_child(arm)
 		arms.append(arm)
 		base_positions.append(base)
+		var sleeve: MeshInstance3D = gloves.find_child("SleeveLeft" if side<0 else "SleeveRight",true,false)
+		_piece(arm,sleeve.mesh,coat,Vector3.ZERO)
 		_build_arm(arm, float(side))
 		var glove := ShaderMaterial.new()
 		glove.shader = preload("res://native/living/grip.gdshader")
 		glove.set_shader_parameter("side",float(side))
-		glove.set_shader_parameter("weave",load("res://assets/denim_fabric_diff_1k.jpg"))
-		glove.set_shader_parameter("fibres",coat.normal_texture)
-		glove.set_shader_parameter("orm",load("res://assets/living/denim_arm.jpg"))
+		glove.set_shader_parameter("weave",load("res://assets/human_v3/maps/trim.jpg"))
+		glove.set_shader_parameter("fibres",preload("res://assets/human_v3/maps/trim_gl.jpg"))
+		glove.set_shader_parameter("orm",load("res://assets/human_v3/maps/trim_orm.jpg"))
 		grips.append(glove)
 		var source: MeshInstance3D = gloves.find_child("Left" if side<0 else "Right",true,false)
 		_piece(arm,source.mesh,glove,Vector3.ZERO)
@@ -85,9 +86,6 @@ func _piece(parent: Node3D, shape: Mesh, mat: Material, pos: Vector3, scale_valu
 	parent.add_child(part)
 	return part
 
-func _oval(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
-	return _piece(parent, sphere, mat, pos, size)
-
 func _rod(parent: Node3D, a: Vector3, b: Vector3, radius_a: float, radius_b: float, mat: Material) -> void:
 	var shape := CylinderMesh.new()
 	shape.bottom_radius = radius_a
@@ -104,11 +102,7 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
 	_piece(parent, shape, mat, pos)
 
 func _build_arm(parent: Node3D, side: float) -> void:
-	# Tapered padded sleeve, raised seam, elastic cuff under the fitted glove.
-	_rod(parent, Vector3(side * .03, -.035, .24), Vector3(0, 0, -.044), .089, .057, coat)
-	_oval(parent, Vector3(side * .015, -.012, .087), Vector3(.154, .142, .22), coat)
-	for z in [.13, .04]:
-		_rod(parent, Vector3(-.049, .042, z), Vector3(.049, .042, z), .004, .004, cuff)
+	# Knit gasket and watch remain on the wrist pivot during a reach.
 	_rod(parent, Vector3(0, 0, .004), Vector3(0, 0, -.073), .062, .052, cuff)
 	# Compact wrist instrument, a visual cue for the rewind interaction.
 	if side > 0:
@@ -182,7 +176,20 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 		var gesture := gestures[i]
 		var arm := arms[i]
 		var hand := .27+.39*sprint_blend+.1*motion_blend-.134*air_blend
-		hand = lerpf(hand,1. if action=="break" else .04,gesture)
+		var finger := hand
+		match action:
+			"interact":
+				# Oppose thumb and index while the other fingers stay curled.
+				hand = lerpf(hand,.62,gesture)
+				finger = lerpf(finger,.045,gesture)
+			"rewind":
+				hand = lerpf(hand,.17 if i==0 else .38,gesture)
+				finger = lerpf(finger,.06 if i==0 else .29,gesture)
+			"break":
+				hand = lerpf(hand,.97,gesture)
+				finger = lerpf(finger,.86,gesture)
+		index_curl[i] = lerpf(index_curl[i],finger,1.-exp(-15.*dt))
+		grips[i].set_shader_parameter("index_grip",index_curl[i])
 		curl[i] = lerpf(curl[i],hand,ease)
 		grips[i].set_shader_parameter("grip",curl[i])
 		arm.position = base_positions[i] + Vector3(

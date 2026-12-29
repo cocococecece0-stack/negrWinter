@@ -10,7 +10,11 @@ const IVORY := Color("ede3cb")
 const Walker = preload("res://native/aurelia_walker.gd")
 const PIER := 12.
 const BERTH := 7.
-const DURATION := 4.8
+const Passage = preload("res://native/transport/passage.gd")
+const Bridge = preload("res://native/transport/gangway.gd")
+const DURATION := Passage.CROSSING
+var ramps: Array[Node3D] = []
+var entry := Vector3.ZERO
 var city
 var index := 0
 var bank := 1.
@@ -27,6 +31,7 @@ var elapsed := 0.
 var clock := 0.
 var walkers: Array[Node3D] = []
 var pace := [0.,0.]
+var quay := preload("res://native/human_v3/quay.gd").new()
 var strides := [0.,0.]
 var last_error := 0.
 var fixed := []
@@ -44,6 +49,7 @@ func setup(manager, id: int):
 	_docks()
 	_ferry()
 	city.canal.roofs.marina.dress(self,city.canal.roofs)
+	Bridge.fit(self)
 	_people()
 	city._batch(self,fixed,city.basic)
 	city._batch(self,lit,glow)
@@ -175,19 +181,19 @@ func _patrol(dt: float, p: Vector3):
 	for i in 2:
 		var rig := walkers[i]
 		var side := bank if i==0 else -bank
-		var z := side*16.
 		var d: float = fposmod(strides[i],64.)
 		var x := -16.+d if d<32. else 48.-d
 		var dir := 1. if d<32. else -1.
+		var z := quay.approach(self,i,x,side*16.,dir,p,dt)
 		var gap := (p.x-x)*dir
 		var wait := absf(p.z-z)<.8 and p.y<2.5 and gap>0. and gap<1.1
 		var remaining := 32.-fposmod(d,32.)
-		var target := -dir*PI*.5
+		var target := (0. if side>0. else PI) if quay.pause[i]>0. else -dir*PI*.5
 		rig.rotation.y = rotate_toward(rig.rotation.y,target,dt*3.65)
 		var turning := absf(angle_difference(rig.rotation.y,target))>.09
-		var cruise := minf(1.29+.17*i,sqrt(5.*remaining))
-		pace[i] = move_toward(pace[i],0. if wait or turning else cruise,dt*3.1)
-		var speed := 0. if turning else float(pace[i])
+		var cruise := minf(1.29+.17*i+.24*rig.acting.exposure,sqrt(5.*remaining))
+		pace[i] = move_toward(pace[i],0. if wait or turning or quay.pause[i]>0. else cruise,dt*3.1)
+		var speed := 0. if turning or wait or quay.pause[i]>0. else float(pace[i])
 		rig.position = Vector3(x,-.09,z)
 		rig.visible = rig.position.distance_squared_to(p)<70.*70.
 		if rig.visible: rig.pose(strides[i],speed)
@@ -200,16 +206,16 @@ func _physics_process(dt: float):
 	last_error = maxf(0.,last_error-dt)
 	if moving:
 		elapsed = minf(DURATION,elapsed+dt)
-		var t := smoothstep(0.,DURATION,elapsed)
+		var t := Passage.travel(elapsed,DURATION,Passage.CAST_OFF)
+		Bridge.pose(self,elapsed)
 		boat.position.z = from_side*BERTH*(1.-2.*t)
-		if aboard: city.scene.player.global_position = boat.global_position+Vector3.UP*.83
+		if aboard: city.scene.player.global_position = to_global(Passage.ferry_rider(elapsed,entry,from_side,boat.position))
 		if elapsed>=DURATION:
 			from_side *= -1.
 			moving = false
 			if aboard:
 				aboard = false
 				city.canal.riding = false
-				city.scene.player.global_position = to_global(Vector3(0,.9,from_side*PIER))
 				city.scene.player.velocity = Vector3.ZERO
 				city.scene.player.set_physics_process(true)
 	if p.length_squared()>105.*105.:
@@ -244,7 +250,8 @@ func use(player) -> bool:
 	match nearby(player):
 		0:
 			if moving: return true
-			aboard = to_local(player.global_position).z*from_side>0.
+			entry = to_local(player.global_position)
+			aboard = entry.z*from_side>0.
 			moving = true
 			elapsed = 0.
 			if aboard:

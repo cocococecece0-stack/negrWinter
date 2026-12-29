@@ -58,6 +58,7 @@ func decorate(body: Node3D, blocks: Array, district: int):
 		if district==1 and variant!=3:
 			if not roofs.has(variant): roofs[variant] = _gable(variant)
 			var roof := Kit.place(body,roofs[variant],"SnowRoof",155.)
+			roof.set_meta("station_gable",true)
 			roof.transform = node.transform.translated(Vector3.UP*(size.y+.25))
 
 func _gable(variant: int) -> ArrayMesh:
@@ -135,6 +136,11 @@ func _shop(m: Kit, accent: Color, variant: int):
 			var b := Vector3(left,seam[k+1].y,seam[k+1].x)
 			m.face(a,b,b+w,a+w,paint,Kit.CLOTH)
 			m.face(a+w,b+w,b,a,paint.darkened(.32),Kit.CLOTH)
+			# Taut canvas over the rolled nose, loose at the bottom.
+			const GIVE := [0.,.14,.21,.092,.08,.68]
+			for j in 8:
+				var edge := k+int(j%4 in [1,2])
+				m.finishes[m.finishes.size()-8+j].y = -GIVE[edge]
 	# One large window behind the iron glazing bars and a smaller door light.
 	for x in [1.66,-1.666]:
 		var glass := m.finishes.size()

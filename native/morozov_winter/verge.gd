@@ -41,6 +41,8 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 			const Sedge = preload("res://native/vegetation/sedge.gd")
 			shoots = _batch(owner,"DryGrass",Sedge._tuft(Sedge.Site.FROST))
 			twigs = _batch(owner,"WinterCoppice",preload("res://native/vegetation/wood.gd").bare())
+			shoots.add_to_group(&"brush_sites")
+			shoots.set_meta(&"brush_roots",sedges)
 			shoots.extra_cull_margin = .54
 			twigs.extra_cull_margin = .34
 			crown = _batch(owner,"LowerBoughs",close.multimesh.mesh)
@@ -79,9 +81,8 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 	for tree in trees:
 		_understorey(tree.origin)
 	if city.tiles.has(Vector2i.ZERO):
-		for side in [-1.,1.]:
-			for j in 8:
-				_understorey(Vector3(side*(9.95 if j in [2,3,4,5] else 12.4),-.115,-17.5+j*5.),true)
+		for tree: Transform3D in city.scene.get_node("StreetDressing").fir_plots:
+			_understorey(Vector3(tree.origin.x,-.115,tree.origin.z),true)
 
 func _understorey(p: Vector3, m10 := false):
 	var phase := p.x*.37+p.z*.91
@@ -94,10 +95,9 @@ func _understorey(p: Vector3, m10 := false):
 		var s := .69+.28*sin(phase+j*1.16)
 		var at := p+Vector3(cos(a)*.66,0,sin(a)*.65)
 		if m10 and absf(p.x)<11.:
-			# The central firs stand inside the ploughed windrow (x = ±9.2).
-			# Plant on its outer toe, not in the 0.4 m crest or over the sidewalk.
-			# Keep roots at the existing buried soil datum, even in calm weather.
-			at.x = signf(p.x)*(11.02+.14*sin(a*1.7))
+			# The old outer toe (11.02 m) ran through the rooms' side walls.
+			# Follow the exposed inner toe below the new eight planting sites.
+			at.x = signf(p.x)*(7.44+.14*sin(a*1.7))
 			at.z = p.z+.57*(j-1)+.11*cos(phase)
 		sedges.append(Transform3D(Basis(Vector3.UP,a).scaled_local(Vector3(s,s*1.17,s)),at))
 

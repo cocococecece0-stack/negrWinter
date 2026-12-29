@@ -13,6 +13,12 @@ const COLORS := [
 const FORM := [
 	Vector4(.082,.40,.15,.008), Vector4(.116,.34,.23,.012),
 	Vector4(.076,.43,.095,.013), Vector4(.053,.26,.11,.0065)]
+# Fast mode, oscillation rate, flutter and recovery overshoot. Dormant
+# straw and low wall tufts yield less than reeds on the canal bank.
+const RESPONSE := [
+	Vector4(.78,1.44,.23,.061), Vector4(.95,1.83,.32,.097),
+	Vector4(.66,1.25,.26,.083), Vector4(.89,1.67,.18,.052)]
+const YIELD_METRES := [.097,.131,.153,.068]
 const LEAVES := [12,17,13,10]
 const HEADS := [2,0,2,2]
 # All loaded beds of one habitat reuse the same immutable mesh/material.
@@ -33,6 +39,8 @@ static func _tuft(site: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat := ShaderMaterial.new()
 	mat.shader = BLADE
+	mat.set_shader_parameter("blade_response",RESPONSE[site])
+	mat.set_shader_parameter("yield_metres",YIELD_METRES[site])
 	st.set_material(mat)
 	var f: Vector4 = FORM[site]
 	var root := Color(COLORS[site][0]).srgb_to_linear()
@@ -102,6 +110,8 @@ static func batch(parent: Node3D, site: int, points: Array[Vector3], reach: floa
 		mm.set_instance_transform(i,Transform3D(axes,p))
 	var node := MultiMeshInstance3D.new()
 	node.name = "Sedge"
+	node.add_to_group(&"brush_sites")
+	node.set_meta(&"brush_roots",PackedVector3Array(points))
 	node.multimesh = mm
 	node.extra_cull_margin = .53
 	node.visibility_range_end = reach
