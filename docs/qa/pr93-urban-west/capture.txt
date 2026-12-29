@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+HORIZON north-corner {"family":0,"far_anchor_m":754.3,"outer":66,"peak_build_us":1907,"pending":0,"resident":253,"shells":264,"uploads":40}
+GALLERY north-corner (1440, 810) (110.0, 1.04, -91.4) camera_far=760.0
+HORIZON station-rear {"family":0,"far_anchor_m":743.6,"outer":62,"peak_build_us":2216,"pending":0,"resident":252,"shells":248,"uploads":73}
+GALLERY station-rear (1440, 810) (-2152.0, 22.35, 150.0) camera_far=760.0
+HORIZON port-corner {"family":0,"far_anchor_m":754.4,"outer":66,"peak_build_us":2258,"pending":0,"resident":253,"shells":132,"uploads":121}
+GALLERY port-corner (1440, 810) (3910.0, 1.04, -91.4) camera_far=760.0
+HORIZON copper-terrace {"family":1,"far_anchor_m":965.2,"outer":79,"peak_build_us":1927,"pending":0,"resident":297,"shells":260,"uploads":79}
+GALLERY copper-terrace (1440, 810) (8546.0, 1.0, -95.0) camera_far=970.0
+HORIZON sail-crown {"family":1,"far_anchor_m":773.1,"outer":33,"peak_build_us":1927,"pending":0,"resident":289,"shells":132,"uploads":87}
+GALLERY sail-crown (1440, 810) (8448.0, 94.35, 252.0) camera_far=970.0
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
