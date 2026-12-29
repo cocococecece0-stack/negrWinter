@@ -11,14 +11,19 @@ const ITEMS := [
 	["salon","Tea",.436,"Чайный сервиз","Тонкий фарфор. Чашки подобраны к чайнику."],
 	["dock","Spanner",.315,"Разводной ключ","Накатка винта позволяет подогнать губки под гайку."],
 	["guild","Mallet",.362,"Киянка","Деревянный боёк бережёт кромку заготовки."],
-	["guild","Taper",.295,"Подсвечник","Широкая чаша у основания собирает воск."]
+	["guild","Taper",.295,"Подсвечник","Широкая чаша у основания собирает воск."],
+	["tray","Pastry",.20,"Круассан","На изломе видны тонкие слои теста."],
+	["tray","Ledger",.365,"Блокнот","На сгибе тетради видна металлическая пружина."],
+	["tray","Drill",.485,"Ручная дрель","Ведущая шестерня передаёт вращение на патрон."],
+	["tray","Compass",.143,"Компас","Под откидной крышкой видна шкала сторон света."]
 ]
-const SELECTION := [[0,1,1,2],[0,1,0,2,0,1,0,1],[2,1,0,2],[4,3,3]]
+const SELECTION := [[0,1,5,7],[6,5,0,8,6,0,6,1],[7,1,8,2],[4,8,6]]
 const ACTIONS := ["drawer","lamp","study","case"]
 const TIMES := [.38,.21,.46,.41]
 const PROMPTS := [["Выдвинуть ящик","Задвинуть ящик"],["Включить лампу","Погасить лампу"]]
 const LIGHTS := [Color("ffcf94"),Color("ffe2be"),Color("ffbc74"),Color("ffac62")]
 const EXTENT := [Vector3(.6,.145,.125),Vector3(.176,.305,.18),Vector3(.26,.2,.225),Vector3(.204,.24,.152)]
+var counter := false
 var seat
 var key: String
 var area: int
@@ -29,8 +34,8 @@ var slide: MeshInstance3D
 var lamp: MeshInstance3D
 var shutter: MeshInstance3D
 var prop := Node3D.new()
-var housing := StaticBody3D.new()
-var bulb := OmniLight3D.new()
+var housing: StaticBody3D
+var bulb: OmniLight3D
 var skin := ShaderMaterial.new()
 var progress := [0.,0.,0.,0.]
 var target := [false,false,false,false]
@@ -47,6 +52,27 @@ func build(data: Dictionary, persistence, distant: bool):
 	key = "interior_v1/"+data.key+"/"
 	area = data.city
 	world = persistence
+	counter = data.has("sample")
+	item = ITEMS[data.sample] if counter else ITEMS[SELECTION[area][data.variant]]
+	prop.name = item[1]
+	add_child(prop)
+	prop.add_child(MeshInstance3D.new())
+	if not counter:
+		_joinery(data,distant)
+	set_distance(distant)
+	for i in ACTIONS.size():
+		if counter and i!=2: continue
+		var id: String = key+ACTIONS[i]
+		if world.states.has(id):
+			_register(i)
+			_changed(id,world.states[id])
+		progress[i] = float(target[i])
+	world.state_changed.connect(_changed)
+
+func _joinery(data: Dictionary, distant: bool):
+	far = distant
+	housing = StaticBody3D.new()
+	bulb = OmniLight3D.new()
 	skin.shader = preload("res://native/interior_world/surfaces.gdshader")
 	for channel in ["diff","nor_gl","arm"]:
 		skin.set_shader_parameter(channel,Maps.vram_plate(ROOT+channel+".jpg",channel=="nor_gl"))
@@ -63,15 +89,10 @@ func build(data: Dictionary, persistence, distant: bool):
 	bulb.position = lamp.position+Vector3(0,.34,.135)
 	bulb.light_energy = 0.
 	add_child(bulb)
-	item = ITEMS[SELECTION[area][data.variant]]
-	prop.name = item[1]
-	add_child(prop)
-	prop.add_child(MeshInstance3D.new())
-	set_distance(distant)
-	if item[0]=="salon" or area==3:
+	if item[0]=="salon" or area==3 or (area==1 and data.variant!=3) or data.key=="morozov/shop" or data.key=="xinhai/2":
 		seat = preload("res://native/interior_world/seat.gd").new()
 		add_child(seat)
-		seat.install(area,data.variant,far)
+		seat.install(area,data.variant)
 	add_child(housing)
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -79,13 +100,6 @@ func build(data: Dictionary, persistence, distant: bool):
 	collider.shape = box
 	collider.position.y = .425
 	housing.add_child(collider)
-	for i in ACTIONS.size():
-		var id: String = key+ACTIONS[i]
-		if world.states.has(id):
-			_register(i)
-			_changed(id,world.states[id])
-		progress[i] = float(target[i])
-	world.state_changed.connect(_changed)
 
 func _mesh(node: Node, title: String) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -97,17 +111,32 @@ func _mesh(node: Node, title: String) -> MeshInstance3D:
 
 func set_distance(distant: bool):
 	far = distant
-	if seat: seat.set_distance(far)
 	var tier := "mobile_far" if far else ("mobile" if Visual.mobile() else "pc")
-	var model: Node = load(ROOT+tier+".glb").instantiate()
-	for instance in [desk,slide,lamp,shutter]:
-		instance.mesh = model.find_child(instance.name,true,false).mesh
-	model.free()
-	var finish := Stock._material(item[0])
+	if not counter:
+		var model: Node = load(ROOT+tier+".glb").instantiate()
+		for instance in [desk,slide,lamp,shutter]:
+			instance.mesh = model.find_child(instance.name,true,false).mesh
+		model.free()
+		if seat: seat.set_distance(far)
 	var exhibit: MeshInstance3D = prop.get_child(0)
 	exhibit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	exhibit.material_override = finish
-	exhibit.mesh = finish.get_meta(item[1]+("Far" if far else ""))
+	if item[0]=="tray":
+		var samples: Node = load(ROOT+"tray_"+tier+".glb").instantiate()
+		exhibit.mesh = samples.find_child(item[1],true,false).mesh
+		samples.free()
+		if not exhibit.material_override:
+			var material := ORMMaterial3D.new()
+			material.albedo_texture = Maps.vram_plate(ROOT+"tray_diff.jpg")
+			material.normal_enabled = true
+			material.normal_texture = Maps.vram_plate(ROOT+"tray_nor_gl.jpg",true)
+			material.orm_texture = Maps.vram_plate(ROOT+"tray_arm.jpg")
+			material.ao_enabled = true
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			exhibit.material_override = material
+	else:
+		var finish := Stock._material(item[0])
+		exhibit.material_override = finish
+		exhibit.mesh = finish.get_meta(item[1]+("Far" if far else ""))
 	var aabb := exhibit.mesh.get_aabb()
 	var factor: float = item[2]/aabb.size[aabb.size.max_axis_index()]
 	exhibit.scale = Vector3.ONE*factor
@@ -170,6 +199,7 @@ func aim(player) -> int:
 	var end: Vector3 = start-inverse_basis_z(ray)*distance
 	var which := -1
 	for i in ACTIONS.size():
+		if counter and i!=2: continue
 		var hit = AABB(point(i)-EXTENT[i],EXTENT[i]*2.).intersects_segment(start,end)
 		if hit!=null and start.distance_to(hit)<distance:
 			which = i
@@ -180,24 +210,28 @@ func aim(player) -> int:
 func inverse_basis_z(node: Node3D) -> Vector3:
 	return global_basis.inverse()*node.global_basis.z
 
-func animate(dt: float, supplied: bool):
+func animate(dt: float, supplied: bool, nearby: bool):
+	if target[2] and (nearby != (progress[2]==1.)): dirty = true
 	if power!=supplied:
 		power = supplied
 		dirty = true
 	if not dirty: return
 	dirty = false
 	for i in ACTIONS.size():
-		var goal := float(target[i])
+		var goal := float(target[i] and (i!=2 or nearby))
 		if progress[i]==goal: continue
 		progress[i] = move_toward(progress[i],goal,dt/TIMES[i])
 		if progress[i]!=goal: dirty = true
 		elif contact.is_valid(): contact.call(i)
+	var t := smoothstep(0.,1.,progress[2])
+	var rest := Vector3.ZERO if counter else Vector3(-.232,.858,.023)
+	prop.position = rest+Vector3(.09*t,.358*t,.261*t)
+	prop.rotation = Vector3(.39*t,-.21+2.38*t,0)
+	if counter: return
+	skin.set_shader_parameter("lift",t)
 	# The slide travels inside the stand-off of the capsule. It is never a pusher.
 	shutter.rotation.y = -1.68*smoothstep(0.,1.,progress[3])
 	slide.position.z = .318*smoothstep(0.,1.,progress[0])
-	var t := smoothstep(0.,1.,progress[2])
-	prop.position = Vector3(-.232+.14*t,.858+.358*t,.023+.261*t)
-	prop.rotation.y = -.21+2.38*t
 	var energy := smoothstep(0.,1.,progress[1]) if power and not far else 0.
 	level = move_toward(level,energy,dt*7.)
 	if level!=energy: dirty = true

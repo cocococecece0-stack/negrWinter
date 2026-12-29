@@ -11,12 +11,11 @@ var eye: Vector3
 var fraction := 0.
 var gothic := false
 
-func install(city: int, variant: int, far: bool):
+func install(city: int, variant: int):
 	name = "ReadingSeat"
 	gothic = city==3
 	position = Vector3((-.796 if variant%2==0 else .796),0,.901)
 	add_child(model)
-	set_distance(far)
 	var collider := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = .192

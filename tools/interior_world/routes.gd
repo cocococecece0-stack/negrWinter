@@ -124,6 +124,28 @@ func visit_path(key: String, path: Array):
 	for j in range(path.size()-2,-1,-1): await go(path[j])
 	check(not stream.inside,"left "+key)
 
+func counter_at(key: String, point: Vector3, front: Vector3):
+	await spawn(point+front*2.42-Vector3.UP*point.y)
+	await go(point+front*1.38)
+	check(stream.zone==key and stream.active!=null,"counter "+key)
+	if not stream.active: return
+	var f = stream.active
+	check(f.counter and f.global_position.distance_to(point)<.012,"countertop")
+	check(f.prop.position==Vector3.ZERO,"resting")
+	aim_at(f.to_global(f.point(2)))
+	check(f.aim(p)==2,"inspectable")
+	tap("USE")
+	await ticks(33)
+	check(f.target[2] and f.inspected and f.prop.position.y>.32,"lift")
+	aim_at(f.to_global(f.point(2)))
+	keyboard(KEY_E)
+	await ticks(31)
+	check(f.inspected and not f.target[2] and f.prop.position==Vector3.ZERO,"replace")
+	demo.world.rewind_sector()
+	check(not f.inspected,"counter rewind")
+	actions += 1
+	await go(point+front*2.42)
+
 func _run():
 	demo = Demo.instantiate()
 	demo.save_slot = QA_SLOT
@@ -197,11 +219,17 @@ func _run():
 		await visit_path("xinhai/%d"%i,[origin+Vector3(0,0,23.9*b),origin+Vector3(0,0,28*b),
 			origin+Vector3(2.4,0,28*b),origin+Vector3(2.4,0,42.23*b)])
 	await visit_path("xinhai/tea",[Vector3(11988,0,-303.68),Vector3(11980,0,-303.68)])
+	for side in [-1.,1.]:
+		await counter_at("xinhai/yard_%d"%side,Vector3(11980.-side*4.16,.901,300.+side*5.64),Vector3.FORWARD*side)
 	check(city.travel(10),"noctis")
 	for i in 3:
 		city.night_city.visit(i)
 		var origin := Vector3(16000.+100.*i,0,0)
 		await visit_path("noctis/%d"%i,[origin+Vector3(0,0,77),origin+Vector3(0,0,82.67),origin+Vector3(3.9,0,82.67)])
+		for side in [-1.,1.]:
+			for j in 3:
+				var key := "noctis/%d/market_%d_%d"%[i,side,j]
+				await counter_at(key,origin+Vector3(17.19*side,1.086,78.+j*8.+side*.61),Vector3.LEFT*side)
 	check(city.travel(0),"return")
 	await ticks(6)
 	for id in demo.world.objects: check(not id.begins_with("interior_v1/"),"stale registration")

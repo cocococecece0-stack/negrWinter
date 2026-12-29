@@ -57,8 +57,8 @@ func _physics_process(dt: float):
 	var d := active.global_position.distance_squared_to(eye)
 	if active.far and d<81.: active.set_distance(false)
 	elif not active.far and d>121.: active.set_distance(true)
-	active.animate(dt,active.area!=0 or demo.interiors.powered)
-	audio.move(player,inside)
+	active.animate(dt,active.area!=0 or demo.interiors.powered,d<7.84)
+	audio.move(player,inside and not active.counter)
 	var i := -1
 	if inside and d<14. and player.is_physics_processing():
 		i = active.aim(player)

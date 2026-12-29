@@ -6,6 +6,9 @@ uniform sampler2D nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D arm : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 shade : source_color = vec3(1.0);
 uniform float light_level = 0.0;
+uniform float lift = 0.0;
+varying vec3 local;
+void vertex() { local = VERTEX; }
 
 void fragment() {
 	// UV2 is a constant material index per face. Unwrapped UV is in metres.
@@ -27,6 +30,11 @@ void fragment() {
 	NORMAL_MAP = textureGrad(nor_gl,uv,dx,dy).rgb;
 	NORMAL_MAP_DEPTH = lamp ? 0.16 : 1.0;
 	AO = COLOR.a * orm.r;
+	if (local.y > .847 && local.y < .86) {
+		float lamp_foot = smoothstep(.095,.152,distance(local.xz,vec2(.612,-.069)));
+		float base = smoothstep(.15,1.0,length((local.xz-vec2(-.232,.023))*vec2(5.1,8.0)));
+		AO *= .5 + .5*lamp_foot*mix(base,1.0,lift);
+	}
 	AO_LIGHT_AFFECT = 0.4;
 	EMISSION = lamp ? COLOR.rgb * light_level : vec3(0.0);
 }

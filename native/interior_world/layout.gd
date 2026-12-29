@@ -7,6 +7,13 @@ static func room(key: String, city: int, variant: int, at: Vector3, yaw: float, 
 	return {"key":key,"city":city,"variant":variant,"pose":Transform3D(Basis(Vector3.UP,yaw),at),
 		"inside":inside,"shade":FINISH[posmod(variant+city,4)]}
 
+# Small exhibits on the actual merchant and fitter worktops. The host owns the
+# counter, supports, light and collision. Only the inspected piece streams here.
+static func sample(key: String, city: int, index: int, at: Vector3, yaw: float) -> Dictionary:
+	var result := room(key,city,0,at,yaw,true)
+	result.sample = index
+	return result
+
 static func locate(demo, p: Vector3) -> Dictionary:
 	var city = demo.districts
 	if city and city.night_city:
@@ -14,12 +21,25 @@ static func locate(demo, p: Vector3) -> Dictionary:
 		if i<0 or i>2: return {}
 		var base := Vector3(16000.+i*100.,0,0)
 		var q := p-base
-		if absf(q.x)>11.35 or q.y>7.7 or q.z>97.74 or q.z<73.: return {}
+		if absf(q.x)>11.35 and absf(q.x)<18. and q.y<3.:
+			var j := roundi((q.z-78.)/8.)
+			if j<0 or j>2: return {}
+			var side := signf(q.x)
+			var stock := [[4,3,6],[8,3,8],[6,4,6]]
+			var at := Vector3(17.19*side,1.086,78.+j*8.+side*.61)
+			return sample("noctis/%d/market_%d_%d"%[i,side,j],3,stock[i][j],base+at,-side*PI*.5)
+		if absf(q.x)>11.35 or q.y>7.7 or q.z>97.74 or q.z<78.15: return {}
 		return room("noctis/%d"%i,3,i,base+Vector3(3.9,-.1,81.15),0.,q.z>80.)
 	if city and (city.aurelia or city.xinhai):
 		var tile = city.tiles.get(Vector2i(roundi(p.x/100.),roundi(p.z/100.)))
 		if not tile or p.y>4.7: return {}
 		if city.xinhai:
+			if tile.has_node("GantryWalk"):
+				var q: Vector3 = tile.to_local(p)
+				var side := signf(q.z)
+				var at := Vector3(-20.-side*4.16,.901,side*5.64)
+				if side!=0. and q.distance_squared_to(at)<17.:
+					return sample("xinhai/yard_%d"%side,2,7,tile.to_global(at),PI if side>0. else 0.)
 			if tile.has_node("BambooWalk"):
 				var local: Vector3 = tile.to_local(p)-Vector3(-20,0,0)
 				if absf(local.x)<7.4 and absf(local.z)<7.4:
@@ -28,7 +48,7 @@ static func locate(demo, p: Vector3) -> Dictionary:
 			if not port: return {}
 			var q: Vector3 = port.to_local(p)
 			var z: float = q.z*port.bank
-			if absf(q.x)>12.55 or z<20. or z>44.6: return {}
+			if absf(q.x)>12.55 or z<23.65 or z>44.6 or (z<25.4 and absf(q.x)>2.): return {}
 			var at: Vector3 = port.to_global(Vector3(2.4,-.09,43.75*port.bank))
 			return room("xinhai/%d"%port.index,2,port.index,at,PI if port.bank>0 else 0.,z>25.4)
 		var venue = tile.get_node_or_null("Venue")
