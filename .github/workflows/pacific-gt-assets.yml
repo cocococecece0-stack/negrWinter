@@ -1,0 +1,67 @@
+name: Pacific GT assets and real gameplay QA
+on:
+  push:
+    branches: ['work/pacific-gt-external-model-v1']
+    paths: ['.github/workflows/pacific-gt-assets.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Blender and Godot
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          echo '4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6  /tmp/blender.tar.xz' | sha256sum -c -
+          mkdir -p /tmp/blender /tmp/godot
+          tar -xf /tmp/blender.tar.xz --strip-components=1 -C /tmp/blender
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip' | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          printf '%s\n' /tmp/blender /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers
+      - name: Build the licensed asset
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/44b6f9bdb08a5b16e92b91857ec3c87de9401dfa/Models/CarConcept/glTF-Binary/CarConcept.glb -o /tmp/CarConcept.glb
+          echo 'c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b  /tmp/CarConcept.glb' | sha256sum -c -
+          blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/transport/pacific_gt_build.py -- /tmp/CarConcept.glb assets/transport/pacific_gt
+          sha256sum assets/transport/pacific_gt/*.glb | tee assets/transport/pacific_gt/EXPORT_SHA256.txt
+          git config user.name 'negrWinter QA'
+          git config user.email qa@users.noreply.github.com
+          git add assets/transport/pacific_gt
+          git commit -m 'Build licensed Pacific GT visual profiles [skip ci]'
+          git push origin HEAD:refs/heads/work/pacific-gt-external-model-v1
+      - name: Check Godot and capture both render profiles
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
+          timeout 1800 godot --headless --editor --path . --import >/tmp/gt-import.log 2>&1
+          tail -30 /tmp/gt-import.log
+          if grep -Ei '(Script|Parse|Shader) Error' /tmp/gt-import.log; then exit 1; fi
+          mkdir -p docs/qa/pacific-gt-external
+          git rev-parse HEAD > docs/qa/pacific-gt-external/source.txt
+          for script in native/tests/art_checks.gd tools/transport/access.gd tools/living/drive.gd tools/transport/touch.gd; do
+            XDG_DATA_HOME="$(mktemp -d)" timeout 240 godot --headless --audio-driver Dummy --path . --script "res://$script" -- --touch 2>&1 | tee -a docs/qa/pacific-gt-external/tests.txt
+          done
+          if grep -Ei 'Assertion failed|Parse Error|SCRIPT ERROR' docs/qa/pacific-gt-external/tests.txt; then exit 1; fi
+          for profile in mobile forward_plus; do
+            export GT_CAPTURE_DIR="$PWD/docs/qa/pacific-gt-external/$profile"
+            mkdir -p "$GT_CAPTURE_DIR"
+            args=(); if [[ "$profile" == mobile ]]; then args+=(-- --touch); fi
+            XDG_DATA_HOME="$(mktemp -d)" timeout 540 xvfb-run -a godot --audio-driver Dummy --display-driver x11 --rendering-method "$profile" --resolution 1440x810 --path . --script res://tools/transport/pacific_gt_capture.gd "${args[@]}" 2>&1 | tee "$GT_CAPTURE_DIR/run.txt"
+            test -f "$GT_CAPTURE_DIR/04-cockpit.jpg"
+          done
+          git switch -c qa/pacific-gt-external-20261229
+          git add docs/qa/pacific-gt-external
+          git commit -m 'QA: Pacific GT original Godot Mobile and Forward+ views [skip ci]'
+          git push origin HEAD:refs/heads/qa/pacific-gt-external-20261229
+

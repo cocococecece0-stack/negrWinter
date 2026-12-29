@@ -20,7 +20,7 @@ func _run():
 		if inside: game.command(KEY_C)
 		assert(car.cockpit==inside)
 		game.drive(1./60.,Vector3.ZERO,true,false)
-		var at := Vector3(3.15,1.30,23.065) if inside else Vector3(3.5,2.88,28.7)
+		var at := car.to_global(Vector3(-.35,1.121,.045)) if inside else Vector3(3.5,2.88,28.7)
 		game.cam.position = at
 		if not inside: game.cam.look_at(Vector3(3.5,1.18,20.))
 		for frame in 7: await RenderingServer.frame_post_draw
