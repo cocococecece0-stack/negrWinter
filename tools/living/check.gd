@@ -27,11 +27,12 @@ func _test():
 			person._lod(profile)
 			var mesh: Mesh = person.garment.mesh
 			var skin: Skin = person.garment.skin
-			assert(mesh.get_surface_count()==1 and skin.get_bind_count()==13)
+			var expected := 11 if profile=="mobile_far" else 13
+			assert(mesh.get_surface_count()==1 and skin.get_bind_count()==expected and person.rig_size==expected)
 			var arrays := mesh.surface_get_arrays(0)
 			assert(arrays[Mesh.ARRAY_TANGENT]!=null)
 			var poses: Array[Transform3D] = []
-			for j in 13:
+			for j in expected:
 				var joint := person.rig.find_bone(skin.get_bind_name(j))
 				assert(joint>=0)
 				poses.append(person.rig.get_bone_global_pose(joint)*skin.get_bind_pose(j))

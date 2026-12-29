@@ -54,7 +54,7 @@ static func source(profile: String) -> Dictionary:
 func setup(color: Color, index: int, role: String):
 	outfit = role
 	clock = .81*index
-	scale = Vector3.ONE*(.953+.018*posmod(index*3,6))
+	scale = Vector3.ONE*(.944+.016*posmod(index*5,7))
 	# Copy only bind transforms. Instantiating the whole GLB here used to
 	# create, upload and immediately free four costumes per new pedestrian.
 	rig = Skeleton3D.new()
@@ -92,6 +92,7 @@ func _sleep():
 
 func _bind(rest: Array):
 	if rig_size==rest.size(): return
+	garment.mesh = null
 	garment.skin = null
 	rig.clear_bones()
 	rig_size = rest.size()

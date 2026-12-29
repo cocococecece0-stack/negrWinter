@@ -23,6 +23,7 @@ arm=bpy.data.objects.new('Street',bones)
 bpy.context.collection.objects.link(arm);bpy.context.view_layer.objects.active=arm
 bpy.ops.object.mode_set(mode='EDIT')
 for j,name in enumerate(names):
+    if far and j in (10,12):continue
     bone=bones.edit_bones.new(name)
     bone.head=B(centres[j]);bone.tail=bone.head+V((0,.063,0))
     if j:bone.parent=bones.edit_bones[names[parents[j]]]
@@ -40,6 +41,12 @@ for k,values in src['weights'].items():
     if k.startswith(('finger','wrist')): hands.update(i for i,w in values if w>.025)
 def add(points,polys,uv,joints,mat,ratio=1,smooth=True):
     mesh=bpy.data.meshes.new('Cut')
+    # Far sleeves retain the bend of the resting elbow, skinned as one chain.
+    if far:
+        for i,weights in enumerate(joints):
+            if 10 in weights or 12 in weights:
+                x,y,z=points[i];d=max(0,1.08-y)
+                points[i]=(x,y+.046*d,z-.30*d)
     mesh.from_pydata([B(p) for p in points],[],polys);mesh.update()
     layer=mesh.uv_layers.new()
     for i,loop in enumerate(mesh.loops):
@@ -50,7 +57,8 @@ def add(points,polys,uv,joints,mat,ratio=1,smooth=True):
     for j in names:obj.vertex_groups.new(name=j)
     for i,weights in enumerate(joints):
         for k,w in weights.items():
-            if w>.0001:obj.vertex_groups[k].add([i],w,'REPLACE')
+            if far and k in (10,12):k-=1
+            if w>.0001:obj.vertex_groups[k].add([i],w,'ADD')
     bpy.context.view_layer.objects.active=obj
     obj.select_set(True)
     if ratio<1:
@@ -103,8 +111,9 @@ def sew(rows,slot,bone,n=12,square=1):
                 polys.append((i,i+n,j+n,j))
                 for r,yy in [(k,rows[level-1][0]),(k,h),(k+1,h),(k+1,rows[level-1][0])]:
                     uv.append((r/n,yy*1.65))
-    for off,order in [(0,range(n)),(len(pts)-n,reversed(range(n)))]:
-        polys.append([off+i for i in order]);uv.extend([(0,0)]*n)
+    for off,order in [(0,range(n)),(len(pts)-n,range(n-1,-1,-1))]:
+        polys.append([off+i for i in order])
+        uv.extend([(.5+.46*cos((i+.5)*2*pi/n),.5+.46*sin((i+.5)*2*pi/n)) for i in order])
     add(pts,polys,uv,weights,slot)
 def mix(k,h,hinge,span):
     w=max(0,min(1,.5+(h-hinge)/span))
@@ -161,19 +170,48 @@ for style,label in enumerate(['Office','Dock','Winter','Guild']):
             patch([(-.013,1.632,-.132),(.013,1.632,-.132),(.013,1.635,-.132),(-.013,1.635,-.132)],5,2)
     hem=[.894,.919,.765,.833][style]
     torso=lambda h:{0:1} if h<.92 else ({1:1} if h>1.17 else {0:(1.17-h)/.25,1:(h-.92)/.25})
-    sew([(y,0,z,a*width,b*width) for y,a,b,z in [(hem,.218,.151,.0),(hem+.035,.215,.149,.0),(.971,.217,.157,0),
+    sew([(y,0,z,a*width,b*width) for y,a,b,z in [(hem,.223,.158,.0),(hem+.035,.222,.156,.0),(.971,.217,.157,0),
         (1.043,.181,.128,0),(1.078,.189,.129,0),(1.23,.208,.141,-.009),(1.35,.243,.139,0),
         (1.39,.243,.113,0),(1.436,.129,.093,.0),(1.45,.086,.082,0)]],0,torso,n)
     sew([(1.414,0,0,.098,.1),(1.46,0,0,.094,.087),(1.49 if cold else 1.468,0,0,.093,.084)],5,1,n)
+    if cold:
+        # Padded storm collar, rolled hood and articulated horizontal baffles.
+        sew([(1.202,0,.145,.064,.029),(1.299,0,.152,.158,.085),
+             (1.395,0,.119,.184,.106),(1.46,0,.095,.124,.078)],0,1,n)
+        sew([(1.394,0,-.025,.157,.132),(1.43,0,-.023,.142,.137),
+             (1.457,0,-.015,.138,.122),(1.487,0,-.018,.116,.112)],5,1,n)
+        if not far:
+            for h,a,b,z in [(.801,.224,.156,0),(.887,.221,.156,0),(1.08,.19,.13,0),
+                            (1.175,.204,.14,-.006),(1.27,.23,.144,-.006)]:
+                sew([(h+t,0,z,a*width+d,b*width+d) for t,d in
+                     [(0,-.004),(.013,.009),(.052,.013),(.077,.004),(.083,-.004)]],0,torso,n)
     if style==0:
         patch([(-.113,1.424,-.129),(.113,1.424,-.129),(0,1.171,-.167)],7,1)
         patch([(-.027,1.432,-.135),(.027,1.432,-.135),(.014,1.381,-.159),(.024,1.27,-.164),(0,1.197,-.175),(-.024,1.27,-.164)],5,1)
     if style==1:
-        for y in [1.123,1.277]:
-            sew([(y,0,-.005,.251,.164),(y+.033,0,-.005,.25,.165)],7,1,n)
+        for y,a,b in [(1.123,.223,.157),(1.277,.251,.162)]:
+            sew([(y,0,-.005,a,b),(y+.033,0,-.005,a+.009,b+.003)],7,torso,n)
+        if not far:
+            for side in [-1,1]:
+                x=side*.12
+                sew([(.939,x,-.134,.067,.038),(1.032,x,-.123,.067,.043),
+                     (1.052,x,-.107,.076,.047),(1.067,x,-.101,.071,.039)],5,torso,10,.46)
     if style==3:
         sew([(.905,0,0,.225,.166),(.978,0,0,.219,.158)],4,0,n)
-        patch([(-.142,.951,-.174),(.142,.951,-.174),(.185,.579,-.167),(-.185,.579,-.167)],5,0)
+        # Split leather apron. Each panel follows its own thigh on stairs.
+        for side,s in enumerate([-1,1]):
+            points=[];faces_strip=[];uv=[];weights=[]
+            for row,(h,w,d,f) in enumerate([(.946,.171,.179,0),(.852,.192,.18,.72),
+                                              (.712,.204,.164,1),(.575,.198,.145,1)]):
+                for col in range(4):
+                    points.append((s*(.006+w*col/3),h,-d+.043*(col/3)**2))
+                    weights.append({0:1-f,3+3*side:f})
+                    if col and row:
+                        k=len(points)-1
+                        face=(k-5,k-4,k,k-1)
+                        faces_strip.append(face)
+                        uv.extend([(.5+points[j][0],points[j][1]) for j in face])
+            add(points,faces_strip,uv,weights,5)
     for side,s in enumerate([-1,1]):
         arm_id=9+side*2;leg=3+side*3
         if style==0:
@@ -182,12 +220,12 @@ for style,label in enumerate(['Office','Dock','Winter','Guild']):
         sew([(y,s*x,z,a*width,b*width) for y,x,z,a,b in [
           (.809,.294,-.026,.047,.051),(.865,.293,-.02,.058,.063),(.997,.288,.01,.068,.074),
           (1.064,.284,.02,.073,.081),(1.087,.281,.021,.073,.082),(1.122,.279,.015,.071,.083),
-          (1.26,.262,.004,.081,.093),(1.372,.229,0,.081,.103),(1.409,.21,0,.061,.077)]],0,lambda h:mix(arm_id,h,1.08,.14),n)
+          (1.26,.262,.004,.081,.093),(1.36,.228,0,.081,.103),(1.384,.214,0,.077,.092),(1.403,.199,0,.055,.068),(1.409,.19,0,.028,.045)]],0,lambda h:mix(arm_id,h,1.08,.14),n)
         sew([(.798,.294*s,-.031,.055,.057),(.838,.294*s,-.025,.059,.06)],5,arm_id+1,8)
         if far:sew([(.699,s*.3,-.053,.037,.039),(.81,s*.294,-.03,.049,.05)],1,arm_id+1,6)
-        sew([(h,x*s,z,rx,rz)for h,x,z,rx,rz in [(.1,.112,-.01,.074,.073),(.16,.112,-.009,.083,.083),
+        sew([(h,x*s,z,rx,rz)for h,x,z,rx,rz in [(.115,.112,-.012,.081,.091),(.16,.112,-.009,.084,.093),
           (.20,.112,0,.075,.081),(.335,.112,.008,.082,.088),(.465,.112,-.012,.085,.092),(.495,.112,-.02,.09,.098),
-          (.531,.112,-.012,.089,.094),(.71,.11,.006,.101,.117),(.868,.104,.015,.113,.139),(.968,.101,0,.106,.132)]],
+          (.531,.112,-.012,.089,.094),(.71,.11,.004,.099,.111),(.81,.105,.004,.101,.112),(.88,.099,.002,.094,.099),(.968,.087,0,.082,.09)]],
           3,lambda h:mix(leg,h,.496,.164),n)
         for mat,cut in [(4,[(.005,.074,.14,-.061),(.027,.078,.142,-.06),(.041,.076,.142,-.06)]),
                         (5,[(.032,.075,.138,-.06),(.066,.074,.135,-.062),(.091,.069,.115,-.049),(.125,.067,.081,-.018),(.165,.068,.079,-.016)])]:
