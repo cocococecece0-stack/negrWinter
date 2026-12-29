@@ -190,7 +190,7 @@ func _apply(dt: float):
 	clock+=dt*acting.rate*(-1. if acting.reversing else 1.)
 	var weight := 1.-exp(-13.*dt)
 	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
-	work = lerpf(work,float(busy and pace<.16),weight)
+	work = move_toward(work,float(busy and pace<.16 and not (engaged or speaking)),3.6*dt)
 	var jog := smoothstep(1.85,4.9,pace)
 	var phase := cycle
 	var sample: Array
@@ -205,6 +205,7 @@ func _apply(dt: float):
 		sample = walk if blend>=.999 else motion.blend(sample,walk,blend)
 	if is_player: sample = acting.flight(self,sample,dt)
 	var sit := 1. if seated else sit_fraction
+	var settle := smoothstep(0.,.095,sit)
 	if sit>0.:
 		# Flex both knees while keeping soles level. Hip drop follows the
 		# arc of the thigh, rather than interpolating through the cushion.
@@ -212,10 +213,10 @@ func _apply(dt: float):
 		sample[0] = sample[0].slerp(Quaternion.IDENTITY,sit)
 		sample[1] = sample[1].slerp(Quaternion(Vector3.RIGHT,-.082-.39*sin(PI*sit)),sit)
 		for leg in [3,6]:
-			sample[leg] = Quaternion(Vector3.RIGHT,angle)
-			sample[leg+1] = Quaternion(Vector3.RIGHT,-angle)
-			sample[leg+2] = Quaternion.IDENTITY
-		sample[13] = Vector3(0,.496+.422*cos(angle)-.02*sin(angle),0)
+			sample[leg] = sample[leg].slerp(Quaternion(Vector3.RIGHT,angle),settle)
+			sample[leg+1] = sample[leg+1].slerp(Quaternion(Vector3.RIGHT,-angle),settle)
+			sample[leg+2] = sample[leg+2].slerp(Quaternion.IDENTITY,settle)
+		sample[13] = sample[13].lerp(Vector3(0,.496+.422*cos(angle)-.02*sin(angle),0),settle)
 		for a in [9,11]:
 			var inward := .33 if a==9 else -.33
 			sample[a] = sample[a].slerp(Quaternion(Vector3.BACK,inward)*Quaternion(Vector3.RIGHT,.36),sit)
@@ -228,11 +229,11 @@ func _apply(dt: float):
 		var q: Quaternion = sample[i]*basis_to_clip
 		rig.set_bone_pose_rotation(joints[i],q if i==0 else inverse*q)
 	rig.set_bone_pose_position(joints[0],sample[13])
-	if sit>0.:
+	if settle>=1.:
 		rig.position.y = 0.
 	else:
 		var low := 1.
 		for foot in [5,8]:
 			var ankle := rig.get_bone_global_pose(joints[foot])
 			for toe in [-.18,.076]: low=minf(low,(ankle*(inverse*Vector3(0,-.105,toe))).y)
-		rig.position.y = clampf(-low,-.045,.124)
+		rig.position.y = clampf(-low,-.045,.124)*(1.-settle)

@@ -41,6 +41,28 @@ func arms(w, pose: Array, sit: float, dt: float):
 	var still: float = 1.-w.blend
 	var beat := fposmod(elapsed,8.)
 	action = &"idle"
+	# Let an interrupted job trail off while the greeting comes in. Keep
+	# the arms continuous across the first and last frame at the bench.
+	if w.is_player:
+		if w.gesture>.001:
+			action = &"reach"
+			overlay(pose,action,.23+.34*w.gesture,w.gesture)
+	elif sit<.25:
+		var stand := 1.-smoothstep(0.,.25,sit)
+		if w.work>.001:
+			var t := fposmod(elapsed,5.7)
+			action = &"reach" if t<2.65 else &"lift"
+			var u := t/2.65 if t<2.65 else (t-2.65)/3.05
+			overlay(pose,action,u,stand*w.work*smoothstep(0.,.15,u)*(1.-smoothstep(.78,1.,u)))
+		var free: float = still*stand*(1.-w.work)
+		if free>.001:
+			if (beat<4.4 or late) and interest<.999:
+				action = &"wait"
+				var fold := .79 if late else smoothstep(0.,.7,beat)*(1.-smoothstep(3.6,4.4,beat))
+				overlay(pose,action,fposmod(elapsed/2.5,1.),free*fold*(1.-interest))
+			if interest>.001:
+				action = &"nod" if posmod(index,3)==1 and not w.speaking else &"talk"
+				overlay(pose,action,fposmod(elapsed/2.93,1.),interest*free)
 	if sit>0.:
 		# Keep the PR85 seat arc and leg contact, layer the recorded trunk
 		# and arm trajectories in both directions through the same rail.
@@ -52,23 +74,6 @@ func arms(w, pose: Array, sit: float, dt: float):
 		overlay(pose,&"rest",fposmod(elapsed/1.667,1.),settled)
 		if talk>.001: overlay(pose,&"chat",fposmod(elapsed/2.933,1.),talk*settled)
 		if sit>=1.: action = &"chat" if talk>.5 else &"rest"
-	elif w.is_player:
-		if w.gesture>.001:
-			action = &"reach"
-			overlay(pose,action,.23+.34*w.gesture,w.gesture)
-	elif w.work>.001 and not w.speaking:
-		# One measured reach, a pause for inspection, then collect stock.
-		var t := fposmod(elapsed,5.7)
-		action = &"reach" if t<2.65 else &"lift"
-		var u := t/2.65 if t<2.65 else (t-2.65)/3.05
-		overlay(pose,action,u,w.work*smoothstep(0.,.15,u)*(1.-smoothstep(.78,1.,u)))
-	elif still>.01:
-		if interest>.001:
-			action = &"nod" if posmod(index,3)==1 and not w.speaking else &"talk"
-			overlay(pose,action,fposmod(elapsed/2.93,1.),interest*still)
-		elif beat<4.4 or late:
-			action = &"wait"
-			overlay(pose,action,fposmod(elapsed/2.5,1.),still*(.79 if late else smoothstep(0.,.7,beat)*(1.-smoothstep(3.6,4.4,beat))))
 	# Gaze leads the turn, then the torso follows it. Both are additive.
 	pose[1] = Quaternion(Vector3.UP,.21*w.looking-.19*w.lag)*pose[1]
 	if braced>.001:
