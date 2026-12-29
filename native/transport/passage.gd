@@ -1,0 +1,32 @@
+extends RefCounted
+## Absolute trip time also works for a reverse traversal. Gate motors have
+## their own interval outside the entire vehicle motion interval.
+const EXPRESS := 10.
+const CROSSING := 4.8
+const CLOSE := 1.49
+const LOCK := 1.96
+const CAST_OFF := 1.12
+
+static func travel(time: float, duration: float, hold: float) -> float:
+	var t := clampf((time-hold)/(duration-2.*hold),0.,1.)
+	# Quintic easing limits jerk at the brake release and platform stop.
+	return t*t*t*(10.+t*(-15.+6.*t))
+
+static func gates(time: float) -> float:
+	return 1.-smoothstep(CLOSE,LOCK,minf(time,EXPRESS-time))
+
+static func express_rider(time: float, start: Vector3, stop: float) -> Vector3:
+	var s := minf(time,EXPRESS-time)
+	var pad := start if time<EXPRESS*.5 else Vector3(4.6,.92,stop)
+	# The passenger uses the negative-z half of the same gate. The player
+	# approaches on the positive side and stays clear of the seat banks.
+	var landing := Vector3(8.+signf(pad.x-8.)*3.25,8.92,stop+.495)
+	var door := pad.lerp(landing,smoothstep(0.,.92,s))
+	return door.lerp(Vector3(8.30,8.92,stop+.495),smoothstep(.92,CLOSE,s))
+
+static func ramp(time: float) -> float:
+	return smoothstep(.86,CAST_OFF,minf(time,CROSSING-time))
+
+static func ferry_rider(time: float, start: Vector3, side: float, deck: Vector3) -> Vector3:
+	var dock := start if time<CROSSING*.5 else Vector3(0,.90,-side*12.)
+	return dock.lerp(deck+Vector3.UP*.83,smoothstep(0.,.86,minf(time,CROSSING-time)))
