@@ -3,6 +3,7 @@ extends Node
 ## retain first refusal. The field guide consumes a read-only prompt.
 var echoes := preload("res://native/life/echoes.gd").new()
 var grip := preload("res://native/life/grip.gd").new()
+var citizens := preload("res://native/life/citizens.gd").new()
 var climate
 var scene
 var player
@@ -25,6 +26,7 @@ func setup(node):
 	player.life = self
 	echoes.setup(self)
 	grip.setup(self)
+	citizens.setup(self)
 	scene.world.after_rewind.connect(_after)
 
 func _after(kind: StringName, ids: Array):
@@ -45,6 +47,7 @@ func free_hands() -> bool:
 func _physics_process(dt: float):
 	grip.update(dt)
 	if district!=climate.journal.sector():
+		citizens.clear()
 		district = climate.journal.sector()
 		message = ""
 		cancel_hold()
@@ -64,12 +67,17 @@ func _physics_process(dt: float):
 	scan -= dt
 	if scan<=0.:
 		scan = .125
+		citizens.tick()
 		refresh()
 
 func refresh():
 	prompt = ""
 	reversible = false
 	if not free_hands(): return
+	prompt = citizens.select()
+	if not prompt.is_empty():
+		reversible = citizens._recent(citizens.focus,95.)
+		return
 	var target = pool.focus(player.ray)
 	if target:
 		prompt = "Качнуть" if target.kind in ["Pendant","ServiceLeaf"] else "Подвинуть"
@@ -85,6 +93,10 @@ func cancel_hold():
 
 func try_use(rewind: bool) -> bool:
 	if not free_hands(): return false
+	if citizens.use(rewind):
+		player.viewmodel.play_action("rewind" if rewind else "interact")
+		refresh()
+		return true
 	var target = pool.focus(player.ray)
 	if target:
 		if pool.use(target,-player.ray.global_basis.z,rewind):

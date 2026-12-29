@@ -7,6 +7,8 @@ var visits := [0,0]
 var shelter := [0.,0.]
 var district := -1
 var resume := {}
+var departed := {}
+var away := false
 var detour := [0.,0.]
 var weather
 var direction := [-1.,1.]
@@ -19,6 +21,9 @@ func _physics_process(dt: float):
 	var city = get_parent()
 	visible = is_instance_valid(city.scene) and not (city.aurelia or city.xinhai or city.night_city!=null)
 	if not visible:
+		if not away and district>=0 and city.scene.player.life:
+			departed[district] = city.scene.player.life.climate.clock.seconds
+			away = true
 		if is_instance_valid(city.scene) and (city.xinhai or city.night_city):
 			patrons.update(city,city.scene.player.global_position,dt)
 		else: patrons.clear()
@@ -31,12 +36,15 @@ func _physics_process(dt: float):
 	var stop: Vector3 = city.STOPS[zone]
 	var local := int(stop.x>0.)
 	if not weather: weather = city.scene.get_node("Weather")
-	if district!=zone:
+	if district!=zone or away:
+		var life = city.scene.player.life
 		if district>=0:
+			if life and not away: departed[district] = life.climate.clock.seconds
 			for i in 2:
 				var old: Walker = get_child(i)
 				resume[2*district+i] = [old.position,old.rotation.y,metres[i],direction[i],pause[i],old.cycle,old.clock,old.acting.elapsed,visits[i],shelter[i]]
 		district = zone
+		away = false
 		position = centre
 		for i in 2:
 			if get_child_count()<=i:
@@ -47,6 +55,8 @@ func _physics_process(dt: float):
 				get_child(i).identify(i+zone)
 				get_child(i)._lod("mobile",true)
 			var walker: Walker = get_child(i)
+			walker.life_pause = false
+			walker.life_action = &""
 			walker.feet.reset()
 			# Put the waiting commuter on the actual shelter side in each district.
 			var z := stop.z+1.28 if i==local else -33.
@@ -73,6 +83,19 @@ func _physics_process(dt: float):
 				walker.acting.elapsed = saved[7]
 				visits[i]=saved[8]
 				shelter[i]=saved[9]
+			# Re-enter a long-unloaded sidewalk at a verified ground contact.
+			# Short trips keep the exact pose and gait phase.
+			if life and departed.has(zone) and life.climate.clock.seconds-departed[zone]>18.:
+				var schedule: Dictionary = life.citizens.describe("north/%d/%d"%[zone,i])
+				if not schedule.is_empty() and not schedule.active:
+					var start: Vector3 = schedule.position+Vector3.UP*.94
+					var query := PhysicsRayQueryParameters3D.create(start,start-Vector3.UP*1.35,1)
+					var hit := get_world_3d().direct_space_state.intersect_ray(query)
+					if hit and hit.normal.y>.9 and absf(hit.position.y)<.22 and start.distance_squared_to(eye)>6.25:
+						walker.global_position = hit.position
+						direction[i] = (1. if i==local else -1.)*(-1. if schedule.intent==&"return" else 1.)
+						shelter[i] = 4. if schedule.intent==&"dwell" and i==local else 0.
+						pause[i] = 1. if schedule.intent==&"rest" else 0.
 			walker.stride = metres[i]
 			walker.previous = INF
 	for i in 2:
@@ -114,7 +137,7 @@ func _physics_process(dt: float):
 		var lateral: float = (9.45 if i else -9.45)+detour[i]
 		var old_x := person.position.x
 		if pause[i]<=0.: person.position.x = move_toward(old_x,lateral,dt*.8)
-		var halt: bool = shelter[i]>0. or pause[i]>0. or distance<1.21 or absf(angle_difference(person.rotation.y,target))>.12
+		var halt: bool = person.life_pause or shelter[i]>0. or pause[i]>0. or distance<1.21 or absf(angle_difference(person.rotation.y,target))>.12
 		speed[i] = move_toward(speed[i],0. if halt else 1.09+.23*i+.21*person.acting.exposure,dt*3.8)
 		person.rotation.y = rotate_toward(person.rotation.y,target,dt*4.)
 		var next_z: float = person.position.z+dt*speed[i]*direction[i]

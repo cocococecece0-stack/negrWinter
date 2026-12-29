@@ -28,7 +28,12 @@ func apply(w, pose: Array, state, sit: float, dt: float):
 	var duration := 2.5
 
 	var t := fposmod(state.elapsed,12.)
-	if w.speaking or w.engaged:
+	if w.life_action!=&"":
+		if w.life_action!=&"wait":
+			key = w.life_action
+			if key==&"adjust": duration = 5.2
+			t = fposmod(state.elapsed,duration)
+	elif w.speaking or w.engaged:
 		if state.index%2==0 and t<duration: key=&"demur"
 	elif context==&"shelter" or context==&"pier":
 		key=&"hail" if context==&"shelter" else &"survey"
