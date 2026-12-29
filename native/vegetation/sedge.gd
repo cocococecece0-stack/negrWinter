@@ -110,6 +110,8 @@ static func batch(parent: Node3D, site: int, points: Array[Vector3], reach: floa
 		mm.set_instance_transform(i,Transform3D(axes,p))
 	var node := MultiMeshInstance3D.new()
 	node.name = "Sedge"
+	node.add_to_group(&"brush_sites")
+	node.set_meta(&"brush_roots",PackedVector3Array(points))
 	node.multimesh = mm
 	node.extra_cull_margin = .53
 	node.visibility_range_end = reach
