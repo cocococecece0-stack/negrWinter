@@ -753,6 +753,9 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	var front := Vector3(-sin(yaw), 0, -cos(yaw))
 	light.position = car.position + Vector3.UP * 4.
 	rain.position = car.position + Vector3.UP * 14.
+	if ui.rear_view(cam,car):
+		camera_ready=false
+		return
 	if car.cockpit:
 		cam.position = car.to_global(Vector3(-.35,1.302,.065))
 		cam.rotation = Vector3(-.081+orbit.y,yaw+orbit.x,0.)

@@ -7,6 +7,7 @@ const O=preload("interface/options.gd")
 const PARK:=-11
 const STEER:=-12
 const HUB:=-13
+const REAR:=-14
 var parking:=false
 var steering:=0.
 const GAS := -7
@@ -138,6 +139,7 @@ func refresh():
 		if driving:
 			add(KEY_M,"Атлас",l+218,y,86,86)
 			add(KEY_ESCAPE,"Пауза",l+312,y,86,86)
+			add(REAR,"",l+406,y,86,86)
 			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
 		else:
 			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_ESCAPE][i],"",right-(4-i)*91,y,86,86)
@@ -296,6 +298,7 @@ func handle(e):
 				ui.toggle("")
 				game.command(action)
 			elif action==KEY_I: ui.toggle("bag")
+			elif action==REAR: pass # Sampled as a held input by the driving camera.
 			elif action==HUB:
 				ui.hub.open("pause")
 				return
@@ -378,7 +381,7 @@ func menu_button(rect: Rect2, b: Array, active: bool) -> void:
 		styles[key]=style
 	draw_style_box(styles[key],rect.grow(-2))
 	draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,rect.size.y*.5+7),
-		b[2],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,20,b[3])
+		Glass.Words.ui(b[2]),HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,20,b[3])
 
 
 func _draw():
@@ -389,6 +392,11 @@ func _draw():
 	var top := Vector2(inset,inset_top)
 	radar.draw(self,top+Vector2(103,103),100.,radar.eye,radar.span)
 	if driving:
+		if radar.pin.is_finite():
+			var distance:=preload("interface/atlas.gd").metres(radar.route)
+			var label:=O.tr2("Нет доступного пути","No accessible route") if radar.route.is_empty() else "GPS   ·   %d m"%roundi(distance)
+			Glass.panel(self,Rect2(top+Vector2(218,100),Vector2(278,66)))
+			Glass.text(self,top+Vector2(230,133),label,255,18,O.accent(),true)
 		var right: float = size.x-inset_right
 		var g := Vector2(right-76,inset_top+166)
 		Glass.gauge(self,g,game.car.velocity,drive.reverse)
@@ -399,14 +407,19 @@ func _draw():
 		Glass.stick(self,center,106.*SCALE[scale_id],pad)
 		var goal = game.goal()
 		var range_text := "Врата %d/6"%game.seals.size() if goal==null else "%d м"%roundi(game.hero.position.distance_to(goal))
-		Glass.player(self,top+Vector2(214,4),"Курьер   ·   Ур. %d   /   %d XP"%[game.level(),game.xp],game.hp/100.,task(),str(game.chapters[game.stage])+"   ·   "+range_text)
+		if radar.pin.is_finite():
+			range_text=O.tr2("Нет пути","No route") if radar.route.is_empty() else "GPS %d m"%roundi(preload("interface/atlas.gd").metres(radar.route))
+		Glass.player(self,top+Vector2(214,4),O.tr2("Курьер   ·   Ур. %d   /   %d XP","Courier   ·   Lv. %d   /   %d XP")%[game.level(),game.xp],game.hp/100.,task(),str(game.chapters[game.stage])+"   ·   "+range_text)
 	for b in buttons:
 		var rect: Rect2 = b[0]
 		var key: int = b[1]
 		var p := rect.get_center()
 		if key==KEY_M and rect.size.x==200.: continue
 		var down: bool = held(key)
-		if key==STEER:
+		if key==REAR:
+			Glass.disc(self,p,81,"",down)
+			draw_texture_rect(preload("interface/symbols.gd").get_icon("REAR"),Rect2(p-Vector2(24,24),Vector2(48,48)),false,O.accent() if down else Glass.PEARL)
+		elif key==STEER:
 			Glass.panel(self,rect.grow(-4))
 			draw_line(p-Vector2(103,0),p+Vector2(103,0),Glass.PEARL,3.)
 			draw_circle(p+Vector2(103*pad.x,0),32,O.accent())

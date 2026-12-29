@@ -196,3 +196,9 @@ func paint():
 			pt.clamp(Vector2(80, 50), get_viewport().get_visible_rect().size - Vector2(80, 115))
 			- Vector2(65, 42)
 		)
+
+# Momentary rear camera. Reuses the primary view and its culling budget.
+func rear_view(camera:Camera3D,car:Node3D) -> bool:
+	if menu!="" or not ((touch and touch.held(touch.REAR)) or Input.is_key_pressed(KEY_BACKSPACE)): return false
+	camera.global_transform=car.global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0,1.56,1.84))
+	return true
