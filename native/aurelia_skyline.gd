@@ -227,6 +227,7 @@ func dress(body, key: Vector2i, p: Vector3, area: int, dims: Vector4, road: Arra
 	exterior.append(node)
 	var orient := (0 if sx<0 else 3) if sz<0 else (1 if sx<0 else 2)
 	node.transform = Transform3D(Basis.from_scale(Vector3(dims.x*.05,1.,dims.y*.05))*Basis(Vector3.UP,orient*PI*.5),p-Vector3.UP*.09)
+	preload("res://native/architecture_identity/uptown.gd").dress(body,node.transform,area,variant,dims.z,landmark,self)
 
 	if area==2: body.get_parent().chapter.street.gardens.balcony(node.transform,variant)
 

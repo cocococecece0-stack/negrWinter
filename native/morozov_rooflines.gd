@@ -40,6 +40,7 @@ func build(body: Node3D, blocks: Array, district: int):
 		var turn := Basis(Vector3.UP,orientation*PI*.5)
 		var outline := Basis.from_scale(Vector3(size.x*.05,1.,size.z*.05))*turn
 		var base := Vector3(pos.x,-.09,pos.z)
+		preload("res://native/architecture_identity/winter.gd").dress(body,district,Transform3D(outline,base),floors,seed,omit)
 		var layout := seed%2
 		var key := Vector3i(district,floors,layout+2*(omit+1))
 		if not returns.has(key):

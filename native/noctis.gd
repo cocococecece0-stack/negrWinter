@@ -79,6 +79,7 @@ func _build(i: int):
 		_block(body,stone,Vector3(edge*5.75,.58,-23.25),Vector3(6.5,1.35,.5),INK)
 	preload("res://native/noctis_architecture.gd").court(body,i)
 	preload("res://native/noctis_precinct.gd").build(body,i)
+	preload("res://native/architecture_identity/cloister.gd").dress(body,i)
 	_gate(body,stone,glow,EXIT)
 	if i>0: _gate(body,stone,glow,BACK)
 	var seal: Vector3 = SEALS[i]+Vector3(2. if i!=1 else -2.,0,0)
