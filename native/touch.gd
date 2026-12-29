@@ -3,6 +3,12 @@ extends Node2D
 # Coordinates are in stretched canvas units. No simulated mouse events.
 const Glass = preload("mobile/skin.gd")
 const ICON = {KEY_M:"map",KEY_I:"bag",KEY_J:"book",KEY_ESCAPE:"settings",KEY_V:"wing",KEY_F:"fire",KEY_Q:"dash",KEY_R:"thread",KEY_C:"look",KEY_Z:"down",KEY_G:"wall",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_SPACE:"jump",KEY_H:"horn"}
+const O=preload("interface/options.gd")
+const PARK:=-11
+const STEER:=-12
+const HUB:=-13
+var parking:=false
+var steering:=0.
 const GAS := -7
 const GEAR := -8
 const SCALE := [.94,1.,1.1]
@@ -83,6 +89,8 @@ func layout():
 
 func reset():
 	pad = Vector2.ZERO
+	parking=false
+	steering=0.
 	drive.cancel()
 	hands.clear()
 	atlas_presses.clear()
@@ -90,7 +98,8 @@ func reset():
 
 
 func held(key):
-	if key==-2 and driving: return hands.values().has(KEY_LEFT) or hands.values().has(KEY_RIGHT)
+	if key==KEY_SPACE and driving and parking: return true
+	if key==-2 and driving: return hands.values().has(KEY_LEFT) or hands.values().has(KEY_RIGHT) or hands.values().has(STEER)
 	return hands.values().has(key)
 
 
@@ -136,8 +145,12 @@ func refresh():
 		var first := buttons.size()
 		if driving:
 			center = Vector2(l+134,bottom-78)
-			add(KEY_LEFT,"",l,bottom-142,121,142)
-			add(KEY_RIGHT,"",l+138,bottom-142,121,142)
+			if O.values.analog:
+				add(STEER,"",l,bottom-142,259,142)
+			else:
+				add(KEY_LEFT,"",l,bottom-142,121,142)
+				add(KEY_RIGHT,"",l+138,bottom-142,121,142)
+			add(PARK,"P",l+147,bottom-256,d,d)
 			add(KEY_H,"",l+12,bottom-256,d,d)
 			add(GAS,"",right-d,bottom-d*1.73,d,d*1.73)
 			add(KEY_SPACE,"",right-d*2.56,bottom-d,d*1.43,d)
@@ -154,13 +167,19 @@ func refresh():
 			elif game.wall_near(): add(KEY_G,"",right-3.36*d,bottom-2.57*d,d,d)
 			if not car_action().is_empty():
 				add(KEY_E,"Сесть в машину",right-d*4.95,bottom-2.49*d,2.53*d,d)
+		if O.values.layout:
+			for i in range(first,buttons.size()):
+				var rect:Rect2=buttons[i][0]
+				if rect.get_center().x>size.x*.5:
+					rect.position.y-=11.*O.values.layout
+					buttons[i][0]=rect
 		if stick_on_right:
 			center.x = right-(center.x-l)
 			for i in range(first,buttons.size()):
 				var rect: Rect2 = buttons[i][0]
 				rect.position.x = l+right-rect.end.x
 				buttons[i][0] = rect
-			if driving:
+			if driving and not O.values.analog:
 				buttons[first][1]=KEY_RIGHT
 				buttons[first+1][1]=KEY_LEFT
 		if not driving:
@@ -192,8 +211,7 @@ func refresh():
 			for i in 8:
 				add([KEY_P,KEY_T,KEY_K,KEY_B,-4,-5,-9,-10][i],labels[i],
 					a.x+38+(i%2)*382,a.y+104+91*(i/2),368,86,cyan)
-			if game.stage == 7:
-				add(KEY_ENTER, "Начать заново", a.x + 38, a.y + 474, 368, 86)
+			add(HUB,"Меню  ·  Слоты",a.x+38,a.y+474,368,86)
 			add(KEY_ESCAPE, "Продолжить", a.x + 420, a.y + 474, 368, 86, amber)
 		elif ui.menu == "bag":
 			ui.body.text = "КУРЬЕР    /    Снаряжение\n\nНебесные врата   %d / 6\n\n"%game.seals.size()
@@ -228,9 +246,9 @@ func task():
 
 
 func update_state():
-	var state = [ui.menu, game.weapon, game.flying, game.stage, is_instance_valid(game.car) and game.car.occupied, car_action(), game.wall_near(), game.wallwalk.active]
+	var state = [not driving or absf(game.car.velocity)<=.12,ui.menu, game.weapon, game.flying, game.stage, is_instance_valid(game.car) and game.car.occupied, car_action(), game.wall_near(), game.wallwalk.active]
 	if state != last_state:
-		if not last_state.is_empty() and last_state[0] != ui.menu:
+		if not last_state.is_empty() and last_state[1] != ui.menu:
 			reset()
 		last_state = state
 		refresh()
@@ -240,7 +258,7 @@ func update_state():
 
 func pedals():
 	if not driving: return
-	pad.x = float(int(held(KEY_RIGHT))-int(held(KEY_LEFT)))
+	pad.x = steering if held(STEER) else float(int(held(KEY_RIGHT))-int(held(KEY_LEFT)))
 	pad.y = (1. if drive.reverse else -1.) if held(GAS) else 0.
 
 
@@ -265,6 +283,7 @@ func handle(e):
 			if not b[0].has_point(e.position):
 				continue
 			var action = b[1]
+			O.feedback()
 			hands[e.index] = action
 			if action == KEY_M:
 				atlas_presses[e.index] = e.position
@@ -277,7 +296,18 @@ func handle(e):
 				ui.toggle("")
 				game.command(action)
 			elif action==KEY_I: ui.toggle("bag")
-			elif driving and action in [KEY_LEFT,KEY_RIGHT,GAS,KEY_SPACE]: pedals()
+			elif action==HUB:
+				ui.hub.open("pause")
+				return
+			elif driving and action==PARK:
+				parking=not parking
+				pedals()
+			elif driving and action==STEER:
+				steering=clampf((e.position.x-center.x)/102.,-1.,1.)
+				pedals()
+			elif driving and action in [KEY_LEFT,KEY_RIGHT,GAS,KEY_SPACE]:
+				if action==GAS: parking=false
+				pedals()
 			elif driving and action==KEY_H: drive.signal_car(game.car)
 			elif driving and action==GEAR:
 				if absf(game.car.velocity)<=.12 and not held(GAS):
@@ -314,10 +344,14 @@ func handle(e):
 			if not held(-3):
 				hands[e.index] = -3
 		var mode = hands.get(e.index, 0)
+		if mode==STEER:
+			steering=clampf((e.position.x-center.x)/102.,-1.,1.)
+			pedals()
+			queue_redraw()
 		if mode == -2:
 			stick(e.position)
 		if mode == -3 and ui.menu == "":
-			var delta: Vector2 = -e.relative * (.0043*SENSITIVITY[sensitivity])
+			var delta: Vector2 = -e.relative * O.axis() * (.0043*SENSITIVITY[sensitivity])
 			if driving: drive.drag(delta)
 			elif (game.flying or game.anchor != null) and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
 				game.chase.nudge(delta)
@@ -348,6 +382,7 @@ func menu_button(rect: Rect2, b: Array, active: bool) -> void:
 
 
 func _draw():
+	if ui.menu=="hub": return
 	if ui.menu!="":
 		for b in buttons: menu_button(b[0],b,held(b[1]))
 		return
@@ -371,7 +406,14 @@ func _draw():
 		var p := rect.get_center()
 		if key==KEY_M and rect.size.x==200.: continue
 		var down: bool = held(key)
-		if driving and key in [KEY_SPACE,GAS]:
+		if key==STEER:
+			Glass.panel(self,rect.grow(-4))
+			draw_line(p-Vector2(103,0),p+Vector2(103,0),Glass.PEARL,3.)
+			draw_circle(p+Vector2(103*pad.x,0),32,O.accent())
+		elif key==PARK:
+			Glass.panel(self,rect.grow(-4),parking,42)
+			Glass.text(self,p-Vector2(38,0),"(P)",76,27,Glass.GOLD if parking else Glass.PEARL,true)
+		elif driving and key in [KEY_SPACE,GAS]:
 			Glass.pedal(self,rect,key==GAS,down)
 		elif key in [-1,KEY_E,GEAR]:
 			Glass.panel(self,rect.grow(-4),key==KEY_E or down,19)

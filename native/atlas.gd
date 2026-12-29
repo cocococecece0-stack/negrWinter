@@ -1,72 +1,102 @@
 extends Control
-
+## Pacific uses the same relief renderer as the four expedition maps.
+const Board=preload("interface/relief.gd")
+const Presenter=preload("interface/atlas.gd")
+const Glass=preload("mobile/skin.gd")
+const Radar=preload("mobile/radar.gd")
 var game
-var guide := preload("mobile/radar.gd").new()
+var guide:=Radar.new()
+var board:Board
+var focus:=Vector2.ZERO
+var radius:=1150.
+var fingers:={}
+var drag:=false
+var start:=Vector2.ZERO
+var box:=Rect2(0,0,336,336)
 
+func activate(on:bool):
+	fingers.clear()
+	if not on:
+		if board:
+			board.queue_free()
+			board=null
+		return
+	if game.ui.touch: guide=game.ui.touch.radar
+	guide.avenue(game)
+	if not board:
+		board=Board.new()
+		add_child(board)
+		for pair in game.city.solids:
+			if pair[1].visible: board.pacific.append(pair[0])
+		board.network=[Rect2(0,0,17,340)]
+		board.pitch=76.
+	radius=1150.
+	focus=Vector2.ZERO
+	queue_redraw()
 
-func at(p):
-	return Vector2(168, 168) + Vector2(p.x, p.z) * .151
+func _input(event):
+	if not board or not is_visible_in_tree(): return
+	if event is InputEventMouseButton:
+		if not box.has_point(event.position-global_position): return
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			point(-1,event.position-global_position,event.pressed,event.canceled)
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+			radius=clampf(radius*(.62 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.5),20.,1280.)
+		else: return
+	elif event is InputEventScreenTouch:
+		if not box.has_point(event.position-global_position) and not fingers.has(event.index): return
+		point(event.index,event.position-global_position,event.pressed,event.canceled)
+	elif event is InputEventScreenDrag and fingers.has(event.index): motion(event.index,event.relative)
+	elif event is InputEventMouseMotion and fingers.has(-1): motion(-1,event.relative)
+	else: return
+	queue_redraw()
+	get_viewport().set_input_as_handled()
 
+func point(id:int,p:Vector2,pressed:bool,canceled:bool):
+	if pressed and not canceled:
+		start=p
+		drag=not fingers.is_empty()
+		fingers[id]=p
+	elif fingers.has(id):
+		fingers.erase(id)
+		if not canceled and not drag and p.distance_to(start)<12. and board.frame.has_area():
+			var q:=board.ground(p)
+			if q.abs().x<=1080 and q.abs().y<=1080:
+				guide.pin=Vector2.INF if guide.pin.distance_to(q)<radius*.09 else q
+				guide.source=Vector2.INF
+				guide.avenue(game)
+
+func motion(id:int,delta:Vector2):
+	var a:Vector2=fingers[id]
+	var b:=a+delta
+	if fingers.size()==1:
+		focus=(focus+board.ground(a)-board.ground(b)).clamp(Vector2(-1080,-1080),Vector2(1080,1080))
+		drag=drag or b.distance_to(start)>12.
+	elif fingers.size()==2:
+		var other:Vector2=fingers[fingers.keys()[1] if fingers.keys()[0]==id else fingers.keys()[0]]
+		board.yaw-=(a-other).angle_to(b-other)
+		radius=clampf(radius*maxf(18.,a.distance_to(other))/maxf(18.,b.distance_to(other)),20.,1280.)
+	fingers[id]=b
 
 func _draw():
-	var ink = Color("2b4757")
-	draw_rect(Rect2(0, 0, 336, 336), Color("101e2d"))
-	for j in range(1, 12):
-		draw_line(Vector2(j * 28, 0), Vector2(j * 28, 336), ink, .7)
-		draw_line(Vector2(0, j * 28), Vector2(336, j * 28), ink, .7)
-	for entry in game.city.solids:
-		var b: AABB = entry[0]
-		if not entry[1].visible:
-			continue
-		var pos = at(b.position)
-		var sz = Vector2(b.size.x, b.size.z) * .151
-		if b.size.x == 22:
-			draw_circle(pos + sz * .5, 2.7, Color("3a605f"))
-		else:
-			draw_rect(Rect2(pos, sz), Color("506276"))
-	for n in 5:
-		var pt = at(game.points[n])
-		draw_circle(pt, 11, Color("12202d"))
-		draw_arc(pt, 11, 0, TAU, 32, Color("ebba67"), 1.3, true)
-		draw_string(
-			ThemeDB.fallback_font,
-			pt + Vector2(-4, 5),
-			str(n + 1),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			14,
-			Color("ffe5ba")
-		)
-	for i in 6:
-		var pos = at(game.city.gates[i])
-		draw_arc(
-			pos, 4, 0, TAU, 24, Color("7af3ef") if i in game.seals else Color("92a8ce"), 2, true
-		)
-	if is_instance_valid(game.retreat):
-		var bath = at(game.retreat.BATH_CENTER)
-		draw_rect(Rect2(bath-Vector2(4,4),Vector2(8,8)),Color("e5a46d"))
-	var hero = at(game.hero.position)
-	if game.goal() != null:
-		guide.avenue(game)
-		if guide.route.size()>1:
-			var path := PackedVector2Array()
-			for step in guide.route: path.append(Vector2(168,168)+step*.151)
-			draw_polyline(path,Color("ffb24e"),1.75,true)
-		draw_arc(at(game.goal()), 14, 0, TAU, 40, Color("ffb24e"), 2, true)
-	draw_circle(hero, 4, Color("7affc8"))
-	# The aircraft arrow sits above the route, with a matte halo to stay
-	# visible on pale icons. Range bar uses the same 0.151 px/m as the map.
-	var direction := Vector2.UP.rotated(-float(game.hero.rotation.y))
-	var side := direction.orthogonal()
-	var glyph := PackedVector2Array([hero + 8*direction, hero - 5*direction + 4*side,
-		hero - 3*direction, hero - 5*direction - 4*side])
-	draw_colored_polygon(glyph,Color("a1f7dc"))
-	var north := Vector2(313,18)
-	draw_string(ThemeDB.fallback_font,north + Vector2(-4,0),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("e3dec9"))
-	draw_line(north + Vector2(0,5),north + Vector2(0,16),Color("d5ad7e"),1.5,true)
-	var scale_at := Vector2(12,318)
-	draw_line(scale_at,scale_at + Vector2(37.75,0),Color("b5cbcc"),1.35,true)
-	for dx in [0,37.75]:
-		draw_line(scale_at + Vector2(dx,2),scale_at + Vector2(dx,-3),Color("b5cbcc"),1.35,true)
-	draw_string(ThemeDB.fallback_font,scale_at + Vector2(0,-7),"250 м",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("c8d4d6"))
-	draw_string(ThemeDB.fallback_font,Vector2(3,364),"◇  Цель     ○  Врата     ▲  Курьер",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("bdd1d3"))
+	if not board: return
+	board.show_area(4,box,focus,radius,-1,[])
+	draw_texture_rect(board.get_texture(),box,false)
+	for i in range(1,guide.route.size()):
+		var a:=board.screen(guide.route[i-1])
+		var b:=board.screen(guide.route[i])
+		if a.is_finite() and b.is_finite(): Radar.map_line(self,box,a,b,Presenter.MINT,3.)
+	for i in 5:
+		var p:=board.screen(Radar.flat(game.points[i]))
+		if box.grow(-12).has_point(p):
+			draw_circle(p,12,Glass.INK)
+			Glass.text(self,p-Vector2(10,0),str(i+1),20,16,Glass.GOLD,true)
+	var dest:=board.screen(guide.target) if guide.target.is_finite() else Vector2.INF
+	if box.grow(-16).has_point(dest): Glass.icon(self,"pin",dest,26,Glass.GOLD)
+	var here:=board.screen(guide.eye)
+	if box.grow(-15).has_point(here):
+		draw_circle(here,14,Glass.INK)
+		Presenter.arrow(self,here,Vector2.UP.rotated(board.yaw+guide.bearing),12.,Presenter.MINT)
+	var text:="×  Ещё раз по метке, чтобы убрать" if guide.pin.is_finite() else "Жест или колесо  ·  %d м"%roundi(radius*2)
+	if guide.pin.is_finite() and guide.route.is_empty(): text="Нет доступного пути"
+	Glass.text(self,Vector2(0,359),text,336,16)

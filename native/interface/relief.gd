@@ -31,7 +31,7 @@ var stamp := []
 var zoom := 100.
 
 func _init():
-	own_world_3d = true
+	world_3d = World3D.new()
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -46,15 +46,8 @@ func _ready():
 	cam.fov = 31.
 	add_child(cam)
 	cam.current = true
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48,-35,0)
-	sun.light_color = Color("fff4df")
-	sun.light_energy = 2.12
-	add_child(sun)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.
+	var mat := ShaderMaterial.new()
+	mat.shader=preload("relief.gdshader")
 	var crown := CylinderMesh.new()
 	crown.radial_segments = 8
 	crown.rings = 0
@@ -84,7 +77,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	stamp = signature
 	frame = area
 	zoom = r
-	var pixels := Vector2i((area.size*minf(1.,1320./area.size.x)).ceil())
+	var pixels := Vector2i((area.size*minf(1.,1024./area.size.x)).ceil())
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
 	var aspect := area.size.x/area.size.y

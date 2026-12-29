@@ -10,6 +10,7 @@ var hint: Label
 var body
 var panel
 var atlas = preload("res://native/atlas.gd").new()
+var hub=preload("interface/hub.gd").new()
 var menu = ""
 var _next_paint := 0
 var status_frame: Panel
@@ -90,10 +91,20 @@ func _ready():
 		add_child(touch)
 		touch.update_state()
 
+	hub.host=self
+	add_child(hub)
+
+func _input(event):
+	if game.smoke or hub.visible or not game.ready_to_play: return
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_F1 or (event.keycode==KEY_ESCAPE and menu=="" and not game.mobile)):
+		hub.open("pause")
+		get_viewport().set_input_as_handled()
 
 func toggle(which):
 	menu = which if menu == "" else ""
 	panel.visible = menu != ""
+	atlas.visible = menu=="map"
+	atlas.activate(atlas.visible)
 	if not game.mobile:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
 	if not panel.visible and touch:

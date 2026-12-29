@@ -1,0 +1,122 @@
+extends RefCounted
+## Slot routing only. Both payloads and checkpoint logic remain native.
+const World=preload("../world_state.gd")
+const INDEX="user://journeys.cfg"
+const MAX_SLOTS=6
+static var active:=0
+static var returning:=false
+static var fresh:=false
+static var cache:={}
+static var error:=""
+static var started:=false
+
+static func slot(id:int) -> String: return "slot_%02d"%(id+1)
+static func path(id:int) -> String: return "user://tide.cfg" if id==0 else "user://tide_%02d.cfg"%(id+1)
+
+static func select(id:int) -> bool:
+	if id<0 or id>=MAX_SLOTS: return false
+	var file:=ConfigFile.new()
+	file.set_value("world","slot",id)
+	if file.save(INDEX)!=OK: return false
+	active=id
+	return true
+
+static func valid(cfg:ConfigFile) -> bool:
+	var stage=cfg.get_value("run","stage",0)
+	if not stage is int or stage<0 or stage>7: return false
+	if not cfg.get_value("run","seals",[]) is Array: return false
+	for key in ["xp","best"]:
+		if typeof(cfg.get_value("run",key,0)) not in [TYPE_FLOAT,TYPE_INT]: return false
+	return cfg.get_value("graphics","quality",0) is int
+
+static func inspect(id:int) -> Dictionary:
+	var world:=World.new()
+	world.save_slot=slot(id)
+	var sector:=world._save_path()
+	var file:=path(id)
+	var record:={"id":id,"state":"empty","time":0,"world":false,"stage":0,"city":"Pacific","source":"","sector":"","play":false}
+	var cfg:=ConfigFile.new()
+	for p in [file,file+".bak"]:
+		if not FileAccess.file_exists(p): continue
+		record.time=maxi(record.time,FileAccess.get_modified_time(p))
+		if cfg.load(p)==OK and valid(cfg):
+			record.source=p
+			record.stage=cfg.get_value("run","stage",0)
+			record.play=cfg.has_section("run")
+			record.state="backup" if p!=file else ("ok" if record.play else "empty")
+			break
+		record.state="broken"
+	for p in [sector,sector+".bak"]:
+		if not FileAccess.file_exists(p): continue
+		var data:=world._read_valid_save(p)
+		if data.is_empty():
+			var parsed=JSON.parse_string(FileAccess.get_file_as_string(p))
+			if parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION:
+				record.state="incompatible"
+				break
+			if p==sector and FileAccess.file_exists(p+".bak"): continue
+			record.state="broken"
+			break
+		if record.state!="broken":
+			if p!=sector: record.state="backup"
+			elif record.state=="empty": record.state="ok"
+		record.sector=p
+		var stamp:=FileAccess.get_modified_time(p)
+		if stamp>=record.time or not record.play:
+			record.world=true
+			record.city="Морозов"
+			var progress:Dictionary=data.get("progress",{})
+			record.stage=int(progress.get("stage",0)) if typeof(progress.get("stage",0)) in [TYPE_INT,TYPE_FLOAT] else 0
+			for i in 3:
+				if progress.get(["noctis_seals","xinhai_grid","aurelia_stage"][i],0):
+					record.city=["Ноктис","Синьхай","Аурелия"][i]
+					break
+		record.time=maxi(stamp,record.time)
+		break
+	world.free()
+	return record
+
+static func load_profile(cfg:ConfigFile) -> bool:
+	if not started:
+		var index:=ConfigFile.new()
+		if index.load(INDEX)==OK:
+			var id=index.get_value("world","slot",0)
+			if id is int: active=clampi(id,0,MAX_SLOTS-1)
+		started=true
+	cache=inspect(active)
+	if cache.state in ["broken","incompatible"] or cache.source=="": return false
+	return cfg.load(cache.source)==OK
+
+static func write(cfg:ConfigFile) -> bool:
+	if cache.get("state","") in ["broken","backup","incompatible"]:
+		error="Выберите свободный слот"
+		return false
+	var file:=path(active)
+	var result:=cfg.save(file+".tmp")
+	if result==OK and FileAccess.file_exists(file): result=DirAccess.copy_absolute(file,file+".bak")
+	if result==OK: result=DirAccess.rename_absolute(file+".tmp",file)
+	error="" if result==OK else error_string(result)
+	return result==OK
+
+static func vacant() -> int:
+	for i in MAX_SLOTS:
+		if inspect(i).state=="empty": return i
+	return -1
+
+static func recover(record:Dictionary) -> int:
+	# Copy verified backups to a free slot. Preserve every file in the source.
+	var id:=vacant()
+	if id<0: return -1
+	if record.sector!="":
+		var sector: String="user://worlds/"+slot(id)+"/"+record.sector.get_file().trim_suffix(".bak")
+		if DirAccess.make_dir_recursive_absolute(sector.get_base_dir())!=OK: return -1
+		if DirAccess.copy_absolute(record.sector,sector)!=OK: return -1
+	if record.source!="" and DirAccess.copy_absolute(record.source,path(id))!=OK: return -1
+	return id
+
+static func expedition(tree:SceneTree) -> Error:
+	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
+	scene.save_slot=slot(active)
+	var result:=tree.change_scene_to_node(scene)
+	if result!=OK: scene.free()
+	return result

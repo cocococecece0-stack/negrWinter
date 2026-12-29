@@ -1,6 +1,8 @@
 extends Control
 const Glass = preload("skin.gd")
 const ICON := {"VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
+const O=preload("../interface/options.gd")
+var hub=preload("../interface/hub.gd").new()
 const PREFS = "user://touch_controls.cfg"
 const SCALE := [.94,1.,1.1]
 const FADE := [.64,.82,1.]
@@ -45,12 +47,16 @@ func _ready():
 	alpha_id = clampi(int(pref.get_value("touch","alpha",2)),0,2)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	hub.host=self
+	hub.field=true
+	add_child(hub)
 	resized.connect(layout)
 	layout()
 
 func layout():
 	if not controller: return
 	active_touch=-1
+	if atlas: atlas.fingers.clear()
 	held_map=-1
 	var screen := get_viewport_rect().size
 	safe = Glass.bounds(screen)
@@ -62,6 +68,8 @@ func layout():
 	var at := {"RUN":Vector2(safe.position.x+311,y-62),"VIEW":Vector2(x-1.95*d,y-1.99*d),
 		"JUMP":Vector2(x-.61*d,y-2.09*d),"BREAK":Vector2(x-3.18*d,y-.65*d),
 		"REWIND":Vector2(x-1.96*d,y-.65*d),"USE":Vector2(x-.71*d,y-.71*d)}
+	if O.values.layout:
+		for k in ["USE","BREAK","JUMP","VIEW","REWIND"]: at[k].x-=24.*O.values.layout
 	if mirror:
 		stick_pos.x = safe.end.x-121
 		for key in at: at[key].x = safe.position.x+x-at[key].x
@@ -240,8 +248,9 @@ func _draw_sheet():
 		for i in keys.size():
 			if chart.aboard and i>=5: continue
 			option(keys[i],Rect2(q+Vector2(25+(i%3)*cell,116+floori(i/3.)*111),Vector2(cell-10,96)),labels[i],i==0)
-		Glass.text(self,q+Vector2(28,485),"Откат возвращает последнее изменение выбранного предмета.",w-56,19,Glass.GOLD)
-		Glass.text(self,q+Vector2(28,525),"Откат сектора возвращает изменения всех предметов с контрольной точки.",w-56,18)
+		option("OPTIONS",Rect2(q+Vector2(w-234,461),Vector2(207,93)),"Настройки")
+		Glass.text(self,q+Vector2(28,485),"Откат возвращает последнее изменение выбранного предмета.",w-286,19,Glass.GOLD)
+		Glass.text(self,q+Vector2(28,525),"Откат сектора возвращает изменения всех предметов с контрольной точки.",w-286,18)
 		return
 	book.draw_page(self,q,w,sheet)
 func choose(key: String):
@@ -250,6 +259,7 @@ func choose(key: String):
 		return
 	match key:
 		"CLOSE": close()
+		"OPTIONS": hub.open("settings")
 		"CITY":
 			close()
 			scene.call_deferred("return_to_city")
@@ -278,6 +288,7 @@ func choose(key: String):
 	queue_redraw()
 
 func _input(event):
+	if hub.visible: return
 	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if sheet!="":
@@ -313,7 +324,15 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 
 func handle(event):
-	if sheet=="": return false
+	if hub.visible: return true
+	if sheet=="":
+		if event is InputEventScreenDrag and event.index==controller.look_index:
+			scene.player.apply_look(event.relative*O.axis()*1.35*[.67,1.,1.42][sense])
+			return true
+		if event is InputEventScreenTouch and event.pressed:
+			for k in ["JUMP","USE","REWIND","BREAK"]:
+				if scene.mission and available(k) and event.position.distance_to(size*controller.ACTIONS[k])<=diameter(k)*.5: O.feedback()
+		return false
 	if atlas:
 		if event is InputEventScreenTouch and atlas.search.visible and atlas.search.get_rect().has_point(event.position) and not atlas.fingers.has(event.index): return false
 		if atlas.handle(self,event): return true
@@ -330,3 +349,8 @@ func handle(event):
 		var tap: bool = not event.canceled and map_previous.distance_to(event.position)<18.
 		if tap and regions.has(selected) and regions[selected].has_point(event.position): choose(selected)
 	return true
+
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if atlas: atlas.fingers.clear()
+		active_touch=-1
