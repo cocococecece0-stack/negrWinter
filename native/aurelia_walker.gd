@@ -5,6 +5,12 @@ const Motion = preload("res://native/courier_motion.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
 const BONES = ["hips","chest","head","thigh_l","shin_l","boot_l","thigh_r","shin_r","boot_r","arm_l","fore_l","arm_r","fore_r"]
 static var models := {}
+static var binds := {}
+static var clips := {}
+var detector: VisibleOnScreenNotifier3D
+var mobile := Visual.mobile()
+var rig_size := 0
+var pose_updates := 0
 var rig: Skeleton3D
 var garment: MeshInstance3D
 var outfit: String
@@ -35,6 +41,10 @@ static func source(profile: String) -> Dictionary:
 		var node: Node = load("res://assets/living/people_"+profile+".glb").instantiate()
 		var sk: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
 		var data := {}
+		var rest := []
+		for i in sk.get_bone_count():
+			rest.append([sk.get_bone_name(i),sk.get_bone_parent(i),sk.get_bone_rest(i)])
+		binds[profile] = rest
 		for child: MeshInstance3D in sk.get_children():
 			data[str(child.name)] = [child.mesh,child.skin]
 		models[profile] = data
@@ -45,15 +55,10 @@ func setup(color: Color, index: int, role: String):
 	outfit = role
 	clock = .81*index
 	scale = Vector3.ONE*(.953+.018*posmod(index*3,6))
-	var profile := "mobile" if Visual.mobile() else "pc"
-	var scene: Node = load("res://assets/living/people_"+profile+".glb").instantiate()
-	rig = scene.find_children("*","Skeleton3D",true,false)[0]
-	rig.get_parent().remove_child(rig)
-	scene.free()
-	for child in rig.get_children(): child.free()
+	# Copy only bind transforms. Instantiating the whole GLB here used to
+	# create, upload and immediately free four costumes per new pedestrian.
+	rig = Skeleton3D.new()
 	add_child(rig)
-	for label in BONES: joints.append(rig.find_bone(label))
-	basis_to_clip = rig.get_bone_rest(joints[0]).basis.get_rotation_quaternion()
 	coat_material.shader = preload("res://native/living/cloth.gdshader")
 	coat_material.set_shader_parameter("weave",load("res://assets/denim_fabric_diff_1k.jpg"))
 	coat_material.set_shader_parameter("fibres",load("res://assets/denim_fabric_nor_gl_1k.jpg"))
@@ -64,14 +69,45 @@ func setup(color: Color, index: int, role: String):
 	garment = MeshInstance3D.new()
 	garment.material_override = coat_material
 	garment.custom_aabb = AABB(Vector3(-.78,-.25,-.95),Vector3(1.56,2.35,1.86))
+	garment.visibility_range_end = 78.
 	rig.add_child(garment)
 	garment.skeleton = ^".."
-	_lod("mobile_far")
+	detector = VisibleOnScreenNotifier3D.new()
+	detector.aabb = garment.custom_aabb
+	add_child(detector)
+	_lod("mobile")
 	_apply(.016)
+	if DisplayServer.get_name()!="headless":
+		detector.screen_entered.connect(_wake)
+		detector.screen_exited.connect(_sleep)
+		set_process(is_player)
+
+func _wake():
+	tick = .19
+	previous = INF
+	set_process(true)
+
+func _sleep():
+	if not is_player: set_process(false)
+
+func _bind(rest: Array):
+	if rig_size==rest.size(): return
+	garment.skin = null
+	rig.clear_bones()
+	rig_size = rest.size()
+	for entry in rest:
+		var id := rig.add_bone(entry[0])
+		rig.set_bone_parent(id,entry[1])
+		rig.set_bone_rest(id,entry[2])
+	rig.reset_bone_poses()
+	joints.clear()
+	for label in BONES: joints.append(rig.find_bone(label))
+	basis_to_clip = rig.get_bone_rest(joints[0]).basis.get_rotation_quaternion()
 
 func _lod(profile: String):
 	if profile==current_lod: return
 	var data: Array = source(profile)[outfit]
+	_bind(binds[profile])
 	garment.mesh = data[0]
 	garment.skin = data[1]
 	current_lod = profile
@@ -92,15 +128,24 @@ func _process(dt: float):
 	var camera := get_viewport().get_camera_3d()
 	if not camera: return
 	var dist := camera.global_position.distance_to(global_position)
+	# Visibility notifiers are driven by rendering. Headless physics tests
+	# still have a camera and can reject actors entirely behind its eye.
+	if not is_player and camera.is_position_behind(global_position+Vector3.UP) and dist>2.: return
 	rig.visible = dist<78.
 	if not rig.visible: return
 	tick+=dt
-	var interval := 0. if dist<12. else (.05 if dist<29. else .13)
+	var interval := 0. if dist<12. else (.05 if dist<29. else (.11 if dist<48. else .18))
+	if pace<.025 and not busy and dist>23.: interval = .24
 	if tick<interval: return
-	_lod("mobile_far" if dist>23. else ("pc" if not Visual.mobile() and dist<10. else "mobile"))
+	var far := dist>(22. if current_lod=="mobile_far" else 25.)
+	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"))
 	var yaw := global_rotation.y
 	if is_finite(previous):
-		lag = clampf(lag+angle_difference(yaw,previous),-1.8,1.8)*exp(-10.*tick)
+		var turn := angle_difference(yaw,previous)
+		lag = wrapf(lag+turn,-PI,PI)
+		lag = move_toward(lag,0.,tick*minf(8.,1.4+absf(lag)*10.))
+	else:
+		lag = 0.
 	previous = yaw
 	rig.rotation.y = lag
 	var gaze := to_local(camera.global_position)
@@ -108,19 +153,31 @@ func _process(dt: float):
 	_apply(minf(.18,tick))
 	tick = 0.
 
+# Distant actors reuse Quaternius samples, never a mutable pose array.
+func _sample(clip: StringName, phase: float) -> Array:
+	if current_lod!="mobile_far": return motion.sample_phase(clip,phase)
+	if not clips.has(clip): clips[clip] = {}
+	var frame := posmod(roundi(phase*32.),32)
+	var cache: Dictionary = clips[clip]
+	if not cache.has(frame): cache[frame] = motion.sample_phase(clip,frame/32.)
+	return cache[frame].duplicate()
+
 func _apply(dt: float):
+	pose_updates+=1
 	clock+=dt
 	var weight := 1.-exp(-13.*dt)
 	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
 	work = lerpf(work,float(busy and pace<.16),weight)
 	var jog := smoothstep(1.85,4.9,pace)
 	var phase := cycle
-	var sample := motion.sample(&"idle",clock)
+	var sample: Array
+	if blend<.999:
+		sample = _sample(&"idle",clock/Motion.LIBRARY.get_animation(&"idle").length)
 	if blend>.001:
-		var walk := motion.sample_phase(&"walk",phase)
-		if jog>0.: walk = motion.blend(walk,motion.sample_phase(&"jog",phase),jog)
+		var walk := _sample(&"walk",phase)
+		if jog>0.: walk = motion.blend(walk,_sample(&"jog",phase),jog)
 		if pace>5.3: walk = motion.blend(walk,motion.sample_phase(&"sprint",phase),smoothstep(5.3,8.,pace))
-		sample = motion.blend(sample,walk,blend)
+		sample = walk if blend>=.999 else motion.blend(sample,walk,blend)
 	if is_player:
 		jump_weight = lerpf(jump_weight,float(airborne),weight)
 		if jump_weight>.001:
@@ -144,6 +201,7 @@ func _apply(dt: float):
 		for a in [10,12]: sample[a] = Quaternion(Vector3.RIGHT,1.16)
 	var inverse := basis_to_clip.inverse()
 	for i in 13:
+		if joints[i]<0: continue
 		var q: Quaternion = sample[i]*basis_to_clip
 		rig.set_bone_pose_rotation(joints[i],q if i==0 else inverse*q)
 	rig.set_bone_pose_position(joints[0],sample[13])
