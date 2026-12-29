@@ -97,6 +97,7 @@ func setup(manager):
 	display.text = TITLES[station]
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
+	preload("res://native/transport/carriage.gd").install(car,"ExpressRack","Luggage",44.)
 	car.add_child(passenger)
 	passenger.setup(RED,7,"Dock")
 	passenger.rotation.y = PI*.5

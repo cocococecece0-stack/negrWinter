@@ -37,39 +37,11 @@ static func aperture(clock: float) -> float:
 	var t := fposmod(clock,CYCLE)
 	return smoothstep(.04,.59,minf(t,DWELL-t))
 
-static func _saloon() -> Mesh:
-	var m := K.new()
-	m.lod_error = .046
-	m.box(Vector3(0,-1.391,0),Vector3(3.32,.06,10.35),INK,K.PAINT)
-	for s: float in [-1.,1.]:
-		m.pose = Transform3D(Basis(Vector3.UP,PI if s<0. else 0.),Vector3.ZERO)
-		m.box(Vector3(.84,1.428,0),Vector3(.18,.062,9.34),LAMP,K.LIGHT)
-		m.beam(Vector3(.96,1.01,-4.62),Vector3(.96,1.01,4.62),.045,.045,GOLD)
-		for end: float in [-1.,1.]:
-			m.taper(Vector3(.96,-1.36,1.2*end),2.39,.032,.026,GOLD,K.METAL)
-			m.box(Vector3(1.39,-1.153,end*2.94),Vector3(.51,.38,3.21),INK,K.METAL)
-			for j in 5:
-				var z: float = end*(1.62+.66*j)
-				var tint := Color("42747b") if j!=4 else Color("bf613a")
-				# Swept bucket seat, rolled knee return, tilted shoulder and cap.
-				var path := [Vector2(1.026,-1.023),Vector2(1.017,-.945),Vector2(1.09,-.876),Vector2(1.48,-.904),Vector2(1.563,-.834),Vector2(1.655,-.29),Vector2(1.72,-.233),Vector2(1.79,-.26)]
-				for k in range(1,path.size()):
-					var a := Vector3(path[k-1].x,path[k-1].y,z)
-					var b := Vector3(path[k].x,path[k].y,z)
-					var span := Vector3.BACK*.311
-					m.face(a-span,a+span,b+span,b-span,tint,K.PAINT)
-				m.fine_detail = true
-				m.box(Vector3(1.405,-.98,z),Vector3(.66,.129,.60),INK,K.METAL)
-				m.box(Vector3(1.721,-.605,z),Vector3(.128,.633,.601),INK,K.PAINT,Basis(Vector3.BACK,-.157))
-				for edge: float in [-1.,1.]:
-					m.beam(Vector3(.96,1.,z),Vector3(.96,.74,z+.083*edge),.022,.02,INK)
-				m.beam(Vector3(.96,.74,z-.09),Vector3(.96,.74,z+.09),.033,.035,GOLD)
-				m.fine_detail = false
-	return m.bake()
+const Carriage = preload("carriage.gd")
 
 func install(chapter, coach: Node3D):
-	interior = K.place(coach,_saloon(),"ExchangeSaloon",32.)
-	interior.material_override = chapter.art.lobby
+	interior = Carriage.install(coach,"Interurban","ExchangeSaloon",61.)
+	Carriage.cabin(coach)
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -87,6 +59,7 @@ func install(chapter, coach: Node3D):
 		var door := K.place(coach,leaf.bake(),"SlidingDoor",140.)
 		door.material_override = chapter.art.lobby
 		door.position = Vector3(-2.015,0,.45*s)
+		Carriage.seal(door)
 		doors.append(door)
 		var window := K.new()
 		window.box(Vector3(0,.17,0),Vector3(.013,1.1,.78),INK)
