@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Serial Godot gates. No capture, no real player profiles, no successful empty runs."""
+from pathlib import Path
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FAILED|COMPILE ERROR|^ERROR:|ObjectDB instances leaked|resources still in use|Program crashed|Assertion failed', re.I | re.M)
+MARKERS = {'mesh_inventory': 'MESH_INVENTORY ', 'test_city_art': 'CITY ART:',
+           'cases': 'CASES_PASS 4 stories', 'layout': 'LAYOUT_DONE ',
+           'test_aurelia': 'PASS: Aurelia street', 'retention': 'PASS: retired tiles released=400'}
+QUICK = ('test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
+
+
+def jobs(group):
+    if group == 'import':
+        yield 'import', ['--headless', '--import'], 'DONE', 2400
+        return
+    if group in ('quick', 'full'):
+        for mode in ('touch', 'pc'):
+            yield 'main-' + mode, ['--headless', '--fixed-fps', '60', '--quit-after', '480',
+                                    '--', '--' + mode, '--smoke'], 'WINTER PASS', 120
+    specs = sorted(Path('native/tests').glob('*.gd')) if group in ('quick', 'full') else []
+    if group == 'quick':
+        specs = [p for p in specs if p.stem in QUICK]
+    if group in ('routes', 'full'):
+        specs += [Path('tools/playability/' + f + '.gd') for f in ('layout', 'paths', 'cases')]
+        specs += [Path('tools/transport/' + f + '.gd') for f in ('journey', 'passage', 'handling', 'shuttle', 'loading', 'shaft')]
+        specs.append(Path('tools/four_city_qa/retention.gd'))
+    for path in specs:
+        name = path.stem
+        args = ['--headless', '--fixed-fps', '60', '--script', str(path), '--', '--touch']
+        if name == 'test_morozov_atlas':
+            args[1] = '--max-fps'
+            args.append('--atlas-test')
+        yield name, args, MARKERS.get(name, 'PASS'), 180
+
+
+def run(cmd, log, env, timeout, marker):
+    start = time.monotonic()
+    with log.open('wb') as out:
+        proc = sp.Popen(cmd, env=env, stdout=out, stderr=sp.STDOUT, start_new_session=True)
+        deadline = start + timeout
+        heartbeat = start
+        reason = ''
+        while proc.poll() is None:
+            now = time.monotonic()
+            if now >= deadline:
+                reason = 'timeout'
+            elif ERROR.search(log.read_text(errors='replace')):
+                reason = 'engine_error'
+            if reason:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    proc.wait(timeout=4)
+                except sp.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                break
+            if now - heartbeat > 30:
+                print(f'{log.name} +{now-start:.0f}s {log.stat().st_size} bytes', flush=True)
+                heartbeat = now
+            time.sleep(.25)
+        code = proc.wait()
+    text = log.read_text(errors='replace')
+    match = ERROR.search(text)
+    reason = reason or ('engine_error' if match else 'exit' if code else
+                        'missing_marker' if marker not in text else 'pass')
+    return dict(name=log.stem, status=reason, exit=code, log=log.name,
+                seconds=round(time.monotonic()-start, 3), marker=marker,
+                diagnostic=text[match.start():match.start()+380] if match else '')
+
+
+def main():
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('group', choices=['import', 'quick', 'routes', 'full'])
+    parser.add_argument('--only', help='regular expression for names')
+    parser.add_argument('--out', type=Path, default=Path('build/qa'))
+    parser.add_argument('--godot', default=os.getenv('GODOT', 'godot'))
+    a = parser.parse_args()
+    version = sp.check_output([a.godot, '--version'], text=True).strip()
+    if not version.startswith('4.7.2.stable.'):
+        raise SystemExit('Expected Godot 4.7.2 stable, got '+version)
+    tests = [j for j in jobs(a.group) if not a.only or re.search(a.only, j[0])]
+    if not tests:
+        raise SystemExit('No tests selected')
+    folder = a.out.resolve() / a.group
+    folder.mkdir(exist_ok=True, parents=True)
+    report = dict(engine=version, sha=sp.check_output(['git','rev-parse','HEAD'], text=True).strip(),
+                  selected=[j[0] for j in tests], results=[])
+    for name, args, marker, limit in tests:
+        with tempfile.TemporaryDirectory(prefix='winter-') as home:
+            env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home,
+                       CFFIXED_USER_HOME=home, APPDATA=home)
+            result = run([a.godot, *args], folder/(name+'.log'), env, limit, marker)
+        report['results'].append(result)
+        print(name, result['status'], result['exit'], result['seconds'], result['diagnostic'], flush=True)
+        (folder/'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2)+'\n')
+    return int(any(t['status'] != 'pass' for t in report['results']))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

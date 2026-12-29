@@ -1,0 +1,43 @@
+name: Release readiness
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        options: [quick, routes, full]
+        default: full
+  pull_request:
+    paths: ['tools/release/**', 'native/**', 'project.godot', 'assets/**', 'export_presets.cfg', '.github/workflows/release-readiness.yml']
+permissions:
+  contents: read
+concurrency:
+  group: readiness-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Godot 4.7.2
+        run: |
+          curl --fail --location --retry 3 --max-time 300 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/editor.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/editor"
+          install -m 755 "$RUNNER_TEMP/editor/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/editor/godot"
+          echo "$RUNNER_TEMP/editor" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: godot-4.7.2-linux-${{ hashFiles('project.godot','assets/**','native/**') }}
+          restore-keys: godot-4.7.2-linux-
+      - name: Revalidate imports with a bounded editor process
+        run: python3 tools/release/gate.py import
+      - name: Run sequential isolated sessions
+        run: python3 tools/release/gate.py "${{ inputs.suite || 'quick' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-diagnostics-${{ github.run_attempt }}
+          path: build/qa/
+          if-no-files-found: warn
