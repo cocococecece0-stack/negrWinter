@@ -1,0 +1,152 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward+ - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+WARNING: Adding 'SculptedBody' as child to '@Node3D@3332' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _take (res://native/transport/pacific_gt_art.gd:15)
+         [1] build (res://native/transport/pacific_gt_art.gd:76)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding '@MeshInstance3D@3333' as child to '@Node3D@3332' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _take (res://native/transport/pacific_gt_art.gd:15)
+         [1] build (res://native/transport/pacific_gt_art.gd:77)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelLFMesh' as child to 'WheelLF' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:86)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelLFMesh2' as child to 'WheelLF' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:87)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelLRMesh' as child to 'WheelLR' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:86)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelLRMesh2' as child to 'WheelLR' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:87)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelRFMesh' as child to 'WheelRF' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:86)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelRFMesh2' as child to 'WheelRF' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:87)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelRRMesh' as child to 'WheelRR' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:86)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WheelRRMesh2' as child to 'WheelRR' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:87)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'DoorLMesh' as child to 'DriverDoor' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:95)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'DoorLMesh2' as child to 'DriverDoor' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:96)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'DoorRMesh' as child to 'PassengerDoor' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:95)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'DoorRMesh2' as child to 'PassengerDoor' will make owner 'far' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:96)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'SteeringMesh' as child to '@Node3D@3338' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _moving_control (res://native/transport/pacific_gt_art.gd:63)
+         [1] build (res://native/transport/pacific_gt_art.gd:106)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'BrakePedalMesh' as child to '@Node3D@3339' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _moving_control (res://native/transport/pacific_gt_art.gd:63)
+         [1] build (res://native/transport/pacific_gt_art.gd:109)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'ThrottlePedalMesh' as child to '@Node3D@3340' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _moving_control (res://native/transport/pacific_gt_art.gd:63)
+         [1] build (res://native/transport/pacific_gt_art.gd:109)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+WARNING: Adding 'WiperMesh' as child to '@Node3D@3341' will make owner 'pc' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _parent_variant (res://native/transport/pacific_gt_art.gd:52)
+         [1] build (res://native/transport/pacific_gt_art.gd:119)
+         [2] configure (res://native/coupe.gd:203)
+         [3] _ready (res://native/main.gd:64)
+         [4] _run (res://tools/transport/pacific_gt_capture.gd:12)
+NATIVE GRAPHICS Ultra scale=1.0 renderer=forward_plus
+GT_CAPTURE 01-boarding (1440, 810) forward_plus
+GT_CAPTURE 02-rear (1440, 810) forward_plus
+GT_CAPTURE 03-front (1440, 810) forward_plus
+GT_CAPTURE 04-cockpit (1440, 810) forward_plus
