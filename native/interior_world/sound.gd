@@ -9,7 +9,7 @@ var strikes := []
 var walked := 0.
 var last := Vector3.INF
 
-func _voice(hz: float, length: float, body: float, loop := false) -> AudioStreamWAV:
+static func voice(hz: float, length: float, body: float, loop := false) -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()
 	var count := roundi(length*RATE)
 	var samples := PackedByteArray()
@@ -37,16 +37,17 @@ func _voice(hz: float, length: float, body: float, loop := false) -> AudioStream
 
 func setup(fixture):
 	var area: int = fixture.area
-	room.stream = _voice([50.,61.,96.,73.][area],1.,0.,true)
+	if not fixture.counter:
+		room.stream = voice([50.,61.,96.,73.][area],1.,0.,true)
 	room.volume_db = -39.
-	step.stream = _voice(FLOOR[area],.23,.52)
+	if not fixture.counter: step.stream = voice(FLOOR[area],.23,.52)
 	step.volume_db = -17.
 	add_child(room)
 	add_child(step)
 	fixture.add_child(click)
 	click.volume_db = -10.
 	click.max_distance = 5.
-	strikes = [_voice(165.,.17,.78),_voice(1234.,.067,.73),_voice(648.,.124,.45),_voice(228.,.18,.85)]
+	strikes = [voice(165.,.17,.78),voice(1234.,.067,.73),voice(648.,.124,.45),voice(228.,.18,.85)]
 	fixture.contact = func(index):
 		if DisplayServer.get_name()=="headless": return
 		click.position = fixture.point(index)

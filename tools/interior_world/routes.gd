@@ -146,6 +146,34 @@ func counter_at(key: String, point: Vector3, front: Vector3):
 	actions += 1
 	await go(point+front*2.42)
 
+func walk_landings():
+	await spawn(Vector3(0,.13,2.5))
+	for j in 5:
+		await go(Vector3(-1.1,0,2.5))
+		check(absf(p.position.y-(1.03+2.9*j))<.12,"landing %d"%j)
+		check(stream.zone=="morozov/stairs" and stream.inside,"stairs")
+		aim_at(Vector3(-2.19,1.31+2.9*j,2.5))
+		tap("USE")
+		await ticks(24)
+		var id := "interior_v1/morozov/stairs/%d"%j
+		check(demo.world.states.get(id,{}).get("active",false),"mail %d"%j)
+		aim_at(Vector3(-2.05,1.22+2.9*j,2.5))
+		keyboard(KEY_R)
+		await ticks(24)
+		check(not demo.world.states.get(id,{}).get("active",false),"mail reset")
+		actions += 1
+		if j==4: break
+		await go(Vector3(-1.1,0,7.26))
+		await go(Vector3(1.1,0,7.26))
+		await go(Vector3(1.1,0,2.5))
+	for j in 4:
+		await go(Vector3(1.1,0,2.5))
+		await go(Vector3(1.1,0,7.26))
+		await go(Vector3(-1.1,0,7.26))
+		await go(Vector3(-1.1,0,2.5))
+		check(absf(p.position.y-(1.03+2.9*(3-j)))<.12,"descent %d"%j)
+	await go(Vector3(0,0,2.5))
+
 func _run():
 	demo = Demo.instantiate()
 	demo.save_slot = QA_SLOT
@@ -162,6 +190,18 @@ func _run():
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,
 		"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
 	check(city.travel(0),"morozov")
+	await spawn(Vector3(0,0,-7.98))
+	await go(Vector3(0,0,-4.22))
+	check(stream.zone=="morozov/entrance" and stream.inside,"vestibule")
+	aim_at(Vector3(-1.31,1.19,-4.22))
+	tap("USE")
+	await ticks(24)
+	check(demo.world.states.get("interior_v1/morozov/entrance/0",{}).get("active",false),"entrance mail")
+	demo.world.rewind_sector()
+	actions += 1
+	await go(Vector3(0,0,-7.98))
+	check(not stream.inside,"vestibule exit")
+	await walk_landings()
 	for key in Layout.MOROZOV:
 		var origin: Vector3 = demo.interiors.suites[key].get_parent_node_3d().global_position
 		var id: String = "morozov/north/demo/"+key+"/door"

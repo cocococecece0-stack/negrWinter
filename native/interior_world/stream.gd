@@ -3,9 +3,10 @@ extends Node3D
 const Layout = preload("res://native/interior_world/layout.gd")
 const Fixture = preload("res://native/interior_world/fixture.gd")
 const Sound = preload("res://native/interior_world/sound.gd")
+const Mail = preload("res://native/interior_world/mail.gd")
 var player
 var demo
-var active: Fixture
+var active: Node3D
 var audio: Sound
 var zone := ""
 var inside := false
@@ -18,6 +19,21 @@ func setup(actor):
 	name = "InteriorWorld"
 	player = actor
 	demo = actor.get_parent()
+	actor.world.state_changed.connect(_door_sound)
+
+func _door_sound(id: String, _state: Dictionary):
+	if not id.ends_with("/door") or not demo.interiors.door_colliders.has(id): return
+	if DisplayServer.get_name()=="headless": return
+	var door = demo.interiors.door_colliders[id]
+	if player.global_position.distance_squared_to(door.global_position)>24.: return
+	var latch := AudioStreamPlayer3D.new()
+	latch.stream = Sound.voice(112.,.24,.93)
+	latch.max_distance = 6.
+	latch.volume_db = -8.
+	add_child(latch)
+	latch.global_position = door.global_position
+	latch.finished.connect(latch.queue_free,CONNECT_ONE_SHOT)
+	latch.play()
 
 func _transition(data: Dictionary):
 	var next: String = data.get("key","")
@@ -30,7 +46,7 @@ func _transition(data: Dictionary):
 		active = null
 	zone = next
 	if zone.is_empty(): return
-	active = Fixture.new()
+	active = Mail.new() if zone in ["morozov/stairs","morozov/entrance"] else Fixture.new()
 	add_child(active)
 	var p: Vector3 = data.pose.origin
 	active.build(data,player.world,p.distance_to(last_eye)>10.)
@@ -55,8 +71,9 @@ func _physics_process(dt: float):
 		_transition(Layout.locate(demo,eye))
 	if not active: return
 	var d := active.global_position.distance_squared_to(eye)
+	if zone=="morozov/stairs": d = Vector2(eye.x+2.28,eye.z-2.5).length_squared()
 	if active.far and d<81.: active.set_distance(false)
-	elif not active.far and d>121.: active.set_distance(true)
+	elif not active.far and d>121. and zone!="morozov/stairs": active.set_distance(true)
 	active.animate(dt,active.area!=0 or demo.interiors.powered,d<7.84)
 	audio.move(player,inside and not active.counter)
 	var i := -1
@@ -87,7 +104,7 @@ func _physics_process(dt: float):
 
 func try_use(rewind: bool) -> bool:
 	if not active or not inside: return false
-	var i := active.aim(player)
+	var i: int = active.aim(player)
 	if i<0: return false
 	if i==4:
 		if not rewind or active.seat.sitting: active.seat.toggle(player)

@@ -68,6 +68,10 @@ static func locate(demo, p: Vector3) -> Dictionary:
 				return room("aurelia/"+gallery.save_key,1,4+posmod(gallery.save_key.hash(),4),
 					gallery.to_global(Vector3(side*4.65,-.07,-back+1.1)),0.,q.z>-back)
 		return {}
+	if absf(p.x)<1.55 and p.z>-7.55 and p.z<-1.7 and p.y<2.78:
+		return room("morozov/entrance",0,0,Vector3(-1.397,0,-4.22),PI*.5,p.z>-6.45 and p.z<-1.95)
+	if absf(p.x)<3.2 and p.z>1.45 and p.z<8.35 and p.y<13.25:
+		return room("morozov/stairs",0,0,Vector3(-2.28,.13,2.5),PI*.5,absf(p.x)<2.35 and p.z<7.9)
 	if absf(p.x)>20. or absf(p.x)<10. or p.y>3.1: return {}
 	var i := (0 if p.x<0 else 2)+(0 if p.z<.5 else 1)
 	# Prefer the actual occupied suite over any other open door across the yard.
