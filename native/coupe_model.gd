@@ -248,6 +248,8 @@ func _cut_doors(shell: MeshInstance3D):
 		var door := Node3D.new()
 		root.add_child(door)
 		door.position = -root.position
+		var moving := preload("res://native/transport/carriage.gd")._body(root,"DoorVolume")
+		preload("res://native/transport/carriage.gd")._box(moving,Vector3(-side*.067,.191,.566),Vector3(.18,.84,1.15))
 		var v0 := (8. if side>0 else 39.)/60.
 		var skin := func(u: float,v: float): return body_point(.36+.26*u,v0+13.*v/60.)
 		surface(skin,26,13,car.paint,door,true)
@@ -386,6 +388,24 @@ func build(vehicle:Node3D)->void:
 	# Dash, steering rim, center console remain visible through glazing.
 	oval(Vector3(0,1.006,-.66),Vector3(1.35,.18,.45),interior,car)
 	oval(Vector3(0,.86,-.02),Vector3(.18,.18,.70),interior,car)
+	# Ribbed pedal pads swing about the hanging arms. Slats, surrounds
+	# and control rings are folded into the existing static trim batches.
+	for x: float in [-.41,-.258]:
+		var pedal := Node3D.new()
+		car.add_child(pedal)
+		car.pedals.append(pedal)
+		pedal.position = Vector3(x,.755,-.437)
+		rod([Vector3.ZERO,Vector3(0,-.128,.046)],.009,car.metal,pedal)
+		var width := .094 if x<-.3 else .055
+		box(Vector3(0,-.145,.053),Vector3(width,.08,.014),car.rubber,pedal)
+		for rib in 4:
+			box(Vector3(0,-.171+rib*.018,.062),Vector3(width*.88,.006,.004),rotor,pedal)
+		batch_materials(pedal,[])
+	for vent: float in [-.557,-.075,.075,.47]:
+		var depth := -.432-absf(vent)*.153
+		box(Vector3(vent,1.025,depth),Vector3(.129,.059,.036),trim,car)
+		for slat in 4:
+			box(Vector3(vent,1.004+slat*.0135,depth+.02),Vector3(.118,.005,.009),rotor,car)
 	var wheel:=TorusMesh.new()
 	wheel.outer_radius=.158
 	wheel.inner_radius=.125
