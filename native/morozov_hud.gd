@@ -138,6 +138,9 @@ func _process(_delta: float) -> void:
 		return
 	var failed: bool = player.world.save_failed
 	var city = get_parent().districts
+	var handheld: bool = get_parent().get_node("TouchControls").enabled
+	panel.visible = not handheld and not finish.visible
+	target_label.visible = panel.visible
 	if city.active:
 		objective_label.text = city.status()
 		if failed: objective_label.text += "\nОшибка записи"

@@ -10,41 +10,16 @@ var stick_index := -1
 var look_index := -1
 var stick := Vector2.ZERO
 var overlay: Control
-const ACTIONS := {
+var ACTIONS := {
 	"VIEW": Vector2(.62,.12), "CITY": Vector2(.88, .12), "SKY": Vector2(.75, .12),
 	"JUMP": Vector2(.88, .61), "RUN": Vector2(.73, .81),
 	"USE": Vector2(.88, .82), "BREAK": Vector2(.66, .61),
 	"REWIND": Vector2(.57, .82)
 }
-const LABELS := {"VIEW": "ВИД", "CITY": "ГОРОД", "SKY": "НЕБО", "JUMP": "↑", "RUN": "БЕГ", "USE": "ДЕЙСТ.", "BREAK": "УДАР", "REWIND": "ОТКАТ"}
-
-class TouchOverlay extends Control:
-	var controller: CanvasLayer
-	func _draw() -> void:
-		if not is_instance_valid(controller):
-			return
-		if controller.finished:
-			return
-		var screen := size
-		var r: float = controller.stick_radius(screen)
-		var center: Vector2 = controller.stick_center(screen)
-		draw_circle(center, r, Color(.06, .11, .16, .46))
-		draw_arc(center, r, 0., TAU, 48, Color(.62, .78, .86, .58), 2., true)
-		draw_circle(center + controller.stick * r, r * .42, Color(.75, .87, .92, .65))
-		var font := ThemeDB.fallback_font
-		for action in controller.ACTIONS:
-			var pos: Vector2 = screen * controller.ACTIONS[action]
-			var radius: float = controller.button_radius(screen)
-			var active: bool = controller.touches.values().has(action)
-			draw_circle(pos, radius, Color(.23, .43, .48, .78) if active else Color(.06, .12, .17, .63))
-			draw_arc(pos, radius, 0., TAU, 40, Color(.61, .78, .83, .7), 2., true)
-			var text: String = controller.LABELS[action]
-			if action == "SKY" and controller.get_parent().districts.active: text = "КАРТА"
-			var font_size := maxi(12, roundi(radius * .40))
-			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			draw_string(font, pos + Vector2(-width * .5, font_size * .32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(.90, .95, .97))
+const TouchOverlay = preload("mobile/field.gd")
 
 func configure(target: CharacterBody3D, force_touch := false) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	player = target
 	set_enabled(force_touch or OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch"))
 
@@ -60,13 +35,13 @@ func set_enabled(value: bool) -> void:
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(overlay)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		overlay.resized.connect(reset_touches)
+		overlay.desktop = not enabled
 
 func stick_center(screen: Vector2) -> Vector2:
-	return screen * Vector2(.15, .78)
+	return overlay.stick_pos if overlay else screen*Vector2(.15,.78)
 
 func stick_radius(screen: Vector2) -> float:
-	return minf(screen.x, screen.y) * .105
+	return 106.*overlay.SCALE[overlay.scale_id] if overlay else .105*screen.y
 
 func button_radius(screen: Vector2) -> float:
 	return minf(screen.x, screen.y) * .058
@@ -81,6 +56,7 @@ func _input(event: InputEvent) -> void:
 func handle_touch(event: InputEvent) -> bool:
 	if not enabled or not is_instance_valid(player):
 		return false
+	if overlay.handle(event): return true
 	var transit = get_parent().transit
 	if transit != null and transit.opened:
 		if event is InputEventScreenTouch and event.pressed and not event.canceled:
@@ -109,7 +85,7 @@ func handle_touch(event: InputEvent) -> bool:
 		if role == "stick":
 			_move_stick(event.position, screen)
 		elif role == "look":
-			player.apply_look(event.relative * 1.35)
+			player.apply_look(event.relative * 1.35 * [0.67,1.,1.42][overlay.sense])
 	else:
 		return false
 	if is_instance_valid(overlay):
@@ -129,29 +105,35 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		if hud.city_label.get_global_rect().has_point(pos):
 			scene.call_deferred("return_to_city")
 		return
-	if stick_index == -1 and pos.distance_to(stick_center(screen)) < stick_radius(screen) * 1.6:
+	if not overlay.chart.aboard and stick_index == -1 and pos.distance_to(stick_center(screen)) < stick_radius(screen) * 1.08:
 		stick_index = index
 		touches[index] = "stick"
 		_move_stick(pos, screen)
 		return
 	for key in ACTIONS:
-		if pos.distance_to(screen * ACTIONS[key]) <= button_radius(screen) * 1.25:
+		if pos.distance_to(screen*ACTIONS[key])<=overlay.diameter(key)*.5:
+			if key in ["USE","REWIND","BREAK"]: overlay.sync()
+			if not overlay.available(key):
+				if look_index!=-1: touches[index]="guard"
+				break
 			touches[index] = key
 			match key:
-				"CITY", "SKY", "VIEW": menu_presses[index] = pos
+				"CITY", "SKY", "VIEW", "BAG","LOG","PAUSE","ATLAS": menu_presses[index] = pos
 				"JUMP": player.touch_jump = player.is_physics_processing()
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()
 				"BREAK": player.damage_aimed()
 				"REWIND": player.rewind_aimed()
 			return
-	if look_index == -1 and pos.x > screen.x * .40:
+	if look_index == -1 and (pos.x < screen.x*.60 if overlay.mirror else pos.x > screen.x*.40):
 		look_index = index
 		touches[index] = "look"
 
 func _menu_action(key: String) -> void:
 	var scene = get_parent()
-	if key == "VIEW":
+	if key in ["ATLAS","BAG","LOG","PAUSE"]:
+		overlay.open(key)
+	elif key == "VIEW":
 		player.toggle_view()
 	elif key == "CITY":
 		scene.call_deferred("return_to_city")
@@ -197,4 +179,7 @@ func reset_touches() -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if overlay:
+			overlay.active_touch = -1
+			overlay.held_map = -1
 		reset_touches()

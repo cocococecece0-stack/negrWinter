@@ -15,6 +15,7 @@ var source := Vector2.INF
 var last_goal := Vector2.INF
 var last_build := Vector2.INF
 var layer := -99
+var channel := false
 var pin := Vector2.INF
 var level := 0.
 var revision := 0
@@ -48,6 +49,8 @@ func avenue(game):
 	var clearance := 2.6 if game.car.occupied else .65
 	path(clearance)
 
+func prepare_grid(_grid: AStarGrid2D,_origin: Vector2,_spacing: float): pass
+
 func path(clearance: float):
 	if eye.distance_to(source)<4. and target==last_goal: return
 	source = eye
@@ -64,6 +67,7 @@ func path(clearance: float):
 	grid.offset = origin
 	grid.region = Rect2i(Vector2i.ZERO,Vector2i(((eye.max(target)-origin+Vector2.ONE*32.)/spacing).ceil()))
 	grid.update()
+	prepare_grid(grid,origin,spacing)
 	for rect in blocks:
 		var box := rect.grow(clearance+spacing*.5)
 		var start := Vector2i(((box.position-origin)/spacing).ceil())
@@ -106,12 +110,14 @@ static func segment(c: CanvasItem,p: Vector2,r: float,a: Vector2,b: Vector2,col:
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	var k := r/range_m
 	c.draw_circle(p,r,Color("20262be8"),true,-1,true)
+	if channel:
+		for bank in range(-8,10,4): segment(c,p,r-3.,(Vector2(11751,bank)-center)*k,(Vector2(12249,bank)-center)*k,Color("427e91"),4.*k)
 	var near := Rect2(center-Vector2.ONE*range_m,Vector2.ONE*range_m*2)
 	for rect in blocks:
 		if not rect.intersects(near): continue
 		var box := Rect2((rect.position-center)*k,rect.size*k)
 		if (box.get_center().abs()+box.size*.5).length()<r:
-			c.draw_rect(Rect2(box.position+p,box.size),WALL)
+			if not channel or absf(rect.size.y-20.)>.01: c.draw_rect(Rect2(box.position+p,box.size),WALL)
 		else:
 			var pts := [box.position,Vector2(box.end.x,box.position.y),box.end,Vector2(box.position.x,box.end.y)]
 			for j in 4: segment(c,p,r-1,(pts[j]-Vector2.ZERO),(pts[(j+1)%4]-Vector2.ZERO),WALL,2.)

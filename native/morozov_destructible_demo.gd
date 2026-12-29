@@ -113,6 +113,7 @@ func _ready() -> void:
 	wind.name = "VegetationWind"
 	add_child(wind)
 	hud.configure(player, mission, structure, interiors)
+	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
 	_refresh_status()
 
 func _make_environment() -> void:
