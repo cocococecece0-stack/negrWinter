@@ -2,6 +2,9 @@ extends Node3D
 ## Two residents circulate on opposite sidewalks near each relay. Never cross
 ## traffic or block a mission. The same slots follow district streaming.
 const Walker = preload("res://native/aurelia_walker.gd")
+var patrons := preload("res://native/living/people_v4/patrons.gd").new()
+var visits := [0,0]
+var shelter := [0.,0.]
 var district := -1
 var resume := {}
 var detour := [0.,0.]
@@ -15,17 +18,24 @@ var next_probe := [0.,0.]
 func _physics_process(dt: float):
 	var city = get_parent()
 	visible = is_instance_valid(city.scene) and not (city.aurelia or city.xinhai or city.night_city!=null)
-	if not visible: return
+	if not visible:
+		if is_instance_valid(city.scene) and (city.xinhai or city.night_city):
+			patrons.update(city,city.scene.player.global_position,dt)
+		else: patrons.clear()
+		return
+	if is_instance_valid(patrons.actor): patrons.clear()
 	var eye: Vector3 = city.scene.player.position
 	var zone: int = city.region(eye)
 	if zone<0 or zone>=8: return
 	var centre: Vector3 = city.point(zone)
+	var stop: Vector3 = city.STOPS[zone]
+	var local := int(stop.x>0.)
 	if not weather: weather = city.scene.get_node("Weather")
 	if district!=zone:
 		if district>=0:
 			for i in 2:
 				var old: Walker = get_child(i)
-				resume[2*district+i] = [old.position,old.rotation.y,metres[i],direction[i],pause[i],old.cycle,old.clock,old.acting.elapsed]
+				resume[2*district+i] = [old.position,old.rotation.y,metres[i],direction[i],pause[i],old.cycle,old.clock,old.acting.elapsed,visits[i],shelter[i]]
 		district = zone
 		position = centre
 		for i in 2:
@@ -38,15 +48,19 @@ func _physics_process(dt: float):
 				get_child(i)._lod("mobile",true)
 			var walker: Walker = get_child(i)
 			walker.feet.reset()
-			walker.position = Vector3(9.45 if i else -9.45,-.088,-33. if i else 27.)
-			direction[i] = 1. if i else -1.
+			# Put the waiting commuter on the actual shelter side in each district.
+			var z := stop.z+1.28 if i==local else -33.
+			walker.position = Vector3(9.45 if i else -9.45,-.088,z)
+			shelter[i]=3.6+.18*zone if i==local else 0.
+			visits[i]=0
+			direction[i] = -1. if i==local else 1.
 			pause[i] = 0.
 			speed[i] = 0.
 			next_probe[i] = 0.
 			detour[i] = 0.
 			metres[i] = 0.
 			walker.cycle = 0.
-			walker.rotation.y = PI if i else 0.
+			walker.rotation.y = signf(stop.x)*PI*.5 if i==local else PI
 			if resume.has(2*zone+i):
 				var saved: Array = resume[2*zone+i]
 				walker.position = saved[0]
@@ -57,6 +71,8 @@ func _physics_process(dt: float):
 				walker.cycle = saved[5]
 				walker.clock = saved[6]
 				walker.acting.elapsed = saved[7]
+				visits[i]=saved[8]
+				shelter[i]=saved[9]
 			walker.stride = metres[i]
 			walker.previous = INF
 	for i in 2:
@@ -64,11 +80,13 @@ func _physics_process(dt: float):
 		var distance := person.global_position.distance_to(eye)
 		person.visible = distance<75.
 		if not person.visible: continue
+		shelter[i]=maxf(0.,shelter[i]-dt)
+		person.acting.activity.context=&"shelter" if shelter[i]>0. else &""
 		person.acting.exposure = 1. if weather.mode==2 else .0
 		person.acting.late = weather.mode==1
 		pause[i] = maxf(0.,pause[i]-dt)
 		next_probe[i] -= dt
-		if next_probe[i]<=0. and pause[i]<=0.:
+		if next_probe[i]<=0. and pause[i]<=0. and shelter[i]<=0.:
 			next_probe[i] = .16
 			var from := person.global_position+Vector3.UP*.88
 			var query := PhysicsRayQueryParameters3D.create(from,from+Vector3.BACK*direction[i]*.95,1)
@@ -92,12 +110,18 @@ func _physics_process(dt: float):
 			var foot := street.intersect_ray(PhysicsRayQueryParameters3D.create(from,from-Vector3.UP*1.45,1))
 			if foot and absf(foot.position.y)<.26: person.position.y = foot.position.y
 		var target := PI if direction[i]>0 else 0.
+		if shelter[i]>0.: target=signf(stop.x)*PI*.5
 		var lateral: float = (9.45 if i else -9.45)+detour[i]
 		var old_x := person.position.x
 		if pause[i]<=0.: person.position.x = move_toward(old_x,lateral,dt*.8)
-		var stop: bool = pause[i]>0. or distance<1.21 or absf(angle_difference(person.rotation.y,target))>.12
-		speed[i] = move_toward(speed[i],0. if stop else 1.09+.23*i+.21*person.acting.exposure,dt*3.8)
+		var halt: bool = shelter[i]>0. or pause[i]>0. or distance<1.21 or absf(angle_difference(person.rotation.y,target))>.12
+		speed[i] = move_toward(speed[i],0. if halt else 1.09+.23*i+.21*person.acting.exposure,dt*3.8)
 		person.rotation.y = rotate_toward(person.rotation.y,target,dt*4.)
-		metres[i]+=Vector2(person.position.x-old_x,dt*speed[i]).length()
+		var next_z: float = person.position.z+dt*speed[i]*direction[i]
+		if i==local and direction[i]>0. and person.position.z<stop.z+1.28 and next_z>=stop.z+1.28:
+			visits[i]+=1
+			shelter[i]=3.1+fposmod(zone*.53+visits[i]*.72,2.4)
+		var delta_m := Vector2(person.position.x-old_x,dt*speed[i]).length()
+		metres[i]+=delta_m
 		person.position.z+=dt*speed[i]*direction[i]
-		person.pose(metres[i],speed[i])
+		person.pose(metres[i],delta_m/maxf(dt,.0001))

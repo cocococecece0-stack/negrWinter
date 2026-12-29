@@ -37,4 +37,5 @@ func approach(port,i: int,x: float,z: float,dir: float,p: Vector3,dt: float) -> 
 		last_post[i]=pass_id
 		pause[i]=(.85 if wet else 2.1)+.23*i
 	pause[i]=maxf(0.,pause[i]-dt)
+	actor.acting.activity.context = &"pier" if pause[i]>0. else &""
 	return offset
