@@ -97,7 +97,7 @@ func _run():
 	var view = city.line.view
 	for i in 3:
 		var suffix: String = ["","_n","_arm"][i]
-		_slot(view.paving,"cement"+suffix,V5+"quay_"+["diff_1k.jpg","nor_gl_1k.jpg","armh.png"][i],i==1)
+		_slot(view.paving,"cement"+suffix,"res://assets/pbr_refinement/quay_"+["diff_1k.jpg","nor_gl_1k.jpg","armh.png"][i],i==1)
 		_slot(view.trim,"timber"+suffix,Library.path("oak",i),i==1,i==2)
 	assert(city.travel(10))
 	var night := Night.material()
@@ -105,7 +105,10 @@ func _run():
 		var normal: bool = channel=="nor_gl"
 		for key in ["wall","court","paving","trim"]:
 			var file: String = {"wall":"castle_wall_slates","court":"cobblestone_floor_07","paving":"monastery_stone_floor","trim":"guild"}[key]
-			_slot(night,key+"_"+channel,Night.ROOT+file+"_"+channel+(".jpg" if key=="trim" else "_1k.jpg"),normal)
+			var source: String = Night.ROOT+file+"_"+channel+(".jpg" if key=="trim" else "_1k.jpg")
+			if key=="wall" and channel!="arm":
+				source = "res://assets/pbr_refinement/ashlar_"+channel+"_1k.jpg"
+			_slot(night,key+"_"+channel,source,normal)
 		for family in ["cargo","atelier"]:
 			_slot(Night.stock(family),channel,Night.ROOT+family+"_"+channel+".jpg",normal)
 	for i in 3:

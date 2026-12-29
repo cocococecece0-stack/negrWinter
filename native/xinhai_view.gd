@@ -41,7 +41,7 @@ func setup(line):
 		trim.set_shader_parameter("brick"+suffix,line.city.masonry.get_shader_parameter("wall"+suffix))
 	line.city.canal.water.set_shader_parameter("full_detail",ultra)
 	# Keep all four linear channels. A is the photographed bed height.
-	const QUAY := "res://assets/two_city_v5/quay_"
+	const QUAY := "res://assets/pbr_refinement/quay_"
 	paving.set_shader_parameter("cement",Scan.Surface.vram_plate(QUAY+"diff_1k.jpg"))
 	paving.set_shader_parameter("cement_n",Scan.Surface.vram_plate(QUAY+"nor_gl_1k.jpg",true))
 	paving.set_shader_parameter("cement_arm",Scan.Surface.vram_plate(QUAY+"armh.png"))
