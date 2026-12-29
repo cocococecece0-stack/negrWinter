@@ -19,6 +19,7 @@ const FIN := 88
 const MOUNT := 92
 const FOLDED := 96
 const CREST := 128
+const ATTIC := 138
 const BANK := 132
 const Bund = preload("res://native/urban_art/bund.gd")
 const Downtown = preload("res://native/urban_art/downtown.gd")
@@ -97,7 +98,9 @@ class Sector:
 		var axes := Basis.from_scale(Vector3(size.x*.05,scale,size.z*.05))*r.bearing
 		if area==1:
 			var variant := posmod(address.x+3*address.y+int(r.base.x>0)+2*int(r.base.z<0),4)
-			if variant==3: return
+			if variant==3:
+				put(ATTIC+area,Transform3D(axes,p+Vector3.UP*y))
+				return
 			axes = axes.scaled(Vector3(1.,(3.1+variant*.6)/(3.84*scale),1.))
 		elif area==5:
 			var top := Vector3(size.x*.67,8.,size.z*.72)
@@ -108,6 +111,8 @@ class Sector:
 		if area==5:
 			put(MOUNT+Streets.head(r.seed),Transform3D(axes,p+Vector3.UP*(y+2.71*scale)))
 		put(HIGH+area,Transform3D(axes,p+Vector3.UP*y))
+		if area!=1 and r.frontage==3 and not (area==0 and address.x==0 and address.y in [0,1]):
+			put(ATTIC+area,Transform3D(axes,p+Vector3.UP*y))
 
 	func _exchange(r: Plan.Lot, p: Vector3, size: Vector3):
 		var zone := Plan.zone(address)
@@ -359,7 +364,8 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
+	if group>=ATTIC: mm.mesh = Sections.attic(group-ATTIC)
+	elif group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
 	elif group>=CREST: mm.mesh = Downtown.crest(group-CREST)
 	elif group>=FOLDED+24: mm.mesh = Bund.ribs(group-FOLDED-24)
 	elif group>=FOLDED+16: mm.mesh = Downtown.elevation((group-FOLDED-16)/2,group%2==1)

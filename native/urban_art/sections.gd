@@ -94,3 +94,60 @@ static func winter(area: int, second: bool) -> ArrayMesh:
 
 static func truss_colour(area: int) -> Color:
 	return STONE if area in [3,7] else IRON
+
+# Outer parapet silhouette, dimensioned in metres. Kept through the handoff
+# to the roof impostor so the variation survives at the end of the street.
+static func attic(area: int) -> ArrayMesh:
+	var m := K.new()
+	m.lod_error = .21
+	if area in [0,4,5]:
+		# Stair and laboratory penthouses. Clerestory top slopes towards
+		# the inner gutter. The studio gets a horizontal slatted screen.
+		var x := 3.81 if area==0 else 0.
+		var w := [2.63,4.71,6.91][0 if area==0 else area-3] as float
+		var h := 3.31 if area==0 else 2.78
+		var a := Vector3(x-w,-.28,10.11)
+		var b := Vector3(x+w,-.28,10.11)
+		var d := Vector3.FORWARD*(2.42 if area==0 else 1.91)
+		var u := Vector3.UP*h
+		var v := Vector3.UP*(h-.64)
+		m.face(a,b,b+u,a+u,STONE if area==0 else WINDOW,K.STONE if area==0 else K.GLASS)
+		m.face(a+d,a,a+u,a+d+v,STONE,K.STONE)
+		m.face(b,b+d,b+d+v,b+u,STONE,K.STONE)
+		m.face(b+d,a+d,a+d+v,b+d+v,IRON,K.METAL)
+		m.face(a+u,b+u,b+v+d,a+v+d,ICE,K.SNOW)
+		m.beam(a+u,b+u,.22,.34,ICE,K.SNOW)
+		if area==5:
+			for j in 3: m.beam(a+u*(.36+.19*j),b+u*(.36+.19*j),.26,.21,IRON)
+		else:
+			for j in 3:
+				var p := a.lerp(b,j*.36+.14)
+				m.beam(p,p+u,.23,.29,TILE,K.PAINT)
+	elif area==1:
+		# Stepped attic wall on flat station depots.
+		for i in range(-2,3):
+			var h := 3.84-1.25*absi(i)
+			m.box(Vector3(i*3.,h*.5-.11,9.97),Vector3(3.,h+.24,.76),OXIDE,K.OXIDE)
+			m.box(Vector3(i*3.,h+.051,9.97),Vector3(3.09,.16,.96),ICE,K.SNOW)
+	else:
+		# Exterior ridge walk, framing the north lights or barrel ends.
+		# The heat plant has a tall flue bank instead of a transfer beam.
+		if area==6:
+			for j in 3:
+				var p := Vector3(j*1.35-2.,-.23,8.68)
+				var h := 4.+j*1.74
+				m.taper(p,h,.52,.38,IRON,K.OXIDE,6)
+				m.taper(p+Vector3.UP*(h-.12),.27,.46,.46,OXIDE,K.OXIDE,6)
+		else:
+			var w := 8.63 if area==2 else 9.32
+			var h := 4.38 if area==7 else 3.22
+			for hand in [-1.,1.]:
+				var p := Vector3(w*hand,-.36,10.62)
+				m.beam(p,p+Vector3.UP*(h+.27),.37,.42,IRON)
+				m.beam(p+Vector3.UP*h,p+Vector3(0,.16,-1.26),.265,.34,IRON)
+			m.box(Vector3(0,h-.44,10.63),Vector3(w*2.+.55,.81,.58),OXIDE if area==3 else TILE,K.PAINT)
+			m.box(Vector3(0,h,10.63),Vector3(w*2.+.83,.14,.79),ICE,K.SNOW)
+			m.fine_detail = true
+			for j in 7:
+				m.jamb(Vector3(w*(j-3)*.304,h-.46,10.94),Vector3(.105,.75,.13),IRON,K.METAL)
+	return m.bake()
