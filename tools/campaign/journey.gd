@@ -1,0 +1,480 @@
+extends SceneTree
+## Use an empty XDG_DATA_HOME. No progress or choice flags are written by
+## this runner. Long walks are shortened by repositioning only the test
+## player at authored approaches. Rides and mechanisms run on game time.
+var game
+var p
+var c
+var pad
+var ui
+var story
+var save
+var clicks := 0
+var flags := OS.get_cmdline_user_args()
+var deep := flags.has("--deep")
+var other := flags.has("--other")
+var together := flags.has("--together")
+var rate := 30 if flags.has("--hz30") else 60
+var began := 0
+var session := 0
+var entries := 0
+
+func _initialize():
+	assert(flags.has("--story-test") and OS.get_environment("XDG_DATA_HOME").contains("campaign-"))
+	Engine.physics_ticks_per_second = rate
+	call_deferred("_run")
+
+func frames(n:=3):
+	for j in n: await process_frame
+
+func finger(at: Vector2,down: bool,index:=6):
+	var ev := InputEventScreenTouch.new()
+	ev.index=index
+	ev.pressed=down
+	ev.position=at
+	root.push_input(ev,true)
+
+func tap(at: Vector2):
+	clicks+=1
+	finger(at,true)
+	finger(at,false)
+	await frames()
+
+func button(key: String):
+	assert(ui.regions.has(key),key+" "+str(ui.regions.keys()))
+	await tap(ui.regions[key].get_center())
+
+func sync():
+	ui.sync()
+	await frames(2)
+
+func arrive(at: Vector3):
+	if c.active: c.stream(at)
+	p.position=at
+	p.velocity=Vector3.ZERO
+	await frames(6)
+	await sync()
+
+func aim(at: Vector3):
+	var d: Vector3 = (at-p.camera.global_position).normalized()
+	p.rotation.y = atan2(-d.x,-d.z)
+	p.camera.rotation.x = asin(d.y)
+	await sync()
+
+func act(key: String):
+	await sync()
+	assert(ui.available(key),key+" "+str(p.position)+" "+ui.chart.door)
+	await tap(pad.ACTIONS[key]*ui.size)
+
+func enter(resume:=false):
+	if resume:
+		game.return_to_city()
+	else: assert(change_scene_to_file("res://native/main.tscn")==OK)
+	await frames(4)
+	var start = current_scene.ui.touch
+	await tap(start.buttons[0][0].get_center())
+	assert(current_scene.ui.menu=="map")
+	for b in start.buttons:
+		if b[1]==KEY_8:
+			await tap(b[0].get_center())
+			break
+	await frames(5)
+	bind()
+
+func bind():
+	game=current_scene
+	p=game.player
+	c=game.districts
+	pad=game.get_node("TouchControls")
+	ui=pad.overlay
+	story=game.get_node("Campaign")
+	save=story.memory
+	entries+=1
+
+func travel(id: int):
+	if not game.transit.opened: game.transit.toggle()
+	assert(game.transit.opened)
+	game.transit.choose(id)
+	await frames(7)
+	assert(c.district==id and c.active and not game.transit.opened)
+	await sync()
+
+func reopen():
+	var old: Dictionary = save.data.duplicate(true)
+	var mark: int = c.district if c.active else -1
+	assert(game.world.save_world())
+	await enter(true)
+	assert(JSON.parse_string(JSON.stringify(old))==JSON.parse_string(JSON.stringify(save.data)))
+	if mark>=0: await travel(mark)
+	print("RELOAD ",save.id()," district=",mark," slot=",game.save_slot)
+
+func backtrack(local: int, earlier: int):
+	var count: int = save.data.log.size()
+	for i in 2:
+		await travel(earlier)
+		await travel(local)
+		assert(save.data.log.size()==count and story.opened.is_empty())
+	print("REVISIT ",local," via ",earlier," twice")
+
+func switch_to(number: int):
+	await act("LOG")
+	await button("TICKET")
+	await button("SLOTS")
+	await button("SL"+str(number))
+	await button("LOAD_TICKET")
+	await frames(7)
+	bind()
+	assert(game.save_slot==ui.book.Slots.KEYS[number])
+
+func audit():
+	var conclusion: String = save.ending()
+	await reopen()
+	for i in [3,2,1,0]:
+		if i!=3: await travel(0 if i==0 else i+7)
+		await meet(i)
+		var line: String = story.cached.line
+		assert(story.L.LINES[line][0]==["semyon","vera","jun","ruta"][i])
+		await say("visit",0,true)
+		assert(save.ending()==conclusion)
+	await switch_to(1)
+	assert(save.data.is_empty() and not c.active and not game.mission.completed)
+	await say("spool",1)
+	await switch_to(0)
+	assert(save.id()=="free" and save.ending()==conclusion)
+	await travel(0)
+	print("SLOTS independent, all four afterwords, restored ",conclusion)
+
+func meet(id: int):
+	var actor = ui.book.person(id)
+	assert(actor!=null)
+	for side in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
+		await arrive(actor.global_position+Vector3.UP+side*1.45)
+		if story.cached.actor==actor: return
+	assert(false,"No clear approach for "+str(id))
+
+func say(event: String, choice:=0, cancel_first:=false):
+	await sync()
+	print("OFFER ",event," at ",p.position," got ",story.cached.event," / ",story.cached.goal)
+	assert(story.cached.event==event and ui.book.action=="OPEN_TICKET" and ui.case_box.has_area())
+	var before: String = save.id()
+	var lens: float = p.camera.fov
+	if event in ["archive","rift"]:
+		await act("USE")
+	else: await tap(ui.case_box.get_center())
+	assert(paused and ui.sheet=="LINE" and not story.opened.is_empty())
+	if cancel_first:
+		await frames(5)
+		await button("CLOSE")
+		assert(not paused and is_equal_approx(lens,p.camera.fov) and save.id()==before and story.opened.is_empty())
+		await sync()
+		await tap(ui.case_box.get_center())
+	await button("CH"+str(choice))
+	if story.confirm>=0:
+		assert(paused and save.id()==before)
+		await button("KEEP")
+	assert(not paused and ui.sheet=="" and story.opened.is_empty() and pad.touches.is_empty())
+	if event!="visit" and save.id()!=before:
+		print("EP ",before," ",Engine.get_physics_frames()-began," ticks @",rate," -> ",save.id())
+		began = Engine.get_physics_frames()
+	await sync()
+
+func _north():
+	assert(save.data.is_empty() and game.mission.stage==0 and not c.active)
+	if deep:
+		assert(not story.begin("rift"))
+		await act("VIEW")
+		assert(p.shoulder.enabled)
+		await sync()
+		var stick: Vector2 = ui.stick_pos+Vector2(48,10)
+		finger(stick,true,1)
+		finger(ui.size*.5,true,2)
+		finger(pad.ACTIONS.RUN*ui.size,true,3)
+		assert(pad.touches.size()==3 and p.touch_sprint and p.touch_move.length()>.1)
+		await tap(ui.case_box.get_center())
+		assert(paused and pad.touches.is_empty() and p.touch_move==Vector2.ZERO and not p.touch_sprint)
+		for j in [1,2,3]: finger(stick,false,j)
+		await button("CH1")
+		assert(story.confirm==1)
+		await button("NO")
+		await button("CLOSE")
+		assert(not paused and save.data.is_empty())
+		await act("VIEW")
+		assert(not p.shoulder.enabled)
+	await say("spool",int(other),true)
+	assert(game.get_node("Weather").mode==2)
+	await arrive(Vector3(-2,1,-7))
+	assert(game.mission.stage==1)
+	await arrive(Vector3(-7,1,12))
+	await aim(Vector3(-5,1.2,12))
+	await act("USE")
+	assert(game.mission.stage==2)
+	await arrive(Vector3(-4.98,1,3))
+	await aim(Vector3(-5.1,1.4,1))
+	await act("BREAK")
+	assert(game.mission.stage==3 and save.flag("gap"))
+	await act("REWIND")
+	assert(save.flag("restore") and game.structure.bodies.is_empty())
+	await say("breach")
+	if deep:
+		await reopen()
+		assert(save.flag("restore") and game.mission.stage==3)
+	for place in (["work","flat"] if other else ["flat","work"]):
+		var door := Vector3(-15,1.3,-.5) if place=="flat" else Vector3(15,1.3,8.5)
+		await arrive(door+Vector3(0,-.36,1.94))
+		await aim(door)
+		await act("USE")
+		await arrive(door+Vector3(0,-.36,-2.))
+		var desk = p.interior_world.active
+		var part := 0 if place=="flat" else 2
+		assert(story.cached.event=="")
+		await arrive(desk.to_global(Vector3(0,1,1.52)))
+		await aim(desk.to_global(desk.point(part)))
+		assert(desk.aim(p)==part)
+		await act("USE")
+		assert(desk.target[part])
+		await say(place)
+		await frames(ceili(rate*.5))
+		await aim(desk.to_global(desk.point(part)))
+		assert(desk.aim(p)==part)
+		await act("REWIND")
+		assert(not desk.target[part] and save.flag(place))
+	await say("rooms",int(not other))
+	await arrive(Vector3(-3.6,1,19))
+	assert(game.mission.completed)
+	await travel(0)
+	await meet(0)
+	if deep:
+		await sync()
+		await tap(ui.case_box.get_center())
+		assert(paused)
+		p.position+=Vector3.RIGHT*6.
+		await frames(4)
+		assert(not paused and story.opened.is_empty() and save.id()=="passenger")
+		await meet(0)
+	await say("passenger",int(other),true)
+	for district in [0,5 if other else 1,3]:
+		if c.district!=district: await travel(district)
+		await arrive(c.relay(district)+Vector3.UP)
+		assert(c.signals&(1<<district))
+	if deep:
+		await sync()
+		await tap(ui.case_box.get_center())
+		await button("CH0")
+		assert(paused and story.confirm==-1 and not story.hint.is_empty())
+		await button("CLOSE")
+	await say("receiver",1)
+	assert(c.signals==255 and save.id()=="reader")
+
+func _run():
+	root.disable_3d=true
+	await enter()
+	session=Engine.get_physics_frames()
+	began=session
+	await _north()
+	if deep:
+		await backtrack(3,0)
+		await reopen()
+	await _capital()
+	if deep:
+		await backtrack(8,3)
+		await reopen()
+	await _canal()
+	if deep:
+		await backtrack(9,8)
+		await reopen()
+	await _bells()
+	if deep: await audit()
+	assert(save.id()=="free")
+	print("PASS main.tscn ",save.ending()," rate=",rate," touches=",clicks," loads=",entries," ticks=",Engine.get_physics_frames()-session)
+	game.queue_free()
+	await frames(8)
+	quit()
+
+func _capital():
+	await travel(8)
+	await meet(1)
+	await say("reader",int(other),true)
+	var a = c.chapter
+	await arrive(a.HUB+a.exchange.ENTRY)
+	await act("USE")
+	assert(a.direction==a.exchange.RIDING)
+	for tick in rate*52:
+		if a.clock-a.exchange.arrival>(18. if other else 6.4): break
+		await process_frame
+	assert(save.flag("on_air"))
+	if other: await say("late")
+	else: await say("coach",1,true)
+	for tick in rate*32:
+		if a.direction==0: break
+		await process_frame
+	assert(a.direction==0)
+	if other:
+		await arrive(story.GALLERY)
+		var model = a.nearby_gallery()
+		assert(model and model.exhibit==0)
+		for i in 3: await act("USE")
+		assert(model.exhibit==3)
+		await say("model")
+		await arrive(Vector3(8000,1,43))
+	var room = a.nearby_venue()
+	assert(room!=null)
+	await arrive(room.to_global(Vector3(0,1,1.25)))
+	for i in (5 if other else 4): await act("USE")
+	await say("catalogue",int(together))
+	await _roof(a)
+
+func _roof(a):
+	if a.stage==0: await arrive(c.relay(8)+Vector3.UP)
+	assert(a.stage==1)
+	if c.seconds>0.: await frames(ceili(c.seconds*rate)+5)
+	await arrive(a.HUB+a.LIFT)
+	await act("USE")
+	await frames(rate*5+10)
+	assert(a.stage==2)
+	await arrive(a.HUB+a.ARCHIVE)
+	await say("archive",int(other),true)
+	assert(a.stage==3 and a.ending==("rewind" if other else "send"))
+
+func _stop(x: float,z: float):
+	await arrive(Vector3(x,1,z))
+	await act("USE")
+
+func _ride(x: float,z: float):
+	await _stop(x,z)
+	assert(c.line.aboard)
+	await frames(ceili(c.line.TIME*rate)+8)
+	assert(not c.line.aboard and not c.canal.riding)
+
+func _canal():
+	await travel(9)
+	if other: await _stop(12026,34)
+	await meet(2)
+	await say("lantern",int(other or together))
+	var port = c.canal.port(c)
+	await arrive(port.to_global(Vector3(0,.81,12.*port.bank)))
+	await act("USE")
+	assert(port.aboard)
+	if not other: await say("water")
+	await frames(ceili(port.DURATION*rate)+8)
+	assert(not c.canal.riding and save.flag("afloat"))
+	await say("crossing",int(other))
+	for i in 3:
+		if c.canal.step==3: break
+		var before: int = c.canal.step
+		await arrive(c.canal.target()+Vector3.UP)
+		assert(c.canal.step==before+1)
+	var yard := not other
+	var z := 300. if yard else -300.
+	await _stop(12011.4 if yard else 12004.6,32)
+	assert(c.line.aboard)
+	await frames(2*rate)
+	await say("express",int(yard))
+	await frames(ceili(c.line.TIME*rate)+4)
+	assert(not c.line.aboard)
+	await _stop(11980,z)
+	assert(c.line.grid==save.data.paths.first)
+	await _stop(12024,z)
+	assert(c.line.machines==save.data.paths.first)
+	await say("rescue")
+	await _ride(12004.6,z)
+	await _ride(12004.6 if yard else 12011.4,32)
+	await _stop(11980,-z)
+	assert(c.line.grid==3)
+	await _ride(12004.6,-z)
+	await _stop(12008,32)
+	assert(c.line.grid==7)
+	await say("shift",int(together))
+	assert(c.noctis_open())
+
+func _bells():
+	await travel(10)
+	if deep: await backtrack(10,9)
+	var n = c.night_city
+	for j in 3:
+		await _stop(16000+100*j,87.5)
+		assert(n.streets.bits&(1<<j))
+		if j<2:
+			await _stop(16000 if j==0 else 16089,12 if j==0 else 18)
+			await _stop(16000+100*j,-31)
+			assert(n.court==j+1)
+	for j in [2,1,0]:
+		await _stop(16000+100*j,87.5)
+		assert(n.streets.delivery==3-j)
+	await meet(3)
+	await say("press",int(not other))
+	await _stop(16000,-31)
+	assert(n.court==1)
+	var t = n.tower
+	await arrive(t.to_global(t.LAND+Vector3.UP))
+	await act("USE")
+	await frames(rate*6+12)
+	assert(p.position.y>30.)
+	for where in [t.ARCHIVE,t.DOME,t.DOME]:
+		await arrive(t.to_global(where+Vector3.UP))
+		await act("USE")
+	assert(t.bits==3)
+	await say("mirror")
+	if not other:
+		await arrive(t.to_global(t.ARCHIVE+Vector3.UP))
+		await say("letter")
+	await arrive(t.to_global(t.BELL+Vector3.UP))
+	await act("USE")
+	assert(t.bits==7)
+	await say("peal",2 if other else 0)
+	assert(save.id()=="peal" and save.data.sequence==0)
+	for i in ([0,1,2] if other else [2,1,0]): await say("peal",i)
+	await arrive(t.to_global(t.LAND+Vector3.UP*33.))
+	await act("USE")
+	await frames(rate*6+12)
+	assert(p.position.y<3.)
+	await _stop(16100,-31)
+	assert(n.court==2)
+	await _stop(16211,10)
+	await arrive(Vector3(16200,1,-31))
+	assert(n.progress==3 and save.harmony()==together)
+	await say("rift",2 if together else int(other),true)
+	assert(n.progress==4 and save.ending()==("chorus" if together else ("stay" if other else "depart")))
+	if deep:
+		await reopen()
+		n = c.night_city
+		assert(n.progress==4 and save.data.checkpoint.event=="rift")
+	await say(save.ending())
+	if together:
+		await _stop(16200,38)
+		assert(n.court==1)
+		t = n.tower
+		await arrive(t.to_global(t.LAND+Vector3.UP))
+		await act("USE")
+		await frames(rate*6+10)
+		await arrive(t.to_global(t.WEST+Vector3.UP))
+		await act("USE")
+		assert(p.position.y>60.)
+		await arrive(t.to_global(t.ROOF+Vector3(0,1,-6)))
+		await act("USE")
+		assert(t.bits==15)
+	elif other:
+		await travel(0)
+		await arrive(Vector3(-7,1,12))
+		await aim(Vector3(-5,1.2,12))
+		await act("USE")
+		await arrive(Vector3(-15,.94,-2.5))
+		assert(p.interior_world.inside)
+	else:
+		await travel(8)
+		var a = c.chapter
+		await arrive(a.HUB+a.exchange.ENTRY)
+		await act("USE")
+		for i in 45*rate:
+			if a.clock-a.exchange.arrival>=6.4: break
+			await process_frame
+		assert(a.direction==a.exchange.RIDING)
+	await say("answer")
+	await say("credits")
+	if c.aurelia:
+		for i in 36*rate:
+			if c.chapter.direction==0: break
+			await process_frame
+		assert(c.chapter.direction==0)
+	await travel(10)
+	await meet(3)
+	await say("visit")
