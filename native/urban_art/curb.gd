@@ -19,6 +19,13 @@ static func load_stock(kit) -> ShaderMaterial:
 static func at(p: Vector3, yaw: float, scale := 1.) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale),p)
 
+# Face 3 owns the service drive. Reserve the opposite half of its
+# return for planting and seating even after the corner turns through PI.
+static func garden_side(lot: Plan.Lot) -> float:
+	if lot.turn%2==0:
+		return -signf(lot.bearing.z.z)*(1. if lot.seed%2 else -1.)
+	return -signf(lot.base.z)
+
 static func winter(kit, body: Node3D):
 	var key := Vector2i(roundi(body.position.x*.01),roundi(body.position.z*.01))
 	if key in [Vector2i.ZERO,Vector2i(0,1)]: return
@@ -34,11 +41,11 @@ static func winter(kit, body: Node3D):
 				kit.place(body,"StreetHydrant",at(Vector3(sx*13.51,-.091,sz*35.2),sx*1.2),47.)
 			continue
 		# Outside the largest 24 m return and its 1.6 m service stair.
-		var seat := Vector3(sx*44.1,-.091,sz*23.68)
+		var seat := Vector3(sx*44.1,-.091,lot.base.z+garden_side(lot)*5.32)
 		if lot.frontage!=1:
 			kit.place(body,"StreetBench",at(seat,sx*PI*.5,1.09),57.)
 		if lot.frontage==2:
-			kit.place(body,"StreetBed",at(seat+Vector3.BACK*sz*1.41,sx*PI*.5),43.)
+			kit.place(body,"StreetBed",at(seat+Vector3.BACK*garden_side(lot)*1.41,sx*PI*.5),43.)
 
 static func avenue(kit, body: Node3D, zone: int):
 	if body.has_meta("street_terrace") or not body.has_meta("parcels"): return

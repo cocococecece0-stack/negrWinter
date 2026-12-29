@@ -82,8 +82,9 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 		if area in [0,1,4,5]:
 			for lot in city.tiles[cell].get_meta("parcels"):
 				if lot.frontage!=1: continue
+				var side := preload("res://native/urban_art/curb.gd").garden_side(lot)
 				for j in 2:
-					var p := tile+Vector3(signf(lot.base.x)*45.82,-.113,signf(lot.base.z)*(22.27+3.68*j))
+					var p := tile+Vector3(signf(lot.base.x)*45.82,-.113,lot.base.z+side*(6.73-3.68*j))
 					var scale := .43+.091*j
 					trees.append(Transform3D(Basis(Vector3.UP,(lot.seed%9)+1.86*j).scaled_local(Vector3.ONE*scale),p))
 

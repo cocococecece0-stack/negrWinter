@@ -33,8 +33,10 @@ def group(name,objects):
     o=objects[0];o.name=name+('Far' if far else '')
     bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
     m=o.data
-    lo=[min(p.co[i] for p in m.vertices) for i in range(3)]
-    hi=[max(p.co[i] for p in m.vertices) for i in range(3)]
+    # Decimation can leave isolated vertices. glTF only exports face corners.
+    surface={loop.vertex_index for loop in m.loops}
+    lo=[min(m.vertices[k].co[i] for k in surface) for i in range(3)]
+    hi=[max(m.vertices[k].co[i] for k in surface) for i in range(3)]
     m.transform(Matrix.Translation(Vector((-(lo[0]+hi[0])*.5,-(lo[1]+hi[1])*.5,-lo[2]))))
     # Spatially isolate the AO bake. Re-centre all origins at ground level on export.
     for old in sc.objects:old.hide_render=(old!=o)
