@@ -1,0 +1,114 @@
+name: PR86 district coverage east
+on:
+  push:
+    branches: ['qa/pr86-coverage-east-20261229']
+    paths: ['.github/workflows/gallery.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot and Mesa
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+      - name: Render real high resolution Godot views
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export WINTER_CAPTURES="$PWD/docs/qa/pr86-coverage-east"
+          mkdir -p "$WINTER_CAPTURES"
+          cat > /tmp/gallery-driver.gd <<'GDSCRIPT'
+          extends SceneTree
+          const VIEWS := [
+          	["xinhai-east-bank",9,Vector3(49,2.1,56),Vector3(49,3,-26),0],
+          	["xinhai-garden-walk",9,Vector3(-10,1.65,-270),Vector3(5,5,-307),2],
+          	["xinhai-port-side",9,Vector3(5,1.65,350),Vector3(16,4,290),3],
+          	["noctis-silence-court",10,Vector3(1,2,4),Vector3(0,8,37),0],
+          	["noctis-belfry-court",10,Vector3(99,2,6),Vector3(100,13,40),1],
+          	["noctis-rift",10,Vector3(200,3,8),Vector3(200,12,38),2],
+          ]
+          var demo
+          
+          func _initialize():
+          	call_deferred("_run")
+          
+          func _run():
+          	demo=load("res://native/morozov_destructible_demo.tscn").instantiate()
+          	demo.sandbox_run=true
+          	root.add_child(demo)
+          	demo.world.transient=true
+          	demo.mission._set_stage(3)
+          	demo.mission._process(.016)
+          	var city=demo.districts
+          	city.signals=255
+          	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
+          	demo.player.viewmodel.hide()
+          	demo.get_node("MissionHUD").hide()
+          	demo.get_node("TouchControls").hide()
+          	var out := OS.get_environment("WINTER_CAPTURES")
+          	for v in VIEWS:
+          		if not city.active or city.district!=v[1]:
+          			assert(city.travel(v[1]))
+          		var home: Vector3=city.point(v[1])
+          		if v[1]==10:
+          			city.night_city.visit(v[4])
+          			home=city.night_city.HUB
+          		elif v[1]==9:
+          			city.line.sky.select(v[4])
+          		elif v[1]==8:
+          			city.chapter.lighting(v[4]!=0,false)
+          			city.chapter.set_rain(v[4]==2,false)
+          		else:
+          			demo.get_node("Weather").set_weather(v[4])
+          		demo.player.set_physics_process(false)
+          		var cam: Camera3D=demo.player.camera
+          		demo.player.rotation=Vector3.ZERO
+          		demo.player.position=home+v[2]-cam.position
+          		cam.fov=68.
+          		city.stream(demo.player.position)
+          		cam.look_at(home+v[3])
+          		for frame in 20: await RenderingServer.frame_post_draw
+          		var frame := root.get_texture().get_image()
+          		assert(frame.get_width()>=1280)
+          		assert(frame.save_jpg(out.path_join(v[0]+".jpg"),.97)==OK)
+          		print("GALLERY ",v[0]," ",frame.get_size()," ",demo.player.position," camera_far=",cam.far)
+          		var counts := {"near":0,"far":0,"culled":0,"cells":0}
+          		for kit in get_nodes_in_group("architecture_orders"):
+          			counts.cells += kit.owners.size()
+          			for records in kit.owners.values():
+          				for rec in records:
+          					var key := String(rec[5])
+          					counts["culled" if key.is_empty() else ("far" if key.ends_with("Far") else "near")] += 1
+          		print("LOD ",v[0]," ",counts)
+          	demo.free()
+          	quit(0)
+          GDSCRIPT
+          godot --headless --import >/tmp/import.log 2>&1
+          tail -20 /tmp/import.log
+          if grep -Ei 'script error|parse error|shader error' /tmp/import.log; then exit 1; fi
+          timeout 2200 xvfb-run -a godot --path "$PWD" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method mobile --resolution 1440x810 --script /tmp/gallery-driver.gd -- --touch 2>&1 | tee "$WINTER_CAPTURES/capture.txt"
+      - name: Publish actual gameplay frames
+        if: always()
+        run: |
+          set -euo pipefail
+          d="docs/qa/pr86-coverage-east"
+          compgen -G "$d/*.jpg" >/dev/null
+          printf '%s\n' 'Gameplay tree: 52026ce2245880b978308c2400636051bb0c2c72. Godot 4.7.2 Mobile software Vulkan. 1440x810 requested, no image generation, no retouching, no physical iPhone.' > "$d/source.txt"
+          git config user.name "negrWinter QA"
+          git config user.email "qa@users.noreply.github.com"
+          git add "$d"
+          git commit -m "QA: PR86 new east district coverage"
+          git push origin HEAD:refs/heads/qa/pr86-coverage-east-20261229
