@@ -12,6 +12,7 @@ const KEY := "xinhai_grid"
 const HEIGHT := 8.
 const Passage = preload("res://native/transport/passage.gd")
 const TIME := Passage.EXPRESS
+var audio := preload("res://native/transport/audio.gd").new()
 var entry := Vector3.ZERO
 var display := Label3D.new()
 const Yard = preload("res://native/xinhai_yard.gd")
@@ -183,8 +184,10 @@ func _physics_process(dt: float):
 	if not moving(): return
 	elapsed = minf(TIME,elapsed+dt)
 	var t := Passage.travel(elapsed,TIME,Passage.LOCK)
+	var last_z := car.position.z
 	car.position.z = lerpf(STOPS[station],STOPS[destination],t)
 	_pose(elapsed,dt)
+	audio.carriage(car,(car.position.z-last_z)/dt,Passage.gates(elapsed))
 	var player = city.scene.player
 	if aboard: player.global_position = to_global(Passage.express_rider(elapsed,entry,car.position.z))
 	if elapsed<TIME: return

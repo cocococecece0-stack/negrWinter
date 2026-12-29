@@ -24,6 +24,7 @@ var ending := ""
 var ride := 0.0
 var direction := 0
 var train: Node3D
+var engines := {}
 var clock := 0.0
 var pulse := 0.0
 var marker: MeshInstance3D
@@ -465,6 +466,7 @@ func _build_life():
 		if i % 3 == 0:
 			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
 			fleet.mount(self,actor,i,paint)
+			engines[i] = preload("res://native/transport/audio.gd").new()
 			var hull := AnimatableBody3D.new()
 			hull.sync_to_physics = false
 			hull.collision_layer = 0
@@ -527,6 +529,10 @@ func _update_life(dt: float):
 			# the player during the archive's four-second reverse playback.
 			var solid := actor.visible and distance<28. and not reversing
 			contact[i].collision_layer = 1 if solid else 0
+			if solid:
+				engines[i].road(actor,flow.state[i].y,flow.state[i].w>.5,raining,dt)
+			else:
+				engines[i].silence()
 			if (night or raining) and actor.visible and distance<runner_up:
 				if distance<nearest:
 					second = first

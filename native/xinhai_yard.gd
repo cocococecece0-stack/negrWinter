@@ -18,6 +18,7 @@ var strides := [0.,0.]
 var powered := false
 var running := false
 var clock := 0.
+var van
 
 func _solid(city, at: Vector3, size: Vector3):
 	var body := StaticBody3D.new()
@@ -76,6 +77,9 @@ func setup(city, flag: int):
 		var iron = preload("res://native/xinhai_shipyard_steel.gd")
 		iron.place(machine,iron.new().hoist(),"TravellingCrane",108.)
 		var port := preload("res://native/xinhai_shipyard.gd").new()
+		van = preload("res://native/transport/service.gd").new()
+		van.yard = true
+		add_child(van)
 		port.name = "Shipyard"
 		port.city = city
 		add_child(port)
@@ -111,6 +115,7 @@ func _point(index: int, side: int) -> Vector3:
 
 func advance(dt: float, visitor: Vector3):
 	visible = visitor.length_squared()<125.*125.
+	if van: van.yard_step(dt,visitor,running)
 	if not visible: return
 	if running:
 		clock = fmod(clock+dt,12.)

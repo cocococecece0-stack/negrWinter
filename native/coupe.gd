@@ -4,6 +4,7 @@ extends Node3D
 const Handling = preload("res://native/transport/handling.gd")
 var handling := Handling.new()
 var surface := Handling.Road.ASPHALT
+var audio := preload("res://native/transport/audio.gd").new()
 var city
 var occupied := false
 var cockpit := false
@@ -83,6 +84,7 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 
 func park():
 	occupied = false
+	audio.silence()
 	handling.reset()
 	steering = 0.
 	column.rotation.z = 0.
@@ -107,5 +109,6 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
+	if occupied: audio.road(self,velocity,handling.braking,wet,dt)
 	for l in head:
 		l.visible = occupied
