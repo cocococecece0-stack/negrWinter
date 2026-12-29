@@ -81,6 +81,8 @@ func run() -> void:
 	game.travel(0)
 	touch.update_state()
 	touch.press(KEY_E)
+	check(game.car.swinging!=0,"reserved approach")
+	for tick in 140: game.move(1./60.)
 	check(game.car.occupied and not game.hero.visible,"touch door opens on foot")
 	touch.update_state()
 	var exposes_brake := false
@@ -99,6 +101,7 @@ func run() -> void:
 		game.move(dt)
 	touch.simulate(2,Vector2.ZERO,false)
 	touch.press(KEY_E)
+	for tick in 60: game.move(1./60.)
 	check(not game.car.occupied and game.hero.visible,"brake then exit from native touch controls")
 	game.free()
 	if failed.is_empty():

@@ -18,7 +18,7 @@ const WHEEL_Z := [-1.35,1.28]
 var car
 var trim:=StandardMaterial3D.new()
 var interior:=StandardMaterial3D.new()
-var seats:=StandardMaterial3D.new()
+var seats:=ShaderMaterial.new()
 var lens:=StandardMaterial3D.new()
 var rotor:=StandardMaterial3D.new()
 var plate:=StandardMaterial3D.new()
@@ -182,7 +182,7 @@ func wheel_model(pivot:Node3D,s:float)->void:
 		var prof:Vector2=tyre_sections[i].lerp(tyre_sections[i+1],k-i)
 		var groove:=.0023*smoothstep(.63,.90,absf(sin(angle*43.+prof.x*25.)))*smoothstep(.411,.437,prof.y)
 		return Vector3(prof.x,cos(angle)*(prof.y-groove),sin(angle)*(prof.y-groove))
-	surface(tyre_sample,96,26,car.rubber,pivot,true)
+	surface(tyre_sample,64 if OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch") else 96,18,car.rubber,pivot,true)
 	# Machined alloy concave rim, rotor and structural spokes.
 	var circles:=[Vector2(.158,.272),Vector2(.182,.279),Vector2(.180,.329),
 		Vector2(.162,.336),Vector2(.146,.324),Vector2(.142,.303),Vector2(.094,.284)]
@@ -192,7 +192,7 @@ func wheel_model(pivot:Node3D,s:float)->void:
 		var i:=mini(floori(k),circles.size()-2)
 		var p:Vector2=circles[i].lerp(circles[i+1],k-i)
 		return Vector3(s*p.x,cos(a)*p.y,sin(a)*p.y)
-	surface(rim_sample,64,18,car.metal,pivot,s<0)
+	surface(rim_sample,48,12,car.metal,pivot,s<0)
 	var disc:=CylinderMesh.new()
 	disc.top_radius=.278
 	disc.bottom_radius=.278
@@ -248,6 +248,8 @@ func _cut_doors(shell: MeshInstance3D):
 		var door := Node3D.new()
 		root.add_child(door)
 		door.position = -root.position
+		var moving := preload("res://native/transport/carriage.gd")._body(root,"DoorVolume")
+		preload("res://native/transport/carriage.gd")._box(moving,Vector3(-side*.067,.191,.566),Vector3(.18,.84,1.15))
 		var v0 := (8. if side>0 else 39.)/60.
 		var skin := func(u: float,v: float): return body_point(.36+.26*u,v0+13.*v/60.)
 		surface(skin,26,13,car.paint,door,true)
@@ -292,7 +294,9 @@ func build(vehicle:Node3D)->void:
 	car=vehicle
 	car.material(trim,Color("182126"),.42,.14)
 	car.material(interior,Color("352d26"),.76,.06)
-	car.material(seats,Color("514537"),.75,.02)
+	seats.shader = preload("res://native/transport/cloth.gdshader")
+	for map in ["diff","nor_gl","arm"]:
+		seats.set_shader_parameter(map,load("res://assets/interior_world/"+map+".jpg"))
 	car.material(lens,Color("607685"),.15,.38)
 	car.material(rotor,Color("444952"),.53,.61)
 	car.material(plate,Color("d7d3c2"),.48,.08)
@@ -339,6 +343,13 @@ func build(vehicle:Node3D)->void:
 		oval(Vector3(s*.37,.83,.11),Vector3(.48,.19,.57),seats,car)
 		var back:=oval(Vector3(s*.37,1.06,.37),Vector3(.48,.54,.22),seats,car)
 		back.rotation.x=-.18
+		for edge in [-1.,1.]:
+			var x: float = .37*s+.193*edge
+			var rib := oval(Vector3(x,1.06,.288),Vector3(.11,.496,.18),interior,car,12,7)
+			rib.rotation.x = -.18
+			oval(Vector3(x,.874,.094),Vector3(.116,.141,.47),interior,car,12,7)
+			rod([Vector3(x,1.245,.233),Vector3(x,1.063,.197),Vector3(x,.881,.187)],.0045,trim,car)
+			rod([Vector3(.37*s+edge*.066,1.178,.38),Vector3(.37*s+edge*.066,1.302,.402)],.008,car.metal,car)
 		oval(Vector3(s*.37,1.28,.40),Vector3(.23,.20,.17),interior,car)
 		oval(Vector3(s*.65,.945,-.42),Vector3(.18,.21,.41),interior,car)
 		var door: Node3D = car.leaves[s].get_child(0)
@@ -364,15 +375,35 @@ func build(vehicle:Node3D)->void:
 		# Light capsules follow the bonnet shoulder and wrap around corners.
 		var front:Array=[Vector3(s*.34,.789,-2.177),Vector3(s*.61,.811,-2.136),
 			Vector3(s*.79,.834,-2.029),Vector3(s*.90,.848,-1.88)]
+		# Offset the lenses along the shoulder normal. Previously both
+		# emission strips were enclosed by the larger opaque gasket.
 		rod(front,.049,trim,car)
-		rod(front,.027,lens,car)
-		var lamp:Array=[]
-		for q in front: lamp.append(q+Vector3(0,.007,-.025))
-		rod(lamp,.012,car.light_material,car)
+		var lamp := []
+		var optic := []
+		for k in front.size():
+			var out := Vector3(s*k*.258,.21,-1.+.198*k).normalized()
+			optic.append(front[k]+out*.042)
+			lamp.append(front[k]+out*.066)
+		rod(optic,.031,lens,car)
+		rod(lamp,.013,car.light_material,car)
+		for k in 2:
+			var centre := Vector3(s*(.448+k*.139),.758,-2.208+.021*k)
+			var ring := []
+			for j in 17:
+				var angle := TAU*j/16.
+				ring.append(centre+Vector3(.05*cos(angle),.042*sin(angle),0))
+			rod(ring,.008,car.metal,car)
+			oval(centre,Vector3(.094,.083,.052),lens,car,12,7)
+			oval(centre+Vector3.FORWARD*.023,Vector3(.051,.043,.018),car.light_material,car,10,6)
+		var seam := []
+		for j in 21:
+			var ratio := j/20.
+			seam.append(body_point(lerpf(.033,.294,ratio),fposmod(s*(.093+.018*ratio),1.))+Vector3.UP*.001)
+		rod(seam,.004,trim,car)
 		var rear:Array=[Vector3(s*.24,.781,2.153),Vector3(s*.58,.812,2.117),
 			Vector3(s*.78,.845,2.011),Vector3(s*.88,.859,1.964)]
 		rod(rear,.047,trim,car)
-		for j in rear.size():rear[j]+=Vector3(0.,.006,.027)
+		for j in rear.size(): rear[j] += Vector3(s*j*.19,.16,1.-j*.21).normalized()*.052
 		rod(rear,.018,car.tail_material,car)
 		var l:=OmniLight3D.new()
 		car.add_child(l)
@@ -386,6 +417,24 @@ func build(vehicle:Node3D)->void:
 	# Dash, steering rim, center console remain visible through glazing.
 	oval(Vector3(0,1.006,-.66),Vector3(1.35,.18,.45),interior,car)
 	oval(Vector3(0,.86,-.02),Vector3(.18,.18,.70),interior,car)
+	# Ribbed pedal pads swing about the hanging arms. Slats, surrounds
+	# and control rings are folded into the existing static trim batches.
+	for x: float in [-.41,-.258]:
+		var pedal := Node3D.new()
+		car.add_child(pedal)
+		car.pedals.append(pedal)
+		pedal.position = Vector3(x,.755,-.437)
+		rod([Vector3.ZERO,Vector3(0,-.128,.046)],.009,car.metal,pedal)
+		var width := .094 if x<-.3 else .055
+		box(Vector3(0,-.145,.053),Vector3(width,.08,.014),car.rubber,pedal)
+		for rib in 4:
+			box(Vector3(0,-.171+rib*.018,.062),Vector3(width*.88,.006,.004),rotor,pedal)
+		batch_materials(pedal,[])
+	for vent: float in [-.557,-.075,.075,.47]:
+		var depth := -.432-absf(vent)*.153
+		box(Vector3(vent,1.025,depth),Vector3(.129,.059,.036),trim,car)
+		for slat in 4:
+			box(Vector3(vent,1.004+slat*.0135,depth+.02),Vector3(.118,.005,.009),rotor,car)
 	var wheel:=TorusMesh.new()
 	wheel.outer_radius=.158
 	wheel.inner_radius=.125

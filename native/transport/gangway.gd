@@ -14,6 +14,8 @@ static func fit(port):
 		var batch := leaf.get_child(0) as MultiMeshInstance3D
 		batch.visibility_range_end = 27.
 		batch.visibility_range_end_margin = 2.
+		var cabin := preload("carriage.gd")
+		cabin._box(cabin._body(leaf,"Tread"),Vector3(0,-.025,side*.7),Vector3(1.66,.082,1.4))
 		port.ramps.append(leaf)
 	pose(port,0.)
 

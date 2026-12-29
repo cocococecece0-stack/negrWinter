@@ -273,6 +273,7 @@ func save_game():
 		profile.set_value("run", key, get(key))
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
+	profile.set_value("run", "pacific", car.checkpoint())
 	profile.save("user://tide.cfg")
 
 
@@ -362,6 +363,12 @@ func setup():
 		weapon = 5
 	if stage == 7:
 		final_sky()
+	if not smoke and not args.has("--mesh-inventory") and car.restore(profile.get_value("run","pacific",{})):
+		hero.position = car.position
+		hero.hide()
+		flying = false
+		yaw = car.heading
+		camera_ready = false
 	ready_to_play = true
 	if smoke and not args.has("--motion-demo"):
 		call_deferred("checks")
@@ -544,6 +551,9 @@ func command(key):
 	if key == KEY_G and ui.menu == "":
 		use_wall()
 		return
+	if key == KEY_F5 and ui.menu == "" and car.occupied and not car.swinging:
+		save_game()
+		return
 	if key == KEY_C and ui.menu == "" and car.occupied:
 		car.cockpit = not car.cockpit
 		camera_ready = false
@@ -709,34 +719,18 @@ func car_near() -> bool:
 
 
 func use_car():
-	if car.occupied:
-		if absf(car.velocity) > .12:
-			return
-		var side := Vector3(cos(car.heading), 0, -sin(car.heading))
-		var exit: Vector3 = car.position + side * 2.35
-		if car.blocked(exit, .39):
-			exit = car.position - side * 2.35
-		if car.blocked(exit, .39):
-			return
-		car.park()
-		car.access(1 if side.dot(exit-car.position)>0. else -1)
-		hero.show()
-		hero.position = Vector3(exit.x, 0, exit.z)
-		yaw = car.heading
-		pitch = .04
-	elif car_near():
-		car.access(1 if car.to_local(hero.position).x>0. else -1)
-		car.occupied = true
-		car.velocity = 0.0
-		hero.hide()
-		anchor = null
-		flying = false
-		auto_glide = false
-		vel = Vector3.ZERO
-		cord.hide()
-		chase.reset()
-	else:
-		return
+	if not car_near() or car.swinging: return
+	var entering: bool = not car.occupied
+	var side := 1 if entering and car.to_local(hero.position).x>0. else -1
+	if not car.access(side,hero,entering): return
+	anchor = null
+	flying = false
+	auto_glide = false
+	vel = Vector3.ZERO
+	cord.hide()
+	chase.reset()
+	yaw = car.heading
+	pitch = .04
 	camera_ready = false
 	ui.paint()
 
@@ -771,8 +765,11 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 
 
 func move(dt):
-	car.hinges(dt)
 	car.convoy.advance(dt,car,hero.position,weather!=1)
+	if car.swinging:
+		car.passage(dt,hero,cam)
+		if not car.swinging and car.occupied: camera_ready = true
+		return
 	var dir = (
 		Vector3(
 			(

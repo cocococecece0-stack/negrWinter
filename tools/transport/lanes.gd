@@ -10,7 +10,7 @@ func _initialize(): call_deferred("_run")
 
 func sweep(fleet, a: float, b: float, z: float):
 	var space: PhysicsDirectSpaceState3D = fleet.get_world_3d().direct_space_state
-	var p: Vector3 = fleet.global_position+Vector3(a,1.33,z)
+	var p: Vector3 = fleet.global_position+Vector3(a,query.shape.size.y*.5+.12,z)
 	while p.x<=fleet.global_position.x+b:
 		query.transform = Transform3D(Basis.IDENTITY,p)
 		for hit in space.intersect_shape(query,8):
