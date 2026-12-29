@@ -542,6 +542,8 @@ func _update_life(dt: float):
 		var motion := flow.state[i]
 		if i%3==0:
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
+			if not close and cars[i].visible:
+				preload("res://native/living/cabin.gd").park(cars[i],axles[i][0])
 			cars[i].visible = close
 			proxies[i].visible = not close
 			if close:

@@ -78,6 +78,15 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 	return false
 
 
+func park():
+	occupied = false
+	cockpit = false
+	velocity = 0.
+	sweep = 0.
+	for blade in blades: blade.rotation.z = 0.
+	for lamp in head: lamp.visible = false
+	tail_material.emission_energy_multiplier = 1.4
+
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	var throttle := clampf(-direction.z, -1.0, 1.0)
 	var top := 27.0 if boost else 20.0
@@ -92,6 +101,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	if absf(velocity) > .15:
 		heading += steering * clampf(absf(velocity) / 6., .25, 1.25) * dt * (1.0 if velocity > 0.0 else -1.0)
+	var old := position
 	var next := position + Vector3(-sin(heading), 0, -cos(heading)) * velocity * dt
 	next = next.clamp(Vector3(-1075, .03, -1075), Vector3(1075, .03, 1075))
 	if not blocked(next):
@@ -99,7 +109,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	else:
 		velocity = 0.
 	rotation.y = heading
-	wheel_roll += velocity * dt / .43
+	wheel_roll = fposmod(wheel_roll+signf(velocity)*old.distance_to(position)/.43,TAU)
 	for wheel in wheels:
 		var toe := 0.
 		if wheel.position.z<0.:

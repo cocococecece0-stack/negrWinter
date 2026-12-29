@@ -12,13 +12,17 @@ void vertex(){
 	kind = UV2.x;
 	p = VERTEX;
 	// Sweep only the two wiper linkages from fastback.py on the inclined glass.
-	if(kind==4. && p.z<-.85 && p.z> -1.09 && p.y>1.011 && abs(p.x)<.702) {
-		vec3 root = vec3(sign(p.x)*.365+.196,1.052,-1.056);
+	if(abs(UV2.y)>.5 && sweep>0.) {
+		vec3 root = vec3(UV2.y*.365+.196,1.03858,-1.056);
 		vec3 tangent = normalize(vec3(0.,.576,1.));
 		float a = -sweep*.83;
 		vec2 local = vec2(p.x-root.x,dot(p-root,tangent));
-		vec2 shift = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*local-local;
+		mat2 swing = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+		vec2 shift = swing*local-local;
 		VERTEX += vec3(shift.x,0.,0.)+tangent*shift.y;
+		vec2 n = vec2(NORMAL.x,dot(NORMAL,tangent));
+		vec2 dn = swing*n-n;
+		NORMAL += vec3(dn.x,0.,0.)+tangent*dn.y;
 	}
 }
 void fragment(){

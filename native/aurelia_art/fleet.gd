@@ -43,6 +43,18 @@ func _init(mobile: bool):
 	contact.shader = preload("res://native/aurelia_art/contact.gdshader")
 	shadow.material = contact
 
+# Tag the two rods by distance from their centre lines once during assembly.
+# UV2.y holds the hinge side. The cowl and window seals share their material.
+static func blade_side(p: Vector3) -> float:
+	if p.y<1.018 or p.y>1.2 or p.z< -1.08 or p.z>-.87: return 0.
+	var side := signf(p.x)
+	var joint := Vector3(side*.365,1.13258,-.943)
+	for pair in [[joint-Vector3(.284,.036,.047),joint+Vector3(.292,.043,.05)],
+			[joint,joint+Vector3(.196,-.094,-.113)]]:
+		if p.distance_squared_to(Geometry3D.get_closest_point_to_segment(p,pair[0],pair[1]))<.000256:
+			return side
+	return 0.
+
 func assemble(mesh: ArrayMesh, profile: String):
 	var car: Node = load("res://assets/morozov_v3/fastback_"+profile+".glb").instantiate()
 	var skin := SurfaceTool.new()
@@ -57,11 +69,12 @@ func assemble(mesh: ArrayMesh, profile: String):
 			lane+=1
 			continue
 		var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var positions: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 		for index in indices:
 			skin.set_normal(data[Mesh.ARRAY_NORMAL][index])
 			skin.set_uv(data[Mesh.ARRAY_TEX_UV][index])
-			skin.set_uv2(Vector2(lane,0))
-			skin.add_vertex(data[Mesh.ARRAY_VERTEX][index])
+			skin.set_uv2(Vector2(lane,blade_side(positions[index]) if lane==4 else 0.))
+			skin.add_vertex(positions[index])
 		lane+=1
 	skin.index()
 	skin.set_material(coat)
