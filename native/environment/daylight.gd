@@ -58,9 +58,7 @@ func update(scene, air: Air, dt: float):
 		_apply(env,FOG,u)
 		_apply(sun,SUN,u)
 		if city.xinhai:
-			for mat in [city.line.view.trim,city.canal.water,city.line.view.paving]:
-				mat.set_shader_parameter("horizon",sky.sky_horizon_color)
-				mat.set_shader_parameter("zenith",sky.sky_top_color)
+			city.line.sky.publish(sky)
 		if city.aurelia:
 			city.tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
 			city.tower_material.set_shader_parameter("zenith",sky.sky_top_color)

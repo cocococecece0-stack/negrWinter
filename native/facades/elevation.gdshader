@@ -51,7 +51,7 @@ void fragment() {
 			float contrast = layer==0. ? .31 : .19;
 			base *= 1.-contrast*pits*detail;
 			base *= 1.-vec3(.23,.31,.35)*rise*detail;
-			rough = mix(rough,.48,rise*rain);
+			rough = mix(rough,.48,rise*retained_film());
 		}
 		ao = mix(1.,scan.a,detail);
 	}
@@ -150,7 +150,7 @@ void fragment() {
 		}
 	}
 	float runoff = smoothstep(.61,.94,1.-ao+.76*family_hash(vec3(floor(bay.x),lot,plan)));
-	float wet = rain*(roof ? .78 : mix(.14,.54,runoff));
+	float wet = retained_film()*(roof ? .78 : mix(.14,.54,runoff));
 	ALBEDO = min(base,vec3(.84))*(1.-wet*.19);
 	NORMAL_MAP = clamp(normal,vec3(.02),vec3(1.));
 	AO = ao;

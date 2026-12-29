@@ -128,7 +128,7 @@ void fragment(){
 	// Narrow splash line on the plinth. Eaves stay drier on the underside.
 	float stain = (1.-smoothstep(-.08,.51,world.y+.11*(cavity-.71)))*detail;
 	albedo *= mix(vec3(1.),vec3(.59,.643,.597),stain);
-	float wet = rain*mix(.055,.81,smoothstep(-.6,.82,outward.y));
+	float wet = retained_film()*mix(.055,.81,smoothstep(-.6,.82,outward.y));
 	ALBEDO = min(vec3(.83),albedo)*(1.-.21*wet);
 	NORMAL_MAP = bump;
 	AO = cavity;
