@@ -192,7 +192,7 @@ func _physics_process(dt: float):
 	_move_car(dt)
 
 func _move_car(dt: float):
-	elapsed = minf(TIME,elapsed+dt)
+	elapsed = clampf(elapsed+city.journey.delta_for(self,dt),0.,TIME)
 	var t := Passage.travel(elapsed,TIME,Passage.LOCK)
 	var last_z := car.position.z
 	car.position.z = lerpf(STOPS[station],STOPS[destination],t)

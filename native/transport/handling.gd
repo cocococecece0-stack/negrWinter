@@ -27,20 +27,21 @@ func reset():
 
 # Four axes of the oriented body and the city's axis-aligned obstacles.
 # One broad phase per step, independent of the number of wheels.
-static func blocked(car, p: Vector3, right: Vector3, rear: Vector3) -> bool:
+static func blocked(car, p: Vector3, right: Vector3, rear: Vector3, extent:=Vector3.ZERO) -> bool:
+	if extent==Vector3.ZERO: extent=car.spec.extent
 	var rx := absf(right.x)
 	var rz := absf(right.z)
-	var half_x := rx*1.075+rz*2.25
-	var half_z := rz*1.075+rx*2.25
-	if car.convoy and car.convoy.occupied_at(p,right,rear): return true
+	var half_x := rx*extent.x+rz*extent.z
+	var half_z := rz*extent.x+rx*extent.z
+	if car.convoy and car.convoy.occupied_at(p,right,rear,extent.x+.035,extent.z+.02): return true
 	for entry in car.city.solids:
 		var b: AABB = entry[0]
 		if b.position.x > p.x+half_x or b.end.x < p.x-half_x: continue
 		if b.position.z > p.z+half_z or b.end.z < p.z-half_z: continue
-		if b.position.y >= 1.52 or b.end.y <= .21 or not entry[1].visible: continue
+		if b.position.y >= extent.y or b.end.y <= .21 or not entry[1].visible: continue
 		var delta := p-b.get_center()
-		if absf(right.dot(delta)) > 1.075+.5*(rx*b.size.x+rz*b.size.z): continue
-		if absf(rear.dot(delta)) <= 2.25+.5*(rz*b.size.x+rx*b.size.z): return true
+		if absf(right.dot(delta)) > extent.x+.5*(rx*b.size.x+rz*b.size.z): continue
+		if absf(rear.dot(delta)) <= extent.z+.5*(rz*b.size.x+rx*b.size.z): return true
 	return false
 
 func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: Road):
@@ -53,17 +54,25 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	var demand := 0. if braking else request*(.36+.64*absf(request))
 	pedal = lerpf(pedal,demand,1.-exp(-dt*(22. if braking else 12.)))
 	var top := (27. if boost else 20.) if pedal>=0. else 7.
+	var mass: float = car.spec.mass/1580.
+	var front: float = car.spec.drive
+	top *= .57+.43*car.spec.power
 	var target := 0. if braking else pedal*top
 	var acceleration := 10.4-4.3*clampf(speed/top,0.,1.)
-	if braking: acceleration = 12.8
+	acceleration *= car.spec.power/pow(mass,.32)
+	acceleration *= 1.-absf(front-.5)*(1.-grip)*.39
+	if braking: acceleration = 12.8/pow(mass,.23)
 	elif absf(request)<.02: acceleration = 3.8
 	car.velocity = move_toward(old,target,dt*grip*acceleration)
 	var v: float = (car.velocity+old)*.5
 	car.steering = move_toward(car.steering,turn*(.58+.42*absf(turn)),dt*4.1)
-	var yaw_target: float = clampf(v*.163,-1.24,1.24)*car.steering*sqrt(grip)
-	yaw_rate = lerpf(yaw_rate,yaw_target,1.-exp(-dt*(5.+8.*grip)))
+	var ratio: float = 2.702/(car.spec.rear-car.spec.front)
+	var lock := 1.-.39*smoothstep(5.,26.,speed)
+	var yaw_target: float = clampf(v*.163*ratio,-1.24,1.24)*car.steering*sqrt(grip)*lock
+	yaw_target *= 1.-front*.13*absf(pedal)*(1.-grip)
+	yaw_rate = lerpf(yaw_rate,yaw_target,1.-exp(-dt*(5.+8.*grip)/sqrt(mass)))
 	var slide := (1.-grip)*.34+(.15 if braking else .018)
-	var angle := -yaw_rate*slide*smoothstep(2.,12.,speed)
+	var angle := -yaw_rate*slide*(1.+(.28-front)*.41)*smoothstep(2.,12.,speed)
 	slip = lerpf(slip,clampf(angle,-.245,.245),1.-exp(-dt*(4.+7.*grip)))
 	var yaw: float = car.heading+yaw_rate*dt if speed>.05 else car.heading
 	var rear := Vector3(sin(yaw),0,cos(yaw))
@@ -86,7 +95,7 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	else:
 		car.heading = yaw
 		car.position = next
-		car.wheel_roll = fposmod(car.wheel_roll+v*dt/RADIUS,TAU)
+		car.wheel_roll = fposmod(car.wheel_roll+v*dt/car.spec.radius,TAU)
 	suspension.update(car,dt)
 	# Damped weight transfer. Keep all four contact patches on the road.
 	var load := clampf((car.velocity-old)/dt,-13.,11.)
@@ -103,8 +112,9 @@ func pose(car):
 		var wheel: Node3D = car.wheels[i]
 		var toe := 0.
 		if wheel.position.z<0.:
-			toe = car.steering*(.458-.093*car.steering*signf(wheel.position.x))
+			toe = (1.-.39*smoothstep(5.,26.,absf(car.velocity)))*car.steering*(.458-.093*car.steering*signf(wheel.position.x))
 		var compression := (tilt*Vector3(wheel.position.x,HEIGHT,wheel.position.z)).y-HEIGHT
 		var offset := suspension.floor_y[i]-suspension.heave
 		wheel.position.y = HEIGHT+clampf(offset-compression,-.068,.068)
-		wheel.basis = tilt.transposed()*Basis(Vector3.UP,toe)*Basis(Vector3.RIGHT,-car.wheel_roll)
+		wheel.basis = tilt.transposed()*Basis(Vector3.UP,toe)
+		wheel.get_child(0).rotation.x = -car.wheel_roll

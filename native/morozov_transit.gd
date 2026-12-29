@@ -63,7 +63,7 @@ func _choice(parent: Control, minimum: Vector2) -> Label:
 	return label
 
 func toggle():
-	if scene.districts.canal.riding: return
+	if scene.districts.canal.riding or scene.districts.bus.riding: return
 	var night = scene.districts.night_city
 	if night and night.tower and night.tower.riding: return
 	if scene.districts.aurelia and scene.districts.chapter.direction != 0: return
@@ -101,9 +101,14 @@ func toggle():
 			local_stops[i].text = city.chapter.NAMES[i]+"\n"+city.chapter.Venue.NAMES[i]
 		local_stops[4].text = "День" if city.chapter.night else ("Закат" if city.chapter.daytime else "Ночь")
 		local_stops[5].text = "Без дождя" if city.chapter.raining else "Дождь"
+	if city.bus.nearby(): title.text="Автобус · "+city.NAMES[city.district]+" · Выберите остановку"
 	for i in 8:
 		var collected: bool = (city.signals & (1<<i)) != 0
 		entries[i].text = "%d   %s\n%s" % [i+1,city.NAMES[i],"Получено" if collected else "Найти запись"]
+		if city.bus.nearby():
+			var action: String="Вызвать" if i!=city.district else "Здесь"
+			if city.bus.waiting and i==city.bus.destination: action="Отменить рейс"
+			entries[i].text="%d   %s\n%s" % [i+1,city.NAMES[i],action]
 		entries[i].modulate = Color("8fe8cf") if collected else Color.WHITE
 	entries[8].text = "9   Аурелия · Архив над городом" if city.signals == 255 else "Аурелия · Собрано %d из 8 записей" % String.num_uint64(city.signals,2).count("1")
 	if city.xinhai: title.text = "Синьхай   /   Междугородние маршруты"
@@ -116,6 +121,9 @@ func toggle():
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_MINSIZE)
 
 func choose(i: int):
+	if scene.districts.bus.request(i):
+		toggle()
+		return
 	if not scene.districts.travel(i): return
 	scene.get_node("MissionHUD").explore()
 	toggle()

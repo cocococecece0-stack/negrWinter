@@ -161,7 +161,7 @@ func paint():
 	if touch:
 		touch.update_state()
 	elif game.has_method("car_near") and is_instance_valid(game.car) and (game.car.occupied or game.car_near()):
-		hint.text = "WASD   Руль и газ   •   Пробел   Тормоз\nC   Камера   •   E   Выйти после остановки" if game.car.occupied else "E   Сесть в машину"
+		hint.text = "WASD   Руль и газ   •   Пробел   Тормоз\nC   Камера   •   E   Выйти после остановки" if game.car.occupied else ("E   Сменить автомобиль" if game.car.selector(game.hero.position) else "E   Сесть в "+game.car.spec.name+"   •   Смена у багажника")
 	else:
 		hint.text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
 	shield_meter.value=game.hp

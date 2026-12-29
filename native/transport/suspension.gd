@@ -42,10 +42,14 @@ func update(car, dt: float):
 	var mean := 0.
 	for i in 4:
 		var hub: Vector3 = car.wheels[i].position
-		floor_y[i] = height(car.position+yaw*hub)
+		# Centre and both shoulders of the contact patch. A tyre starts
+		# loading the spring before its hub crosses the kerb.
+		var at: Vector3 = car.position+yaw*hub
+		var shoulder := yaw.x*.096
+		floor_y[i] = .70*height(at)+.15*(height(at+shoulder)+height(at-shoulder))
 		mean += .25*floor_y[i]
-	var pitch_target := clampf((floor_y[1]+floor_y[3]-floor_y[0]-floor_y[2])/-5.26,-.022,.022)
-	var bank_target := clampf((floor_y[2]+floor_y[3]-floor_y[0]-floor_y[1])/3.62,-.035,.035)
+	var pitch_target := clampf((floor_y[1]+floor_y[3]-floor_y[0]-floor_y[2])/(-2.*(car.spec.rear-car.spec.front)),-.022,.022)
+	var bank_target := clampf((floor_y[2]+floor_y[3]-floor_y[0]-floor_y[1])/(4.*car.spec.track),-.035,.035)
 	if dt<=0.:
 		heave = mean
 		velocity = 0.

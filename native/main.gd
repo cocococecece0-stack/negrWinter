@@ -720,6 +720,10 @@ func car_near() -> bool:
 
 func use_car():
 	if not car_near() or car.swinging: return
+	if car.selector(hero.position):
+		if car.cycle(hero.position): save_game()
+		if mobile: ui.touch.reset()
+		return
 	var entering: bool = not car.occupied
 	var side := 1 if entering and car.to_local(hero.position).x>0. else -1
 	if not car.access(side,hero,entering): return
@@ -749,13 +753,13 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	light.position = car.position + Vector3.UP * 4.
 	rain.position = car.position + Vector3.UP * 14.
 	if car.cockpit:
-		cam.position = car.to_global(Vector3(-.35,1.302,.065))
+		cam.position = car.to_global(car.spec.eye)
 		cam.rotation = Vector3(-.081+orbit.y,yaw+orbit.x,0.)
 		camera_ready = true
 		return
-	var base: Vector3 = car.position + Vector3.UP * 1.15
+	var base: Vector3 = car.position + Vector3.UP * maxf(1.15,car.spec.extent.y-.47)
 	front = Basis(Vector3.UP,yaw+orbit.x)*Basis(Vector3.RIGHT,orbit.y)*Vector3.FORWARD
-	var end: Vector3 = base - front * (5.7 + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
+	var end: Vector3 = base - front * (5.7 + (car.spec.extent.z-2.25) + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
 	# Clip the actual interpolated path. Smoothing after a wall hit used
 	# to leave the chase camera inside the building for several frames.
 	if camera_ready: end = cam.position.lerp(end,1.-exp(-11.*dt))

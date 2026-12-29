@@ -4,12 +4,46 @@ extends Node
 const KEY := "passenger_v4"
 var subject: Node
 var ticket := {}
+var reverse_time:=0.
+
+func departures() -> Array[Dictionary]:
+	return preload("departures.gd").read(get_parent())
+
+func controls_time() -> bool:
+	return not ticket.is_empty() and ticket.route in ["express","ferry","tower","relay_bus"] and is_instance_valid(subject)
+
+func machine():
+	var city=get_parent()
+	if not city.xinhai or not city.line or city.canal.riding: return null
+	var yard=city.line._site(city.scene.player)
+	return yard if yard and yard.running else null
+
+func rewind() -> bool:
+	if controls_time():
+		var now: float=subject.get("elapsed")
+		if ticket.route=="relay_bus" and now>=subject.HALF:
+			# A local rollback never reopens the previous streamed district.
+			now-=subject.HALF
+		reverse_time=minf(1.5,now)
+		return true
+	var works=machine()
+	if not works: return false
+	works.reverse_time=1.5
+	return true
+
+func delta_for(vehicle: Node,dt: float) -> float:
+	if reverse_time<=0. or vehicle!=subject or dt<=0.: return dt
+	var portion:=minf(reverse_time,dt)
+	reverse_time-=portion
+	return dt-2.*portion
+
 
 func _ready():
 	process_physics_priority = 50
 	set_physics_process(false)
 
 func start(vehicle: Node, route: String, entry: Vector3, a := 0, b := 0):
+	reverse_time=0.
 	subject = vehicle
 	ticket = {"route":route,"city":get_parent().district,"x":entry.x,"y":entry.y,
 		"z":entry.z,"a":a,"b":b,"t":0.,"yaw":0.,"pitch":0.}
@@ -22,6 +56,9 @@ func _physics_process(_dt: float):
 	var active := is_instance_valid(subject) and subject.is_inside_tree()
 	if active:
 		match ticket.route:
+			"relay_bus":
+				active=subject.get("riding")
+				ticket.t=subject.get("elapsed")
 			"exchange":
 				var line = subject.get("exchange")
 				active = subject.get("direction")==line.RIDING
@@ -39,6 +76,7 @@ func _physics_process(_dt: float):
 		ticket.yaw = city.scene.player.rotation.y
 		ticket.pitch = city.scene.player.camera.rotation.x
 		return
+	reverse_time=0.
 	subject = null
 	set_physics_process(false)
 	ticket = {}
@@ -68,6 +106,11 @@ func resume(zone: int):
 	var b := int(data.b)
 	var t := float(data.t)
 	match data.get("route"):
+		"relay_bus":
+			var bus=city.bus
+			if a<0 or a>=8 or b<0 or b>=8 or a==b or t<0. or t>=bus.TOTAL: return
+			if zone!=(a if t<bus.HALF else b) or entry.distance_to(bus.curb(a))>3.6: return
+			bus.launch(a,b,entry,t)
 		"exchange":
 			if zone!=8 or not numbers(data,["began","arrival","release"]): return
 			var chapter = city.chapter
