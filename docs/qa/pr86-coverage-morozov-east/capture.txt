@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+GALLERY academy-avenue (1440, 810) (-1998.0, 1.0, 3945.0) camera_far=235.0
+LOD academy-avenue { "near": 9, "far": 51, "culled": 430, "cells": 25 }
+GALLERY telecentre-street (1440, 810) (4.0, 1.0, 3955.0) camera_far=235.0
+LOD telecentre-street { "near": 12, "far": 59, "culled": 626, "cells": 25 }
+GALLERY heat-plant (1440, 810) (2000.0, 8.35, 4050.0) camera_far=235.0
+LOD heat-plant { "near": 1, "far": 18, "culled": 114, "cells": 25 }
+GALLERY airfield-hangars (1440, 810) (3997.0, 3.85, 3945.0) camera_far=235.0
+LOD airfield-hangars { "near": 1, "far": 7, "culled": 56, "cells": 25 }
+GALLERY telecentre-far (1440, 810) (-3.0, 17.35, 3835.0) camera_far=235.0
+LOD telecentre-far { "near": 11, "far": 46, "culled": 621, "cells": 25 }
