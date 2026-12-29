@@ -749,7 +749,7 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	light.position = car.position + Vector3.UP * 4.
 	rain.position = car.position + Vector3.UP * 14.
 	if car.cockpit:
-		cam.position = car.to_global(Vector3(-.35,1.302,.065))
+		cam.position = car.to_global(car.spec.eye)
 		cam.rotation = Vector3(-.081+orbit.y,yaw+orbit.x,0.)
 		camera_ready = true
 		return
