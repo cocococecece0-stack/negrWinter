@@ -77,6 +77,16 @@ func rebuild(owner: Node, city, lamps: Dictionary):
 				var s := .41+.029*((n>>7)%7)
 				trees.append(Transform3D(Basis(Vector3.UP,n%23*.72).scaled_local(Vector3(s,s*1.13,s)),p))
 
+		# Pair the trees in sheltered rear courts. The trunk line clears
+		# the widest wall (41 m), the service stairs and all 16 M10 plots.
+		if area in [0,1,4,5]:
+			for lot in city.tiles[cell].get_meta("parcels"):
+				if lot.frontage!=1: continue
+				for j in 2:
+					var p := tile+Vector3(signf(lot.base.x)*45.82,-.113,signf(lot.base.z)*(22.27+3.68*j))
+					var scale := .43+.091*j
+					trees.append(Transform3D(Basis(Vector3.UP,(lot.seed%9)+1.86*j).scaled_local(Vector3.ONE*scale),p))
+
 	# Sparse grass at established tree pits, never the runway or the road.
 	for tree in trees:
 		_understorey(tree.origin)

@@ -10,6 +10,7 @@ var meshes := {}
 var batches := {}
 var silhouettes := {}
 var material: ShaderMaterial
+var furniture: ShaderMaterial
 var freight: ShaderMaterial
 var showroom: ShaderMaterial
 var sky_mode := -2
@@ -66,6 +67,8 @@ func _append(label: String):
 	scene.free()
 
 func place(body: Node3D, style: String, local: Transform3D, reach := 185.):
+	if style.begins_with("Street") and not furniture:
+		furniture = preload("res://native/urban_art/curb.gd").load_stock(self)
 	var pose := body.transform*local
 	var bounds: AABB = pose*meshes[style].get_aabb()
 	var radius := .5*bounds.size.length()
@@ -133,7 +136,8 @@ func _process(_delta):
 				reverse = pose.basis.z.dot(eye-pose.origin)<-1.1
 			if not reverse and dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
-				if dist>(55. if rec[5]==next else 47.)*scale_lod: next += "Far"
+				var cutoff := 19. if next.begins_with("Street") else 47.
+				if dist>(cutoff+(.17*cutoff if rec[5]==next else 0.))*scale_lod: next += "Far"
 			if next!=rec[5]:
 				dirty[rec[5]] = true
 				dirty[next] = true
@@ -165,7 +169,9 @@ func _on_screen(point: Vector3, margin: float, planes: Array) -> bool:
 func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
 	var instance := MultiMeshInstance3D.new()
 	instance.name = key
-	if key.begins_with("CustomsFan") or key.begins_with("GuildScreen"):
+	if key.begins_with("Street"):
+		instance.material_override = furniture
+	elif key.begins_with("CustomsFan") or key.begins_with("GuildScreen"):
 		instance.material_override = showroom
 	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent"):
 		instance.material_override = freight

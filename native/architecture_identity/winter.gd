@@ -44,8 +44,9 @@ static func dress(body: Node3D, district: int, block: Transform3D, floors: int, 
 				kit.place(body,"Faculty",front.translated_local(Vector3(x,row*3.15,10.)),148.)
 				if style==1 or (district==4 and style==2):
 					kit.place(body,"Faculty",front.translated_local(Vector3(-x,row*3.15,10.)),148.)
-			# The sector already owns the broadcast mast at every distance.
-			# Do not stack a second lattice transmitter on this plinth.
+			# A single studio link on the south-west shoulder of the broadcast block.
+			if district==5 and body.position==Vector3(0.,0.,4000.) and p.x<0. and p.z>0.:
+				kit.place(body,"Relay",shoulder.scaled_local(Vector3(.78,.71,.78)),233.)
 			if district==4 and style==3:
 				kit.place(body,"StairHead",shoulder,202.)
 		7:
