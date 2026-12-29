@@ -24,8 +24,9 @@ static func dress(m: Kit, label: String, accent: Color):
 		m.box(Vector3(.93*s,1.3,3.34),Vector3(.18,2.6,.19),DARK,Kit.ASH)
 	m.box(Vector3(0,2.93,-3.32),Vector3(7.66,.19,.12),CREAM)
 	m.box(Vector3(0,2.71,0),Vector3(.35,.064,.35),LAMP,Kit.LIGHT)
-	m.box(Vector3(0,2.48,-3.32),Vector3(1.42,.48,.035),accent,Kit.PAINT)
+	m.box(Vector3(0,2.53,-3.32),Vector3(1.42,.31,.035),accent,Kit.PAINT)
 	if flat:
+		preload("res://native/interior_world/winter_window.gd").trim(m,accent,12 if label=="Flat 01" else 8)
 		_flat(m,label=="Flat 02",accent)
 	elif label=="Shop":
 		_grocery(m)
@@ -80,9 +81,6 @@ static func _flat(m: Kit, bedroom: bool, accent: Color):
 		m.taper(Vector3(-2.42,1.452,.72),.171,.046,.046,RED,Kit.CLOTH)
 		_wheel(m,Vector3(-2.12,1.329,.72),.15,PI*.5)
 	else:
-		for s in [-1.,1.]:
-			m.box(Vector3(2.+s*1.26,.69,-1.77),Vector3(.24,.52,.89),accent,Kit.CLOTH)
-			m.box(Vector3(2.+s*1.26,.97,-1.77),Vector3(.253,.059,.91),WOOD,Kit.ASH)
 		# Valve radio with a recessed speaker and an ivory tuning scale.
 		m.box(Vector3(-2.8,1.08,.62),Vector3(.62,.47,.32),DARK,Kit.ASH)
 		m.box(Vector3(-2.8,1.091,.793),Vector3(.55,.349,.041),CREAM,Kit.CLOTH)

@@ -24,6 +24,7 @@ const TIMES := [.38,.21,.46,.41]
 const PROMPTS := [["Выдвинуть ящик","Задвинуть ящик"],["Включить лампу","Погасить лампу"]]
 const LIGHTS := [Color("ffcf94"),Color("ffe2be"),Color("ffbc74"),Color("ffac62")]
 const EXTENT := [Vector3(.6,.145,.125),Vector3(.176,.305,.18),Vector3(.26,.2,.225),Vector3(.204,.24,.152)]
+var stock := preload("stockroom.gd").new()
 var counter := false
 var seat
 var key: String
@@ -60,6 +61,8 @@ func build(data: Dictionary, persistence, distant: bool):
 	prop.add_child(MeshInstance3D.new())
 	if not counter:
 		_joinery(data,distant)
+	add_child(stock)
+	stock.install(data,world,distant)
 	set_distance(distant)
 	for i in ACTIONS.size():
 		if counter and i!=2: continue
@@ -113,6 +116,7 @@ func _mesh(node: Node, title: String) -> MeshInstance3D:
 
 func set_distance(distant: bool):
 	far = distant
+	if stock.far!=far: stock.rebuild(far)
 	var tier := "mobile_far" if far else ("mobile" if Visual.mobile() else "pc")
 	if not counter:
 		var model: Node = load(ROOT+tier+".glb").instantiate()
@@ -125,7 +129,10 @@ func set_distance(distant: bool):
 		model.free()
 	var exhibit: MeshInstance3D = prop.get_child(0)
 	exhibit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if item[0]=="atelier":
+	if stock.service:
+		exhibit.mesh = stock.service
+		exhibit.material_override = stock.finish
+	elif item[0]=="atelier":
 		var kit = preload("res://assets/noctis/kit.gd")
 		exhibit.material_override = kit.Finish.stock("atelier")
 		exhibit.mesh = kit.mesh("PR_"+item[1],far,"atelier")
@@ -147,7 +154,7 @@ func set_distance(distant: bool):
 		exhibit.material_override = finish
 		exhibit.mesh = finish.get_meta(item[1]+("Far" if far else ""))
 	var aabb := exhibit.mesh.get_aabb()
-	var factor: float = item[2]/aabb.size[aabb.size.max_axis_index()]
+	var factor: float = (.55 if stock.service else item[2])/aabb.size[aabb.size.max_axis_index()]
 	exhibit.scale = Vector3.ONE*factor
 	exhibit.position = -Vector3(aabb.get_center().x,aabb.position.y,aabb.get_center().z)*factor
 	dirty = true
@@ -171,6 +178,7 @@ func _changed(id: String, state: Dictionary):
 	dirty = true
 
 func activate(i: int, rewind: bool) -> bool:
+	if i==5: return stock.use(rewind)
 	var id: String = key+ACTIONS[i]
 	if rewind: return world.rewind_object(id)
 	# Walking through an unvisited gallery creates no save records.
@@ -181,6 +189,8 @@ func activate(i: int, rewind: bool) -> bool:
 	return world.set_object_state(id,state)
 
 func prompt(i: int) -> String:
+	if i==6: return "Встать" if stock.extra.sitting else "Сесть у стола"
+	if i==5: return stock.prompt()
 	if i==4: return "Встать" if seat.sitting else "Сесть"
 	if i==3: return "Закрыть шкафчик" if target[i] else "Открыть шкафчик"
 	if i==2:
@@ -190,12 +200,16 @@ func prompt(i: int) -> String:
 	return PROMPTS[i][int(target[i])]
 
 func point(i: int) -> Vector3:
+	if i==5: return stock.front.transform*stock.handle
 	if i==0: return slide.position+Vector3(0,.65,.39)
 	if i==1: return lamp.position+Vector3.UP*.236
 	if i==3: return shutter.transform*Vector3(.252,.222,.024)
 	return prop.position+Vector3.UP*.088
 
 func aim(player) -> int:
+	if not (seat and seat.sitting):
+		if stock.seating(player): return 6
+		if stock.aim(player): return 5
 	var ray: RayCast3D = player.ray
 	var start := to_local(ray.global_position)
 	if start.z<.42 or start.length_squared()>14.: return -1
