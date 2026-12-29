@@ -2,6 +2,7 @@ extends RefCounted
 ## Metres in world XZ. One immutable cache entry per generator cell.
 ## The cache never holds a Node, Material, World3D or save reference.
 const VERSION := 2
+const INDEX:="res://native/interface/cities.res"
 const P = preload("res://native/horizon/parcel.gd")
 const D = preload("res://native/morozov_districts.gd")
 const A = preload("res://native/aurelia.gd")
@@ -14,6 +15,8 @@ const LIMIT := [Rect2(-3000,-2000,8000,8000),Rect2(7000,-1000,2000,2000),Rect2(1
 const TITLES := ["Морозов","Аурелия","Синьхай","Ноктис"]
 const STRIDE := 12
 enum Col { XPOS, ZPOS, WIDTH, DEPTH, HEIGHT, LEVELS, PLAN, USE, TURN, RISE, ORDER, CORNER }
+static var from_generators:=false
+static var initialized:=false
 static var tiles := {}
 static var places := {}
 static var skylines := {}
@@ -35,7 +38,17 @@ static func cover(box: Rect2, city: int) -> Array[Vector2i]:
 			out.append(Vector2i(x,z))
 	return out
 
+static func prepare():
+	if from_generators or initialized: return
+	initialized=true
+	if not ResourceLoader.exists(INDEX): return
+	var baked:=ResourceLoader.load(INDEX)
+	if baked and baked.get_meta("atlas_version")==VERSION and baked.get_meta("stride")==STRIDE:
+		tiles=baked.get_meta("lots")
+		skylines=baked.get_meta("blocks")
+
 static func tile(k: Vector2i) -> PackedFloat32Array:
+	prepare()
 	if tiles.has(k): return tiles[k]
 	var out := PackedFloat32Array()
 	var area := P.district(k)
@@ -58,6 +71,7 @@ static func footprint(col: PackedFloat32Array,i: int) -> Rect2:
 # The envelope is the union of actual built lots. Do not fill the airfield
 # or stack towers on cargo pads when an overview tile is mostly empty.
 static func summary(k: Vector2i) -> Vector4:
+	prepare()
 	if skylines.has(k): return skylines[k]
 	var row := tile(k)
 	var size := Rect2()
