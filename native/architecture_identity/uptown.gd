@@ -11,7 +11,15 @@ static func dress(body: Node3D, block: Transform3D, zone: int, variant: int, hei
 	var roof := bay.translated_local(Vector3(hand*1.8,height,9.08))
 	if not landmark:
 		var crest: String = ["Radiator","MaltGable","Pergola","Sail"][zone]
+		# Alternate open and solid crowns on the tall lots. Keep the cistern
+		# inside the roof corners and away from the narrow central plant.
+		if zone==1 and variant in [0,3]:
+			crest = "Cistern"
+			roof.origin = bay*Vector3(hand*6.82,height,6.82)
 		if zone==2: roof.origin = bay*Vector3(0.,height,9.17)
+		if (zone==3 and variant%2==1) or (zone==0 and variant==2):
+			crest = "SkyGate"
+			roof.origin = bay*Vector3(0.,height,9.11)
 		kit.place(body,crest,roof.scaled_local(Vector3(1.,.79+variant*.115,1.)),290.)
 	match zone:
 		0:

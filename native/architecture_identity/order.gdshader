@@ -13,7 +13,11 @@ void vertex(){
 	slot = int(UV2.x*8.);
 	// Offset adjacent stacks by entire brick courses, never by individual faces.
 	vec2 origin = MODEL_MATRIX[3].xz;
-	metres = UV + floor(mod(origin,vec2(13.,7.)))*vec2(.25,0.);
+	// Compensate the instance scale in the projected plane. The corner
+	// footprint can be rectangular and the flyer height follows its pier.
+	mat3 frame = mat3(MODEL_MATRIX);
+	vec2 density = vec2(length(frame*TANGENT),length(frame*BINORMAL));
+	metres = UV*density + vec2(.25*floor(mod(origin.x+origin.y,13.)),0.);
 	cavity = clamp(UV2.y,.45,1.);
 }
 
@@ -33,6 +37,11 @@ void fragment(){
 	NORMAL_MAP_DEPTH = (1.-addr.mean)*(metal ? .62 : .92);
 	ROUGHNESS = metal ? clamp(arm.g,.32,.84) : clamp(arm.g,.71,.91);
 	if(slot==6) ROUGHNESS = .94;
-	METALLIC = metal ? clamp(arm.b*(slot==5 ? .28 : 1.),0.,1.) : 0.;
+	// Rust, paint and slate are dielectric. Only exposed sheet and brass
+	// returns get conductor highlights, attenuated in oxidised areas.
+	float bare = 1.-smoothstep(.025,.17,diff.r-diff.b);
+	float exposure = slot==4 ? .83 : (slot==2 ? .57 : 0.);
+	METALLIC = metal ? max(arm.b,exposure*bare) : 0.;
+	ROUGHNESS = mix(ROUGHNESS,max(.31,arm.g*.56),METALLIC);
 	AO = arm.r*cavity;
 }
