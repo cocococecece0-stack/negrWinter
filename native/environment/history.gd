@@ -21,7 +21,7 @@ func _mark(id: int):
 	var map = climate.contact.prints
 	if climate.state.region!=0: return
 	if marks.size()>=CAP: marks.erase(marks.keys()[0])
-	marks[id] = [map.stamp.duplicate(),map.depths.duplicate(),map.last,map.next]
+	marks[id] = [map.stamp.duplicate(),map.depths.duplicate(),map.last,map.next,map.soles.duplicate()]
 
 func _local(id: int):
 	var surface = climate.contact
@@ -40,6 +40,7 @@ func _local(id: int):
 	map.depths = saved[1].duplicate()
 	map.last = saved[2]
 	map.next = saved[3]
+	map.soles = saved[4].duplicate()
 
 func _step(action: StringName, record: Dictionary):
 	var air = climate.state

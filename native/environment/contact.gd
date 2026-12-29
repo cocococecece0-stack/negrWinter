@@ -5,12 +5,15 @@ var prints := preload("res://native/environment/prints.gd").new()
 var wakes := preload("res://native/environment/wakes.gd").new()
 var previous := Vector3.INF
 var region := -1
+var boot := 0 # baked winter boot, 1 selects the work sole
+var pulse := Vector4.ZERO
 var stride := 0.
 var left := false
 var impacts := 0
 var grounded := false
 
 func reset():
+	pulse = Vector4.ZERO
 	stride = 0.
 	previous = Vector3.INF
 	grounded = false
@@ -36,10 +39,24 @@ func surface(p: Vector3, climate) -> StringName:
 			return &"wet" if not climate.canopy.blocked and air.wetness>.4 else &"stone"
 	return &"stone" if climate.canopy.blocked or air.wetness<.68 else &"wet"
 
-# Optional adapter for an existing wheel contact event. No vehicle polling.
+# Query side of the vehicle adapter. Read-only even for a high-rate caller.
+# Components are loose cover, slush, ice and retained film.
+var pack := Vector4.ZERO
+
+func surface_profile(p: Vector3, normal := Vector3.UP) -> Vector4:
+	if region!=0 or absf(p.y)>.245 or normal.y<.81 or not p.is_finite(): return Vector4.ZERO
+	if preload("res://native/environment/canopy.gd").hall(p): return Vector4.ZERO
+	return pack
+
+func brush(p: Vector3, weight: float):
+	if previous.distance_squared_to(p)>36. or not p.is_finite(): return
+	pulse = Vector4(p.x,p.y+.28,p.z,clampf(weight,.0,1.))
+
 func wheel_contact(p: Vector3, direction: Vector2, load_factor: float):
-	if region==0 and absf(p.y)<.32:
-		prints.contact(Vector2(p.x,p.z),direction,load_factor,true)
+	var surface := surface_profile(p)
+	if surface==Vector4.ZERO or direction.length_squared()<.01: return
+	brush(p,load_factor)
+	prints.contact(Vector2(p.x,p.z),direction,load_factor*(1.-.48*surface.z),true)
 
 func update(climate, dt: float):
 	var scene = climate.scene
@@ -47,6 +64,8 @@ func update(climate, dt: float):
 	# A travel can retire the old line between a render and a physics tick.
 	var zone := 3 if city.night_city else (2 if city.xinhai else (1 if city.aurelia else 0))
 	if zone!=climate.state.region: return
+	pulse.w = maxf(0.,pulse.w-dt*2.7)
+	pack = Vector4(climate.snow_cover,climate.state.slush,climate.state.ice,climate.wetness)
 	var player = scene.player
 	var p: Vector3 = player.global_position
 	if region!=climate.state.region or previous.distance_squared_to(p)>9.:
@@ -66,13 +85,18 @@ func update(climate, dt: float):
 	var landing := floor_contact and not grounded and delta.y<-.027
 	if landing or stride>.565+.23*smoothstep(2.,8.,speed):
 		stride = 0.
-		var heading := travel.normalized() if speed>.14 else Vector2.RIGHT
+		var heading := travel.normalized() if speed>.14 else Vector2(-player.global_basis.z.x,-player.global_basis.z.z).normalized()
 		var foot := p+Vector3.DOWN*.9+Vector3(-heading.y,0,heading.x)*(.096 if left else -.096)
 		left = not left
 		var type := surface(foot,climate)
 		var power := 1. if landing else clampf(.41+.067*speed,.42,1.)
-		if region==0 and absf(foot.y)<.31 and not climate.canopy.blocked:
-			prints.contact(Vector2(foot.x,foot.z),heading,power)
+		if region==0 and not climate.canopy.blocked:
+			var substrate := surface_profile(foot,player.get_floor_normal())
+			if substrate!=Vector4.ZERO:
+				var side := 1. if left else -1.
+				var toe := heading.rotated(.092*side)
+				var bearing := clampf(.81+.33*substrate.x-.51*substrate.z,.27,1.)
+				prints.contact(Vector2(foot.x,foot.z),toe,(power+.19)*bearing,false,side,boot)
 		if type==&"water": wakes.hit(Vector2(foot.x-12000.,foot.z),power)
 		footfall.emit(type,foot,power)
 		impacts += 1

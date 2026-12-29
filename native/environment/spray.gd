@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 ## One local batch, one periodic surface query, no per-particle callbacks.
 const Profile = preload("res://native/morozov_visual_profile.gd")
-enum { SPLASH, POWDER, DRAIN }
+enum { SPLASH, POWDER, DRAIN, CLUMP }
 var ray := PhysicsRayQueryParameters3D.new()
 var shader := ShaderMaterial.new()
 var region := -1
@@ -40,7 +40,7 @@ func _send(at: Vector3, kind: int, power: float, count: int):
 		cursor = (cursor+1)%multimesh.instance_count
 		if multimesh.visible_instance_count<multimesh.instance_count:
 			multimesh.visible_instance_count += 1
-	totals[kind] += count
+	if kind!=CLUMP: totals[kind] += count
 	last = clock
 	show()
 
@@ -48,6 +48,7 @@ func _foot(kind: StringName, at: Vector3, power: float):
 	if not exposed: return
 	if kind==&"snow" and loose>.035:
 		_send(at,POWDER,power*loose,4)
+		if power>.54: _send(at,CLUMP,power*loose,3)
 	elif kind in [&"water",&"wet"]:
 		_send(at,SPLASH,power,5)
 

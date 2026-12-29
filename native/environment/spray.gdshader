@@ -12,8 +12,9 @@ void vertex() {
 	float seed = INSTANCE_CUSTOM.z;
 	float force = INSTANCE_CUSTOM.w;
 	float v = (.68+.59*seed)*(.65+.61*force);
-	bool drain = kind>1.5;
-	powder = (kind>.5 && !drain) ? 1. : 0.;
+	bool clump = kind>2.5;
+	bool drain = kind>1.5 && !clump;
+	powder = (kind>.5 && kind<1.5) ? 1. : 0.;
 	float life = drain ? .79 : mix(2.*v/9.81,.56+.25*seed,powder);
 	float age = t/life;
 	vec3 p = MODEL_MATRIX[3].xyz;
@@ -25,14 +26,20 @@ void vertex() {
 	} else {
 		float a = 6.28318*seed+powder*age*2.4;
 		vec2 spread = vec2(cos(a),sin(a));
-		if (drain) {
+		if (clump) {
+			p.y += .019+v*t-4.905*t*t;
+			p.xz += spread*(.41+seed*.53)*t;
+			span = vec2(.021,.014)*(.66+seed);
+		} else if (drain) {
 			p.y -= (1.+seed)*t+4.905*t*t;
 			p.xz += .024*spread+world_wind*.013*t*t;
 			span = vec2(.009,.087+.14*age);
 			up = vec3(0.,1.,0.);
 		} else if (powder>.5) {
 			p.y += .045+age*(.26+.18*seed)+.05*sin(5.*age);
-			p.xz += (spread*.37+world_wind*.117)*t;
+			float vortex = world_film.w*force;
+			p.xz += (spread*(.37+.56*vortex)+world_wind*.142)*t;
+			p.y += .225*age*vortex;
 			span = vec2(.12+age*.48,.083+age*.24);
 		} else {
 			p.y += .016+v*t-4.905*t*t;
