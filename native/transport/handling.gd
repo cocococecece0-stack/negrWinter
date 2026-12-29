@@ -86,7 +86,7 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	else:
 		car.heading = yaw
 		car.position = next
-		car.wheel_roll = fposmod(car.wheel_roll+v*dt/RADIUS,TAU)
+		car.wheel_roll = fposmod(car.wheel_roll+v*dt/car.spec.radius,TAU)
 	suspension.update(car,dt)
 	# Damped weight transfer. Keep all four contact patches on the road.
 	var load := clampf((car.velocity-old)/dt,-13.,11.)
@@ -107,4 +107,5 @@ func pose(car):
 		var compression := (tilt*Vector3(wheel.position.x,HEIGHT,wheel.position.z)).y-HEIGHT
 		var offset := suspension.floor_y[i]-suspension.heave
 		wheel.position.y = HEIGHT+clampf(offset-compression,-.068,.068)
-		wheel.basis = tilt.transposed()*Basis(Vector3.UP,toe)*Basis(Vector3.RIGHT,-car.wheel_roll)
+		wheel.basis = tilt.transposed()*Basis(Vector3.UP,toe)
+		wheel.get_child(0).rotation.x = -car.wheel_roll

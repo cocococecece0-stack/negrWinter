@@ -1,7 +1,10 @@
 extends Node3D
-## Original non-combat touring coupe; native Godot geometry and PBR materials.
+## Drivable CARLA coach on the existing persistent vehicle controller.
 ## Collision uses the same visible scene bounds as the courier.
 const Handling = preload("res://native/transport/handling.gd")
+const Coach = preload("res://native/transport/garage/coach.gd")
+var coach:=Coach.new()
+var spec: Dictionary=Coach.GT
 var handling := Handling.new()
 var surface := Handling.Road.ASPHALT
 var audio := preload("res://native/transport/audio.gd").new()
@@ -58,7 +61,7 @@ func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
 	for i in 7:
 		var axis := Basis(Vector3.UP,side*.98*i/6.)
 		for j in 5:
-			var local := pivot.position+axis*Vector3(0,0,.295*j)
+			var local := pivot.position+axis*Vector3(0,0,spec.width*.25*j)
 			if blocked(to_global(local),.205): return []
 	var points := PackedVector3Array([start if entering else curb])
 	if entering:
@@ -76,6 +79,7 @@ func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
 
 func access(side: int, hero: Node3D, entering: bool) -> bool:
 	if swinging or absf(velocity)>.12: return false
+	coach.set_far(false)
 	var points := corridor(side,hero.position,entering)
 	if points.is_empty() and not entering:
 		side = -side
@@ -97,7 +101,7 @@ func passage(dt: float, hero, camera: Camera3D):
 	var side := swinging
 	hinges(dt)
 	var t := clampf(elapsed,0.,.93)
-	var seat := to_global(Vector3(-.35,.24,.06))
+	var seat := to_global(spec.seat)
 	var foot := path[-3]
 	if elapsed<0.:
 		var distance := (approach+elapsed)*3.5
@@ -186,8 +190,8 @@ func configure(world):
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.42
 	paint.clearcoat_roughness=.19
-	material(glass,Color(.15,.23,.25,.43),.115,.26)
-	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	material(glass,Color(.19,.29,.34,.245),.115,.26)
+	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
 	material(rubber,Color("1a1d20"),.86,.02)
 	material(metal,Color("b1b8bf"),.31,.78)
@@ -199,7 +203,8 @@ func configure(world):
 	tail_material.emission_enabled=true
 	tail_material.emission=Color("df293d")
 	tail_material.emission_energy_multiplier=1.35
-	preload("res://native/coupe_model.gd").new().build(self)
+	add_child(coach)
+	coach.build(self,spec)
 	handling.suspension.bind(self)
 	handling.suspension.update(self,0.)
 	handling.pose(self)
