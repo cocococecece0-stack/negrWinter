@@ -1,11 +1,11 @@
 #include "atlas.gdshaderinc"
 #include "glazing.gdshaderinc"
 uniform sampler2D masonry_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D masonry_nor_gl : hint_normal, filter_linear_mipmap, repeat_disable;
-uniform sampler2D masonry_arm : filter_linear_mipmap, repeat_disable;
+uniform sampler2D masonry_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D masonry_arm : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D cladding_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D cladding_nor_gl : hint_normal, filter_linear_mipmap, repeat_disable;
-uniform sampler2D cladding_arm : filter_linear_mipmap, repeat_disable;
+uniform sampler2D cladding_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D cladding_arm : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D joinery_diffuse : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D bay_ao : filter_linear_mipmap, repeat_disable;
 uniform sampler2D precast : filter_linear_mipmap, repeat_disable;
@@ -74,10 +74,14 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	}
 	float span = id==0 ? 4. : id==1 ? 3. : id==2 ? 1.85 : id==3 ? 2.1023 :
 		id==4 ? 2.105 : id==7 ? 1.90 : 2.;
-	vec2 st = vec2(run_m.x * round(dimensions.x/span)/dimensions.x + parcel.w,
+	// Offset masonry at existing floor breaks, never through a window.
+	float bond = (id==1 || id==7) ? .5*mod(floor(bays.y),2.) : 0.;
+	vec2 st = vec2(run_m.x * round(dimensions.x/span)/dimensions.x + parcel.w+bond,
 		-(run_m.y+dimensions.z) / span);
 	// Differentiate metres before changing scan scale at the drip edge.
 	vec2 per_m = vec2(round(dimensions.x/span)/dimensions.x,-1./span);
+	vec2 dx_bed = dFdx(run_m)/2.1023;
+	vec2 dy_bed = dFdy(run_m)/2.1023;
 	PlateUV addr = plate_grad(st,id,dFdx(run_m)*per_m,dFdy(run_m)*per_m);
 	vec3 photo = id<4 ? plate_colour(masonry_diffuse,addr) : plate_colour(cladding_diffuse,addr);
 	vec3 arm = vec3(1.,deck ? .45 : .83,0.);
@@ -112,7 +116,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		arm.g = max(.51,arm.g);
 	}
 	Front surface = Front(colour,vec3(0.),mix(vec3(.5,.5,1.),normal,near*(1.-addr.mean)),
-		clamp(arm.g,.3,.97),deck ? mix(.12,.56,arm.b) : 0.,mix(1.,arm.r,near));
+		(deck ? clamp(arm.g,.32,.9) : clamp(arm.g,.70,.90)),deck ? mix(.12,.56,arm.b) : 0.,mix(1.,arm.r,near));
 	if (abs(facing.y)>.6) {
 		surface.colour = facing.y>0. ? vec3(.67,.76,.83) : colour*.75;
 		surface.normal = vec3(.5,.5,1.);
@@ -154,7 +158,9 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	vec2 edges = min(uv,1.-uv)*bay_m;
 	float joint = max(joint_coverage(edges.x,panel ? .019 : .012,footprint.x),
 		joint_coverage(edges.y,panel ? .022 : .014,footprint.y));
-	float joint_shade = (panel ? .62 : deck ? .36 : .0)*joint;
+	// The precast bake already carries lip occlusion. Reserve the deepest
+	// seam for exposed metal instead of multiplying three dark panel lines.
+	float joint_shade = (panel ? .32 : deck ? .36 : .0)*joint;
 	float course = (panel ? .84+.19*room : 1.)*(1.+night*(factory ? .11 : .32));
 	if ((panel || civic) && !setback && !entry && !loading && near>0.) {
 		// Receiver is one physical 3.33 x 3.15 m bay. The reversed image
@@ -166,9 +172,9 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		course *= mix(1.,.51+.49*form.z,strength);
 		float seal = 1.-smoothstep(.016,.043+w,min(edges.x,edges.y));
 		float flashing = 1.-smoothstep(.026,.055+w,abs(edges.y-.096));
-		course *= 1.-.52*seal;
+		course *= 1.-.29*seal;
 		surface.colour = mix(surface.colour,vec3(.39,.432,.45),flashing*.33);
-		surface.ao *= 1.-.45*seal;
+		surface.ao *= 1.-.29*seal;
 	}
 	// Cast panel lips catch raking light on the outer edge and darken
 	// inside the seal. Attenuate the slope before a lip becomes subpixel.
@@ -220,6 +226,21 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		float chips = (1.-smoothstep(.105,.238,pores.g+.083*patch)) * wear * near;
 		float broken_edge = min(1.,base+.72*leak+.65*streak+joint);
 		float loss = chips*broken_edge;
+		// Chipped render exposes a different scanned substrate. Derive the
+		// breakup from the existing scan, independent of window and room state.
+		if (!deck && !setback && world.y<2.1) {
+			float stone = (1.-smoothstep(.57,.86,world.y+.31*(patch-.5)))*outside;
+			float exposed = near*max(.86*stone,loss*.76);
+			vec2 bed = vec2(run_m.x,-world.y)/2.1023+vec2(parcel.w,.17);
+			PlateUV plinth = plate_grad(bed,3,vec2(dx_bed.x,-dx_bed.y),vec2(dy_bed.x,-dy_bed.y));
+			vec3 slab = plate_colour(masonry_diffuse,plinth);
+			vec3 grain = plate_detail(masonry_nor_gl,plinth);
+			vec3 occlusion = plate_detail(masonry_arm,plinth);
+			surface.colour = mix(surface.colour,slab*vec3(.53,.51,.49)*(.78+.35*patch),exposed);
+			surface.normal.xy = mix(surface.normal.xy,grain.xy,exposed*(1.-plinth.mean));
+			surface.rough = mix(surface.rough,clamp(occlusion.g,.70,.90),exposed);
+			surface.ao *= mix(1.,occlusion.r,exposed);
+		}
 		float chalk = near*smoothstep(.26,.63,patch)*(.09+.16*floor_seed);
 		surface.colour = mix(surface.colour,vec3(.51,.463,.39),chalk*wear);
 		surface.colour = mix(surface.colour,deck ? vec3(.186,.069,.034) : pores*.72,loss);
