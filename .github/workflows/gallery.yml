@@ -87,7 +87,7 @@ jobs:
           	demo.get_node("TouchControls").hide()
           	out=OS.get_environment("WINTER_CAPTURES")
           	assert(city.travel(0))
-          	var key = Layout.MOROZOV.keys()[0] if Layout.MOROZOV is Dictionary else Layout.MOROZOV[0]
+          	var key: String = Layout.MOROZOV[0]
           	var o: Vector3=demo.interiors.suites[key].get_parent_node_3d().global_position
           	await place(o+Vector3(0,0,4.66))
           	p.camera.look_at(o+Vector3(0,1.35,3.5))
