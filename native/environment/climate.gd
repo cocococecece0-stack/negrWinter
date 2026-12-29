@@ -45,6 +45,7 @@ func _ready():
 	props.name = "PropResponse"
 	add_child(props)
 	props.setup(scene)
+	props.struck.connect(contact.on_struck)
 	sound.attach(self,props)
 	spray.attach(self)
 	history.connect_world(self)

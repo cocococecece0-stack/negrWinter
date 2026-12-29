@@ -48,6 +48,10 @@ func surface_profile(p: Vector3, normal := Vector3.UP) -> Vector4:
 	if preload("res://native/environment/canopy.gd").hall(p): return Vector4.ZERO
 	return pack
 
+func on_struck(_kind: String, p: Vector3, energy: float):
+	# At plant height only. An overhead pendant must not flatten the grass.
+	if p.y<previous.y-.14: brush(p,energy*.81)
+
 func brush(p: Vector3, weight: float):
 	if previous.distance_squared_to(p)>36. or not p.is_finite(): return
 	pulse = Vector4(p.x,p.y+.28,p.z,clampf(weight,.0,1.))
