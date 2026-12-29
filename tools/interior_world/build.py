@@ -162,7 +162,7 @@ def finish(p, collection):
     bpy.context.scene.collection.objects.unlink(ob)
 
 
-for tier in ('mobile','pc','mobile_far'):
+for tier in (('mobile','pc','mobile_far') if __name__ == '__main__' else ()):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
