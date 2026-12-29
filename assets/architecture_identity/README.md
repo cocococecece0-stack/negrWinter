@@ -21,3 +21,11 @@ The first three come from [masonry and joinery](../morozov/facades/SOURCES.json)
 with the original wrap margins. The fourth comes from
 `assets/detail/white_sandstone_bricks_*_2k.jpg` with the same 16-pixel borders
 added during packing. No reference artwork or illumination is baked into albedo.
+
+Pass `aurelia`, `xinhai` or `noctis` instead of `morozov` to rebuild
+the other Blender libraries. Run Godot 4.7.2 import after exporting. Keep
+generated mesh LODs disabled since each named solid has a paired `Far` mesh.
+The game material uses the photographed oxide colour to limit the exposed
+conductor contribution on sheet metal and brass. The baked channel remains
+unchanged. Physical dimensions and run results are recorded in the
+[architecture handoff](../../docs/handoff/ARCHITECTURE_IDENTITY.md).
