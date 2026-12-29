@@ -25,7 +25,7 @@ func _local_light(env: Environment, sun: DirectionalLight3D, sky: ProceduralSkyM
 	env.tonemap_agx_white = 12.1
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 25. if mode!=3 else 21.
-	env.fog_depth_end = [354.,268.,395.,227.][mode]
+	env.fog_depth_end = [474.,395.,542.,310.][mode]
 	# Godot resets density to 1 when switching to depth fog. It is now
 	# opacity at the far end, independent of the exponential coefficient.
 	env.fog_density = [.53,.63,.46,.72][mode]

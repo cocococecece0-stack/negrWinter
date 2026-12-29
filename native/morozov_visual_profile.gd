@@ -101,7 +101,7 @@ static func atmosphere(city, mode: int):
 		env.fog_light_color = [Color("b8c3d0"),Color("354360"),Color("b5c0cb")][mode]
 		env.tonemap_agx_white = 12.8
 		env.fog_depth_begin = [29.,25.,20.][mode]
-		env.fog_depth_end = [263.,188.,81.][mode]
+		env.fog_depth_end = [595.,476.,128.][mode]
 		env.fog_depth_curve = [1.33,1.12,1.21][mode]
 		env.fog_density = [.78,.89,.96][mode]
 		env.fog_sky_affect = [.22,.14,.78][mode]

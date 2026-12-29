@@ -187,7 +187,7 @@ func setup(manager):
 	city = manager
 	position = HUB
 	previous_far = city.scene.player.camera.far
-	city.scene.player.camera.far = 398.
+	city.scene.player.camera.far = city.horizon.clip(1,city.horizon.pc)
 	Venue.prepare(self)
 	art.setup(city)
 	skyline.setup(self)

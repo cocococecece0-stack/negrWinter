@@ -112,7 +112,7 @@ func weather(city, night: bool, rain: bool, noon: bool):
 	env.tonemap_exposure = 1.12 if night else 1.01
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 26.
-	env.fog_depth_end = 299. if rain else 393.
+	env.fog_depth_end = 518. if rain else 786.
 	env.fog_depth_curve = 1.09 if rain else 1.45
 	env.fog_density = .68
 	env.fog_sky_affect = .19 if night else .29

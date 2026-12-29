@@ -19,6 +19,7 @@ const HEIGHTS := Plan.HEIGHTS
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
 var tiles := {}
+var horizon := preload("res://native/horizon/stream.gd").new()
 var _last_eye := Vector3.INF
 var center := Vector2i(-999,-999)
 var district := 0
@@ -95,7 +96,7 @@ func configure(owner_scene):
 	beacon.material_override = glow
 	pin.add_child(beacon)
 	pin.hide()
-	scene.player.camera.far = 235
+	horizon.setup(self)
 	var weather = scene.get_node("Weather")
 	weather.weather_changed.connect(_weather_light)
 	_weather_light(weather.mode)
@@ -319,6 +320,7 @@ func stream(p: Vector3):
 		for y in range(-2,3):
 			var key := center+Vector2i(x,y)
 			if not tiles.has(key): _build(key)
+	horizon.move(center)
 
 func travel(i: int) -> bool:
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
