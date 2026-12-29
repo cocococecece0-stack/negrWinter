@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+HORIZON xinhai-east-bank {"family":2,"far_anchor_m":382.6,"outer":10,"peak_build_us":1137,"pending":0,"resident":35,"shells":40,"uploads":2}
+GALLERY xinhai-east-bank (1440, 810) (12049.0, 1.45, 56.0) camera_far=710.0
+HORIZON canal-crossing {"family":2,"far_anchor_m":454.5,"outer":17,"peak_build_us":1137,"pending":0,"resident":35,"shells":68,"uploads":5}
+GALLERY canal-crossing (1440, 810) (11779.0, 7.35, 2.0) camera_far=710.0
+HORIZON upper-spans {"family":3,"far_anchor_m":0.0,"outer":0,"peak_build_us":0,"pending":0,"resident":0,"shells":0,"uploads":0}
+GALLERY upper-spans (1440, 810) (16150.0, 32.95, -23.0) camera_far=346.0
+HORIZON portals-west {"family":3,"far_anchor_m":0.0,"outer":0,"peak_build_us":0,"pending":0,"resident":0,"shells":0,"uploads":0}
+GALLERY portals-west (1440, 810) (16203.0, 20.35, 20.0) camera_far=346.0
+WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

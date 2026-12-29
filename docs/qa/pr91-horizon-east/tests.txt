@@ -1,0 +1,22 @@
+TEST tools/horizon/survey.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SURVEY [P: (-30, -20), S: (81, 81)] buildings 22381
+SURVEY [P: (70, -10), S: (21, 21)] buildings 1405
+SURVEY [P: (118, -3), S: (5, 7)] buildings 140
+DISTRICTS { 1: 3081, 4: 3159, 0: 3160, 5: 3240, 2: 3160, 6: 3240, 3: 1640, 7: 1701, 8: 529, 10: 196, 9: 391, 11: 289, 13: 40, 12: 60, 14: 40, 15: 8, 16: 8, 17: 8 } galleries 137 venues 4
+SURVEY_PASS
+EXIT 0
+TEST tools/horizon/contacts.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS synchronous garden/yard x4, same frame contacts, registry stable [16, 10]
+EXIT 0
+TEST tools/horizon/clearance.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRIPT ERROR: Assertion failed.
+          at: _run (res://tools/horizon/clearance.gd:39)
+          GDScript backtrace (most recent call first):
+              [0] _run (res://tools/horizon/clearance.gd:39)
+EXIT 124
