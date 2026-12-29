@@ -5,6 +5,8 @@ const Plans = preload("arrangement.gd")
 var finish := ShaderMaterial.new()
 var extra
 var service: Mesh
+var volumes: Array[Transform3D]=[]
+var light_key: String
 var pieces := MeshInstance3D.new()
 var solids := StaticBody3D.new()
 var front: AnimatableBody3D
@@ -44,6 +46,9 @@ func install(data: Dictionary, persistence, distant: bool):
 	pieces.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(solids)
 	rebuild(distant)
+	_bind_books()
+	if city==0 and lamp:
+		light_key="morozov/north/demo/"+str(address.key.get_file())+"/light"
 	if front:
 		id = "interior_v1/"+data.key+"/storage"
 		if world.states.has(id):
@@ -170,7 +175,10 @@ func use(rewind: bool) -> bool:
 	return world.set_object_state(id,state)
 
 func tick(player, dt: float, supplied: bool):
-	if lamp and lamp.visible!=(supplied and not far): lamp.visible=supplied and not far
+	if lamp:
+		var on:=supplied and not far
+		if on and light_key!="" and world.states.has(light_key): on=world.states[light_key].get("active",true)
+		if lamp.visible!=on: lamp.visible=on
 	if not front or amount==float(opened): return
 	var next := move_toward(amount,float(opened),dt/.54)
 	var pose := _frame(next)
@@ -234,3 +242,32 @@ func plaque(text: String, at: Vector3):
 	sign.alpha_cut=Label3D.ALPHA_CUT_DISCARD
 	sign.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sign)
+
+# Keep the moving Archive racks independent. Fill only our fixed bookcases.
+# One instanced run at 152 triangles per group of bindings.
+func bindery(at: Vector3, scale_m: float):
+	if not first: return
+	for row in 5:
+		var ledge: float=[.112,.393,.672,.965,1.284][row]
+		for col in 6:
+			if posmod(col+2*row+version,5)==0: continue
+			var size:=.88+.042*posmod(row+col,4)
+			var pos:=Vector3((col-2.5)*.183,ledge,.112+.014*cos(row+col))
+			volumes.append(Transform3D(Basis.from_scale(Vector3.ONE*size*scale_m),at+pos*scale_m))
+
+func _bind_books():
+	if volumes.is_empty(): return
+	var kit=preload("res://assets/noctis/kit.gd")
+	var rack:=MultiMeshInstance3D.new()
+	rack.name="Bindings"
+	rack.multimesh=MultiMesh.new()
+	rack.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+	rack.multimesh.mesh=kit.mesh("PR_Codices",true,"atelier")
+	rack.multimesh.instance_count=volumes.size()
+	for i in volumes.size(): rack.multimesh.set_instance_transform(i,volumes[i])
+	rack.material_override=kit.Finish.stock("atelier")
+	rack.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rack.visibility_range_end=14.
+	rack.visibility_range_end_margin=1.
+	add_child(rack)
+	volumes.clear()

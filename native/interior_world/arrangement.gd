@@ -123,13 +123,14 @@ static func _canal(s,trade: String,side: float):
 	var x := side*1.64
 	s.cabinet(33,Vector3(x,0,.04),0.,.94)
 	if trade=="TeaCourt":
-		var table := Vector3(-3.63,0,-1.45)
+		# Keep the substation crossing at world Z = -300 clear, including stools.
+		var table := Vector3(-3.63,0,-4.23)
 		var h: float=s.put(36,table,0.,1.15,true)
 		s.put(37,table+Vector3.UP*h,0.,.82)
 		s.put(35,table+Vector3(.06,0,-.94),0.,.71,true)
 		s.chair(35,table+Vector3(.06,0,.94),PI*.5,.71,.63)
 		s.put(32,Vector3(3.6,0,-.88),-.75,.84,true)
-		var low := Vector3(4.2,0,-2.56)
+		var low := Vector3(4.2,0,-4.36)
 		h=s.put(34,low,PI*.5,1.,true)
 		s.put(39,low+Vector3(0,h,.49),0.,1.2)
 		s.put(41,low+Vector3(0,h,-.49),0.,.79)
@@ -173,12 +174,14 @@ static func _court(s,trade: String):
 			s.put(50,wall+Vector3(-1.58,0,0),PI*.5,1.,true)
 		"Escapement":
 			s.put(54,wall,0.,1.14,true)
+			s.put(53,Vector3(-1.74,1.84,-.07),0.,.97)
 			for k in [-1.,1.]:
 				var at := wall+Vector3(1.32*k,0,0)
 				var h: float=s.put(58,at,0.,.97,true)
 				s.put(53,at+Vector3.UP*h,0.,1.24)
 		"Folio":
 			s.put(49,wall,0.,1.19,true)
+			s.bindery(wall,1.19)
 			s.put(50,wall+Vector3(-1.62,0,0),PI*.5,1.,true)
 			s.put(57,wall+Vector3(1.35,0,.23),0.,1.46,true)
 			s.chair(55,wall+Vector3(-.45,0,1.),-.32,1.,.43)
@@ -210,6 +213,7 @@ static func _upper(s,room: String):
 		"archive":
 			for side in [-1.,1.]:
 				s.put(49,Vector3(side*4.88,0,-11.88),0.,1.42,true)
+				s.bindery(Vector3(side*4.88,0,-11.88),1.42)
 				s.put(50,Vector3(side*3.06,0,-11.88),PI*.5,1.,true)
 		"dome":
 			for side in [-1.,1.]:

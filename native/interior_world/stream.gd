@@ -72,8 +72,13 @@ func _physics_process(dt: float):
 	if not active: return
 	var d := active.global_position.distance_squared_to(eye)
 	if zone=="morozov/stairs": d = Vector2(eye.x+2.28,eye.z-2.5).length_squared()
-	if active.far and d<81.: active.set_distance(false)
-	elif not active.far and d>121. and zone!="morozov/stairs": active.set_distance(true)
+	# In a deep room the entrance display can be much closer than the desk.
+	# This LOD distance must never extend the actual interaction range.
+	var lod_distance:=d
+	if not active is Mail and active.stock.lamp:
+		lod_distance=minf(d,active.stock.lamp.global_position.distance_squared_to(eye))
+	if active.far and lod_distance<81.: active.set_distance(false)
+	elif not active.far and lod_distance>121. and zone!="morozov/stairs": active.set_distance(true)
 	var supply: bool = active.area!=0 or demo.interiors.powered
 	if active is Fixture: active.stock.tick(player,dt,supply)
 	active.animate(dt,supply,d<7.84)

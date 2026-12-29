@@ -48,6 +48,7 @@ func build(data: Dictionary, persistence, _distant: bool):
 	var source: Node = load(Fixture.ROOT+("mobile" if Fixture.Visual.mobile() else "pc")+".glb").instantiate()
 	var body := _group(source,"Post",skin)
 	flaps = _group(source,"PostFlap",skin)
+	_directory()
 	source.free()
 	var back := StaticBody3D.new()
 	add_child(back)
@@ -111,3 +112,34 @@ func activate(_i: int, rewind: bool) -> bool:
 	var state: Dictionary = world.states[id].duplicate()
 	state.active = not _open(landing)
 	return world.set_object_state(id,state)
+
+# A single additional surface for the six banks and the grip strips.
+# The original moving flap, ramps and post colliders retain their extents.
+func _directory():
+	var kit=preload("res://native/architecture_mesh.gd")
+	var m=kit.new()
+	var ink:=Color("353b39")
+	var enamel:=Color("dac7aa")
+	var brass:=Color("ab8861")
+	for i in count:
+		var at:=UP*i
+		m.box(at+Vector3(0,1.442,.008),Vector3(1.134,.146,.091),ink,kit.PAINT)
+		m.lettering("ПОЧТА" if count==1 else "ЭТАЖ  "+str(i+1),at+Vector3(0,1.445,.057),.81,.099,enamel,kit.PAINT)
+		for edge in [-1.,1.]:
+			m.jamb(at+Vector3(edge*.504,1.442,.057),Vector3(.022,.091,.012),brass,kit.METAL)
+		# Folded paper on the inner ledge, revealed by the existing hinge.
+		for j in 3:
+			var a:=at+Vector3(-.101,.0074*j+1.074,.039)
+			m.face(a,a+Vector3(.207,0,0),a+Vector3(.207,0,-.084),a+Vector3(0,0,-.084),enamel,kit.PAINT)
+	if count==5:
+		m.pose=global_transform.affine_inverse()
+		for i in 4:
+			for side in [-1.,1.]:
+				var a:=Vector3(2.1*side,i*2.9+1.149,3.3 if side<0. else 6.8)
+				if side>0.: a.y+=1.45
+				var b:=a+Vector3(0,1.45,-3.5*side)
+				m.beam(a,b,.112,.042,Color("88513b"),kit.ASH)
+				for joint in [.018,.50,.982]:
+					var foot:=a.lerp(b,joint)
+					m.beam(foot,foot+(b-a)*.013,.12,.049,brass,kit.METAL)
+	kit.place(self,m.bake(),"LandingDirectory",15.)
