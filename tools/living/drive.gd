@@ -35,9 +35,16 @@ func _test():
 	pad.press(KEY_C)
 	game.drive(.05,Vector3.ZERO,true,false)
 	assert(not car.cockpit and game.cam.position.distance_to(car.position)>2.)
+	var behind: Vector3 = car.global_basis.z
+	var obstacle: Vector3 = car.position+behind*3.3
+	game.city.solids.append([AABB(obstacle-Vector3(.35,0,.35),Vector3(.7,4.,.7)),game])
+	game.drive(.005,Vector3.ZERO,true,false)
+	assert((game.cam.position-car.position).dot(behind)<3.1)
+	game.city.solids.pop_back()
 	for i in 12: game.drive(.1,Vector3.ZERO,true,false)
 	game.command(KEY_E)
 	assert(not car.occupied and game.hero.visible)
+	assert(is_zero_approx(car.sweep) and is_zero_approx(car.blades[0].rotation.z))
 	print("PASS: GT entry, independent camera tap, cockpit, steering, wet stop, wipers, chase, moving lock and exit")
 	game.music.stop()
 	game.queue_free()

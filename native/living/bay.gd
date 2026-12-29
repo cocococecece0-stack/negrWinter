@@ -51,7 +51,7 @@ static func _room(id: int) -> Mesh:
 	m.jamb(Vector3(-.55,1.08,.111),Vector3(.65,.511,.01),accent,Kit.CLOTH)
 	for row in 2:
 		var y := .86+.34*row
-		m.box(Vector3(.681,y,.179),Vector3(.878,.037,.28),OAK,Kit.ASH)
+		m.box(Vector3(.663,y,.179),Vector3(.866,.037,.28),OAK,Kit.ASH)
 		m.fine_detail = true
 		for j in 7:
 			var col: Color = [LINEN,frame,accent,OAK][(j+id+row)%4]
@@ -61,14 +61,14 @@ static func _room(id: int) -> Mesh:
 		m.fine_detail = false
 	if id<2:
 		m.box(Vector3(-.21,.211,.385),Vector3(1.53,.242,.531),frame,Kit.ASH)
-		m.box(Vector3(-.21,.51,.17),Vector3(1.53,.513,.21),accent,Kit.CLOTH,Basis(Vector3.RIGHT,-.13))
+		m.box(Vector3(-.21,.54,.183),Vector3(1.53,.418,.186),accent,Kit.CLOTH,Basis(Vector3.RIGHT,-.13))
 		for s in [-1.,1.]:
-			m.box(Vector3(-.21+s*.363,.382,.478),Vector3(.718,.141,.41),accent,Kit.CLOTH)
+			m.box(Vector3(-.21+s*.363,.397,.481),Vector3(.718,.13,.356),accent,Kit.CLOTH)
 			m.box(Vector3(-.21+s*.553,.555,.386),Vector3(.273,.283,.12),LINEN,Kit.CLOTH,Basis(Vector3.BACK,s*.28))
 	else:
 		for s in [-1.,1.]:
 			m.box(Vector3(s*.77,.361,.498),Vector3(.082,.59,.377),OAK,Kit.ASH)
-		m.box(Vector3(0,.668,.497),Vector3(1.96,.067,.573),OAK,Kit.ASH)
+		m.box(Vector3(0,.668,.486),Vector3(1.92,.067,.546),OAK,Kit.ASH)
 		if id<4:
 			m.taper(Vector3(-.38,.7,.454),.203,.09,.018,frame,Kit.METAL)
 			m.box(Vector3(-.38,1.015,.448),Vector3(.586,.337,.05),INK,Kit.METAL,Basis(Vector3.RIGHT,-.12))
@@ -91,8 +91,8 @@ static func _room(id: int) -> Mesh:
 	else:
 		for s in [-1.,1.]:
 			for k in 10:
-				var a := Vector3((1.12-k*.037)*s,.107,.818+.04*(k%2))
-				var b := Vector3((1.12-(k+1)*.037)*s,.107,.818+.04*((k+1)%2))
+				var a := Vector3((1.098-k*.031)*s,.107,.829+.04*(k%2))
+				var b := Vector3((1.098-(k+1)*.031)*s,.107,.829+.04*((k+1)%2))
 				var up := Vector3.UP*1.59
 				if s>0: m.face(b,a,a+up,b+up,accent,Kit.CLOTH)
 				else: m.face(a,b,b+up,a+up,accent,Kit.CLOTH)

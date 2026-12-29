@@ -108,11 +108,12 @@ void fragment() {
 					vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
 					vec2 ray = vec2(-dot(eye,u),dot(eye,v))*vec2(1.1,.62)/max(.14,centre);
 					vec2 entry = clamp(vec2(.5+p.x*.71,.87+p.y*.15),vec2(.06),vec2(.94));
-					vec4 hit = room_exit(entry,ray);
+					vec2 inv = inverse_ray(ray);
+					vec4 hit = room_exit(entry,ray,inv);
 					vec2 oak = hit.w==1. ? hit.zy : (hit.w==2. ? hit.xz : hit.xy);
 					vec3 timber = textureLod(oak_diffuse,oak*1.63,2.).rgb;
 					float beam = smoothstep(.024,.051,abs(fract(oak.x*3.)-.5));
-					float shelf = furniture(entry,ray,floor(fract(dye.r*19.)*8.));
+					float shelf = furniture(entry,inv,floor(fract(dye.r*19.)*8.),hit.z);
 					glow *= mix(vec3(1.),(.48+timber*2.4)*(.47+.53*beam)*shelf*(hit.w==0. ? 1. : .62),near);
 				}
 				float rim = smoothstep(.12,.5,abs((UV.x-kind-.25)*128.));

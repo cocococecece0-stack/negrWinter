@@ -141,9 +141,9 @@ func _shelter(id: int) -> ArrayMesh:
 	m.lod_error = .13
 	m.pose = Transform3D(Basis(Vector3.UP,-PI*.5),Vector3.ZERO)
 	for k in 2:
-		m.beam(Vector3(-1.5,.165,-.017+.081*k),Vector3(1.5,.165,-.017+.081*k),.046,.053,STEEL)
+		m.beam(Vector3(-1.5,.153,.157+.108*k),Vector3(1.5,.153,.157+.108*k),.046,.053,STEEL)
 	for x in [-1.49,1.49]:
-		m.beam(Vector3(x,.167,.042),Vector3(x,.281,-.28),.048,.052,STEEL)
+		m.beam(Vector3(x,.155,.205),Vector3(x,.281,-.28),.048,.052,STEEL)
 	for x in [-1.4,1.4]:
 		for k in 11:
 			m.jamb(Vector3(x+.21*(k-5),1.102,-.821),Vector3(.107,.044,.011),MILK,Kit.PAINT)

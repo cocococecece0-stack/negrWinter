@@ -54,6 +54,7 @@ func _physics_process(dt: float):
 	probe.motion = arm
 	var space := get_world_3d().direct_space_state
 	var fraction := space.cast_motion(probe)[0]
+	probe.motion = Vector3.ZERO
 	# A sphere sweep ignores starting overlaps. At a wall, fall back
 	# immediately to the existing eye, including its normal hand controls.
 	if not space.intersect_shape(probe,1).is_empty(): fraction = 0.

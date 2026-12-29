@@ -65,10 +65,11 @@ void fragment(){
 		vec3 card;
 		if (mod(style,2.)<1.) {
 			vec2 delta = slope*vec2(.59,.92)*detail;
-			vec4 depth = room_exit(origin,delta);
-			vec2 face_uv = depth.w==0. ? depth.xy : (depth.w==1. ? vec2(depth.z,depth.y) : vec2(depth.x,depth.z));
+			vec2 inv = inverse_ray(delta);
+			vec4 depth = room_exit(origin,delta,inv);
+			vec2 face_uv = depth.w==0. ? depth.xy : (depth.w==1. ? vec2(depth.x>.5 ? 1.-depth.z : depth.z,depth.y) : vec2(depth.x,depth.z));
 			card = textureLod(display,.5*(tile+clamp(face_uv,vec2(.026),vec2(.974))),lod).rgb;
-			card *= (depth.w==0. ? 1. : .41)*furniture(origin,delta,room);
+			card *= (depth.w==0. ? 1. : .41)*furniture(origin,inv,room,depth.z);
 		} else {
 			float suite = floor(fract(seed*19.+.173*style)*16.);
 			card = suite_volume(suites,pane,slope*vec2(.56,1.02)*detail,suite,lod);
@@ -99,9 +100,10 @@ void fragment(){
 		vec2 grid = metres/vec2(4.9,3.65)+vec2(.5,-.078);
 		vec2 p = fract(grid);
 		float room = lot_hash(floor(grid)+seed);
-		vec2 shift = .32*v/max(.38,f);
-		vec2 uv = clamp(.12+.76*p-shift,vec2(.01),vec2(.99));
-		vec3 inside = textureLod(suites,vec3(uv.x,1.-uv.y,floor(room*8.)),clamp(log2(max(.01,length(VERTEX)*.17)),0.,5.)).rgb;
+		vec2 ray = vec2(-.52,.76)*v/max(.14,f);
+		float layer = floor(room*8.)+8.*step(1.,grid.y);
+		float mip = clamp(log2(max(1.,length(VERTEX)*.17)),0.,5.);
+		vec3 inside = suite_volume(suites,vec2(p.x,1.-p.y),ray,layer,mip);
 		float blind = smoothstep(.66,.72,p.y+room*.27)*step(.66,room);
 		inside = mix(inside,vec3(.19+.065*sin(p.y*96.)),blind);
 		float fresnel = pow(1.-f,4.);

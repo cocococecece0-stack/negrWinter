@@ -41,7 +41,7 @@ static func tick(actor: MeshInstance3D, axle: MeshInstance3D, state: Vector4, tu
 	var accel := clampf((state.y-last)/maxf(.001,dt),-6.,3.)
 	actor.set_meta("speed",state.y)
 	var corner := turn>0. and turn!=PI
-	var steering := move_toward(float(actor.get_meta("steering",0.)),.659 if corner else 0.,dt*3.4)
+	var steering := move_toward(float(actor.get_meta("steering",0.)),float(corner),dt*5.)
 	actor.set_meta("steering",steering)
 	axle.set_instance_shader_parameter("steer",steering)
 	var pitch := accel*.0046
@@ -49,5 +49,25 @@ static func tick(actor: MeshInstance3D, axle: MeshInstance3D, state: Vector4, tu
 	actor.rotation = actor.rotation.lerp(Vector3(pitch,0.,roll),1.-exp(-9.*dt))
 	actor.position.y = -.007*absf(actor.rotation.x)*32.+minf(state.y*.001,.005)*sin(state.z*1.42)
 	var coat: ShaderMaterial = actor.get_surface_override_material(0)
-	coat.set_shader_parameter("indicator",1. if corner and fposmod(clock,.78)<.395 else 0.)
-	coat.set_shader_parameter("sweep",(.5-.5*cos(clock*4.62)) if rain else 0.)
+	var blink := corner and fposmod(clock,.78)<.395
+	if blink!=bool(actor.get_meta("blink",false)):
+		actor.set_meta("blink",blink)
+		coat.set_shader_parameter("indicator",float(blink))
+	var phase := float(actor.get_meta("phase",0.))
+	if rain or phase>0.:
+		phase = fposmod(phase+dt*4.62,TAU) if rain else minf(TAU,phase+dt*5.6)
+		if phase>=TAU: phase = 0.
+		actor.set_meta("phase",phase)
+		coat.set_shader_parameter("sweep",.5-.5*cos(phase))
+
+static func park(actor: MeshInstance3D, axle: MeshInstance3D):
+	# Both LODs share the same paint. Clear the previous turn before
+	# handing over to the distant body, even when the route wraps.
+	actor.remove_meta("speed")
+	actor.set_meta("blink",false)
+	actor.set_meta("phase",0.)
+	actor.set_meta("steering",0.)
+	axle.set_instance_shader_parameter("steer",0.)
+	var coat: ShaderMaterial = actor.get_surface_override_material(0)
+	coat.set_shader_parameter("indicator",0.)
+	coat.set_shader_parameter("sweep",0.)

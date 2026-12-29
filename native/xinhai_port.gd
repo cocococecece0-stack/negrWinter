@@ -26,6 +26,7 @@ var from_side := 1.
 var elapsed := 0.
 var clock := 0.
 var walkers: Array[Node3D] = []
+var pace := [0.,0.]
 var strides := [0.,0.]
 var last_error := 0.
 var fixed := []
@@ -166,6 +167,7 @@ func _people():
 		var rig := Walker.new()
 		add_child(rig)
 		rig.setup(PALETTE[(index+i)%4],2*index+i,"Office" if i==0 else "Dock")
+		rig.rotation.y = -PI*.5
 		walkers.append(rig)
 		strides[i] = float(index*5+i*9)
 
@@ -179,12 +181,18 @@ func _patrol(dt: float, p: Vector3):
 		var dir := 1. if d<32. else -1.
 		var gap := (p.x-x)*dir
 		var wait := absf(p.z-z)<.8 and p.y<2.5 and gap>0. and gap<1.1
-		var speed := 0. if wait else 1.38
+		var remaining := 32.-fposmod(d,32.)
+		var target := -dir*PI*.5
+		rig.rotation.y = rotate_toward(rig.rotation.y,target,dt*3.65)
+		var turning := absf(angle_difference(rig.rotation.y,target))>.09
+		var cruise := minf(1.29+.17*i,sqrt(5.*remaining))
+		pace[i] = move_toward(pace[i],0. if wait or turning else cruise,dt*3.1)
+		var speed := 0. if turning else float(pace[i])
 		rig.position = Vector3(x,-.09,z)
-		rig.rotation.y = -dir*PI*.5
 		rig.visible = rig.position.distance_squared_to(p)<70.*70.
 		if rig.visible: rig.pose(strides[i],speed)
-		strides[i] += speed*dt
+		strides[i] += minf(remaining,speed*dt)
+		if remaining<=speed*dt: pace[i] = 0.
 
 func _physics_process(dt: float):
 	if not city.xinhai or city.scene.transit.opened: return

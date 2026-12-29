@@ -400,8 +400,7 @@ func goal():
 
 
 func travel(n):
-	car.cockpit = false
-	car.occupied = false
+	car.park()
 	hero.show()
 	var p = retreat.BATH_ENTRANCE if n == 6 else (points[n] if n < 5 else city.gates[next_gate] + Vector3(0, 1, 7))
 	hero.position = p
@@ -717,11 +716,7 @@ func use_car():
 			exit = car.position - side * 2.35
 		if car.blocked(exit, .39):
 			return
-		car.cockpit = false
-		car.occupied = false
-		car.velocity = 0.0
-		for l in car.head:
-			l.visible = false
+		car.park()
 		hero.show()
 		hero.position = Vector3(exit.x, 0, exit.z)
 		yaw = car.heading
@@ -757,17 +752,16 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 		return
 	var base: Vector3 = car.position + Vector3.UP * 1.15
 	var end: Vector3 = base - front * (5.7 + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
+	# Clip the actual interpolated path. Smoothing after a wall hit used
+	# to leave the chase camera inside the building for several frames.
+	if camera_ready: end = cam.position.lerp(end,1.-exp(-11.*dt))
 	for entry in city.solids:
 		var b: AABB = entry[0]
 		if not entry[1].visible or absf(b.get_center().x - base.x) > 35.:
 			continue
-		var hit = b.intersects_segment(base, end)
-		if hit != null:
-			end = hit + (base - hit).normalized() * .30
-	if not camera_ready:
-		cam.position = end
-	else:
-		cam.position = cam.position.lerp(end, 1.0 - exp(-11.0 * dt))
+		var hit = b.grow(.19).intersects_segment(base,end)
+		if hit != null: end = hit+(base-hit).normalized()*.11
+	cam.position = end
 	cam.look_at(base + front * 3.0, Vector3.UP)
 	camera_ready = true
 

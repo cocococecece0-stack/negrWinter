@@ -7,7 +7,8 @@ void vertex(){
 		// Undo the axle spin around X after yaw in car space. Each wheel
 		// turns about its own hub with a tighter angle on the inside.
 		float side = sign(VERTEX.x);
-		float a = steer*(1.-.145*side);
+		// 2.63 m wheelbase, 1.66 m track, 3.1 m centre radius.
+		float a = steer*(side<0. ? .8587 : .5898);
 		float c = MODEL_MATRIX[1].y;
 		float s = -MODEL_MATRIX[2].y;
 		mat2 spin = mat2(vec2(c,s),vec2(-s,c));

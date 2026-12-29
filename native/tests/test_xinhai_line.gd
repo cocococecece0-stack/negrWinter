@@ -51,6 +51,8 @@ func ride(id: int):
 	assert(not demo.transit.opened and not city.travel(0))
 	for tick in 300: await physics_frame
 	assert(line.passenger.position.x<0.)
+	assert(line.passenger.sit_fraction==1. and line.passenger.position.z< -1.5)
+	assert(absf(line.passenger.position.y+.454*line.passenger.scale.y-.56)<.001)
 	assert(p.position.y>8. and absf(p.position.z-start)>100.)
 	assert(city.tiles.size()==25)
 	for tick in 325: await physics_frame

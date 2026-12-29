@@ -58,7 +58,8 @@ void fragment(){
 		albedo *= .41+.18*seed;
 		if(window) {
 			vec2 slope = vec2(-dot(VIEW,TANGENT),dot(VIEW,BINORMAL))/max(.18,dot(VIEW,NORMAL));
-			vec3 room = mix(vec3(.21),room_plate(pane,slope*vec2(.29,.354),id),detail);
+			vec3 room = vec3(.21);
+			if(detail>0.) room = mix(room,room_plate(pane,slope*vec2(.29,.354),id),detail);
 			float shade = .41+.59*smoothstep(.0,.18,pane.y);
 			float on = smoothstep(.31,.72,fract(id*.633+.27+seed*.46));
 			if(world.y<5.8) on = max(.68,on);
