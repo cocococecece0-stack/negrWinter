@@ -72,6 +72,10 @@ void fragment(){
 			// Sample the same filtered basin as the camera moves up the street.
 			float basin = textureLod(asphalt_r,metres*vec2(.036,.021),4.).r;
 			float depth = smoothstep(.731,.803,basin);
+			float flatness = smoothstep(.89,.995,top);
+			// The scan's normal valleys and fine aggregate catch the film
+			// during dry-down. A steep face can be wet but cannot pool.
+			float groove = smoothstep(.017,.115,length(bump.xy-.5))*(1.-aggregate*.63);
 			// Wear follows the traffic axis; don't stretch one UV set across
 			// both lanes at an intersection.
 			vec2 road_pos = abs(mod(world.xz+50.,100.)-50.);
@@ -80,7 +84,8 @@ void fragment(){
 			float runoff = smoothstep(5.65,6.86,lane);
 			depth = clamp(depth+.26*runoff-.18*rubber,0.,1.);
 			colour *= 1.-.095*rubber*near_detail;
-			float sheet = film_level*near_detail;
+			float sheet = clamp(film_level*(.78+.37*groove+.19*depth),0.,1.)*near_detail;
+			depth *= flatness;
 			puddle = smoothstep(.31,.85,depth+.09*aggregate)*smoothstep(.24,.92,sheet);
 			rough = mix(rough,.46,sheet*.74);
 			rough = mix(rough,.105,puddle);
@@ -140,8 +145,17 @@ void fragment(){
 			vec2 block = abs(mod(world.xz+50.,100.)-50.);
 			float curb = min(block.x,block.y);
 			float drain = smoothstep(6.42,6.86,curb)*film_level;
+			if (curb>5.42 && world.x>6500. && world.x<10000. && distance_m<19.) {
+				vec2 inlet = coastal_inlet(world.xz);
+				float radius = length(inlet*vec2(1.14,.31));
+				float stream = (1.-smoothstep(.1,1.02,radius))*film_level*near_detail;
+				// Convergence and capillary breaks, anchored to each grate.
+				float wave = sin(radius*32.+TIME*6.4+aggregate*3.);
+				bump.xy += vec2(.024,.044)*stream*wave*world_film.x;
+				drain = max(drain,stream*(.67+.32*aggregate));
+			}
 			colour *= 1.-.41*drain;
-			rough = mix(rough,.25,drain);
+			rough = mix(rough,min(rough,.28),drain);
 		}
 		if(frost>0. && top>.5 && world.y<0.) rough = max(rough,.52);
 		if(frost>0. && top>.5 && world.y<0. && distance_m<92.) {

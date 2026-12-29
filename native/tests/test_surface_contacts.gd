@@ -58,7 +58,11 @@ func _run():
 			heard = true
 	assert(heard)
 	for mat in map.targets: assert(mat.get_shader_parameter("local_press")==map.texture)
+	assert(map.soles[0].x*map.soles[1].x < 0.)
+	assert(layer.surface_profile(p.position+Vector3.UP*6.)==Vector4.ZERO)
+	assert(layer.surface_profile(p.position-Vector3.UP*.9,Vector3.RIGHT)==Vector4.ZERO)
 	layer.wheel_contact(p.position-Vector3.UP*.9,Vector2.UP,.8)
+	assert(layer.pulse.w>0.)
 	assert(map.stamp[map.last-1].w<0.)
 	assert(city.travel(9))
 	for i in 6: await physics_frame

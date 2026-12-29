@@ -144,27 +144,34 @@ func _on_weather(preset: int):
 		sun.light_energy = (.17 if night else (.62 if wet else 1.67))*(.64 if gl else 1.)
 		sky.sun_angle_max = 1.46 if night else (13. if wet else 3.1)
 	_local_light(env,sun,sky)
-	var distance_mat: ShaderMaterial = city.canal.roofs.blocks.distance_mat
-	var trim: ShaderMaterial = city.line.view.trim
-	trim.set_shader_parameter("night",night)
-	trim.set_shader_parameter("rain",1. if wet else 0.)
+	publish(sky,true)
 	var lens: StandardMaterial3D = city.canal.roofs.quay.lens
 	if lens: lens.emission_energy_multiplier = 2.45 if night else (.78 if wet else .41)
-	for material in [city.tower_material,city.canal.water,distance_mat,trim]:
-		material.set_shader_parameter("horizon",sky.sky_horizon_color)
-		material.set_shader_parameter("zenith",sky.sky_top_color)
-	for material in [city.canal.water,distance_mat]:
-		material.set_shader_parameter("night",night)
-	city.line.view.paving.set_shader_parameter("night",night)
-	city.line.view.paving.set_shader_parameter("rain",1. if wet else 0.)
-	city.tower_material.set_shader_parameter("after_dark",night)
-	city.basic.set_shader_parameter("rain_wetness",1. if wet else 0.)
-	city.canal.water.set_shader_parameter("rain",1. if wet else 0.)
 	if wet and not rain: _shower()
 	if rain:
 		rain.visible = wet
 		rain.emitting = wet
 		if wet: rain.restart()
+
+# Publish one sky sample synchronously, including at palette construction and
+# every intermediate exposure. Never copy trim uniforms on a deferred signal.
+func publish(sky: ProceduralSkyMaterial, preset_changed := false):
+	var blocks = city.canal.roofs.blocks
+	var palette = blocks.palette
+	var horizon := sky.sky_horizon_color
+	var zenith := sky.sky_top_color
+	var night := mode==1
+	var wet := float(mode==3)
+	for mat: ShaderMaterial in [city.line.view.trim,city.canal.water,city.line.view.paving,
+			blocks.distance_mat,city.tower_material,palette.walls if palette else null,
+			palette.joinery if palette else null]:
+		if not mat: continue
+		mat.set_shader_parameter(&"horizon",horizon)
+		mat.set_shader_parameter(&"zenith",zenith)
+		if preset_changed:
+			mat.set_shader_parameter(&"after_dark" if mat==city.tower_material else &"night",night)
+			if mat!=city.tower_material: mat.set_shader_parameter(&"rain",wet)
+	if preset_changed: city.basic.set_shader_parameter(&"rain_wetness",wet)
 
 func _process(_dt: float):
 	_area()

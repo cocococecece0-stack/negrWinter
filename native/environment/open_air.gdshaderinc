@@ -14,3 +14,11 @@ float coastal_film(vec3 site, float film) {
 	if (abs(site.z)<230.) open_air *= smoothstep(1.81,2.2,abs(site.x-7990.));
 	return open_air*film;
 }
+
+// Inlet centres in kerb_kit.gd, repeated by the four quarter turns of
+// aurelia_fittings.gd. A signed lateral coordinate excludes the opposite curb.
+vec2 coastal_inlet(vec2 site) {
+	vec2 q = mod(site+50.,100.)-50.;
+	vec2 arm = abs(q.y)>abs(q.x) ? q*sign(q.y) : vec2(-q.y,q.x)*sign(q.x);
+	return vec2(arm.x-6.54,arm.y-(arm.y<29.8 ? 15.3 : 44.3));
+}

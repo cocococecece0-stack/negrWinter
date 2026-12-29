@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded;
 #include "res://native/facades/plan.gdshaderinc"
 
+#include "res://native/environment/conditions.gdshaderinc"
+uniform float rain = 0.;
 uniform sampler2DArray rooms : source_color, repeat_disable, filter_linear_mipmap;
 // Share the near interiors. Filter the same apertures down
 // to their mean coverage when a window becomes smaller than a pixel.
@@ -28,6 +30,6 @@ void fragment() {
 		glow *= mix(vec3(1.),.28+1.84*room,resolve);
 	}
 	vec3 glass = night ? pane*.22+glow*.43 : pane+glow*.018;
-	vec3 wall = masonry * (night ? vec3(.032,.047,.071) : vec3(aspect));
+	vec3 wall = masonry * (1.-world_film.y*(.094+.016*rain)) * (night ? vec3(.032,.047,.071) : vec3(aspect));
 	ALBEDO = mix(wall,glass,area);
 }

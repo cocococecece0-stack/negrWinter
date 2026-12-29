@@ -7,6 +7,7 @@ const GRID := .12
 const EXTENT := GRID*SIDE
 const SPAN := EXTENT*.5
 var stamp := PackedVector4Array() # world x/z, yaw, signed strength (negative = tyre)
+var soles := PackedVector2Array() # +/- mirrored side and baked tread variant
 var depths := PackedFloat32Array()
 var last := 0
 var next := 0
@@ -21,11 +22,13 @@ var targets: Array[ShaderMaterial] = []
 
 func _init():
 	stamp.resize(MAX)
+	soles.resize(MAX)
 	depths.resize(MAX)
 
 func clear():
 	targets.clear()
 	stamp.fill(Vector4.ZERO)
+	soles.fill(Vector2.ZERO)
 	depths.fill(0.)
 	next = 0
 	last = 0
@@ -33,10 +36,11 @@ func clear():
 	origin = Vector2.INF
 	revision = -1
 
-func contact(p: Vector2, heading: Vector2, strength: float, tyre := false):
+func contact(p: Vector2, heading: Vector2, strength: float, tyre := false, side := 1., boot := 0):
 	if not p.is_finite() or not heading.is_finite() or heading.length_squared()<.001: return
 	var depth := clampf(strength,.0,1.)
 	if depth<=.001: return
+	soles[next] = Vector2(signf(side),clampi(boot,0,1))
 	depths[next] = depth
 	stamp[next] = Vector4(p.x,p.y,heading.angle(),-depth if tyre else depth)
 	next = (next+1)%MAX
@@ -97,4 +101,5 @@ func publish(scene, air, eye: Vector2, dt: float):
 		material.set_shader_parameter("local_press",texture)
 		material.set_shader_parameter("press_window",window)
 		material.set_shader_parameter("stamps",stamp)
+		material.set_shader_parameter("soles",soles)
 		material.set_shader_parameter("snow_pack",pack)

@@ -36,7 +36,7 @@ void main() {
 	float rain = xh_wetness(p,.07,1.,.15,1.).y;
 	float shade = xh_garden_exposure(vec2(-20.,0.)+.32*p);
 	float roof = xh_wetness(p,.07,shade,.15,1.).y;
-	record[i*5]=vec4(dry,partial,rain,roof);
+	record[i*6]=vec4(dry,partial,rain,roof);
 
 	world_film=vec4(1.,1.,0.,1.);
 	world_wind=vec2(0.);
@@ -46,23 +46,28 @@ void main() {
 	vec2 d = vec2(.005,0.);
 	vec2 slope = vec2(wind_swell(p+d,1.).x-wind_swell(p-d,1.).x,
 		wind_swell(p+d.yx,1.).x-wind_swell(p-d.yx,1.).x)*100.;
-	record[i*5+1]=vec4(abs(w.x),abs(w.x-still),length(slope-w.yz),length(impact(p,1.)));
-	record[i*5+2]=vec4(length(contact_slope(p*.25,vec4(0.,0.,.53,1.))),
+	record[i*6+1]=vec4(abs(w.x),abs(w.x-still),length(slope-w.yz),length(impact(p,1.)));
+	record[i*6+2]=vec4(length(contact_slope(p*.25,vec4(0.,0.,.53,1.))),
 		length(contact_slope(p*.25,vec4(0.,0.,2.2,1.))),
 		rain_exposure(vec2(0.))+rain_exposure(vec2(7.,10.)),rain_exposure(vec2(7.,0.)));
 	stop_roof=vec4(8012.7,-27.8,1.16,3.05);
 	for(int j=0;j<4;j++) covered_walks[j]=vec4(8018.+40.*j,2.,4.,5.);
-	record[i*5+3]=vec4(coastal_film(vec3(8012.7,0.,-27.8),.9),coastal_film(vec3(8058.,0.,2.),.9),
+	record[i*6+3]=vec4(coastal_film(vec3(8012.7,0.,-27.8),.9),coastal_film(vec3(8058.,0.,2.),.9),
 		coastal_film(vec3(8003.,0.,32.),.9),noctis_rain(vec3(16000.,1.,86.)));
-	record[i*5+4]=vec4(finish_roughness(1.,0.),finish_roughness(7.,0.),
+	record[i*6+4]=vec4(finish_roughness(1.,0.),finish_roughness(7.,0.),
 		finish_roughness(1.,1.),finish_roughness(10.,0.));
+	vec2 shore = vec2(p.x*.08,9.89-abs(p.y)*.06);
+	record[i*6+5]=vec4(length(bank_return(shore,vec4(.0,9.5,.62,1.))),
+		length(bank_return(shore,vec4(.0,9.5,2.2,1.))),
+		deck_exposure(vec2(26.,4.),vec2(26.,4.)),
+		length(coastal_inlet(vec2(8015.3,-6.54)))+length(coastal_inlet(vec2(8006.54,44.3))));
 }
 """
 	var code := rd.shader_compile_spirv_from_source(source)
 	assert(code.compile_error_compute.is_empty(), code.compile_error_compute)
 	var shader := rd.shader_create_from_spirv(code)
 	var pipeline := rd.compute_pipeline_create(shader)
-	var buffer := rd.storage_buffer_create(COUNT*80)
+	var buffer := rd.storage_buffer_create(COUNT*96)
 	var binding := RDUniform.new()
 	binding.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 	binding.binding = 0
@@ -84,12 +89,16 @@ void main() {
 	print("Coastal cover / arcade / street / workshop ",results[3]," stone / timber / iron / textile ",results[4])
 	var peak := Vector4.ZERO
 	var ring := Vector4.ZERO
+	var echo := Vector4.ZERO
 	for i in COUNT:
-		var film := results[i*5]
+		var film := results[i*6]
 		assert(film.is_finite() and film.x <= film.y and film.y <= film.z)
 		cover += film/COUNT
-		peak = peak.max(results[5*i+1])
-		ring = ring.max(results[i*5+2])
+		peak = peak.max(results[6*i+1])
+		ring = ring.max(results[i*6+2])
+		echo = echo.max(results[i*6+5])
+	print("Quay echo / expired / ferry cover / inlet offset m ",echo)
+	assert(echo.x>.01 and echo.y==0. and echo.z==0. and echo.w<.001)
 	assert(ring.x>.02 and ring.y==0. and ring.z==0. and ring.w==1.)
 	print("Wake slope, expired, bridge + bank, open ",ring)
 	assert(cover.x==0. and cover.w==0. and cover.y>.01 and cover.z>cover.y+.09 and cover.z<.72)

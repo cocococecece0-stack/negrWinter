@@ -1,6 +1,7 @@
 extends Node
 ## One controller per expedition. Authored presets remain the source of truth.
 const Air = preload("res://native/environment/air_mass.gd")
+var history := preload("res://native/environment/history.gd").new()
 var state := Air.new()
 var scene
 var weather
@@ -38,14 +39,16 @@ func _physics_process(dt: float):
 func _ready():
 	scene = get_parent()
 	weather = scene.get_node("Weather")
-	state.bind(scene.world.progress)
+	state.bind(scene.world.progress,scene.world.save_slot)
 	noctis_mode = state.preset_for(Air.Region.CHASM)
 	var props := preload("res://native/environment/props.gd").new()
 	props.name = "PropResponse"
 	add_child(props)
 	props.setup(scene)
+	props.struck.connect(contact.on_struck)
 	sound.attach(self,props)
 	spray.attach(self)
+	history.connect_world(self)
 	_process(0.)
 
 func _unhandled_key_input(event):
@@ -80,6 +83,7 @@ func _process(dt: float):
 	if camera: sound.update(self,camera.global_position,dt)
 
 func _exit_tree():
+	history.disconnect_world()
 	if _published:
 		RenderingServer.global_shader_parameter_set(&"world_film",Vector4.ZERO)
 		RenderingServer.global_shader_parameter_set(&"world_wind",Vector2.ZERO)

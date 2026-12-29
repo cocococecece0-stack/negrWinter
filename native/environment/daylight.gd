@@ -3,8 +3,10 @@ extends RefCounted
 ## within a city. Never feed our tinted output back into the next exposure.
 const Air = preload("res://native/environment/air_mass.gd")
 const SKY := [&"sky_top_color",&"sky_horizon_color",&"ground_horizon_color",&"ground_bottom_color",&"sky_cover_modulate",&"sun_angle_max"]
-const FOG := [&"fog_light_color",&"fog_density",&"ambient_light_color",&"ambient_light_energy",&"tonemap_exposure",&"fog_depth_begin",&"fog_depth_end",&"fog_sky_affect"]
-const SUN := [&"light_color",&"light_energy",&"light_specular",&"quaternion"]
+const FOG := [&"fog_light_color",&"fog_density",&"ambient_light_color",&"ambient_light_energy",&"tonemap_exposure",&"fog_depth_begin",&"fog_depth_end",&"fog_sky_affect",&"fog_depth_curve",&"fog_light_energy",&"fog_sun_scatter"]
+const SUN := [&"light_color",&"light_energy",&"light_specular",&"quaternion",&"shadow_bias",&"shadow_normal_bias",&"shadow_blur"]
+var perspective := preload("res://native/environment/perspective.gd").new()
+var visit := 0
 var last := -1
 var district := -1
 var from := {}
@@ -35,7 +37,9 @@ func update(scene, air: Air, dt: float):
 	var key := 10*air.region+air.mode
 	if city.aurelia:
 		key += 100*int(city.chapter.night)+200*int(city.chapter.daytime)
-	var arrived := air.region!=district
+	var owner: Node = city.night_city if city.night_city else (city.line if city.xinhai else (city.chapter if city.aurelia else city))
+	var arrived := air.region!=district or visit!=owner.get_instance_id()
+	visit = owner.get_instance_id()
 	var changed := arrived or key!=last
 	if changed:
 		district = air.region
@@ -49,30 +53,32 @@ func update(scene, air: Air, dt: float):
 			_read(sky,SKY)
 			_read(env,FOG)
 			_read(sun,SUN)
+			perspective.target(city,air,sky,to,arrived)
 		from = to.duplicate() if arrived else current.duplicate()
 		time = 3. if arrived else 0.
 	if changed or time<3.:
 		time = minf(time+dt,3.)
 		var u := smoothstep(0.,3.,time)
 		_apply(sky,SKY,u)
+		perspective.project(sky,u,current.sky_cover_modulate)
 		_apply(env,FOG,u)
 		_apply(sun,SUN,u)
 		if city.xinhai:
-			for mat in [city.line.view.trim,city.canal.water,city.line.view.paving]:
-				mat.set_shader_parameter("horizon",sky.sky_horizon_color)
-				mat.set_shader_parameter("zenith",sky.sky_top_color)
+			city.line.sky.publish(sky)
 		if city.aurelia:
-			city.tower_material.set_shader_parameter("horizon",sky.sky_horizon_color)
-			city.tower_material.set_shader_parameter("zenith",sky.sky_top_color)
+			var art = city.chapter.art
+			for mat in [city.tower_material,city.masonry,art.wall,art.street,art.curbs,art.lobby,art.quay]:
+				if mat: mat.set_shader_parameter("horizon",sky.sky_horizon_color)
+			for mat in [city.tower_material,city.masonry,art.wall]:
+				mat.set_shader_parameter("zenith",sky.sky_top_color)
+			var far_mat = city.chapter.skyline.distance_material
+			far_mat.set_shader_parameter("sun_direction",sun.global_basis.z)
+			far_mat.set_shader_parameter("sun_color",sun.light_color)
+			far_mat.set_shader_parameter("sky_color",sky.sky_horizon_color)
 	# Distant single pulses use the existing key and fill, no extra lights.
 	var sheltered: bool = scene.get_node("Climate").indoors
 	var flash := air.lightning*(.27 if city.night_city else .57)*(.14 if sheltered else 1.)
-	sun.light_energy = current.light_energy*(1.+flash)
-	sun.light_color = current.light_color.lerp(Color("d6e3ff"),minf(.5,air.cloud*.083+flash*.47))
-	sun.light_specular = current.light_specular*(1.+air.wetness*.096)
-	env.ambient_light_energy = current.ambient_light_energy*(1.+flash*.58)
-	if env.fog_mode==Environment.FOG_MODE_DEPTH:
-		env.fog_depth_end = maxf(227. if city.xinhai else 65.,lerpf(current.fog_depth_end,air.visibility_m,.22*air.mist))
+	perspective.illuminate(air,env,sun,current,flash)
 	if thunder_left>=0.:
 		thunder_left -= dt
 		if thunder_left<0.: thunder.emit(source)

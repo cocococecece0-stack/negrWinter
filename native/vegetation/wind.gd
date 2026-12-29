@@ -108,5 +108,11 @@ func _process(delta: float):
 	RenderingServer.global_shader_parameter_set(&"flora_wind",Vector4(dir.x,dir.y,clock,load_factor))
 	RenderingServer.global_shader_parameter_set(&"flora_weather",Vector4(rain_film,powder,heavy.x-load_factor,light.x-load_factor))
 	track(scene.player.global_position,change)
+	# A signed last sample replaces only the weak rebound for 370 ms.
+	# Never join the two sides of a travel or brush roots through a window.
+	if atmosphere and not change and not atmosphere.indoors and atmosphere.contact.pulse.w>.001:
+		var impulse: Vector4 = atmosphere.contact.pulse
+		impulse.w = -smoothstep(0.,1.,impulse.w)
+		samples[4] = impulse
 	for k in KEYS.size():
 		RenderingServer.global_shader_parameter_set(KEYS[k],samples[k])
