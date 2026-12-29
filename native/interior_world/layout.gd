@@ -65,8 +65,11 @@ static func locate(demo, p: Vector3) -> Dictionary:
 			var back: float = gallery.title.position.z+.32
 			if absf(q.x)<8. and q.z<back and q.z>-back-4.:
 				var side := 1. if gallery.save_key.hash()%2 else -1.
-				return room("aurelia/"+gallery.save_key,1,4+posmod(gallery.save_key.hash(),4),
+				var lease := room("aurelia/"+gallery.save_key,1,4+posmod(gallery.save_key.hash(),4),
 					gallery.to_global(Vector3(side*4.65,-.07,-back+1.1)),0.,q.z>-back)
+				var center: Vector3 = tile.global_position-Vector3(8000,0,0)
+				lease.district = int(center.x>=200.)+2*int(center.z>=200.)
+				return lease
 		return {}
 	if absf(p.x)<1.55 and p.z>-7.55 and p.z<-1.7 and p.y<2.78:
 		return room("morozov/entrance",0,0,Vector3(-1.397,0,-4.22),PI*.5,p.z>-6.45 and p.z<-1.95)

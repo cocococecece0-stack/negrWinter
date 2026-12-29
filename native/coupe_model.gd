@@ -222,6 +222,72 @@ func wheel_model(pivot:Node3D,s:float)->void:
 	batch_materials(pivot,[])
 
 
+# Extract matching paint patches from the original smooth 100 x 60 skin.
+# Do not leave a closed side under the moving door or a painted shelf in
+# the cockpit. Vertices on shared seam lines keep their original normals.
+func _cut_doors(shell: MeshInstance3D):
+	var arrays := shell.mesh.surface_get_arrays(0)
+	var source: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var keep := PackedInt32Array()
+	for j in 100:
+		for k in 60:
+			if j>=36 and j<62 and ((k>=8 and k<21) or (k>=39 and k<52)): continue
+			if j>=40 and j<62 and (k<8 or k>=52): continue
+			var off := (j*60+k)*6
+			keep.append_array(source.slice(off,off+6))
+	arrays[Mesh.ARRAY_INDEX] = keep
+	var fixed := ArrayMesh.new()
+	fixed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	shell.mesh = fixed
+	for side: int in [-1,1]:
+		var root := Node3D.new()
+		root.name = "DriverDoor" if side<0 else "PassengerDoor"
+		root.position = Vector3(.928*side,.685,body_point(.36,.25).z)
+		car.add_child(root)
+		car.leaves[side] = root
+		var door := Node3D.new()
+		root.add_child(door)
+		door.position = -root.position
+		var v0 := (8. if side>0 else 39.)/60.
+		var skin := func(u: float,v: float): return body_point(.36+.26*u,v0+13.*v/60.)
+		surface(skin,26,13,car.paint,door,true)
+		var glass := func(u: float,v: float): return canopy_point(.325+.375*u,(0. if side<0 else .76)+v*.24)
+		surface(glass,18,15,car.glass,door,true)
+		var inner := Vector3(.73*side,.677,-.016)
+		box(inner,Vector3(.096,.467,1.132),interior,door)
+		oval(inner+Vector3(-.062*side,.029,.028),Vector3(.139,.085,.51),seats,door)
+		rod([inner+Vector3(-.066*side,.142,-.15),inner+Vector3(-.077*side,.147,.017)],.019,car.metal,door)
+		for j in [0,26]:
+			var seam := []
+			for k in 14: seam.append(skin.call(j/26.,k/13.))
+			rod(seam,.008,trim,door)
+		var sill := []
+		var welt := []
+		for j in 27:
+			sill.append(skin.call(j/26.,1. if side>0 else 0.))
+			welt.append(skin.call(j/26.,0. if side>0 else 1.))
+		rod(sill,.013,trim,door)
+		rod(welt,.019,trim,door)
+		# Side return at the rocker and the upper glass gasket.
+		for edge in [0.,1.]:
+			var lip := func(u: float,v: float): return skin.call(u,edge).lerp(Vector3(side*.724,.903 if (edge==0.)==(side>0) else .442,lerpf(sill[0].z,sill[-1].z,u)),v)
+			surface(lip,26,1,trim,door,edge==1.)
+		# Close each return against the inner trim. The fixed sill stays
+		# attached to the floor when the door opens away from the driver.
+		for end in [0.,1.]:
+			var cap := func(u: float,v: float):
+				var lower: Vector3 = skin.call(end,1.-u if side<0 else u)
+				return lower.lerp(Vector3(side*.724,lerpf(.903,.442,u),lower.z),v)
+			surface(cap,13,1,trim,door,(end==0.)==(side>0))
+		box(Vector3(side*.728,.372,-.06),Vector3(.182,.117,1.193),trim,car)
+		for z in [-.652,.549]:
+			box(Vector3(side*.722,.657,z),Vector3(.101,.59,.052),trim,car)
+		# Security post on the side glass. Attached to the leaf, not the frame.
+		var post := []
+		for k in 13: post.append(glass.call(.968,k/12.))
+		rod(post,.012,trim,door)
+
+
 func build(vehicle:Node3D)->void:
 	car=vehicle
 	car.material(trim,Color("182126"),.42,.14)
@@ -233,7 +299,15 @@ func build(vehicle:Node3D)->void:
 	# Main body, central closed lower floor, curved end faces.
 	var shell:=surface(body_point,100,60,car.paint,car,true)
 	shell.name="SculptedBody"
+	_cut_doors(shell)
 	box(Vector3(0,.305,0),Vector3(1.35,.13,3.96),trim,car)
+	for flank in [-1.,1.]:
+		# Pedestal and inset runners support the bucket seat above the new footwell.
+		box(Vector3(.367*flank,.523,.122),Vector3(.394,.315,.456),trim,car)
+		for rail in [-.139,.139]:
+			box(Vector3(.367*flank+rail,.711,.121),Vector3(.049,.093,.521),car.metal,car)
+	for end in [-.481,.544]:
+		box(Vector3(0,.64,end),Vector3(1.424,.572,.051),interior,car)
 	for side in [0,1]:
 		var endpoint:=float(side)
 		var center:=Vector3(0,.61,STATIONS[0].x if side==0 else STATIONS[-1].x)
@@ -242,9 +316,7 @@ func build(vehicle:Node3D)->void:
 	# Cabin partition: painted roof down the spine, separate windshield,
 	# rear windshield and left/right transparent door glass panes.
 	band(0.,.325,0.,1.,car.glass)
-	band(.325,.70,.0,.24,car.glass)
 	band(.325,.70,.24,.76,car.paint)
-	band(.325,.70,.76,1.,car.glass)
 	band(.70,1.,0.,1.,car.glass)
 	for border in [0.,.325,.70,1.]:
 		var arc_path: Array=[]
@@ -253,8 +325,11 @@ func build(vehicle:Node3D)->void:
 		rod(arc_path,.014,trim,car)
 	for edge in [0.,1.]:
 		var path:Array=[]
-		for j in 26:path.append(canopy_point(j/25.,edge)+Vector3(0,.007,0))
-		rod(path,.022,trim,car)
+		for segment in [Vector2(0,.325),Vector2(.325,.7),Vector2(.7,1.)]:
+			path.clear()
+			for j in 10: path.append(canopy_point(lerpf(segment.x,segment.y,j/9.),edge)+Vector3(0,.007,0))
+			var side := -1 if edge==0. else 1
+			rod(path,.022,trim,car.leaves[side].get_child(0) if segment.x>.3 and segment.x<.4 else car)
 	for edge in [.24,.76]:
 		var path:Array=[]
 		for j in 17:path.append(canopy_point(lerpf(.325,.70,j/16.),edge)+Vector3(0,.006,0))
@@ -266,25 +341,14 @@ func build(vehicle:Node3D)->void:
 		back.rotation.x=-.18
 		oval(Vector3(s*.37,1.28,.40),Vector3(.23,.20,.17),interior,car)
 		oval(Vector3(s*.65,.945,-.42),Vector3(.18,.21,.41),interior,car)
-		# Door gap and slender sill. Body-based sample places them on the
-		# visible curved side rather than floating off the paint.
-		var v:=.25 if s==1 else .75
-		var door:Array=[]
-		for i in 24:
-			var u:=lerpf(.33,.68,i/23.)
-			door.append(body_point(u,v)+Vector3(s*.004,-.06,0))
-		rod(door,.006,trim,car)
-		for u in [.33,.68]:
-			var seam_path:Array=[]
-			for j in 12:
-				seam_path.append(body_point(u,lerpf(v,v+s*.094,j/11.))+Vector3(s*.004,0.,0))
-			rod(seam_path,.006,trim,car)
-		oval(Vector3(s*.969,.805,.25),Vector3(.020,.041,.18),trim,car)
-		oval(Vector3(s*.99,.803,.25),Vector3(.023,.019,.135),car.metal,car)
+		var door: Node3D = car.leaves[s].get_child(0)
+		oval(Vector3(s*.969,.805,.25),Vector3(.020,.041,.18),trim,door)
+		oval(Vector3(s*.99,.803,.25),Vector3(.023,.019,.135),car.metal,door)
 		# Curved aerodynamic side mirror.
-		oval(Vector3(s*.877,1.065,-.68),Vector3(.18,.068,.12),trim,car)
-		oval(Vector3(s*1.028,1.085,-.68),Vector3(.23,.14,.19),car.paint,car)
-		oval(Vector3(s*1.04,1.089,-.587),Vector3(.175,.096,.013),lens,car)
+		oval(Vector3(s*.877,1.012,-.54),Vector3(.18,.068,.12),trim,door)
+		oval(Vector3(s*1.028,1.032,-.54),Vector3(.23,.14,.19),car.paint,door)
+		oval(Vector3(s*1.04,1.036,-.447),Vector3(.175,.096,.013),lens,door)
+		batch_materials(door,[car.glass])
 		for z in WHEEL_Z:
 			var rimpath:Array=[]
 			for j in 25:

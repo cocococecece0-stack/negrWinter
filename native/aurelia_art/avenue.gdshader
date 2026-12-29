@@ -64,7 +64,7 @@ vec3 image_in_film(vec3 r,vec2 tile,vec2 local,float blur){
 		vec2 normal = east ? vec2(-sign(r.x),0.) : vec2(0.,-sign(r.z));
 		float half_width = east ? dims.y : dims.x;
 		float across = dot(start+r.xz*d,vec2(normal.y,-normal.x));
-		float panes = tile.y<2. ? (tile.x<2. ? 11. : 8.) : (tile.x<2. ? 9. : 13.);
+		float panes = reflected_bays(tile,side*.5+.5);
 		panel = vec2((.5+.5*across/half_width)*panes,h<4.95 ? h/4.95 : h/3.15);
 		seed = lot_hash(100.*tile+29.*side+normal);
 		y = h;

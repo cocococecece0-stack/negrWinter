@@ -16,8 +16,8 @@ void vertex(){
 	vec2 center = MODEL_MATRIX[3].xz-vec2(8000.,0.);
 	vec2 block = round(center*.01);
 	float zone = step(2.,block.x)+2.*step(2.,block.y);
-	float style = mod(block.x*5.+block.y*3.+step(0.,center.x-100.*block.x)+2.*step(0.,center.y-100.*block.y),4.);
-	float count = zone==0. ? 11. : zone==1. ? 8. : zone==2. ? 9. : 13.;
+	float style = office_style(block,step(vec2(0.),center-100.*block));
+	float count = office_bays(zone,style);
 	float seed = lot_hash(floor(center)+face.xz);
 	parcel = vec4(zone,style,seed,length(MODEL_MATRIX[1].xyz));
 	bays = vec2((dot(VERTEX,cross(vec3(0.,1.,0.),face))+.5)*count,(p.y+.09)/3.15);

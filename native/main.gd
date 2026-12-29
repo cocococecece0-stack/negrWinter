@@ -719,11 +719,13 @@ func use_car():
 		if car.blocked(exit, .39):
 			return
 		car.park()
+		car.access(1 if side.dot(exit-car.position)>0. else -1)
 		hero.show()
 		hero.position = Vector3(exit.x, 0, exit.z)
 		yaw = car.heading
 		pitch = .04
 	elif car_near():
+		car.access(1 if car.to_local(hero.position).x>0. else -1)
 		car.occupied = true
 		car.velocity = 0.0
 		hero.hide()
@@ -769,6 +771,7 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 
 
 func move(dt):
+	car.hinges(dt)
 	car.convoy.advance(dt,car,hero.position,weather!=1)
 	var dir = (
 		Vector3(

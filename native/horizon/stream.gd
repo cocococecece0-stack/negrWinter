@@ -14,7 +14,10 @@ const CARGO := 35
 const RELAY := 40
 const HIGH := 48
 const EDGE := 64
-const FIN := 80
+const RETURN := 76
+const FIN := 88
+const MOUNT := 92
+const Streets = preload("streets.gd")
 
 class Sector:
 	var address: Vector2i
@@ -77,7 +80,8 @@ class Sector:
 				if size.y-base<2.: continue
 				var axes := Basis.from_scale(Vector3(size.x*.05,(size.y-base)*.1,size.z*.05))*r.bearing
 				if r.seed&16: axes = axes*Basis(Vector3.UP,PI)
-				put(EDGE+channel,Transform3D(axes,p+Vector3.UP*(base-.09)))
+				var family := RETURN if r.seed&1024 else EDGE
+				put(family+channel,Transform3D(axes,p+Vector3.UP*(base-.09)))
 
 	func _winter(r: Plan.Lot, p: Vector3, size: Vector3):
 		var y := size.y+.16
@@ -93,6 +97,8 @@ class Sector:
 			axes = axes.scaled(Vector3(.67,1.,.72))
 			y += 7.84
 		if area!=1 and r.seed&4: axes = axes*Basis(Vector3.UP,PI)
+		if area==5:
+			put(MOUNT+Streets.head(r.seed),Transform3D(axes,p+Vector3.UP*(y+2.71*scale)))
 		put(HIGH+area,Transform3D(axes,p+Vector3.UP*y))
 
 	func _exchange(r: Plan.Lot, p: Vector3, size: Vector3):
@@ -332,7 +338,9 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=FIN: mm.mesh = Dominants.parapet(group-FIN)
+	if group>=MOUNT: mm.mesh = Streets.mount(group-MOUNT)
+	elif group>=FIN: mm.mesh = Dominants.parapet(group-FIN)
+	elif group>=RETURN: mm.mesh = Streets.order(group-RETURN)
 	elif group>=EDGE: mm.mesh = Profiles.elevation(group-EDGE)
 	elif group>=HIGH: mm.mesh = Profiles.crown(group-HIGH)
 	elif group>=RELAY: mm.mesh = Dominants.relay(group-RELAY)

@@ -8,6 +8,11 @@ var audio := preload("res://native/transport/audio.gd").new()
 var convoy
 var city
 var occupied := false
+var leaves := {}
+var swinging := 0
+var elapsed := 0.
+var swing := 0.
+
 var cockpit := false
 var steering := 0.
 var column := Node3D.new()
@@ -26,6 +31,23 @@ var rubber := StandardMaterial3D.new()
 var metal := StandardMaterial3D.new()
 var light_material := StandardMaterial3D.new()
 var tail_material := StandardMaterial3D.new()
+
+
+func access(side: int):
+	if not leaves.has(side): return
+	# Keep the other side latched. Check the swept edge against street solids.
+	if swinging and swinging!=side: leaves[swinging].rotation.y = 0.
+	swinging = side
+	elapsed = 0.
+	var edge := to_global(Vector3(side*1.87,.65,.27))
+	swing = .23 if blocked(edge,.37) else .88
+
+func hinges(dt: float):
+	if not swinging: return
+	elapsed += dt*(1.+minf(absf(velocity)*2.,6.))
+	var cycle := smoothstep(0.,.31,elapsed)*(1.-smoothstep(.47,.93,elapsed))
+	leaves[swinging].rotation.y = swinging*swing*cycle
+	if elapsed>=.93: swinging = 0
 
 
 func material(m: StandardMaterial3D, c: Color, roughness: float, metallic: float):
@@ -86,6 +108,8 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 
 
 func park():
+	if swinging: leaves[swinging].rotation.y = 0.
+	swinging = 0
 	occupied = false
 	audio.silence()
 	handling.reset()

@@ -90,6 +90,7 @@ func block(city, body, towers: Array, street: Array, center: Vector3, height: fl
 		var m := Kit.new()
 		m.lod_error = .065
 		_front(m,plan,open)
+		if not open: _shade(m,plan,bool(key.z))
 		Tower.returns(m,plan,open,bool(key.z),WALL[plan],MASONRY[plan])
 		modules[key] = m.exterior(palette)
 	if not modules.has("shade"):
@@ -243,3 +244,35 @@ const SIGNS := {
 	"江":[[-4.4,4,-3,3],[-4.7,1,-3.3,0],[-4.5,-4.5,-3,-1.6],[-1,3.5,4,3.5],[1.5,3.5,1.5,-3.3],[-2,-3.3,4.7,-3.3]],
 	"茶":[[-4,4,4,4],[-2,5,-2,2.7],[2,5,2,2.7],[0,2.8,-2.1,.8],[-2.1,.8,-4.6,-.3],[0,2.8,2.2,.8],[2.2,.8,4.6,-.3],[-3,-1,3,-1],[0,.5,0,-5],[-1,-2,-3.8,-4.2],[1,-2,3.8,-4.2]]
 }
+
+# Suspended from the original gallery beams, never in a door or player lane.
+# The high shade leaves the exhibition windows and the moving shop bays clear.
+func _shade(m: Kit, plan: int, reverse: bool):
+	for j in 3:
+		var bay := j*2+int(reverse)
+		var x := (bay-2.5)*4.3
+		var left := Vector3(x-1.87,4.687,1.51)
+		var right := left+Vector3.RIGHT*3.74
+		if (plan+j)%3==2:
+			# Folding fabric drops with a split hem and actual rolled brass weight.
+			var tint: Color = [Color("7b342b"),Color("26736e"),Color("c29c62")][j]
+			for i in 5:
+				var a := left+Vector3.RIGHT*(.744*i)
+				var b := a+Vector3.RIGHT*.727
+				var fall := Vector3(0,-.86-.162*cos(i*1.57),.211)
+				m.face(a+fall,b+fall,b,a,tint,Kit.CLOTH)
+				m.face(a,b,b+fall,a+fall,tint,Kit.CLOTH)
+				m.beam(a+fall,b+fall,.035,.048,BRASS,Kit.BRONZE)
+			m.beam(left,right,.081,.076,WOOD[plan],Kit.ASH)
+		else:
+			var at := Vector3(x+(-1.41 if reverse else 1.41),3.016,1.69)
+			m.beam(at+Vector3.UP*.832,at+Vector3.UP*1.82,.036,.036,BRASS,Kit.BRONZE)
+			var shade := Color("a3442b") if plan%2==0 else Color("e3bc84")
+			m.taper(at,.146,.13,.302,BRASS,Kit.BRONZE,8)
+			m.taper(at+Vector3.UP*.146,.568,.302,.302,shade,Kit.CLOTH,8)
+			m.taper(at+Vector3.UP*.714,.136,.302,.126,BRASS,Kit.BRONZE,8)
+			m.fine_detail = true
+			for k in 3:
+				m.taper(at+Vector3.UP*(.206+.216*k),.025,.311,.311,LIGHT,Kit.LIGHT,8)
+			m.taper(at-Vector3.UP*.227,.229,.055,.024,shade,Kit.CLOTH,6)
+			m.fine_detail = false

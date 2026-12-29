@@ -26,9 +26,13 @@ static func pier(m: Kit,x: float,low: float,high: float,w: float,d: float,tint: 
 		var lift := Vector3.UP*(high-low)
 		m.face(a,b,b+lift,a+lift,tint,kind)
 
+# Mirror office_bays in bays.gdshaderinc, including the two projected views.
+static func divisions(area: int, style: int) -> int:
+	return [11,8,9,13][area]+[-2,0,1,-1][style]
+
 static func apply(m: Kit, area: int, style: int, floors: int):
 	var h := 3.15*floors
-	var bays: int = [11,8,9,13][area]
+	var bays := divisions(area,style)
 	var finish: Color = [BRASS,OXIDE,BONE,ZINC][area]
 	var recess: float = [.176,.285,.31,.109][area]
 	for face in 4:

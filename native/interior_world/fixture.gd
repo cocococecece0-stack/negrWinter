@@ -4,7 +4,7 @@ const Stock = preload("res://native/streetside/stock.gd")
 const Maps = preload("res://native/morozov_surface_detail.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
 const ROOT := "res://assets/interior_world/"
-const TABLE := ["Bureau","Concierge","Lacquer","Scriptorium"]
+const Profiles = preload("profiles.gd")
 const LAMP := ["Task","Opal","Lantern","Votive"]
 const ITEMS := [
 	["salon","Pot",.255,"Ваза","На глазури видны следы гончарного круга."],
@@ -78,7 +78,7 @@ func _joinery(data: Dictionary, distant: bool):
 	for channel in ["diff","nor_gl","arm"]:
 		skin.set_shader_parameter(channel,Maps.vram_plate(ROOT+channel+".jpg",channel=="nor_gl"))
 	skin.set_shader_parameter("shade",data.shade)
-	desk = _mesh(self,TABLE[area])
+	desk = _mesh(self,Profiles.choose(data))
 	slide = _mesh(self,"Slide")
 	shutter = _mesh(self,"Shutter")
 	shutter.position = Vector3(-.877,1.528,-.069)
@@ -101,6 +101,7 @@ func _joinery(data: Dictionary, distant: bool):
 	collider.shape = box
 	collider.position.y = .425
 	housing.add_child(collider)
+	Profiles.sideboard(housing,desk.name)
 
 func _mesh(node: Node, title: String) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -115,7 +116,8 @@ func set_distance(distant: bool):
 	var tier := "mobile_far" if far else ("mobile" if Visual.mobile() else "pc")
 	if not counter:
 		var model: Node = load(ROOT+tier+".glb").instantiate()
-		for instance in [desk,slide,lamp,shutter]:
+		desk.mesh = Profiles.geometry(desk.name,far)
+		for instance in [slide,lamp,shutter]:
 			instance.mesh = model.find_child(instance.name,true,false).mesh
 		if seat:
 			var swivel: bool = area!=3 and item[0]=="tray"

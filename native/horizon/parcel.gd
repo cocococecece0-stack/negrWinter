@@ -101,7 +101,7 @@ static func _business(r: Lot, key: Vector2i, x: int, z: int, rng: RandomNumberGe
 	r.tone = Business.TONES[a].lightened(dim.w)
 	r.finish = r.tone
 	r.style = Business.style(key,x,z)
-	r.street_bays = [11,8,9,13][a]
+	r.street_bays = preload("res://native/aurelia_art/envelope.gd").divisions(a,r.style)
 	if x==-1 and z==1 and key==Business.ANCHORS[a]: r.kind = Use.VENUE
 	elif a==2 and x==z: r.kind = Use.PERGOLA
 	elif x==1 and z==(-1 if a==2 else 1) and posmod(key.x+key.y,3)==0: r.kind = Use.GALLERY

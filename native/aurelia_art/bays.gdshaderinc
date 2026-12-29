@@ -14,3 +14,16 @@ vec3 tenancy(vec2 cell, float seed, float dark) {
 	vec3 lamp = mix(vec3(1.,.508,.196),vec3(.586,.818,1.),step(.69,fract(31.*suite)));
 	return lamp*active_room*(.28+.65*fract(occupant*17.));
 }
+
+// Same office module on close envelopes, simplified shells and both planar
+// reflection paths. Integral corners keep the rhythm fixed when the eye moves.
+float office_style(vec2 tile, vec2 corner) {
+	return mod(tile.x*5.+tile.y*3.+corner.x+2.*corner.y,4.);
+}
+float office_bays(float district, float style) {
+	float basic = district==0. ? 11. : district==1. ? 8. : district==2. ? 9. : 13.;
+	return basic + (style==0. ? -2. : style==1. ? 0. : style==2. ? 1. : -1.);
+}
+float reflected_bays(vec2 tile, vec2 corner) {
+	return office_bays(step(2.,tile.x)+2.*step(2.,tile.y),office_style(tile,corner));
+}
