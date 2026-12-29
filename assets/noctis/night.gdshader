@@ -28,6 +28,7 @@ varying flat float charted;
 uniform vec4 spill[6];
 
 #include "res://native/vegetation/cloth.gdshaderinc"
+#include "res://native/environment/retention.gdshaderinc"
 void vertex() {
 	site = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz-vec3(16000.,0.,0.);
 	fitted = step(31.5,UV2.x);
@@ -165,12 +166,14 @@ void fragment() {
 		vec3 field = texture(wall_arm,macro).rgb;
 		float joint = 1.-orm.r;
 		float water = (1.-field.r)*.92+field.g*.55+joint*.5+edge*.13;
-		damp = smoothstep(.735,1.015,water)*(aisle<0. ? .15 : 1.);
+		float reserve = noctis_rain(site);
+		damp = smoothstep(.812-.145*reserve,1.05-.073*reserve,water)*(.27+.73*reserve)*(aisle<0. ? .15 : 1.);
 		float pool = smoothstep(1.01,1.18,water)*damp;
 		base = mix(base,vec3(dot(base,vec3(.3,.58,.12))),.68)*vec3(.78,.79,.81);
 		base *= (1.-.36*damp)*(1.-.52*contact);
 		orm.r *= 1.-.5*contact;
-		orm.g = mix(clamp(orm.g,.70,.90),.135-.075*pool,damp);
+		orm.g = mix(clamp(orm.g,.70,.90),.46,damp);
+		orm.g = mix(orm.g,.086,pool);
 		orm.b = 0.;
 		relief = mix(.84,.06,pool)*mix(1.,.54,damp);
 		if (near>.01) {
@@ -209,6 +212,7 @@ void fragment() {
 		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70,.9)-.21*moss,0.);
 		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.13*near;
 	}
+	weather_finish(kind,noctis_rain(site),n,base,orm);
 	vec2 slope = (bump.xy*2.-1.)*relief*mix(.28,1.,near);
 	vec3 surface = fitted>.5 ? normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y) :
 		normalize(mat3(VIEW_MATRIX)*(n+u*slope.x+v*slope.y));

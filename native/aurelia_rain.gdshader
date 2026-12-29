@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never;
 // Roof footprints use world XZ. Clip only the sheltered streaks, so the
 // player can still see rain beyond the doorway from inside the gallery.
@@ -12,7 +13,7 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float d = distance(origin,CAMERA_POSITION_WORLD);
 	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x;
-	world = origin + width + vec3(-.14,1.,-.05)*VERTEX.y;
+	world = origin + width + vec3(-world_wind.x*.0293,1.,-world_wind.y*.0293)*VERTEX.y;
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
 	opacity = .53*smoothstep(1.15,3.4,d)*(1.-smoothstep(9.,17.,d));
 }

@@ -22,7 +22,13 @@ vec2 breeze(vec3 p, vec3 root, vec4 wind, vec4 weather, vec4 form, float detail)
 	float bend = .58+.31*sin(phase)+.11*sin(.61*phase+root.z);
 	vec2 shift = wind.xy*bend;
 	if (detail>0.) {
-		float flutter = sin(phase+dot(p-root,vec3(3.1,1.8,2.7))-wind.z*5.7*form.y);
+		// Long limbs lag the incoming front by radius. The finer tips
+		// flutter in a different band, even at the same world-space root.
+		vec3 arm = p-root;
+		float lag = clamp(dot(arm.xz,arm.xz)*.087,0.,1.);
+		float fork = sin(phase*.79+arm.y*1.43-lag*1.64);
+		shift += wind.xy*(.14*detail*lag*fork);
+		float flutter = sin(phase+dot(arm,vec3(3.1,1.8,2.7))-wind.z*5.7*form.y+lag*fork);
 		shift += vec2(wind.y,-wind.x)*(form.z*detail*flutter);
 	}
 	float force = clamp(wind.w+mix(weather.z,weather.w,form.x),-.18,1.3);

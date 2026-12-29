@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://native/environment/conditions.gdshaderinc"
 render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never;
 #include "res://native/xinhai_surfaces/shelter.gdshaderinc"
 uniform vec2 boat = vec2(-100.,0.);
@@ -17,7 +18,7 @@ void vertex() {
 	float diameter = mix(.005,.014,seed.x*seed.x);
 	float span = max(diameter,d*.0039);
 	float speed = mix(.49,.99,seed.y);
-	vec3 fall = vec3(-.16,1.,-.06)+vec3(seed.z-.5,0.,seed.x-.5)*.095;
+	vec3 fall = vec3(-world_wind.x*.0293,1.,-world_wind.y*.0293)+vec3(seed.z-.5,0.,seed.x-.5)*.095;
 	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x*(span/.027);
 	world = origin + width + fall*VERTEX.y*speed;
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);

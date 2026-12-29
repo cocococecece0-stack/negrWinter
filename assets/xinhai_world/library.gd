@@ -88,6 +88,14 @@ func place(parent: Node3D, family: String, part: String, label: String, poses: A
 	low.visibility_range_begin_margin = minf(.8,change*.09)
 	var high := _batch(low,mesh_for(family,part,false),"Near",poses,tones,0.,surface)
 	high.visibility_parent = NodePath("..")
+	if part=="Pendant":
+		# Negative alpha reserves the knot tag on these opaque instances only.
+		for i in poses.size():
+			var tone := tones[i%tones.size()]
+			tone.a = -1.
+			low.multimesh.set_instance_custom_data(i,tone)
+			high.multimesh.set_instance_custom_data(i,tone)
+		preload("res://native/environment/props.gd").bind(high,part,poses,low.multimesh)
 	low.lod_bias = .66 if mobile else 1.
 	return low
 

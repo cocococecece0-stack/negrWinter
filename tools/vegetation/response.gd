@@ -89,6 +89,7 @@ void main() {
 	var first := -1
 	var last := -1
 	var peak := 0.
+	var depression := 0.
 	var rebound := 0.
 	var crown := 0.
 	var difference := 0.
@@ -101,11 +102,12 @@ void main() {
 		var weather := results[i*9+8]
 		assert(weather.x<weather.y and weather.y<species.w)
 		separation += Vector3(species.x,species.y,species.z)/COUNT
-		assert(shift.y==0. and shift.w==0. and check.x==0.)
+		assert(shift.y<=0. and shift.y>-.06 and shift.w==0. and check.x==0.)
 		if shift.length()>.0001:
 			if first<0: first=i
 			last=i
 		peak = maxf(peak,shift.length())
+		depression = minf(depression,shift.y)
 		rebound = minf(rebound,shift.z)
 		crown = maxf(crown,check.y)
 		difference = maxf(difference,check.z)
@@ -113,8 +115,8 @@ void main() {
 	assert(separation[separation.min_axis_index()]>.08)
 	print("SPECIES mean delta at unit flex ",separation)
 	print("RESPONSE first=",first," last=",last," peak_m=",peak," rebound_m=",rebound,
-		" crown_m=",crown," neighbours_m=",difference," blade_m=",grass)
+		" compression_m=",depression," crown_m=",crown," neighbours_m=",difference," blade_m=",grass)
 	assert(first==20 and last<54 and rebound<0. and peak>.09)
-	assert(crown>.02 and difference>.01 and grass>.06)
+	assert(depression<-.008 and crown>.02 and difference>.01 and grass>.06)
 	print("PASS: capsule, bounded recovery, root, trunk, crown phase and grass on Vulkan")
 	quit()

@@ -1,4 +1,5 @@
 #include "res://native/environment/conditions.gdshaderinc"
+#include "res://native/environment/wakes.gdshaderinc"
 #include "res://native/xinhai_surfaces/ripples.gdshaderinc"
 #ifdef XH_TRACE
 #include "res://native/xinhai_surfaces/screen_ray.gdshaderinc"
@@ -46,12 +47,13 @@ vec3 wind_swell(vec2 p, float time) {
 	return swell(p,time)*(1.+.25*world_film.x+.21*abs(drive))+chop;
 }
 
+
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz - vec3(12000.,0.,0.);
 	canal = origin + mat3(MODEL_MATRIX) * VERTEX;
 	vec2 eye = CAMERA_POSITION_WORLD.xz - vec2(12000.,0.);
 	float active_wave = 1.-smoothstep(24.,42.,distance(eye, canal.xz));
-	float h = wind_swell(canal.xz,TIME).x * active_wave;
+	float h = wind_swell(canal.xz,TIME).x * active_wave * (1.-smoothstep(8.5,10.,abs(canal.z)));
 	VERTEX.y += h / max(length(MODEL_MATRIX[1].xyz), .001);
 	canal.y += h;
 }
@@ -72,9 +74,16 @@ void fragment() {
 		float r = length(hull);
 		slope += sign(delta)*hull/max(r,.01) * (.047*exp(-.9*r)*sin(13.*r-TIME*4.3));
 	}
+	if (dist<28. && bank>.05) {
+		vec2 wake = vec2(0.);
+		for (int i=0;i<4;i++) {
+			if (surface_hits[i].w>.0) wake += contact_slope(p,surface_hits[i]);
+		}
+		slope += wake*(1.-smoothstep(20.,28.,dist))*smoothstep(0.,.53,bank);
+	}
 	if (world_film.x > 0. && dist<37.) {
 		float fade = 1.-smoothstep(.012,.064,pixel);
-		slope += impact(p*1.23, TIME*1.38) * (.23*world_film.x*fade);
+		slope += impact(p*1.23, TIME*1.38) * (.23*world_film.x*fade*rain_exposure(p));
 	}
 	vec3 n = normalize(vec3(-slope.x*near_wave, 1., -slope.y*near_wave));
 	vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
