@@ -91,7 +91,9 @@ func run() -> void:
 		exposes_brake = exposes_brake or (b[1]==KEY_SPACE and b[2]=="Тормоз")
 		exposes_web = exposes_web or b[1]==KEY_R
 	check(exposes_brake and not exposes_web,"driving shows relevant controls only")
-	touch.simulate(1,touch.center-Vector2(0,87),true)
+	# PR99 split throttle and steering. Keep checking actual acceleration.
+	touch.simulate(1,button(touch,touch.GAS),true)
+	check(touch.held(touch.GAS) and touch.pad.y<-.99,"throttle pedal owns the accelerating finger")
 	for i in 24:
 		game.move(dt)
 	check(absf(game.car.velocity)>2.0,"touch acceleration drives coupe")
@@ -100,6 +102,8 @@ func run() -> void:
 	for i in 120:
 		game.move(dt)
 	touch.simulate(2,Vector2.ZERO,false)
+	check(absf(game.car.velocity)<=.12,"pedal reaches safe exit speed")
+	touch.update_state()
 	touch.press(KEY_E)
 	for tick in 60: game.move(1./60.)
 	check(not game.car.occupied and game.hero.visible,"brake then exit from native touch controls")

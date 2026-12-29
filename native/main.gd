@@ -267,6 +267,14 @@ func letter():
 	return letters[stage] if stage < 7 else endings[ending]
 
 
+func _notification(what):
+	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
+	if not ready_to_play or not mobile or smoke or entering_morozov: return
+	ui.touch.reset()
+	if ui.menu=="": ui.toggle("pause")
+	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging: save_game()
+
+
 func save_game():
 	if smoke:
 		return
@@ -1307,6 +1315,10 @@ func checks():
 	# audio mixer has ever consumed its start/stop pair.
 	car.audio.silence()
 	for emitter in car.convoy.voices: emitter.silence()
-	await get_tree().create_timer(.16).timeout
+	# The mixer runs on wall time even under accelerated fixed-fps QA.
+	var until := Time.get_ticks_msec()+170
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(5)
+		await get_tree().process_frame
 	print("WINTER PASS" if failures.is_empty() else str(failures))
 	get_tree().quit(0 if failures.is_empty() else 1)

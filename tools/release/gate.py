@@ -16,7 +16,7 @@ ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FA
 MARKERS = {'mesh_inventory': 'MESH_INVENTORY ', 'test_city_art': 'CITY ART:',
            'cases': 'CASES_PASS 4 stories', 'layout': 'LAYOUT_DONE ',
            'test_aurelia': 'PASS: Aurelia street', 'retention': 'PASS: retired tiles released=400'}
-QUICK = ('recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
+QUICK = ('lifecycle', 'recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
 
 
 def jobs(group):
@@ -30,6 +30,7 @@ def jobs(group):
     specs = sorted(Path('native/tests').glob('*.gd')) if group in ('quick', 'full') else []
     if group in ('quick','full'):
         specs.append(Path('tools/release/recovery.gd'))
+        specs.append(Path('tools/release/lifecycle.gd'))
     if group == 'quick':
         specs = [p for p in specs if p.stem in QUICK]
     if group in ('routes', 'full'):
@@ -39,7 +40,7 @@ def jobs(group):
     for path in specs:
         name = path.stem
         args = ['--headless', '--fixed-fps', '60', '--script', str(path), '--', '--touch']
-        if name == 'recovery': args.append('--release-qa')
+        if name in ('lifecycle','recovery'): args.append('--release-qa')
         if name in ('paths', 'cases'):
             args.append('--case-test')
         if name == 'test_morozov_atlas':

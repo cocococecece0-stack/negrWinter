@@ -1,0 +1,63 @@
+extends SceneTree
+const Glass = preload("res://native/mobile/skin.gd")
+func _initialize(): call_deferred("run")
+
+func point(pad, key: int) -> Vector2:
+	for b in pad.buttons:
+		if b[1]==key: return b[0].get_center()
+	assert(false, "missing control")
+	return Vector2.ZERO
+
+func run():
+	if not OS.get_cmdline_user_args().has("--release-qa") or OS.get_environment("XDG_DATA_HOME").is_empty():
+		quit(2)
+		return
+	root.disable_3d = true
+	for dims: Vector2i in [Vector2i(2436,1125),Vector2i(2796,1290),Vector2i(2388,1668),Vector2i(1920,1080)]:
+		for left in [0,132]:
+			var area := Glass.safe(Vector2(dims), dims, Rect2i(left,0,dims.x-132,dims.y-50))
+			assert(area.position.x>=left and area.end.x<=dims.x-(132-left) and area.end.y<=dims.y-50)
+	assert(change_scene_to_file("res://native/main.tscn")==OK)
+	for i in 4: await process_frame
+	var game = current_scene
+	var pad = game.ui.touch
+	game.travel(0)
+	pad.update_state()
+	pad.press(KEY_E)
+	for i in 142: await physics_frame
+	assert(game.car.occupied and pad.driving)
+	var old_view: bool = game.car.cockpit
+	for id in [0,1,2,3,4,5]:
+		var pos := point(pad,[pad.GAS,KEY_LEFT,KEY_SPACE,KEY_C,KEY_RIGHT][id]) if id<5 else Vector2(pad.size)*.5
+		pad.simulate(id,pos,true)
+		assert(pad.hands.size()==id+1)
+	assert(pad.held(KEY_SPACE) and pad.held(pad.GAS) and game.car.cockpit!=old_view)
+	pad.simulate(4,Vector2.ZERO,false)
+	assert(pad.pad.x<-.9 and pad.pad.y<-.9)
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert(game.ui.menu=="pause" and pad.hands.is_empty() and pad.pad==Vector2.ZERO)
+	var at: Vector3 = game.car.position
+	for id in [4,0,2,1,5,3]: pad.simulate(id,Vector2.ZERO,false)
+	for tick in 5: await physics_frame
+	assert(at==game.car.position and FileAccess.file_exists("user://tide.cfg"))
+	game.command(KEY_ESCAPE)
+	pad.simulate(0,point(pad,KEY_RIGHT),true)
+	assert(pad.pad.x>.99)
+	pad.simulate(0,Vector2.ZERO,false)
+	game.command(KEY_M)
+	game.command(KEY_8)
+	for i in 6: await process_frame
+	var demo = current_scene
+	var field = demo.get_node("TouchControls")
+	demo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert(paused and field.overlay.sheet=="PAUSE" and demo.world.save_failed==false)
+	field.overlay.open("BAG")
+	demo.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(paused and field.overlay.sheet=="BAG")
+	field.overlay.close()
+	assert(not paused and demo.player.touch_move.is_zero_approx())
+	demo.queue_free()
+	for tick in 10: await process_frame
+	print("PASS six fingers, split pedals, camera, cancellation, ID reuse, two suspend paths, bag ownership")
+	quit()
