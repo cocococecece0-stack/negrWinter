@@ -522,6 +522,10 @@ func _update_life(dt: float):
 		actor.position = Vector3(pos.x,-.085,pos.y)
 		var distance := actor.position.distance_to(p)
 		actor.visible = distance<94. and absf(pos.x)<990. and absf(pos.y)<990.
+		if i%3!=0 and dt>0.:
+			walkers[i].sync_plaza(flow,reversing,flow.state[i],raining,night)
+			if i==Flow.Visit.SLOT:
+				walkers[i].busy = floori(flow.state[i].x)==Flow.Visit.LOOK and flow.state[i].w>0.
 		if i%3==0:
 			# Disable before a lane wraps or the city is left. Never shove
 			# the player during the archive's four-second reverse playback.

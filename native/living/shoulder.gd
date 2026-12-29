@@ -13,9 +13,9 @@ var role := ""
 
 func _ready():
 	player = get_parent()
+	actor.is_player = true
 	actor.setup(Color("425669"),4,"Winter")
 	actor.position.y = -.9
-	actor.is_player = true
 	add_child(actor)
 	add_child(view)
 	view.near = .067
@@ -47,7 +47,7 @@ func _physics_process(dt: float):
 	if role!=outfit:
 		role = outfit
 		actor.outfit = role
-		actor.current_lod = ""
+		actor.current_lod = "" # Keep courier identity through wardrobe changes.
 	var aim := eye.global_basis
 	var arm := aim*Vector3(.545,.322,2.84)
 	probe.transform = Transform3D(Basis.IDENTITY,eye.global_position)

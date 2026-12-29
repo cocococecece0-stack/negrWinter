@@ -31,6 +31,7 @@ var indicators: Array[StandardMaterial3D] = []
 var workshops: Array[Market] = []
 var machines: Array[Node3D] = []
 var actors: Array[Node3D] = []
+var pedestrian := preload("res://native/human_v3/courts.gd").new()
 var steps := [0.,0.,0.,0.,0.,0.]
 var goals := [1,1,1,1,1,1]
 var pauses := [0.,0.,1.,1.,2.,2.]
@@ -339,22 +340,4 @@ func _physics_process(dt: float):
 			0: machines[i].rotation.y = clock*.7
 			1: machines[i].rotation.z = -clock*.5
 			2: machines[i].position.y = 3.65+sin(clock*2.)*1.45
-	for j in actors.size():
-		var actor := actors[j]
-		var gap := p-actor.position
-		actor.visible = gap.length_squared()<75.*75.
-		var speed := 1.4 if j%2==0 else 2.
-		if gap.length_squared()<3.61 or (j==speaker and remaining>0.):
-			if gap.x*gap.x+gap.z*gap.z>.01: actor.rotation.y = atan2(-gap.x,-gap.z)
-			speed = 0.
-		elif pauses[j]>0.:
-			pauses[j] -= dt
-			speed = 0.
-		else:
-			var stop := _next_stop(j)
-			var offset := stop-actor.position
-			steps[j] += minf(speed*dt,offset.length())
-			actor.position = actor.position.move_toward(stop,speed*dt)
-			actor.rotation.y = atan2(-offset.x,-offset.z)
-			if actor.position.is_equal_approx(stop): _advance(j)
-		if actor.visible: actor.pose(steps[j],speed)
+	pedestrian.move(self,dt,p)
