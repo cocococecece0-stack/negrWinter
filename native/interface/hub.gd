@@ -103,6 +103,12 @@ func boot():
 	if field:
 		O.apply(game,true)
 		host.chart.heading_up=bool(O.values.heading)
+		if S.arrival>=0 and game==get_tree().current_scene:
+			var destination:=S.arrival
+			S.arrival=-1
+			if game.mission.completed and not game.districts.active and not game.transit.opened:
+				game.transit.toggle()
+				if game.transit.opened: game.transit.choose(destination)
 		return
 	if game.smoke: return
 	O.apply(game,false)

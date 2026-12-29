@@ -4,6 +4,7 @@ const World=preload("../world_state.gd")
 const INDEX="user://journeys.cfg"
 const MAX_SLOTS=6
 static var active:=0
+static var arrival:=-1
 static var returning:=false
 static var fresh:=false
 static var cache:={}
@@ -16,10 +17,21 @@ static func path(id:int) -> String: return "user://tide.cfg" if id==0 else "user
 static func select(id:int) -> bool:
 	if id<0 or id>=MAX_SLOTS: return false
 	var file:=ConfigFile.new()
+	file.load(INDEX)
 	file.set_value("world","slot",id)
 	if file.save(INDEX)!=OK: return false
 	active=id
 	return true
+
+# Store a transport destination, never an unchecked player transform.
+static func remember(scene,region:int):
+	if region<0 or region>10 or scene.sandbox_run or scene.replay or not scene.mission.completed: return
+	if scene.save_slot!=slot(active) or scene!=scene.get_tree().current_scene: return
+	var file:=ConfigFile.new()
+	file.load(INDEX)
+	if file.get_value(slot(active),"region",-1)==region: return
+	file.set_value(slot(active),"region",region)
+	if file.save(INDEX)!=OK: error="Ошибка записи"
 
 static func valid(cfg:ConfigFile) -> bool:
 	var stage=cfg.get_value("run","stage",0)
@@ -34,7 +46,7 @@ static func inspect(id:int) -> Dictionary:
 	world.save_slot=slot(id)
 	var sector:=world._save_path()
 	var file:=path(id)
-	var record:={"id":id,"state":"empty","time":0,"world":false,"stage":0,"city":"Pacific","source":"","sector":"","play":false}
+	var record:={"id":id,"region":-1,"state":"empty","time":0,"world":false,"stage":0,"city":"Pacific","source":"","sector":"","play":false}
 	var cfg:=ConfigFile.new()
 	for p in [file,file+".bak"]:
 		if not FileAccess.file_exists(p): continue
@@ -68,10 +80,16 @@ static func inspect(id:int) -> Dictionary:
 			record.city="Морозов"
 			var progress:Dictionary=data.get("progress",{})
 			record.stage=int(progress.get("stage",0)) if typeof(progress.get("stage",0)) in [TYPE_INT,TYPE_FLOAT] else 0
-			for i in 3:
-				if progress.get(["noctis_seals","xinhai_grid","aurelia_stage"][i],0):
-					record.city=["Ноктис","Синьхай","Аурелия"][i]
-					break
+			if progress.get("completed",false)==true:
+				var meta:=ConfigFile.new()
+				meta.load(INDEX)
+				var region=meta.get_value(slot(id),"region",-1)
+				var ticket=progress.get("passenger_v4")
+				if ticket is Dictionary and typeof(ticket.get("city")) in [TYPE_INT,TYPE_FLOAT]:
+					region=int(ticket.city)
+				if region is int and region>=0 and region<11:
+					record.region=region
+					record.city=["Морозов","Аурелия","Синьхай","Ноктис"][maxi(0,region-7)]
 		record.time=maxi(stamp,record.time)
 		break
 	world.free()
@@ -118,6 +136,9 @@ static func recover(record:Dictionary) -> int:
 static func expedition(tree:SceneTree) -> Error:
 	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
 	scene.save_slot=slot(active)
+	arrival=inspect(active).region
 	var result:=tree.change_scene_to_node(scene)
-	if result!=OK: scene.free()
+	if result!=OK:
+		arrival=-1
+		scene.free()
 	return result

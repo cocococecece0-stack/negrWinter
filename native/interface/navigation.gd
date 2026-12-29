@@ -11,6 +11,7 @@ var advice := ""
 var why := ""
 var method := 0
 var transfer := PackedVector2Array()
+var final_walk:=PackedVector2Array()
 var pending := Vector2.INF
 var floor_y := 0
 var saved_source := Vector2.INF
@@ -27,6 +28,7 @@ static func street(city:int) -> AStar2D:
 	var codes:={}
 	for k in G.cover(bounds,city):
 		var p:=Vector2(k)*100.
+		if k==Vector2i.ZERO: continue # The structural building interrupts this junction.
 		if city==2 and k.y==0: continue
 		# The boundary cells are clipped at the player's world limits.
 		p=p.clamp(bounds.position,bounds.end-Vector2.ONE)
@@ -52,6 +54,9 @@ static func street(city:int) -> AStar2D:
 # list. A far leg is recalculated against live solids as the player advances.
 static func approach(city:int,a:Vector2,b:Vector2,extra:=[]) -> PackedVector2Array:
 	var r:=Radar.new()
+	if city==0:
+		r.blocks.append(Rect2(-5.6,-1.1,11.2,2.2))
+		r.blocks.append(Rect2(-1.7,-6.45,3.4,5.4))
 	r.eye=a
 	r.target=b
 	r.pin=b
@@ -137,6 +142,7 @@ func update(c,manager):
 	advice=""
 	why=""
 	transfer.clear()
+	final_walk.clear()
 	itinerary.clear()
 	cue=""
 	metres=0.
@@ -156,7 +162,25 @@ func update(c,manager):
 		intercity(c,city,b,closures)
 	if c.route.size()>0:
 		itinerary.append(["walk",c.route[0],c.route[-1]])
-		if transfer.size()>1: itinerary.append(["express" if method==1 else "ferry",transfer[0],transfer[-1]])
+		if transfer.size()>1:
+			var exit:=transfer[-1]
+			if method==1: exit.x-=3.4
+			for n in range(1,transfer.size()):
+				itinerary.append(["express" if method==1 else "ferry",transfer[n-1],transfer[n]])
+			var last:=Radar.new()
+			last.eye=exit
+			last.target=c.target
+			last.pin=c.target
+			if exit.distance_to(c.target)<90.:
+				final_walk=approach(city,exit,c.target,closures)
+			else:
+				last.blocks.append_array(closures)
+				intercity(last,city,c.target,closures)
+				final_walk=last.route
+			if final_walk.is_empty():
+				advice="Проверьте выход"
+			else:
+				itinerary.append(["walk",exit,c.target])
 		elif advice!="": itinerary.append([advice,b])
 		for i in range(1,c.route.size()):
 			metres+=c.route[i-1].distance_to(c.route[i])
@@ -164,8 +188,14 @@ func update(c,manager):
 			var turn:float=(c.route[i]-c.route[i-1]).angle_to(c.route[i+1]-c.route[i])
 			if absf(turn)>.69: cue=("↱ " if turn>0 else "↰ ")+"%d м"%roundi(metres)
 		if cue=="": cue=advice if advice else "↑"
+		if final_walk.size():
+			for line in [transfer,final_walk]:
+				for j in range(1,line.size()): metres+=line[j-1].distance_to(line[j])
 	elif why=="" and b.is_finite():
+		transfer.clear()
+		final_walk.clear()
 		why="Проверьте мост и ярус" if city==3 else ("Вода или преграда" if city==2 else "Проход закрыт")
+	if c.aboard: transfer.clear()
 	route_changed.emit(c.route.duplicate(),itinerary.duplicate(true),why)
 
 static func local(c,point:Vector2):

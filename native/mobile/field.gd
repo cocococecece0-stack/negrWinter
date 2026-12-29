@@ -101,6 +101,7 @@ func sync():
 	if session!=chart.region or last_ride!=chart.aboard:
 		if session!=-2: controller.reset_touches()
 		session = chart.region
+		preload("../interface/session.gd").remember(scene,session)
 		last_ride = chart.aboard
 	queue_redraw()
 

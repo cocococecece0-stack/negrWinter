@@ -112,6 +112,10 @@ func draw(h):
 	if active:
 		var on_deck: bool=deck<0 or absf(c.altitude-deck)<6.
 		if on_deck:
+			for i in range(1,c.gps.final_walk.size()):
+				var a:=board.screen(c.gps.final_walk[i-1])
+				var b:=board.screen(c.gps.final_walk[i])
+				if a.is_finite() and b.is_finite(): c.map_line(h,area.grow(-4),a,b,accent.darkened(.28),4.)
 			for i in range(1,c.gps.transfer.size()):
 				var a:=board.screen(c.gps.transfer[i-1])
 				var b:=board.screen(c.gps.transfer[i])

@@ -87,6 +87,9 @@ func sync(scene,book):
 		source = Vector2.INF
 		_rebuild(scene)
 		blocks.append_array(gps.closures)
+		for item in gps.G.poi(gps.G.family(current)):
+			if eye.distance_to(item[1])>170 or absf(item[3]-altitude)>4.: continue
+			if item[2] not in ["district","signal"]: marks[item[0]]=item[1]
 	goal3 = Vector3.INF
 	chapter = "Морозов"
 	status = city.status() if city.active else scene.mission.objective
