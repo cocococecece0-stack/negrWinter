@@ -4,12 +4,14 @@ extends Node3D
 
 const ROOT := "res://assets/architecture_identity/"
 var owners := {}
+var bounds_by_tile := {}
+var active_tiles := {}
 var meshes := {}
 var batches := {}
 var material: ShaderMaterial
 var changed := true
 var previous := Transform3D.IDENTITY
-var last_fov := -1.
+var last_projection := Projection.IDENTITY
 var pc := false
 var library := ""
 var guard: WeakRef
@@ -50,11 +52,16 @@ func place(body: Node3D, style: String, local: Transform3D, reach := 185.):
 	var pose := body.transform*local
 	var bounds: AABB = pose*meshes[style].get_aabb()
 	var radius := .5*bounds.size.length()
-	owners[body.get_instance_id()].append([style,pose,bounds.get_center(),radius,reach,""])
+	var id := body.get_instance_id()
+	var box: AABB = bounds_by_tile.get(id,bounds)
+	bounds_by_tile[id] = box.merge(bounds)
+	owners[id].append([style,pose,bounds.get_center(),radius,reach,""])
 	changed = true
 
 func _retire(id: int):
 	owners.erase(id)
+	bounds_by_tile.erase(id)
+	active_tiles.erase(id)
 	changed = true
 	if owners.is_empty():
 		# Re-entering the same chapter in this frame must not reuse a queued node.
@@ -71,20 +78,34 @@ func _process(_delta):
 	var cam := get_viewport().get_camera_3d()
 	if cam==null: return
 	var view := global_transform.affine_inverse()*cam.global_transform
-	if not changed and last_fov==cam.fov and previous.origin.distance_squared_to(view.origin)<.36 and previous.basis.z.dot(view.basis.z)>.9996: return
+	var projection := cam.get_camera_projection()
+	if not changed and last_projection==projection and previous.origin.distance_squared_to(view.origin)<.36 \
+			and previous.basis.z.dot(view.basis.z)>.9996 and previous.basis.x.dot(view.basis.x)>.9996:
+		return
 	previous = view
-	last_fov = cam.fov
+	last_projection = projection
 	var planes := cam.get_frustum()
 	var dirty := {}
 	var eye := view.origin
 	var scale_lod := (1.6 if pc else 1.)*clampf(.7/tan(deg_to_rad(cam.fov*.5)),.8,2.)
-	for entries in owners.values():
-		for rec in entries:
+	# Reject a whole 100 m cell before walking per-storey records. Only
+	# touch an invisible cell once, on the frame it leaves the frustum.
+	var frame := global_transform
+	for id in bounds_by_tile:
+		var tile: AABB = frame*bounds_by_tile[id]
+		if not _in_view(tile,planes):
+			if active_tiles.erase(id):
+				for rec in owners[id]:
+					dirty[rec[5]] = true
+					rec[5] = ""
+			continue
+		active_tiles[id] = true
+		for rec in owners[id]:
 			var radius: float = rec[3]
 			var point: Vector3 = rec[2]
 			var dist := eye.distance_to(point)-radius
 			var next := ""
-			if dist<rec[4]*(1.45 if pc else 1.) and _on_screen(global_transform*point,radius+4.,planes):
+			if dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
 				if dist>(55. if rec[5]==next else 47.)*scale_lod: next += "Far"
 			if next!=rec[5]:
@@ -98,10 +119,17 @@ func _process(_delta):
 	changed = false
 	var groups := {}
 	for key in dirty: groups[key] = []
-	for entries in owners.values():
-		for rec in entries:
+	for id in active_tiles:
+		for rec in owners[id]:
 			if dirty.has(rec[5]): groups[rec[5]].append(rec[1])
 	for key in groups: _upload(key,groups[key])
+
+func _in_view(tile: AABB, planes: Array) -> bool:
+	var center := tile.get_center()
+	var half := tile.size*.5
+	for plane in planes:
+		if plane.distance_to(center)>plane.normal.abs().dot(half)+13.: return false
+	return true
 
 func _on_screen(point: Vector3, margin: float, planes: Array) -> bool:
 	for plane in planes:
