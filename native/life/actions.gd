@@ -14,6 +14,8 @@ var until := 0.
 var message := ""
 var scan := 0.
 var district := -1
+var history_key := Vector3i(-1,-1,-1)
+var has_history := false
 var hold := -1.
 var hold_sector := -1
 var hold_id := -1
@@ -28,6 +30,13 @@ func setup(node):
 	grip.setup(self)
 	citizens.setup(self)
 	scene.world.after_rewind.connect(_after)
+	scene.world.slot_loaded.connect(_reload)
+
+func _reload():
+	history_key = Vector3i(-1,-1,-1)
+	scan = 0.
+	cancel_hold()
+	pool.reset()
 
 func _after(kind: StringName, ids: Array):
 	if kind==&"sector":
@@ -56,7 +65,7 @@ func _physics_process(dt: float):
 	if climate.clock.seconds>=until: message = ""
 	if hold>=0.:
 		var pressed: bool = Input.is_key_pressed(KEY_R) or scene.get_node("TouchControls").touches.values().has("REWIND")
-		if not pressed or not free_hands() or hold_sector!=district or scene.world.next_event_id!=hold_id or pool.focus(player.ray):
+		if not pressed or not free_hands() or hold_sector!=district or scene.world.next_event_id!=hold_id or pool.focus(player.ray) or not citizens.select().is_empty():
 			cancel_hold()
 		else:
 			hold += dt
@@ -83,10 +92,15 @@ func refresh():
 		prompt = "Качнуть" if target.kind in ["Pendant","ServiceLeaf"] else "Подвинуть"
 		reversible = pool.tape.available(target)
 		return
-	for i in range(scene.world.events.size()-1,-1,-1):
-		if climate.journal.includes(scene.world.events[i]):
-			reversible = true
-			break
+	var stamp := Vector3i(district,scene.world.next_event_id,scene.world.events.size())
+	if stamp!=history_key:
+		history_key = stamp
+		has_history = false
+		for i in range(scene.world.events.size()-1,-1,-1):
+			if climate.journal.includes(scene.world.events[i]):
+				has_history = true
+				break
+	reversible = has_history
 
 func cancel_hold():
 	hold = -1.

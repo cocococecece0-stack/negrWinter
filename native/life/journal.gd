@@ -13,8 +13,12 @@ func attach(node):
 	climate = node
 	world = node.scene.world
 	world.in_scope = includes
+	world.clearance = _free
 	world.history_step.connect(_step)
 	world.slot_loaded.connect(_loaded)
+
+func _free(delta: Dictionary) -> bool:
+	return preload("res://native/life/clearance.gd").fits(climate.scene,delta)
 
 func sector() -> int:
 	return climate.scene.districts.district
