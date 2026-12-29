@@ -137,8 +137,8 @@ void fragment(){
 		float curtain = smoothstep(.31,.423,abs(blinds.x-.5)+.17*density);
 		float shutter = smoothstep(.59,.64,blinds.y+.39*(density-.53))*step(.58,density);
 		vec3 content = vec3(.39);
-		if(lod>.001) {
-			float layer = floor(8.*fract(density*27.))+(lobby || area==0 ? 0. : 8.);
+		if(lod>.001 && pane>0.) {
+			float layer = floor(8.*fract(density*27.+.381966*cell.y))+(lobby || area==0 ? 0. : 8.);
 			float mip = clamp(log2(max(px.x,px.y)*172.),0.,5.);
 			vec3 suite = suite_volume(suites,vec2(inset.x,1.-inset.y),slope*vec2(-.87,.78),layer,mip);
 			content = mix(content,.068+1.28*suite,lod);
@@ -148,7 +148,7 @@ void fragment(){
 		vec3 ray = reflect(-eye,face);
 		ray.y += .018*(density-.5);
 		vec3 sky = mix(horizon,zenith,smoothstep(-.08,.71,ray.y));
-		if(lod>.001) sky = mix(sky,neighbour(ray,world,1.-lod),smoothstep(.0,.54,lod));
+		if(lod>.001 && pane>0.) sky = mix(sky,neighbour(ray,world,1.-lod),smoothstep(.0,.54,lod));
 		float fresnel = pow(1.-facing,4.);
 		vec3 glass = mix(vec3(.017,.046,.06),tint*.13,.38);
 		float coat = .108+.36*fresnel;

@@ -324,7 +324,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 			glass = mix(glass,vec3(.195,.18,.159)*folds,near*curtain*.24*(1.-grazing));
 		}
 		vec3 inside_light = vec3(.64);
-		if (near>.001) {
+		if (near>.001 && pane>0. && bar<1.) {
 			vec3 interior = interior_at(q,direction,street && row==0 ? -room : room+floor_seed,w,near);
 			float drape = clamp(curtain*.77+obscured*.52,.0,.93);
 			if (street && row==0 && area==1) drape *= .24;

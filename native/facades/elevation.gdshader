@@ -124,7 +124,7 @@ void fragment() {
 			float film = .107;
 			if(detail>0.) {
 				float suite = family_hash(vec3(floor(bay.x*.5),floor(bay.y),lot));
-				float tile = 8.+floor(7.99*fract(id.y*7.14+lot));
+				float tile = 8.+floor(7.99*fract(id.y*7.14+lot+suite*.61));
 				if (world.y<3.06 && plan!=1.) tile = floor(7.99*suite);
 				room = mix(room,room_plate(back,depth*.84,tile),detail);
 				// Roller shades sit just behind the mullions and catch light

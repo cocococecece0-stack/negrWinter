@@ -95,8 +95,11 @@ void fragment() {
 		float facing = clamp(dot(VIEW,NORMAL),0.,1.);
 		float f = .057+.72*pow(1.-facing,4.);
 		vec2 tilt = vec2(dot(TANGENT,VIEW),dot(BINORMAL,VIEW))/max(facing,.27);
-		vec3 behind = interior_at(q,tilt,(type_id==26 ? -.117 : .117)*(seed-9.),range*.002,near);
-		if (type_id==2) behind = backing*.23;
+		vec3 behind = backing*.23;
+		if (type_id!=2) {
+			float key = .117*abs(seed-9.)+.093*floor(pos.y/3.15);
+			behind = interior_at(q,tilt,type_id==26 ? -key : key,range*.002,near);
+		}
 		float warm = type_id>=25 ? 1. : 0.;
 		diffuse = mix(vec3(.009),behind*(.17+.11*backing.g)+reflected*f,gasket);
 		diffuse = mix(diffuse,vec3(.47,.57,.61),ice*.48);
