@@ -39,3 +39,29 @@ static func winter(kit, body: Node3D):
 			kit.place(body,"StreetBench",at(seat,sx*PI*.5,1.09),57.)
 		if lot.frontage==2:
 			kit.place(body,"StreetBed",at(seat+Vector3.BACK*sz*1.41,sx*PI*.5),43.)
+
+static func avenue(kit, body: Node3D, zone: int):
+	if body.has_meta("street_terrace") or not body.has_meta("parcels"): return
+	body.set_meta("street_terrace",true)
+	for lot: Plan.Lot in body.get_meta("parcels"):
+		if lot.entrance or not lot.built(): continue
+		var sx := signf(lot.base.x)
+		var sz := signf(lot.base.z)
+		var hand := 0. if sz<0. else PI
+		var p := Vector3(sx*43.71,-.091,sz*11.84)
+		match (lot.frontage+zone)%4:
+			0:
+				kit.place(body,"StreetBench",at(p,hand),53.)
+				kit.place(body,"StreetBed",at(p+Vector3.RIGHT*sx*1.47,hand),37.)
+			1:
+				if zone in [1,2]:
+					kit.place(body,"StreetCafe",at(p,hand+.29*sx),45.)
+					kit.place(body,"StreetCafe",at(p+Vector3.RIGHT*2.84*sx,hand-.41*sz),45.)
+				else:
+					kit.place(body,"StreetHydrant",at(Vector3(sx*32.,-.091,sz*8.46),hand),39.)
+			2:
+				kit.place(body,"StreetGully",at(Vector3(sx*24.,-.097,sz*6.58),hand),28.)
+			3:
+				if zone==2:
+					for j in 3:
+						kit.place(body,"StreetBed",at(p+Vector3.RIGHT*sx*1.15*j,hand),41.)
