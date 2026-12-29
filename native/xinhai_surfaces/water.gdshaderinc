@@ -67,9 +67,11 @@ void fragment() {
 	vec2 slope = wind_swell(p,TIME).yz;
 	slope += capillaries(p,TIME,pixel,full_detail) * (1.+.46*world_film.x+.34*world_film.w+.026*min(length(world_wind),16.));
 	float cell = floor(p.x*.01+.5);
+	float open_water = 1.;
 	float boat = ferries[int(clamp(cell+1.,0.,3.))];
 	if (cell >= -1. && cell <= 2. && abs(boat)<9. && dist<44.) {
 		vec2 delta = p - vec2(cell*100.+26.,boat);
+		open_water = deck_exposure(delta,vec2(0.));
 		vec2 hull = max(abs(delta)-vec2(1.68,1.88),vec2(0.));
 		float r = length(hull);
 		slope += sign(delta)*hull/max(r,.01) * (.047*exp(-.9*r)*sin(13.*r-TIME*4.3));
@@ -77,14 +79,19 @@ void fragment() {
 	if (dist<28. && bank>.05) {
 		vec2 wake = vec2(0.);
 		for (int i=0;i<4;i++) {
-			if (surface_hits[i].w>.0) wake += contact_slope(p,surface_hits[i]);
+			vec4 hit = surface_hits[i];
+			if (hit.w<=0.) continue;
+			wake += contact_slope(p,hit);
+			if (bank<4.8) wake += bank_return(p,hit);
 		}
 		slope += wake*(1.-smoothstep(20.,28.,dist))*smoothstep(0.,.53,bank);
 	}
 	if (world_film.x > 0. && dist<37.) {
 		float fade = 1.-smoothstep(.012,.064,pixel);
-		slope += impact(p*1.23, TIME*1.38) * (.23*world_film.x*fade*rain_exposure(p));
+		slope += impact(p*1.23, TIME*1.38) * (.23*world_film.x*fade*open_water*rain_exposure(p));
 	}
+	// Quay suppresses the normal component. Tangential ripples remain.
+	slope.y *= mix(.19,1.,smoothstep(.0,.62,bank));
 	vec3 n = normalize(vec3(-slope.x*near_wave, 1., -slope.y*near_wave));
 	vec3 eye = mat3(INV_VIEW_MATRIX)*VIEW;
 	vec3 ray = reflect(-eye,n);
