@@ -37,7 +37,10 @@ func run():
 	await tap(pad.ACTIONS.ATLAS*hud.size)
 	assert(paused and hud.sheet=="ATLAS")
 	await button("IN")
-	var k:float=(minf(640.,hud.safe.size.y)*.5-64.)/hud.map_range
+	assert(hud.map_rect.has_area() and hud.safe.encloses(hud.map_rect))
+	for key in hud.regions:
+		assert(not hud.regions[key].intersects(hud.map_rect))
+	var k:float=hud.map_ppm
 	await tap(hud.map_start+Vector2(0,-17)*k)
 	assert(c.pin.is_finite() and c.route.is_empty())
 	await tap(hud.map_start+Vector2(0,-34)*k)
