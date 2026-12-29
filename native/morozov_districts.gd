@@ -320,6 +320,8 @@ func stream(p: Vector3):
 		for y in range(-2,3):
 			var key := center+Vector2i(x,y)
 			if not tiles.has(key): _build(key)
+	if line:
+		for yard in line.yards: yard.terminal.sync_cell()
 	horizon.move(center)
 
 func travel(i: int) -> bool:

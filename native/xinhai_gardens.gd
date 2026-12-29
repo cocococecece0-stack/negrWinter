@@ -163,13 +163,19 @@ func _rain(cell):
 	elif not near and sheltered and sky.rain.process_material==sheltered:
 		sky.rain.process_material = rain_source
 
-func _process(_dt: float):
+# Stream ownership is synchronous. Several physics ticks (including
+# contact queries and rewind) can run between two rendered frames.
+func sync_cell():
 	var cell = city.tiles.get(CELL)
-	_rain(cell)
 	if not cell: return
 	if current!=cell.get_instance_id():
 		current = cell.get_instance_id()
 		_mount(cell)
+
+func _process(_dt: float):
+	var cell = city.tiles.get(CELL)
+	_rain(cell)
+	if not cell: return
 	if weather!=city.line.sky.mode:
 		weather = city.line.sky.mode
 		finish.set_shader_parameter("night",weather==1)

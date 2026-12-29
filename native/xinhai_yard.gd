@@ -20,6 +20,7 @@ var running := false
 var clock := 0.
 var van
 var crane: MeshInstance3D
+var terminal
 
 func _solid(city, at: Vector3, size: Vector3):
 	var body := StaticBody3D.new()
@@ -84,6 +85,7 @@ func setup(city, flag: int):
 		port.name = "Shipyard"
 		port.city = city
 		add_child(port)
+		terminal = port
 		port.install_console(console-Vector3.UP*.54)
 		board.position.y = 2.49
 	else:
@@ -94,6 +96,7 @@ func setup(city, flag: int):
 		gardens.name = "Gardens"
 		gardens.city = city
 		add_child(gardens)
+		terminal = gardens
 
 func refresh(grid: int, mask: int):
 	powered = (grid & bit)!=0
