@@ -74,15 +74,26 @@ func _run():
 	for j in 30: climate._process(.1)
 	assert(claps==1 and climate.wetness>.87)
 	assert(climate.sound.spatial[4].stream==climate.sound.samples.thunder and climate.sound.spatial[4].playing)
+	# Follow the real animated passenger car. Validate the rain mask against
+	# the shell and silence the old thunder voice on the next transfer.
+	var coach: Node3D = city.chapter.exchange.interior
+	await _at(coach.global_position-Vector3.UP*.48,true,true)
+	assert(climate.canopy.cabin)
+	var rect: Vector4 = city.chapter.rain_material.get_shader_parameter("coach")
+	assert(absf(rect.x-coach.global_position.x)<.01 and absf(rect.y-coach.global_position.z)<1.)
 	assert(city.travel(9))
 	city.line.sky.select(3)
 	await _at(Vector3(11980,.81,-300),true,false)
+	assert(not climate.sound.spatial[4].playing)
 	var splash: int = climate.spray.totals.x
 	for j in 26: await physics_frame
 	assert(climate.spray.totals.x==splash and climate.spray.totals.z>0)
 	for j in 28: climate._process(.1)
 	assert(climate.sound.strength.z>.04 and climate.sound.strength.y<.001)
+	await _at(city.line.car.global_position+Vector3.UP*.92,true,true)
+	assert(climate.canopy.cabin)
 	await _at(Vector3(12022,.81,16),false,false)
+	assert(not climate.canopy.cabin)
 	assert(city.travel(10))
 	climate.noctis_mode = 1
 	await _at(Vector3(16000,.81,86),true,true)

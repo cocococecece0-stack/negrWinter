@@ -16,6 +16,8 @@ void vertex() {
 void fragment() {
 	float side = abs(mod(site.x+50.,100.)-50.);
 	if (site.y<-.09) discard;
+	if (abs(site.x)<1.55 && site.z>-6.45 && site.z<-1.95 && site.y<2.78) discard;
+	if (abs(site.x)<2.35 && site.z>1.45 && site.z<7.9 && site.y<13.25) discard;
 	if (site.x<6500. && abs(side-15.)<4. && (abs(site.z+4.)<3.5 || abs(site.z-5.)<3.5) && site.y<6.) discard;
 	if (site.x>15000. && side<12.5 && abs(site.z-89.)<10. && site.y<8.25) discard;
 	if (site.x>15000. && abs(side-19.)<2.54 && abs(site.z-86.)<11.2 && abs(mod(site.z-78.+4.,8.)-4.)<3.2 && site.y<4.2) discard;

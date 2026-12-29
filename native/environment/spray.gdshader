@@ -15,7 +15,11 @@ void vertex() {
 	bool clump = kind>2.5;
 	bool drain = kind>1.5 && !clump;
 	powder = (kind>.5 && kind<1.5) ? 1. : 0.;
-	float life = drain ? .79 : mix(2.*v/9.81,.56+.25*seed,powder);
+	float drop_m = seed;
+	if (drain) seed = fract(float(INSTANCE_ID)*.75487766);
+	float launch = 1.+seed;
+	float arrival = drain ? (sqrt(launch*launch+19.62*drop_m)-launch)/9.81 : 0.;
+	float life = drain ? arrival+.18 : mix(2.*v/9.81,.56+.25*seed,powder);
 	float age = t/life;
 	vec3 p = MODEL_MATRIX[3].xyz;
 	vec2 span = vec2(.008,.023)*(.8+.56*seed);
@@ -31,10 +35,18 @@ void vertex() {
 			p.xz += spread*(.41+seed*.53)*t;
 			span = vec2(.021,.014)*(.66+seed);
 		} else if (drain) {
-			p.y -= (1.+seed)*t+4.905*t*t;
-			p.xz += .024*spread+world_wind*.013*t*t;
-			span = vec2(.009,.087+.14*age);
-			up = vec3(0.,1.,0.);
+			float flight = min(t,arrival);
+			p.y -= launch*flight+4.905*flight*flight;
+			p.xz += .024*spread+world_wind*.006*flight*flight;
+			if (t<arrival) {
+				span = vec2(.009,min(.087+.14*age,2.*(drop_m-launch*t-4.905*t*t)));
+				up = vec3(0.,1.,0.);
+			} else {
+				float splash = t-arrival;
+				p.y += .012+splash*(.9-4.905*splash);
+				p.xz += spread*(.49+.57*seed)*splash;
+				span = vec2(.015,.026);
+			}
 		} else if (powder>.5) {
 			p.y += .045+age*(.26+.18*seed)+.05*sin(5.*age);
 			float vortex = world_film.w*force;
@@ -47,7 +59,7 @@ void vertex() {
 		}
 		p += INV_VIEW_MATRIX[0].xyz*VERTEX.x*span.x + up*VERTEX.y*span.y;
 		POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
-		float opacity = smoothstep(0.,.08,age)*(1.-smoothstep(.37,1.,age));
+		float opacity = smoothstep(0.,.08,age)*(1.-smoothstep(drain ? .84 : .37,1.,age));
 		float shade = p.x>15000. ? .32 : 1.;
 		tint = vec4(vec3(.56,.68,.78)*shade,opacity*mix(.59,.205,powder)*sqrt(force));
 	}
