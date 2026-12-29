@@ -126,9 +126,11 @@ func sync_plaza(flow, rewind: bool, moving: Vector4, wet: bool, dark: bool):
 func pose(distance: float, speed: float):
 	pace = absf(speed)
 	if distance!=stride and not memory: acting.reversing = distance<stride
-	var jog := smoothstep(1.85,4.9,pace)
+	var jog := smoothstep(1.7,4.6,pace)
 	var run := smoothstep(5.3,8.,pace)
-	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y
+	# Blend cadence, not the whole travelled distance, across the change
+	# of gait. Limit the walk cycle at intermediate speeds.
+	var length := maxf(lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y,pace/1.45)
 	# Integrate metres since the previous update, so accelerating midway
 	# down a long route never divides the entire route by a new stride.
 	cycle = fposmod(cycle+(distance-stride)/length,1.)
@@ -193,7 +195,7 @@ func _apply(dt: float):
 	var weight := 1.-exp(-13.*dt)
 	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
 	work = move_toward(work,float(busy and pace<.16 and not (engaged or speaking)),3.6*dt)
-	var jog := smoothstep(1.85,4.9,pace)
+	var jog := smoothstep(1.7,4.6,pace)
 	var phase := cycle
 	var sample: Array
 	if blend<.999:
