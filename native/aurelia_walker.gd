@@ -32,6 +32,7 @@ var airborne := false
 var engaged := false
 var speaking := false
 var memory: RefCounted
+var face := preload("res://native/living/people_v4/expression.gd").new()
 var acting := preload("res://native/human_v3/performance.gd").new()
 var gesture := 0.
 var busy := false
@@ -125,9 +126,11 @@ func sync_plaza(flow, rewind: bool, moving: Vector4, wet: bool, dark: bool):
 func pose(distance: float, speed: float):
 	pace = absf(speed)
 	if distance!=stride and not memory: acting.reversing = distance<stride
-	var jog := smoothstep(1.85,4.9,pace)
+	var jog := smoothstep(1.7,4.6,pace)
 	var run := smoothstep(5.3,8.,pace)
-	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y
+	# Blend cadence, not the whole travelled distance, across the change
+	# of gait. Limit the walk cycle at intermediate speeds.
+	var length := maxf(lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y,pace/1.45)
 	# Integrate metres since the previous update, so accelerating midway
 	# down a long route never divides the entire route by a new stride.
 	cycle = fposmod(cycle+(distance-stride)/length,1.)
@@ -165,11 +168,12 @@ func _process(dt: float):
 		lag = 0.
 	previous = yaw
 	rig.rotation.y = lag
-	var gaze := to_local(camera.global_position)
+	var gaze := to_local(camera.global_position) if dist<6. else Vector3.ZERO
 	engaged = not is_player and dist<2.6 and gaze.z<-.1
-	if not acting.hold: looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
+	if not acting.hold and (dist<3. or absf(looking)>.00001): looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
 	_apply(0. if acting.hold else span)
+	if dist<6. or face.last!=Vector4.ZERO: face.sample(self,dist,gaze)
 	if dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
 		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
 	elif feet.active: feet.reset()
@@ -191,7 +195,7 @@ func _apply(dt: float):
 	var weight := 1.-exp(-13.*dt)
 	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
 	work = move_toward(work,float(busy and pace<.16 and not (engaged or speaking)),3.6*dt)
-	var jog := smoothstep(1.85,4.9,pace)
+	var jog := smoothstep(1.7,4.6,pace)
 	var phase := cycle
 	var sample: Array
 	if blend<.999:

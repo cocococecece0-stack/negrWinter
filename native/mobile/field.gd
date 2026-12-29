@@ -1,0 +1,336 @@
+extends Control
+const Glass = preload("skin.gd")
+const ICON := {"VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
+const PREFS = "user://touch_controls.cfg"
+const SCALE := [.94,1.,1.1]
+const FADE := [.64,.82,1.]
+var controller
+var scene
+var chart := preload("field_map.gd").new()
+var sheet := ""
+var pref := ConfigFile.new()
+var mirror := false
+var sense := 1
+var scale_id := 1
+var alpha_id := 2
+var regions := {}
+var safe := Rect2()
+var tick := 0.
+var stick_pos := Vector2.ZERO
+var held_map := -1
+var map_start := Vector2.ZERO
+var map_previous := Vector2.ZERO
+var map_center := Vector2.ZERO
+var map_range := 104.
+var previous_mouse := Input.MOUSE_MODE_VISIBLE
+var session := -2
+var last_ride := false
+var resized_for := Vector2.ZERO
+var active_touch := -1
+var selected := ""
+var book
+var case_box := Rect2()
+var desktop := false
+
+func _ready():
+	scene = controller.get_parent()
+	book = preload("cases.gd").new(scene)
+	pref.load(PREFS)
+	mirror = bool(pref.get_value("touch","stick_on_right",false))
+	sense = clampi(int(pref.get_value("touch","sensitivity",1)),0,2)
+	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
+	alpha_id = clampi(int(pref.get_value("touch","alpha",2)),0,2)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	resized.connect(layout)
+	layout()
+
+func layout():
+	if not controller: return
+	active_touch=-1
+	held_map=-1
+	var screen := get_viewport_rect().size
+	safe = Glass.bounds(screen)
+	resized_for = screen
+	var x := safe.end.x
+	var y := safe.end.y
+	var d := 94.*float(SCALE[scale_id])
+	stick_pos = Vector2(safe.position.x+121,y-122)
+	var at := {"RUN":Vector2(safe.position.x+311,y-62),"VIEW":Vector2(x-1.95*d,y-1.99*d),
+		"JUMP":Vector2(x-.61*d,y-2.09*d),"BREAK":Vector2(x-3.18*d,y-.65*d),
+		"REWIND":Vector2(x-1.96*d,y-.65*d),"USE":Vector2(x-.71*d,y-.71*d)}
+	if mirror:
+		stick_pos.x = safe.end.x-121
+		for key in at: at[key].x = safe.position.x+x-at[key].x
+	var row := ["SKY","BAG","LOG","PAUSE"]
+	for i in 4: at[row[i]] = Vector2(x-45-(3-i)*93,safe.position.y+45)
+	at.CITY = Vector2(x-45,safe.position.y+140)
+	at.ATLAS = safe.position+Vector2(103,103)
+	for key in at: controller.ACTIONS[key] = at[key]/screen
+	controller.reset_touches()
+	queue_redraw()
+
+func diameter(key: String) -> float:
+	if key=="ATLAS": return 200.
+	if key in ["SKY","BAG","LOG","PAUSE","CITY"]: return 86.
+	return float(SCALE[scale_id])*(129. if key=="USE" else 94.)
+
+func available(key: String) -> bool:
+	if scene.mission==null: return true
+	if key=="USE": return not chart.door.is_empty()
+	if key=="BREAK": return chart.can_break
+	if key=="REWIND": return chart.can_rewind
+	if key=="CITY": return false # Pause sheet owns the exit command.
+	if chart.aboard: return key in ["LOG","BAG","PAUSE"]
+	return true
+
+func sync():
+	if not scene or scene.mission==null or not scene.districts: return
+	chart.sync(scene,book)
+	if session!=chart.region or last_ride!=chart.aboard:
+		if session!=-2: controller.reset_touches()
+		session = chart.region
+		last_ride = chart.aboard
+	queue_redraw()
+
+func _process(dt):
+	if controller.finished or not visible or (desktop and not scene.districts): return
+	if sheet!="": return
+	tick-=dt
+	if tick<=0:
+		tick=.12
+		sync()
+
+func _draw():
+	if not is_instance_valid(controller) or controller.finished or scene.mission==null: return
+	regions.clear()
+	if sheet!="":
+		modulate.a = 1.
+		_draw_sheet()
+		return
+	modulate.a = FADE[alpha_id]
+	case_box = Rect2()
+	if not book.tip.is_empty():
+		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))
+		if mirror: case_box.position.x=safe.position.x+4
+		Glass.panel(self,case_box,true)
+		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",case_box.position+Vector2(29,43),38)
+		Glass.text(self,case_box.position+Vector2(55,28),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),255,19)
+		Glass.text(self,case_box.position+Vector2(55,58),book.PEOPLE[book.index] if book.action=="DIALOG" else book.TITLES[book.index],255,17,Glass.GOLD)
+	if desktop: return
+	var p := safe.position
+	var cp := p+Vector2(103,103)
+	chart.draw(self,cp,100.,chart.eye,chart.span)
+	var distance := "" if not chart.target.is_finite() else "   ·   %d м"%roundi(chart.eye.distance_to(chart.target))
+	var label := chart.chapter
+	var subtitle := chart.goal_name
+	var title := "Курьер   ·   "+label
+	var progress: float = (scene.mission.stage+1)/4.
+	if scene.districts.active:
+		var city = scene.districts
+		progress = String.num_uint64(city.signals,2).count("1")/8.
+		if city.aurelia: progress = city.chapter.stage/3.
+		if city.xinhai: progress = (city.canal.step+String.num_uint64(city.line.grid,2).count("1"))/6.
+		if city.night_city: progress = city.night_city.progress/4.
+	if scene.world.save_failed: subtitle = "Ошибка записи"
+	if chart.aboard:
+		Glass.panel(self,Rect2(p+Vector2(214,10),Vector2(469,114)))
+		Glass.icon(self,"rail",p+Vector2(254,56),48,Glass.GOLD)
+		Glass.text(self,p+Vector2(291,44),chart.status.get_slice("\n",0),380,19)
+		Glass.text(self,p+Vector2(291,87),chart.status.get_slice("\n",1) if "\n" in chart.status else "Возврат на платформу",382,17,Glass.GOLD)
+	else:
+		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,("Пешком"+distance) if distance!="" else label)
+		Glass.stick(self,stick_pos,controller.stick_radius(size),controller.stick)
+	for key in controller.ACTIONS:
+		if key=="ATLAS" or not available(key): continue
+		var pos: Vector2 = size*controller.ACTIONS[key]
+		var icon: String = ICON[key]
+		if key=="SKY" and not scene.districts.active: icon="sky"
+		if key=="USE":
+			if "Поговорить" in chart.door: icon="talk"
+			var edge: float = size.x*controller.ACTIONS.VIEW.x
+			var rx := edge+67. if mirror else edge-335.
+			var box := Rect2(rx,pos.y-169.,268,65)
+			Glass.panel(self,box,true)
+			Glass.text(self,box.position+Vector2(8,32),chart.door,252,17,Glass.PEARL,true)
+		Glass.disc(self,pos,diameter(key)*.94,icon,controller.touches.values().has(key),key=="USE")
+		if key=="LOG" and book.unread: draw_circle(pos+Vector2(29,-29),7.,Glass.GOLD)
+
+func extra():
+	sync()
+	if book.action=="DIALOG": open("DIALOG")
+	elif book.action!="":
+		book.choose(self,book.action)
+		sync()
+
+func open(name_: String):
+	controller.reset_touches()
+	active_touch = -1
+	held_map = -1
+	if sheet=="":
+		sync()
+		previous_mouse = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().paused = true
+	if name_=="ATLAS":
+		map_center = chart.eye
+		map_range = 104.
+	if name_ in ["LOG","BAG"]: book.page=book.index
+	sheet = name_
+	regions.clear()
+	queue_redraw()
+
+func close():
+	if sheet=="": return
+	sheet = ""
+	get_tree().paused = false
+	Input.mouse_mode = previous_mouse
+	controller.reset_touches()
+	regions.clear()
+	active_touch = -1
+	held_map = -1
+	tick = 0
+	queue_redraw()
+
+func _exit_tree():
+	if sheet!="": get_tree().paused = false
+
+func option(key: String, rect: Rect2, text: String, active := false):
+	regions[key] = rect
+	Glass.panel(self,rect,active)
+	Glass.text(self,rect.position+Vector2(10,rect.size.y*.5),text,rect.size.x-20,19,Glass.PEARL,true)
+
+func _draw_sheet():
+	draw_rect(Rect2(Vector2.ZERO,size),Color("090e13ad"))
+	var panel_size := Vector2(minf(safe.size.x,1000.),minf(640.,safe.size.y))
+	var q := safe.get_center()-panel_size*.5
+	var w := panel_size.x
+	Glass.panel(self,Rect2(q,panel_size),false,27)
+	draw_rect(Rect2(q+Vector2(25,90),Vector2(w-50,1)),Color("dbca9b71"))
+	var title: String = {"BAG":"ПРЕДМЕТЫ","LOG":"ЖУРНАЛ","PAUSE":"ПАУЗА","ATLAS":"МЕСТНАЯ КАРТА","RESTORE":"КОНТРОЛЬНАЯ ТОЧКА","SECTOR":"ОТКАТ СЕКТОРА"}.get(sheet,"КУРЬЕР")
+	Glass.text(self,q+Vector2(33,46),title+"    /    "+chart.chapter,w-192,23,Glass.GOLD)
+	option("CLOSE",Rect2(q+Vector2(w-132,3),Vector2(116,86)),"Назад")
+	if sheet=="ATLAS":
+		var r := (panel_size.y-128.)*.5
+		map_start = q+Vector2(r+36,r+107)
+		chart.draw(self,map_start,r,map_center,map_range)
+		var x := 2*r+68
+		var col := w-x-24
+		Glass.text(self,q+Vector2(x,136),"Радиус  %d м"%roundi(map_range),col,22)
+		Glass.text(self,q+Vector2(x,172),"Коснись улицы для отметки",col,18)
+		var valid := chart.pin.is_finite()
+		Glass.text(self,q+Vector2(x,209),("Нет пути на этом уровне" if valid and chart.route.is_empty() else chart.goal_name),col,18,Glass.GOLD)
+		option("IN",Rect2(q+Vector2(x,240),Vector2(col*.48,86)),"+")
+		option("OUT",Rect2(q+Vector2(x+col*.52,240),Vector2(col*.48,86)),"−")
+		option("CLEAR",Rect2(q+Vector2(x,338),Vector2(col,86)),"К заданию")
+		if scene.mission.completed and not chart.aboard:
+			option("TRAVEL",Rect2(q+Vector2(x,436),Vector2(col,86)),"Междугородний атлас",true)
+		return
+	if sheet in ["SECTOR","RESTORE"]:
+		Glass.text(self,q+Vector2(44,172),"Вернуть состояние объектов? Изменения после контрольной точки будут потеряны.",w-88,19)
+		option("YES",Rect2(q+Vector2(44,255),Vector2(345,96)),"Восстановить",true)
+		option("PAUSE",Rect2(q+Vector2(411,255),Vector2(296,96)),"Отмена")
+		return
+	if sheet=="PAUSE":
+		var labels := ["Продолжить","Левша" if mirror else "Правша","Чувствительность  %d / 3"%(sense+1),
+			"Размер  %d%%"%roundi(SCALE[scale_id]*100),"Прозрачность  %d%%"%roundi((1.-FADE[alpha_id])*100),"В Час прилива",
+			"Запомнить состояние","К контрольной точке","Откат сектора"]
+		var keys := ["CLOSE","LEFT","SENSE","SIZE","ALPHA","CITY","SAVE","RESTORE","SECTOR"]
+		var cell := (w-60.)/3.
+		for i in keys.size():
+			if chart.aboard and i>=5: continue
+			option(keys[i],Rect2(q+Vector2(25+(i%3)*cell,116+floori(i/3.)*111),Vector2(cell-10,96)),labels[i],i==0)
+		Glass.text(self,q+Vector2(28,485),"Откат возвращает последнее изменение выбранного предмета.",w-56,19,Glass.GOLD)
+		Glass.text(self,q+Vector2(28,525),"Откат сектора возвращает изменения всех предметов с контрольной точки.",w-56,18)
+		return
+	book.draw_page(self,q,w,sheet)
+func choose(key: String):
+	match key:
+		"CLOSE": close()
+		"CITY":
+			close()
+			scene.call_deferred("return_to_city")
+		"LEFT": mirror = not mirror
+		"SENSE": sense=(sense+1)%3
+		"SIZE": scale_id=(scale_id+1)%3
+		"ALPHA": alpha_id=(alpha_id+1)%3
+		"IN","OUT": map_range=clampf(map_range*(.65 if key=="IN" else 1.54),25.,224.)
+		"CLEAR":
+			chart.place_pin(scene,Vector2.INF)
+			map_center=chart.eye
+			sync()
+		"TRAVEL":
+			close()
+			scene.transit.toggle()
+		"SAVE":
+			scene.world.create_checkpoint()
+			close()
+		"RESTORE","SECTOR","PAUSE": open(key)
+		"YES":
+			if sheet=="RESTORE": scene.world.restore_checkpoint()
+			else: scene.structure.rewind_all()
+			close()
+		_:
+			if book: book.choose(self,key)
+	if key in ["LEFT","SENSE","SIZE","ALPHA"]:
+		for entry in [["stick_on_right",mirror],["sensitivity",sense],["alpha",alpha_id],["size",scale_id]]:
+			pref.set_value("touch",entry[0],entry[1])
+		if not scene.sandbox_run: pref.save(PREFS)
+		layout()
+	queue_redraw()
+
+func _input(event):
+	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if sheet!="":
+			if event.keycode==KEY_ESCAPE: close()
+			elif event.keycode in [KEY_1,KEY_2] and sheet=="DIALOG" and book.stage==0:
+				choose("ACCEPT"+str(event.keycode-KEY_1))
+		elif event.keycode==KEY_Y: extra()
+		elif event.keycode in [KEY_J,KEY_I,KEY_TAB,KEY_ESCAPE] and not (event.keycode==KEY_TAB and scene.debug_panel.visible):
+			open({KEY_J:"LOG",KEY_I:"BAG",KEY_TAB:"ATLAS",KEY_ESCAPE:"PAUSE"}[event.keycode])
+		else: return
+		get_viewport().set_input_as_handled()
+	if sheet=="": return
+	if event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and sheet=="ATLAS" and event.pressed:
+			choose("IN" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "OUT")
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			var tap := InputEventScreenTouch.new()
+			tap.position=event.position
+			tap.pressed=event.pressed
+			handle(tap)
+		get_viewport().set_input_as_handled()
+	if event is InputEventMouseMotion and held_map==0:
+		var pan := InputEventScreenDrag.new()
+		pan.relative=event.relative
+		handle(pan)
+		get_viewport().set_input_as_handled()
+
+func handle(event):
+	if sheet=="": return false
+	if event is InputEventScreenDrag:
+		if held_map==event.index:
+			map_center -= event.relative*(map_range/(minf(640.,safe.size.y)*.5-64.))
+			map_center = chart.eye+(map_center-chart.eye).limit_length(160.)
+			queue_redraw()
+		return true
+	if not event is InputEventScreenTouch: return true
+	if event.pressed and not event.canceled:
+		if active_touch!=-1: return true
+		active_touch = event.index
+		map_previous = event.position
+		selected = ""
+		for k in regions:
+			if regions[k].has_point(event.position): selected=k
+		if sheet=="ATLAS" and map_start.distance_to(event.position)<minf(640.,safe.size.y)*.5-64.:
+			held_map=event.index
+	elif active_touch==event.index:
+		active_touch = -1
+		var tap: bool = not event.canceled and map_previous.distance_to(event.position)<18.
+		if tap and held_map==event.index:
+			chart.place_pin(scene,map_center+(event.position-map_start)*(map_range/(minf(640.,safe.size.y)*.5-64.)))
+			sync()
+		elif tap and regions.has(selected) and regions[selected].has_point(event.position): choose(selected)
+		held_map=-1
+	return true

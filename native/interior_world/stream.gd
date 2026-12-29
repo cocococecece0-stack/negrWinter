@@ -46,7 +46,7 @@ func _transition(data: Dictionary):
 		active = null
 	zone = next
 	if zone.is_empty(): return
-	active = Mail.new() if zone in ["morozov/stairs","morozov/entrance"] else Fixture.new()
+	active = Mail.new() if zone in ["morozov/stairs","morozov/entrance"] else (preload("upper.gd").new() if data.has("upper") else Fixture.new())
 	add_child(active)
 	var p: Vector3 = data.pose.origin
 	active.build(data,player.world,p.distance_to(last_eye)>10.)
@@ -72,12 +72,23 @@ func _physics_process(dt: float):
 	if not active: return
 	var d := active.global_position.distance_squared_to(eye)
 	if zone=="morozov/stairs": d = Vector2(eye.x+2.28,eye.z-2.5).length_squared()
-	if active.far and d<81.: active.set_distance(false)
-	elif not active.far and d>121. and zone!="morozov/stairs": active.set_distance(true)
-	active.animate(dt,active.area!=0 or demo.interiors.powered,d<7.84)
+	# In a deep room the entrance display can be much closer than the desk.
+	# This LOD distance must never extend the actual interaction range.
+	var lod_distance:=d
+	if not active is Mail and active.stock.lamp:
+		lod_distance=minf(d,active.stock.lamp.global_position.distance_squared_to(eye))
+	if active.far and lod_distance<81.: active.set_distance(false)
+	elif not active.far and lod_distance>121. and zone!="morozov/stairs": active.set_distance(true)
+	var supply: bool = active.area!=0 or demo.interiors.powered
+	if active is Fixture: active.stock.tick(player,dt,supply)
+	active.animate(dt,supply,d<7.84)
 	audio.move(player,inside and not active.counter)
 	var i := -1
-	if inside and d<14. and player.is_physics_processing():
+	var close := d<14.
+	if active is Fixture and not close:
+		var stock=active.stock
+		close=(stock.front and stock.front.global_position.distance_squared_to(eye)<10.) or (stock.extra and stock.extra.global_position.distance_squared_to(eye)<6.)
+	if inside and close and player.is_physics_processing():
 		i = active.aim(player)
 	if i<0:
 		if hint: hint.hide()
@@ -106,8 +117,9 @@ func try_use(rewind: bool) -> bool:
 	if not active or not inside: return false
 	var i: int = active.aim(player)
 	if i<0: return false
-	if i==4:
-		if not rewind or active.seat.sitting: active.seat.toggle(player)
+	if i==4 or i==6:
+		var place=active.seat if i==4 else active.stock.extra
+		if not rewind or place.sitting: place.toggle(player)
 		return true
 	if active.activate(i,rewind):
 		player.viewmodel.play_action("rewind" if rewind else "interact")

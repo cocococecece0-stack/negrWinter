@@ -28,6 +28,7 @@ var elapsed := 0.
 var clock := 0.
 var swing := 0.
 var lift := Node3D.new()
+var gates := preload("res://native/transport/portcullis.gd").new()
 var stacks := Node3D.new()
 var inversion := 0.
 var orbits := Node3D.new()
@@ -103,11 +104,13 @@ func _tower():
 	_stone(body,a,Vector3(2,16,0),Vector3(.22,34,4),BRASS)
 	# E operates the car from outside its shaft on either level.
 	for y in [0.,UP]:
-		_stone(body,a,Vector3(-2,y+.8,0),Vector3(.15,1.8,4),BRASS)
+		for side in [-1.,1.]:
+			_stone(body,a,Vector3(-1.855,y+.8,side*1.46),Vector3(.135,1.8,1.08),BRASS)
 		_sign(Vector3(-2.3,y+2.6,0),"Спуск" if y>0 else "Подъём · 32 м")
 	Finishes.batch(city,body,a,true)
 	add_child(lift)
 	Spire.carriage(lift)
+	gates.install(self)
 	_sign(Vector3(-30,2.8,0),"Колокольня →")
 	_sign(Vector3(-2,UP+2.6,-11),"Архив")
 	_sign(Vector3(-2,UP+2.6,11),"Обсерватория")
@@ -243,6 +246,7 @@ func _strike():
 
 func _exit_tree():
 	sound.stop()
+	gates.audio.silence()
 
 # Collapse through a thin plane halfway up, then unfold on the ceiling.
 func _fold():
@@ -321,6 +325,7 @@ func use(player) -> bool:
 			player.set_physics_process(false)
 			lift.position.y = UP if high else 0.
 			boarding_offset = player.global_position-lift.global_position
+			city.journey.start(self,"tower",boarding_offset,int(high))
 		5,6:
 			if (bits & 3)==3:
 				player.global_position = global_position+(DOME if id==5 else ARCHIVE)+Vector3(0,1,7 if id==5 else -7)
@@ -341,10 +346,7 @@ func _physics_process(dt: float):
 	if riding:
 		_prepare_sound()
 		elapsed = minf(TRIP,elapsed+dt)
-		var t := preload("res://native/transport/passage.gd").travel(elapsed,TRIP,.65)
-		lift.position.y = UP*(1.-t if high else t)
-		var offset := boarding_offset.lerp(Vector3.UP,smoothstep(0.,.65,elapsed))
-		player.global_position = lift.global_position+offset.lerp(Vector3(-4,1,0),smoothstep(TRIP-.65,TRIP,elapsed))
+		gates.advance(self,player,dt)
 		if elapsed>=TRIP:
 			high = not high
 			riding = false

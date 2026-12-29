@@ -3,6 +3,10 @@ extends Node
 ## Add this node as a child of a test scene, then call register_object().
 signal state_changed(object_id: String, state: Dictionary)
 
+# Synchronous observers may attach optional v1-compatible metadata. Never
+# synthesize history events for visual effects or call save from the observer.
+signal history_step(action: StringName, record: Dictionary)
+
 const FORMAT_VERSION := 1
 @export var save_slot := "slot_01"
 @export var sector_id := "morozov_north_004"
@@ -72,12 +76,20 @@ func set_object_state(object_id: String, new_state: Dictionary) -> bool:
 	_record(object_id, before, new_state.duplicate(true))
 	return true
 
+func _history_step(action: StringName, record: Dictionary):
+	# The caller already saves when its state change has finished.
+	batch_depth += 1
+	history_step.emit(action,record)
+	batch_depth -= 1
+
 func create_checkpoint() -> void:
+	_history_step(&"checkpoint",progress)
 	baseline = states.duplicate(true)
 	events.clear()
 	save_world()
 
 func restore_checkpoint() -> void:
+	_history_step(&"restore",progress)
 	states = baseline.duplicate(true)
 	events.clear()
 	for object_id in states:
@@ -86,6 +98,7 @@ func restore_checkpoint() -> void:
 
 func _record(object_id: String, before: Dictionary, after: Dictionary) -> void:
 	events.append({"id": next_event_id, "object_id": object_id, "before": before, "after": after})
+	_history_step(&"record",events.back())
 	next_event_id += 1
 	if events.size() > history_limit:
 		var oldest: Dictionary = events.pop_front()
@@ -99,6 +112,7 @@ func rewind_object(object_id: String) -> bool:
 		var event: Dictionary = events[i]
 		if event["object_id"] == object_id:
 			states[object_id] = event["before"].duplicate(true)
+			_history_step(&"object",event)
 			events.remove_at(i)
 			_apply(object_id)
 			save_world()
@@ -106,6 +120,7 @@ func rewind_object(object_id: String) -> bool:
 	return false
 
 func rewind_sector() -> void:
+	_history_step(&"sector",{})
 	for i in range(events.size() - 1, -1, -1):
 		var event: Dictionary = events[i]
 		states[event["object_id"]] = event["before"].duplicate(true)

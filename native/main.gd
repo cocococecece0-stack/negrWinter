@@ -273,6 +273,7 @@ func save_game():
 		profile.set_value("run", key, get(key))
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
+	profile.set_value("run", "pacific", car.checkpoint())
 	profile.save("user://tide.cfg")
 
 
@@ -362,6 +363,12 @@ func setup():
 		weapon = 5
 	if stage == 7:
 		final_sky()
+	if not smoke and not args.has("--mesh-inventory") and car.restore(profile.get_value("run","pacific",{})):
+		hero.position = car.position
+		hero.hide()
+		flying = false
+		yaw = car.heading
+		camera_ready = false
 	ready_to_play = true
 	if smoke and not args.has("--motion-demo"):
 		call_deferred("checks")
@@ -544,6 +551,9 @@ func command(key):
 	if key == KEY_G and ui.menu == "":
 		use_wall()
 		return
+	if key == KEY_F5 and ui.menu == "" and car.occupied and not car.swinging:
+		save_game()
+		return
 	if key == KEY_C and ui.menu == "" and car.occupied:
 		car.cockpit = not car.cockpit
 		camera_ready = false
@@ -709,40 +719,29 @@ func car_near() -> bool:
 
 
 func use_car():
-	if car.occupied:
-		if absf(car.velocity) > .12:
-			return
-		var side := Vector3(cos(car.heading), 0, -sin(car.heading))
-		var exit: Vector3 = car.position + side * 2.35
-		if car.blocked(exit, .39):
-			exit = car.position - side * 2.35
-		if car.blocked(exit, .39):
-			return
-		car.park()
-		car.access(1 if side.dot(exit-car.position)>0. else -1)
-		hero.show()
-		hero.position = Vector3(exit.x, 0, exit.z)
-		yaw = car.heading
-		pitch = .04
-	elif car_near():
-		car.access(1 if car.to_local(hero.position).x>0. else -1)
-		car.occupied = true
-		car.velocity = 0.0
-		hero.hide()
-		anchor = null
-		flying = false
-		auto_glide = false
-		vel = Vector3.ZERO
-		cord.hide()
-		chase.reset()
-	else:
-		return
+	if not car_near() or car.swinging: return
+	var entering: bool = not car.occupied
+	var side := 1 if entering and car.to_local(hero.position).x>0. else -1
+	if not car.access(side,hero,entering): return
+	if mobile: ui.touch.reset()
+	anchor = null
+	flying = false
+	auto_glide = false
+	vel = Vector3.ZERO
+	cord.hide()
+	chase.reset()
+	yaw = car.heading
+	pitch = .04
 	camera_ready = false
 	ui.paint()
 
 
 func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	car.step(dt, direction, brake, boost, weather!=1)
+	var orbit := Vector2.ZERO
+	if mobile:
+		ui.touch.drive.advance(dt)
+		orbit = ui.touch.drive.orbit
 	hero.position = car.position
 	yaw = car.heading
 	pitch = -.10
@@ -751,10 +750,11 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	rain.position = car.position + Vector3.UP * 14.
 	if car.cockpit:
 		cam.position = car.to_global(Vector3(-.35,1.302,.065))
-		cam.rotation = Vector3(-.081,yaw,0.)
+		cam.rotation = Vector3(-.081+orbit.y,yaw+orbit.x,0.)
 		camera_ready = true
 		return
 	var base: Vector3 = car.position + Vector3.UP * 1.15
+	front = Basis(Vector3.UP,yaw+orbit.x)*Basis(Vector3.RIGHT,orbit.y)*Vector3.FORWARD
 	var end: Vector3 = base - front * (5.7 + minf(absf(car.velocity) * .055, 1.5)) + Vector3.UP * 1.7
 	# Clip the actual interpolated path. Smoothing after a wall hit used
 	# to leave the chase camera inside the building for several frames.
@@ -771,8 +771,11 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 
 
 func move(dt):
-	car.hinges(dt)
 	car.convoy.advance(dt,car,hero.position,weather!=1)
+	if car.swinging:
+		car.passage(dt,hero,cam)
+		if not car.swinging and car.occupied: camera_ready = true
+		return
 	var dir = (
 		Vector3(
 			(
@@ -786,8 +789,9 @@ func move(dt):
 		. limit_length()
 	)
 	if mobile:
-		dir = (dir + Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)).limit_length()
-	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and ui.touch.pad.length() > .96)
+		dir += Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)
+		dir = dir.clamp(Vector3(-1,0,-1),Vector3(1,0,1)) if car.occupied else dir.limit_length()
+	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and (absf(ui.touch.pad.y) if car.occupied else ui.touch.pad.length()) > .96)
 	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and ui.touch.held(KEY_SPACE))
 	if car.occupied:
 		drive(dt, dir, leap, boost)
@@ -1298,5 +1302,10 @@ func checks():
 		if ending != index or stage != 7:
 			failures.append("ending " + str(index))
 	ui.paint()
+	# The single-tick smoke can create a motor voice and quit before the
+	# audio mixer has ever consumed its start/stop pair.
+	car.audio.silence()
+	for emitter in car.convoy.voices: emitter.silence()
+	await get_tree().create_timer(.16).timeout
 	print("WINTER PASS" if failures.is_empty() else str(failures))
 	get_tree().quit(0 if failures.is_empty() else 1)

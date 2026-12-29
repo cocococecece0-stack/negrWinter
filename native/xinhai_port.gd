@@ -21,6 +21,7 @@ var bank := 1.
 var powered := false
 var machine := Node3D.new()
 var boat := Node3D.new()
+var sound := preload("res://native/transport/audio.gd").new()
 var lamp := OmniLight3D.new()
 var glow := StandardMaterial3D.new()
 var display := Label3D.new()
@@ -50,6 +51,7 @@ func setup(manager, id: int):
 	_ferry()
 	city.canal.roofs.marina.dress(self,city.canal.roofs)
 	Bridge.fit(self)
+	preload("res://native/transport/river.gd").ferry(self)
 	_people()
 	city._batch(self,fixed,city.basic)
 	city._batch(self,lit,glow)
@@ -204,20 +206,7 @@ func _physics_process(dt: float):
 	if not city.xinhai or city.scene.transit.opened: return
 	var p := to_local(city.scene.player.global_position)
 	last_error = maxf(0.,last_error-dt)
-	if moving:
-		elapsed = minf(DURATION,elapsed+dt)
-		var t := Passage.travel(elapsed,DURATION,Passage.CAST_OFF)
-		Bridge.pose(self,elapsed)
-		boat.position.z = from_side*BERTH*(1.-2.*t)
-		if aboard: city.scene.player.global_position = to_global(Passage.ferry_rider(elapsed,entry,from_side,boat.position))
-		if elapsed>=DURATION:
-			from_side *= -1.
-			moving = false
-			if aboard:
-				aboard = false
-				city.canal.riding = false
-				city.scene.player.velocity = Vector3.ZERO
-				city.scene.player.set_physics_process(true)
+	if moving: _cross(dt)
 	if p.length_squared()>105.*105.:
 		for rig in walkers: rig.visible = false
 		return
@@ -258,6 +247,7 @@ func use(player) -> bool:
 				city.canal.riding = true
 				player.velocity = Vector3.ZERO
 				player.set_physics_process(false)
+				city.journey.start(self,"ferry",entry,index,int(from_side))
 			return true
 		1:
 			if city.canal.toggle(city.scene.world,index):
@@ -267,3 +257,20 @@ func use(player) -> bool:
 			else: last_error = 2.
 			return true
 	return false
+
+func _cross(dt: float):
+	elapsed = minf(DURATION,elapsed+dt)
+	var t := Passage.travel(elapsed,DURATION,Passage.CAST_OFF)
+	Bridge.pose(self,elapsed)
+	var last := boat.position.z
+	boat.position.z = from_side*BERTH*(1.-2.*t)
+	if dt>0.: sound.mechanism(boat,"bow",absf(boat.position.z-last)/dt,Passage.ramp(elapsed))
+	if aboard: city.scene.player.global_position = to_global(Passage.ferry_rider(elapsed,entry,from_side,boat.position))
+	if elapsed>=DURATION:
+		from_side *= -1.
+		moving = false
+		if aboard:
+			aboard = false
+			city.canal.riding = false
+			city.scene.player.velocity = Vector3.ZERO
+			city.scene.player.set_physics_process(true)

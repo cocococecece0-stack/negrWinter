@@ -137,6 +137,11 @@ def fit(index, spec):
     for group,portion in [(tone,1-share),(other,share)]:
         for epoch,value in [('young',1-age),('old',age)]:
             human += morph(f'{group}-{sex}-{epoch}')*portion*value
+    portraits = '--portraits' in sys.argv[4:]
+    if portraits:
+        sys.path.insert(0, str(ROOT/'tools/people_v4'))
+        from portrait import sculpt
+        sculpt(human, index, morph)
     def joint(name):
         return human[rig['joints'][rig['bones'][name]['head']]].mean(0)
     shoulder,elbow,wrist,hip,knee,ankle = [joint(k+'.L') for k in
@@ -190,6 +195,12 @@ def fit(index, spec):
         ('hair','hair/'+HAIR[hair],2,hair), ('brow','eyebrows/eyebrow00'+str(1+index%2),2,12+index%2),
         ('eye','eyes/high-poly',4,14)]:
         v,fs,tex,w,hidden=proxy(KIT/path,human)
+        if portraits and key=='eye':
+            # hm08's transparent cornea lives on a separate UV island.
+            # Opaque one-pass rendering used to cover the real iris with it.
+            outer=np.linalg.norm(tex.mean(1)-[.92,.08],axis=1)<.1
+            assert outer.sum()==980 and len(fs)==2040
+            fs,tex=fs[~outer],tex[~outer]
         if key in ('coat','shoe'): hide|=hidden
         if key in ('eye','hair','brow'):
             w[:]=0; w[:,2]=1
@@ -208,6 +219,22 @@ def fit(index, spec):
             pts[:,0]*=1-.22*tuck
             pts[:,2]+=(-.025-pts[:,2])*.22*tuck
             pts[:,1]-=.035*tuck
+        if portraits and key=='hair':
+            x,y,z=pts.T
+            if index==1:
+                # Comb the short bob behind the cheekbones below the brim.
+                locks=np.clip((1.674-y)/.075,0,1)*np.clip((-.012-z)/.038,0,1)
+                z+=locks*.046
+                x+=locks*np.sign(x)*np.maximum(.076-abs(x),0)
+            if index==5:
+                # Keep the asymmetric fringe but clear the bridge of the nose.
+                locks=np.clip((1.723-y)/.093,0,1)*np.clip((-.06-z)/.044,0,1)
+                x+=locks*.026
+                y+=locks*.021
+            if index==10:
+                crown=np.clip((y-1.646)/.05,0,1)
+                y+=.004*crown
+                x*=1.+.028*crown
         if style=='watchcap' and key=='hair':
             keep=np.max(pts[fs,1],axis=1)<1.705
             fs,tex=fs[keep],tex[keep]
@@ -223,6 +250,12 @@ def fit(index, spec):
     # Keep authored deletion masks, plus a strict clothing underlay cut.
     # Never export the covered torso, hips, feet or interior helper geometry.
     pts=deform(human,weights)
+    if portraits:
+        # Store vertical and depth offsets in metres. Same fit as the neutral
+        # pose, before Blender reduces the head and remaps the loops.
+        blink = morph('eye-left-closure') + morph('eye-right-closure')
+        for label, delta in [('lid', blink), ('speech', morph('mouth-open'))]:
+            store[label] = (deform(human+delta,weights)-pts)[:,1:].astype('f4')
     keep=(~hide[faces]).any(axis=1)
     keep &= ((pts[:,1]>1.32)|(np.abs(pts[:,0])>.218)|
              ((cut==7)&(pts[:,1]<.63)))[faces].all(axis=1)

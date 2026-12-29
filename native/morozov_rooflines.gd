@@ -26,6 +26,9 @@ func release():
 
 func build(body: Node3D, blocks: Array, district: int):
 	library.bind(body.get_parent())
+	if body.has_meta("parcels"):
+		var orders = preload("res://native/architecture_identity/batches.gd").attach(body,"morozov")
+		preload("res://native/urban_art/curb.gd").winter(orders,body)
 	var poses: Array[Transform3D] = []
 	var cell := Vector2i(roundi(body.position.x*.01),roundi(body.position.z*.01))
 	for block in blocks:
@@ -285,6 +288,10 @@ func _elevations(district: int, floors: int, variant: int, back_only := false, o
 				m.box(Vector3(x+side*1.33,.51,1.),Vector3(.072,.86,.072),ZINC,Kit.METAL)
 				m.box(Vector3(x+side*.51,1.92,.192),Vector3(.82,.75,.051),GLASS,Kit.GLASS)
 			m.fine_detail = false
+		if face==3 and omit<0:
+			preload("res://native/urban_art/winter.gd").court(m,district,floors,variant)
+		if face==1 and factory:
+			preload("res://native/urban_art/winter.gd").industrial(m,district,variant,h)
 		if old and face==variant:
 			_bay(m,floors,edge)
 		if factory:

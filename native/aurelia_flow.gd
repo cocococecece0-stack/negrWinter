@@ -25,6 +25,7 @@ var positions := PackedVector2Array()
 var turns := PackedFloat64Array()
 var old_turns := PackedFloat64Array()
 var previous := PackedVector4Array()
+var speeds := PackedFloat32Array()
 var cursor := 0
 var available := 0
 var lights := ShaderMaterial.new()
@@ -32,6 +33,7 @@ var last_phase := -1
 
 func _init(count: int):
 	state.resize(count)
+	speeds.resize(count)
 	positions.resize(count)
 	previous.resize(count*HISTORY)
 	turns.resize(count)
@@ -71,6 +73,7 @@ func advance(dt: float, time: float, player: Vector3, wet: bool, reverse: bool):
 			state[i] = previous[cursor*count+i]
 			turns[i] = old_turns[cursor*count+i]
 	for i in count:
+		speeds[i] = state[i].y
 		if visit and i==Visit.SLOT:
 			positions[i] = visit.origin+visit.point(state[i].x)
 			continue
@@ -183,6 +186,10 @@ func _step(i: int, dt: float, time: float, player: Vector3, wet: bool):
 		width += (1.12 if parallel else 2.3) if other_car else .38
 		if absf(delta.cross(forward))>width: continue
 		var clearance := (2.8 if car else .55)+((2.35 if parallel else 1.2) if other_car else .48)
+		if car and other_car and parallel:
+			# Snapshot speeds keep headway independent of iteration order.
+			var closing := maxf(0.,s.y-speeds[j])
+			clearance += minf(3.8,s.y*(.17 if wet else .11)+closing*.27)
 		gap = minf(gap,maxf(0.,ahead-clearance))
 	if gap<.0001: gap = 0.
 	var target := minf(cruise,sqrt(2.*decel*gap))
@@ -210,6 +217,23 @@ func _turn(i: int, dt: float, initial: float, player: Vector3):
 	if player.y<2.5:
 		var delta := Vector2(player.x,player.z)-positions[i]
 		if delta.length()<3.6 and delta.dot(forward)>0.: speed = 0.
+	# Project the other vehicle onto the turning body's tangent and normal.
+	# A bicycle-centre distance misses the outside corner near the apex.
+	for j in positions.size():
+		if j==i: continue
+		var delta := positions[j]-positions[i]
+		var ahead := delta.dot(forward)
+		if ahead<=0. or ahead>9.: continue
+		var reach := .41
+		var side := .41
+		if j%3==0:
+			var axis := (Vector2.DOWN if j%4<2 else Vector2.RIGHT).rotated(-turns[j])
+			var c := absf(axis.dot(forward))
+			var splay := absf(axis.cross(forward))
+			reach = 2.29*c+1.13*splay
+			side = 1.13*c+2.29*splay
+		if absf(delta.cross(forward))<1.21+side:
+			speed = minf(speed,sqrt(7.*maxf(0.,ahead-2.68-reach)))
 	var next := minf(end,angle+speed*dt/3.1)
 	var along := initial*3.1*(sin(next)-sin(angle))
 	state[i] = Vector4(s.x+along,speed,s.z+(next-angle)*3.1,float(speed<.05))

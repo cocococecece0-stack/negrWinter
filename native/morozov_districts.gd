@@ -58,12 +58,16 @@ func canal_open() -> bool:
 	var data = scene.world.progress
 	return signals==255 and data.get("aurelia_stage",0)==3 and data.get("aurelia_ending","") in ["send","rewind"]
 
+const Journey = preload("res://native/transport/journey.gd")
+var journey: Journey
 var active := false
 var found_aurelia := false
 const Scan = preload("res://native/street_finish.gd")
 
 func configure(owner_scene):
 	scene = owner_scene
+	journey = Journey.new()
+	add_child(journey)
 	add_child(preload("res://native/transport/service.gd").new())
 	add_child(preload("res://native/living/residents.gd").new())
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
@@ -383,6 +387,7 @@ func travel(i: int) -> bool:
 	scene.get_node("Snowfall").particles.restart()
 	scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
 	if xinhai: canal.update(self,p)
+	journey.resume.call_deferred(i)
 	if aurelia: chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
 	seconds = 0
 	return true

@@ -17,6 +17,7 @@ var audible := DisplayServer.get_name()!="headless" or OS.get_cmdline_user_args(
 var beds: Array[AudioStreamPlayer] = []
 var spatial: Array[AudioStreamPlayer3D] = []
 var samples := {}
+var listener := Vector3.INF
 var region := -1
 var foot_index := 0
 var clang := 0.
@@ -114,7 +115,12 @@ func _mix(index: int, level: float, rate: float):
 
 func update(climate, eye: Vector3, dt: float):
 	var air = climate.state
-	if region!=air.region:
+	var jumped := listener.distance_squared_to(eye)>900.
+	listener = eye
+	if region!=air.region or jumped:
+		for bed in beds: bed.stop()
+		overhead = float(climate.canopy.blocked)
+		loss = 17. if climate.indoors else (6. if climate.canopy.blocked else 0.)
 		for voice in spatial: voice.stop()
 		region = air.region
 		clang = 0.
@@ -129,7 +135,8 @@ func update(climate, eye: Vector3, dt: float):
 	loss = lerpf(loss,17. if climate.indoors else (6. if climate.canopy.blocked else 0.),blend)
 	var breeze := clampf(air.wind_velocity.length()/14.,.0,1.)
 	var rain: float = air.rainfall
-	var target := Vector3((.027+.12*breeze)*db_to_linear(-loss),
+	var height := smoothstep(3.,38.,eye.y)*(1.-overhead)
+	var target := Vector3((.027+.12*breeze)*(1.+.37*height)*db_to_linear(-loss),
 		rain*.21*(1.-overhead),rain*.16*overhead*db_to_linear(-loss*.35))
 	strength = strength.lerp(target,blend)
 	_mix(0,strength.x,TIMBRE[region]+.057*breeze)
@@ -140,11 +147,12 @@ func update(climate, eye: Vector3, dt: float):
 		wind_gap = 6.6
 		_emit("gust",eye-flow*4.,-19.,TIMBRE[region])
 	if trickle>0.: return
+	if climate.indoors: return
 	if region==2 and absf(eye.z)<15. and eye.y<6.:
 		var bank := Vector3(eye.x,-.55,clampf(eye.z,-9.4,9.4))
 		_emit("splash",bank,-20.,.73+.25*breeze)
 		trickle = 1.3+.23*(played%5)
-	elif rain>.13 and climate.canopy.edge.is_finite():
+	elif maxf(rain,air.melt_mm_h*.044)>.13 and climate.canopy.edge.is_finite():
 		_emit("drop1" if played%2 else "drop2",climate.canopy.edge,-15.,.88+.19*rain)
 		trickle = 1.48-.96*rain
 

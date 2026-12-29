@@ -22,17 +22,22 @@ func move(street, dt: float, player: Vector3):
 		var job := j%2==0
 		var halt: bool = (distance<3.61 or (j==street.speaker and street.remaining>0.))
 		actor.speaking = halt
-		actor.busy = job and not halt and street.pauses[j]>0.
+		# The outer two waypoints are the door and market. Only the inner
+		# one has a work surface (at x=-1.56 and z=90 in each workshop).
+		var inside: bool = actor.position.z>88.
+		actor.busy = job and inside and not halt and street.pauses[j]>0.
+		actor.acting.activity.context = &"book" if j==4 and actor.busy else &""
 		actor.acting.late = true
 		actor.acting.exposure = climate.rainfall if climate and actor.position.z<79. else 0.
 		var stop: Vector3 = street._next_stop(j)
+		if job and street.goals[j]==0: stop.z=89.93
 		var delta: Vector3 = stop-actor.position
 		var goal := delta.normalized()
 		var face := gap if halt else delta
 		var waiting: bool = street.pauses[j]>0.
 		if waiting and not halt:
 			street.pauses[j] = maxf(0.,street.pauses[j]-dt)
-			if job: face=Vector3.LEFT if actor.position.z>79. else Vector3.RIGHT
+			if job: face=Vector3.RIGHT if inside else Vector3.LEFT
 		var angle: float = atan2(-face.x,-face.z) if face.length_squared()>.001 else actor.rotation.y
 		actor.rotation.y = rotate_toward(actor.rotation.y,angle,dt*3.7)
 		var room := delta.length()
@@ -63,4 +68,5 @@ func move(street, dt: float, player: Vector3):
 			actor.position = stop
 			speed[j] = 0.
 			street._advance(j)
+			if job and inside: street.pauses[j]=6.3+.17*j
 		if actor.visible: actor.pose(street.steps[j],travel/maxf(dt,.0001))

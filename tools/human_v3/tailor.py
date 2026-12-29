@@ -37,6 +37,9 @@ cost={'face':(320,2550,6250),'hands':(145,1120,3430),'coat':(770,3060,7700),
       'eye':(26,208,720),'brow':(0,60,184),'shoe':(224,810,2050),
       'hair':(212,910,2470),'hat':(120,408,720)}
 def island(part,p,f,u,w):
+    if 'lid' in data.files and not far:
+        cost.update(face=(320,3230,7580),eye=(26,362,938),brow=(0,104,192))
+
     budget=cost[part][0 if far else (2 if pc else 1)] if part in cost else len(f)
     if not budget:return
     keep,order=np.unique(f.ravel(),return_inverse=True)
@@ -51,6 +54,10 @@ def island(part,p,f,u,w):
     mesh.from_pydata(xyz.tolist(),[],order.reshape(-1,3).tolist())
     mesh.polygons.foreach_set("use_smooth",np.ones(len(f),dtype=bool))
     mesh.uv_layers.new(name='Pattern').data.foreach_set('uv',np.ascontiguousarray(u,dtype='f').ravel())
+    if part in ('face','eye') and 'lid' in data.files and not far:
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'people_v4'))
+        from lids import encode
+        encode(mesh,part,data,keep,order)
     mesh.update()
     ob=bpy.data.objects.new(part,mesh);bpy.context.collection.objects.link(ob)
     for label in labels:ob.vertex_groups.new(name=label)

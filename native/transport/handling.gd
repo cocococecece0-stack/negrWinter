@@ -13,6 +13,7 @@ var roll := 0.
 var pitch_speed := 0.
 var roll_speed := 0.
 var braking := false
+var suspension := preload("suspension.gd").new()
 
 func reset():
 	pedal = 0.
@@ -86,6 +87,7 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 		car.heading = yaw
 		car.position = next
 		car.wheel_roll = fposmod(car.wheel_roll+v*dt/RADIUS,TAU)
+	suspension.update(car,dt)
 	# Damped weight transfer. Keep all four contact patches on the road.
 	var load := clampf((car.velocity-old)/dt,-13.,11.)
 	pitch_speed += ((load*.00155-pitch)*210.-pitch_speed*24.)*dt
@@ -94,12 +96,15 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	roll = clampf(roll+dt*roll_speed,-.032,.032)
 
 func pose(car):
-	var tilt := Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
+	var tilt := Basis(Vector3.RIGHT,pitch+suspension.slope)*Basis(Vector3.BACK,roll+suspension.bank)
 	car.basis = Basis(Vector3.UP,car.heading)*tilt
-	for wheel in car.wheels:
+	if suspension.patch: suspension.patch.basis = tilt.transposed()
+	for i in car.wheels.size():
+		var wheel: Node3D = car.wheels[i]
 		var toe := 0.
 		if wheel.position.z<0.:
 			toe = car.steering*(.458-.093*car.steering*signf(wheel.position.x))
 		var compression := (tilt*Vector3(wheel.position.x,HEIGHT,wheel.position.z)).y-HEIGHT
-		wheel.position.y = HEIGHT-clampf(compression,-.064,.064)
+		var offset := suspension.floor_y[i]-suspension.heave
+		wheel.position.y = HEIGHT+clampf(offset-compression,-.068,.068)
 		wheel.basis = tilt.transposed()*Basis(Vector3.UP,toe)*Basis(Vector3.RIGHT,-car.wheel_roll)

@@ -33,14 +33,4 @@ func setup(city):
 	joinery.set_shader_parameter("relief",load(ROOT+"lotus.png"))
 	close = _kit(tier)
 	far = _kit("mobile_far")
-	# Copy only after the existing sky controller has set its time and weather.
-	# A same-city transfer can recreate that controller in a different order.
-	city.scene.get_node("Weather").weather_changed.connect(_sky.bind(city),CONNECT_DEFERRED)
-	_sky(0,city)
-
-func _sky(_mode: int, city):
-	if not is_instance_valid(city) or not city.xinhai or not city.line: return
-	var trim: ShaderMaterial = city.line.view.trim
-	for key in ["night","rain","horizon","zenith"]:
-		walls.set_shader_parameter(key,trim.get_shader_parameter(key))
-		joinery.set_shader_parameter(key,trim.get_shader_parameter(key))
+	city.line.sky.publish(city.scene.weather_environment.environment.sky.sky_material,true)

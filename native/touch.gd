@@ -1,6 +1,17 @@
 extends Node2D
 
 # Coordinates are in stretched canvas units. No simulated mouse events.
+const Glass = preload("mobile/skin.gd")
+const ICON = {KEY_M:"map",KEY_I:"bag",KEY_J:"book",KEY_ESCAPE:"settings",KEY_V:"wing",KEY_F:"fire",KEY_Q:"dash",KEY_R:"thread",KEY_C:"look",KEY_Z:"down",KEY_G:"wall",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_SPACE:"jump",KEY_H:"horn"}
+const GAS := -7
+const GEAR := -8
+const SCALE := [.94,1.,1.1]
+const ALPHA := [.64,.82,1.]
+var scale_id := 1
+var opacity_id := 2
+var driving := false
+var drive = preload("mobile/drive.gd").new()
+var radar = preload("mobile/radar.gd").new()
 var game
 var ui
 var pad = Vector2.ZERO
@@ -33,6 +44,10 @@ func _ready():
 	if not game.smoke and pref.load(INPUT_PREFS) == OK:
 		stick_on_right = bool(pref.get_value("touch","stick_on_right",false))
 		sensitivity = clampi(int(pref.get_value("touch","sensitivity",1)),0,SENSITIVITY.size()-1)
+	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
+	opacity_id = clampi(int(pref.get_value("touch","alpha",2)),0,2)
+	ui.info.get_parent().hide()
+	ui.status_frame.hide()
 	get_viewport().size_changed.connect(layout)
 	layout()
 
@@ -42,6 +57,8 @@ func save_input_prefs() -> void:
 		return
 	pref.set_value("touch","stick_on_right",stick_on_right)
 	pref.set_value("touch","sensitivity",sensitivity)
+	pref.set_value("touch","size",scale_id)
+	pref.set_value("touch","alpha",opacity_id)
 	var error := pref.save(INPUT_PREFS)
 	if error != OK:
 		push_warning("Could not save controller preferences: "+error_string(error))
@@ -49,22 +66,12 @@ func save_input_prefs() -> void:
 
 func layout():
 	size = get_viewport_rect().size
-	var clear = DisplayServer.get_display_safe_area()
-	var screen = DisplayServer.screen_get_size()
-	inset = 36.
-	inset_right = 36.
-	inset_top = 24.
-	inset_bottom = 40.
-	if OS.get_name() == "iOS" and screen.x > 0 and screen.y > 0 and clear.has_area():
-		var ratio = size / Vector2(screen)
-		inset = maxf(36., clear.position.x * ratio.x + 10.)
-		inset_right = maxf(36., (screen.x-clear.end.x) * ratio.x + 10.)
-		inset_top = maxf(20., clear.position.y * ratio.y + 6.)
-		inset_bottom = maxf(40., (screen.y-clear.end.y) * ratio.y + 10.)
-	elif game.args.has("--touch"):
-		inset = 94.
-		inset_right = 94.
-	center = Vector2(size.x-inset_right-111 if stick_on_right else inset+111,size.y-inset_bottom-105)
+	var safe := Glass.bounds(size)
+	inset = safe.position.x
+	inset_right = size.x-safe.end.x
+	inset_top = safe.position.y
+	inset_bottom = size.y-safe.end.y
+	center = Vector2(size.x-inset_right-125 if stick_on_right else inset+125,size.y-inset_bottom-123)
 	box_origin = (size - Vector2(852, 580)) * .5
 	ui.panel.position = box_origin
 	ui.aim.position = size * .5 - Vector2(10, 18)
@@ -76,12 +83,14 @@ func layout():
 
 func reset():
 	pad = Vector2.ZERO
+	drive.cancel()
 	hands.clear()
 	atlas_presses.clear()
 	queue_redraw()
 
 
 func held(key):
+	if key==-2 and driving: return hands.values().has(KEY_LEFT) or hands.values().has(KEY_RIGHT)
 	return hands.values().has(key)
 
 
@@ -92,7 +101,10 @@ func add(key, text, x, y, w, h, tint = Color.WHITE):
 func car_action() -> String:
 	if not game.has_method("car_near") or not is_instance_valid(game.car):
 		return ""
+	if game.car.swinging: return ""
 	if game.car.occupied:
+		if absf(game.car.velocity)>.12: return ""
+		if game.car.corridor(-1,game.hero.position,false).is_empty() and game.car.corridor(1,game.hero.position,false).is_empty(): return ""
 		return "Выйти"
 	return "В машину" if game.car_near() else ""
 
@@ -102,41 +114,61 @@ func refresh():
 	var bottom = size.y - inset_bottom
 	buttons.clear()
 	if ui.menu == "":
-		# Actual hit rectangles remain generous (~48-56pt at a landscape
-		# iPhone viewport), whereas the glyphs occupy only their centers.
-		add(KEY_M,"Атлас",right - 258,inset_top,82,82,cyan)
-		add(KEY_J,"Письмо",right - 171,inset_top,82,82,amber)
-		add(KEY_ESCAPE,"Пауза",right - 84,inset_top,82,82)
-		var first_action := buttons.size()
-		var driving: bool = is_instance_valid(game.car) and game.car.occupied
+		var next: bool = is_instance_valid(game.car) and game.car.occupied
+		if next!=driving:
+			driving = next
+			drive.reverse = false
+			reset()
+			radar.source = Vector2.INF
+		var sc: float = SCALE[scale_id]
+		var d := maxf(86.,98.*sc)
+		var y: float = inset_top
+		var l: float = inset
+		modulate.a = ALPHA[opacity_id]
+		radar.avenue(game)
 		if driving:
-			add(KEY_C,"Камера",right-226,bottom-112,108,108,cyan)
-			add(KEY_SPACE,"Тормоз",right-112,bottom-112,108,108,amber)
+			add(KEY_M,"Атлас",l+218,y,86,86)
+			add(KEY_ESCAPE,"Пауза",l+312,y,86,86)
+			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
 		else:
-			add(KEY_F,"Огонь",right-108,bottom-108,104,104,amber)
-			add(KEY_R,"Нить",right-222,bottom-108,104,104,cyan)
-			add(KEY_Q,"Рывок",right-336,bottom-108,104,104)
-			add(KEY_SPACE,"Вверх" if game.flying else "Прыжок",right-108,bottom-222,104,104)
-			add(KEY_V,"Сесть" if game.flying else "Крылья",right-222,bottom-222,104,104,cyan)
-			if game.flying:
-				add(KEY_Z,"Вниз",right-336,bottom-222,104,104)
-		# Mirror just the action cluster, not the atlas or HUD. Adjust for
-		# asymmetric iPhone cutouts so neither thumb ever sits in an inset.
+			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_ESCAPE][i],"",right-(4-i)*91,y,86,86)
+		add(KEY_M,"",l+3,y+3,200,200)
+		var first := buttons.size()
+		if driving:
+			center = Vector2(l+134,bottom-78)
+			add(KEY_LEFT,"",l,bottom-142,121,142)
+			add(KEY_RIGHT,"",l+138,bottom-142,121,142)
+			add(KEY_H,"",l+12,bottom-256,d,d)
+			add(GAS,"",right-d,bottom-d*1.73,d,d*1.73)
+			add(KEY_SPACE,"",right-d*2.56,bottom-d,d*1.43,d)
+			add(KEY_C,"",right-d*2.36,bottom-d*2.16,d,d)
+			if absf(game.car.velocity)<=.12: add(GEAR,"D" if drive.reverse else "R",right-d,bottom-d*2.89,d,d)
+		else:
+			center = Vector2(l+125,bottom-123)
+			add(KEY_F,"",right-1.4*d,bottom-1.4*d,1.4*d,1.4*d)
+			add(KEY_R,"",right-d,bottom-2.57*d,d,d)
+			add(KEY_SPACE,"",right-2.18*d,bottom-2.57*d,d,d)
+			add(KEY_Q,"",right-2.57*d,bottom-1.12*d,d,d)
+			add(KEY_V,"",right-3.76*d,bottom-1.12*d,d,d)
+			if game.flying: add(KEY_Z,"",right-3.36*d,bottom-2.57*d,d,d)
+			elif game.wall_near(): add(KEY_G,"",right-3.36*d,bottom-2.57*d,d,d)
+			if not car_action().is_empty():
+				add(KEY_E,"Сесть в машину",right-d*4.95,bottom-2.49*d,2.53*d,d)
 		if stick_on_right:
-			for i in range(first_action,buttons.size()):
+			center.x = right-(center.x-l)
+			for i in range(first,buttons.size()):
 				var rect: Rect2 = buttons[i][0]
-				rect.position.x = inset+(size.x-rect.end.x)-inset_right
+				rect.position.x = l+right-rect.end.x
 				buttons[i][0] = rect
+			if driving:
+				buttons[first][1]=KEY_RIGHT
+				buttons[first+1][1]=KEY_LEFT
 		if not driving:
-			add(-1, game.names[game.weapon - 1] + "  ›", size.x * .5 - 93, bottom - 68, 186, 68, amber)
-		if not driving and game.wall_near():
-			add(KEY_G, "Отцепиться" if game.wallwalk.active else "Стена", size.x*.5-93,bottom-228,186,74,cyan)
-		var context := car_action()
-		if not context.is_empty():
-			add(KEY_E,context,size.x * .5 - 93,bottom - (68 if driving else 148),186,74,cyan)
+			add(-1,game.names[game.weapon-1]+"   ›",size.x*.5-100,bottom-86,200,86)
 	else:
+		modulate.a = 1.
 		var a = box_origin
-		add(KEY_ESCAPE, "×", a.x + 754, a.y + 14, 78, 72, amber)
+		add(KEY_ESCAPE, "×", a.x + 752, a.y + 4, 86, 86, amber)
 		if ui.menu == "map":
 			ui.body.text = "АТЛАС    /    Быстрый переход"
 			for i in 6:
@@ -144,23 +176,30 @@ func refresh():
 					KEY_1 + i,
 					game.locations[i] if i < 5 else "Врата   %d / 6" % game.seals.size(),
 					a.x + 30,
-					a.y + 83 + 79 * i,
+					a.y + 53 + 87 * i,
 					394,
-					72,
+					86,
 					cyan if i == 5 else Color.WHITE
 				)
-			add(KEY_7, "Баня", a.x + 476, a.y + 480, 162, 72, cyan)
-			add(KEY_8, "Морозов", a.x + 646, a.y + 480, 166, 72, amber)
+			add(KEY_7, "Баня", a.x + 476, a.y + 480, 162, 86, cyan)
+			add(KEY_8, "Морозов", a.x + 646, a.y + 480, 166, 86, amber)
 		elif ui.menu == "pause":
-			ui.body.text = "ЧАС ПРИЛИВА     /     Пауза\n\nСтик для движения, свайп для обзора. Удерживай «Нить» для полёта. Камера сама возвращается за спину."
+			ui.body.text = "ЧАС ПРИЛИВА     /     Управление\nСвайп для обзора  ·  D / R после остановки  ·  Нить удерживай"
 			var labels := ["Погода","Время суток","Музыка","Графика: " + game.quality_name(),
 				"Стик: справа" if stick_on_right else "Стик: слева", "Обзор: " + SENS_NAMES[sensitivity]]
-			for i in 6:
-				add([KEY_P,KEY_T,KEY_K,KEY_B,-4,-5][i],labels[i],
-					a.x+38+(i%2)*382,a.y+172+88*(i/2),368,80,cyan)
+			labels.append("Размер · %d%%"%roundi(SCALE[scale_id]*100))
+			labels.append("Видимость · %d%%"%roundi(ALPHA[opacity_id]*100))
+			for i in 8:
+				add([KEY_P,KEY_T,KEY_K,KEY_B,-4,-5,-9,-10][i],labels[i],
+					a.x+38+(i%2)*382,a.y+104+91*(i/2),368,86,cyan)
 			if game.stage == 7:
-				add(KEY_ENTER, "Начать заново", a.x + 38, a.y + 448, 368, 83)
-			add(KEY_ESCAPE, "Продолжить", a.x + 420, a.y + 448, 368, 83, amber)
+				add(KEY_ENTER, "Начать заново", a.x + 38, a.y + 474, 368, 86)
+			add(KEY_ESCAPE, "Продолжить", a.x + 420, a.y + 474, 368, 86, amber)
+		elif ui.menu == "bag":
+			ui.body.text = "КУРЬЕР    /    Снаряжение\n\nНебесные врата   %d / 6\n\n"%game.seals.size()
+			for i in 5:
+				add(KEY_1+i,game.names[i],a.x+35,a.y+119+i*90,368,86,amber if game.weapon==i+1 else cyan)
+			ui.body.text+="                                        "+game.chapters[game.stage]
 		else:
 			ui.body.text = (
 				(
@@ -173,7 +212,7 @@ func refresh():
 				+ "\n\n"
 				+ task()
 			)
-			add(KEY_ESCAPE, "Закрыть", a.x + 420, a.y + 455, 368, 82, amber)
+			add(KEY_ESCAPE, "Закрыть", a.x + 420, a.y + 455, 368, 86, amber)
 	queue_redraw()
 
 
@@ -189,26 +228,20 @@ func task():
 
 
 func update_state():
-	var state = [ui.menu, game.weapon, game.flying, game.stage, car_action(), game.wall_near(), game.wallwalk.active]
+	var state = [ui.menu, game.weapon, game.flying, game.stage, is_instance_valid(game.car) and game.car.occupied, car_action(), game.wall_near(), game.wallwalk.active]
 	if state != last_state:
 		if not last_state.is_empty() and last_state[0] != ui.menu:
 			reset()
 		last_state = state
 		refresh()
-	if is_instance_valid(game.car) and game.car.occupied:
-		ui.quest.text = "Стик: газ, задний ход и поворот"
-		ui.bar.text = "%d км/ч    ·    Купе\n%s" % [roundi(absf(game.car.velocity)*3.6),
-			"Остановись, чтобы выйти" if absf(game.car.velocity)>1.8 else "Можно выйти"]
-		return
-	ui.quest.text = task()
-	ui.bar.text = (
-		(
-			"Щит %d  ·  Ур. %d  ·  %d XP  ·  %d/6\n"
-			% [game.hp, game.level(), game.xp, game.seals.size()]
-		)
-		+ game.names[game.weapon - 1]
-		+ ("   %.1f с" % game.cool if game.cool > 0 else "   ◆")
-	)
+	elif ui.menu=="":
+		radar.avenue(game)
+		queue_redraw()
+
+func pedals():
+	if not driving: return
+	pad.x = float(int(held(KEY_RIGHT))-int(held(KEY_LEFT)))
+	pad.y = (1. if drive.reverse else -1.) if held(GAS) else 0.
 
 
 func handle(e):
@@ -217,6 +250,7 @@ func handle(e):
 			if hands.get(e.index, 0) == -2:
 				pad = Vector2.ZERO
 			hands.erase(e.index)
+			pedals()
 			if atlas_presses.has(e.index):
 				var start: Vector2 = atlas_presses[e.index]
 				atlas_presses.erase(e.index)
@@ -234,6 +268,21 @@ func handle(e):
 			hands[e.index] = action
 			if action == KEY_M:
 				atlas_presses[e.index] = e.position
+			elif action in [-9,-10]:
+				if action==-9: scale_id = (scale_id+1)%3
+				else: opacity_id = (opacity_id+1)%3
+				save_input_prefs()
+				layout()
+			elif ui.menu=="bag" and action in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
+				ui.toggle("")
+				game.command(action)
+			elif action==KEY_I: ui.toggle("bag")
+			elif driving and action in [KEY_LEFT,KEY_RIGHT,GAS,KEY_SPACE]: pedals()
+			elif driving and action==KEY_H: drive.signal_car(game.car)
+			elif driving and action==GEAR:
+				if absf(game.car.velocity)<=.12 and not held(GAS):
+					drive.reverse = not drive.reverse
+					refresh()
 			elif action == -4:
 				stick_on_right = not stick_on_right
 				save_input_prefs()
@@ -254,10 +303,10 @@ func handle(e):
 			return
 		if ui.menu != "":
 			return
-		if e.position.distance_to(center) < 155 and not held(-2):
+		if not driving and e.position.distance_to(center) < 124 and not held(-2):
 			hands[e.index] = -2
 			stick(e.position)
-		elif not held(-3) and e.position.distance_to(center) >= 155:
+		elif not held(-3) and (driving or e.position.distance_to(center) >= 124):
 			hands[e.index] = -3
 	elif e is InputEventScreenDrag:
 		if atlas_presses.has(e.index) and e.position.distance_to(atlas_presses[e.index]) > 20.:
@@ -269,7 +318,8 @@ func handle(e):
 			stick(e.position)
 		if mode == -3 and ui.menu == "":
 			var delta: Vector2 = -e.relative * (.0043*SENSITIVITY[sensitivity])
-			if (game.flying or game.anchor != null) and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
+			if driving: drive.drag(delta)
+			elif (game.flying or game.anchor != null) and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
 				game.chase.nudge(delta)
 			else:
 				game.yaw += delta.x
@@ -281,54 +331,6 @@ func stick(point):
 	var magnitude: float = pad.length()
 	pad = Vector2.ZERO if magnitude <= .11 else pad * ((magnitude - .11) / (.89 * magnitude))
 	queue_redraw()
-
-
-func path(p: Vector2, vertices: Array, c: Color, width := 2.1) -> void:
-	var result := PackedVector2Array()
-	for v in vertices:
-		result.append(p+Vector2(v))
-	draw_polyline(result,c,width,true)
-
-
-func glyph(k: int, p: Vector2, color: Color) -> void:
-	match k:
-		KEY_M:
-			path(p,[Vector2(-15,-10),Vector2(-6,-14),Vector2(6,-9),Vector2(15,-13),Vector2(15,10),Vector2(6,14),Vector2(-6,9),Vector2(-15,13),Vector2(-15,-10)],color)
-			path(p,[Vector2(-6,-14),Vector2(-6,9)],color,1.6)
-			path(p,[Vector2(6,-9),Vector2(6,14)],color,1.6)
-		KEY_J:
-			draw_rect(Rect2(p-Vector2(14,10),Vector2(28,20)),color,false,2.1)
-			path(p,[Vector2(-14,-10),Vector2(0,0),Vector2(14,-10)],color)
-		KEY_ESCAPE:
-			for x in [-5,5]:
-				draw_line(p+Vector2(x,-11),p+Vector2(x,11),color,3.4,true)
-		KEY_F:
-			draw_arc(p,11,0,TAU,32,color,2.0,true)
-			for angle in [0.0,PI*.5,PI,PI*1.5]:
-				var v := Vector2.from_angle(angle)
-				draw_line(p+v*8,p+v*14,color,2.1,true)
-		KEY_R:
-			draw_arc(p,11,.15,PI*1.48,20,color,2.1,true)
-			draw_arc(p+Vector2(5,-6),8,PI,TAU*1.18,26,color,1.9,true)
-			path(p,[Vector2(-9,8),Vector2(-15,14)],color)
-		KEY_C:
-			draw_rect(Rect2(p-Vector2(15,10),Vector2(30,20)),color,false,2.)
-			draw_circle(p,6,color,false,2.)
-			draw_line(p+Vector2(-8,-13),p+Vector2(8,-13),color,3.)
-		KEY_Q:
-			path(p,[Vector2(2,-15),Vector2(-8,1),Vector2(1,1),Vector2(-2,15),Vector2(11,-4),Vector2(2,-4),Vector2(2,-15)],color)
-		KEY_V:
-			path(p,[Vector2(-2,6),Vector2(-14,-9),Vector2(-14,0),Vector2(-8,10),Vector2(0,15),Vector2(8,10),Vector2(14,0),Vector2(14,-9),Vector2(2,6)],color)
-			draw_line(p+Vector2(0,-12),p+Vector2(0,14),color,1.6,true)
-		KEY_SPACE,KEY_Z:
-			if game.car.occupied:
-				draw_circle(p,13,color,false,2.4,true)
-				draw_line(p+Vector2(-4,-5),p+Vector2(-4,5),color,2.4,true)
-				draw_line(p+Vector2(4,-5),p+Vector2(4,5),color,2.4,true)
-			else:
-				var y := -1. if k == KEY_Z else 1.
-				path(p,[Vector2(-10,-1*y),Vector2(0,-11*y),Vector2(10,-1*y)],color)
-				draw_line(p+Vector2(0,-11*y),p+Vector2(0,12*y),color,2.1,true)
 
 
 func menu_button(rect: Rect2, b: Array, active: bool) -> void:
@@ -346,36 +348,36 @@ func menu_button(rect: Rect2, b: Array, active: bool) -> void:
 
 
 func _draw():
-	if ui.menu == "":
-		var active: bool = held(-2)
-		var distance := 74. if active else 61.
-		draw_circle(center,distance,Color(0.025,.045,.05,.22 if active else .095))
-		draw_arc(center,distance,0,TAU,80,Color(1,1,1,.34 if active else .16),1.3,true)
-		for a in [0.,PI*.5,PI,PI*1.5]:
-			var v := Vector2.from_angle(a)
-			draw_line(center+v*(distance-7),center+v*distance,Color(1,1,1,.37),1.5,true)
-		var knob: Vector2 = center+pad*58
-		draw_circle(knob,27 if active else 24,Color(0.86,.90,.87,.27 if active else .13))
-		draw_arc(knob,27 if active else 24,0,TAU,48,Color(1,1,1,.53 if active else .32),1.6,true)
+	if ui.menu!="":
+		for b in buttons: menu_button(b[0],b,held(b[1]))
+		return
+	var top := Vector2(inset,inset_top)
+	radar.draw(self,top+Vector2(103,103),100.,radar.eye,radar.span)
+	if driving:
+		var right: float = size.x-inset_right
+		var g := Vector2(right-76,inset_top+166)
+		Glass.gauge(self,g,game.car.velocity,drive.reverse)
+		if car_action().is_empty():
+			Glass.panel(self,Rect2(right-252,inset_top,252,72))
+			Glass.text(self,Vector2(right-252,inset_top+36),"Дверь открыта" if game.car.swinging else ("Остановись для выхода" if absf(game.car.velocity)>.12 else "Нет места для выхода"),252,18,Glass.PEARL,true)
+	else:
+		Glass.stick(self,center,106.*SCALE[scale_id],pad)
+		var goal = game.goal()
+		var range_text := "Врата %d/6"%game.seals.size() if goal==null else "%d м"%roundi(game.hero.position.distance_to(goal))
+		Glass.player(self,top+Vector2(214,4),"Курьер   ·   Ур. %d   /   %d XP"%[game.level(),game.xp],game.hp/100.,task(),str(game.chapters[game.stage])+"   ·   "+range_text)
 	for b in buttons:
 		var rect: Rect2 = b[0]
-		var active: bool = held(b[1])
-		if ui.menu != "" or b[1] in [-1,KEY_E,KEY_G]:
-			var visual := rect
-			if ui.menu=="":
-				visual=Rect2(rect.position+Vector2(7,12),rect.size-Vector2(14,24))
-			menu_button(visual,b,active)
-			continue
+		var key: int = b[1]
 		var p := rect.get_center()
-		var is_primary: bool = b[1] in [KEY_F,KEY_R]
-		var r := 35. if is_primary else 28.
-		var fill := .64 if active else (.25 if is_primary else .18)
-		var tint: Color = Color("fff6dd") if is_primary else Color("e3e9e4")
-		draw_circle(p,r,Color(.035,.05,.057,fill))
-		draw_arc(p,r,0.0,TAU,50,Color(tint.r,tint.g,tint.b,.60 if active else .27),1.25,true)
-		glyph(b[1],p-Vector2(0,3),tint)
-		draw_string(ThemeDB.fallback_font,p+Vector2(-46,r+15),str(b[2]),HORIZONTAL_ALIGNMENT_CENTER,92,15,Color("e3e9e4"))
-
+		if key==KEY_M and rect.size.x==200.: continue
+		var down: bool = held(key)
+		if driving and key in [KEY_SPACE,GAS]:
+			Glass.pedal(self,rect,key==GAS,down)
+		elif key in [-1,KEY_E,GEAR]:
+			Glass.panel(self,rect.grow(-4),key==KEY_E or down,19)
+			if key==KEY_E: Glass.icon(self,"out" if driving else "car",p-Vector2(rect.size.x*.36,0),38)
+			Glass.text(self,rect.position+Vector2(35 if key==KEY_E else 0,rect.size.y*.5),b[2],rect.size.x-(38 if key==KEY_E else 0),20,Glass.PEARL,true)
+		else: Glass.disc(self,p,minf(rect.size.y,rect.size.x)*.94,ICON[key],down,key==KEY_F)
 
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:

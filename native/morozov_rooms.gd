@@ -95,11 +95,13 @@ func build(parent: Node3D, label: String):
 			piece(Vector3(1.9,.052,-.7+s*1.58),Vector3(3,.005,.056),LINEN)
 		var bed := label == "Flat 02"
 		var depth := 1.86 if bed else .91
-		piece(Vector3(2,.26,-1.8),Vector3(2.68,.4,depth),EDGE)
-		piece(Vector3(2,.57,-1.8),Vector3(2.7,.29,depth),LINEN if bed else accent)
-		piece(Vector3(2,.82,-1.8-depth*.47),Vector3(2.72,.96,.18),OAK if bed else accent)
-		for s in [-1,1]:
-			piece(Vector3(2+s*.68,.82,-1.8-depth*.24),Vector3(.89,.32,.52),LINEN,cushion)
+		# Study seating is the streamed Poly Haven settee in this exact footprint.
+		if bed:
+			piece(Vector3(2,.26,-1.8),Vector3(2.68,.4,depth),EDGE)
+			piece(Vector3(2,.57,-1.8),Vector3(2.7,.29,depth),LINEN if bed else accent)
+			piece(Vector3(2,.82,-1.8-depth*.47),Vector3(2.72,.96,.18),OAK if bed else accent)
+			for s in [-1,1]:
+				piece(Vector3(2+s*.68,.82,-1.8-depth*.24),Vector3(.89,.32,.52),LINEN,cushion)
 		solid(Vector3(2,.38,-1.8),Vector3(2.7,.76,depth))
 		table(-2.25,.74,1.76,.78)
 		piece(Vector3(-2.42,.85,.71),Vector3(.50,.04,.34),LINEN)

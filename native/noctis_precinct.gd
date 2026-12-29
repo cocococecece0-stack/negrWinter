@@ -37,6 +37,7 @@ static func build(body: Node3D, district: int):
 	for s: int in [-1,1]:
 		stone.lancet(Vector3(.68*s,5.28,1.54),.94,5.68,M.PANES[district])
 		stone.beam(Vector3(s*1.36,4.,1.67),Vector3(s*.84,4.95,1.67),.19,.3,M.BRONZE)
+	preload("res://native/urban_art/guilds.gd").drain(stone,district)
 	stone.repeat_on(body,poses,"PierMasonry",54.)
 	_distant(body,district)
 

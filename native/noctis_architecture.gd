@@ -1,5 +1,6 @@
 extends RefCounted
 ## Stone ribs follow the existing pier line. Nothing added to either walk mask.
+const Guilds = preload("res://native/urban_art/guilds.gd")
 const Kit = preload("res://native/noctis_masonry.gd")
 const INK = Color("322c47")
 const ROCK = Color("696385")
@@ -87,9 +88,7 @@ static func court(body: Node3D, index: int):
 			m.fine_detail = false
 			m.taper(foot+Vector3.UP*(h-.7),1.,2.39,2.88,ROCK)
 			m.taper(foot+Vector3.UP*(h+.3),.32,2.91,2.63,GOLD,Kit.METAL)
-			m.taper(foot+Vector3.UP*(h+.62),6.8,2.64,.08,INK)
-			shadow.taper(foot+Vector3.UP*h,7.42,2.74,.08,INK)
-			m.taper(foot+Vector3.UP*(h+7.42),1.3,.13,.01,GOLD,Kit.METAL)
+			Guilds.pier(m,shadow,foot+Vector3.UP*(h+.62),index,posmod(j+int(side>0.)+index,3))
 			var inverted := foot+Vector3(side*17.,17.,0)
 			m.taper(inverted,19.,.04,6.45,INK)
 			m.taper(inverted+Vector3.UP*18.,.43,6.12,6.64,GOLD,Kit.METAL)
@@ -136,11 +135,20 @@ static func _skyline(body: Node3D, index: int):
 			2: h += 22. if j in [2,3,9,10] else -4.
 		var r := 2.4+posmod(3*j+index,4)
 		var foot := Vector3(7.*(j-6),-13.,-54.-posmod(13*j+index*7,34))
-		m.taper(foot-Vector3.UP*18.,18.,.05,r,INK)
+		m.taper(foot-Vector3.UP*18.,18.,.05,r,INK,Kit.STONE,6)
 		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
 		var crown := foot+Vector3.UP*(h+10.)
-		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL)
-		m.taper(crown+Vector3.UP*.83,r*(2.1+posmod(j+index,4)),r*1.13,.02,INK,Kit.ROOF)
+		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL,6)
+		var rise := r*(2.1+posmod(j+index,4))
+		var head := crown+Vector3.UP*.83
+		if index==2 and j%2:
+			for hand in [-1.,1.]:
+				m.taper(head+Vector3.RIGHT*r*.43*hand,rise*(.76+hand*.24),r*.64,.074,INK,Kit.ROOF,5)
+		else:
+			var skirt := rise*(.25 if index==0 else .62)
+			var neck := r*(.26 if index==0 else .69)
+			m.taper(head,skirt,r*1.13,neck,INK,Kit.ROOF,6)
+			m.taper(head+Vector3.UP*skirt,rise-skirt,neck,.081,ROCK if j%2 else INK,Kit.ROOF,6)
 		for k in [-1.,0.,1.]:
 			# Follow the sloped face even on the shortest towers.
 			var slope := r*.19*cos(PI/8.)/(h+10.)
@@ -161,6 +169,7 @@ static func workshop(body: Node3D, guild: int):
 		m.taper(Vector3(side*3.13,0,.25),8.,.45,.34,GOLD,Kit.METAL)
 	_rib(m,Vector3(0,5.48,.23),3.15,3.74,.54,.69,ROCK,Kit.STONE)
 	_rib(m,Vector3(0,5.48,.61),3.16,3.78,.11,.22,GOLD,Kit.METAL)
+	Guilds.portal(m,guild)
 	# The outer return walls and rear have different bay counts.
 	for edge: int in [-1,0,1]:
 		m.pose = Transform3D(Basis(Vector3.UP,PI*.5*edge),Vector3(edge*12.024,0,89. if edge else 98.27))

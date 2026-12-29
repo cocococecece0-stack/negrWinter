@@ -13,6 +13,7 @@ func _test():
 	game.hero.position = car.position+Vector3.RIGHT*2.2
 	pad.refresh()
 	pad.press(KEY_E)
+	for tick in 60: game.move(1./60.)
 	assert(car.occupied)
 	pad.refresh()
 	pad.simulate(1,pad.center-Vector2(0,87),true)
@@ -43,6 +44,7 @@ func _test():
 	game.city.solids.pop_back()
 	for i in 12: game.drive(.1,Vector3.ZERO,true,false)
 	game.command(KEY_E)
+	for tick in 60: game.move(1./60.)
 	assert(not car.occupied and game.hero.visible)
 	assert(is_zero_approx(car.sweep) and is_zero_approx(car.blades[0].rotation.z))
 	print("PASS: GT entry, independent camera tap, cockpit, steering, wet stop, wipers, chase, moving lock and exit")

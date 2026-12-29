@@ -37,6 +37,7 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 		var b := Basis(Vector3.UP,side*PI*.5)
 		m.pose = Transform3D(b,b.z*10.)
 		var head := 5.67 if arcade else 4.16
+		preload("res://native/urban_art/downtown.gd").portico(m,area,style,head,arcade)
 		Profile.course(m,head+.34,10.04,.48,trim,Kit.METAL)
 		m.jamb(Vector3(0,head,.18),Vector3(20.,.62,.41),RAIL,Kit.METAL)
 		var width := 4. if style==1 else 2.86

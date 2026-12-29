@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 ## One local batch, one periodic surface query, no per-particle callbacks.
 const Profile = preload("res://native/morozov_visual_profile.gd")
-enum { SPLASH, POWDER, DRAIN }
+enum { SPLASH, POWDER, DRAIN, CLUMP }
 var ray := PhysicsRayQueryParameters3D.new()
 var shader := ShaderMaterial.new()
 var region := -1
@@ -32,15 +32,15 @@ func attach(climate):
 	climate.contact.footfall.connect(_foot)
 	hide()
 
-func _send(at: Vector3, kind: int, power: float, count: int):
+func _send(at: Vector3, kind: int, power: float, count: int, drop_m := 0.):
 	for j in count:
 		var seed := fposmod(.31*beat+.61803399*cursor+.175*j,1.)
 		multimesh.set_instance_transform(cursor,Transform3D(Basis.IDENTITY,at-global_position))
-		multimesh.set_instance_custom_data(cursor,Color(clock,kind,seed,power))
+		multimesh.set_instance_custom_data(cursor,Color(clock,kind,drop_m if kind==DRAIN else seed,power))
 		cursor = (cursor+1)%multimesh.instance_count
 		if multimesh.visible_instance_count<multimesh.instance_count:
 			multimesh.visible_instance_count += 1
-	totals[kind] += count
+	if kind!=CLUMP: totals[kind] += count
 	last = clock
 	show()
 
@@ -48,6 +48,7 @@ func _foot(kind: StringName, at: Vector3, power: float):
 	if not exposed: return
 	if kind==&"snow" and loose>.035:
 		_send(at,POWDER,power*loose,4)
+		if power>.54: _send(at,CLUMP,power*loose,3)
 	elif kind in [&"water",&"wet"]:
 		_send(at,SPLASH,power,5)
 
@@ -73,8 +74,16 @@ func update(climate, camera: Camera3D, dt: float):
 	var rain: float = air.rainfall
 	var runoff := maxf(rain,air.melt_mm_h*.044)
 	if drip<=0. and runoff>.07 and not climate.indoors and climate.canopy.edge.is_finite():
-		_send(climate.canopy.edge,DRAIN,runoff,2)
-		drip = .35-.23*runoff
+		# Sweep once per pair of drops. Arrival is solved by the shader,
+		# so a raised threshold or stair can intercept the stream as well.
+		var outlet: Vector3 = climate.canopy.edge
+		ray.from = outlet-Vector3.UP*.045
+		ray.to = outlet-Vector3.UP*8.
+		var floor_hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty() and floor_hit.normal.y>.56:
+			var fall: float = outlet.y-floor_hit.position.y
+			if fall>.22: _send(outlet,DRAIN,minf(1.,runoff),2,fall)
+		drip = .35-.23*minf(1.,runoff)
 	if ground<=0. and exposed and (rain>.095 or air.gust*loose>.12):
 		ground = .15-.089*rain
 		beat += 1
@@ -93,5 +102,5 @@ func update(climate, camera: Camera3D, dt: float):
 					if rain>.095: _send(at,SPLASH,rain,3)
 					elif absf(at.y)<.31: _send(at,POWDER,air.gust*loose,2)
 	if visible:
-		if clock-last>1.: hide()
+		if clock-last>1.42: hide()
 		else: shader.set_shader_parameter("local_seconds",clock)

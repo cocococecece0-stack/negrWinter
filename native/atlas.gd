@@ -1,6 +1,7 @@
 extends Control
 
 var game
+var guide := preload("mobile/radar.gd").new()
 
 
 func at(p):
@@ -46,7 +47,11 @@ func _draw():
 		draw_rect(Rect2(bath-Vector2(4,4),Vector2(8,8)),Color("e5a46d"))
 	var hero = at(game.hero.position)
 	if game.goal() != null:
-		draw_dashed_line(hero, at(game.goal()), Color("ffb24e"), 1.6, 4.)
+		guide.avenue(game)
+		if guide.route.size()>1:
+			var path := PackedVector2Array()
+			for step in guide.route: path.append(Vector2(168,168)+step*.151)
+			draw_polyline(path,Color("ffb24e"),1.75,true)
 		draw_arc(at(game.goal()), 14, 0, TAU, 40, Color("ffb24e"), 2, true)
 	draw_circle(hero, 4, Color("7affc8"))
 	# The aircraft arrow sits above the route, with a matte halo to stay

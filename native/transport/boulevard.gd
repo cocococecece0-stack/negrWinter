@@ -81,7 +81,8 @@ func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
 		var step := minf(speed[i]*dt,gap)
 		var next := fposmod(along[i]+step,LOOP)
 		var test := sample(next)
-		if touches(test,gt.position,axis.x,axis.z,1.12,2.28) or (not gt.occupied and pedestrian.y<2.8 and touches(test,pedestrian,Vector3.RIGHT,Vector3.BACK,.48,.48)):
+		var reserved: bool = gt.passage_side!=0 and touches(test,gt.position+axis.x*gt.passage_side*1.94,axis.x,axis.z,.99,1.35)
+		if reserved or touches(test,gt.position,axis.x,axis.z,1.12,2.28) or (not gt.occupied and pedestrian.y<2.8 and touches(test,pedestrian,Vector3.RIGHT,Vector3.BACK,.48,.48)):
 			speed[i] = 0.
 			step = 0.
 			brake = true

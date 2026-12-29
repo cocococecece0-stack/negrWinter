@@ -31,6 +31,9 @@ func _physics_start():
 func _tick():
 	if start_tick>0: physics_us = Time.get_ticks_usec()-start_tick
 
+func itinerary():
+	return QUALITY if args.has("--quality") else Views.POINTS
+
 func _run():
 	if not render: root.disable_3d = true
 	demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
@@ -51,7 +54,7 @@ func _run():
 	print("CONFIG ",Engine.get_version_info().string," ",RenderingServer.get_video_adapter_name(),
 		" ",RenderingServer.get_current_rendering_method()," ",root.size," ",root.scaling_3d_scale," ",root.msaa_3d)
 	var checked := 0
-	for view in (QUALITY if args.has("--quality") else Views.POINTS):
+	for view in itinerary():
 		if not args.has("--all") and not args.has(view[0]): continue
 		await _view(view)
 		checked += 1

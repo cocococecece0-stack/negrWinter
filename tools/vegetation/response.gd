@@ -53,7 +53,13 @@ void main() {
 	records[id+7] = vec4(length(fir-oak),length(oak-cane),length(cane-hedge),length(fir));
 	vec2 snow = breeze(limb,root2,flora_wind,vec4(0.,1.,0.,0.),FIR_RESPONSE,1.);
 	vec2 rain = breeze(limb,root2,flora_wind,vec4(1.,0.,0.,0.),FIR_RESPONSE,1.);
-	records[id+8] = vec4(length(snow),length(rain),0.,0.);
+	flora_body = vec4(0.);
+	flora_wind = vec4(0.);
+	flora_trail1 = flora_trail2 = flora_trail3 = vec4(0.);
+	flora_trail4 = vec4(0.,.28,0.,-1.);
+	vec3 bent = bend_plant(tip,mat4(1.),.127,.18)-tip;
+	vec3 fixed_root = bend_plant(root,mat4(1.),0.,0.)-root;
+	records[id+8] = vec4(length(snow),length(rain),bent.z,length(fixed_root));
 }
 """
 	var code := rd.shader_compile_spirv_from_source(src)
@@ -101,6 +107,7 @@ void main() {
 		var species := results[i*9+7]
 		var weather := results[i*9+8]
 		assert(weather.x<weather.y and weather.y<species.w)
+		assert(weather.z>.04 and weather.z<=.34 and weather.w==0.)
 		separation += Vector3(species.x,species.y,species.z)/COUNT
 		assert(shift.y<=0. and shift.y>-.06 and shift.w==0. and check.x==0.)
 		if shift.length()>.0001:

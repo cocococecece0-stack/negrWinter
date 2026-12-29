@@ -14,6 +14,9 @@ uniform sampler2D details_orm : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D weave : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D fibre_gl : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D fibre_orm : filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D irises : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform vec2 iris_cell;
+instance uniform vec4 expression = vec4(0.);
 uniform vec3 dye : source_color;
 uniform vec3 piping : source_color;
 uniform float grey;
@@ -29,10 +32,18 @@ varying flat int lane;
 varying vec2 pattern;
 void vertex(){
 	lane=int(floor(UV.x*.5));
+	// Imported TEXCOORD_1 is already in glTF orientation. Unused islands
+	// have zero X. Lids and lower face use disjoint ranges on the skin.
+	if(!distant && (lane==1 || lane==4) && UV2.x>.001){
+		bool mouth=UV2.x>.5;
+		vec2 delta=UV2-vec2(mouth?.75:.25,.5);
+		VERTEX.yz+=delta*(mouth?expression.y/5.04:expression.x/12.);
+	}
 	pattern=vec2((mod(UV.x,2.)-.05)/.9,UV.y);
 }
 void fragment(){
 	if(!FRONT_FACING) NORMAL=-NORMAL;
+	SPECULAR=.5;
 	vec3 rgb;
 	vec3 arm=vec3(1.,.73,0.);
 	vec3 n=vec3(.5,.5,1.);
@@ -54,7 +65,11 @@ void fragment(){
 		arm.g=.53;
 		if(!distant){
 			arm=texture(portrait_orm,st).rgb;
-			arm.g=clamp(arm.g,.38,.67);
+			// Keep a soft skin response. Do not give cheek planes the
+			// same specular lobe as the moist cornea.
+			arm.g=clamp(.54+(arm.g-.533)*2.6,.415,.71);
+			SPECULAR=.31;
+			normal_strength=1.17;
 			n=texture(portrait_gl,st).rgb;
 		}
 	}else if(lane>=2 && lane<=4){
@@ -67,11 +82,21 @@ void fragment(){
 		if(lane==2){
 			if(sample_kit.a<.37) discard;
 			rgb=mix(rgb,vec3(dot(rgb,vec3(.23,.68,.09))+.13),grey);
-			arm.g=.56;
+			arm.g=clamp(arm.g-.11,.52,.78);
+			normal_strength=.72;
 		}else if(lane==3){
 			arm.g=clamp(arm.g-.31,.31,.59);
 		}else{
-			arm.g=.19;
+			if(!distant){
+				vec2 eye=clamp((st*4.-vec2(2.,3.)-.0175)/.965+
+					vec2(expression.z,expression.w),vec2(.002),vec2(.998));
+				rgb=texture(irises,(eye+iris_cell)*.5).rgb;
+				rgb*=vec3(.82,.77,.74);
+				// Single opaque corneal highlight from the real scene lights.
+				n=vec3(.5,.5,1.);
+				arm=vec3(.94,.145,0.);
+				SPECULAR=.36;
+			}else arm.g=.29;
 		}
 	}else{
 		vec2 seam=st*vec2(2.8,1.25);

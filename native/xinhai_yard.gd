@@ -126,6 +126,7 @@ func advance(dt: float, visitor: Vector3):
 		var travel := 5.5*sin(clock*TAU/12.)
 		machine.position.x = 32.+travel
 		if crane:
+			terminal.sync_forks(clock)
 			var stroke := .83*(1.-smoothstep(3.7,5.5,absf(travel)))
 			crane.set_instance_shader_parameter("hoist",Vector2(travel,stroke))
 	for i in 2:
