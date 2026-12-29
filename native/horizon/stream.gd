@@ -17,6 +17,13 @@ const EDGE := 64
 const RETURN := 76
 const FIN := 88
 const MOUNT := 92
+const FOLDED := 96
+const CREST := 128
+const ATTIC := 138
+const BANK := 132
+const Bund = preload("res://native/urban_art/bund.gd")
+const Downtown = preload("res://native/urban_art/downtown.gd")
+const Sections = preload("res://native/urban_art/sections.gd")
 const Streets = preload("streets.gd")
 
 class Sector:
@@ -80,8 +87,10 @@ class Sector:
 				if size.y-base<2.: continue
 				var axes := Basis.from_scale(Vector3(size.x*.05,(size.y-base)*.1,size.z*.05))*r.bearing
 				if r.seed&16: axes = axes*Basis(Vector3.UP,PI)
-				var family := RETURN if r.seed&1024 else EDGE
-				put(family+channel,Transform3D(axes,p+Vector3.UP*(base-.09)))
+				var order := (RETURN if r.frontage==1 else EDGE)+channel
+				if r.frontage>=2:
+					order = FOLDED+channel*2+r.frontage-2
+				put(order,Transform3D(axes,p+Vector3.UP*(base-.09)))
 
 	func _winter(r: Plan.Lot, p: Vector3, size: Vector3):
 		var y := size.y+.16
@@ -89,7 +98,9 @@ class Sector:
 		var axes := Basis.from_scale(Vector3(size.x*.05,scale,size.z*.05))*r.bearing
 		if area==1:
 			var variant := posmod(address.x+3*address.y+int(r.base.x>0)+2*int(r.base.z<0),4)
-			if variant==3: return
+			if variant==3:
+				put(ATTIC+area,Transform3D(axes,p+Vector3.UP*y))
+				return
 			axes = axes.scaled(Vector3(1.,(3.1+variant*.6)/(3.84*scale),1.))
 		elif area==5:
 			var top := Vector3(size.x*.67,8.,size.z*.72)
@@ -100,6 +111,8 @@ class Sector:
 		if area==5:
 			put(MOUNT+Streets.head(r.seed),Transform3D(axes,p+Vector3.UP*(y+2.71*scale)))
 		put(HIGH+area,Transform3D(axes,p+Vector3.UP*y))
+		if area!=1 and r.frontage==3 and not (area==0 and address.x==0 and address.y in [0,1]):
+			put(ATTIC+area,Transform3D(axes,p+Vector3.UP*y))
 
 	func _exchange(r: Plan.Lot, p: Vector3, size: Vector3):
 		var zone := Plan.zone(address)
@@ -113,8 +126,21 @@ class Sector:
 			var k := .82-.145*tier
 			var shift := Vector3(signf(r.base.x)*.55*tier,size.y+3.15*tier+1.485,signf(r.base.z)*.46*tier)
 			box(WALL,p+shift,Vector3(size.x*k,3.15,size.z*k),r.tone)
+			if tier==r.style and r.frontage in [0,3]:
+				var cap := Basis.from_scale(Vector3(size.x*k*.05,.68+.09*(r.seed%4),size.z*k*.05))
+				put(CREST+zone,Transform3D(cap,p+shift+Vector3.UP*1.572))
 
 	func _bund(r: Plan.Lot, p: Vector3, size: Vector3):
+		var region := Bund.zone(address.y)
+		# This corner retains its authored folded clerestory. The other
+		# 34 cells accept a parapet on the outer edge of the main plate.
+		if address!=Plan.CENTERS[9]:
+			var orientation := r.bearing
+			if r.frontage&2: orientation = orientation*Basis(Vector3.UP,PI)
+			put(BANK+region*2+r.frontage%2,Transform3D(orientation,p+Vector3.UP*(size.y-.09)))
+		if r.frontage!=0:
+			var depth := Basis.from_scale(Vector3(1.,(size.y-12.6)*.1,1.))
+			put(FOLDED+24+region,Transform3D(depth*r.bearing,p+Vector3.UP*12.51))
 		for t in Plan.Canal.PLANS[r.style]:
 			var h := float(t[4])*3.15
 			box(WALL,p+Vector3(t[0],size.y-.09+t[3]*3.15+h*.5,0),Vector3(t[1],h,t[2]),r.finish.lightened(.07))
@@ -165,6 +191,7 @@ var center := Vector2i(-999,-999)
 var residents := {}
 var pending: Array[Vector2i] = []
 var batches := {}
+var skin: ShaderMaterial
 var members := {}
 var previous := Transform3D.IDENTITY
 var lens := Projection.IDENTITY
@@ -190,6 +217,7 @@ static func clip(f: int, desktop: bool) -> float:
 func _unload():
 	for batch in batches.values(): batch.free()
 	batches.clear()
+	skin = null
 	members.clear()
 	residents.clear()
 	pending.clear()
@@ -303,7 +331,7 @@ func _select(cam: Camera3D, eye: Vector3):
 				if depth>furthest and depth<radius and not Plan.Business.outside(planes,anchor,Vector3.ZERO):
 					furthest = depth
 		for group in cell.boxes:
-			if group>=FIN:
+			if group>=CREST or (group>=FIN and group<FOLDED):
 				pass # keep the profile through the 5x5 and 9x9 handoffs
 			elif group>=EDGE:
 				if d2>(430.*430. if pc else 338.*338.): continue
@@ -338,7 +366,13 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=MOUNT: mm.mesh = Streets.mount(group-MOUNT)
+	if group>=ATTIC: mm.mesh = Sections.attic(group-ATTIC)
+	elif group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
+	elif group>=CREST: mm.mesh = Downtown.crest(group-CREST)
+	elif group>=FOLDED+24: mm.mesh = Bund.ribs(group-FOLDED-24)
+	elif group>=FOLDED+16: mm.mesh = Downtown.elevation((group-FOLDED-16)/2,group%2==1)
+	elif group>=FOLDED: mm.mesh = Sections.winter((group-FOLDED)/2,group%2==1)
+	elif group>=MOUNT: mm.mesh = Streets.mount(group-MOUNT)
 	elif group>=FIN: mm.mesh = Dominants.parapet(group-FIN)
 	elif group>=RETURN: mm.mesh = Streets.order(group-RETURN)
 	elif group>=EDGE: mm.mesh = Profiles.elevation(group-EDGE)
@@ -360,6 +394,13 @@ func _create(group: int):
 		elif family==1: draw.material_override = city.chapter.skyline.distance_material
 		elif family==2: draw.material_override = city.canal.roofs.blocks.distance_mat
 		else: draw.material_override = city.tower_material
+	if group>=FOLDED:
+		if skin==null:
+			skin = ShaderMaterial.new()
+			skin.shader = preload("res://native/urban_art/skin.gdshader")
+			var district: String = ["morozov","aurelia","xinhai"][family]
+			preload("res://native/architecture_identity/batches.gd").bind_plates(skin,district)
+		draw.material_override = skin
 	draw.multimesh = mm
 	batches[group] = draw
 	add_child(draw)

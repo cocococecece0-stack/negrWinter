@@ -11,7 +11,8 @@ const DARK = Color("2a3748")
 
 static func head(seed: int) -> int:
 	# One mast per several service roofs. Keep the same choice on every tier.
-	return posmod(seed>>7,4)
+	if ((seed>>7)&15)==0: return 0
+	return 1+posmod(seed>>11,3)
 
 static func mount(index: int) -> ArrayMesh:
 	var m := K.new()

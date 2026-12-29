@@ -27,6 +27,7 @@ class Lot:
 	var bounds: AABB # conservative world-space envelope, including crown
 	var bearing: Basis
 	var street_bays: int
+	var frontage: int # in-block order, shared by near works and sector outlines
 
 	func built() -> bool:
 		return kind<Use.CARGO
@@ -40,6 +41,10 @@ class Lot:
 
 	func finalize():
 		floors = roundi(extent.y/PITCH)
+		# Rotate whole runs, then interleave the two frontages on each street.
+		# No extra calls into the game's random generator.
+		var street := hash(Vector2i(floori(id.x*.5),id.y))
+		frontage = (street+id.x+3*id.z+district)&3
 		bearing = Basis(Vector3.UP,turn*PI*.5)
 		entrance = kind in [Use.VENUE,Use.GALLERY,Use.FERRY,Use.CLOISTER]
 		var envelope := extent+Vector3(4.,rise+.25,4.)
