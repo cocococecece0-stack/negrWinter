@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional investigations. The item, interpretation and relationship live
 ## together in a single ordinary sector history record per case. No new slot
 ## format, character clones, per-frame disk writes or changes to story flags.
+const O = preload("../interface/options.gd")
 const G = preload("skin.gd")
 const Residents = preload("res://native/living/residents.gd")
 const Walker = preload("res://native/aurelia_walker.gd")
@@ -232,9 +233,10 @@ func choose(ui,key: String):
 
 func draw_page(ui,q: Vector2,w: float,sheet: String):
 	if sheet=="DIALOG":
+		if O.values.contrast: ui.draw_rect(Rect2(q+Vector2(18,113),Vector2(w-36,214)),Color("070b11"))
 		G.text(ui,q+Vector2(36,148),PEOPLE[index]+"   ·   "+TITLES[index],w-72,23,G.GOLD)
 		var line: String = INTRO[index] if stage==0 else ("Спасибо. "+objective if stage==4 else "Мы уже говорили. "+objective)
-		ui.draw_multiline_string(ThemeDB.fallback_font,q+Vector2(36,222),line,HORIZONTAL_ALIGNMENT_LEFT,w-80,23,3,G.PEARL)
+		ui.draw_multiline_string(ThemeDB.fallback_font,q+Vector2(36,222),line,HORIZONTAL_ALIGNMENT_LEFT,w-80,[19,23,28][O.values.subtitle],3,Color.WHITE if O.values.contrast else G.PEARL)
 		if stage==0:
 			for i in 2:
 				ui.option("ACCEPT"+str(i),Rect2(q+Vector2(36,338+i*103),Vector2(w-72,89)),OPTIONS[index][i],i==0)

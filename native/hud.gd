@@ -10,6 +10,7 @@ var hint: Label
 var body
 var panel
 var atlas = preload("res://native/atlas.gd").new()
+var hub=preload("interface/hub.gd").new()
 var menu = ""
 var _next_paint := 0
 var status_frame: Panel
@@ -90,10 +91,20 @@ func _ready():
 		add_child(touch)
 		touch.update_state()
 
+	hub.host=self
+	add_child(hub)
+
+func _input(event):
+	if game.smoke or hub.visible or not game.ready_to_play: return
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_F1 or (event.keycode==KEY_ESCAPE and menu=="" and not game.mobile)):
+		hub.open("pause")
+		get_viewport().set_input_as_handled()
 
 func toggle(which):
 	menu = which if menu == "" else ""
 	panel.visible = menu != ""
+	atlas.visible = menu=="map"
+	atlas.activate(atlas.visible)
 	if not game.mobile:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
 	if not panel.visible and touch:
@@ -185,3 +196,9 @@ func paint():
 			pt.clamp(Vector2(80, 50), get_viewport().get_visible_rect().size - Vector2(80, 115))
 			- Vector2(65, 42)
 		)
+
+# Momentary rear camera. Reuses the primary view and its culling budget.
+func rear_view(camera:Camera3D,car:Node3D) -> bool:
+	if menu!="" or not ((touch and touch.held(touch.REAR)) or Input.is_key_pressed(KEY_BACKSPACE)): return false
+	camera.global_transform=car.global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0,1.56,1.84))
+	return true

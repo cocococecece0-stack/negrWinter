@@ -1,4 +1,6 @@
 extends Node3D
+const Profiles=preload("interface/session.gd")
+const InterfaceOptions=preload("interface/options.gd")
 var city = preload("res://native/city.gd").new()
 var hero = preload("res://native/courier.gd").new()
 var car = preload("res://native/coupe.gd").new()
@@ -274,12 +276,12 @@ func save_game():
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
-	profile.save("user://tide.cfg")
+	Profiles.write(profile)
 
 
 func setup():
 	smoke = args.has("--smoke") or args.has("--motion-demo")
-	if not smoke and profile.load("user://tide.cfg") == OK:
+	if not smoke and Profiles.load_profile(profile):
 		quality = clampi(int(profile.get_value("graphics", "quality", quality)), 0, 2)
 		for key in ["stage", "xp", "seals", "ending", "best"]:
 			set(key, profile.get_value("run", key, get(key)))
@@ -506,12 +508,15 @@ func cycle_quality():
 	apply_quality()
 	if not smoke:
 		profile.set_value("graphics", "quality", quality)
-		profile.save("user://tide.cfg")
+		Profiles.write(profile)
 
 
 func _input(e):
-	if not ready_to_play or smoke:
+	if not ready_to_play or smoke or ui.menu=="hub":
 		return
+	if e is InputEventMouseMotion and ui.menu=="":
+		e=e.duplicate()
+		e.relative*=InterfaceOptions.axis()
 	if mobile and (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		ui.touch.handle(e)
 		return
@@ -536,7 +541,7 @@ func _input(e):
 func enter_morozov():
 	if not is_inside_tree(): return
 	save_game()
-	var result := get_tree().change_scene_to_file("res://native/morozov_destructible_demo.tscn")
+	var result := Profiles.expedition(get_tree())
 	if result != OK:
 		entering_morozov = false
 		push_error("Morozov: " + error_string(result))
@@ -624,7 +629,7 @@ func command(key):
 			music.stream_paused = not music.stream_paused
 			if not smoke:
 				profile.set_value("audio", "paused", music.stream_paused)
-				profile.save("user://tide.cfg")
+				Profiles.write(profile)
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(
@@ -748,6 +753,9 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 	var front := Vector3(-sin(yaw), 0, -cos(yaw))
 	light.position = car.position + Vector3.UP * 4.
 	rain.position = car.position + Vector3.UP * 14.
+	if ui.rear_view(cam,car):
+		camera_ready=false
+		return
 	if car.cockpit:
 		cam.position = car.to_global(Vector3(-.35,1.302,.065))
 		cam.rotation = Vector3(-.081+orbit.y,yaw+orbit.x,0.)

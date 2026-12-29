@@ -21,17 +21,23 @@ var dirty := true
 var bounded := false
 var tick := 0
 var serial := ""
+var pin_origin:=""
+var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
 	pin=value
+	if pin!=gps.pending: gps.select(pin,roundi(altitude),0)
 	source=Vector2.INF
 	if pin.is_finite():
+		if pin_origin!="" and pin_origin!=pin_key: scene.world.progress.erase(pin_origin)
+		pin_origin=pin_key
 		scene.world.progress[pin_key]=[pin.x,pin.y]
-	elif not scene.world.progress.erase(pin_key):
+	elif not scene.world.progress.erase(pin_origin if pin_origin else pin_key):
 		return
 	scene.world.save_world()
 
 func read_pin(scene):
+	pin_origin=pin_key
 	pin = Vector2.INF
 	var coords = scene.world.progress.get(pin_key)
 	if coords is Array and coords.size()==2:
@@ -41,11 +47,14 @@ func read_pin(scene):
 
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	super.draw(c,p,r,center,range_m)
+	if heading_up: c.draw_set_transform(p-p.rotated(-bearing),-bearing)
 	for i in range(0,borders.size(),2):
 		segment(c,p,r-2.,(borders[i]-center)*r/range_m,(borders[i+1]-center)*r/range_m,Color("dfc58598"),1.5)
 	for point in locks:
 		var d := (point-center)*r/range_m
 		if d.length()<r-10.: Glass.icon(c,"close",p+d,24,Color("ff9477"))
+
+	if heading_up: c.draw_set_transform(Vector2.ZERO)
 
 func watch(_id: String, _data: Dictionary):
 	dirty = true
@@ -61,9 +70,12 @@ func sync(scene,book):
 	var deck := roundi(altitude/3.)
 	var slot := "waypoint/v1/%d/%d"%[current,int(altitude>25.)]
 	if current!=region or slot!=pin_key:
+		var carry := gps.pending.is_finite() and pin==gps.pending and gps.G.family(current)==gps.G.family(region)
 		region = current
 		pin_key = slot
-		read_pin(scene)
+		if not carry:
+			read_pin(scene)
+			gps.select(pin,roundi(altitude),0)
 		dirty = true
 	var night = city.night_city
 	var key := str([city.center,deck,night.progress if night else -1,night.streets.bits if night else -1,scene.world.next_event_id])
@@ -74,6 +86,10 @@ func sync(scene,book):
 		last_build = eye
 		source = Vector2.INF
 		_rebuild(scene)
+		blocks.append_array(gps.closures)
+		for item in gps.G.poi(gps.G.family(current)):
+			if eye.distance_to(item[1])>170 or absf(item[3]-altitude)>4.: continue
+			if item[2] not in ["district","signal"]: marks[item[0]]=item[1]
 	goal3 = Vector3.INF
 	chapter = "Морозов"
 	status = city.status() if city.active else scene.mission.objective
@@ -121,10 +137,7 @@ func sync(scene,book):
 	target = pin if pin.is_finite() else flat(goal3)
 	if pin.is_finite(): goal_name = "Моя отметка"
 	span = 98. if aboard else (52. if night else 74.)
-	if aboard or eye.distance_to(target)>225. or absf(altitude)>1.2 and not bounded:
-		route.clear()
-		source = Vector2.INF
-	else: path(.42)
+	gps.update(self,city)
 	update_actions(scene)
 	tick+=1
 
@@ -272,10 +285,3 @@ func prepare_grid(grid: AStarGrid2D,origin: Vector2,spacing: float):
 		var last := Vector2i(((rect.end-origin)/spacing).floor())+Vector2i.ONE
 		var zone := Rect2i(first,last-first).intersection(grid.region)
 		if zone.has_area(): grid.fill_solid_region(zone,false)
-
-func map_extra(c:CanvasItem,box:Rect2,center:Vector2,k:float):
-	for i in range(0,borders.size(),2):
-		map_line(c,box,pixel(borders[i],center,box,k),pixel(borders[i+1],center,box,k),Color("a7b8b58b"),1.5)
-	for point in locks:
-		var p := pixel(point,center,box,k)
-		if box.grow(-16).has_point(p): Glass.icon(c,"close",p,20,Color("f2a19a"))
