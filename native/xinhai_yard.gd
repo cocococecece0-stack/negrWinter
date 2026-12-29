@@ -63,7 +63,7 @@ func setup(city, flag: int):
 				cargo.append([Vector3(0,2.8,side*6.+jet*.44-1.54),Vector3(.035,2.2,.035),Color("74dedb"),3])
 		var worker := Walker.new()
 		add_child(worker)
-		worker.setup(accent if side<0 else GOLD,workers.size()+bit,"Dock")
+		worker.setup(accent if side<0 else GOLD,0 if side<0 else 1,"Dock")
 		worker.position = _point(0 if side<0 else 1,side)
 		worker.busy = true
 		workers.append(worker)
@@ -124,17 +124,21 @@ func advance(dt: float, visitor: Vector3):
 		var gap := visitor-actor.position
 		if gap.length_squared()<2.25:
 			if gap.x*gap.x+gap.z*gap.z>.01:
-				actor.rotation.y = atan2(-gap.x,-gap.z)
+				actor.rotation.y = rotate_toward(actor.rotation.y,atan2(-gap.x,-gap.z),dt*4.)
 			actor.pose(strides[i],0.)
 			continue
 		if pauses[i]>0.:
 			pauses[i] -= dt
-			actor.rotation.y = PI if side>0 else 0.
+			actor.rotation.y = rotate_toward(actor.rotation.y,PI if side>0 else 0.,dt*4.)
+			actor.pose(strides[i],0.)
+			continue
+		var yaw := -signf(offset.x)*PI*.5
+		actor.rotation.y = rotate_toward(actor.rotation.y,yaw,dt*4.)
+		if absf(angle_difference(actor.rotation.y,yaw))>.18:
 			actor.pose(strides[i],0.)
 			continue
 		var travel := minf(speed*dt,offset.length())
 		actor.position = actor.position.move_toward(aim,travel)
-		actor.rotation.y = -signf(offset.x)*PI*.5
 		strides[i] += travel
 		actor.pose(strides[i],speed)
 		if actor.position.is_equal_approx(aim):
