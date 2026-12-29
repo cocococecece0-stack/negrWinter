@@ -27,6 +27,7 @@ var elapsed := 0.
 var clock := 0.
 var walkers: Array[Node3D] = []
 var pace := [0.,0.]
+var quay := preload("res://native/human_v3/quay.gd").new()
 var strides := [0.,0.]
 var last_error := 0.
 var fixed := []
@@ -175,19 +176,19 @@ func _patrol(dt: float, p: Vector3):
 	for i in 2:
 		var rig := walkers[i]
 		var side := bank if i==0 else -bank
-		var z := side*16.
 		var d: float = fposmod(strides[i],64.)
 		var x := -16.+d if d<32. else 48.-d
 		var dir := 1. if d<32. else -1.
+		var z := quay.approach(self,i,x,side*16.,dir,p,dt)
 		var gap := (p.x-x)*dir
 		var wait := absf(p.z-z)<.8 and p.y<2.5 and gap>0. and gap<1.1
 		var remaining := 32.-fposmod(d,32.)
-		var target := -dir*PI*.5
+		var target := (0. if side>0. else PI) if quay.pause[i]>0. else -dir*PI*.5
 		rig.rotation.y = rotate_toward(rig.rotation.y,target,dt*3.65)
 		var turning := absf(angle_difference(rig.rotation.y,target))>.09
-		var cruise := minf(1.29+.17*i,sqrt(5.*remaining))
-		pace[i] = move_toward(pace[i],0. if wait or turning else cruise,dt*3.1)
-		var speed := 0. if turning else float(pace[i])
+		var cruise := minf(1.29+.17*i+.24*rig.acting.exposure,sqrt(5.*remaining))
+		pace[i] = move_toward(pace[i],0. if wait or turning or quay.pause[i]>0. else cruise,dt*3.1)
+		var speed := 0. if turning or wait or quay.pause[i]>0. else float(pace[i])
 		rig.position = Vector3(x,-.09,z)
 		rig.visible = rig.position.distance_squared_to(p)<70.*70.
 		if rig.visible: rig.pose(strides[i],speed)
