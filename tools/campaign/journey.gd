@@ -199,6 +199,14 @@ func _capital():
 		if a.direction==0: break
 		await process_frame
 	assert(a.direction==0)
+	if other:
+		await arrive(story.GALLERY)
+		var model = a.nearby_gallery()
+		assert(model and model.exhibit==0)
+		for i in 3: await act("USE")
+		assert(model.exhibit==3)
+		await say("model")
+		await arrive(Vector3(8000,1,43))
 	var room = a.nearby_venue()
 	assert(room!=null)
 	await arrive(room.to_global(Vector3(0,1,1.25)))
@@ -258,6 +266,7 @@ func _canal():
 	assert(c.line.grid==save.data.paths.first)
 	await _stop(12024,z)
 	assert(c.line.machines==save.data.paths.first)
+	await say("rescue")
 	await _ride(12004.6,z)
 	await _ride(12004.6 if yard else 12011.4,32)
 	await _stop(11980,-z)
@@ -301,9 +310,9 @@ func _bells():
 	await arrive(t.to_global(t.BELL+Vector3.UP))
 	await act("USE")
 	assert(t.bits==7)
-	await say("peal",0)
+	await say("peal",2 if other else 0)
 	assert(save.id()=="peal" and save.data.sequence==0)
-	for i in [2,1,0]: await say("peal",i)
+	for i in ([0,1,2] if other else [2,1,0]): await say("peal",i)
 	await arrive(t.to_global(t.LAND+Vector3.UP*33.))
 	await act("USE")
 	await frames(rate*6+12)
@@ -316,7 +325,42 @@ func _bells():
 	await say("rift",2 if together else int(other),true)
 	assert(n.progress==4 and save.ending()==("chorus" if together else ("stay" if other else "depart")))
 	await say(save.ending())
+	if together:
+		await _stop(16200,38)
+		assert(n.court==1)
+		t = n.tower
+		await arrive(t.to_global(t.LAND+Vector3.UP))
+		await act("USE")
+		await frames(rate*6+10)
+		await arrive(t.to_global(t.WEST+Vector3.UP))
+		await act("USE")
+		assert(p.position.y>60.)
+		await arrive(t.to_global(t.ROOF+Vector3(0,1,-6)))
+		await act("USE")
+		assert(t.bits==15)
+	elif other:
+		await travel(0)
+		await arrive(Vector3(-7,1,12))
+		await aim(Vector3(-5,1.2,12))
+		await act("USE")
+		await arrive(Vector3(-15,.94,-2.5))
+		assert(p.interior_world.inside)
+	else:
+		await travel(8)
+		var a = c.chapter
+		await arrive(a.HUB+a.exchange.ENTRY)
+		await act("USE")
+		for i in 45*rate:
+			if a.clock-a.exchange.arrival>=6.4: break
+			await process_frame
+		assert(a.direction==a.exchange.RIDING)
 	await say("answer")
 	await say("credits")
+	if c.aurelia:
+		for i in 36*rate:
+			if c.chapter.direction==0: break
+			await process_frame
+		assert(c.chapter.direction==0)
+	await travel(10)
 	await meet(3)
 	await say("visit")

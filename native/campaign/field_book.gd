@@ -113,7 +113,7 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		_say(ui,q,w,194,L.text(key,language),4)
 		var hint: String = ticket.hint
 		if key=="spool" and hint=="": hint = "Откат предмета вернёт вещь, Откат сектора — механизмы. Люди помнят слова."
-		if key=="peal" and hint=="": hint = "Удар %d из 3. Фонарь зажигает часы, часы будят пресс."%(int(m.data.sequence)+1)
+		if key in ["peal","front"] and hint=="": hint = "Удар %d из 3. Фонарь зажигает часы, часы будят пресс."%(int(m.data.sequence)+1)
 		if key=="rift" and hint=="": hint = "Разговоры и улики меняют ответ Орры."
 		_say(ui,q,w,333,hint,2)
 		var labels: Array = ticket.answers()

@@ -7,8 +7,8 @@ const Actor = preload("res://native/aurelia_walker.gd")
 const E = preload("episodes.gd")
 const L = preload("lines.gd")
 const M = preload("memory.gd")
-const Slots = preload("slots.gd")
-const NORTH := Vector3(-12,1,30)
+const Afterword = preload("afterword.gd")
+const GALLERY := Vector3(8129,1,33.5)
 const LANTERN := Vector3(12026,1,35)
 const BRIDGE := Vector3(16000,1,88)
 const PIT := Vector3(16200,1,-31)
@@ -25,12 +25,13 @@ var witness
 var start_pose := Transform3D.IDENTITY
 var fov := 0.
 var pose_age := 0.
-var stamp := -1
-var receipt := ""
+var lens: Camera3D
+var turn := 0.
+var was_speaking := false
 var mode := ""
 var tracking := true
 var origin := Vector3.ZERO
-var was_paused := false
+
 
 func _ready():
 	game = get_parent()
@@ -107,7 +108,10 @@ func refresh():
 	var here := clampi(city.district-7,0,3)
 	if id=="free":
 		_goal("Свободный мир · навести свидетелей")
-		_talk(here,"visit","После рейса",memory.ending())
+		_talk(here,"visit","После рейса",Afterword.visit(memory,here))
+		return
+	if id=="answer":
+		Afterword.goal(self,here)
 		return
 	if id=="credits":
 		_give("credits","Титры")
@@ -181,8 +185,16 @@ func _aurelia(id: String):
 		elif memory.flag("on_air") and a.direction==0: _give("late","Запись диспетчера")
 	elif id=="catalogue":
 		var v = a.nearby_venue()
+		if memory.pick("reader")==1 and not memory.flag("model"):
+			var plate := 2 if memory.data.paths.knock else 3
+			var model = a.nearby_gallery()
+			_goal("Галерея у Биржи · выбери на макете "+a.NAMES[plate]+".",GALLERY)
+			if model and model.exhibit==plate: _give("model","Открыть корешок")
+			return
 		var expected := 4 if memory.pick("reader")==0 else 5
 		_goal("Биржа · свет в зале и запись №%d на пульте."%(expected+1),Vector3(7971,1,31.5))
+		if v and v.district==0 and not v.lit:
+			_goal("Зажги свет у входа в читальный зал.",v.to_global(v.switch_position))
 		if v and v.control(p.position)==1 and v.lit:
 			if v.district==1 and not memory.flag("coffee"): _give("coffee","Взять чек")
 			if v.district==0:
@@ -226,6 +238,22 @@ func _xinhai(id: String):
 		var first: int = memory.data.paths.first
 		var grid: int = rail.grid
 		var required := first if grid==0 else (3^grid)
+		var actual := int(memory.data.flags.get("actual_first",first))
+		if actual!=first and not memory.flag("lost"):
+			_goal("Уточни, на каком берегу остались люди.")
+			_give("lost","Ответить Цзюню")
+			return
+		var need := first if actual==first else 3
+		var missing: int = need & ~rail.machines
+		if not memory.flag("rescue") and (grid & missing)!=0:
+			var north := (grid & missing & 1)!=0
+			var machine := Vector3(12024,1,-300. if north else 300.)
+			_goal("Запусти полив в Садах." if north else "Освободи тельфер Верфи.",machine)
+			return
+		if not memory.flag("rescue") and missing==0:
+			_goal("Узнай, кто вышел к свету.")
+			_give("rescue","Проверить перекличку","garden" if first==1 else "yard")
+			return
 		if grid<3:
 			var z := -300. if required==1 else 300.
 			var local := absf(p.position.z-z)<78.
@@ -248,7 +276,10 @@ func _noctis(id: String):
 		if street.bits!=7:
 			for j in 3:
 				if (street.bits & (1<<j))==0:
-					_goal("Свяжи мастерские · "+street.JOBS[j],BRIDGE+Vector3.RIGHT*(100*j))
+					if j>night.progress or (j!=night.court and p.position.z<45.):
+						var gate: Vector3 = night.BACK if night.court>j else night._goal()
+						_goal("Открой путь к мастерской · "+street.ROOMS[j],night.HUB+Vector3.RIGHT*(100*night.court)+gate+Vector3.UP)
+					else: _goal("Свяжи мастерские · "+street.JOBS[j],BRIDGE+Vector3.RIGHT*(100*j))
 					return
 		if street.delivery<3:
 			_goal("Оттиск идёт против хода часов · "+street.TASKS[street.delivery],BRIDGE+Vector3.RIGHT*(100*(2-street.delivery)))
@@ -259,7 +290,7 @@ func _noctis(id: String):
 			_goal("Через печать в Звонницу.",night.HUB+(night.SEALS[0] if sealed else night.EXIT)+Vector3.UP)
 			return
 		if not tower or night.court!=1:
-			_goal("Вернись во двор Звонницы.")
+			_goal("Вернись во двор Звонницы.",night.HUB+Vector3.RIGHT*200+night.BACK+Vector3.UP)
 			return
 		if p.position.y<23.:
 			_goal("Поднимись на лифте колокольни.",tower.to_global(tower.LAND+Vector3.UP))
@@ -267,24 +298,22 @@ func _noctis(id: String):
 			var past: bool = tower.bits&1!=0
 			_goal("Посмотри инверсию в Архиве, дважды настрой купол.",tower.to_global(tower.DOME if past else tower.ARCHIVE))
 			if tower.bits&3==3: _give("mirror","Сопоставить прошлое")
-		elif _near(tower.to_global(tower.ARCHIVE),3.) and not memory.flag("letter"): _give("letter","Письмо отца")
+		elif _near(tower.to_global(tower.ARCHIVE),3.) and not memory.flag("letter"):
+			_goal("Архив · прочти письмо отца или вернись к колоколу.",tower.to_global(tower.BELL))
+			_give("letter","Письмо отца")
 		elif not tower.bits&4: _goal("Ударь в колокол.",tower.to_global(tower.BELL))
 		else:
-			_goal("Ответь в обратном порядке у колокола.",tower.to_global(tower.BELL))
-			if _near(tower.to_global(tower.BELL),3.): _give("peal","Ответить звоном")
+			var proof := memory.pick("press")==1
+			_goal("Читай оттиск справа." if proof else "Читай с лицевой стороны.",tower.to_global(tower.BELL))
+			if _near(tower.to_global(tower.BELL),3.): _give("peal","Ответить звоном","peal" if proof else "front")
 	elif id=="rift":
-		if night.court!=2 or night.progress<3:
+		if night.court==1 and p.position.y>23.:
+			_goal("Спустись к печатям.",tower.to_global(tower.LAND+Vector3.UP*tower.UP))
+		elif night.court!=2 or night.progress<3:
 			_goal("Через нижние печати к Разлому.",night.HUB+Vector3.RIGHT*(night.court*100)+night._goal()+Vector3.UP)
 		else:
 			_goal("У края Разлома выбери исход.",PIT)
 			if _near(PIT): _give("rift","Решить судьбу рейса")
-	elif id=="answer":
-		if not memory.flag("epilogue"):
-			_goal("Услышь, кто ответил.")
-			_give(memory.ending(),"Последний вызов")
-		else:
-			_goal("Оставь свой ответ свидетелям.")
-			_give("answer","Ответить Лике")
 
 func snapshot(locale := "ru") -> Dictionary:
 	refresh()
@@ -329,7 +358,13 @@ func begin(event: String, replay_key := "") -> bool:
 	origin = p.global_position
 	witness = opened.actor
 	if is_instance_valid(witness): start_pose = witness.transform
-	fov = p.camera.fov
+	if witness is Actor:
+		turn = witness.looking
+		was_speaking = witness.speaking
+		witness.speaking = true
+	lens = get_viewport().get_camera_3d()
+	if not lens: lens = p.camera
+	fov = lens.fov
 	pose_age = 0.
 	mode = memory.id()
 	set_process(true)
@@ -339,14 +374,14 @@ func begin(event: String, replay_key := "") -> bool:
 
 func _process(dt: float):
 	if opened.is_empty(): return
-	if not is_instance_valid(p) or game.leaving or origin.distance_squared_to(p.global_position)>4.:
+	if not is_instance_valid(lens) or not is_instance_valid(p) or game.leaving or origin.distance_squared_to(p.global_position)>4.:
 		book.interrupt()
 		return
 	if not get_tree().paused: return
 	pose_age += dt
 	var u := smoothstep(0.,.5,pose_age)
 	var ease := u*(1.-smoothstep(1.8,2.4,pose_age))
-	p.camera.fov = fov-3.6*ease
+	lens.fov = fov-3.6*ease
 	if is_instance_valid(witness) and witness.is_inside_tree() and witness is Actor:
 		var offset: Vector3 = witness.to_local(p.global_position)
 		var yaw := clampf(atan2(-offset.x,-offset.z),-.72,.72)
@@ -357,10 +392,12 @@ func _process(dt: float):
 
 func cancel():
 	if opened.is_empty(): return
-	if is_instance_valid(p): p.camera.fov = fov
+	if is_instance_valid(lens): lens.fov = fov
 	if is_instance_valid(witness):
 		witness.transform = start_pose
-		if witness is Actor: witness.looking = 0.
+		if witness is Actor:
+			witness.looking = turn
+			witness.speaking = was_speaking
 	witness = null
 	opened.clear()
 	confirm = -1
@@ -374,11 +411,7 @@ func _effect(id: String, choice: int):
 		"spool":
 			if not city.active: game.get_node("Weather").set_weather(2)
 		"passenger": game.get_node("Weather").set_weather(0 if choice==0 else 1)
-		"receiver":
-			# A resolved multiplex carries the five remaining recordings.
-			city.signals = 255
-			game.world.progress["relays"] = city.signals
-			game.world.save_world()
+		"receiver": city.signals = game.world.progress.relays
 		"coach","late":
 			city.chapter.set_rain(id=="late" or choice==0)
 		"lantern": city.line.sky.select(3 if choice==0 else 1)
@@ -428,7 +461,11 @@ func answer(number: int, accept := false) -> bool:
 		if not city.night_city.use(p) or city.night_city.progress!=4:
 			hint = "Вернись к границе Разлома."
 			return false
+	# Include the five channels decoded at the port in the same disk write.
+	var old_relays = game.world.progress.get("relays",0)
+	if event=="receiver": game.world.progress.relays = 255
 	if not memory.decide(event,number,line):
+		if event=="receiver": game.world.progress.relays = old_relays
 		hint = memory.error
 		return false
 	_effect(event,number)

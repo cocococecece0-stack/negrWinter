@@ -7,11 +7,15 @@ const ENDINGS := ["depart","stay","chorus"]
 var data := {}
 var world
 var error := ""
+var locked := false
+const SIDE := {"rooms":["flat","work","shop"],"coach":["late"],"catalogue":["coffee","model"],
+	"crossing":["water"],"shift":["rescue","lost"],"peal":["letter"],"answer":ENDINGS}
 
 func attach(host):
 	world = host
 	var raw = world.progress.get(KEY)
 	if raw==null: return
+	locked = true
 	if not raw is Dictionary or not raw.get("episode","") in E.ORDER+["free"]:
 		error = "Неизвестная версия истории. Исходный слот сохранён."
 		return
@@ -19,6 +23,7 @@ func attach(host):
 		if not raw.get(field) is Dictionary:
 			error = "Не удалось прочесть историю. Выберите другой слот."
 			return
+	locked = false
 	data = raw
 
 func id() -> String:
@@ -68,15 +73,16 @@ func _bond(next: Dictionary, person: String, amount: int):
 
 func decide(event: String, choice: int, line: String) -> bool:
 	if event not in E.CHOICES or choice<0 or choice>=E.CHOICES[event].size(): return false
-	if data.is_empty() and (event!="spool" or not error.is_empty()): return false
+	if data.is_empty() and (event!="spool" or locked): return false
 	var next := data.duplicate(true)
 	if data.is_empty():
 		next = {"episode":"spool","flags":{},"choices":{},"trust":{},"paths":{},"checkpoint":{},
 			"sequence":0,"log":[],"act":0,"relaxed":false,"notice":"","phase":"","scene":""}
 	var episode := id()
-	if event!=episode and event not in ["flat","work","shop","coffee","water","letter","late","sent","sealed"]+ENDINGS: return false
+	if event!=episode and event not in SIDE.get(episode,[]): return false
 	if event=="rift" and choice==2 and not harmony(): return false
 	if event in ENDINGS and event!=ending(): return false
+	if event=="answer" and not flag("epilogue"): return false
 	if event!="peal" and next.choices.has(event): return false
 	next.scene = line
 	next.phase = "after"
@@ -89,6 +95,12 @@ func decide(event: String, choice: int, line: String) -> bool:
 				"shop":"У отца был второй экземпляр.","coffee":"Касса уже печатала 22:38.",
 				"water":"Орра ответила на низкой частоте.","letter":"Отец тоже был пассажиром."}[event]
 			advance = false
+		"model","rescue","lost":
+			advance = false
+			next.flags[event] = true
+			next.notice = {"model":"Открыт корешок №6 в читальном зале.","rescue":"Пассажиры вышли к свету.",
+				"lost":"Понадобятся и тельфер, и полив."}[event]
+			if event=="lost": _bond(next,"jun",-1)
 		"spool":
 			_bond(next,"semyon",int(choice==0))
 			next.notice = "Откат возвращает вещи. Люди помнят твои слова."
@@ -120,9 +132,6 @@ func decide(event: String, choice: int, line: String) -> bool:
 			next.paths["public"] = choice==0
 			_bond(next,"vera",-1 if choice==0 and pick("reader")==0 else 1)
 			next.notice = "Башни передают голос и подпись." if choice==0 else "Лента у Лики. Канал останется без объявления."
-		"sent","sealed":
-			next.flags["receipt"] = true
-			advance = false
 		"lantern":
 			next.paths["signal"] = choice==0
 			_bond(next,"jun",1 if choice==1 else 0)
@@ -135,6 +144,7 @@ func decide(event: String, choice: int, line: String) -> bool:
 			next.notice = "Сначала восстанови свет в Садах." if choice==0 else "Первым ждёт тельфер Верфи."
 		"shift":
 			next.paths["crew"] = choice==1
+			next.paths["kept_word"] = not flag("lost")
 			_bond(next,"jun",1 if choice==1 else -1)
 			next.notice = "В ведомости осталась Лика." if choice==0 else "Лика осталась держать дверь для смены."
 		"press":
@@ -144,12 +154,13 @@ func decide(event: String, choice: int, line: String) -> bool:
 			next.flags["father"] = true
 		"peal":
 			var beat := int(next.sequence)
-			if choice!=2-beat:
+			var forward := pick("press")==0
+			if choice!=(beat if forward else 2-beat):
 				next.sequence = 0
-				next.notice = "Ответа нет. Читай оттиск с правого края."
+				next.notice = "Начни от фонаря." if forward else "Начни от пресса."
 				return write(next)
 			next.sequence = beat+1
-			next.notice = ["Пресс. Слышен скрип пружины.","Часы. Остался свет.","На пустой удар отозвался Разлом."][beat]
+			next.notice = ["Зажёгся фонарь." if forward else "Скрипнула пружина пресса.","Часы пошли.","На пустой удар отозвался Разлом."][beat]
 			if beat<2: return write(next)
 			next.paths["answer"] = true
 		"rift":
@@ -157,6 +168,7 @@ func decide(event: String, choice: int, line: String) -> bool:
 			next.notice = ["Утренний рейс ушёл.","Последние семь минут повторяются.","Орра услышала шесть голосов."][choice]
 		"depart","stay","chorus":
 			next.flags["epilogue"] = true
+			next.notice = {"depart":"Биржа · последний поезд.","stay":"Северный · зажги свет дома.","chorus":"Ответь с крыши Звонницы."}[event]
 			advance = false
 		"answer":
 			next.notice = "Ответ передан. Имена останутся в журнале."
