@@ -118,6 +118,8 @@ func passage(dt: float, hero, camera: Camera3D):
 		if stride.length_squared()>.01: hero.rotation.y = atan2(-stride.x,-stride.z)
 		hero.animate(dt,stride.limit_length(4.),false,false,0.,true,false)
 	var eye := to_global(Vector3(3.48*side,2.04,3.85))
+	if camera.position.distance_squared_to(position)<100.:
+		eye = camera.position.lerp(eye,1.-exp(-dt*11.))
 	var focus := to_global(Vector3(.77*side,1.,.09))
 	for entry in city.solids:
 		if not entry[1].visible: continue
@@ -143,12 +145,13 @@ func restore(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("p") is Vector3 or not data.get("yaw") is float: return false
 	var p: Vector3 = data.p
 	var angle: float = data.yaw
-	if not p.is_finite() or not is_finite(angle) or absf(p.y-.03)>.001 or maxf(absf(p.x),absf(p.z))>1075.: return false
+	if not p.is_finite() or not is_finite(angle) or absf(p.y)>.19 or maxf(absf(p.x),absf(p.z))>1075.: return false
 	var frame := Basis(Vector3.UP,angle)
 	if Handling.blocked(self,p,frame.x,frame.z): return false
 	park()
 	position = p
 	heading = angle
+	handling.suspension.update(self,0.)
 	handling.pose(self)
 	occupied = data.get("aboard")==true
 	cockpit = occupied and data.get("view")==true
@@ -197,6 +200,9 @@ func configure(world):
 	tail_material.emission=Color("df293d")
 	tail_material.emission_energy_multiplier=1.35
 	preload("res://native/coupe_model.gd").new().build(self)
+	handling.suspension.bind(self)
+	handling.suspension.update(self,0.)
+	handling.pose(self)
 
 
 func blocked(pos: Vector3, radius: float = 1.04) -> bool:
@@ -220,6 +226,7 @@ func park():
 	occupied = false
 	audio.silence()
 	handling.reset()
+	handling.suspension.update(self,0.)
 	steering = 0.
 	column.rotation.z = 0.
 	gauge.rotation.z = 2.18
