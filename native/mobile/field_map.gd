@@ -164,6 +164,9 @@ func update_actions(scene):
 			"light": door = "Погасить свет" if active else "Включить свет"
 			_: door = "Отключить щит" if active else "Подать питание"
 	can_rewind = _history(scene.world,p.rewind_target())
+	if id.is_empty() and not can_rewind and p.life:
+		door = p.life.prompt
+		can_rewind = p.life.reversible
 
 static func _history(world,id: String) -> bool:
 	if id.is_empty(): return false

@@ -153,6 +153,7 @@ func _release(index: int, canceled: bool) -> void:
 	if not touches.has(index):
 		return
 	var role: String = touches[index]
+	if role=="REWIND" and player.life: player.life.cancel_hold()
 	touches.erase(index)
 	match role:
 		"stick":
@@ -171,6 +172,7 @@ func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
 
 func reset_touches() -> void:
+	if is_instance_valid(player) and player.life: player.life.cancel_hold()
 	menu_presses.clear()
 	touches.clear()
 	stick_index = -1

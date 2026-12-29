@@ -150,6 +150,7 @@ class Spring:
 		item.write(pose)
 		return false
 
+var tape := preload("res://native/life/motion.gd").new()
 var host
 var envelope := BoxShape3D.new()
 var sweep := PhysicsShapeQueryParameters3D.new()
@@ -298,6 +299,7 @@ func _remove(items: Dictionary):
 	if items.is_empty(): return
 	for body: Item in items.values():
 		var cell := _cell(body.centre)
+		tape.forget(body)
 		resting.erase(body)
 		grid[cell].erase(body)
 		if grid[cell].is_empty(): grid.erase(cell)
@@ -318,6 +320,7 @@ func _sleep(index: int):
 	spare.append(spring)
 
 func reset():
+	tape.clear()
 	resting.clear()
 	previous = Vector3.INF
 	while not active.is_empty():
@@ -395,7 +398,7 @@ func _room(world: PhysicsDirectSpaceState3D, axis: Vector3, distance: float) -> 
 	return limits
 
 func _strike(item: Item, kick: Vector3) -> bool:
-	if resting.has(item): return false
+	if resting.has(item) or item==tape.playing: return false
 	for spring in active:
 		if spring.item!=item: continue
 		if spring.contact: return false
@@ -407,6 +410,7 @@ func _strike(item: Item, kick: Vector3) -> bool:
 		return true
 	if spare.is_empty(): return false
 	var response: Spring = spare.pop_back()
+	tape.begin(item)
 	response.wake(item,kick)
 	_clearance(response,kick)
 	if response.sliding and host and host.is_inside_tree():
@@ -437,6 +441,7 @@ func _separated(point: Vector3, body: Item) -> bool:
 	return maxf(gap.x,gap.z)>.94 or gap.y>1.
 
 func simulate(dt: float, point: Vector3):
+	if not tape.tracks.is_empty(): tape.advance(dt)
 	for i in range(resting.size()-1,-1,-1):
 		if _separated(point,resting[i]): resting.remove_at(i)
 	for i in range(active.size()-1,-1,-1):
@@ -444,6 +449,42 @@ func simulate(dt: float, point: Vector3):
 		var body := spring.item
 		if _separated(point,body):
 			spring.contact = false
-		if spring.advance(dt):
+		var done := spring.advance(dt)
+		tape.sample(body,dt,done)
+		if done:
 			if spring.contact: resting.append(body)
 			_sleep(i)
+
+# Use the camera's unobstructed segment and the existing spatial hash. No
+# selection Area3D per prop. Containers take their attached cargo with them.
+func focus(ray: RayCast3D) -> Item:
+	var origin := ray.global_position
+	var direction := -ray.global_basis.z.normalized()
+	var reach := 2.15
+	ray.force_raycast_update()
+	if ray.is_colliding(): reach = minf(reach,origin.distance_to(ray.get_collision_point())+.012)
+	var cell := _cell(origin)
+	var selected: Item
+	for dx in range(-1,2):
+		for dz in range(-1,2):
+			var items = grid.get(cell+Vector2i(dx,dz))
+			if not items: continue
+			for item: Item in items:
+				if not item.node.is_visible_in_tree(): continue
+				var box := AABB(item.centre-item.half,2.*item.half).grow(.033)
+				var hit = box.intersects_segment(origin,origin+direction*reach)
+				if hit==null: continue
+				if item.kind=="ServiceLeaf" and (item.axes*direction).z>-.25: continue
+				reach = origin.distance_to(hit)
+				selected = item
+	return selected
+
+func use(item: Item, direction: Vector3, rewind: bool) -> bool:
+	if rewind: return tape.start(self,item)
+	var push := Vector3(direction.x,0.,direction.z).normalized()
+	if push==Vector3.ZERO: return false
+	var axis := Vector3.BACK if item.kind=="ServiceLeaf" else item.axes*push
+	var mass: float = SPECS[item.kind].x
+	if not _strike(item,axis*minf(13.,14./(1.+.061*mass))): return false
+	struck.emit(item.kind,item.centre,.48)
+	return true

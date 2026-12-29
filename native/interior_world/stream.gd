@@ -69,7 +69,9 @@ func _physics_process(dt: float):
 		last_eye = eye
 		rescan = .1 if active or absf(eye.x)<20. else .25
 		_transition(Layout.locate(demo,eye))
-	if not active: return
+	if not active:
+		_feedback()
+		return
 	var d := active.global_position.distance_squared_to(eye)
 	if zone=="morozov/stairs": d = Vector2(eye.x+2.28,eye.z-2.5).length_squared()
 	# In a deep room the entrance display can be much closer than the desk.
@@ -91,8 +93,18 @@ func _physics_process(dt: float):
 	if inside and close and player.is_physics_processing():
 		i = active.aim(player)
 	if i<0:
-		if hint: hint.hide()
+		_feedback()
 		return
+	var controls := "Действие" if Fixture.Visual.mobile() else "E"
+	_display(controls+"  ·  "+active.prompt(i))
+
+func _feedback():
+	var life = player.life
+	if life and not life.message.is_empty(): _display(life.message)
+	elif life and not life.prompt.is_empty() and not Fixture.Visual.mobile(): _display("E  ·  "+life.prompt)
+	elif hint: hint.hide()
+
+func _display(text: String):
 	if not hint:
 		var hud = demo.get_node_or_null("MissionHUD")
 		if not hud: return
@@ -109,8 +121,7 @@ func _physics_process(dt: float):
 		hint.offset_right = 205.
 		hint.offset_top = 52.
 		hint.offset_bottom = 112.
-	var controls := "Действие" if Fixture.Visual.mobile() else "E"
-	hint.text = controls+"  ·  "+active.prompt(i)
+	hint.text = text
 	hint.show()
 
 func try_use(rewind: bool) -> bool:

@@ -53,6 +53,10 @@ func _ready():
 	spray.attach(self)
 	journal.attach(self)
 	history.connect_world(self)
+	var life := preload("res://native/life/actions.gd").new()
+	life.name = "Life"
+	add_child(life)
+	life.setup(self)
 	_process(0.)
 
 func _unhandled_key_input(event):
