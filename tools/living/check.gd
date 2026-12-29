@@ -48,6 +48,13 @@ func _test():
 			print(profile," ",role," skinned ",lo," ",hi)
 			assert(lo.y>-.17 and lo.y<.16 and hi.y>1.55 and hi.y<2.)
 			assert(hi.x-lo.x<1.3 and hi.z-lo.z<1.)
+	for step in 11:
+		person.sit_fraction = step*.1
+		person._apply(1./60.)
+		for boot in [5,8]:
+			var ankle := person.rig.get_bone_global_pose(person.joints[boot]).origin
+			assert(absf(ankle.y-.108)<.012)
+	person.sit_fraction = 0.
 	person.seated = true
 	person._apply(.12)
 	var seated := person.rig.get_bone_global_pose(person.joints[5]).origin

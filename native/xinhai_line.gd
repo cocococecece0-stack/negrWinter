@@ -60,6 +60,7 @@ func setup(manager):
 	add_child(car)
 	car.position = Vector3(8,HEIGHT,STOPS[station])
 	var frame := [
+		[Vector3(-.688,.067,-2.21),Vector3(.362,.134,.85),INK,3],
 		[Vector3(0,-.16,0),Vector3(3.1,.32,10.),INK,3],
 		[Vector3(0,2.91,0),Vector3(3.2,.23,10.),BONE,3],
 		[Vector3(0,3.16,0),Vector3(2.,.3,5.),JADE,3]]
@@ -80,7 +81,7 @@ func setup(manager):
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
 	car.add_child(passenger)
-	passenger.setup(RED,7,"Office")
+	passenger.setup(RED,7,"Dock")
 	passenger.rotation.y = PI*.5
 	for i in 3: _station(i)
 	_refresh()
@@ -139,14 +140,26 @@ func _lit(i: int) -> bool:
 func moving() -> bool:
 	return station!=destination
 
-func _pose(t: float):
+func _pose(t: float, dt := 0.):
 	var door := smoothstep(0.,1.25,t)*(1.-smoothstep(TIME-1.25,TIME,t))
 	for i in 2: gates[i].position.z = (-1. if i==0 else 1.)*(1.55-door)
-	var walk := smoothstep(0.,1.,t)-smoothstep(TIME-1.,TIME,t)
-	passenger.position = Vector3(3.2-3.85*walk,0,0)
-	passenger.rotation.y = PI*.5 if t<TIME*.5 else -PI*.5
-	var metres := 3.85*(walk if t<TIME*.5 else 2.-walk)
-	passenger.pose(metres,1.5 if walk>0. and walk<1. else 0.)
+	# Walk through the open gate, leave the player's lane, turn in the
+	# aisle and settle on the existing port bench. Reverse for disembarkation.
+	var s := minf(t,TIME-t)
+	var board := smoothstep(.12,1.39,s)
+	var aisle := smoothstep(1.39,2.85,s)
+	var sit := smoothstep(3.46,4.35,s)
+	var old := passenger.position
+	var height := .56-.454*passenger.scale.y
+	var retreat := (.422*sin(1.383*sit)+.02*cos(1.383*sit)-.02)*passenger.scale.y
+	passenger.position = Vector3(3.2-3.91*board-retreat,height*sit,-.54-1.67*aisle)
+	var yaw := PI*.5*(1.-smoothstep(1.19,1.68,s)-smoothstep(2.75,3.43,s))
+	if t>TIME*.5: yaw = -PI-yaw
+	passenger.rotation.y = yaw
+	passenger.sit_fraction = sit
+	var travel := 3.91*board+1.67*aisle
+	var speed := 0. if dt<=0. or s==0. or s>=2.85 else old.distance_to(passenger.position)/dt
+	passenger.pose(travel if t<TIME*.5 else 11.16-travel,speed)
 
 func _physics_process(dt: float):
 	if city.scene.transit.opened: return
@@ -157,7 +170,7 @@ func _physics_process(dt: float):
 	elapsed = minf(TIME,elapsed+dt)
 	var t := smoothstep(1.4,TIME-1.4,elapsed)
 	car.position.z = lerpf(STOPS[station],STOPS[destination],t)
-	_pose(elapsed)
+	_pose(elapsed,dt)
 	var player = city.scene.player
 	if aboard: player.global_position = car.global_position+Vector3(.3,.92,0)
 	if elapsed<TIME: return

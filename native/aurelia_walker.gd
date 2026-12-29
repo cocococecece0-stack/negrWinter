@@ -23,6 +23,7 @@ var pace := 0.
 var blend := 0.
 var work := 0.
 var seated := false
+var sit_fraction := 0.
 var is_player := false
 var airborne := false
 var jump_weight := 0.
@@ -118,7 +119,7 @@ func pose(distance: float, speed: float):
 	pace = absf(speed)
 	var jog := smoothstep(1.85,4.9,pace)
 	var run := smoothstep(5.3,8.,pace)
-	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)
+	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y
 	# Integrate metres since the previous update, so accelerating midway
 	# down a long route never divides the entire route by a new stride.
 	cycle = fposmod(cycle+(distance-stride)/length,1.)
@@ -136,7 +137,7 @@ func _process(dt: float):
 	if not rig.visible: return
 	tick+=dt
 	var interval := 0. if dist<12. else (.05 if dist<29. else (.11 if dist<48. else .18))
-	if pace<.025 and not busy and dist>23.: interval = .24
+	if pace<.025 and not busy and dist>23. and (sit_fraction==0. or sit_fraction==1.): interval = .24
 	if tick<interval: return
 	var far := dist>(22. if current_lod=="mobile_far" else 25.)
 	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"))
@@ -190,23 +191,31 @@ func _apply(dt: float):
 	if work>.001:
 		sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,.62+.34*sin(clock*2.1)),work)
 		sample[12] = sample[12].slerp(Quaternion(Vector3.RIGHT,.96+.39*cos(clock*2.1)),work)
-	if seated:
-		sample[0] = Quaternion.IDENTITY
-		sample[1] = sample[1].slerp(Quaternion(Vector3.RIGHT,-.082),.68)
+	var sit := 1. if seated else sit_fraction
+	if sit>0.:
+		# Flex both knees while keeping soles level. Hip drop follows the
+		# arc of the thigh, rather than interpolating through the cushion.
+		var angle := 1.383*sit
+		sample[0] = sample[0].slerp(Quaternion.IDENTITY,sit)
+		sample[1] = sample[1].slerp(Quaternion(Vector3.RIGHT,-.082-.39*sin(PI*sit)),sit)
 		for leg in [3,6]:
-			sample[leg] = Quaternion(Vector3.RIGHT,1.383)
-			sample[leg+1] = Quaternion(Vector3.RIGHT,-1.383)
+			sample[leg] = Quaternion(Vector3.RIGHT,angle)
+			sample[leg+1] = Quaternion(Vector3.RIGHT,-angle)
 			sample[leg+2] = Quaternion.IDENTITY
-		sample[13] = Vector3(0,.555,.0)
-		for a in [9,11]: sample[a] = Quaternion(Vector3.RIGHT,.36)
-		for a in [10,12]: sample[a] = Quaternion(Vector3.RIGHT,1.16)
+		sample[13] = Vector3(0,.496+.422*cos(angle)-.02*sin(angle),0)
+		for a in [9,11]:
+			var inward := .33 if a==9 else -.33
+			sample[a] = sample[a].slerp(Quaternion(Vector3.BACK,inward)*Quaternion(Vector3.RIGHT,.36),sit)
+			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
 	var inverse := basis_to_clip.inverse()
 	for i in 13:
 		if joints[i]<0: continue
 		var q: Quaternion = sample[i]*basis_to_clip
 		rig.set_bone_pose_rotation(joints[i],q if i==0 else inverse*q)
 	rig.set_bone_pose_position(joints[0],sample[13])
-	if not seated:
+	if sit>0.:
+		rig.position.y = 0.
+	else:
 		var low := 1.
 		for foot in [5,8]:
 			var ankle := rig.get_bone_global_pose(joints[foot])

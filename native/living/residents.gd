@@ -42,12 +42,14 @@ func _physics_process(dt: float):
 			if (end>39. or end<13.) or not street.intersect_ray(query).is_empty():
 				pause[i] = 1.1+i*.76
 				direction[i] *= -1.
+				speed[i] = 0.
 				person.position.z = clampf(end,13.01,38.99)*signf(person.position.z)
 			var foot := street.intersect_ray(PhysicsRayQueryParameters3D.create(from,from-Vector3.UP*1.45,1))
 			if foot and absf(foot.position.y)<.26: person.position.y = foot.position.y
-		var stop: bool = pause[i]>0. or distance<1.34
+		var target := PI if direction[i]>0 else 0.
+		var stop: bool = pause[i]>0. or distance<1.34 or absf(angle_difference(person.rotation.y,target))>.12
 		speed[i] = move_toward(speed[i],0. if stop else 1.09+.23*i,dt*3.8)
-		person.rotation.y = rotate_toward(person.rotation.y,PI if direction[i]>0 else 0.,dt*4.)
+		person.rotation.y = rotate_toward(person.rotation.y,target,dt*4.)
 		metres[i]+=dt*speed[i]
 		person.position.z+=dt*speed[i]*direction[i]
 		person.pose(metres[i],speed[i])

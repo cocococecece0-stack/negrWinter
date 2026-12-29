@@ -19,12 +19,14 @@ void vertex(){
 		VERTEX.yz = curl*(VERTEX.yz+vec2(.004,hinge))-vec2(.004,hinge);
 		NORMAL.yz = curl*NORMAL.yz;
 		TANGENT.yz = curl*TANGENT.yz;
+		BINORMAL.yz = curl*BINORMAL.yz;
 	}
 	float oppose = side*UV2.x*grip*.79;
 	mat2 turn = mat2(vec2(cos(oppose),sin(oppose)),vec2(-sin(oppose),cos(oppose)));
 	VERTEX.xy = turn*VERTEX.xy;
 	NORMAL.xy = turn*NORMAL.xy;
 	TANGENT.xy = turn*TANGENT.xy;
+	BINORMAL.xy = turn*BINORMAL.xy;
 }
 void fragment(){
 	vec2 st = UV*17.;
