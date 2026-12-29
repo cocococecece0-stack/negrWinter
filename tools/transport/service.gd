@@ -30,8 +30,13 @@ func _run():
 		print("VAN ",mesh.surface_get_array_index_len(0)/3," triangles, axle vertices ",count," tyre y ",min_y)
 	for i in 300: fleet.yard_step(1./60.,Vector3(30,1,0),true)
 	assert(fleet.speed[0]==0. and absf(fleet.station[0]-33.41)<.01)
-	for i in 300: fleet.yard_step(1./60.,listener.position,true)
-	assert(fleet.direction>0.)
+	assert(not fleet.voices[0].motor.playing)
+	for i in 300:
+		fleet.yard_step(1./60.,listener.position,true)
+		if fleet.direction>0.: break
+	assert(fleet.direction>0. and not fleet.voices[0].motor.playing)
+	for i in 135: fleet.yard_step(1./60.,listener.position,true)
+	assert(fleet.speed[0]>0.)
 	assert(fleet.voices[0].motor.playing)
 	fleet.yard_step(.1,Vector3(200,1,0),true)
 	assert(not fleet.visible and fleet.hulls[0].collision_layer==0 and not fleet.voices[0].motor.playing)

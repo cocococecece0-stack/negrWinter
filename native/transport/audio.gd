@@ -7,6 +7,8 @@ var effect: AudioStreamPlayer3D
 var last_brake := false
 var gate_moving := false
 var cooldown := 0.
+var until_mix := 0.
+var active := false
 
 func _voice(body: Node3D, clip: String) -> AudioStreamPlayer3D:
 	var voice := AudioStreamPlayer3D.new()
@@ -19,6 +21,9 @@ func _voice(body: Node3D, clip: String) -> AudioStreamPlayer3D:
 	return voice
 
 func silence():
+	if not active: return
+	active = false
+	until_mix = 0.
 	if motor and motor.playing: motor.stop()
 	if contact and contact.playing: contact.stop()
 	if effect and effect.playing: effect.stop()
@@ -32,9 +37,16 @@ func _audible(body: Node3D) -> bool:
 	return camera!=null and camera.global_position.distance_squared_to(body.global_position)<44.*44.
 
 func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float):
+	# Follow the actual node each tick, but update mixer parameters at
+	# 20 Hz. Brake onset bypasses the throttle to keep the transient.
+	cooldown = maxf(0.,cooldown-dt)
+	until_mix -= dt
+	if until_mix>.00001 and brake==last_brake: return
+	until_mix = .05
 	if not _audible(body):
 		silence()
 		return
+	active = true
 	if not motor: motor = _voice(body,"motor")
 	var load_factor := clampf(absf(speed)/24.,0.,1.)
 	motor.pitch_scale = .69+load_factor*.95
@@ -46,7 +58,6 @@ func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float):
 		contact.pitch_scale = .67+load_factor
 		if not contact.playing: contact.play()
 	elif contact and contact.playing: contact.stop()
-	cooldown = maxf(0.,cooldown-dt)
 	if brake and not last_brake and absf(speed)>3. and cooldown<=0.:
 		if not effect: effect = _voice(body,"air")
 		effect.volume_db = -20.
@@ -58,6 +69,7 @@ func carriage(body: Node3D, speed: float, gate: float):
 	if not _audible(body):
 		silence()
 		return
+	active = true
 	if absf(speed)>.25:
 		if not motor: motor = _voice(body,"rail")
 		motor.pitch_scale = .68+minf(absf(speed)*.019,1.25)

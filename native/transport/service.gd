@@ -11,6 +11,7 @@ var voices: Array[Sound] = []
 var hulls: Array[AnimatableBody3D] = []
 var speed := [0.,0.]
 var spin := [0.,0.]
+var flags := [-1,-1]
 var station := [-53.,68.]
 var district := -1
 var direction := 1.
@@ -95,12 +96,16 @@ func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: fl
 	var close := d<36.*36.
 	if close!=(van.mesh==near): van.mesh = near if close else far
 	var mat := van.material_override as ShaderMaterial
-	mat.set_shader_parameter("braking",float(brake))
-	mat.set_shader_parameter("rain",float(wet))
-	mat.set_shader_parameter("reverse",float(yard and step<0.))
+	var mask := int(brake)+2*int(wet)+4*int(yard and step<0.)
+	if flags[i]!=mask:
+		flags[i] = mask
+		mat.set_shader_parameter("braking",float(brake))
+		mat.set_shader_parameter("rain",float(wet))
+		mat.set_shader_parameter("reverse",float(yard and step<0.))
 	if close:
 		mat.set_shader_parameter("roll",spin[i])
-		voices[i].road(van,speed[i],brake,wet,dt)
+		if yard and speed[i]==0.: voices[i].silence()
+		else: voices[i].road(van,speed[i],brake,wet,dt)
 	else:
 		voices[i].silence()
 
@@ -155,6 +160,7 @@ func _physics_process(dt: float):
 	if absf(eye.z)>LIMIT+4. or absf(eye.x)>284.:
 		_hide()
 		return
+	var entering := district!=zone or not visible or vans.is_empty()
 	if district!=zone:
 		district = zone
 		position = road
@@ -163,7 +169,7 @@ func _physics_process(dt: float):
 	if vans.is_empty(): build()
 	visible = true
 	timer += dt
-	if absf(eye.z)>46. and timer<.10: return
+	if not entering and absf(eye.z)>46. and timer<.10: return
 	var delta := minf(timer,.15)
 	timer = 0.
 	for i in 2:
