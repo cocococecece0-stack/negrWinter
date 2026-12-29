@@ -6,6 +6,7 @@ const SCALE := [.94,1.,1.1]
 const FADE := [.64,.82,1.]
 var controller
 var scene
+var atlas
 var chart := preload("field_map.gd").new()
 var sheet := ""
 var pref := ConfigFile.new()
@@ -174,7 +175,12 @@ func open(name_: String):
 		previous_mouse = Input.mouse_mode
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().paused = true
+	if atlas:
+		atlas.dispose()
+		atlas=null
 	if name_=="ATLAS":
+		atlas=preload("../interface/atlas.gd").new()
+		atlas.start(self)
 		map_center = chart.eye
 		map_range = 104.
 	if name_ in ["LOG","BAG"]: book.page=book.index
@@ -184,6 +190,9 @@ func open(name_: String):
 
 func close():
 	if sheet=="": return
+	if atlas:
+		atlas.dispose()
+		atlas=null
 	sheet = ""
 	get_tree().paused = false
 	Input.mouse_mode = previous_mouse
@@ -202,52 +211,9 @@ func option(key: String, rect: Rect2, text: String, active := false):
 	Glass.panel(self,rect,active)
 	Glass.text(self,rect.position+Vector2(10,rect.size.y*.5),text,rect.size.x-20,19,Glass.PEARL,true)
 
-func map_sheet():
-	# Full-screen map, independent of the compact circular HUD.
-	draw_rect(Rect2(Vector2.ZERO,size),Color("191e23"))
-	var q := safe.position
-	var w := safe.size.x
-	var h := safe.size.y
-	var side := clampf(w*.235,226.,338.)
-	var top := 74.
-	var bottom := 48.
-	map_rect=Rect2(q+Vector2(4,top),Vector2(w-side-22,h-top-bottom))
-	map_start=map_rect.get_center()
-	map_ppm=minf(map_rect.size.x,map_rect.size.y)*.5/map_range
-	chart.draw_full(self,map_rect,map_center,map_range,chart.chapter)
-	draw_rect(Rect2(q,Vector2(w,top-5)),Color("232a30"))
-	draw_rect(Rect2(q+Vector2(0,top-6),Vector2(w,2)),Color("9bb5b1"))
-	Glass.text(self,q+Vector2(17,31),"КАРТА   /   "+chart.chapter.to_upper(),w-200,27,Color("eff6f4"))
-	option("CLOSE",Rect2(q+Vector2(w-126,2),Vector2(122,66)),"Назад")
-	var x := map_rect.end.x+14.
-	var y := map_rect.position.y
-	var col := q.x+w-x
-	draw_rect(Rect2(Vector2(x,y),Vector2(col,map_rect.size.y)),Color("282f36"))
-	Glass.text(self,Vector2(x+12,y+22),"НАВИГАЦИЯ",col-24,19,Color("d8e5e3"))
-	var goal := chart.goal_name
-	if goal.is_empty(): goal="Нет активной цели"
-	Glass.text(self,Vector2(x+12,y+57),goal.left(33),col-24,17,Glass.GOLD)
-	var dist := chart.eye.distance_to(chart.target) if chart.target.is_finite() else 0.
-	Glass.text(self,Vector2(x+12,y+88),("До цели · %d м"%roundi(dist)) if chart.target.is_finite() else "Выберите отметку",col-24,16,Color("adb8bb"))
-	if chart.pin.is_finite() and chart.route.is_empty():
-		Glass.text(self,Vector2(x+12,y+117),"Нет доступного пути",col-24,16,Color("f2a19a"))
-	elif chart.route.size()>1:
-		Glass.text(self,Vector2(x+12,y+117),"Маршрут построен",col-24,16,Color("d59dff"))
-	var bh := clampf((map_rect.size.y-222.)/4.,48.,76.)
-	option("IN",Rect2(Vector2(x+8,y+145),Vector2((col-24)*.5,bh)),"+")
-	option("OUT",Rect2(Vector2(x+16+(col-24)*.5,y+145),Vector2((col-24)*.5,bh)),"−")
-	option("CLEAR",Rect2(Vector2(x+8,y+153+bh),Vector2(col-16,bh)),"К заданию")
-	if scene.mission.completed and not chart.aboard:
-		option("TRAVEL",Rect2(Vector2(x+8,y+161+bh*2),Vector2(col-16,bh)),"Атлас городов",true)
-	var legend_y := y+173+bh*3
-	if legend_y+21<map_rect.end.y:
-		draw_line(Vector2(x+14,legend_y),Vector2(x+45,legend_y),Color("d59dff"),5.,true)
-		Glass.text(self,Vector2(x+53,legend_y),"GPS",col-61,16,Color("dce7e6"))
-	Glass.text(self,q+Vector2(10,h-21),"Перетащи карту · коснись улицы для отметки   |   Обзор %d м"%roundi(map_range),w-18,16,Color("cfdbda"))
-
 func _draw_sheet():
 	if sheet=="ATLAS":
-		map_sheet()
+		atlas.draw(self)
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("090e13ad"))
 	var panel_size := Vector2(minf(safe.size.x,1000.),minf(640.,safe.size.y))
@@ -277,6 +243,9 @@ func _draw_sheet():
 		return
 	book.draw_page(self,q,w,sheet)
 func choose(key: String):
+	if atlas and key not in ["TRAVEL","CLOSE"]:
+		atlas.choose(self,key)
+		return
 	match key:
 		"CLOSE": close()
 		"CITY":
@@ -286,11 +255,6 @@ func choose(key: String):
 		"SENSE": sense=(sense+1)%3
 		"SIZE": scale_id=(scale_id+1)%3
 		"ALPHA": alpha_id=(alpha_id+1)%3
-		"IN","OUT": map_range=clampf(map_range*(.65 if key=="IN" else 1.54),25.,224.)
-		"CLEAR":
-			chart.place_pin(scene,Vector2.INF)
-			map_center=chart.eye
-			sync()
 		"TRAVEL":
 			close()
 			scene.transit.toggle()
@@ -324,6 +288,13 @@ func _input(event):
 		else: return
 		get_viewport().set_input_as_handled()
 	if sheet=="": return
+	if atlas and atlas.search.visible and event is InputEventMouse and atlas.search.get_rect().has_point(event.position): return
+	if event is InputEventMouseMotion and atlas and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+		atlas.board.yaw-=event.relative.x*.008
+		atlas.board.pitch=clampf(atlas.board.pitch-event.relative.y*.2,30,85)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and sheet=="ATLAS" and event.pressed:
 			choose("IN" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "OUT")
@@ -333,7 +304,7 @@ func _input(event):
 			tap.pressed=event.pressed
 			handle(tap)
 		get_viewport().set_input_as_handled()
-	if event is InputEventMouseMotion and held_map==0:
+	if event is InputEventMouseMotion and atlas and atlas.fingers.has(0):
 		var pan := InputEventScreenDrag.new()
 		pan.relative=event.relative
 		handle(pan)
@@ -341,12 +312,9 @@ func _input(event):
 
 func handle(event):
 	if sheet=="": return false
-	if event is InputEventScreenDrag:
-		if held_map==event.index:
-			map_center -= event.relative/maxf(map_ppm,.001)
-			map_center = chart.eye+(map_center-chart.eye).limit_length(160.)
-			queue_redraw()
-		return true
+	if atlas:
+		if event is InputEventScreenTouch and atlas.search.visible and atlas.search.get_rect().has_point(event.position) and not atlas.fingers.has(event.index): return false
+		if atlas.handle(self,event): return true
 	if not event is InputEventScreenTouch: return true
 	if event.pressed and not event.canceled:
 		if active_touch!=-1: return true
@@ -355,14 +323,8 @@ func handle(event):
 		selected = ""
 		for k in regions:
 			if regions[k].has_point(event.position): selected=k
-		if sheet=="ATLAS" and map_rect.has_point(event.position):
-			held_map=event.index
 	elif active_touch==event.index:
 		active_touch = -1
 		var tap: bool = not event.canceled and map_previous.distance_to(event.position)<18.
-		if tap and held_map==event.index:
-			chart.place_pin(scene,map_center+(event.position-map_start)/maxf(map_ppm,.001))
-			sync()
-		elif tap and regions.has(selected) and regions[selected].has_point(event.position): choose(selected)
-		held_map=-1
+		if tap and regions.has(selected) and regions[selected].has_point(event.position): choose(selected)
 	return true

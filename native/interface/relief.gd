@@ -1,0 +1,253 @@
+extends SubViewport
+## Independent miniature. The drawing surface and instance buffers live only
+## as long as the sheet. No gameplay nodes or resources enter this World3D.
+const G = preload("geography.gd")
+const ROAD = Color("52606b")
+const WALK = Color("9ba6a4")
+const LINE = Color("e2b571")
+const BLUE = Color("193e59")
+const LAND = Color("788688")
+const GREEN = Color("528675")
+const STONE = Color("c5c8c2")
+const SLATE = Color("8896a3")
+const CONTACT = Color("4a555b")
+var cam := Camera3D.new()
+var city := -1
+var level := -1
+var lod := -1
+var yaw := 0.
+var pitch := 73.
+var flat := false
+var frame := Rect2()
+var window := Rect2()
+var batches := []
+var buffers := []
+var revision := ""
+var count := 0
+var focus_y := 0.
+var pacific := []
+var network := []
+var stamp := []
+var zoom := 100.
+
+func _init():
+	own_world_3d = true
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	render_target_update_mode = UPDATE_DISABLED
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("25323d")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("deebff")
+	env.ambient_light_energy = .93
+	cam.environment = env
+	cam.fov = 31.
+	add_child(cam)
+	cam.current = true
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48,-35,0)
+	sun.light_color = Color("fff4df")
+	sun.light_energy = 2.12
+	add_child(sun)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 1.
+	var crown := CylinderMesh.new()
+	crown.radial_segments = 8
+	crown.rings = 0
+	crown.height = 1.
+	crown.top_radius = .23
+	var roof := PrismMesh.new()
+	for mesh in [BoxMesh.new(),roof,crown]:
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = MultiMesh.new()
+		m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		m.multimesh.use_colors = true
+		m.multimesh.mesh = mesh
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		batches.append(m)
+		buffers.append(PackedFloat32Array())
+
+func block(x: float,z: float,w: float,d: float,h: float,base: float,tone: Color,kind:=0):
+	# TRANSFORM_3D rows followed by linear instance RGBA.
+	buffers[kind].append_array(PackedFloat32Array([w,0,0,x,0,h,0,base+h*.5,0,0,d,z,tone.r,tone.g,tone.b,1]))
+	count+=1
+
+func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Array):
+	var signature := [c,area,center,r,deck,locks.duplicate(),yaw,pitch,flat]
+	if signature==stamp: return
+	stamp = signature
+	frame = area
+	zoom = r
+	var pixels := Vector2i((area.size*minf(1.,1320./area.size.x)).ceil())
+	if size!=pixels: size=pixels
+	focus_y = maxf(0,deck)
+	var aspect := area.size.x/area.size.y
+	var distance := r/tan(deg_to_rad(cam.fov)*.5)
+	var az := Basis(Vector3.UP,yaw)
+	var tilt := PI*.5 if flat else deg_to_rad(pitch)
+	var point := Vector3(center.x,focus_y,center.y)
+	cam.near = maxf(.3,distance*.002)
+	cam.far = distance*5.+400.
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat else Camera3D.PROJECTION_PERSPECTIVE
+	cam.size = r*2.
+	cam.position = point+az*Vector3(0,sin(tilt),cos(tilt))*distance
+	cam.look_at(point,az*Vector3.FORWARD)
+	var detail := 0 if r<143. else (1 if r<693. else 2)
+	var rev := str(locks)
+	var visible_box := Rect2(center,Vector2.ZERO)
+	for edge in [area.position,area.end,Vector2(area.end.x,area.position.y),Vector2(area.position.x,area.end.y)]:
+		visible_box=visible_box.expand(ground(edge))
+	if city!=c or lod!=detail or deck!=level or revision!=rev or not window.encloses(visible_box) or window.size.length()>r*(11.+aspect*6.):
+		window=visible_box.grow(maxf(65.,r*.44))
+		lod=detail
+		city=c
+		level=deck
+		revision=rev
+		rebuild(locks)
+	render_target_update_mode=UPDATE_ONCE
+
+func ground(p: Vector2) -> Vector2:
+	var uv := (p-frame.position)/frame.size*Vector2(size)
+	var a := cam.project_ray_origin(uv)
+	var b := cam.project_ray_normal(uv)
+	return G.xz(a+b*((focus_y-a.y)/b.y))
+
+func screen(p: Vector2,y:=0.) -> Vector2:
+	var v := Vector3(p.x,y,p.y)
+	if cam.is_position_behind(v): return Vector2.INF
+	return frame.position+cam.unproject_position(v)*frame.size/Vector2(size)
+
+func rebuild(locks: Array):
+	count=0
+	for data in buffers: data.clear()
+	if city==4:
+		for a in pacific:
+			var p: Vector3 = a.get_center()
+			if window.has_point(G.xz(p)):
+				block(p.x,p.z,a.size.x,a.size.z,a.size.y,a.position.y,STONE if a.size.y>2 else WALK)
+		for a in network:
+			block(a.position.x,a.position.y,a.size.x,a.size.y,.18,-.22,ROAD)
+	elif city==3:
+		noctis(locks)
+	else:
+		var area: Rect2 = G.LIMIT[city]
+		var center := area.get_center()
+		block(center.x,center.y,area.size.x,area.size.y,1,-1.42,LAND)
+		var keys := G.cover(window,city)
+		for k in keys:
+			var p := Vector2(k)*100.
+			if city==2 and k.y==0:
+				block(p.x,0,100,20,.2,-.28,BLUE)
+				block(p.x,0,8,20,1,-.7,WALK)
+				for side in [-1,1]:
+					block(p.x,side*17,100,13,.22,-.34,WALK)
+					block(p.x,side*30,9,40,.15,-.31,ROAD)
+			else:
+				var width := 10. if k==Vector2i.ZERO else (9. if city==2 else 14.)
+				block(p.x,p.y,width,100,.19,-.35,ROAD)
+				block(p.x,p.y,100,width,.18,-.35,ROAD)
+				if lod<2:
+					block(p.x,p.y,width+6,100,.09,-.35,WALK)
+					block(p.x,p.y,100,width+6,.1,-.35,WALK)
+			if lod==2:
+				var s := G.summary(k)
+				if s.w>0: block(s.x,s.y,62.,16.*s.w,s.z,0,SLATE.lightened(s.w*.066))
+			else: parcels(k)
+		for a in 2:
+			for split in G.region_lines(city)[a]:
+				if a==0: block(split,center.y,1.3,area.size.y,.1,-.08,LINE)
+				else: block(center.x,split,area.size.x,1.3,.1,-.08,LINE)
+		if city==1:
+			rail(7990,0,460,9.61)
+			block(8000,-94,7,7,49,0,LINE)
+			block(8050,-100,100,6,.7,48,WALK)
+		elif city==2:
+			rail(12008,0,600,8.)
+			for z in G.X.STOPS: block(12008,z,12,8,.7,7.4,WALK)
+			for i in 4: block(11926+100*i,(-1 if i%2==0 else 1)*14,8,9,1,0,LINE)
+	for i in batches.size():
+		var mm: MultiMesh = batches[i].multimesh
+		var data: PackedFloat32Array = buffers[i]
+		mm.instance_count=data.size()/16
+		if mm.instance_count: mm.buffer=data
+		batches[i].visibility_range_end = cam.far
+		buffers[i]=PackedFloat32Array()
+
+func rail(x: float,z: float,d: float,y: float):
+	block(x,z,4,d,.9,y,LINE)
+	for j in range(-int(d/2),int(d/2),25): block(x,z+j,1.5,1.6,y,0,CONTACT)
+
+func parcels(k: Vector2i):
+	var row := G.tile(k)
+	var district := G.P.district(k)
+	for i in range(0,row.size(),G.STRIDE):
+		var x := row[i]
+		var z := row[i+1]
+		var w := row[i+2]
+		var d := row[i+3]
+		var h := row[i+4]
+		var style := int(row[i+6])
+		var use := int(row[i+7])
+		var rise := row[i+9]
+		var tone := STONE.lerp(SLATE,.12*(style%6))
+		if use>=G.P.Use.CARGO:
+			block(x,z,w,d,.26,-.34,GREEN if use==G.P.Use.PERGOLA else CONTACT)
+			continue
+		if lod==0: block(x+.5,z+.7,w+2,d+2,.22,-.28,CONTACT)
+		var gap := 6. if use==G.P.Use.FERRY else (5. if use in [1,2,3] else 0.)
+		if gap>0 and lod==0:
+			for a in [-1,1]:
+				for b in [-1,1]: block(x+a*(w*.5-1),z+b*(d*.5-1),1.6,1.6,gap,0,STONE)
+		else: gap=0.
+		block(x,z,w,d,h-gap,gap,tone)
+		if city==2:
+			for plan in G.P.Canal.PLANS[style]:
+				block(x+plan[0],z,plan[1],plan[2],3.15*plan[4],h+3.15*plan[3],SLATE)
+		elif city==1:
+			for j in style+1:
+				var f := maxf(.26,.82-.145*j)
+				block(x,z,w*f,d*f,3.15,h+3.15*j,SLATE.lightened(.12*j))
+			if rise==38.: block(x,z,1.4,1.4,38.,h,LINE)
+		elif city==3: block(x,z,w,d,rise,h,SLATE,2)
+		elif district in [1,2,3,7]:
+			var n := 3 if district==2 else 1
+			for j in n: block(x-w*.5+w*(j+.5)/n,z,w/n,d,rise*.79,h,SLATE,1)
+		else:
+			block(x,z,w*.55,d*.5,3,h,SLATE)
+			if district in [5,6]: block(x,z,2,2,rise-3,h+3,STONE,2)
+	if lod>0: return
+	for a in [-1,1]:
+		for b in [-1,1]:
+			var n := hash(Vector3i(k.x,k.y,a+b*2))
+			if city==1: block(k.x*100+a*11,k.y*100+b*36,4,4,5,0,GREEN,2)
+			if city==0 and (district not in [2,3,6,7] or n%3==0):
+				block(k.x*100+a*(14.25+.31*(n%5)),k.y*100+b*(45.+.35*((n>>3)%5)),4,4,6,0,GREEN,2)
+
+func noctis(locks: Array):
+	if level<=0:
+		for i in 3:
+			var x := 16000+100*i
+			parcels(Vector2i(160+i,0))
+			block(x,23,38,46,3,-3,WALK)
+			block(x,-31,18,16,3,-3,WALK)
+			if not locks.has(Vector2(x,-8)): block(x,-11.5,5,23,1,-1,LINE)
+			block(x+9,53,6,14,1,-1,LINE)
+			block(x,80,56,40,3,-3,LAND)
+			block(x,89,24,18,8,0,STONE)
+			block(x,89,24,18,4,8,SLATE,1)
+			if i<2 and not locks.has(Vector2(x+50,70)): block(x+50,70,44,6,1,-1,LINE)
+		block(16128,21.5,18,5,1,-1,LINE)
+		block(16150,21.5,26,26,3,-3,WALK)
+	block(16146,21.5,5,5,32,0,LINE)
+	if level in [-1,32]:
+		block(16150,21.5,26,26,2,30,STONE)
+		for side in [-1,1]:
+			block(16150,21.5+side*32.5,5,37,1,31,LINE)
+			block(16150,21.5+side*64,28,28,2,30,STONE)
+	if level in [-1,64]: block(16150,21.5,21,21,3,61,SLATE)
