@@ -56,6 +56,8 @@ func _ready():
 	for key in ["normal","pressed","hover","focus","disabled"]:
 		var box:=StyleBoxFlat.new()
 		box.set_corner_radius_all(17)
+		box.content_margin_left=19
+		box.content_margin_right=19
 		box.set_border_width_all(2 if key in ["focus","pressed"] else 1)
 		box.bg_color=Color("263742f7") if key=="normal" else Color("375059ee")
 		box.border_color=Color("68808b84") if key=="normal" else Glass.GOLD
@@ -64,6 +66,7 @@ func _ready():
 	background=ColorRect.new()
 	background.color=Color("0d1822f7")
 	background.mouse_filter=MOUSE_FILTER_IGNORE
+	background.show_behind_parent=true
 	add_child(background)
 	background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	title=label(35,Glass.PEARL)
@@ -157,9 +160,28 @@ func close():
 	page=""
 	screen_changed.emit(page)
 
+func _draw():
+	if not grid: return
+	var a:=grid.position+Vector2(0,-15)
+	var b:=a+Vector2(grid.size.x,0)
+	draw_line(a,b,Color("55656e"),1.)
+	draw_line(a,a+Vector2(78,0),O.accent(),3.)
+	var center:=b-Vector2(36,54)
+	for i in 4:
+		var r:=11.+i*6.
+		draw_arc(center,r,PI*.18*i,PI*(1.16+.16*i),40,O.accent().lerp(Glass.PEARL,.18*i),2.,true)
+
 func add(key:String,a:String,b:String,highlight:=false):
 	var btn:=Button.new()
 	btn.text=O.tr2(a,b)
+	btn.icon=preload("symbols.gd").get_icon(key)
+	if btn.icon:
+		btn.expand_icon=true
+		btn.add_theme_constant_override("icon_max_width",28)
+		btn.add_theme_constant_override("h_separation",14)
+		btn.add_theme_color_override("icon_normal_color",O.accent())
+		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		btn.add_theme_constant_override("outline_size",1)
 	btn.name=key
 	btn.size_flags_horizontal=SIZE_EXPAND_FILL
 	btn.size_flags_vertical=SIZE_EXPAND_FILL
@@ -180,6 +202,8 @@ func go(next:String):
 	grid.columns=2
 	sub.text="NEGRWINTER     /     "+O.tr2("ЧАС ПРИЛИВА","TIDE HOUR")
 	title.text=O.tr2("Час прилива","Tide Hour")
+	sub.add_theme_color_override("font_color",O.accent())
+	background.color=Color("080e15") if O.values.contrast else Color("0d1822f2")
 	foot.text=notice
 	match page:
 		"title","pause":

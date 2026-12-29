@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shared canvas-space artwork. Atlas regions are inset to avoid neighbouring
 ## texels bleeding into controls at fractional DPI. No screen copy or blur.
+const Words=preload("../interface/labels.gd")
 const ATLAS = preload("res://native/mobile/glass.svg")
 const GOLD = Color("ffd788")
 const PEARL = Color("fffaf1")
@@ -40,6 +41,19 @@ static func panel(c: CanvasItem, rect: Rect2, active := false, r := 16):
 	c.draw_style_box(styles[key],rect)
 
 static func text(c: CanvasItem, p: Vector2, value: String, width: float, px := 20, tint := PEARL, centered := false):
+	value=Words.ui(value)
+	if width<8.: return
+	var font:=ThemeDB.fallback_font
+	if value.length()*px*.76>width and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+		px=maxi(15,px-2)
+		if font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+			var low:=0
+			var high:=value.length()
+			while low<high:
+				var n:=ceili((low+high)*.5)
+				if font.get_string_size(value.left(n)+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=width: low=n
+				else: high=n-1
+			value=value.left(low)+"…"
 	var align := HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_LEFT
 	c.draw_string(ThemeDB.fallback_font,p+Vector2(0,px*.34),value,align,width,px,tint)
 

@@ -131,7 +131,12 @@ func _draw():
 		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",case_box.position+Vector2(29,43),38)
 		Glass.text(self,case_box.position+Vector2(55,28),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),255,19)
 		Glass.text(self,case_box.position+Vector2(55,58),book.PEOPLE[book.index] if book.action=="DIALOG" else book.TITLES[book.index],255,17,Glass.GOLD)
-	if desktop: return
+	if desktop:
+		if chart.pin.is_finite():
+			var box:=Rect2(safe.end.x-356,safe.position.y,346,66)
+			Glass.panel(self,box)
+			Glass.text(self,box.position+Vector2(19,33),chart.gps.why if chart.route.is_empty() else "GPS    %d м     "%roundi(chart.gps.metres)+chart.gps.cue,310,19,O.accent())
+		return
 	var p := safe.position
 	var cp := p+Vector2(103,103)
 	chart.draw(self,cp,100.,chart.eye,chart.span)
@@ -140,7 +145,7 @@ func _draw():
 		distance = "   ·   "+(chart.gps.why if chart.route.is_empty() else "%d м  "%roundi(chart.gps.metres)+chart.gps.cue)
 	var label := chart.chapter
 	var subtitle := chart.goal_name
-	var title := "Курьер   ·   "+label
+	var title := O.tr2("Курьер   ·   ","Courier   ·   ")+Glass.Words.ui(label)
 	var progress: float = (scene.mission.stage+1)/4.
 	if scene.districts.active:
 		var city = scene.districts
@@ -158,7 +163,7 @@ func _draw():
 		Glass.text(self,p+Vector2(291,44),tags[mode]+"   ·   "+chart.chapter,380,19)
 		Glass.text(self,p+Vector2(291,87),chart.status.get_slice("\n",1) if "\n" in chart.status else "Возврат на платформу",382,17,Glass.GOLD)
 	else:
-		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,("Пешком"+distance) if distance!="" else label)
+		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(O.tr2("Пешком","Walk")+distance) if distance!="" else label)
 		Glass.stick(self,stick_pos,controller.stick_radius(size),controller.stick)
 	for key in controller.ACTIONS:
 		if key=="ATLAS" or not available(key): continue
@@ -225,7 +230,12 @@ func _exit_tree():
 func option(key: String, rect: Rect2, text: String, active := false):
 	regions[key] = rect
 	Glass.panel(self,rect,active)
-	Glass.text(self,rect.position+Vector2(10,rect.size.y*.5),text,rect.size.x-20,19,Glass.PEARL,true)
+	var glyph:=preload("../interface/symbols.gd").get_icon(key)
+	var pad:=0.
+	if glyph and rect.size.x>=120.:
+		pad=27.
+		draw_texture_rect(glyph,Rect2(rect.position+Vector2(10,rect.size.y*.5-11),Vector2(22,22)),false,O.accent())
+	Glass.text(self,rect.position+Vector2(8+pad,rect.size.y*.5),text,rect.size.x-16-pad,19,Glass.PEARL,true)
 
 func _draw_sheet():
 	if sheet=="ATLAS":
@@ -238,7 +248,7 @@ func _draw_sheet():
 	Glass.panel(self,Rect2(q,panel_size),false,27)
 	draw_rect(Rect2(q+Vector2(25,90),Vector2(w-50,1)),Color("dbca9b71"))
 	var title: String = {"BAG":"ПРЕДМЕТЫ","LOG":"ЖУРНАЛ","PAUSE":"ПАУЗА","ATLAS":"МЕСТНАЯ КАРТА","RESTORE":"КОНТРОЛЬНАЯ ТОЧКА","SECTOR":"ОТКАТ СЕКТОРА"}.get(sheet,"КУРЬЕР")
-	Glass.text(self,q+Vector2(33,46),title+"    /    "+chart.chapter,w-192,23,Glass.GOLD)
+	Glass.text(self,q+Vector2(33,46),Glass.Words.ui(title)+"    /    "+Glass.Words.ui(chart.chapter),w-192,23,Glass.GOLD)
 	option("CLOSE",Rect2(q+Vector2(w-132,3),Vector2(116,86)),"Назад")
 	if sheet in ["SECTOR","RESTORE"]:
 		Glass.text(self,q+Vector2(44,172),"Вернуть состояние объектов? Изменения после контрольной точки будут потеряны.",w-88,19)

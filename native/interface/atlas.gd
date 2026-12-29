@@ -36,7 +36,7 @@ func start(h):
 	path="user://atlas_"+h.scene.save_slot.validate_filename()+".cfg"
 	history.load(path)
 	search=LineEdit.new()
-	search.placeholder_text="Места и районы"
+	search.placeholder_text=Glass.Words.ui("Места и районы")
 	search.visible=false
 	search.add_theme_font_size_override("font_size",21)
 	h.add_child(search)
@@ -183,6 +183,7 @@ func mark(h,point: Vector2,key: String,color:Color):
 func label(h,text:String,point:Vector2,y:float,major:bool):
 	var p:=board.screen(point,y)
 	if not h.map_rect.has_point(p): return
+	text=Glass.Words.ui(text)
 	var px:=20 if major else 16
 	var width:=ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+22
 	var tag:=Rect2(p-Vector2(width*.5,15),Vector2(width,30))
