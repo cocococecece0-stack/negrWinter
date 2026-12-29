@@ -1,0 +1,11 @@
+{
+  "author": "Rob Tuytel",
+  "url": "https://polyhaven.com/a/denim_fabric",
+  "license": "https://polyhaven.com/license",
+  "version": "PR85 8649ecf, 1K",
+  "sha256": {
+    "assets/denim_fabric_diff_1k.jpg": "d6d0254e2c90768482b0be8cfdc16e18117acc92bad00d406fd4b9be24facdec",
+    "assets/denim_fabric_nor_gl_1k.jpg": "de0e9c5ed5cce7dacd50a67be16c6d8b8dc036907638e3702729c2f60296094e",
+    "assets/living/denim_arm.jpg": "2f46deb1894bff05a9416f89ecdc42a33d8f879f5152d18b2e2dc3b6b675eb8e"
+  }
+}

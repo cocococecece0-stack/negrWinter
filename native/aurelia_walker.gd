@@ -148,7 +148,10 @@ func _process(dt: float):
 	if pace<.025 and not busy and dist>23. and (sit_fraction==0. or sit_fraction==1.): interval = .24
 	if tick<interval: return
 	var far := dist>(22. if current_lod=="mobile_far" else 25.)
-	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"))
+	# Keep elbow and facial silhouette through the middle distance. Only
+	# close actors need the independent 1K portraits and detail normals.
+	var compact := mobile and dist>(9. if dormant else 11.)
+	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"),compact)
 	var yaw := global_rotation.y
 	var delta_yaw := 0.
 	if acting.hold:
