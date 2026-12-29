@@ -39,4 +39,9 @@ static func ramp(time: float) -> float:
 
 static func ferry_rider(time: float, start: Vector3, side: float, deck: Vector3) -> Vector3:
 	var dock := start if time<CROSSING*.5 else Vector3(0,.90,-side*12.)
-	return dock.lerp(deck+Vector3.UP*.83,smoothstep(0.,.86,minf(time,CROSSING-time)))
+	# Square up on the quay before the 1.66 m ramp. Entering at the
+	# outside edge of a prompt used to cut diagonally through the rail.
+	var s := minf(time,CROSSING-time)
+	var lip := Vector3(0,.91,signf(dock.z)*10.65)
+	var path := dock.lerp(lip,smoothstep(0.,.285,s))
+	return path.lerp(deck+Vector3.UP*.86,smoothstep(.285,.86,s))

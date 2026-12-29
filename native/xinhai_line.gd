@@ -98,6 +98,7 @@ func setup(manager):
 	city._batch(car,frame,city.basic)
 	city.canal.Terminal.carriage(car)
 	preload("res://native/transport/carriage.gd").install(car,"ExpressRack","Luggage",44.)
+	preload("res://native/transport/river.gd").express(self)
 	car.add_child(passenger)
 	passenger.setup(RED,7,"Dock")
 	passenger.rotation.y = PI*.5

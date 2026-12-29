@@ -21,6 +21,7 @@ var bank := 1.
 var powered := false
 var machine := Node3D.new()
 var boat := Node3D.new()
+var sound := preload("res://native/transport/audio.gd").new()
 var lamp := OmniLight3D.new()
 var glow := StandardMaterial3D.new()
 var display := Label3D.new()
@@ -50,6 +51,7 @@ func setup(manager, id: int):
 	_ferry()
 	city.canal.roofs.marina.dress(self,city.canal.roofs)
 	Bridge.fit(self)
+	preload("res://native/transport/river.gd").ferry(self)
 	_people()
 	city._batch(self,fixed,city.basic)
 	city._batch(self,lit,glow)
@@ -208,7 +210,9 @@ func _physics_process(dt: float):
 		elapsed = minf(DURATION,elapsed+dt)
 		var t := Passage.travel(elapsed,DURATION,Passage.CAST_OFF)
 		Bridge.pose(self,elapsed)
+		var last := boat.position.z
 		boat.position.z = from_side*BERTH*(1.-2.*t)
+		if dt>0.: sound.mechanism(boat,"bow",absf(boat.position.z-last)/dt,Passage.ramp(elapsed))
 		if aboard: city.scene.player.global_position = to_global(Passage.ferry_rider(elapsed,entry,from_side,boat.position))
 		if elapsed>=DURATION:
 			from_side *= -1.
