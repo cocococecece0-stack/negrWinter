@@ -54,6 +54,9 @@ func _step(action: StringName, record: Dictionary):
 		_mark(int(record.get("id",0)))
 		return
 	if action==&"object":
+		var id: String = record.object_id
+		if id.begins_with("interior_v1/") or id.begins_with("meeting_v1/") or id.begins_with("field_notes/"):
+			return
 		# A local correction must not drag later unrelated weather/contacts back.
 		for i in range(world.events.size()-1,-1,-1):
 			var later: Dictionary = world.events[i]

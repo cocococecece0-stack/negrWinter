@@ -5,6 +5,7 @@ var owner
 var fixture
 var armed := 0.
 var held := false
+var returning := 0.
 var home := Transform3D.IDENTITY
 var pose := Transform3D.IDENTITY
 var offset := Vector3.ZERO
@@ -24,10 +25,11 @@ func _interrupt(kind: StringName, ids: Array):
 	if kind!=&"object" or (is_instance_valid(fixture) and ids.has(fixture.key+"study")): clear()
 
 func clear():
-	if held and is_instance_valid(fixture):
+	if (held or returning>0.) and is_instance_valid(fixture):
 		fixture.prop.global_transform = home
 		fixture.dirty = true
 	held = false
+	returning = 0.
 	armed = 0.
 	fixture = null
 
@@ -39,14 +41,30 @@ func put(rewind: bool) -> bool:
 	if not held or not is_instance_valid(fixture): return false
 	var f = fixture
 	clear()
-	if f.target[2]: f.activate(2,rewind)
+	if f.target[2] and f.activate(2,rewind):
+		fixture = f
+		returning = .235
+		f.prop.global_transform = pose
 	owner.player.viewmodel.play_action("rewind" if rewind else "interact")
 	return true
 
 func update(dt: float):
 	if fixture==null: return
 	var p = owner.player
-	if not is_instance_valid(fixture) or fixture!=p.interior_world.active or not fixture.target[2] or not p.interior_world.inside or not p.is_physics_processing() or owner.scene.transit.opened:
+	if not is_instance_valid(fixture) or fixture!=p.interior_world.active or not p.interior_world.inside or not p.is_physics_processing() or owner.scene.transit.opened:
+		clear()
+		return
+	if returning>0.:
+		# Blend back into the original lift animation, then let the stock
+		# fixture seat the item exactly on its authored shelf.
+		returning = maxf(0.,returning-dt)
+		var t := smoothstep(0.,1.,returning/.235)
+		var end: Transform3D = fixture.prop.global_transform
+		fixture.prop.global_transform = end.interpolate_with(pose,t)
+		fixture.dirty = true
+		if returning<=0.: fixture = null
+		return
+	if not fixture.target[2]:
 		clear()
 		return
 	if not held:
@@ -73,6 +91,7 @@ func update(dt: float):
 	var goal: Vector3 = p.ray.global_transform*Vector3(.14,-.18,-.73)
 	goal.y = maxf(goal.y,start.y)
 	var current := pose*offset
+	goal = start+(goal-start).limit_length(1.6)
 	var target := current.move_toward(goal,dt*2.6)
 	# Both the small step and the return path must be clear of partitions.
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state

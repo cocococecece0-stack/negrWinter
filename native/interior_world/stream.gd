@@ -135,7 +135,7 @@ func _display(text: String):
 	hint.show()
 
 func try_use(rewind: bool) -> bool:
-	if player.life and player.life.grip.put(rewind): return true
+	if player.life and (player.life.grip.returning>0. or player.life.grip.put(rewind)): return true
 	if not active or not inside: return false
 	var i: int = active.aim(player)
 	if i<0: return false

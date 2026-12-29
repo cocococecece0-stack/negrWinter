@@ -48,7 +48,7 @@ func notify(text: String, duration := 2.2):
 	until = climate.clock.seconds+duration
 
 func free_hands() -> bool:
-	if grip.held or scene.transit.opened or not player.is_physics_processing() or not player.is_inside_tree(): return false
+	if grip.held or grip.returning>0. or scene.transit.opened or not player.is_physics_processing() or not player.is_inside_tree(): return false
 	var stream = player.interior_world
 	if stream.inside and stream.active and stream.active.aim(player)>=0: return false
 	return player.aimed_id().is_empty()

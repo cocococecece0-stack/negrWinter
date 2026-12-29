@@ -192,8 +192,9 @@ func _exit_tree():
 	batches.clear()
 	_registered = 0
 
-func _state_changed(_id: String, _state: Dictionary):
-	if not active.is_empty(): reset()
+func _state_changed(id: String, _state: Dictionary):
+	if id.begins_with("interior_v1/") or id.begins_with("field_notes/"): return
+	if not active.is_empty() or tape.playing: reset()
 
 func registered_count() -> int:
 	return _registered
