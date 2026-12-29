@@ -53,12 +53,12 @@ func _step(action: StringName, record: Dictionary):
 		record[KEY] = air.cursor()
 		_mark(int(record.get("id",0)))
 		return
-	if action==&"sector":
-		for entry in world.events:
-			var saved = entry.get(KEY)
-			if saved is Array and not saved.is_empty() and saved[0]==region:
-				record = entry
-				break
+	if action==&"object":
+		# A local correction must not drag later unrelated weather/contacts back.
+		for i in range(world.events.size()-1,-1,-1):
+			var later: Dictionary = world.events[i]
+			if later.id==record.id: break
+			if climate.journal.includes(later): return
 	_local(int(record.get("id",-1 if action==&"sector" else 0)))
 	if not air.resume(record.get(KEY)): return
 	# Apply the existing switches before the parent writes its one save.
@@ -66,6 +66,12 @@ func _step(action: StringName, record: Dictionary):
 	match region:
 		0: climate.weather.set_weather(air.mode)
 		1:
+			var tag = record.get("life_v1")
+			if tag is Dictionary:
+				world.progress.aurelia_day = tag.get("day")==true
+				world.progress.aurelia_night = tag.get("night")==true
+				city.chapter.daytime = world.progress.aurelia_day
+				city.chapter.lighting(world.progress.aurelia_night,false)
 			city.chapter.set_rain(air.mode==1,false)
 			world.progress["aurelia_rain"] = air.mode==1
 		2: city.line.sky.select(air.mode)

@@ -157,6 +157,10 @@ func rewind_section(id: String) -> bool:
 	return changed
 
 func rewind_all() -> void:
+	var districts = get_parent().get_node_or_null("Districts")
+	if districts and districts.district!=0:
+		world.rewind_sector()
+		return
 	cascades.clear()
 	world.progress.erase("cascades")
 	world.rewind_sector()

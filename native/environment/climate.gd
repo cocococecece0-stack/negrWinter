@@ -2,6 +2,7 @@ extends Node
 ## One controller per expedition. Authored presets remain the source of truth.
 const Air = preload("res://native/environment/air_mass.gd")
 var history := preload("res://native/environment/history.gd").new()
+var journal := preload("res://native/life/journal.gd").new()
 var clock := preload("res://native/life/clock.gd").new()
 var state := Air.new()
 var scene
@@ -50,6 +51,7 @@ func _ready():
 	props.struck.connect(contact.on_struck)
 	sound.attach(self,props)
 	spray.attach(self)
+	journal.attach(self)
 	history.connect_world(self)
 	_process(0.)
 
