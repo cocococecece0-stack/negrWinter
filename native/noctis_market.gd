@@ -463,7 +463,7 @@ static func distant(body: Node3D, i: int):
 			var x := side*(4.36+3.*j)
 			m.panel(Vector3(x,3.46,-.51),1.42,3.28,Color("ab723a"),M.LIGHT)
 			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),CLOTH[i],M.CLOTH,Basis(Vector3.BACK,side*.23))
-	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,175.)
+	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,0.)
 
 # A workshop has opaque side walls, back and ceiling, with a single north
 # opening. Only suppress trim without shadows. Never touch a gameplay parent.

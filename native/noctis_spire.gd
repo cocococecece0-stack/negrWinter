@@ -49,6 +49,7 @@ static func tower(body: Node3D):
 	# A low-poly shadow volume replaces the seven solid roof tiers.
 	shade.taper(Vector3.UP*44.5,18.5,18.,11.,M.BASALT,M.STONE,4)
 	M.place(body,m.bake(),"BellLantern",193.,shade.bake(true))
+	preload("res://native/horizon/transepts.gd").lantern(body)
 	var lobby := M.new()
 	for s: int in [-1,1]:
 		for x: int in [-8,-4,0,4,8]:
@@ -125,7 +126,8 @@ static func hall(body: Node3D, side: int):
 			truss.taper(at-truss.pose.origin,.44,.29,.2,M.BRONZE,M.METAL,6)
 			fires.append(Transform3D(Basis.from_scale(Vector3.ONE*.71),at+Vector3.UP*.44))
 	preload("res://assets/noctis/kit.gd").place(body,"PR_Cresset","Watchfires",fires,22.,87.)
-	M.place(body,truss.bake(),"Underbridge",125.)
+	M.place(body,truss.bake(),"Underbridge",135.)
+	preload("res://native/horizon/transepts.gd").chapter(body,side)
 
 static func crown(body: Node3D, sky: Node3D):
 	var m := M.new()

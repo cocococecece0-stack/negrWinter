@@ -7,7 +7,7 @@ static func dress(body: Node3D, court: int):
 		var inward := Basis(Vector3.UP,-side*PI*.5)
 		for i in 4:
 			var z := 5.+11.*i
-			var h := 12.+(i+court*2)%4*5.
+			var h := preload("res://native/horizon/parcel.gd").pier(court,int(side),i).extent.y
 			var jamb := Transform3D(inward,Vector3(15.19*side,5.24,z))
 			kit.place(body,"Splay",jamb,92.)
 			# Stop inside the original pier. Opposite banks have mirrored intrados.

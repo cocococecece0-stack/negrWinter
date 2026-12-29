@@ -1,6 +1,7 @@
 extends RefCounted
 ## The cloisters stand outside the 38 m courts. Only the existing bridges
 ## touch the walkable plane. Everything below deck follows its parent.
+const Transepts = preload("res://native/horizon/transepts.gd")
 const M = preload("res://native/noctis_masonry.gd")
 
 static func build(body: Node3D, district: int):
@@ -12,7 +13,7 @@ static func build(body: Node3D, district: int):
 		fabric.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*21.,0,21.5))
 		_gallery(fabric,district,s)
 		for j in 4:
-			var h := 12.+(j+district*2)%4*5.
+			var h := preload("res://native/horizon/parcel.gd").pier(district,s,j).extent.y
 			var origin := Vector3(17.*s,0,5.+j*11.)
 			poses.append(Transform3D(fabric.pose.basis,origin))
 			var head := origin+Vector3.UP*h
@@ -23,6 +24,7 @@ static func build(body: Node3D, district: int):
 				fabric.taper(fabric.pose.affine_inverse()*head+Vector3.UP*1.4,.5,2.28,2.41,M.BRASS,M.METAL)
 	fabric.pose = Transform3D.IDENTITY
 	_sanctum(fabric,district)
+	Transepts.course(fabric,district,false)
 	M.place(body,fabric.bake(),"HighCloister",197.)
 	# Four staggered stone courses, profiled splays and a pair of lights
 	# framing the original responsive strip in the centre of each pier.
@@ -188,7 +190,7 @@ static func _distant(body: Node3D, district: int):
 	var m := M.new()
 	for s: int in [-1,1]:
 		for j in 4:
-			var h := 12.+(j+district*2)%4*5.
+			var h := preload("res://native/horizon/parcel.gd").pier(district,s,j).extent.y
 			var p := Vector3(s*17.,h,5.+11.*j)
 			m.taper(p-Vector3.UP*.48,.97,2.74,2.8,M.ASHLAR,M.STONE,6)
 			m.taper(p+Vector3.UP*.49,7.91,2.8,.03,M.BASALT,M.STONE,6)
@@ -212,4 +214,5 @@ static func _distant(body: Node3D, district: int):
 		m.pinnacle(Vector3(0,19.3,-42),5.,17.)
 	else:
 		m.wheel(Vector3(0,14,-42),4.,.69,M.PANES[district],M.LIGHT,12)
-	m.cluster(body,"DistantCloister",[body.get_node("CourtArcades"),body.get_node("HighCloister")],84.,197.)
+	Transepts.course(m,district,true)
+	m.cluster(body,"DistantCloister",[body.get_node("CourtArcades"),body.get_node("HighCloister")],84.,0.)
