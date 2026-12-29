@@ -34,7 +34,7 @@ var desktop := false
 
 func _ready():
 	scene = controller.get_parent()
-	book = preload("cases.gd").new(scene)
+	book = preload("res://native/campaign/field_book.gd").new(scene)
 	pref.load(PREFS)
 	mirror = bool(pref.get_value("touch","stick_on_right",false))
 	sense = clampi(int(pref.get_value("touch","sensitivity",1)),0,2)
@@ -116,7 +116,7 @@ func _draw():
 		Glass.panel(self,case_box,true)
 		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",case_box.position+Vector2(29,43),38)
 		Glass.text(self,case_box.position+Vector2(55,28),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),255,19)
-		Glass.text(self,case_box.position+Vector2(55,58),book.PEOPLE[book.index] if book.action=="DIALOG" else book.TITLES[book.index],255,17,Glass.GOLD)
+		Glass.text(self,case_box.position+Vector2(55,58),book.subtitle(),255,17,Glass.GOLD)
 	if desktop: return
 	var p := safe.position
 	var cp := p+Vector2(103,103)
@@ -181,6 +181,7 @@ func open(name_: String):
 	queue_redraw()
 
 func close():
+	if sheet=="LINE": book.dismiss()
 	if sheet=="": return
 	sheet = ""
 	get_tree().paused = false
@@ -284,6 +285,9 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if sheet!="":
 			if event.keycode==KEY_ESCAPE: close()
+			elif sheet=="LINE" and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_ENTER]:
+				var k := "KEEP" if event.keycode==KEY_ENTER else "CH"+str(event.keycode-KEY_1)
+				if regions.has(k): choose(k)
 			elif event.keycode in [KEY_1,KEY_2] and sheet=="DIALOG" and book.stage==0:
 				choose("ACCEPT"+str(event.keycode-KEY_1))
 		elif event.keycode==KEY_Y: extra()

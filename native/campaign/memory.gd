@@ -155,6 +155,9 @@ func decide(event: String, choice: int, line: String) -> bool:
 		"rift":
 			next.paths["ending"] = ENDINGS[choice]
 			next.notice = ["Утренний рейс ушёл.","Последние семь минут повторяются.","Орра услышала шесть голосов."][choice]
+		"depart","stay","chorus":
+			next.flags["epilogue"] = true
+			advance = false
 		"answer":
 			next.notice = "Ответ передан. Имена останутся в журнале."
 		"credits":

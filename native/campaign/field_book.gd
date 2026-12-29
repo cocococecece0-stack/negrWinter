@@ -1,0 +1,149 @@
+extends "res://native/mobile/cases.gd"
+## Adapter only. All input, safe areas, pause and navigation stay in the
+## expedition's existing field overlay. Side cases retain the base methods.
+const E = preload("episodes.gd")
+const L = preload("lines.gd")
+const Slots = preload("slots.gd")
+var ticket
+var overlay
+var replay_index := -1
+var slot := -1
+var language := "ru"
+
+func track(chart):
+	super.track(chart)
+	ticket = scene.get_node_or_null("Campaign")
+	if not ticket: return
+	ticket.refresh()
+	if not ticket.tracking: return
+	var live = ticket.cached
+	if not ticket.memory.data.is_empty():
+		if live.marker.is_finite(): chart.goal3 = live.marker
+		if live.goal!="":
+			primary = live.goal
+			chart.goal_name = primary
+	if live.event!="":
+		action = "OPEN_TICKET"
+		tip = live.label+("  %d с"%ceili(live.timer) if live.timer>0. else "")
+
+func subtitle() -> String:
+	if action=="OPEN_TICKET": return E.TITLES[ticket.memory.id()]
+	return PEOPLE[index] if action=="DIALOG" else TITLES[index]
+
+func interrupt():
+	if is_instance_valid(overlay) and overlay.sheet=="LINE": overlay.close()
+	elif is_instance_valid(ticket): ticket.cancel()
+
+func dismiss():
+	if is_instance_valid(ticket): ticket.cancel()
+
+func _line(ui, event: String, key: String=""):
+	if ticket.begin(event,key):
+		overlay = ui
+		ui.open("LINE")
+
+func choose(ui,key: String):
+	if not is_instance_valid(ticket): return super.choose(ui,key)
+	match key:
+		"OPEN_TICKET":
+			ui.sync()
+			_line(ui,ticket.cached.event)
+		"TICKET":
+			ui.sync()
+			replay_index = ticket.memory.data.get("log",[]).size()-1
+			ui.open("TICKET")
+		"START":
+			ticket.tracking = true
+			_line(ui,"spool")
+		"FOLLOW":
+			ticket.tracking = true
+			selected = -2
+			ui.chart.place_pin(scene,Vector2.INF)
+			ui.close()
+		"SIDE":
+			ticket.tracking = false
+			ui.open("LOG")
+		"RELAX":
+			var data: Dictionary = ticket.memory.data.duplicate(true)
+			data.relaxed = not data.relaxed
+			ticket.memory.write(data)
+		"LANG": language = "en" if language=="ru" else "ru"
+		"REWIND_LINE":
+			replay_index = posmod(replay_index-1,ticket.memory.data.log.size())
+		"PLAY_LINE": _line(ui,"replay",ticket.memory.data.log[replay_index].line)
+		"SLOTS": ui.open("SLOTS")
+		"LOAD_TICKET":
+			if ui.chart.aboard or slot<0: return
+			ui.close()
+			Slots.switch.call_deferred(scene,slot)
+		"NO":
+			ticket.confirm = -1
+			ticket.hint = ""
+		"KEEP":
+			if ticket.answer(ticket.confirm,true): ui.close()
+		_:
+			if key in ["CH0","CH1","CH2"]:
+				if ticket.answer(int(key.right(1))): ui.close()
+			elif key in ["SL0","SL1","SL2"]:
+				slot = int(key.right(1))
+				ui.open("SWITCH")
+			else:
+				if key in ["TRACK","STORY"]: ticket.tracking = key=="STORY"
+				super.choose(ui,key)
+
+func _row(ui,q: Vector2,w: float,y: float,keys: Array,labels: Array):
+	var dx := (w-48.)/keys.size()
+	for j in keys.size():
+		ui.option(keys[j],Rect2(q+Vector2(28.+dx*j,y),Vector2(dx-9.,83.)),labels[j],j==0)
+
+func _say(ui,q: Vector2,w: float,y: float,content: String,lines:=3):
+	ui.draw_multiline_string(ThemeDB.fallback_font,q+Vector2(31,y),content,HORIZONTAL_ALIGNMENT_LEFT,w-62,21,lines,G.PEARL)
+
+func draw_page(ui,q: Vector2,w: float,sheet: String):
+	if sheet not in ["TICKET","LINE","SLOTS","SWITCH"]:
+		super.draw_page(ui,q,w,sheet)
+		if sheet=="LOG" and ticket:
+			ui.option("TICKET",Rect2(q+Vector2(w-372,5),Vector2(225,80)),"Обратный билет",true)
+		return
+	var m = ticket.memory
+	if sheet=="LINE" and not ticket.opened.is_empty():
+		var key: String = ticket.opened.line
+		var line: Array = L.LINES[key]
+		G.text(ui,q+Vector2(32,132),E.PEOPLE[line[0]]+"   /   "+E.TITLES[m.id()],w-60,23,G.GOLD)
+		_say(ui,q,w,194,L.text(key,language),4)
+		var hint: String = ticket.hint
+		if key=="spool" and hint=="": hint = "Откат предмета вернёт вещь, Откат сектора — механизмы. Люди помнят слова."
+		if key=="peal" and hint=="": hint = "Удар %d из 3. Фонарь зажигает часы, часы будят пресс."%(int(m.data.sequence)+1)
+		if key=="rift" and hint=="": hint = "Разговоры и улики меняют ответ Орры."
+		_say(ui,q,w,333,hint,2)
+		var labels: Array = ticket.answers()
+		if ticket.confirm!=-1:
+			_row(ui,q,w,420.,["KEEP","NO"],["Закрепить · "+str(labels[ticket.confirm]),"Изменить выбор"])
+		else: _row(ui,q,w,420.,["CH0","CH1","CH2"].slice(0,labels.size()),labels)
+		return
+	if sheet=="SLOTS":
+		_say(ui,q,w,168,"Экспедиции независимы. Пустой слот начнёт историю заново. Возврат в другой слот сохранит его решения.")
+		var names := []
+		for i in 3:
+			var exists := FileAccess.file_exists("user://worlds/%s/%s.json"%[Slots.KEYS[i],scene.world.sector_id])
+			names.append("%d · "%(i+1)+("Текущий" if Slots.KEYS[i]==scene.save_slot else ("Продолжить" if exists else "Новая игра")))
+		_row(ui,q,w,345.,["SL0","SL1","SL2"],names)
+		return
+	if sheet=="SWITCH":
+		_say(ui,q,w,176,"Сохранить текущую экспедицию и открыть слот %d? Сюжет и механизмы останутся в каждом слоте."%(slot+1))
+		_row(ui,q,w,340.,["LOAD_TICKET","SLOTS"],["Перейти","Отмена"])
+		return
+	var log: Array = m.data.get("log",[])
+	G.text(ui,q+Vector2(31,130),str(E.act(m.id())+1)+"   /   "+E.TITLES[m.id()],w-64,23,G.GOLD)
+	_say(ui,q,w,187,m.error if m.error!="" else ticket.cached.goal,2)
+	_say(ui,q,w,262,m.data.get("notice","Два стука. На старой ленте Лики кто-то дышит."),2)
+	var menu := ["START" if m.data.is_empty() else "FOLLOW","SIDE"]
+	var labels := ["Включить" if m.data.is_empty() else "Вести", "Поручения"]
+	if not ui.chart.aboard and not scene.world.transient:
+		menu.append("SLOTS")
+		labels.append("Слоты")
+	_row(ui,q,w,327.,menu,labels)
+	if not log.is_empty():
+		replay_index = clampi(replay_index,0,log.size()-1)
+		_row(ui,q,w,428.,["REWIND_LINE","PLAY_LINE","RELAX","LANG"],["‹ %d / %d"%[replay_index+1,log.size()],
+			E.TITLES[log[replay_index].scene],"Без таймера" if not m.data.relaxed else "С таймером",language.to_upper()])

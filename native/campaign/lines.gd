@@ -39,3 +39,7 @@ const LINES := {
 }
 static func text(key: String, language := "ru") -> String:
 	return LINES[key][3 if language=="en" else 2]
+
+# Reading cue for subtitles and the recording sheet, never an audio length.
+static func duration(key: String) -> float:
+	return clampf(float(text(key).length())/15.,2.,14.)
