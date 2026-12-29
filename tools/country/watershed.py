@@ -35,10 +35,15 @@ for j,(name,width,control) in enumerate(lines):
     pts=f(t)
     x,h,z=pts.T
     bridge= ((j in (0,4,11)) & (z>6310)&(z<6820)) | ((j==1)&(x>5670)&(x<5920)) | (j==5) | ((j==2)&(x>-80)&(x<240)) | ((j==11)&(x>-460)&(x<620))
+    bridge |= (j==11)&(x>-2050)&(x<-1950)
     network.append([name,width,np.c_[pts.round(3),bridge.astype(int)].tolist()])
-    beds.append(np.c_[pts,bridge,np.full(len(x),width)])
+    tangent=np.gradient(pts,t,axis=0)
+    gradient=tangent[:,[0,2]]*tangent[:,1:2]/np.maximum(.0001,np.sum(tangent[:,[0,2]]**2,axis=1)[:,None])
+    beds.append(np.c_[pts,bridge,np.full(len(x),width),gradient])
 beds=np.concatenate(beds)
 tree=cKDTree(beds[:,[0,2]])
+roads=beds[:sum(len(row[2]) for row in network[:11])]
+paving=cKDTree(roads[:,[0,2]])
 (D/'network.tmp').write_text(json.dumps(network,ensure_ascii=False))
 def smooth(a,b,x):
     t=np.clip((x-a)/(b-a),0,1)
@@ -71,7 +76,16 @@ def basin(x,z):
     near=ix<len(beds)
     ids=ix[near]
     t=beds[ids]; ramp=(1-t[:,3])*smooth(71,t[:,4]*.5+8,ds[near])
-    y.flat[near]=y.ravel()[near]*(1-ramp)+(t[:,1]-.23)*ramp
+    deck=t[:,1]+(x.ravel()[near]-t[:,0])*t[:,5]+(z.ravel()[near]-t[:,2])*t[:,6]
+    y.flat[near]=y.ravel()[near]*(1-ramp)+(deck-.24)*ramp
+    # Cut through ridge shoulders underneath the deck. The rail overpass
+    # must not bring its formation or an abutment through the car lane.
+    qs=np.c_[x.ravel()[near],z.ravel()[near]]
+    dist,rid=paving.query(qs,workers=2)
+    r=roads[rid]
+    crown=r[:,1]+(qs[:,0]-r[:,0])*r[:,5]+(qs[:,1]-r[:,2])*r[:,6]
+    amount=smooth(39,r[:,4]*.5+9,dist)
+    y.flat[near]-=np.maximum(0,y.ravel()[near]-crown+.21)*amount
     return y
 with (D/'height.tmp').open('wb') as f:
     for j in range(0,2401,80):

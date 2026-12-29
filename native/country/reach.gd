@@ -126,8 +126,8 @@ func load_around(p:Vector3,velocity:Vector3):
 	_pump()
 	if not land: return
 	# A resumed slot or a fast jump cannot fall through a pending collider.
-	for x in [-13.,13.]:
-		for z in [-13.,13.]:
+	for x in [-60.,60.]:
+		for z in [-60.,60.]:
 			var n:=G.key(q+Vector2(x,z))
 			if desired.get(n)!=5 or (cells.has(n) and cells[n].step==5): continue
 			var s:=Section.new()

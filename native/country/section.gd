@@ -105,7 +105,7 @@ func section(id:int,i:int):
 			quad(a+r+Vector3.UP*.15,a+r+Vector3.UP*.15+u*.076,b+t+Vector3.UP*.15,b+t+Vector3.UP*.15+v*.076,5)
 	if bridge:
 		quad(a+u*w+apron,a-u*w+apron,b+v*w+apron,b-v*w+apron,4)
-		if i%7==0:
+		if i%7==0 and not (id==11 and absf(a.x+2000.)<13.):
 			var foot:=G.height(G.xz(a))-2.
 			if a.y-foot>1.5:
 				for hand in [-.54,.54]:
