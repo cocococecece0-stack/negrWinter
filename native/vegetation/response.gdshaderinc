@@ -26,10 +26,13 @@ vec2 breeze(vec3 p, vec3 root, vec4 wind, vec4 weather, vec4 form, float detail)
 		// flutter in a different band, even at the same world-space root.
 		vec3 arm = p-root;
 		float lag = clamp(dot(arm.xz,arm.xz)*.087,0.,1.);
-		float fork = sin(phase*.79+arm.y*1.43-lag*1.64);
+		// Loaded outer limbs trail the low frequency gust. Wet leaves
+		// shed torsion sooner than the branch loses its broad deflection.
+		float load_lag = weather.x*.38+weather.y*.82;
+		float fork = sin(phase*.79+arm.y*1.43-lag*(1.64+load_lag));
 		shift += wind.xy*(.14*detail*lag*fork);
 		float flutter = sin(phase+dot(arm,vec3(3.1,1.8,2.7))-wind.z*5.7*form.y+lag*fork);
-		shift += vec2(wind.y,-wind.x)*(form.z*detail*flutter);
+		shift += vec2(wind.y,-wind.x)*(form.z*detail*flutter*(1.-.51*load_lag));
 	}
 	float force = clamp(wind.w+mix(weather.z,weather.w,form.x),-.18,1.3);
 	float burden = 1.-weather.x*.11-weather.y*.18;

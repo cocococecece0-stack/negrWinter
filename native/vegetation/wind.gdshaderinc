@@ -17,13 +17,16 @@ vec3 bend_species(vec3 local, mat4 model, float flex, float contact, vec4 form) 
 	if (d2<49.) {
 		// A sampled, damped impulse. A small negative tail gives one rebound.
 		vec2 push = .74*brush(p,flora_body)+.43*brush(p,flora_trail1)
-			+.24*brush(p,flora_trail2)+.075*brush(p,flora_trail3)-form.w*brush(p,flora_trail4);
+			+.24*brush(p,flora_trail2)+.075*brush(p,flora_trail3)
+			-(flora_trail4.w<0. ? .83 : form.w)*brush(p,flora_trail4);
 		// Compress the blade under the foot, then let the tip follow
 		// the trailing samples back up. Zero artist weight pins roots.
 		float crush = min(1.,dot(push,push)*5.4);
 		local.y -= min(max(local.y,0.)*.42,contact*.31*crush);
 		delta += contact*(1.+.14*flora_wind.w)*push;
 	}
+	// Never consume more than half of the measured 68 cm root clearance.
+	delta *= .34*inversesqrt(max(.1156,dot(delta,delta)));
 	delta *= 1.-smoothstep(2304.,8100.,d2);
 	// Pull horizontal metres back through the instance yaw and nonuniform scale.
 	vec2 x = model[0].xz;

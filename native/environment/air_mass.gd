@@ -25,6 +25,7 @@ var elapsed := 0.
 var region := -1
 var mode := -1
 var phase := ""
+var sequence := 0.
 var _speed := 0.
 var _angle := 0.
 
@@ -44,7 +45,12 @@ var slush := 0.
 var visibility_m := 300.
 var melt_mm_h := 0.
 
-func bind(progress: Dictionary):
+func bind(progress: Dictionary, slot := "slot_01"):
+	var seed_value = progress.get("front_seed",null)
+	if not (seed_value is float or seed_value is int) or not is_finite(seed_value):
+		seed_value = slot.hash() & 65535
+	progress["front_seed"] = clampi(int(seed_value),0,65535)
+	sequence = float(progress["front_seed"])*TAU/65536.
 	var saved = progress.get(KEY)
 	if saved is Array and saved.size()==4:
 		for zone in 4:
@@ -207,9 +213,9 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 	temperature = lerpf(temperature,heat,blend)
 	_speed = lerpf(_speed,speed,blend)
 	_angle = lerp_angle(_angle,direction,blend)
-	var peak := sin(elapsed*.86+.8*sin(elapsed*.37))*.49+sin(elapsed*1.73+.4)*.25
+	var peak := sin(elapsed*.86+.8*sin(elapsed*.37+sequence))*.49+sin(elapsed*1.73+.4+sequence)*.25
 	gust = smoothstep(-.2,.72,peak)*clampf(_speed/7.,0.,1.)
-	wind_velocity = Vector2.from_angle(_angle+.23*sin(elapsed*.58)+.085*sin(elapsed*2.1))*minf(18.,_speed*(.88+.54*gust))
+	wind_velocity = Vector2.from_angle(_angle+.23*sin(elapsed*.58)+.085*sin(elapsed*2.1+sequence))*minf(18.,_speed*(.88+.54*gust))
 	visibility_m = lerpf(346.,59.,mist)
 	wet_seconds = wet_seconds+dt if rain_mm_h+snow_mm_h>.12 else 0.
 	var melt_rate := 0.
@@ -228,3 +234,21 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 	wetness = sqrt(film_mm[zone]/FILM_MM)
 	ice = sqrt(ice_mm/.18)
 	slush = wetness*smoothstep(-1.4,1.8,temperature)*smoothstep(0.,.31,snow_cover)
+
+# One compact cursor on a real gameplay event. No per-tick history.
+func cursor() -> Array:
+	var data := [region,mode,film_mm[region]]
+	for key in FIELDS: data.append(get(key))
+	return data
+
+func resume(data: Variant) -> bool:
+	if not data is Array or data.size()!=3+FIELDS.size(): return false
+	for value in data:
+		if not (value is float or value is int) or not is_finite(value): return false
+	if data[0]!=region or data[1]<0 or data[1]>LIMITS[region]: return false
+	for i in FIELDS.size():
+		set(FIELDS[i],clampf(data[i+3],MINIMUM[i],MAXIMUM[i]))
+	mode = int(data[1])
+	film_mm[region] = clampf(data[2],0.,FILM_MM)
+	step(region,mode,0.)
+	return true

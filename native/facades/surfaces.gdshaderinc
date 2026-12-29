@@ -5,7 +5,10 @@
 uniform sampler2DArray plate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray finish_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray rooms : source_color, repeat_disable, filter_linear_mipmap;
+#include "res://native/environment/conditions.gdshaderinc"
 uniform float rain = 0.;
+// The switch requests a preset. Water really arrives and drains on the shared clock.
+float retained_film() { return min(1.,world_film.y+.083*rain*world_film.x); }
 
 float repeat_metres(float layer) {
 	if(layer==0.) return 1.9;

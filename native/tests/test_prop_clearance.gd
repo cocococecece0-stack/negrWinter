@@ -15,7 +15,7 @@ func _visible(kind: String) -> Props.Item:
 			if item.kind==kind and item.node.is_visible_in_tree(): return item
 	return null
 
-func _measure(item: Props.Item, hz: int, sign_z: float) -> float:
+func _measure(item: Props.Item, hz: int, sign_z: float, turn := false) -> float:
 	Engine.physics_ticks_per_second = hz
 	var wall := StaticBody3D.new()
 	var strip := CollisionShape3D.new()
@@ -30,17 +30,21 @@ func _measure(item: Props.Item, hz: int, sign_z: float) -> float:
 	var peak := 0.
 	for j in 3: await physics_frame
 	pool.reset()
-	assert(pool._strike(item,item.axes*Vector3.BACK*24.))
+	assert(pool._strike(item,item.axes*Vector3.BACK*(3.55 if turn else 24.)))
 	for j in hz*4:
 		await physics_frame
 		pool.simulate(1./hz,item.centre+Vector3.UP*4.)
+		if turn and j==0:
+			# A second, glancing push after separation while the first
+			# spring still has momentum towards the partition.
+			assert(pool._strike(item,item.axes*Vector3.RIGHT*6.))
 		var bounds := (ref_frame*item.last_pose*item.box)
 		assert(bounds.position.y>=start.position.y-.001)
 		var edge := bounds.end.z-start.end.z if sign_z>0. else start.position.z-bounds.position.z
 		peak = maxf(peak,edge)
 		if pool.active_count()==0: break
 	assert(item.last_pose==item.rest and pool.active_count()==0)
-	print("CLEARANCE ",item.kind," ",hz," Hz side ",sign_z," stroke ",peak," m")
+	print("CLEARANCE ",item.kind," ",hz," Hz side ",sign_z," turn ",turn," stroke ",peak," m")
 	wall.free()
 	return peak
 
@@ -71,6 +75,8 @@ func _run():
 				var movement := await _measure(item,rate,side)
 				if side>0.: assert(movement>.001)
 				worst = maxf(worst,movement)
+			if item.kind=="Sack":
+				worst = maxf(worst,await _measure(item,rate,1.,true))
 	Engine.physics_ticks_per_second = 60
 	if worst>GAP+.001:
 		printerr("FAIL lateral penetration ",worst-GAP," m")

@@ -10,6 +10,8 @@ uniform sampler2D cement_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D aggregate_arm : repeat_enable, filter_linear_mipmap;
+uniform vec3 horizon : source_color;
+uniform vec3 zenith : source_color;
 uniform float rain = 0.;
 uniform bool night = false;
 uniform bool economy = false;
@@ -251,6 +253,10 @@ void fragment() {
 			depth = .78;
 		}
 	}
+	// Only low-roughness pools see the sky grazing along the street.
+	float sheen = (1.-smoothstep(.11,.34,rough))*close_up;
+	float facing = clamp(dot(VIEW,NORMAL)+.22*(bump.x-.5),0.,1.);
+	EMISSION = mix(horizon,zenith,facing)*sheen*.084*(1.-facing);
 	ALBEDO = color;
 	AO = mix(1.,arm.r,close_up);
 	METALLIC = alloy;

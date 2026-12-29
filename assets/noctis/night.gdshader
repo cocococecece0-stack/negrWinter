@@ -181,7 +181,19 @@ void fragment() {
 		float water = (1.-field.r)*.92+field.g*.55+joint*.5+edge*.13;
 		float reserve = noctis_rain(site);
 		damp = smoothstep(.812-.145*reserve,1.05-.073*reserve,water)*(.27+.73*reserve)*(aisle<0. ? .15 : 1.);
-		float pool = smoothstep(1.01,1.18,water)*damp;
+		float level = smoothstep(.88,.994,n.y);
+		float pool = smoothstep(1.01,1.18,water)*damp*level;
+		// Small channels follow photographed mortar cavities and decline.
+		// Keep the cold retained film after the rain-driven motion stops.
+		float seam = smoothstep(.13,.51,joint)*reserve*near;
+		float rivulet = seam*world_film.x;
+		if (seam>.01) {
+			float down = dot(site.xz,n.xz+vec2(.13,.27));
+			float roll = sin(TIME*4.8-down*27.+field.g*6.);
+			bump.xy += vec2(.037,.062)*roll*rivulet;
+			damp = max(damp,seam*.72);
+			pool = max(pool,seam*level*smoothstep(.55,.91,reserve)*.76);
+		}
 		base = mix(base,vec3(dot(base,vec3(.3,.58,.12))),.68)*vec3(.78,.79,.81);
 		base *= (1.-.36*damp)*(1.-.52*contact);
 		orm.r *= 1.-.5*contact;
@@ -202,7 +214,8 @@ void fragment() {
 				vec3 dir = l*inversesqrt(d);
 				float lateral = dot(ray.xz,vec2(dir.z,-dir.x));
 				float e = max(0.,1.-dot(ray,dir));
-				float shape = 1./(1.+e*53.+lateral*lateral*350.);
+				float focus = mix(.81,1.41,pool);
+				float shape = focus/(1.+(e*53.+lateral*lateral*350.)*focus);
 				glow += vec3(1.,.415,.133)*damp*near*spill[j].w*shape*shape*21./(1.+.18*d);
 			}
 		}
@@ -219,10 +232,21 @@ void fragment() {
 		float foot = (1.-smoothstep(.02,.76,site.y-floor_y))*step(floor_y-.1,site.y);
 		vec3 stain = PLATE(trim_diff,p*vec2(.127,.067),vec2(.5));
 		shade *= mix(.86,1.09,smoothstep(.032,.34,stain.g));
+		// Vertical seepage occupies narrow, wind-facing channels; the
+		// streak inherits its width and breaks from the scanned ARM plate.
+		float runoff = noctis_rain(site)*near*(1.-smoothstep(.18,.83,a.y));
+		if (runoff>.01) {
+			vec2 line = vec2(p.x*.86+(.5-bump.x)*.031,site.y*.038);
+			float track = 1.-texture(wall_arm,line).r;
+			float stream = smoothstep(.12,.48,track+(.5-orm.r)*.09)*runoff;
+			shade *= 1.-.19*stream;
+			bump.y += .046*stream*world_film.x*sin(site.y*16.+TIME*5.+track);
+			orm.g = mix(orm.g,.36,stream);
+		}
 		float moss = foot*clamp((1.-orm.r)*2.4+stain.g*1.9,.05,.96);
 		base = mix(vec3(.89,.875,.86)*grey,base,clamp(stain.r*2.4,.12,.62))*(.54+1.23*shade);
 		base = mix(base,stain*vec3(.42,.51,.31),moss);
-		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70,.9)-.21*moss,0.);
+		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70-.24*runoff,.9)-.21*moss,0.);
 		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.13*near;
 	}
 	weather_finish(kind,noctis_rain(site),n,base,orm);

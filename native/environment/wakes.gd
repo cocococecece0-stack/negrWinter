@@ -39,10 +39,13 @@ func update(city, p: Vector3, dt: float):
 			travelled[i] = 0.
 			continue
 		travelled[i] += absf(delta)
-		if travelled[i]>.83:
-			# Alternating port and starboard stern contacts follow the real ferry.
-			hit(Vector2(origin+(-1.58 if hits%2 else 1.58),fleet[i]-signf(delta)*1.93),.84)
-			travelled[i] = 0.
+		# Preserve residual metres and interpolate each actual crossing. A
+		# short frame no longer steals distance from the following packet.
+		while travelled[i]>=.83:
+			travelled[i] -= .83
+			var stern := fleet[i]-signf(delta)*(1.93+travelled[i])
+			var speed := absf(delta)/maxf(dt,.001)
+			hit(Vector2(origin+(-1.58 if hits%2 else 1.58),stern),.42+.46*smoothstep(.16,3.7,speed))
 	previous = fleet
 	if not live: return
 	live = false
