@@ -34,5 +34,9 @@ func sample(w, flow, reverse: bool, moving: Vector4, wet: bool, dark: bool):
 		if w.feet.active: w.feet.reset()
 	w.acting.reversing = reverse
 	w.acting.hold = reverse
-	w.acting.exposure = float(wet)
+	var route = flow.visit
+	var visitor: bool = route and w.acting.index==FLOW.Visit.SLOT
+	var sheltered: bool = visitor and route.point(moving.x).y>route.threshold+.5
+	w.acting.activity.context = &"signal" if not visitor and moving.y<.05 else &""
+	w.acting.exposure = float(wet and not sheltered)
 	w.acting.late = dark

@@ -2,6 +2,7 @@ extends RefCounted
 ## Masked layers for the expedition skeleton. No track controls the capsule.
 const CLIPS: AnimationLibrary = preload("res://assets/human_v3/actions.tres")
 const UPPER = [1,2,9,10,11,12]
+var activity := preload("res://native/living/people_v4/activity.gd").new()
 var index := 0
 var rate := 1.
 var previous_sit := 0.
@@ -74,6 +75,14 @@ func arms(w, pose: Array, sit: float, dt: float):
 		overlay(pose,&"rest",fposmod(elapsed/1.667,1.),settled)
 		if talk>.001: overlay(pose,&"chat",fposmod(elapsed/2.933,1.),talk*settled)
 		if sit>=1.: action = &"chat" if talk>.5 else &"rest"
+	if not w.dormant:
+		activity.apply(w,pose,self,sit,dt)
+		# Quiet shifts of weight and breath use independent frequencies.
+		var rest: float = still*(1.-w.work)*(1.-interest)
+		if rest>.002:
+			pose[1] = Quaternion(Vector3.RIGHT,.012*sin(elapsed*1.68)*rest)*pose[1]
+			pose[2] = Quaternion(Vector3.UP,.043*sin(elapsed*.83)*rest)*pose[2]
+			pose[13].x+=.009*sin(elapsed*.94)*rest*(1.-sit)
 	# Gaze leads the turn, then the torso follows it. Both are additive.
 	pose[1] = Quaternion(Vector3.UP,.21*w.looking-.19*w.lag)*pose[1]
 	if braced>.001:
