@@ -156,6 +156,7 @@ func _front(m: Kit, plan: int, open: bool):
 	if open: return
 	for i in 6:
 		var x := (i-2.5)*4.3
+		preload("res://native/urban_art/bund.gd").sign(m,x,plan,i)
 		var fan := plan==3 or ((plan==1 or plan==5) and i%3==1)
 		var door := (i+plan)%3==1
 		var foot := .46+.075*(plan%3)

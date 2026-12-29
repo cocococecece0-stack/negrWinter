@@ -67,7 +67,27 @@ func _crate(at: Vector3, width: float, height: float, depth: float, paint: Color
 		for edge: float in [-1.,1.]:
 			box(rim+Vector3((x-.06)*edge,0,0),Vector3(.116,height,.115),paint,METAL)
 			box(rim+Vector3(0,(y-.063)*edge,0),Vector3(width,.126,.107),paint,METAL)
-		var count := int(width/.31)
+		# Refrigerated reefers and braced hazardous-goods racks share the
+		# dry containers' shipping envelope, shoes and original hit boxes.
+		var refrigerated := uid%3==1 and side<0.
+		var braced := uid%3==0 and side<0.
+		var count := 0 if refrigerated or braced else int(width/.31)
+		if refrigerated:
+			box(rim,Vector3(width-.31,height-.33,.083),CHARCOAL,METAL)
+			for edge: float in [-1.,1.]:
+				box(rim+Vector3(edge*(x-.24),0,-.048),Vector3(.158,height-.31,.079),STEEL,OXIDE)
+			fine_detail = true
+			for k in 9:
+				var blade := rim+Vector3(0,(k-4)*(height-.52)/9.,-.053)
+				box(blade,Vector3(width-.64,.092,.066),STEEL,METAL,Basis(Vector3.RIGHT,.59))
+		if braced:
+			for hand: float in [-1.,1.]:
+				var foot := rim+Vector3(hand*(x-.118),-y+.104,-.024)
+				beam(foot,rim+Vector3(0,y-.11,-.024),.114,.096,paint,OXIDE)
+			fine_detail = true
+			for k in 5:
+				var line := rim+Vector3(0,(k-2)*height*.15,-.017)
+				box(line,Vector3(width-.29,.048,.049),paint.darkened(.21),OXIDE)
 		fine_detail = true
 		for j in count:
 			var rib := rim+Vector3((j+.5-count*.5)*(width-.24)/count,0,-side*.042)
