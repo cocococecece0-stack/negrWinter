@@ -44,6 +44,11 @@ func _run():
 	await _at(Vector3(-15,.94,-4),true,true)
 	await _at(city.STOPS[0]+Vector3.UP*.81,true,false)
 	await _at(Vector3(0,.81,21),false,false)
+	for j in 136: climate._process(.5)
+	assert(climate.state.temperature>2. and climate.showers.drizzle.visible)
+	await _at(Vector3(-15,.94,-4),true,true)
+	assert(not climate.showers.drizzle.visible)
+	await _at(Vector3(0,.81,21),false,false)
 	var sun = demo.weather_sun
 	var start: float = sun.light_energy
 	climate.weather.set_weather(2)
@@ -54,9 +59,15 @@ func _run():
 	assert(is_equal_approx(sun.light_energy,end))
 	assert(city.travel(8))
 	city.chapter.set_rain(true)
+	await _at(Vector3(8012.7,.81,-27.8),true,false)
+	var stop: Vector4 = city.basic.get_shader_parameter("stop_roof")
+	assert(stop==city.chapter.rain_material.get_shader_parameter("shelter"))
+	assert(city.basic.get_shader_parameter("covered_walks")==city.chapter.roofs)
+	assert(not climate.showers.drizzle.visible)
 	await _at(Vector3(8003,.81,32),false,false)
+	var hits: int = climate.spray.totals.x
 	for j in 45: await physics_frame
-	assert(climate.spray.totals.x>0)
+	assert(climate.spray.totals.x>hits)
 	climate.daylight.thunder.connect(func(_p): claps+=1)
 	for j in 308: climate._process(.1)
 	assert(claps==0 and climate.daylight.thunder_left>0.)

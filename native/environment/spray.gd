@@ -82,7 +82,7 @@ func update(climate, camera: Camera3D, dt: float):
 		ahead.y = 0.
 		var scatter := ahead.normalized().rotated(Vector3.UP,1.29*(fposmod(.618034*beat,1.)-.5))
 		var sample := eye+scatter*(1.2+fposmod(.317*beat,1.)*4.8)
-		if not climate.canopy.awning(sample) and not climate.canopy.hall(sample):
+		if not climate.canopy.dry(sample):
 			ray.from = sample+Vector3.UP*19.
 			ray.to = sample-Vector3.UP*3.05
 			var hit := get_world_3d().direct_space_state.intersect_ray(ray)

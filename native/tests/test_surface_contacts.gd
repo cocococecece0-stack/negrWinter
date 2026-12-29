@@ -70,6 +70,7 @@ func _run():
 	var hits: int = layer.impacts
 	for i in 145: await physics_frame
 	print("Ferry wakes ",layer.wakes.hits)
+	assert(demo.get_node("Climate").canopy.blocked)
 	assert(layer.wakes.hits>3 and layer.wakes.live and layer.impacts==hits)
 	var input: PackedVector4Array = city.canal.water.get_shader_parameter("surface_hits")
 	assert(input.size()==4 and input[0].w>0. and input[0].z<2.2)

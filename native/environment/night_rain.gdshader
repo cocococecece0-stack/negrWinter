@@ -16,9 +16,10 @@ void vertex() {
 void fragment() {
 	float side = abs(mod(site.x+50.,100.)-50.);
 	if (site.y<-.09) discard;
-	if (side<12.5 && abs(site.z-89.)<10. && site.y<8.25) discard;
-	if (abs(side-19.)<2.54 && abs(site.z-86.)<11.2 && abs(mod(site.z-78.+4.,8.)-4.)<3.2 && site.y<4.2) discard;
+	if (site.x<6500. && abs(side-15.)<4. && (abs(site.z+4.)<3.5 || abs(site.z-5.)<3.5) && site.y<6.) discard;
+	if (site.x>15000. && side<12.5 && abs(site.z-89.)<10. && site.y<8.25) discard;
+	if (site.x>15000. && abs(side-19.)<2.54 && abs(site.z-86.)<11.2 && abs(mod(site.z-78.+4.,8.)-4.)<3.2 && site.y<4.2) discard;
 	vec2 edge = abs(2.*UV-1.);
-	ALBEDO = vec3(.23,.31,.42);
+	ALBEDO = site.x>15000. ? vec3(.23,.31,.42) : vec3(.53,.61,.67);
 	ALPHA = coverage*(1.-smoothstep(.04,1.,edge.x))*(1.-smoothstep(.31,1.,edge.y));
 }

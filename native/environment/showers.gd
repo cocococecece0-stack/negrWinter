@@ -1,8 +1,9 @@
 extends RefCounted
 const Profile = preload("res://native/morozov_visual_profile.gd")
 var night: GPUParticles3D
+var drizzle: GPUParticles3D
 
-func _shower(scene) -> GPUParticles3D:
+func _shower(parent) -> GPUParticles3D:
 	var rain := GPUParticles3D.new()
 	rain.name = "ColdRain"
 	rain.amount = 318 if Profile.mobile() else 636
@@ -24,7 +25,7 @@ func _shower(scene) -> GPUParticles3D:
 	mat.shader = preload("res://native/environment/night_rain.gdshader")
 	drop.material = mat
 	rain.draw_pass_1 = drop
-	scene.districts.night_city.add_child(rain)
+	parent.add_child(rain)
 	return rain
 
 func apply(climate, eye: Vector3):
@@ -32,26 +33,33 @@ func apply(climate, eye: Vector3):
 	var city = scene.districts
 	var velocity: Vector2 = climate.wind_velocity
 	var exposed := 0. if climate.canopy.blocked else 1.
+	var drops: GPUParticles3D
+	if drizzle and climate.state.region!=0 and drizzle.visible:
+		drizzle.hide()
+		drizzle.emitting = false
 	if climate.state.region==0:
 		var snow: GPUParticles3D = climate.weather.snowfall.particles
 		snow.amount_ratio = exposed*climate.snowfall
 		snow.visible = snow.amount_ratio>.001
 		snow.process_material.gravity = Vector3(.095*velocity.x,-.44,.095*velocity.y)
 		snow.process_material.direction = Vector3(velocity.x*.054,-1.,velocity.y*.054).normalized()
-		return
-	var drops: GPUParticles3D
-	if city.night_city:
+		if not drizzle:
+			if climate.rainfall<.01: return
+			drizzle = _shower(climate)
+		drops = drizzle
+	elif city.night_city:
 		if not is_instance_valid(night) or night.get_parent()!=city.night_city:
 			if climate.rainfall<.01: return
-			night = _shower(scene)
+			night = _shower(city.night_city)
 		drops = night
+	else:
+		drops = city.chapter.rain if city.aurelia else city.line.sky.rain
+	if not drops: return
+	if city.night_city or climate.state.region==0:
 		drops.visible = exposed>0. and climate.rainfall>.01
 		if drops.emitting!=drops.visible: drops.emitting = drops.visible
 		drops.global_position = eye+Vector3.UP*7.
 	else:
-		drops = city.chapter.rain if city.aurelia else city.line.sky.rain
-	if not drops: return
-	if not city.night_city:
 		# A preset disables its emitter immediately. Let the last shower
 		# taper out with the live front and hide existing particles indoors.
 		var wet: bool = city.chapter.raining if city.aurelia else city.line.sky.mode==3

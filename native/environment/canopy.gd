@@ -7,6 +7,11 @@ var roof := AABB()
 var last := Vector3.INF
 var timeout := 0.
 var edge := Vector3.INF
+var grid := Vector2i(-999,-999)
+var walks := PackedVector4Array()
+var stop := Vector4.ZERO
+var boat := Vector3.INF
+var train := Vector3.INF
 
 static func inside_box(p: Vector3, at: Vector3, extents: Vector3) -> bool:
 	var delta := (p-at).abs()
@@ -34,23 +39,57 @@ static func awning(p: Vector3) -> bool:
 			if absf(q.z-20.*bank)<2.16 and absf(wrapf(q.x,-50.,50.)+19.9)<4.3 and q.y<6.7: return true
 	return false
 
+static func under(p: Vector3, rect: Vector4) -> bool:
+	return absf(p.x-rect.x)<rect.z and absf(p.z-rect.y)<rect.w
+
+func dry(p: Vector3) -> bool:
+	if hall(p) or awning(p): return true
+	if p.x>6500. and p.x<10000.:
+		if p.y<3.11 and under(p,stop): return true
+		if p.y<8.14 and absf(p.x-7990.)<2.01 and absf(p.z)<230.: return true
+		if p.y<5.:
+			for rect in walks:
+				if under(p,rect): return true
+	if p.y<2.84 and absf(p.x-boat.x)<2.19 and absf(p.z-boat.z)<2.07: return true
+	return p.y<11.05 and absf(p.x-train.x)<1.62 and absf(p.z-train.z)<5.
+
 func sample(scene, p: Vector3, dt: float):
 	timeout -= dt
 	if last.distance_squared_to(p)<.013 and timeout>0.: return
 	timeout = .135
 	last = p
 	inside = hall(p)
-	if scene.districts.aurelia:
+	var city = scene.districts
+	boat = Vector3.INF
+	train = Vector3.INF
+	if city.xinhai:
+		var port = city.canal.port(city)
+		if port: boat = port.boat.global_position
+		train = city.line.car.global_position
+	if city.aurelia:
+		var chapter = city.chapter
+		# Reuse the 10 m cache even after a shower while paving drains.
+		chapter._update_roofs(p)
+		if grid!=chapter.rain_grid:
+			grid = chapter.rain_grid
+			walks = chapter.roofs
+			stop = chapter.rain_material.get_shader_parameter("shelter")
+			city.basic.set_shader_parameter("covered_walks",walks)
+			city.basic.set_shader_parameter("stop_roof",stop)
 		var tile = scene.districts.tiles.get(scene.districts.center)
 		if tile and tile.has_meta("openings"):
 			for room: AABB in tile.get_meta("openings"):
 				if room.has_point(p): inside = true
-	blocked = inside or awning(p)
+	else:
+		grid = Vector2i(-999,-999)
+	blocked = inside or dry(p)
 	roof = AABB()
 	edge = Vector3.INF
 	# Lip of the existing pavilion and the low hem of each market sail.
 	# Snap outlets to fixed stations on the authored edge.
-	if absf(p.x-11980.)<10. and absf(p.z+300.)<8. and p.y<5.3:
+	if city.aurelia and absf(p.x-stop.x)<4. and absf(p.z-stop.y)<3.25 and p.y<3.1:
+		edge = Vector3(stop.x-1.18,3.09,stop.y+2.86)
+	elif absf(p.x-11980.)<10. and absf(p.z+300.)<8. and p.y<5.3:
 		var side := 1. if p.x>=11980. else -1.
 		edge = Vector3(11980.+side*7.34,5.29,clampf(snappedf(p.z,2.),-304.,-296.))
 	elif p.x>15970. and p.x<16230. and absf(p.z-86.)<11.2:
