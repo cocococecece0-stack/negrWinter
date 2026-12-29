@@ -37,23 +37,10 @@ func run():
 	city.signals=255
 	demo.world.progress.merge({"relays":255,"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7},true)
 	G.prepare()
-	hud.open("ATLAS")
-	hud.atlas.fit(hud)
-	hud.queue_redraw()
-	await shot("01-world-atlas")
-	hud.atlas.board.yaw=.30
-	hud.atlas.board.pitch=53.
-	hud.queue_redraw()
-	await shot("02-world-atlas-angle")
-	hud.close()
-	await frames(6)
 	cam=Camera3D.new()
 	cam.far=1500.
 	cam.fov=64.
 	demo.add_child(cam)
-	await view("03-village",Vector3(-1234,-5,6232),Vector3(-1258,6,6208),Vector3(-1210,-1,6250))
-	await view("04-lighthouse",Vector3(1054,-22,8180),Vector3(1017,-5,8135),Vector3(1059,-4,8180))
-	await view("05-radar",Vector3(5988,219,4090),Vector3(5943,235,4054),Vector3(5990,232,4090))
 	await view("06-delta",Vector3(180,-30,7160),Vector3(150,-10,7120),Vector3(180,-25,7180))
 	await view("07-canyon",Vector3(5730,8,2620),Vector3(5720,32,2580),Vector3(5840,21,2730))
 	var pt:Vector3=G.tracks[0][G.tracks[0].size()/2]
