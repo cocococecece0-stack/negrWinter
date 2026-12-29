@@ -96,6 +96,7 @@ func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: fl
 	if close!=(van.mesh==near): van.mesh = near if close else far
 	var mat := van.material_override as ShaderMaterial
 	mat.set_shader_parameter("braking",float(brake))
+	mat.set_shader_parameter("rain",float(wet))
 	mat.set_shader_parameter("reverse",float(yard and step<0.))
 	if close:
 		mat.set_shader_parameter("roll",spin[i])
@@ -110,7 +111,7 @@ static func clearance(p: Vector3, eye: Vector3, sign_x: float) -> float:
 	if ahead<0. or eye.y>3. or absf(eye.z-p.z)>1.97: return INF
 	return maxf(0.,ahead-3.41)
 
-func yard_step(dt: float, eye: Vector3, running: bool):
+func yard_step(dt: float, eye: Vector3, running: bool, wet := false):
 	if eye.distance_squared_to(Vector3(32,0,0))>LIMIT*LIMIT:
 		_hide()
 		return
@@ -132,7 +133,7 @@ func yard_step(dt: float, eye: Vector3, running: bool):
 		speed[0] = 0.
 	elif step>=clear: speed[0] = 0.
 	station[0] += direction*step
-	_present(0,Vector3(station[0],-.086,0),eye,-direction*step,braking,dt)
+	_present(0,Vector3(station[0],-.086,0),eye,-direction*step,braking,dt,wet)
 	if step>=gap: direction = -direction
 
 func _physics_process(dt: float):

@@ -11,6 +11,9 @@ uniform sampler2D slab_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slab_arm : repeat_enable, filter_linear_mipmap;
 uniform sampler2D deck : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D deck_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+// Non-zero only for the existing HX 07 bridge. Other instances of
+// the yard material retain their imported local coordinates.
+instance uniform vec2 hoist;
 uniform bool night;
 uniform bool wet;
 uniform vec3 horizon : source_color;
@@ -21,6 +24,17 @@ varying flat float kind;
 varying flat vec3 paint;
 
 void vertex(){
+	if (hoist.y>0. || hoist.x!=0.) {
+		// The lower tackle is rigid, only the free span of cable pays out.
+		VERTEX.y += hoist.y*(1.-smoothstep(4.38,6.08,VERTEX.y));
+		vec2 hub = vec2(sign(VERTEX.x)*.87,6.093);
+		if (abs(abs(VERTEX.z)-6.)<.30 && distance(hub,VERTEX.xy)<.162) {
+			float a = -hoist.x/.16;
+			mat2 turn = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+			VERTEX.xy = hub+turn*(VERTEX.xy-hub);
+			NORMAL.xy = turn*NORMAL.xy;
+		}
+	}
 	vec3 ref = abs(NORMAL.y)>.95 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	TANGENT = normalize(cross(ref,NORMAL));
 	BINORMAL = cross(NORMAL,TANGENT);

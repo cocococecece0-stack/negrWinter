@@ -13,6 +13,7 @@ var steering := 0.
 var column := Node3D.new()
 var gauge := Node3D.new()
 var sweep := 0.
+var damp := false
 var blades: Array[Node3D] = []
 var velocity := 0.0
 var heading := 0.0
@@ -55,7 +56,7 @@ func configure(world):
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.42
 	paint.clearcoat_roughness=.19
-	material(glass,Color(.15,.23,.25,.43),.13,.26)
+	material(glass,Color(.15,.23,.25,.43),.115,.26)
 	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
 	material(rubber,Color("1a1d20"),.86,.02)
@@ -101,6 +102,11 @@ func park():
 
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	if dt<=0.: return
+	if wet!=damp:
+		damp = wet
+		paint.roughness = .193 if wet else .245
+		paint.clearcoat_roughness = .116 if wet else .19
+		glass.roughness = .087 if wet else .115
 	var road := Handling.Road.RAIN if wet and surface==Handling.Road.ASPHALT else surface
 	var steps := maxi(1,ceili(dt*60.-.00001))
 	for i in steps:

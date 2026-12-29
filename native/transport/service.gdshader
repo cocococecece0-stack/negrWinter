@@ -9,6 +9,7 @@ uniform float wheel_angle;
 uniform float braking;
 uniform float reverse;
 uniform float snow;
+uniform float rain;
 varying vec3 p;
 varying vec3 tag;
 void vertex() {
@@ -62,7 +63,7 @@ void fragment() {
 	} else {
 		float cap = snow*smoothstep(2.41,2.57,p.y);
 		ALBEDO = mix(ALBEDO,vec3(.61,.70,.76),cap);
-		ROUGHNESS = mix(ROUGHNESS,.93,cap);
+		ROUGHNESS = mix(ROUGHNESS-rain*enamel*.05,.93,cap);
 		float rear = step(2.30,p.z)*step(.17,base.r-base.g);
 		float front = step(p.z,-2.34)*step(.29,base.r)*step(.12,base.r-base.b);
 		EMISSION = rear*vec3(1.,.034,.012)*(.6+braking*2.4)+front*vec3(1.8,1.6,1.36);
