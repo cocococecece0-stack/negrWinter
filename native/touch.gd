@@ -1,4 +1,5 @@
 extends Node2D
+const DiskProfile = preload("res://native/release/profile.gd")
 
 # Coordinates are in stretched canvas units. No simulated mouse events.
 const Glass = preload("mobile/skin.gd")
@@ -41,7 +42,7 @@ var pref := ConfigFile.new()
 func _ready():
 	ui = get_parent()
 	game = ui.get_parent()
-	if not game.smoke and pref.load(INPUT_PREFS) == OK:
+	if not game.smoke and DiskProfile.read(pref,INPUT_PREFS) == OK:
 		stick_on_right = bool(pref.get_value("touch","stick_on_right",false))
 		sensitivity = clampi(int(pref.get_value("touch","sensitivity",1)),0,SENSITIVITY.size()-1)
 	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
@@ -59,7 +60,7 @@ func save_input_prefs() -> void:
 	pref.set_value("touch","sensitivity",sensitivity)
 	pref.set_value("touch","size",scale_id)
 	pref.set_value("touch","alpha",opacity_id)
-	var error := pref.save(INPUT_PREFS)
+	var error := DiskProfile.write(pref,INPUT_PREFS)
 	if error != OK:
 		push_warning("Could not save controller preferences: "+error_string(error))
 

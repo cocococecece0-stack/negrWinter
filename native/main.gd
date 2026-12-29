@@ -1,4 +1,5 @@
 extends Node3D
+const DiskProfile = preload("res://native/release/profile.gd")
 var city = preload("res://native/city.gd").new()
 var hero = preload("res://native/courier.gd").new()
 var car = preload("res://native/coupe.gd").new()
@@ -274,12 +275,12 @@ func save_game():
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
-	profile.save("user://tide.cfg")
+	DiskProfile.write(profile)
 
 
 func setup():
 	smoke = args.has("--smoke") or args.has("--motion-demo")
-	if not smoke and profile.load("user://tide.cfg") == OK:
+	if not smoke and DiskProfile.read(profile) == OK:
 		quality = clampi(int(profile.get_value("graphics", "quality", quality)), 0, 2)
 		for key in ["stage", "xp", "seals", "ending", "best"]:
 			set(key, profile.get_value("run", key, get(key)))
@@ -506,7 +507,7 @@ func cycle_quality():
 	apply_quality()
 	if not smoke:
 		profile.set_value("graphics", "quality", quality)
-		profile.save("user://tide.cfg")
+		DiskProfile.write(profile)
 
 
 func _input(e):
@@ -624,7 +625,7 @@ func command(key):
 			music.stream_paused = not music.stream_paused
 			if not smoke:
 				profile.set_value("audio", "paused", music.stream_paused)
-				profile.save("user://tide.cfg")
+				DiskProfile.write(profile)
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(
