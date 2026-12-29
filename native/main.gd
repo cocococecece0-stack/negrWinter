@@ -62,6 +62,8 @@ func _ready():
 	add_child(city)
 	add_child(car)
 	car.configure(city)
+	car.convoy = preload("res://native/transport/boulevard.gd").new()
+	add_child(car.convoy)
 	add_child(retreat)
 	retreat.configure(city)
 	add_child(hero)
@@ -708,7 +710,7 @@ func car_near() -> bool:
 
 func use_car():
 	if car.occupied:
-		if absf(car.velocity) > 1.8:
+		if absf(car.velocity) > .12:
 			return
 		var side := Vector3(cos(car.heading), 0, -sin(car.heading))
 		var exit: Vector3 = car.position + side * 2.35
@@ -767,6 +769,7 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 
 
 func move(dt):
+	car.convoy.advance(dt,car,hero.position,weather!=1)
 	var dir = (
 		Vector3(
 			(
