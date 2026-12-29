@@ -19,9 +19,20 @@ func _run():
 		assert(city.travel(i))
 		var start: Vector3 = demo.player.position
 		if i==8: start = city.point(i)+Vector3(0,1,15)
+		var target := start+Vector3(6.,2.8,-16.)
+		if "--dense" in OS.get_cmdline_user_args():
+			if i==8:
+				start = city.point(i)+Vector3(-14.,1.,39.)
+				target = city.point(i)+Vector3(-9.,7.,20.)
+			elif i==9:
+				start = city.point(i)+Vector3(18.,1.,300.)
+				target = city.point(i)+Vector3(33.,3.,300.)
+			elif i==0:
+				start = Vector3(0.,1.,109.)
+				target = Vector3(-36.,1.,98.)
 		demo.player.position = start
 		city.stream(start)
-		demo.player.camera.look_at(start+Vector3(6.,2.8,-16.))
+		demo.player.camera.look_at(target)
 		for frame in 7: await RenderingServer.frame_post_draw
 		var samples := []
 		var cpu := []
