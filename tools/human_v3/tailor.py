@@ -64,13 +64,13 @@ def island(part,p,f,u,w):
         bpy.ops.object.modifier_apply(modifier=dec.name)
     ob.select_set(False)
     pieces.append(ob)
-def drape(rows,lane=5,closed=True):
+def drape(rows,lane=5,closed=True,conform=True):
     # Each point contains a 3D position and its weight dictionary. The seam is
     # split in UV only. Double-sided cloth has no hidden caps or backing mesh.
     n=len(rows[0]); p=[]; w=[]; uv=[]; f=[]
     for i,row in enumerate(rows):
         for j,(x,y,z,influences) in enumerate(row):
-            if lane==6 and abs(z)>.078:
+            if conform and lane==6 and abs(z)>.078:
                 side=-1 if z<0 else 1
                 hit,_,_,_=shell.ray_cast((x,y,side*.45),(0,0,-side),.45)
                 if hit:
@@ -102,6 +102,20 @@ def tailoring(style):
             (1.51,.089,.099,-.018,.1),(1.492,.064,.07,-.01,.1)])])
     if style in ('forge','printer','shawl'):
         hem=.53 if style=='forge' else .685
+        # Both tabs terminate on the same fitted welt. Interpolate the
+        # waist weights down the back instead of parenting a loose end
+        # to the upper chest. Cast outwards so sleeves cannot catch a tie.
+        def belt(t,y):
+            unit=(cos(t),0.,sin(t))
+            hit,_,_,_=shell.ray_cast((0,y,0),unit,.225)
+            radius=.17
+            if hit:
+                radius=max(.119,min(.21,(hit.x**2+hit.z**2)**.5))
+            radius+=.012+.003*cos((y-1.022)*85)
+            return (radius*unit[0],y,radius*unit[2],{0:.63,1:.37})
+        ties=sorted(circle+[pi*.375,pi*.625])
+        drape([[belt(t,y) for t in ties] for y in
+               ((1.,1.044) if far else (1.,1.006,1.038,1.044))],6,True,False)
         for side,leg in [(-1,3),(1,6)]:
             # Two lapped panels, each bending with one thigh on a stair.
             lines=[]
@@ -111,8 +125,26 @@ def tailoring(style):
                 lines.append([(side*(width*k/6+(.002 if y<.8 else 0.)),y-.007*cos(k),-depth+.038*(k/6)**2+.004*sin(k*2),
                     {0:1-leg_mix-chest,leg:leg_mix,1:chest}) for k in range(7)])
             drape(lines,6,False)
-            drape([[(side*(x+dx),y,z,{1:1}) for dx in (-.014,.014)] for x,y,z in
-                  [(.102,1.28,-.148),(.125,1.4,-.142),(.134,1.455,-.074),(.127,1.46,.05),(.115,1.38,.13),(.07,1.029,.15)]],6,False)
+            strap=[[(side*(x+dx),y,z,{1:w,0:1-w}) for dx in (-.014,.014)] for x,y,z,w in
+                   [(.102,1.28,-.15,1.),(.109,1.315,-.133,1.),(.121,1.374,-.119,1.),
+                    (.128,1.42,-.08,1.),(.134,1.448,-.05,1.),(.132,1.453,.006,1.),
+                    (.127,1.446,.05,1.),(.115,1.38,.13,1.),(.094,1.20,.121,.91),
+                    (.079,1.102,.121,.66)]]
+            for y in (1.042,1.01):
+                strap.append([belt(pi*.5-side*(pi*.125+d),y) for d in (-.08,.08)])
+            for k,row in enumerate(strap[:-2]):
+                for j,(x,y,z,weights) in enumerate(row):
+                    if 3<=k<=6:
+                        hit,_,_,_=shell.ray_cast((x,1.55,z),(0,-1,0),.19)
+                        if hit: row[j]=(x,hit.y+.01,z,weights)
+                    else:
+                        sign=-1 if z<0 else 1
+                        hit,_,_,_=shell.ray_cast((x,y,.38*sign),(0,0,-sign),.38)
+                        if hit:
+                            depth=abs(hit.z)+.01
+                            if k==0: depth=max(.139,depth+.011)
+                            row[j]=(x,y,sign*depth,weights)
+            drape(strap,6,False,False)
     if style=='courier':
         # Folded document wallet and turned flap attached to the diagonal strap.
         for layer in range(2):
