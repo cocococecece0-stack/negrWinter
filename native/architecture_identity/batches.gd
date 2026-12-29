@@ -10,6 +10,7 @@ var meshes := {}
 var batches := {}
 var silhouettes := {}
 var material: ShaderMaterial
+var freight: ShaderMaterial
 var changed := true
 var previous := Transform3D.IDENTITY
 var last_projection := Projection.IDENTITY
@@ -42,6 +43,11 @@ func _load_kit():
 	material.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
 	material.set_shader_parameter("normal_plate",load(ROOT+"orders_nor_gl.jpg"))
 	material.set_shader_parameter("orm_plate",load(ROOT+"orders_arm.jpg"))
+	preload("res://native/pbr_refinement/sections.gd").bind(material,library)
+	if library=="xinhai":
+		# A painted gantry shares the same slot as lacquered joinery.
+		freight = material.duplicate()
+		freight.set_shader_parameter("industrial",true)
 	var packed := load(ROOT+library+".glb") as PackedScene
 	var scene := packed.instantiate()
 	for item in scene.find_children("*","MeshInstance3D",true,false):
@@ -140,7 +146,7 @@ func _on_screen(point: Vector3, margin: float, planes: Array) -> bool:
 func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
 	var instance := MultiMeshInstance3D.new()
 	instance.name = key
-	instance.material_override = material
+	instance.material_override = freight if key.begins_with("WharfBridge") else material
 	instance.multimesh = MultiMesh.new()
 	instance.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	instance.multimesh.mesh = section
