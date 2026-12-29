@@ -5,6 +5,7 @@ const Handling = preload("res://native/transport/handling.gd")
 var handling := Handling.new()
 var surface := Handling.Road.ASPHALT
 var audio := preload("res://native/transport/audio.gd").new()
+var convoy
 var city
 var occupied := false
 var cockpit := false
@@ -71,6 +72,7 @@ func configure(world):
 
 
 func blocked(pos: Vector3, radius: float = 1.04) -> bool:
+	if convoy and convoy.occupied_at(pos,Vector3.RIGHT,Vector3.BACK,radius,radius): return true
 	for entry in city.solids:
 		if not entry[1].visible:
 			continue

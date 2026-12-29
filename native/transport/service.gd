@@ -80,7 +80,7 @@ func _hide():
 		hulls[i].collision_layer = 0
 		voices[i].silence()
 
-func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: float):
+func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: float, wet := false):
 	var van := vans[i]
 	var d := p.distance_squared_to(eye)
 	spin[i] = fposmod(spin[i]+step/.4277,TAU)
@@ -99,7 +99,7 @@ func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: fl
 	mat.set_shader_parameter("reverse",float(yard and step<0.))
 	if close:
 		mat.set_shader_parameter("roll",spin[i])
-		voices[i].road(van,speed[i],brake,false,dt)
+		voices[i].road(van,speed[i],brake,wet,dt)
 	else:
 		voices[i].silence()
 

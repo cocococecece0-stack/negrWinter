@@ -26,12 +26,13 @@ func reset():
 
 # Four axes of the oriented body and the city's axis-aligned obstacles.
 # One broad phase per step, independent of the number of wheels.
-static func blocked(city, p: Vector3, right: Vector3, rear: Vector3) -> bool:
+static func blocked(car, p: Vector3, right: Vector3, rear: Vector3) -> bool:
 	var rx := absf(right.x)
 	var rz := absf(right.z)
 	var half_x := rx*1.075+rz*2.25
 	var half_z := rz*1.075+rx*2.25
-	for entry in city.solids:
+	if car.convoy and car.convoy.occupied_at(p,right,rear): return true
+	for entry in car.city.solids:
 		var b: AABB = entry[0]
 		if b.position.x > p.x+half_x or b.end.x < p.x-half_x: continue
 		if b.position.z > p.z+half_z or b.end.z < p.z-half_z: continue
@@ -67,14 +68,14 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	var rear := Vector3(sin(yaw),0,cos(yaw))
 	var right := Vector3(rear.z,0,-rear.x)
 	var next: Vector3 = car.position-(rear*cos(slip)+right*sin(slip))*v*dt
-	if absf(next.x)>1075. or absf(next.z)>1075. or blocked(car.city,next,right,rear):
+	if absf(next.x)>1075. or absf(next.z)>1075. or blocked(car,next,right,rear):
 		# Approach the true contact point even if the first blocked step
 		# was long. Never rotate a stopped corner through the obstacle.
-		if absf(next.x)<=1075. and absf(next.z)<=1075. and not blocked(car.city,car.position,right,rear):
+		if absf(next.x)<=1075. and absf(next.z)<=1075. and not blocked(car,car.position,right,rear):
 			var safe: Vector3 = car.position
 			for j in 9:
 				var mid := safe.lerp(next,.5)
-				if blocked(car.city,mid,right,rear): next = mid
+				if blocked(car,mid,right,rear): next = mid
 				else: safe = mid
 			car.position = safe
 			car.heading = yaw

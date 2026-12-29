@@ -4,6 +4,8 @@ uniform sampler2D grain : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;
 uniform vec3 paint : source_color;
 uniform float roll;
+uniform float turn;
+uniform float wheel_angle;
 uniform float braking;
 uniform float reverse;
 uniform float snow;
@@ -19,6 +21,13 @@ void vertex() {
 		VERTEX.yz = pivot + axle*(VERTEX.yz-pivot);
 		NORMAL.yz = axle*NORMAL.yz;
 		TANGENT.yz = axle*TANGENT.yz;
+		if(tag.g>.6) {
+			vec2 hub = vec2(sign(p.x)*.917,pivot.y);
+			mat2 yaw = mat2(vec2(cos(wheel_angle),-sin(wheel_angle)),vec2(sin(wheel_angle),cos(wheel_angle)));
+			VERTEX.xz = hub + yaw*(VERTEX.xz-hub);
+			NORMAL.xz = yaw*NORMAL.xz;
+			TANGENT.xz = yaw*TANGENT.xz;
+		}
 	}
 }
 void fragment() {
@@ -57,6 +66,7 @@ void fragment() {
 		float rear = step(2.30,p.z)*step(.17,base.r-base.g);
 		float front = step(p.z,-2.34)*step(.29,base.r)*step(.12,base.r-base.b);
 		EMISSION = rear*vec3(1.,.034,.012)*(.6+braking*2.4)+front*vec3(1.8,1.6,1.36);
+		EMISSION += vec3(3.1,.73,.03)*turn*step(p.x,-.55)*max(rear,front);
 		EMISSION += reverse*rear*vec3(1.2);
 	}
 }
