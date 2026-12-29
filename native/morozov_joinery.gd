@@ -80,9 +80,6 @@ static func _flat(m: Kit, bedroom: bool, accent: Color):
 		m.taper(Vector3(-2.42,1.452,.72),.171,.046,.046,RED,Kit.CLOTH)
 		_wheel(m,Vector3(-2.12,1.329,.72),.15,PI*.5)
 	else:
-		for s in [-1.,1.]:
-			m.box(Vector3(2.+s*1.26,.69,-1.77),Vector3(.24,.52,.89),accent,Kit.CLOTH)
-			m.box(Vector3(2.+s*1.26,.97,-1.77),Vector3(.253,.059,.91),WOOD,Kit.ASH)
 		# Valve radio with a recessed speaker and an ivory tuning scale.
 		m.box(Vector3(-2.8,1.08,.62),Vector3(.62,.47,.32),DARK,Kit.ASH)
 		m.box(Vector3(-2.8,1.091,.793),Vector3(.55,.349,.041),CREAM,Kit.CLOTH)
