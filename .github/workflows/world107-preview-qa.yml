@@ -1,4 +1,4 @@
-name: PR107 actual gameplay preview
+name: PR107 landscape continuation
 on:
   push:
     branches: ['qa/pr107-unified-world-20261230']
@@ -8,7 +8,7 @@ permissions:
 jobs:
   capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot 4.7.2
@@ -38,7 +38,7 @@ jobs:
           tail -80 /tmp/preview-import.log
           test "$imported" = 0
           set +e
-          timeout 900 xvfb-run -a godot --audio-driver Dummy --display-driver x11 --rendering-method mobile --resolution 1218x562 --path . --script res://tools/qa/world107_preview.gd -- --touch 2>&1 | tee "$QA_DIR/run.txt"
+          timeout 1800 xvfb-run -a godot --audio-driver Dummy --display-driver x11 --rendering-method mobile --resolution 1218x562 --path . --script res://tools/qa/world107_preview.gd -- --touch 2>&1 | tee "$QA_DIR/run.txt"
           result=${PIPESTATUS[0]}
           set -e
           echo "$result" > "$QA_DIR/exit.txt"
