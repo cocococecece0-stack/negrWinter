@@ -11,6 +11,9 @@ static func fit(port):
 		for k in 8:
 			tread.append([Vector3(0,.022,side*(.1+k*.17)),Vector3(1.44,.014,.034),port.IVORY,3])
 		port.city._batch(leaf,tread,port.city.basic)
+		var batch := leaf.get_child(0) as MultiMeshInstance3D
+		batch.visibility_range_end = 27.
+		batch.visibility_range_end_margin = 2.
 		port.ramps.append(leaf)
 	pose(port,0.)
 

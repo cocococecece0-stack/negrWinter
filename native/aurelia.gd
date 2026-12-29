@@ -560,8 +560,14 @@ func _update_life(dt: float):
 			proxies[i].visible = not close
 			if close:
 				preload("res://native/living/cabin.gd").tick(cars[i],axles[i][0],motion,flow.turns[i],dt,clock,raining)
-			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
-			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
+			var rotation_x := -fposmod(motion.z/Flow.RADIUS,TAU)
+			var rear := 4.2 if motion.w>0. else (.95 if night else .32)
+			for pair in axles[i]:
+				if pair.visible!=close: pair.visible = close
+				if close: pair.rotation.x = rotation_x
+			tails[i].emission_energy_multiplier = rear
+			if not close:
+				proxies[i].set_instance_shader_parameter("far_lamps",Vector3(headlamp.emission_energy_multiplier,rear,rotation_x))
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
 	for id in beams:

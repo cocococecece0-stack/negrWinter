@@ -49,4 +49,7 @@ func _run():
 			" static=",snapped(OS.get_static_memory_usage()/1048576.,.1),
 			" video=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,.1),
 			" ms=",samples[3]," physics_ms=",cpu[3])
+	# Let audio and the render thread retire streams after the counters.
+	demo.queue_free()
+	for frame in 6: await process_frame
 	quit()

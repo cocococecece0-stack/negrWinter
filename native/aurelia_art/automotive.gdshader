@@ -4,6 +4,7 @@ uniform float number;
 uniform float rain;
 uniform float sweep;
 uniform float indicator;
+instance uniform vec3 far_lamps; // headlight, brake and axle rotation
 uniform sampler2D stamp : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D deposits : filter_linear_mipmap, repeat_enable;
 varying vec3 p;
@@ -11,6 +12,13 @@ varying flat float kind;
 void vertex(){
 	kind = UV2.x;
 	p = VERTEX;
+	if(kind>6.5) {
+		vec2 hub = vec2(.442,p.z<0. ? -1.35 : 1.28);
+		float a = far_lamps.z;
+		mat2 spin = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+		VERTEX.yz = hub+spin*(VERTEX.yz-hub);
+		NORMAL.yz = spin*NORMAL.yz;
+	}
 	// Sweep only the two wiper linkages from fastback.py on the inclined glass.
 	if(abs(UV2.y)>.5 && sweep>0.) {
 		vec3 root = vec3(UV2.y*.365+.196,1.03858,-1.056);
@@ -72,6 +80,21 @@ void fragment(){
 	float edge = step(1.93,abs(p.z))*step(.54,p.y)*step(p.y,1.03);
 	float repeat_lamp = step(1.01,-p.x)*step(.975,p.y)*step(p.z,-.36);
 	EMISSION = vec3(2.8,.62,.019)*indicator*max(lens*edge,repeat_lamp);
+	if(kind>4.5) {
+		clear = 0.;
+		if(kind<6.5) {
+			bool head = kind<5.5;
+			base = head ? vec3(.19,.29,.37) : vec3(.31,.01,.008);
+			metal=.51;
+			rough=.158;
+			EMISSION += head ? far_lamps.x*vec3(1.,.86,.68) : far_lamps.y*vec3(.96,.022,.009);
+		} else if(kind>7.5) {
+			float spoke = smoothstep(.57,.85,cos(UV.y*5.));
+			base = mix(vec3(.035),vec3(.24,.27,.3),max(spoke,step(.226,UV.x)));
+			rough=.31;
+			metal=.81;
+		}
+	}
 	ALBEDO = base;
 	METALLIC = metal;
 	ROUGHNESS = rough;

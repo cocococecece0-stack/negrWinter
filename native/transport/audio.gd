@@ -14,6 +14,7 @@ func _voice(body: Node3D, clip: String) -> AudioStreamPlayer3D:
 	voice.unit_size = 4.
 	voice.max_distance = 44.
 	voice.attenuation_filter_cutoff_hz = 6200.
+	voice.tree_exiting.connect(voice.stop)
 	body.add_child(voice)
 	return voice
 
@@ -25,7 +26,9 @@ func silence():
 	gate_moving = false
 
 func _audible(body: Node3D) -> bool:
-	var camera := body.get_viewport().get_camera_3d()
+	var viewport := body.get_viewport()
+	if viewport.disable_3d: return false
+	var camera := viewport.get_camera_3d()
 	return camera!=null and camera.global_position.distance_squared_to(body.global_position)<44.*44.
 
 func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float):
