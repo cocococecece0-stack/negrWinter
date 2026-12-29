@@ -1,0 +1,99 @@
+name: PR96 transport GT
+on:
+  push:
+    branches: ['qa/pr96-transport-20261229']
+    paths: ['.github/workflows/gallery.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot and Mesa
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip" | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+      - name: Render real high resolution Godot views
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -s "$VK_ICD_FILENAMES"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export WINTER_CAPTURES="$PWD/docs/qa/pr96-transport"
+          mkdir -p "$WINTER_CAPTURES"
+          cat > /tmp/gallery-driver.gd <<'GDSCRIPT'
+          extends SceneTree
+          ## Real gameplay camera readback after operating touch door.
+          func _initialize(): call_deferred("_run")
+          
+          func _run():
+          	var game = load("res://native/main.tscn").instantiate()
+          	game.args.append("--mesh-inventory")
+          	root.add_child(game)
+          	while not game.ready_to_play: await process_frame
+          	game.set_process(false)
+          	game.set_physics_process(false)
+          	game.ui.toggle("")
+          	var car = game.car
+          	game.hero.position = car.position+Vector3.LEFT*2.35
+          	game.ui.touch.refresh()
+          	game.ui.touch.press(KEY_E)
+          	for i in 62: game.move(1./60.)
+          	assert(car.occupied and not car.swinging)
+          	for inside in [false,true]:
+          		if inside: game.command(KEY_C)
+          		assert(car.cockpit==inside)
+          		game.drive(1./60.,Vector3.ZERO,true,false)
+          		var at := Vector3(3.15,1.30,23.065) if inside else Vector3(3.5,2.88,28.7)
+          		game.cam.position = at
+          		if not inside: game.cam.look_at(Vector3(3.5,1.18,20.))
+          		for frame in 7: await RenderingServer.frame_post_draw
+          		var frame := root.get_texture().get_image()
+          		var fname := "gt-cabin.jpg" if inside else "gt-exterior.jpg"
+          		assert(frame.save_jpg(OS.get_environment("WINTER_CAPTURES").path_join(fname),.97)==OK)
+          		print("GALLERY ",fname," ",frame.get_size())
+          		var samples := []
+          		for j in 12:
+          			var t := Time.get_ticks_usec()
+          			await RenderingServer.frame_post_draw
+          			samples.append((Time.get_ticks_usec()-t)/1000.)
+          		samples.sort()
+          		var stream := Viewport.RENDER_INFO_TYPE_VISIBLE
+          		print("POINT GT ",at," draws=",root.get_render_info(stream,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+          			" prim=",root.get_render_info(stream,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+          			" video=",snapped(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,.1),
+          			" ms=",samples[5]," p95=",samples[-1])
+          	game.queue_free()
+          	for tick in 4: await process_frame
+          	# Let the real-time audio thread consume queued stops after fixed-step QA.
+          	var until := Time.get_ticks_msec()+150
+          	while Time.get_ticks_msec()<until:
+          		OS.delay_msec(4)
+          		await process_frame
+          	quit()
+          GDSCRIPT
+          godot --headless --import >/tmp/import.log 2>&1
+          tail -20 /tmp/import.log
+          if grep -Ei 'script error|parse error|shader error' /tmp/import.log; then exit 1; fi
+          timeout 2200 xvfb-run -a godot --path "$PWD" --audio-driver Dummy --display-driver x11 --disable-vsync --fixed-fps 60 --rendering-method mobile --resolution 1440x810 --script /tmp/gallery-driver.gd -- --touch 2>&1 | tee "$WINTER_CAPTURES/capture.txt"
+      - name: Publish actual gameplay frames
+        if: always()
+        run: |
+          set -euo pipefail
+          d="docs/qa/pr96-transport"
+          compgen -G "$d/*.jpg" >/dev/null
+          printf '%s\n' 'Gameplay tree: 860528d406e862577cf26ae8365d31a9a65b9d90. Godot 4.7.2 Mobile software Vulkan. 1440x810 requested, no image generation, no retouching, no physical iPhone.' > "$d/source.txt"
+          git config user.name "negrWinter QA"
+          git config user.email "qa@users.noreply.github.com"
+          git add "$d"
+          git commit -m "QA: actual PR96 transport GT"
+          git push origin HEAD:refs/heads/qa/pr96-transport-20261229
