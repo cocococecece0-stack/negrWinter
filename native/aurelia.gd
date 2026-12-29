@@ -23,7 +23,9 @@ var stage := 0
 var ending := ""
 var ride := 0.0
 var direction := 0
+var exchange := preload("res://native/transport/exchange.gd").new()
 var train: Node3D
+var engines := {}
 var clock := 0.0
 var pulse := 0.0
 var marker: MeshInstance3D
@@ -295,6 +297,9 @@ func at(p: Vector3) -> bool:
 	return (city.scene.player.position-HUB).distance_to(p)<2.8
 
 func use(rewind: bool) -> bool:
+	if direction==exchange.RIDING or (direction==0 and pulse<=0. and not rewind and exchange.near(self)):
+		if not rewind: exchange.use(self)
+		return true
 	if direction != 0: return false
 	if not rewind:
 		var venue := nearby_venue()
@@ -337,10 +342,10 @@ func _physics_process(dt: float):
 		pulse = maxf(0.,pulse-dt)
 		for mat in [city.tower_material,city.masonry,art.wall]:
 			mat.set_shader_parameter("echo_radius", (4.0-pulse)*56.0 if pulse>0 else -1.)
-	train.position = Vector3(-10,10.1,fposmod(clock*17.,520.)-280.)
+	exchange.update(self,dt)
 	marker.visible = stage > 0 and direction == 0 and (stage < 3 or city.scene.player.position.y > 30)
 	marker.position = goal()+Vector3.UP*(1.6+.22*sin(clock*2.5))
-	if direction == 0: return
+	if direction == 0 or direction==exchange.RIDING: return
 	ride = minf(1,ride+dt/4.)
 	var t := smoothstep(0.,1.,ride)
 	var pos := LIFT.lerp(DECK,t if direction==1 else 1.-t)
@@ -367,9 +372,11 @@ func goal() -> Vector3:
 func status() -> String:
 	var p: Vector3 = city.scene.player.position-HUB
 	var title := "Аурелия · "+str(NAMES[zone(p)])
+	if direction==exchange.RIDING: return exchange.caption(clock)
 	if direction != 0: return title+"\nПанорамный лифт · %d м" % roundi(p.y)
 	var mobile: bool = city.scene.get_node("TouchControls").enabled
 	var key := "Действие" if mobile else "E"
+	if pulse<=0. and exchange.near(self): return "%s · Монорельс · Биржа и обратно"%key
 	var venue := nearby_venue()
 	if venue:
 		var prompt := venue.prompt(city.scene.player.global_position,key)
@@ -465,6 +472,7 @@ func _build_life():
 		if i % 3 == 0:
 			var paint: Color = [Color("294763"),Color("bb4c3e"),Color("dfded4"),Color("525754"),Color("d59736"),Color("252632"),Color("778c91"),Color("75374b")][i%8]
 			fleet.mount(self,actor,i,paint)
+			engines[i] = preload("res://native/transport/audio.gd").new()
 			var hull := AnimatableBody3D.new()
 			hull.sync_to_physics = false
 			hull.collision_layer = 0
@@ -531,6 +539,10 @@ func _update_life(dt: float):
 			# the player during the archive's four-second reverse playback.
 			var solid := actor.visible and distance<28. and not reversing
 			contact[i].collision_layer = 1 if solid else 0
+			if solid:
+				engines[i].road(actor,flow.state[i].y,flow.state[i].w>.5,raining,dt)
+			else:
+				engines[i].silence()
 			if (night or raining) and actor.visible and distance<runner_up:
 				if distance<nearest:
 					second = first
@@ -552,8 +564,14 @@ func _update_life(dt: float):
 			proxies[i].visible = not close
 			if close:
 				preload("res://native/living/cabin.gd").tick(cars[i],axles[i][0],motion,flow.turns[i],dt,clock,raining)
-			for pair in axles[i]: pair.rotation.x = -fposmod(motion.z/Flow.RADIUS,TAU)
-			tails[i].emission_energy_multiplier = 4.2 if motion.w>0. else (.95 if night else .32)
+			var rotation_x := -fposmod(motion.z/Flow.RADIUS,TAU)
+			var rear := 4.2 if motion.w>0. else (.95 if night else .32)
+			for pair in axles[i]:
+				if pair.visible!=close: pair.visible = close
+				if close: pair.rotation.x = rotation_x
+			tails[i].emission_energy_multiplier = rear
+			if not close:
+				proxies[i].set_instance_shader_parameter("far_lamps",Vector3(headlamp.emission_energy_multiplier,rear,rotation_x))
 		elif distance<38. or (pose_frame+i)%3==0 or motion.y==0.:
 			walkers[i].pose(motion.z,motion.y)
 	for id in beams:

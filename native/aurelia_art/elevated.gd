@@ -77,7 +77,7 @@ static func span() -> Mesh:
 	m.fine_detail = false
 	return m.bake()
 
-static func coach() -> Mesh:
+static func coach(access := false) -> Mesh:
 	var m := K.new()
 	m.lod_error = .064
 	# Shoulder rolls into the roof. End hoops taper into the windshield.
@@ -85,12 +85,17 @@ static func coach() -> Mesh:
 	for s in [-1.,1.]:
 		m.pose = Transform3D(Basis(Vector3.UP,PI if s<0 else 0.),Vector3.ZERO)
 		var last := []
-		for z in [-5.82,-5.45,-4.85,4.85,5.45,5.82]:
+		var rings := [-5.82,-5.45,-4.85,4.85,5.45,5.82]
+		if access: rings = [-5.82,-5.45,-4.85,-.9,.9,4.85,5.45,5.82]
+		for z in rings:
 			var row := []
 			var taper := maxf(0.,absf(z)-4.85)
 			for p in half: row.append(Vector3(p.x*(1.-.224*taper*taper),p.y*(1.-.145*taper),z-signf(z)*maxf(p.y,0.)*.37*taper))
 			if not last.is_empty():
 				for i in range(1,half.size()):
+					if access and z> -4.85 and z<=4.85:
+						if i==5: continue # Real side glazing in the passenger coach.
+						if s<0. and z==.9 and i>=2 and i<=4: continue
 					var glass := i==5
 					m.face(last[i-1],last[i],row[i],row[i-1],INK if glass or i<3 else (BRASS if i==4 else ZINC),K.GLASS if glass else K.PAINT)
 			last = row
@@ -100,6 +105,7 @@ static func coach() -> Mesh:
 			if absf(a.y-b.y)<.001: continue
 			m.face(Vector3(0,a.y,a.z),a,b,Vector3(0,b.y,b.z),INK if j==5 else ZINC,K.GLASS if j==5 else K.PAINT)
 		for k in range(-3,4):
+			if access and s<0. and k==0: continue
 			var z := 1.536*k
 			m.beam(Vector3(1.965,-.48,z),Vector3(1.903,.995,z),.095,.115,INK)
 			if abs(k)==2:
@@ -160,7 +166,8 @@ static func build(chapter, train: Node3D):
 	platform.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var unit := coach()
 	for i in 4:
-		var cab := K.place(train,unit,"Express",248.)
+		var cab := K.place(train,coach(true) if i==1 else unit,"Express",248.)
 		cab.material_override = chapter.art.lobby
 		cab.position.z = i*12.
 		cab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if i==1: chapter.exchange.install(chapter,cab)

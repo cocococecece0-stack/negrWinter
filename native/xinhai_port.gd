@@ -10,7 +10,11 @@ const IVORY := Color("ede3cb")
 const Walker = preload("res://native/aurelia_walker.gd")
 const PIER := 12.
 const BERTH := 7.
-const DURATION := 4.8
+const Passage = preload("res://native/transport/passage.gd")
+const Bridge = preload("res://native/transport/gangway.gd")
+const DURATION := Passage.CROSSING
+var ramps: Array[Node3D] = []
+var entry := Vector3.ZERO
 var city
 var index := 0
 var bank := 1.
@@ -45,6 +49,7 @@ func setup(manager, id: int):
 	_docks()
 	_ferry()
 	city.canal.roofs.marina.dress(self,city.canal.roofs)
+	Bridge.fit(self)
 	_people()
 	city._batch(self,fixed,city.basic)
 	city._batch(self,lit,glow)
@@ -201,16 +206,16 @@ func _physics_process(dt: float):
 	last_error = maxf(0.,last_error-dt)
 	if moving:
 		elapsed = minf(DURATION,elapsed+dt)
-		var t := smoothstep(0.,DURATION,elapsed)
+		var t := Passage.travel(elapsed,DURATION,Passage.CAST_OFF)
+		Bridge.pose(self,elapsed)
 		boat.position.z = from_side*BERTH*(1.-2.*t)
-		if aboard: city.scene.player.global_position = boat.global_position+Vector3.UP*.83
+		if aboard: city.scene.player.global_position = to_global(Passage.ferry_rider(elapsed,entry,from_side,boat.position))
 		if elapsed>=DURATION:
 			from_side *= -1.
 			moving = false
 			if aboard:
 				aboard = false
 				city.canal.riding = false
-				city.scene.player.global_position = to_global(Vector3(0,.9,from_side*PIER))
 				city.scene.player.velocity = Vector3.ZERO
 				city.scene.player.set_physics_process(true)
 	if p.length_squared()>105.*105.:
@@ -245,7 +250,8 @@ func use(player) -> bool:
 	match nearby(player):
 		0:
 			if moving: return true
-			aboard = to_local(player.global_position).z*from_side>0.
+			entry = to_local(player.global_position)
+			aboard = entry.z*from_side>0.
 			moving = true
 			elapsed = 0.
 			if aboard:

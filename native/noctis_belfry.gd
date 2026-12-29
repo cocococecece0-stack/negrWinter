@@ -21,6 +21,7 @@ var city
 var bits := 0
 var failed := -1
 var dial := 0
+var boarding_offset := Vector3.ZERO
 var riding := false
 var high := false
 var elapsed := 0.
@@ -319,6 +320,7 @@ func use(player) -> bool:
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
 			lift.position.y = UP if high else 0.
+			boarding_offset = player.global_position-lift.global_position
 		5,6:
 			if (bits & 3)==3:
 				player.global_position = global_position+(DOME if id==5 else ARCHIVE)+Vector3(0,1,7 if id==5 else -7)
@@ -339,10 +341,10 @@ func _physics_process(dt: float):
 	if riding:
 		_prepare_sound()
 		elapsed = minf(TRIP,elapsed+dt)
-		var t := smoothstep(.65,TRIP-.65,elapsed)
+		var t := preload("res://native/transport/passage.gd").travel(elapsed,TRIP,.65)
 		lift.position.y = UP*(1.-t if high else t)
-		var offset := 1.-smoothstep(0.,.65,elapsed)+smoothstep(TRIP-.65,TRIP,elapsed)
-		player.global_position = lift.global_position+Vector3(-4.*offset,1,0)
+		var offset := boarding_offset.lerp(Vector3.UP,smoothstep(0.,.65,elapsed))
+		player.global_position = lift.global_position+offset.lerp(Vector3(-4,1,0),smoothstep(TRIP-.65,TRIP,elapsed))
 		if elapsed>=TRIP:
 			high = not high
 			riding = false

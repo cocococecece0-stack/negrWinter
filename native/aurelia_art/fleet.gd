@@ -76,9 +76,14 @@ func assemble(mesh: ArrayMesh, profile: String):
 			skin.set_uv2(Vector2(lane,blade_side(positions[index]) if lane==4 else 0.))
 			skin.add_vertex(positions[index])
 		lane+=1
+	if profile=="mobile_far":
+		preload("res://native/transport/far_fleet.gd").append(skin,car)
 	skin.index()
 	skin.set_material(coat)
 	skin.commit(mesh)
+	if profile=="mobile_far":
+		car.free()
+		return
 	for label in ["Optic","Tail"]:
 		var light := car.find_child(label,true,false) as MeshInstance3D
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,light.mesh.surface_get_arrays(0))
@@ -103,7 +108,7 @@ func mount(chapter, actor: Node3D, index: int, paint: Color):
 		var skin := MeshInstance3D.new()
 		skin.mesh = model
 		skin.set_surface_override_material(0,finish)
-		skin.set_surface_override_material(2,chapter.tails[index])
+		if model==near: skin.set_surface_override_material(2,chapter.tails[index])
 		actor.add_child(skin)
 		if model==near:
 			chapter.cars[index] = skin
@@ -123,5 +128,6 @@ func mount(chapter, actor: Node3D, index: int, paint: Color):
 	var pad := MeshInstance3D.new()
 	pad.mesh = shadow
 	pad.position.y = .039
+	pad.visibility_range_end = 55.
 	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	actor.add_child(pad)
