@@ -1,0 +1,74 @@
+extends RefCounted
+## Coupled only to gameplay cursors. Rewind the local front, never load a city
+## or replay old thunder. Eight local pressure snapshots stay out of save JSON.
+const KEY := "front_v4"
+const CAP := 8
+var climate
+var world
+var marks := {}
+
+func connect_world(node):
+	climate = node
+	world = node.scene.world
+	world.history_step.connect(_step)
+
+func disconnect_world():
+	if is_instance_valid(world) and world.history_step.is_connected(_step):
+		world.history_step.disconnect(_step)
+	marks.clear()
+
+func _mark(id: int):
+	var map = climate.contact.prints
+	if climate.state.region!=0: return
+	if marks.size()>=CAP: marks.erase(marks.keys()[0])
+	marks[id] = [map.stamp.duplicate(),map.depths.duplicate(),map.last,map.next]
+
+func _local(id: int):
+	var surface = climate.contact
+	surface.reset()
+	climate.spray.hide()
+	climate.get_node("PropResponse").reset()
+	for voice in climate.sound.spatial: voice.stop()
+	climate.daylight.thunder_left = -1.
+	if surface.region==2: surface.wakes.clear(climate.scene.districts.canal.water)
+	if surface.region!=0: return
+	var map = surface.prints
+	map.clear()
+	if not marks.has(id): return
+	var saved: Array = marks[id]
+	map.stamp = saved[0].duplicate()
+	map.depths = saved[1].duplicate()
+	map.last = saved[2]
+	map.next = saved[3]
+
+func _step(action: StringName, record: Dictionary):
+	var air = climate.state
+	if air.region<0: return
+	var city = climate.scene.districts
+	var region := 3 if city.night_city else (2 if city.xinhai else (1 if city.aurelia else 0))
+	if region!=air.region: return
+	if action in [&"record",&"checkpoint"]:
+		if action==&"checkpoint": marks.clear()
+		record[KEY] = air.cursor()
+		_mark(int(record.get("id",0)))
+		return
+	if action==&"sector":
+		for entry in world.events:
+			var saved = entry.get(KEY)
+			if saved is Array and not saved.is_empty() and saved[0]==region:
+				record = entry
+				break
+	_local(int(record.get("id",-1 if action==&"sector" else 0)))
+	if not air.resume(record.get(KEY)): return
+	# Apply the existing switches before the parent writes its one save.
+	# WorldState coalesces saves requested by weather listeners.
+	match region:
+		0: climate.weather.set_weather(air.mode)
+		1:
+			city.chapter.set_rain(air.mode==1,false)
+			world.progress["aurelia_rain"] = air.mode==1
+		2: city.line.sky.select(air.mode)
+		3: climate.noctis_mode = air.mode
+	climate.daylight.district = -1
+	climate._process(0.)
+	climate.daylight.thunder_left = -1.
