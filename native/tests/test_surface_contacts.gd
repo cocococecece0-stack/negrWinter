@@ -36,6 +36,9 @@ func _run():
 	city.signals = 255
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7},true)
 	var layer = demo.get_node("Climate").contact
+	var audio = demo.get_node("Climate").sound
+	assert(audio.samples.size()==31 and audio.beds.size()==3 and audio.spatial.size()==5)
+	for clip in audio.samples.values(): assert(clip.get_length()>.05)
 	var p = demo.player
 	assert(city.travel(0))
 	p.position = Vector3(6.,1.,12.)
@@ -47,6 +50,12 @@ func _run():
 	var map: Prints = layer.prints
 	print("Player ",p.position," contacts ",layer.impacts," stamps ",map.last," materials ",map.targets.size())
 	assert(map.last>=4 and map.last<=10 and map.targets.size()>=3)
+	assert(audio.foot_index==layer.impacts and audio.last_step.begins_with("snow"))
+	var heard := false
+	for voice in audio.spatial:
+		if voice.stream==audio.samples[audio.last_step] and voice.global_position.distance_to(p.global_position)<1.3:
+			heard = true
+	assert(heard)
 	for mat in map.targets: assert(mat.get_shader_parameter("local_press")==map.texture)
 	layer.wheel_contact(p.position-Vector3.UP*.9,Vector2.UP,.8)
 	assert(map.stamp[map.last-1].w<0.)

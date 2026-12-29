@@ -18,6 +18,7 @@ var gust: float:
 var wind_velocity: Vector2:
 	get: return state.wind_velocity
 var _published := false
+var sound := preload("res://native/environment/soundscape.gd").new()
 var contact := preload("res://native/environment/contact.gd").new()
 var canopy := preload("res://native/environment/canopy.gd").new()
 var daylight := preload("res://native/environment/daylight.gd").new()
@@ -40,6 +41,7 @@ func _ready():
 	props.name = "PropResponse"
 	add_child(props)
 	props.setup(scene)
+	sound.attach(self,props)
 	_process(0.)
 
 func _unhandled_key_input(event):
@@ -72,6 +74,7 @@ func _process(dt: float):
 	daylight.update(scene,state,dt)
 	var camera := get_viewport().get_camera_3d()
 	if camera: showers.apply(self,camera.global_position)
+	if camera: sound.update(self,camera.global_position,dt)
 
 func _exit_tree():
 	if _published:

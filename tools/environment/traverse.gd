@@ -60,9 +60,12 @@ func _run():
 	assert(claps==0 and climate.daylight.thunder_left>0.)
 	for j in 30: climate._process(.1)
 	assert(claps==1 and climate.wetness>.87)
+	assert(climate.sound.spatial[4].stream==climate.sound.samples.thunder and climate.sound.spatial[4].playing)
 	assert(city.travel(9))
 	city.line.sky.select(3)
 	await _at(Vector3(11980,.81,-300),true,false)
+	for j in 28: climate._process(.1)
+	assert(climate.sound.strength.z>.04 and climate.sound.strength.y<.001)
 	await _at(Vector3(12022,.81,16),false,false)
 	assert(city.travel(10))
 	climate.noctis_mode = 1
@@ -82,4 +85,9 @@ func _run():
 	assert(is_equal_approx(climate.state.records[2].elapsed,elapsed))
 	assert(climate.state.records[1].age>32.)
 	print("PASS main -> atlas -> expedition, roofs, eased light, delayed thunder, modes and real save reload")
+	# The mixer runs on wall time even with --fixed-fps.
+	current_scene.queue_free()
+	await process_frame
+	OS.delay_msec(125)
+	for frame in 4: await process_frame
 	quit()

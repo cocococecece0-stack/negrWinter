@@ -60,5 +60,7 @@ func _run():
 	demo.get_node("Climate").noctis_mode = 1
 	await _view("court",Vector3(16001,1.55,69),Vector3(16007,3,82),69.)
 	demo.free()
+	OS.delay_msec(125)
+	for frame in 3: await process_frame
 	print("ENVIRONMENT_COUNTERS_PASS")
 	quit()
