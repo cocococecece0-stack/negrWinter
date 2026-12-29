@@ -2,6 +2,7 @@ extends RefCounted
 ## Near-field visual constraints. All lengths in metres. Two probes at most
 ## 30 times per second. No translation ever feeds back to the campaign root.
 var query := PhysicsRayQueryParameters3D.new()
+var slopes := [Vector3.UP,Vector3.UP]
 var heights := Vector2.ZERO
 var valid := [false,false]
 var locked := [false,false]
@@ -23,6 +24,9 @@ func reset():
 	active = false
 	valid.fill(false)
 	locked.fill(false)
+	slopes.fill(Vector3.UP)
+	correction=0.
+	turn=0.
 	heights = Vector2.ZERO
 	offset = 0.
 	turn_mix = 0.
@@ -41,8 +45,14 @@ func _floor(actor: Node3D, rig: Skeleton3D, joints: PackedInt32Array):
 		probes+=1
 		valid[side] = not hit.is_empty() and hit.normal.y>.68
 		if valid[side]:
+			# Bring the spatial normal back through the actor yaw and the
+			# independently lagged rig. Ignore costume scale.
+			var slope: Vector3 = rig.global_basis.orthonormalized().inverse()*hit.normal
+			var point: Vector3 = slopes[side]
+			slopes[side] = point.slerp(slope,.69)
 			heights[side] = clampf((hit.position.y-level)/actor.scale.y,-.246,.246)
 		else:
+			slopes[side] = Vector3.UP
 			heights[side] = 0.
 			locked[side] = false
 
@@ -119,3 +129,16 @@ func update(actor: Node3D, rig: Skeleton3D, joints: PackedInt32Array,
 		if speed<.1: target.y = planted+lift
 		if target.distance_squared_to(ankle)>.000002:
 			_leg(rig,joints,leg,target)
+
+		# Match pitch and bank only while bearing weight. Preserve toe-off
+		# and the source heading. No additional rays on the mobile profile.
+		var support := (1.-turn_mix) if speed<.1 else contact
+		var slope: Vector3 = slopes[side]
+		if support>.01 and slope.y<.9999:
+			var boot := rig.get_bone_global_pose(joints[leg+2]).basis.get_rotation_quaternion()
+			var sole: Vector3 = boot*(actor.basis_to_clip.inverse()*Vector3.UP)
+			var tilt := Quaternion(sole.normalized(),slope.normalized())
+			var amount := minf(support,.54/maxf(.001,tilt.get_angle()))
+			var goal := Quaternion.IDENTITY.slerp(tilt,amount)*boot
+			var shin := rig.get_bone_global_pose(joints[leg+1]).basis.get_rotation_quaternion()
+			rig.set_bone_pose_rotation(joints[leg+2],(shin.inverse()*goal).normalized())

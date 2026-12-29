@@ -1,6 +1,7 @@
 extends Node3D
 ## Original winter expedition gloves and sleeves; camera-local motion.
 ## Gameplay raycasts remain on the actual camera, never on the hand rig.
+var response := preload("res://native/living/people_v4/reach.gd").new()
 var arms: Array[Node3D] = []
 var base_positions: Array[Vector3] = []
 var coat := StandardMaterial3D.new()
@@ -71,6 +72,13 @@ func _ready() -> void:
 		_piece(arm,source.mesh,glove,Vector3.ZERO)
 		_bake_arm(arm)
 	gloves.free()
+	if get_parent() is Camera3D: call_deferred("_bind_contacts")
+
+func _bind_contacts():
+	if is_inside_tree(): response.bind(get_parent())
+
+func _exit_tree():
+	response.release()
 
 func _material(mat: StandardMaterial3D, color: Color, roughness: float, metallic := 0.0) -> void:
 	mat.albedo_color = color
@@ -166,6 +174,7 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 		reach = sin(PI * progress)
 		if progress >= 1.0:
 			action = ""
+	response.advance(dt,self)
 	for i in arms.size():
 		var side := float(2 * i - 1)
 		var phase := stride_phase + float(i) * PI
@@ -200,4 +209,5 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 			.04 + sin(phase) * .16 * motion_blend - sprint_blend * .14 - gesture * .33 + sway.y,
 			side * .16 + sway.x + side * gesture * .12,
 			side * (.06 + .09 * sprint_blend) + sway.x * .4)
+		response.brace(arm,i,gesture)
 	indicator.emission_energy_multiplier = .45 + (2.2 * reach if action == "rewind" else 0.0)

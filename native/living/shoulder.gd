@@ -6,6 +6,8 @@ var actor := Walker.new()
 var view := Camera3D.new()
 var probe := PhysicsShapeQueryParameters3D.new()
 var reach := 0.
+var focus := 4.5
+var previous_eye := Vector3.INF
 var distance := 0.
 var enabled := false
 var player
@@ -35,6 +37,7 @@ func toggle():
 		player.viewmodel.visible = true
 		visible = false
 		reach = 0.
+		previous_eye = Vector3.INF
 
 func _physics_process(dt: float):
 	var eye: Camera3D = player.camera
@@ -48,6 +51,13 @@ func _physics_process(dt: float):
 		role = outfit
 		actor.outfit = role
 		actor.current_lod = "" # Keep courier identity through wardrobe changes.
+	var teleported := previous_eye.distance_squared_to(eye.global_position)>9.
+	previous_eye=eye.global_position
+	if teleported:
+		reach=0.
+		focus=4.5
+		actor.feet.reset()
+		actor.previous=INF
 	var aim := eye.global_basis
 	var arm := aim*Vector3(.545,.322,2.84)
 	probe.transform = Transform3D(Basis.IDENTITY,eye.global_position)
@@ -58,7 +68,10 @@ func _physics_process(dt: float):
 	# A sphere sweep ignores starting overlaps. At a wall, fall back
 	# immediately to the existing eye, including its normal hand controls.
 	if not space.intersect_shape(probe,1).is_empty(): fraction = 0.
-	reach = minf(fraction,reach+dt*2.7)
+	# Enter collision immediately. Smooth only the safe return on corners
+	# so the camera cannot outrun the new swept volume.
+	reach=minf(fraction,lerpf(reach,1.,1.-exp(-6.8*dt)))
+	if reach>.997: reach=1.
 	var close := reach<(.244 if visible else .31) or absf(eye.rotation.x)>1.2
 	visible = not close
 	player.viewmodel.visible = close
@@ -68,10 +81,15 @@ func _physics_process(dt: float):
 	if not view.current: view.make_current()
 	view.far = eye.far
 	view.global_position = eye.global_position+arm*reach
-	var target := eye.global_position-aim.z*4.5
+	view.v_offset=eye.v_offset*.58
+	view.h_offset=eye.h_offset*.48
+	var aim_depth := 4.5
 	if player.ray.is_colliding():
-		target = player.ray.get_collision_point()
-	view.look_at(target,Vector3.UP)
+		aim_depth=eye.global_position.distance_to(player.ray.get_collision_point())
+	# Crossing a railing used to snap convergence from 4.5 m to 40 cm
+	# and straight back. Dampen depth without changing the aim direction.
+	focus=lerpf(focus,aim_depth,1.-exp(-14.*dt))
+	view.look_at(eye.global_position-aim.z*focus,Vector3.UP)
 	var velocity: Vector3 = player.get_real_velocity()
 	var local: Vector3 = player.global_basis.inverse()*velocity
 	var speed := Vector2(local.x,local.z).length()
