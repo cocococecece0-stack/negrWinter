@@ -4,6 +4,8 @@ var batch_count := 0
 var real_tree_assets := false
 var tree_count := 0
 var foliage: ShaderMaterial
+const Lots = preload("res://native/morozov_winter/clearance.gd")
+var fir_plots: Array[Transform3D] = []
 const TREE_PATH := "res://assets/environment/"
 
 func _ready() -> void:
@@ -136,21 +138,21 @@ func _tree_trunks() -> Array[Transform3D]:
 	var items: Array[Transform3D] = []
 	for side in [-1, 1]:
 		for i in 8:
-			items.append(_transform(Vector3(side * 12.4, 1.2, -17.5 + i * 5.0), Vector3.ONE))
+			items.append(_transform(Lots.placement(side,i,2.4).origin+Vector3.UP*(1.2+.12), Vector3.ONE))
 	return items
 
 func _tree_canopies() -> Array[Transform3D]:
 	var items: Array[Transform3D] = []
 	for side in [-1, 1]:
 		for i in 8:
-			items.append(_transform(Vector3(side * 12.4, 3.3, -17.5 + i * 5.0), Vector3.ONE))
+			items.append(_transform(Lots.placement(side,i,2.4).origin+Vector3.UP*(3.3+.12), Vector3.ONE))
 	return items
 
 func _snowy_tree_tips() -> Array[Transform3D]:
 	var items: Array[Transform3D] = []
 	for side in [-1, 1]:
 		for i in 8:
-			items.append(_transform(Vector3(side * 12.4, 4.65, -17.5 + i * 5.0), Vector3.ONE))
+			items.append(_transform(Lots.placement(side,i,2.4).origin+Vector3.UP*(4.65+.12), Vector3.ONE))
 	return items
 
 
@@ -192,6 +194,9 @@ func _real_firs() -> bool:
 			mesh.surface_set_material(1, foliage)
 			meshes[key] = mesh
 			tree.free()
+	var radii := []
+	for variant in 2:
+		radii.append(Lots.canopy([meshes["%d_near"%variant],meshes["%d_far"%variant]]))
 	# Batch each side and variant separately. Near/far ranges are evaluated
 	# at the batch center; four small cells keep the transition predictable.
 	for side in [-1, 1]:
@@ -200,10 +205,9 @@ func _real_firs() -> bool:
 				var transforms: Array[Transform3D] = []
 				for j in 2:
 					var i := cell * 4 + j * 2 + variant
-					var scale_value := .51 + float((i * 7 + side + 4) % 5) * .041
-					var yaw := float(i * 3 + side) * .89
-					var pos := Vector3(side * (9.95 if i in [2,3,4,5] else 12.4), -.12, -17.5 + i * 5.0)
-					transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * scale_value), pos))
+					var pose := Lots.placement(side,i,radii[variant])
+					transforms.append(pose)
+					fir_plots.append(pose)
 					tree_count += 1
 				# Both levels must switch around the same centre, including
 				# asymmetric boughs and the rotation of each individual tree.
@@ -214,7 +218,7 @@ func _real_firs() -> bool:
 					var key := "%d_%s" % [variant, level]
 					_add_batch(meshes[key], null, transforms)
 					var batch := get_child(get_child_count() - 1) as MultiMeshInstance3D
-					batch.custom_aabb = box.grow(.38)
+					batch.custom_aabb = box.grow(Lots.GUARD)
 					batch.name = "Fir_%d_%d_%s" % [side, cell, key]
 					batch.visibility_range_begin = 0.0 if level == "near" else 27.0
 					batch.visibility_range_end = 27.0 if level == "near" else 95.0

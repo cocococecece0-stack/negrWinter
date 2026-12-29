@@ -17,16 +17,17 @@ var cabinet_door: MeshInstance3D
 var close_models: Array[Node3D] = []
 var models_resident := true
 var tools_resident := false
+const Lots = preload("res://native/morozov_winter/clearance.gd")
 const Joinery = preload("res://native/morozov_joinery.gd")
 const Kit = preload("res://native/architecture_mesh.gd")
 
 func build(state_manager: Node) -> void:
 	world = state_manager
 	world.state_changed.connect(_state_changed)
-	_make_room(Vector3(-15, 0, -4), "Flat 01", Color(0.49, 0.56, 0.59))
-	_make_room(Vector3(-15, 0, 5), "Flat 02", Color(0.58, 0.52, 0.45))
-	_make_room(Vector3(15, 0, -4), "Shop", Color(0.45, 0.52, 0.47))
-	_make_room(Vector3(15, 0, 5), "Workshop", Color(0.52, 0.49, 0.56))
+	_make_room(Lots.SITES[0], "Flat 01", Color(0.49, 0.56, 0.59))
+	_make_room(Lots.SITES[1], "Flat 02", Color(0.58, 0.52, 0.45))
+	_make_room(Lots.SITES[2], "Shop", Color(0.45, 0.52, 0.47))
+	_make_room(Lots.SITES[3], "Workshop", Color(0.52, 0.49, 0.56))
 	preload("res://native/morozov_courtyard.gd").wings(self)
 	_register_device("morozov/north/demo/power/main", "power", Vector3(-5, 1.2, 12), true)
 	_register_device("morozov/north/demo/flat01/door", "door", Vector3(-15, 1.3, -0.5), false)
