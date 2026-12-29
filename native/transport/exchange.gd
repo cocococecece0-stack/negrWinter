@@ -25,6 +25,8 @@ var origin := Vector3.ZERO
 var release := -1.
 var returning := false
 var last_segment := -9999
+var commute := preload("commute.gd").new()
+var notice := -1
 
 static func route(clock: float) -> float:
 	var t := fposmod(clock,CYCLE)
@@ -42,6 +44,7 @@ const Carriage = preload("carriage.gd")
 func install(chapter, coach: Node3D):
 	interior = Carriage.install(coach,"Interurban","ExchangeSaloon",61.)
 	Carriage.cabin(coach)
+	commute.install(coach,chapter.art.lobby)
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -133,9 +136,15 @@ func update(chapter, dt: float):
 	for door in doors:
 		door.position.z = signf(door.position.z)*(.45+opening*.94)
 	var segment := floori(time/CYCLE)
-	if segment!=last_segment:
+	commute.update(dt,time,CYCLE,train.position.z)
+	var local := fposmod(time,CYCLE)
+	var mode := 0 if local<.59 else (1 if local<DWELL-.59 else (2 if local<DWELL else 3))
+	if mode!=notice or segment!=last_segment:
+		notice = mode
 		last_segment = segment
-		panel.text = "A    БИРЖА   /   "+("СЕВЕР" if segment%2==0 else "ЮГ")
+		var heading := "СЕВЕР" if segment%2==0 else "ЮГ"
+		panel.text = ["А  /  БИРЖА", "←  ВЫХОД", "ДВЕРИ  /  ЗАКРЫТИЕ", "А    БИРЖА   /   "+heading][mode]
+		panel.modulate = GOLD if mode==2 else LAMP
 	if dt>0.: audio.carriage(interior,(train.position.z-old_z)/dt,opening)
 	if chapter.direction!=RIDING: return
 	var player = chapter.city.scene.player
