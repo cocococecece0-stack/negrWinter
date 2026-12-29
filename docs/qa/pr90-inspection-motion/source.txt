@@ -1,0 +1,1 @@
+Gameplay tree: 2b79e0925fe0efa1d40cba0bdf57698b62a07e16. Godot 4.7.2 Mobile software Vulkan. 960x540 requested, no image generation, no retouching, no physical iPhone.
