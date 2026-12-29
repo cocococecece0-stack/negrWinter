@@ -2,6 +2,7 @@ extends Node
 ## One controller per expedition. Authored presets remain the source of truth.
 const Air = preload("res://native/environment/air_mass.gd")
 var history := preload("res://native/environment/history.gd").new()
+var clock := preload("res://native/life/clock.gd").new()
 var state := Air.new()
 var scene
 var weather
@@ -40,6 +41,7 @@ func _ready():
 	scene = get_parent()
 	weather = scene.get_node("Weather")
 	state.bind(scene.world.progress,scene.world.save_slot)
+	clock.bind(scene.world.progress,state)
 	noctis_mode = state.preset_for(Air.Region.CHASM)
 	var props := preload("res://native/environment/props.gd").new()
 	props.name = "PropResponse"
@@ -72,6 +74,10 @@ func _process(dt: float):
 	elif city.aurelia:
 		zone = Air.Region.COAST
 		mode = int(city.chapter.raining)
+	dt = 0. if scene.transit.opened else clampf(dt,0.,.5)
+	if clock.advance(state,zone,scene.world.progress.get("aurelia_night")==true,dt):
+		clock.cycle_coast(scene,zone)
+		if zone==Air.Region.COAST: mode = int(city.chapter.raining)
 	state.evening = zone==Air.Region.COAST and city.chapter.night
 	state.step(zone,mode,dt)
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
