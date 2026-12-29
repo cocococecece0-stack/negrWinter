@@ -43,6 +43,13 @@ func run():
 	assert(OS.get_cmdline_user_args().has("--interactive"))
 	root.disable_3d=true
 	await boot()
+	await press("world")
+	await frames()
+	assert(hub.preview and hub.preview.board.count>10000 and not current_scene.has_node("Districts"))
+	await tap(hub.regions.CITY3.get_center())
+	assert(hub.preview.city==3 and hub.preview.board.count>20)
+	await tap(hub.regions.CLOSE.get_center())
+	assert(paused and hub.page=="title" and not hub.preview)
 	await press("settings")
 	await press("picture")
 	var scale:=root.scaling_3d_scale

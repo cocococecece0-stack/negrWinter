@@ -24,16 +24,17 @@ var current := 0
 var locks := []
 var notice := ""
 
-func start(h):
-	feed=h.hub.feed
-	current=G.family(h.chart.region)
-	city=current
-	method=h.chart.gps.method
+func start(h,preview:=false):
+	feed=h.feed if preview else h.hub.feed
+	current=-1 if preview else G.family(h.chart.region)
+	city=maxi(0,current)
+	if not preview: method=h.chart.gps.method
 	board=Board.new()
 	h.add_child(board)
 	board.name="AtlasRelief"
 	board.flat=bool(preload("options.gd").values.calm)
-	path="user://atlas_"+h.scene.save_slot.validate_filename()+".cfg"
+	var S=preload("session.gd")
+	path="user://atlas_"+(S.slot(S.active) if preview else h.scene.save_slot.validate_filename())+".cfg"
 	history.load(path)
 	search=LineEdit.new()
 	search.placeholder_text=Glass.Words.ui("Места и районы")
@@ -41,6 +42,10 @@ func start(h):
 	search.add_theme_font_size_override("font_size",21)
 	h.add_child(search)
 	search.text_changed.connect(func(_s): page=0; h.queue_redraw())
+	if preview:
+		h.map_center=G.LIMIT[0].get_center()
+		h.map_range=5100.
+		return
 	if city==3: deck = 64 if h.chart.altitude>50 else (32 if h.chart.altitude>25 else 0)
 	collect_locks(h)
 	for i in h.scene.structure.sections.size():
@@ -55,6 +60,7 @@ func places() -> Array:
 
 func collect_locks(h):
 	var night=h.scene.districts.night_city
+	if not night: return
 	board.roof_open=night!=null and night.tower!=null and night.tower.roof_open()
 	for i in 3:
 		if not night or not night.bridges[i].collision_layer: locks.append(Vector2(16000+100*i,-8))
@@ -102,7 +108,7 @@ func draw(h):
 	arrow(h,rose,north,14.,Glass.PEARL)
 	Glass.text(h,rose+24.*north-Vector2(8,0),"N",16,14,Glass.GOLD,true)
 	var active: bool=city==current
-	var c=h.chart
+	var c=h.chart if current>=0 else null
 	if active:
 		var on_deck: bool=deck<0 or absf(c.altitude-deck)<6.
 		if on_deck:
@@ -146,6 +152,7 @@ func draw(h):
 		return
 	Glass.text(h,rail.position+Vector2(4,19),selected[0] if selected else (c.goal_name if active else G.TITLES[city]),side-8,19,Glass.GOLD)
 	var message: String="Обзор города"
+	if not active and city==3: message=Glass.Words.O.tr2("Схема всех мостов","All bridge locations")
 	if active:
 		message="Коснитесь места"
 		if c.target.is_finite(): message=c.gps.why if c.route.is_empty() else "%d м  ·  "%roundi(c.gps.metres)+(c.gps.advice if c.gps.advice else c.gps.cue)
@@ -154,9 +161,12 @@ func draw(h):
 	var rows: Array = [[["OUT","−"],["IN","+"],["FIT","Весь"]],[["TOP","3D" if board.flat else "План"],["ROT","↻ 30°"],["TILT","Угол"]]]
 	if city in [1,2] and active: rows.append([["METHOD",["Пешком","Экспресс","Паром","Монорельс"][method]+"  ›"]])
 	if city==3: rows.append([["DECK","Ярус   "+("все" if deck<0 else str(deck)+" м")]])
-	rows.append([["HOME","Я"],["CLEAR","К заданию"]])
-	if selected: rows.append([["GO","Маршрут" if active else "Город"],["STAR","Убрать" if selected in saved("fav") else "Сохранить"]])
-	if h.scene.mission.completed and not c.aboard: rows.append([["TRAVEL","Атлас городов"]])
+	if current>=0: rows.append([["HOME","Я"],["CLEAR","К заданию"]])
+	if selected:
+		var actions:=[["STAR","Убрать" if selected in saved("fav") else "Сохранить"]]
+		if active: actions.push_front(["GO","Маршрут"])
+		rows.append(actions)
+	if current>=0 and h.scene.mission.completed and not c.aboard: rows.append([["TRAVEL","Атлас городов"]])
 	var height:=minf(73.,(rail.size.y-68)/rows.size())
 	for j in rows.size():
 		var step:float=side/rows[j].size()
@@ -255,6 +265,8 @@ func choose(h,key:String):
 				city=current
 				h.map_center=h.chart.eye
 				h.map_range=104.
+				board.yaw=0.
+				board.pitch=73.
 				selected=[]
 				deck=-1
 				if key=="CLEAR":

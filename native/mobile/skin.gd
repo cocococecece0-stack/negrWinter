@@ -102,3 +102,12 @@ static func gauge(c: CanvasItem,p: Vector2,v: float,reverse: bool):
 	c.draw_arc(p,56.,2.55,2.55+4.33*clampf(k/100.,.001,1.),60,GOLD,6.,true)
 	text(c,p-Vector2(55,7),str(roundi(k)),110,37,PEARL,true)
 	text(c,p+Vector2(-56,26),("R" if reverse else "D")+"  км/ч",112,17,GOLD,true)
+
+static func action(canvas:CanvasItem,key: String, rect: Rect2, caption: String, active := false):
+	panel(canvas,rect,active)
+	var glyph:=preload("../interface/symbols.gd").get_icon(key)
+	var pad:=0.
+	if glyph and rect.size.x>=120.:
+		pad=27.
+		canvas.draw_texture_rect(glyph,Rect2(rect.position+Vector2(10,rect.size.y*.5-11),Vector2(22,22)),false,Words.O.accent())
+	text(canvas,rect.position+Vector2(8+pad,rect.size.y*.5),caption,rect.size.x-16-pad,19,PEARL,true)

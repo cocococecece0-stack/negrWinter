@@ -227,15 +227,9 @@ func close():
 func _exit_tree():
 	if sheet!="": get_tree().paused = false
 
-func option(key: String, rect: Rect2, text: String, active := false):
-	regions[key] = rect
-	Glass.panel(self,rect,active)
-	var glyph:=preload("../interface/symbols.gd").get_icon(key)
-	var pad:=0.
-	if glyph and rect.size.x>=120.:
-		pad=27.
-		draw_texture_rect(glyph,Rect2(rect.position+Vector2(10,rect.size.y*.5-11),Vector2(22,22)),false,O.accent())
-	Glass.text(self,rect.position+Vector2(8+pad,rect.size.y*.5),text,rect.size.x-16-pad,19,Glass.PEARL,true)
+func option(key:String, rect:Rect2, text:String, active:=false):
+	regions[key]=rect
+	Glass.action(self,key,rect,text,active)
 
 func _draw_sheet():
 	if sheet=="ATLAS":

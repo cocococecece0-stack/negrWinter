@@ -11,6 +11,15 @@ signal settings_applied(values:Dictionary)
 var field:=false
 var host
 var game
+var preview
+var safe:=Rect2()
+var map_start:=Vector2.ZERO
+var map_center:=Vector2.ZERO
+var map_rect:=Rect2()
+var map_range:=100.
+var map_ppm:=1.
+var regions:={}
+var from_map:=""
 var page:=""
 var root_page:=""
 var title:Label
@@ -112,7 +121,8 @@ func boot():
 func reflow():
 	if not grid: return
 	captured.clear()
-	var box:=Glass.bounds(size).grow(-28)
+	safe=Glass.bounds(size)
+	var box:=safe.grow(-28)
 	if box.size.x>1090: box=box.grow_individual((1090-box.size.x)*.5,0,(1090-box.size.x)*.5,0)
 	var x:=box.position.x
 	var y:=box.position.y
@@ -160,7 +170,15 @@ func close():
 	page=""
 	screen_changed.emit(page)
 
+func option(key:String,rect:Rect2,text:String,active:=false):
+	regions[key]=rect
+	Glass.action(self,key,rect,text,active)
+
 func _draw():
+	if preview:
+		regions.clear()
+		preview.draw(self)
+		return
 	if not grid: return
 	var a:=grid.position+Vector2(0,-15)
 	var b:=a+Vector2(grid.size.x,0)
@@ -174,7 +192,7 @@ func _draw():
 func add(key:String,a:String,b:String,highlight:=false):
 	var btn:=Button.new()
 	btn.text=O.tr2(a,b)
-	btn.icon=preload("symbols.gd").get_icon(key)
+	btn.icon=preload("symbols.gd").get_icon("map" if key=="world" else key)
 	if btn.icon:
 		btn.expand_icon=true
 		btn.add_theme_constant_override("icon_max_width",28)
@@ -192,6 +210,19 @@ func add(key:String,a:String,b:String,highlight:=false):
 	grid.add_child(btn)
 
 func go(next:String):
+	if preview:
+		preview.dispose()
+		preview=null
+	for node in [title,sub,grid,foot]: node.visible=next!="world"
+	if next=="world":
+		from_map=page
+		page=next
+		preview=preload("atlas.gd").new()
+		preview.start(self,true)
+		captured.clear()
+		reflow()
+		screen_changed.emit(page)
+		return
 	page=next
 	captured.clear()
 	training_id=-1
@@ -218,9 +249,10 @@ func go(next:String):
 			add("slots","Сохранения","Save slots")
 			add("settings","Настройки","Settings")
 			add("lesson","Как играть","How to play")
+			add("world","Атлас мира","World atlas")
 			if rec.state in ["ok","empty"] or page=="pause":
 				add("journal","Журнал","Journal")
-				add("map","Карта","Map")
+				add("map","Карта Pacific","Pacific map")
 			else: foot.text=summary(rec)
 			if page=="pause": add("save","Сохранить","Save")
 		"new":
@@ -465,8 +497,51 @@ func advance():
 	training+=1
 	go(return_page if training>=6 else "lesson")
 
+func browse(event):
+	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		go(from_map)
+	elif event is InputEventMouseMotion:
+		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			preview.board.yaw-=event.relative.x*.008
+			preview.board.pitch=clampf(preview.board.pitch-event.relative.y*.2,30,85)
+			queue_redraw()
+		elif preview.fingers.has(-1):
+			var pan:=InputEventScreenDrag.new()
+			pan.index=-1
+			pan.relative=event.relative
+			preview.handle(self,pan)
+	elif event is InputEventMouseButton:
+		if preview.search.visible and preview.search.get_rect().has_point(event.position): return
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			var tap:=InputEventScreenTouch.new()
+			tap.index=-1
+			tap.position=event.position
+			tap.pressed=event.pressed
+			browse(tap)
+		elif event.pressed: preview.choose(self,"IN" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "OUT")
+	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if event is InputEventScreenTouch and preview.search.visible and preview.search.get_rect().has_point(event.position):
+			preview.search.grab_focus()
+			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+				DisplayServer.virtual_keyboard_show(preview.search.text,preview.search.get_global_rect())
+		elif not preview.handle(self,event) and event is InputEventScreenTouch:
+			if event.pressed and not event.canceled:
+				for k in regions:
+					if regions[k].has_point(event.position): captured[event.index]=k
+			else:
+				var key:String=captured.get(event.index,"")
+				captured.erase(event.index)
+				if not event.canceled and regions.has(key) and regions[key].has_point(event.position):
+					if key=="CLOSE": go(from_map)
+					else: preview.choose(self,key)
+	else: return
+	get_viewport().set_input_as_handled()
+
 func _input(event):
 	if not visible: return
+	if preview:
+		browse(event)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE:
 			if page=="trial": choose("undo")
@@ -500,6 +575,7 @@ func _input(event):
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		captured.clear()
+		if preview: preview.fingers.clear()
 		training_id=-1
 		if trial>0:
 			revert()
