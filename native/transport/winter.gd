@@ -1,11 +1,12 @@
 extends MeshInstance3D
-## Authored +Z front, unlike the Cesium van. One draw plus near coach glass.
+## District routes use +Z front. The fleet shader rotates the imported -Z vehicles.
+const Street=preload("garage/street.gd")
+var vehicle_model: Street
 const Kit = preload("res://native/morozov_props/kit.gd")
 var sound := preload("audio.gd").new()
 var near: Mesh
 var far: Mesh
 var hull := AnimatableBody3D.new()
-var window: MeshInstance3D
 var shader := ShaderMaterial.new()
 var coach := false
 var odometer := 0.
@@ -26,32 +27,8 @@ static func model(family: String, profile: String) -> Mesh:
 func build(bus: bool):
 	coach = bus
 	name = "CrewShuttle" if coach else "DistrictEstate"
-	var family := "coach" if coach else "estate"
-	near = model(family,"mobile" if Kit.Visual.mobile() else "pc")
-	far = model(family,"mobile_far")
-	mesh = far
-	shader.shader = preload("winter.gdshader")
-	shader.set_shader_parameter("enamel",load("res://assets/blue_metal_plate_diff_1k.jpg"))
-	shader.set_shader_parameter("normal_gl",load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
-	shader.set_shader_parameter("orm",load("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
-	shader.set_shader_parameter("coach",coach)
-	material_override = shader
-	cast_shadow = SHADOW_CASTING_SETTING_OFF
-	if coach:
-		half = 3.68
-		lateral = 1.029
-		radius = .438
-		rear = 1.945
-		window = MeshInstance3D.new()
-		window.mesh = Kit.mesh("windscreen")
-		var glass := StandardMaterial3D.new()
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.albedo_color = Color(.17,.28,.32,.39)
-		glass.roughness = .113
-		glass.metallic = .18
-		window.material_override = glass
-		window.cast_shadow = SHADOW_CASTING_SETTING_OFF
-		add_child(window)
+	if coach: half=3.68
+	cast_shadow=SHADOW_CASTING_SETTING_OFF
 	hull.sync_to_physics = false
 	hull.collision_mask = 0
 	add_child(hull)
@@ -72,9 +49,24 @@ func build(bus: bool):
 	sleep()
 
 func assign(zone: int):
-	shader.set_shader_parameter("paint",Color(Kit.ENAMELS[(zone+(0 if coach else 3))%8]))
-	shader.set_shader_parameter("line_id",zone)
-	track = 0.
+	var key: String="coach" if coach else Street.Winter[zone]
+	var paint:=Color(Kit.ENAMELS[(zone+(0 if coach else 3))%8])
+	if not vehicle_model or vehicle_model.key!=key:
+		vehicle_model=Street.new(key,Kit.Visual.mobile(),paint,half*2.,true)
+		near=vehicle_model.near
+		far=vehicle_model.far
+		shader=vehicle_model.finish
+		shader.set_shader_parameter("snow",1.)
+		material_override=shader
+		mesh=far
+		radius=vehicle_model.radius
+		rear=vehicle_model.rear
+		lateral=vehicle_model.track
+		custom_aabb=AABB(Vector3(-vehicle_model.dimensions.x*.5,0,-half),vehicle_model.dimensions).grow(.24)
+		var collider:=hull.get_child(0) as CollisionShape3D
+		collider.shape.size=Vector3(minf(vehicle_model.dimensions.x,2.56 if coach else 2.12),vehicle_model.dimensions.y,vehicle_model.dimensions.z)
+		collider.position.y=vehicle_model.dimensions.y*.5
+	shader.set_shader_parameter("paint",paint)
 
 func sleep():
 	visible = false
@@ -92,7 +84,6 @@ func advance(p: Vector3, eye: Vector3, step: float, speed: float, braking: bool,
 	hull.collision_layer = int(d<23.*23.)
 	var close := d<39.*39.
 	if (mesh==near)!=close: mesh = near if close else far
-	if coach: window.visible = close
 	shader.set_shader_parameter("braking",float(braking))
 	shader.set_shader_parameter("rain",float(wet))
 	if not close:

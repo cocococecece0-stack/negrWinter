@@ -83,6 +83,7 @@ for source in sorted(tmp.glob('*.npz')):
         for name,me in meshes.items():
             if road:
                 budget=(4900 if name=='Hull' else 430)*mult
+                if name=="Hull" and tier=="far" and source.stem in ["taxi","coach"]: budget=2350
             else:
                 budget={'Trim':10100,'Coach':7600,'Steer':1470,'Panes':1600}.get(name,
                     2120 if name.startswith('Rim') else 1280 if name.startswith(('Inner','Leaf')) else 480)*mult

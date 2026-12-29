@@ -73,6 +73,11 @@ func setup(city, flag: int):
 	cargo.append([Vector3(0,6.2,0),Vector3(.6,.46,13.),accent,3])
 	add_child(machine)
 	machine.position.x = 32.
+	if bit==1:
+		van=preload("res://native/transport/service.gd").new()
+		van.yard=true
+		van.models.assign(["freight"])
+		add_child(van)
 	if bit==2:
 		# The moving bridge follows the existing actuator. Keep the original
 		# pedestal collider, interaction distance, workers and cargo beds.

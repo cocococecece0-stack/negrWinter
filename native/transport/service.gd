@@ -19,6 +19,9 @@ var dwell := 0.
 var timer := 0.
 var near: Mesh
 var far: Mesh
+const Street=preload("garage/street.gd")
+var bodies: Array[Street]=[]
+var models: Array[String]=[]
 var yard := false
 const Winter = preload("winter.gd")
 var coach: Winter
@@ -106,19 +109,21 @@ func _load(profile: String) -> Mesh:
 	return model
 
 func build():
-	near = _load("mobile" if Visual.mobile() else "pc")
-	far = _load("mobile_far")
+	if models.is_empty():
+		near = _load("mobile" if Visual.mobile() else "pc")
+		far = _load("mobile_far")
 	var shadow := PlaneMesh.new()
 	shadow.size = Vector2(2.83,5.48)
 	var contact := ShaderMaterial.new()
 	contact.shader = preload("res://native/aurelia_art/contact.gdshader")
 	shadow.material = contact
 	var shader := ShaderMaterial.new()
-	shader.shader = preload("res://native/transport/service.gdshader")
-	shader.set_shader_parameter("panel",load("res://assets/transport/service.png"))
-	shader.set_shader_parameter("grain",load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
-	shader.set_shader_parameter("orm",load("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
-	shader.set_shader_parameter("snow",0. if yard else 1.)
+	if models.is_empty():
+		shader.shader = preload("res://native/transport/service.gdshader")
+		shader.set_shader_parameter("panel",load("res://assets/transport/service.png"))
+		shader.set_shader_parameter("grain",load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
+		shader.set_shader_parameter("orm",load("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
+		shader.set_shader_parameter("snow",0. if yard else 1.)
 	var bounds := BoxShape3D.new()
 	bounds.size = Vector3(2.22,2.47,4.88)
 	for i in (1 if yard or coach else 2):
@@ -143,6 +148,15 @@ func build():
 		var shape := CollisionShape3D.new()
 		shape.shape = bounds
 		shape.position.y = 1.28
+		if not models.is_empty():
+			var unit:=Street.new(models[i],Visual.mobile(),Color("317774"),4.87)
+			bodies.append(unit)
+			unit.mount(van,true)
+			van.material_override=unit.finish
+			shape.shape=BoxShape3D.new()
+			shape.shape.size=unit.dimensions
+			shape.position.y=unit.dimensions.y*.5
+			patch.scale=Vector3(unit.dimensions.x/2.22,1.,unit.dimensions.z/4.88)
 		hull.add_child(shape)
 		van.add_child(hull)
 		add_child(van)
@@ -163,7 +177,7 @@ func _hide():
 func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: float, wet := false):
 	var van := vans[i]
 	var d := p.distance_squared_to(eye)
-	spin[i] = fposmod(spin[i]+step/.4277,TAU)
+	spin[i] = fposmod(spin[i]+step/(.4277 if bodies.is_empty() else bodies[i].radius),TAU)
 	van.visible = d<LIMIT*LIMIT
 	var collidable := d<20.*20.
 	if collidable != (hulls[i].collision_layer!=0):
@@ -173,7 +187,8 @@ func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: fl
 		return
 	van.position = p
 	var close := d<36.*36.
-	if close!=(van.mesh==near): van.mesh = near if close else far
+	var want: Mesh=(near if close else far) if bodies.is_empty() else (bodies[i].near if close else bodies[i].far)
+	if van.mesh!=want: van.mesh=want
 	var mat := van.material_override as ShaderMaterial
 	var mask := int(brake)+2*int(wet)+4*int(yard and step<0.)
 	if flags[i]!=mask:

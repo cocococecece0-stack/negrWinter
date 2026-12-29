@@ -13,6 +13,7 @@ var blink_clock := 0.
 
 func _ready():
 	set_physics_process(false)
+	models.assign(["shuttle","hybrid"])
 	build()
 	for i in vans.size():
 		var frame := sample(along[i])
