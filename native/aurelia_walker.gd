@@ -26,7 +26,8 @@ var seated := false
 var sit_fraction := 0.
 var is_player := false
 var airborne := false
-var jump_weight := 0.
+var engaged := false
+var acting := preload("res://native/human_v3/performance.gd").new()
 var gesture := 0.
 var busy := false
 var looking := 0.
@@ -54,6 +55,7 @@ static func source(profile: String) -> Dictionary:
 
 func setup(color: Color, index: int, role: String):
 	outfit = role
+	acting.seed(index)
 	clock = .81*index
 	scale = Vector3.ONE*(.944+.016*posmod(index*5,7))
 	# Copy only bind transforms. Instantiating the whole GLB here used to
@@ -117,6 +119,7 @@ func _lod(profile: String):
 
 func pose(distance: float, speed: float):
 	pace = absf(speed)
+	if distance!=stride: acting.reversing = distance<stride
 	var jog := smoothstep(1.85,4.9,pace)
 	var run := smoothstep(5.3,8.,pace)
 	var length := lerpf(lerpf(1.306,5.506,jog),5.933,run)*scale.y
@@ -151,6 +154,7 @@ func _process(dt: float):
 	previous = yaw
 	rig.rotation.y = lag
 	var gaze := to_local(camera.global_position)
+	engaged = not is_player and dist<2.6 and gaze.z<-.1
 	looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	_apply(minf(.18,tick))
 	tick = 0.
@@ -166,7 +170,7 @@ func _sample(clip: StringName, phase: float) -> Array:
 
 func _apply(dt: float):
 	pose_updates+=1
-	clock+=dt
+	clock+=dt*acting.rate*(-1. if acting.reversing else 1.)
 	var weight := 1.-exp(-13.*dt)
 	blend = lerpf(blend,smoothstep(.04,1.,pace),weight)
 	work = lerpf(work,float(busy and pace<.16),weight)
@@ -177,20 +181,12 @@ func _apply(dt: float):
 		sample = _sample(&"idle",clock/Motion.LIBRARY.get_animation(&"idle").length)
 	if blend>.001:
 		var walk := _sample(&"walk",phase)
+		if outfit=="Office" and acting.index%2==1 and jog<1. and current_lod!="mobile_far":
+			acting.overlay(walk,&"formal",phase,.83)
 		if jog>0.: walk = motion.blend(walk,_sample(&"jog",phase),jog)
 		if pace>5.3: walk = motion.blend(walk,motion.sample_phase(&"sprint",phase),smoothstep(5.3,8.,pace))
 		sample = walk if blend>=.999 else motion.blend(sample,walk,blend)
-	if is_player:
-		jump_weight = lerpf(jump_weight,float(airborne),weight)
-		if jump_weight>.001:
-			sample = motion.blend(sample,motion.sample(&"jump_air",clock),jump_weight)
-		if gesture>0.:
-			sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,1.26),gesture)
-			sample[12] = sample[12].slerp(Quaternion(Vector3.RIGHT,.38),gesture)
-	sample[2] = Quaternion(Vector3.UP,looking-.27*lag)*sample[2]
-	if work>.001:
-		sample[11] = sample[11].slerp(Quaternion(Vector3.RIGHT,.62+.34*sin(clock*2.1)),work)
-		sample[12] = sample[12].slerp(Quaternion(Vector3.RIGHT,.96+.39*cos(clock*2.1)),work)
+	if is_player: sample = acting.flight(self,sample,dt)
 	var sit := 1. if seated else sit_fraction
 	if sit>0.:
 		# Flex both knees while keeping soles level. Hip drop follows the
@@ -207,6 +203,8 @@ func _apply(dt: float):
 			var inward := .33 if a==9 else -.33
 			sample[a] = sample[a].slerp(Quaternion(Vector3.BACK,inward)*Quaternion(Vector3.RIGHT,.36),sit)
 			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
+	acting.arms(self,sample,sit,dt)
+	sample[2] = Quaternion(Vector3.UP,.79*looking-.27*lag)*sample[2]
 	var inverse := basis_to_clip.inverse()
 	for i in 13:
 		if joints[i]<0: continue
