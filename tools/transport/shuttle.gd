@@ -84,4 +84,9 @@ func _run():
 	print("PASS ",samples," shuttle envelopes, 7 shelter stops, north bypass, pedestrian yield and junctions 30/60")
 	demo.queue_free()
 	for i in 4: await process_frame
+	# Let the real-time audio thread consume queued stops after fixed-step QA.
+	var until := Time.get_ticks_msec()+150
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(4)
+		await process_frame
 	quit()

@@ -32,4 +32,9 @@ func _run():
 	print("PASS platform, seat and return in both timeline directions at 30 and 60 Hz")
 	demo.queue_free()
 	for i in 8: await process_frame
+	# Let the real-time audio thread consume queued stops after fixed-step QA.
+	var until := Time.get_ticks_msec()+150
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(4)
+		await process_frame
 	quit()

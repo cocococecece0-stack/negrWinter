@@ -65,4 +65,9 @@ func _run():
 	demo.queue_free()
 	for i in 12: await process_frame
 	print("PASS F5, scene recreation, four Atlas returns, arrival and slot cleanup")
+	# Let the real-time audio thread consume queued stops after fixed-step QA.
+	var until := Time.get_ticks_msec()+150
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(4)
+		await process_frame
 	quit()

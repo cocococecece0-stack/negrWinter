@@ -551,6 +551,9 @@ func command(key):
 	if key == KEY_G and ui.menu == "":
 		use_wall()
 		return
+	if key == KEY_F5 and ui.menu == "" and car.occupied and not car.swinging:
+		save_game()
+		return
 	if key == KEY_C and ui.menu == "" and car.occupied:
 		car.cockpit = not car.cockpit
 		camera_ready = false
@@ -765,6 +768,7 @@ func move(dt):
 	car.convoy.advance(dt,car,hero.position,weather!=1)
 	if car.swinging:
 		car.passage(dt,hero,cam)
+		if not car.swinging and car.occupied: camera_ready = true
 		return
 	var dir = (
 		Vector3(

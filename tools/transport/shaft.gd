@@ -37,4 +37,9 @@ func _run():
 	print("PASS tower up and down, closed shaft in motion, clear doors at 30/60 Hz")
 	demo.queue_free()
 	for i in 6: await process_frame
+	# Let the real-time audio thread consume queued stops after fixed-step QA.
+	var until := Time.get_ticks_msec()+150
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(4)
+		await process_frame
 	quit()
