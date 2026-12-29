@@ -1893,33 +1893,57 @@
       ]
     }
   },
-  "Barrel_01": {
+  "wooden_barrels_01": {
     "author": {
-      "Jorge Camacho": "All"
+      "James Ray Cock": "All"
     },
-    "version": "45ce352c4416845813a00e478950b500796b0a60",
+    "version": "fb7a0e11ec57aaef718bc90c26fa626a65cf9f30",
     "license": "CC0-1.0",
-    "url": "https://polyhaven.com/a/Barrel_01",
+    "url": "https://polyhaven.com/a/wooden_barrels_01",
     "files": {
       "model.gltf": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Barrel_01/Barrel_01_1k.gltf",
-        "e084945dedd6a3379c6f3e97842cac89df7169797707e123a5e5b42c135d6888"
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_barrels_01/wooden_barrels_01_1k.gltf",
+        "ff785e2150198c4cdb3cc74e532b02ce9574d6a7fc3606f5801fcbf68e3136af"
       ],
-      "Barrel_01.bin": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/Barrel_01/Barrel_01.bin",
-        "fe8369c1ac796059b62a091c0db7367dc420aa2cee212672e48f991f4208da98"
+      "textures/wooden_barrels_01_barrel02_nor_gl_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_barrel02_nor_gl_1k.jpg",
+        "57c3d5682f299c97270228e3ec08f6c982fb2c2696ec30a74d0edbfe067235dd"
       ],
-      "textures/Barrel_01_explosive_diff_1k.jpg": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Barrel_01/Barrel_01_explosive_diff_1k.jpg",
-        "a7e5a7b03bbe0c9c56bf1ac09b24121a5d19148428e9e6eac326c803fc297098"
+      "textures/wooden_barrels_01_barrel02_arm_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_barrel02_arm_1k.jpg",
+        "970de5e9f682d4ac2a2098c88dafc1e5a6c27cf1dbe31eb7ed3f8bc2a92eb58f"
       ],
-      "textures/Barrel_01_explosive_nor_gl_1k.jpg": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Barrel_01/Barrel_01_explosive_nor_gl_1k.jpg",
-        "fa4750d64c6f568c8de3e36bc631348710329cf2d6d9c8c87bd2e47a96bc4fcb"
+      "textures/wooden_barrels_01_barrel01_arm_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_barrel01_arm_1k.jpg",
+        "35e34115f7657cadce27422730e936418a30e23397fb5c126591dff711acbf4b"
       ],
-      "textures/Barrel_01_explosive_arm_1k.jpg": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Barrel_01/Barrel_01_explosive_arm_1k.jpg",
-        "eab507df7719f0e7a3615bd22bb7bc0c09fed83bfc44e72a51451f8069c2d374"
+      "textures/wooden_barrels_01_pieces_nor_gl_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_pieces_nor_gl_1k.jpg",
+        "3be77f6310507c9c37414809ba31c39c89621e8bde916893bd676d54a5ceade2"
+      ],
+      "wooden_barrels_01.bin": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_barrels_01/wooden_barrels_01.bin",
+        "7de8294b07ecb6bd57ea3542760fa45bbefc296a47dd044723eb599ffc56084f"
+      ],
+      "textures/wooden_barrels_01_barrel01_nor_gl_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_barrel01_nor_gl_1k.jpg",
+        "3dfa658b4a38a711887c9e4a492a319b20e2a821e4e08435368f98fe0c78a1b8"
+      ],
+      "textures/wooden_barrels_01_pieces_diff_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_pieces_diff_1k.jpg",
+        "399134703c974ad4c8bc71107d513e8c89f5ca09f9b6175dc02e2e607b75c43d"
+      ],
+      "textures/wooden_barrels_01_barrel01_diff_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_barrel01_diff_1k.jpg",
+        "639e616e8d69acaadbf69725bb3d13f07a28fdff6c6b15e1d7f0574336564c72"
+      ],
+      "textures/wooden_barrels_01_barrel02_diff_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_barrel02_diff_1k.jpg",
+        "c75f506a0c31093d4d3d425d4c979f49fce2dc99a8e6caefb50809fcf329845e"
+      ],
+      "textures/wooden_barrels_01_pieces_arm_1k.jpg": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_barrels_01/wooden_barrels_01_pieces_arm_1k.jpg",
+        "785b59a19add1951bcd54d7607c18fcafa5a09068349ac437640d495b45a62fd"
       ]
     }
   },

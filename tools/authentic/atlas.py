@@ -37,6 +37,7 @@ def pad(img):
 def main(src):
     ledger=json.loads((dest/'sources.json').read_text())
     for area,group in enumerate(groups):
+        if len(sys.argv)>2 and area!=int(sys.argv[2]):continue
         sheets=[Image.new('RGB',(4*side,4*side),color) for color in [(86,65,49),(128,128,255),(255,177,0)]]
         for cell,key in enumerate(group):
             d=src/key
