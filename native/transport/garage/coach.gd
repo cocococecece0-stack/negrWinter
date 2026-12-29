@@ -54,7 +54,11 @@ func set_far(value: bool):
 	if distant==value: return
 	distant=value
 	_read(value)
-	for m in instances: m.mesh=parts.get(str(m.name))
+	for m in instances:
+		m.mesh=parts.get(str(m.name))
+		if m.name.begins_with("Rim"):
+			# Older far tyres have asymmetric bounds after simplification.
+			m.position.y=-m.mesh.get_aabb().position.y-car.Handling.RADIUS
 	for group in car.blades+car.pedals+[car.gauge]: group.visible=not value
 
 func build(vehicle,model: Dictionary):

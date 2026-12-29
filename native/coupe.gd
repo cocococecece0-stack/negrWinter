@@ -3,7 +3,11 @@ extends Node3D
 ## Collision uses the same visible scene bounds as the courier.
 const Handling = preload("res://native/transport/handling.gd")
 const Coach = preload("res://native/transport/garage/coach.gd")
-var coach:=Coach.new()
+const Catalog = preload("res://native/transport/garage/catalog.gd")
+signal telemetry(state: Dictionary)
+var preferred_view:=false
+var report_clock:=0.
+var coach: Coach=Coach.new()
 var spec: Dictionary=Coach.GT
 var handling := Handling.new()
 var surface := Handling.Road.ASPHALT
@@ -50,9 +54,10 @@ func clear_segment(a: Vector3, b: Vector3) -> bool:
 	return true
 
 func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
-	var sill := to_global(Vector3(1.38*side,0,.49))
-	var step := to_global(Vector3(1.87*side,0,.72))
-	var curb := to_global(Vector3(2.35*side,0,0))
+	var seat_z: float = spec.seat.z-.064
+	var sill := to_global(Vector3(1.38*side,0,.49+seat_z))
+	var step := to_global(Vector3(1.87*side,0,.72+seat_z))
+	var curb := to_global(Vector3(2.35*side,0,seat_z))
 	sill.y = 0.
 	step.y = 0.
 	curb.y = 0.
@@ -67,8 +72,8 @@ func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
 	if entering:
 		var at := to_local(start)
 		if absf(at.y)>.8: return []
-		if absf(at.x)<1.48 and absf(at.z)>2.24:
-			points.append(to_global(Vector3(2.35*side,-position.y,signf(at.z)*maxf(absf(at.z),2.72))))
+		if absf(at.x)<1.48 and absf(at.z)>spec.extent.z-.01:
+			points.append(to_global(Vector3(2.35*side,-position.y,signf(at.z)*maxf(absf(at.z),spec.extent.z+.47))))
 		elif at.x*side<1.31: return []
 		if points[-1].distance_to(curb)>.01: points.append(curb)
 		for i in points.size()-1:
@@ -88,6 +93,7 @@ func access(side: int, hero: Node3D, entering: bool) -> bool:
 	park()
 	path = points
 	occupied = entering
+	cockpit = entering and preferred_view
 	passage_side = side
 	approach = 0.
 	for i in path.size()-3: approach += path[i].distance_to(path[i+1])/3.5
@@ -143,22 +149,53 @@ func hinges(dt: float):
 
 # Only committed poses go to disk. A moving vehicle resumes braked.
 func checkpoint() -> Dictionary:
-	return {"p":position,"yaw":heading,"aboard":occupied,"view":cockpit}
+	return {"p":position,"yaw":heading,"aboard":occupied,"view":cockpit if occupied else preferred_view,"model":spec.key}
+
+func selector(at: Vector3) -> bool:
+	if occupied or swinging or absf(velocity)>.01: return false
+	var local:=to_local(at)
+	return absf(local.x)<.94 and absf(local.y)<.65 and local.z>3.45 and local.z<5.08
+
+func cycle(at: Vector3) -> bool:
+	if not selector(at): return false
+	var start:=Catalog.lookup(spec.key)
+	for step_index in range(1,Catalog.Fleet.size()):
+		if Catalog.try_model(self,(start+step_index)%Catalog.Fleet.size(),position,heading):
+			telemetry.emit(status())
+			return true
+	return false
+
+func status() -> Dictionary:
+	return {"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
+		"door":swinging,"latched":not swinging,"braking":handling.braking,"lamps":head[0].visible,
+		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
+		(not corridor(-1,position,false).is_empty() or not corridor(1,position,false).is_empty())}
 
 func restore(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("p") is Vector3 or not data.get("yaw") is float: return false
 	var p: Vector3 = data.p
 	var angle: float = data.yaw
 	if not p.is_finite() or not is_finite(angle) or absf(p.y)>.19 or maxf(absf(p.x),absf(p.z))>1075.: return false
-	var frame := Basis(Vector3.UP,angle)
-	if Handling.blocked(self,p,frame.x,frame.z): return false
+	var index:=Catalog.lookup(data.get("model","pacific"))
+	if not Catalog.try_model(self,index,p,angle):
+		# Saved pose now occupied by a delivery or a changed solid.
+		if data.get("aboard")!=true: return false
+		angle=0.
+		var found:=false
+		for z in [23.,35.,11.,47.,59.]:
+			p=Vector3(3.5,0.,z)
+			if Catalog.try_model(self,index,p,angle):
+				found=true
+				break
+		if not found: return false
 	park()
 	position = p
 	heading = angle
 	handling.suspension.update(self,0.)
 	handling.pose(self)
 	occupied = data.get("aboard")==true
-	cockpit = occupied and data.get("view")==true
+	preferred_view = data.get("view")==true
+	cockpit = occupied and preferred_view
 	return occupied
 
 
@@ -224,6 +261,7 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 
 
 func park():
+	if occupied: preferred_view=cockpit
 	if swinging: leaves[swinging].rotation.y = 0.
 	swinging = 0
 	passage_side = 0
@@ -266,3 +304,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	if occupied: audio.road(self,velocity,handling.braking,wet,dt)
 	for l in head:
 		l.visible = occupied
+	report_clock-=dt
+	if report_clock<=0. and telemetry.has_connections():
+		report_clock=.1
+		telemetry.emit(status())

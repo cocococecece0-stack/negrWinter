@@ -65,9 +65,9 @@ func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
 		var gap := maxf(0.,ahead-6.7)
 		var offset: Vector3 = gt.position-frame.origin
 		var reach := -offset.dot(frame.basis.z)
-		var width := 1.55+1.12*absf(axis.x.dot(frame.basis.x))+2.3*absf(axis.z.dot(frame.basis.x))
+		var width: float = 1.55+(gt.spec.extent.x+.045)*absf(axis.x.dot(frame.basis.x))+(gt.spec.extent.z+.05)*absf(axis.z.dot(frame.basis.x))
 		if reach>0. and absf(offset.dot(frame.basis.x))<width:
-			gap = minf(gap,maxf(0.,reach-5.65))
+			gap = minf(gap,maxf(0.,reach-3.4-gt.spec.extent.z))
 		if not gt.occupied and pedestrian.y<2.8:
 			offset = pedestrian-frame.origin
 			if absf(offset.dot(frame.basis.x))<2.03 and offset.dot(frame.basis.z)<0.:
@@ -82,7 +82,7 @@ func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
 		var next := fposmod(along[i]+step,LOOP)
 		var test := sample(next)
 		var reserved: bool = gt.passage_side!=0 and touches(test,gt.position+axis.x*gt.passage_side*1.94,axis.x,axis.z,.99,1.35)
-		if reserved or touches(test,gt.position,axis.x,axis.z,1.12,2.28) or (not gt.occupied and pedestrian.y<2.8 and touches(test,pedestrian,Vector3.RIGHT,Vector3.BACK,.48,.48)):
+		if reserved or touches(test,gt.position,axis.x,axis.z,gt.spec.extent.x+.045,gt.spec.extent.z+.03) or (not gt.occupied and pedestrian.y<2.8 and touches(test,pedestrian,Vector3.RIGHT,Vector3.BACK,.48,.48)):
 			speed[i] = 0.
 			step = 0.
 			brake = true
