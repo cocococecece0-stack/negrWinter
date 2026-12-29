@@ -2,17 +2,24 @@ extends Node
 ## Local constrained response to the player's 38 cm capsule. Sleeping items
 ## occupy only a spatial hash entry. The render transform is always derived
 ## from the authored bind pose, never read back from the GPU or saved to disk.
+signal struck(kind: String, position: Vector3, energy: float)
+const ToolBody = preload("res://native/environment/slider.gd")
+const RIGID_LIMIT := 4 # subset of LIMIT
 const LIMIT := 12
 const CELL := 4.
 const TAG := &"_prop_response"
 const GROUP := &"_prop_batches"
 # Effective mass (kg), horizontal travel (m), tip or swing (rad).
 const SPECS := {
+	"PR_Hammer": Vector3(.88,.061,0.), "PR_Plane": Vector3(2.28,.046,0.),
+	"PR_Folio": Vector3(.51,.031,.024), "PR_Sack": Vector3(6.7,.07,.083),
+	"PR_Cask": Vector3(16.2,.037,.042),
+	"Pendant": Vector3(1.07,0.,.235),
 	"metal_trash_can": Vector3(12.,.055,.13),
 	"painted_wooden_bench": Vector3(43.,.016,.035),
 	"Sack": Vector3(3.,.18,.16), "Mix": Vector3(25.,.023,.028),
 	"Seat": Vector3(4.,.16,.145), "Tea": Vector3(1.3,.028,.035),
-	"Case": Vector3(14.,.065,.06), "Spanner": Vector3(.75,.06,.018),
+	"Case": Vector3(14.,.008,.009), "Spanner": Vector3(.75,.06,.018),
 	"Mallet": Vector3(.91,.054,.02), "Tun": Vector3(22.,.04,.065),
 	"Coffer": Vector3(8.,.076,.075), "PR_Coffer": Vector3(8.,.076,.075),
 	"PR_Ewer": Vector3(1.4,.05,.12), "PR_Basin": Vector3(2.,.034,.054),
@@ -44,9 +51,12 @@ class Item:
 	var half: Vector3
 	var pivot: Vector3
 	var axes: Basis
+	var box: AABB
+	var last_pose: Transform3D
 	var loads: Array[Load] = []
 
 	func write(t: Transform3D):
+		last_pose = t
 		if near_batch:
 			near_batch.set_instance_transform(slot,t)
 			if far_batch: far_batch.set_instance_transform(slot,t)
@@ -61,20 +71,37 @@ class Spring:
 	var travel := Vector3.ZERO
 	var velocity := Vector3.ZERO
 	var contact := false
+	var slider: ToolBody
+	var duration := 0.
+	var sliding := false
 
 	func wake(target: Item, push: Vector3):
 		item = target
+		duration = 0.
+		sliding = ToolBody.SURFACES.has(item.kind)
 		travel = Vector3.ZERO
 		velocity = push
 		contact = true
 
 	func advance(dt: float) -> bool:
 		var spec: Vector3 = SPECS[item.kind]
+		duration += dt
+		if slider:
+			# Once static friction has stopped the tool, pass the measured
+			# displacement to the existing return spring. No save record.
+			travel = item.axes*slider.offset/spec.y
+			item.write(item.rest.translated(travel*spec.y))
+			if duration<.33 and (slider.ticks<3 or slider.linear_velocity.length_squared()>.0004):
+				return false
+			slider.release()
+			slider = null
+			velocity = Vector3.ZERO
 		var hinge := item.kind=="ServiceLeaf"
+		var suspended := item.kind=="Pendant"
 		# Exact damped oscillator in normalised stroke units. A sleeping
 		# body recovers to the identical local pose at any physics rate.
-		var omega := 6.2 if hinge else 10.+2./sqrt(spec.x)
-		var decay := 2.95 if hinge else 4.8
+		var omega := 3.74 if suspended else (6.2 if hinge else 10.+2./sqrt(spec.x))
+		var decay := 1.98 if suspended else (2.95 if hinge else 4.8)
 		var c := cos(omega*dt)
 		var s := sin(omega*dt)
 		var scale := exp(-decay*dt)
@@ -91,20 +118,20 @@ class Spring:
 		var rotation := Basis.IDENTITY
 		if hinge:
 			rotation = Basis(Vector3.UP,-maxf(0.,travel.z)*spec.z)
-		elif amount>.00001:
-			rotation = Basis(Vector3.UP.cross(travel).normalized(),spec.z*amount)
+		elif amount>.00001 and not sliding:
+			rotation = Basis(Vector3.UP.cross(travel).normalized(),spec.z*amount*(-1. if suspended else 1.))
 		var pose := item.rest
 		pose.basis = rotation*pose.basis
 		pose.origin = item.pivot+rotation*(pose.origin-item.pivot)+travel*spec.y
-		if not hinge:
-			# Rock on the contact edge instead of clipping the footprint into
-			# the plinth. A short slide remains within the existing collider.
-			var radius := minf(item.half.x,item.half.z)
-			pose.origin.y += radius*sin(spec.z*amount)
+		if not hinge and not suspended and not sliding:
+			# Exact oriented-box support function, including oblique pushes,
+			# asymmetric tools and non-uniform bind scales.
+			pose.origin.y += item.pivot.y-(pose*item.box).position.y
 		item.write(pose)
 		return false
 
 var host
+var sliders: Array[ToolBody] = []
 var grid := {}
 var batches := {}
 var active: Array[Spring] = []
@@ -119,6 +146,10 @@ func setup(scene):
 	host = scene
 	host.set_meta(TAG,self)
 	for i in LIMIT: spare.append(Spring.new())
+	for i in RIGID_LIMIT:
+		var proxy := ToolBody.new()
+		sliders.append(proxy)
+		add_child(proxy)
 	for node in host.get_tree().get_nodes_in_group(GROUP):
 		if host.is_ancestor_of(node): _register(node)
 	# Event reversals and checkpoint restores reapply persistent state.
@@ -127,7 +158,10 @@ func setup(scene):
 
 func _exit_tree():
 	reset()
-	if is_instance_valid(host) and host.get_meta(TAG,null)==self: host.remove_meta(TAG)
+	if is_instance_valid(host):
+		if is_instance_valid(host.world) and host.world.state_changed.is_connected(_state_changed):
+			host.world.state_changed.disconnect(_state_changed)
+		if host.get_meta(TAG,null)==self: host.remove_meta(TAG)
 	grid.clear()
 	batches.clear()
 	_registered = 0
@@ -195,12 +229,15 @@ func _register(node: Node3D):
 			body.kind = data[0]
 			body.node = node
 			body.rest = pose
+			body.box = box
+			body.last_pose = pose
 			body.axes = world.basis.orthonormalized().inverse()
 			var bounds := (world*pose)*box
 			body.centre = bounds.get_center()
 			body.half = bounds.size*.5
 			var local := pose*box
 			body.pivot = local.get_center()-Vector3.UP*local.size.y*.5
+			if body.kind=="Pendant": body.pivot = pose.origin
 			if body.kind=="ServiceLeaf":
 				body.pivot = Vector3(local.position.x,local.position.y,local.end.z-.05)
 			var cell := _cell(body.centre)
@@ -242,10 +279,15 @@ func _remove(items: Dictionary):
 		_registered -= 1
 	for i in range(active.size()-1,-1,-1):
 		var item := active[i].item
-		if items.get(item.rest.origin)==item: _sleep(i)
+		if items.get(item.rest.origin)==item:
+			if not item.near_batch: item.write(item.rest)
+			_sleep(i)
 
 func _sleep(index: int):
 	var spring := active[index]
+	if spring.slider:
+		spring.slider.release()
+		spring.slider = null
 	spring.item = null
 	active.remove_at(index)
 	spare.append(spring)
@@ -273,7 +315,7 @@ func impulse(point: Vector3, velocity: Vector3) -> int:
 				var closest := delta-delta.clamp(-item.half,item.half)
 				closest.y = 0.
 				# Hand reach over a stall edge is longer than a knee contact.
-				var reach := .84 if item.kind in ["PR_Ewer","PR_Pannier","Mallet","Spanner"] else .53
+				var reach := .84 if item.kind in ["PR_Ewer","PR_Pannier","Mallet","Spanner","PR_Hammer","PR_Plane","PR_Folio"] else .53
 				if closest.length_squared()>reach*reach or not item.node.is_visible_in_tree(): continue
 				var direction := closest.normalized() if closest.length_squared()>.000001 else Vector3(velocity.x,0,velocity.z).normalized()
 				var approach := direction.dot(velocity)
@@ -284,7 +326,9 @@ func impulse(point: Vector3, velocity: Vector3) -> int:
 					axis = Vector3.BACK
 				var mass: float = SPECS[item.kind].x
 				var kick := axis*clampf(approach*6.7/(1.+.061*mass),.15,24.)
-				if _strike(item,kick): count += 1
+				if _strike(item,kick):
+					count += 1
+					struck.emit(item.kind,item.centre,clampf(approach*.18,.07,1.))
 	return count
 
 func _strike(item: Item, kick: Vector3) -> bool:
@@ -292,12 +336,20 @@ func _strike(item: Item, kick: Vector3) -> bool:
 	for spring in active:
 		if spring.item!=item: continue
 		if spring.contact: return false
-		spring.velocity += kick
+		if spring.slider:
+			spring.slider.apply_central_impulse(item.axes.inverse()*kick*.042)
+		else: spring.velocity += kick
 		spring.contact = true
 		return true
 	if spare.is_empty(): return false
 	var response: Spring = spare.pop_back()
 	response.wake(item,kick)
+	if response.sliding and host and host.is_inside_tree():
+		for proxy in sliders:
+			if not proxy.freeze: continue
+			response.slider = proxy
+			proxy.start_slide(item,SPECS[item.kind],item.axes.inverse()*kick*.042)
+			break
 	active.append(response)
 	peak_active = maxi(peak_active,active.size())
 	return true
