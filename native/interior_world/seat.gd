@@ -37,8 +37,11 @@ func set_distance(far: bool, swivel: Mesh):
 		model.mesh = model.material_override.get_meta("SeatFar" if far else "Seat")
 	var bounds := model.mesh.get_aabb()
 	var factor := .455/bounds.size.y
-	model.scale = Vector3.ONE*factor
-	model.position = -Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*factor
+	# The hall's taboret was prepared as a wide side table. Keep its carved
+	# legs but fit the stool to the actual sitting bay and cylinder.
+	var width := minf(factor,.448/maxf(bounds.size.x,bounds.size.z))
+	model.scale = Vector3(width,factor,width)
+	model.position = -Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*model.scale
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func toggle(player):

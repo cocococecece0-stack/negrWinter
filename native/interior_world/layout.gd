@@ -25,7 +25,7 @@ static func locate(demo, p: Vector3) -> Dictionary:
 			var j := roundi((q.z-78.)/8.)
 			if j<0 or j>2: return {}
 			var side := signf(q.x)
-			var stock := [[4,3,6],[8,3,8],[6,4,6]]
+			var stock := [[4,3,9],[8,3,8],[9,4,9]]
 			var at := Vector3(17.19*side,1.086,78.+j*8.+side*.61)
 			return sample("noctis/%d/market_%d_%d"%[i,side,j],3,stock[i][j],base+at,-side*PI*.5)
 		if absf(q.x)>11.35 or q.y>7.7 or q.z>97.74 or q.z<78.15: return {}

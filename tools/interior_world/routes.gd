@@ -91,6 +91,9 @@ func inspect(expected: String):
 	keyboard(KEY_X)
 	check(p.camera.current,"eye")
 	if f.seat:
+		var bound: AABB = f.seat.model.transform*f.seat.model.mesh.get_aabb()
+		check(bound.size.x<.46 and bound.size.z<.46 and absf(bound.end.y-.455)<.003,"seat envelope")
+		check((f.seat.transform*bound).position.z>.4 and absf(bound.position.y)<.002,"seat clearance")
 		aim_at(f.seat.global_position+Vector3.UP*.32)
 		check(f.aim(p)==4,"seat aim")
 		tap("USE")
@@ -189,6 +192,27 @@ func _run():
 	city.signals = 255
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,
 		"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
+	var count := 0
+	var selection := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="): selection = arg.trim_prefix("--only=")
+	for key in ["morozov","aurelia","xinhai","noctis"]:
+		if selection!="" and key!=selection: continue
+		match key:
+			"morozov": await morozov()
+			"aurelia": await aurelia()
+			"xinhai": await xinhai()
+			"noctis": await noctis()
+		count += {"morozov":4,"aurelia":5,"xinhai":5,"noctis":3}[key]
+	check(city.travel(0),"return")
+	await ticks(6)
+	for id in demo.world.objects: check(not id.begins_with("interior_v1/"),"stale registration")
+	check(count>0 and visited.size()==count,"count")
+	print("INTERIOR_ROUTES rooms=",visited.size()," inputs=",actions," seats=",seats," checks=",checks," fails=",issues.size())
+	demo.free()
+	quit(0 if issues.is_empty() else 1)
+
+func morozov():
 	check(city.travel(0),"morozov")
 	await spawn(Vector3(0,0,-7.98))
 	await go(Vector3(0,0,-4.22))
@@ -230,6 +254,8 @@ func _run():
 		await ticks(21)
 		check(stream.active==null,"closed culling")
 		check(not stream.inside and demo.get_node("Snowfall").particles.visible,"outdoors")
+
+func aurelia():
 	check(city.travel(8),"aurelia")
 	for i in 4:
 		city.chapter.visit(i)
@@ -252,6 +278,8 @@ func _run():
 		var side := 1. if g.save_key.hash()%2 else -1.
 		await visit_path("aurelia/"+g.save_key,[o+Vector3(0,0,z-2),o+Vector3(0,0,z+2.62),o+Vector3(side*4.65,0,z+2.62)])
 		break
+
+func xinhai():
 	check(city.travel(9),"xinhai")
 	for i in 4:
 		var origin := Vector3(11926.+100.*i,0,0)
@@ -261,6 +289,8 @@ func _run():
 	await visit_path("xinhai/tea",[Vector3(11988,0,-303.68),Vector3(11980,0,-303.68)])
 	for side in [-1.,1.]:
 		await counter_at("xinhai/yard_%d"%side,Vector3(11980.-side*4.16,.901,300.+side*5.64),Vector3.FORWARD*side)
+
+func noctis():
 	check(city.travel(10),"noctis")
 	for i in 3:
 		city.night_city.visit(i)
@@ -270,10 +300,3 @@ func _run():
 			for j in 3:
 				var key := "noctis/%d/market_%d_%d"%[i,side,j]
 				await counter_at(key,origin+Vector3(17.19*side,1.086,78.+j*8.+side*.61),Vector3.LEFT*side)
-	check(city.travel(0),"return")
-	await ticks(6)
-	for id in demo.world.objects: check(not id.begins_with("interior_v1/"),"stale registration")
-	check(visited.size()==17,"count")
-	print("INTERIOR_ROUTES rooms=",visited.size()," inputs=",actions," seats=",seats," checks=",checks," fails=",issues.size())
-	demo.free()
-	quit(0 if issues.is_empty() else 1)

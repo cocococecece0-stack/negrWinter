@@ -15,9 +15,10 @@ const ITEMS := [
 	["tray","Pastry",.20,"Круассан","На изломе видны тонкие слои теста."],
 	["tray","Ledger",.365,"Блокнот","На сгибе тетради видна металлическая пружина."],
 	["tray","Drill",.485,"Ручная дрель","Ведущая шестерня передаёт вращение на патрон."],
-	["tray","Compass",.143,"Компас","Под откидной крышкой видна шкала сторон света."]
+	["tray","Compass",.143,"Компас","Под откидной крышкой видна шкала сторон света."],
+	["atelier","Codices",.237,"Переплёт","Тиснение на корешках различается. Кромки страниц потемнели."]
 ]
-const SELECTION := [[0,1,5,7],[6,5,0,8,6,0,6,1],[7,1,8,2],[4,8,6]]
+const SELECTION := [[0,1,5,7],[6,5,0,8,6,0,6,1],[7,1,8,2],[4,8,9]]
 const ACTIONS := ["drawer","lamp","study","case"]
 const TIMES := [.38,.21,.46,.41]
 const PROMPTS := [["Выдвинуть ящик","Задвинуть ящик"],["Включить лампу","Погасить лампу"]]
@@ -122,7 +123,11 @@ func set_distance(distant: bool):
 		model.free()
 	var exhibit: MeshInstance3D = prop.get_child(0)
 	exhibit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if item[0]=="tray":
+	if item[0]=="atelier":
+		var kit = preload("res://assets/noctis/kit.gd")
+		exhibit.material_override = kit.Finish.stock("atelier")
+		exhibit.mesh = kit.mesh("PR_"+item[1],far,"atelier")
+	elif item[0]=="tray":
 		var samples: Node = load(ROOT+"tray_"+tier+".glb").instantiate()
 		exhibit.mesh = samples.find_child(item[1],true,false).mesh
 		samples.free()
@@ -234,9 +239,9 @@ func animate(dt: float, supplied: bool, nearby: bool):
 	# The slide travels inside the stand-off of the capsule. It is never a pusher.
 	shutter.rotation.y = -1.68*smoothstep(0.,1.,progress[3])
 	slide.position.z = .318*smoothstep(0.,1.,progress[0])
-	var energy := smoothstep(0.,1.,progress[1]) if power and not far else 0.
+	var energy := smoothstep(0.,1.,progress[1]) if power else 0.
 	level = move_toward(level,energy,dt*7.)
 	if level!=energy: dirty = true
-	bulb.visible = level>0.
+	bulb.visible = level>0. and not far
 	bulb.light_energy = level*(.64 if area==3 else .93)
 	skin.set_shader_parameter("light_level",level*1.45)
