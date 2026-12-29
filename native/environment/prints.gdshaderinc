@@ -50,10 +50,10 @@ void recent_pressure(vec2 p, float px, float range_m, float loose, inout vec3 co
 	// individual cleats. Only shaded pixels inside a recent print pay for it.
 	vec4 bed = press_stamp(shoe,tile,max(px,.013));
 	float pit = smoothstep(.018,.43,bed.b)*fill;
-	float cast = clamp(dot(gradient,vec2(-.68,.73))+.27,0.,1.);
-	ao *= 1.-pit*(.31+.17*cast);
+	float lip_light = clamp(dot(gradient,vec2(-.68,.73))+.27,0.,1.);
+	ao *= 1.-pit*(.31+.17*lip_light);
 	col *= 1.-pit*vec3(.28,.237,.184);
-	col += vec3(.116,.133,.158)*fill*max(stamp.a,bed.a)*(.48+cast);
+	col += vec3(.116,.133,.158)*fill*max(stamp.a,bed.a)*(.48+lip_light);
 	press_snow(stamp,fill,col,rough,bump,ao);
 	rough = mix(rough,mix(.52,.134,glaze),pit*(.49+.36*slush));
 }
