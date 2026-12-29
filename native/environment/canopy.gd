@@ -160,3 +160,15 @@ func sample(scene, p: Vector3, dt: float):
 	var b := roof.end
 	var side := -.12 if p.x<roof.get_center().x else .12
 	edge = Vector3((a.x if side<0. else b.x)+side,a.y,clampf(snappedf(p.z,1.6),a.z,b.z))
+
+# A shoulder camera may be outside the lip of a shelter while the player's
+# boots are under it. Only check the extra ray on a real, separated footfall.
+func covers_step(scene, foot: Vector3) -> bool:
+	var chest := foot+Vector3.UP*1.15
+	if dry(chest) or cabin: return true
+	var room = scene.player.interior_world
+	if room and room.inside and room.active and not room.active.counter: return true
+	if Vector2(chest.x-last.x,chest.z-last.z).length_squared()<.16: return blocked
+	ray.from = chest
+	ray.to = chest+Vector3.UP*19.
+	return not scene.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

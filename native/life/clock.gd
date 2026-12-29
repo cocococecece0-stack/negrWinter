@@ -79,3 +79,17 @@ func cycle_coast(scene, active: int):
 		worker.film_mm[1] = source.film_mm[1]
 		worker.evening = dark
 		worker.step(1,int(dark),0.)
+
+func cycle_fronts(climate, active: int):
+	var phase := floori((seconds+.000001)/240.)%4
+	var north: int = [0,2,0,1][phase]
+	var canal: int = [0,3,2,1][phase]
+	climate.scene.world.progress.weather = north
+	for i in [0,2]:
+		if active==i: continue
+		_flush(source,i,false)
+		worker.region = -1
+		worker.film_mm[i] = source.film_mm[i]
+		worker.step(i,north if i==0 else canal,0.)
+	if active==0: climate.weather.set_weather(north)
+	if active==2: climate.scene.districts.line.sky.select(canal)

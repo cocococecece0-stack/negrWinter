@@ -81,17 +81,24 @@ func _process(dt: float):
 		zone = Air.Region.COAST
 		mode = int(city.chapter.raining)
 	dt = 0. if scene.transit.opened else clampf(dt,0.,.5)
-	if clock.advance(state,zone,scene.world.progress.get("aurelia_night")==true,dt):
+	var change := clock.advance(state,zone,scene.world.progress.get("aurelia_night")==true,dt)
+	if change:
+		scene.world.begin_batch()
 		clock.cycle_coast(scene,zone)
 		if zone==Air.Region.COAST: mode = int(city.chapter.raining)
+		if city.active:
+			clock.cycle_fronts(self,zone)
+			if zone==Air.Region.NORTH: mode = weather.mode
+			if zone==Air.Region.CANAL: mode = city.line.sky.mode
 	state.evening = zone==Air.Region.COAST and city.chapter.night
 	state.step(zone,mode,dt)
+	if change: scene.world.end_batch()
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true
 	daylight.update(scene,state,dt)
 	var camera := get_viewport().get_camera_3d()
-	if camera: showers.apply(self,camera.global_position)
+	if camera: showers.apply(self,camera.global_position,dt)
 	if camera: sound.update(self,camera.global_position,dt)
 
 func _exit_tree():
