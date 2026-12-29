@@ -167,8 +167,156 @@ func _run():
 	await enter()
 	session=Engine.get_physics_frames()
 	began=session
-	await _north()
-	print("PASS prologue, collapse, real rewind, two rooms, witness, three signals, decoder and atlas")
+	if save.data.is_empty():
+		await _north()
+		await _capital()
+	elif save.id()=="archive":
+		await travel(8)
+		await _roof(c.chapter)
+	if save.id()=="lantern": await _canal()
+	if save.id()=="press": await _bells()
+	assert(save.id()=="free")
+	print("PASS main.tscn ",save.ending()," rate=",rate," touches=",clicks," loads=",entries," ticks=",Engine.get_physics_frames()-session)
 	game.queue_free()
 	await frames(8)
 	quit()
+
+func _capital():
+	await travel(8)
+	await meet(1)
+	await say("reader",int(other),true)
+	var a = c.chapter
+	await arrive(a.HUB+a.exchange.ENTRY)
+	await act("USE")
+	assert(a.direction==a.exchange.RIDING)
+	for tick in rate*52:
+		if a.clock-a.exchange.arrival>(18. if other else 6.4): break
+		await process_frame
+	assert(save.flag("on_air"))
+	if other: await say("late")
+	else: await say("coach",1,true)
+	for tick in rate*32:
+		if a.direction==0: break
+		await process_frame
+	assert(a.direction==0)
+	var room = a.nearby_venue()
+	assert(room!=null)
+	await arrive(room.to_global(Vector3(0,1,1.25)))
+	for i in (5 if other else 4): await act("USE")
+	await say("catalogue",int(together))
+	await _roof(a)
+
+func _roof(a):
+	if a.stage==0: await arrive(c.relay(8)+Vector3.UP)
+	assert(a.stage==1)
+	if c.seconds>0.: await frames(ceili(c.seconds*rate)+5)
+	await arrive(a.HUB+a.LIFT)
+	await act("USE")
+	await frames(rate*5+10)
+	assert(a.stage==2)
+	await arrive(a.HUB+a.ARCHIVE)
+	await say("archive",int(other),true)
+	assert(a.stage==3 and a.ending==("rewind" if other else "send"))
+
+func _stop(x: float,z: float):
+	await arrive(Vector3(x,1,z))
+	await act("USE")
+
+func _ride(x: float,z: float):
+	await _stop(x,z)
+	assert(c.line.aboard)
+	await frames(ceili(c.line.TIME*rate)+8)
+	assert(not c.line.aboard and not c.canal.riding)
+
+func _canal():
+	await travel(9)
+	if other: await _stop(12026,34)
+	await meet(2)
+	await say("lantern",int(other or together))
+	var port = c.canal.port(c)
+	await arrive(port.to_global(Vector3(0,.81,12.*port.bank)))
+	await act("USE")
+	assert(port.aboard)
+	if not other: await say("water")
+	await frames(ceili(port.DURATION*rate)+8)
+	assert(not c.canal.riding and save.flag("afloat"))
+	await say("crossing",int(other))
+	for i in 3:
+		if c.canal.step==3: break
+		var before: int = c.canal.step
+		await arrive(c.canal.target()+Vector3.UP)
+		assert(c.canal.step==before+1)
+	var yard := not other
+	var z := 300. if yard else -300.
+	await _stop(12011.4 if yard else 12004.6,32)
+	assert(c.line.aboard)
+	await frames(2*rate)
+	await say("express",int(yard))
+	await frames(ceili(c.line.TIME*rate)+4)
+	assert(not c.line.aboard)
+	await _stop(11980,z)
+	assert(c.line.grid==save.data.paths.first)
+	await _stop(12024,z)
+	assert(c.line.machines==save.data.paths.first)
+	await _ride(12004.6,z)
+	await _ride(12004.6 if yard else 12011.4,32)
+	await _stop(11980,-z)
+	assert(c.line.grid==3)
+	await _ride(12004.6,-z)
+	await _stop(12008,32)
+	assert(c.line.grid==7)
+	await say("shift",int(together))
+	assert(c.noctis_open())
+
+func _bells():
+	await travel(10)
+	var n = c.night_city
+	for j in 3:
+		await _stop(16000+100*j,87.5)
+		assert(n.streets.bits&(1<<j))
+		if j<2:
+			await _stop(16000 if j==0 else 16089,12 if j==0 else 18)
+			await _stop(16000+100*j,-31)
+			assert(n.court==j+1)
+	for j in [2,1,0]:
+		await _stop(16000+100*j,87.5)
+		assert(n.streets.delivery==3-j)
+	await meet(3)
+	await say("press",int(not other))
+	await _stop(16000,-31)
+	assert(n.court==1)
+	var t = n.tower
+	await arrive(t.to_global(t.LAND+Vector3.UP))
+	await act("USE")
+	await frames(rate*6+12)
+	assert(p.position.y>30.)
+	for where in [t.ARCHIVE,t.DOME,t.DOME]:
+		await arrive(t.to_global(where+Vector3.UP))
+		await act("USE")
+	assert(t.bits==3)
+	await say("mirror")
+	if not other:
+		await arrive(t.to_global(t.ARCHIVE+Vector3.UP))
+		await say("letter")
+	await arrive(t.to_global(t.BELL+Vector3.UP))
+	await act("USE")
+	assert(t.bits==7)
+	await say("peal",0)
+	assert(save.id()=="peal" and save.data.sequence==0)
+	for i in [2,1,0]: await say("peal",i)
+	await arrive(t.to_global(t.LAND+Vector3.UP*33.))
+	await act("USE")
+	await frames(rate*6+12)
+	assert(p.position.y<3.)
+	await _stop(16100,-31)
+	assert(n.court==2)
+	await _stop(16211,10)
+	await arrive(Vector3(16200,1,-31))
+	assert(n.progress==3 and save.harmony()==together)
+	await say("rift",2 if together else int(other),true)
+	assert(n.progress==4 and save.ending()==("chorus" if together else ("stay" if other else "depart")))
+	await say(save.ending())
+	await say("answer")
+	await say("credits")
+	await meet(3)
+	await say("visit")
