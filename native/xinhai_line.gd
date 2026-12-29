@@ -15,6 +15,8 @@ const TIME := Passage.EXPRESS
 var audio := preload("res://native/transport/audio.gd").new()
 var entry := Vector3.ZERO
 var display := Label3D.new()
+const Landing = preload("res://native/transport/landing.gd")
+var landings: Array[Landing] = []
 const Yard = preload("res://native/xinhai_yard.gd")
 var yards: Array[Yard] = []
 var machines := 0
@@ -123,16 +125,18 @@ func _station(i: int):
 	var pad := Vector3(8,0,z)
 	var console := Vector3(-20 if i!=1 else 8,0,z)
 	var metal := []
+	var landing := Landing.new()
+	landings.append(landing)
 	for side in [-1,1]:
 		var x: float = side*3.4
 		var color := JADE if side<0 else RED
 		metal.append([pad+Vector3(x,-.065,0),Vector3(3.1,.045,4.),color,3])
-		metal.append([pad+Vector3(x,3.25,0),Vector3(3.9,.7,.3),INK,3])
-		var board := _label(pad+Vector3(x,3.26,.18),0.,.006)
+		metal.append([pad+Vector3(x,3.25,-2.35),Vector3(3.9,.7,.3),INK,3])
+		var board := _label(pad+Vector3(x,3.26,-2.17),0.,.006)
 		board.text = TITLES[0 if side<0 else 2] if i==1 else TITLES[1]
 		for edge in [-1,1]:
 			metal.append([pad+Vector3(x+side,4.,edge*5.),Vector3(.28,8.,.28),INK,3])
-	metal.append([pad+Vector3(3.2,7.8,0),Vector3(3.2,.38,12.),GOLD,3])
+		landing.fit(metal,pad,side,GOLD,INK)
 	metal.append([pad+Vector3(3.2,11.25,0),Vector3(3.5,.3,12.),JADE,3])
 	metal.append([console+Vector3(0,1.4,-1.3),Vector3(2.4,3.,.38),INK,3])
 	var mat := StandardMaterial3D.new()
@@ -141,6 +145,7 @@ func _station(i: int):
 	city._batch(self,[[console+Vector3(0,2.68,-1.06),Vector3(2.3,.16,.1),BONE]],mat)
 	signs.append(_label(console+Vector3(0,1.6,-1.),0.,.004))
 	city._batch(self,metal,city.basic)
+	landing.batch = get_child(-1).multimesh
 
 func _refresh():
 	for yard in yards: yard.refresh(grid,machines)
@@ -189,7 +194,14 @@ func _physics_process(dt: float):
 	_pose(elapsed,dt)
 	audio.carriage(car,(car.position.z-last_z)/dt,Passage.gates(elapsed))
 	var player = city.scene.player
-	if aboard: player.global_position = to_global(Passage.express_rider(elapsed,entry,car.position.z))
+	if aboard:
+		var side := signf(entry.x-8.)
+		if elapsed<=Passage.CLOSE: landings[station].raise_pad(side,elapsed)
+		elif elapsed<Passage.LOCK: landings[station].raise_pad(side,(Passage.LOCK-elapsed)*2.1)
+		else: landings[station].raise_pad(side,0.)
+		if elapsed>TIME-Passage.LOCK:
+			landings[destination].raise_pad(-1.,minf(TIME-elapsed,(elapsed-TIME+Passage.LOCK)*2.2))
+		player.global_position = to_global(Passage.express_rider(elapsed,entry,car.position.z))
 	if elapsed<TIME: return
 	station = destination
 	if aboard:

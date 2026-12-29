@@ -9,8 +9,17 @@ const CAST_OFF := 1.12
 
 static func travel(time: float, duration: float, hold: float) -> float:
 	var t := clampf((time-hold)/(duration-2.*hold),0.,1.)
-	# Quintic easing limits jerk at the brake release and platform stop.
-	return t*t*t*(10.+t*(-15.+6.*t))
+	# Integral of smoothstep velocity on either side of a cruise section.
+	# Retain mission durations without a brief, excessive peak at mid-trip.
+	const RAMP := .18
+	var edge := minf(t,1.-t)
+	var x := edge/RAMP
+	var travelled := edge-RAMP*.5 if edge>=RAMP else RAMP*x*x*x*(1.-.5*x)
+	travelled /= 1.-RAMP
+	return travelled if t<=.5 else 1.-travelled
+
+static func lift(time: float) -> float:
+	return smoothstep(.19,.94,time)
 
 static func gates(time: float) -> float:
 	return 1.-smoothstep(CLOSE,LOCK,minf(time,EXPRESS-time))
@@ -21,8 +30,9 @@ static func express_rider(time: float, start: Vector3, stop: float) -> Vector3:
 	# The passenger uses the negative-z half of the same gate. The player
 	# approaches on the positive side and stays clear of the seat banks.
 	var landing := Vector3(8.+signf(pad.x-8.)*3.25,8.92,stop+.495)
-	var door := pad.lerp(landing,smoothstep(0.,.92,s))
-	return door.lerp(Vector3(8.30,8.92,stop+.495),smoothstep(.92,CLOSE,s))
+	var base := Vector3(landing.x,.88,landing.z)
+	var door := pad.lerp(base,smoothstep(0.,.19,s)).lerp(landing,lift(s))
+	return door.lerp(Vector3(8.30,8.92,stop+.495),smoothstep(.94,CLOSE,s))
 
 static func ramp(time: float) -> float:
 	return smoothstep(.86,CAST_OFF,minf(time,CROSSING-time))
