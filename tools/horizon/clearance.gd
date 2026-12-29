@@ -6,6 +6,10 @@ const Lots = preload("res://native/morozov_winter/clearance.gd")
 func _initialize(): call_deferred("_run")
 
 func _run():
+	if DisplayServer.get_name()=="headless":
+		push_error("MultiMesh readback needs a rendering device. Use X11 and --disable-render-loop.")
+		quit(2)
+		return
 	var demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
 	demo.sandbox_run = true
 	root.add_child(demo)

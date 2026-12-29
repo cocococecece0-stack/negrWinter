@@ -231,11 +231,14 @@ func noctis_route():
 		var meshes = city.night_city.find_children(part,"MeshInstance3D",true,false)
 		assert(meshes.size()==3)
 		for node in meshes:
-			assert(node.mesh.get_surface_count()==1 and node.visibility_range_end>0.)
+			# The skyline stays visible up to the camera clip, even from upper bridges.
+			assert(node.mesh.get_surface_count()==1)
+			assert(node.visibility_range_end=={"CourtArcades":188., "HangingCitadel":0., "LanternHall":108.}[part])
 			if part=="CourtArcades":
 				check_shadow(node)
 				assert(node.mesh.surface_get_array_index_len(0)<=3*6400)
 			if part=="HangingCitadel":
+				assert(node.is_visible_in_tree() and node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				assert(node.mesh.surface_get_array_index_len(0)<=3*920)
 	for channel in ["cement","cement_n","cement_arm"]:
 		assert(city.basic.get_shader_parameter(channel).get_width()==2048)
