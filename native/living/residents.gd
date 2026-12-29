@@ -25,6 +25,9 @@ func _physics_process(dt: float):
 				var person := Walker.new()
 				person.setup(Color("374955") if i else Color("793b32"),i+zone,"Winter")
 				add_child(person)
+			else:
+				get_child(i).identify(i+zone)
+				get_child(i)._lod("mobile")
 			get_child(i).position = Vector3(9.45 if i else -9.45,-.088,-33. if i else 27.)
 	for i in 2:
 		var person: Walker = get_child(i)

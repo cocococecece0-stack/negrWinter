@@ -4,8 +4,10 @@ extends Node3D
 const Motion = preload("res://native/courier_motion.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
 const BONES = ["hips","chest","head","thigh_l","shin_l","boot_l","thigh_r","shin_r","boot_r","arm_l","fore_l","arm_r","fore_r"]
-static var models := {}
-static var binds := {}
+const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
+var worn: Wardrobe
+var person_id := -1
+var tone: Color
 static var clips := {}
 var detector: VisibleOnScreenNotifier3D
 var mobile := Visual.mobile()
@@ -36,41 +38,29 @@ var previous := INF
 var tick := 0.
 var current_lod := ""
 var motion := Motion.new()
-var coat_material := ShaderMaterial.new()
-
+# Explicit inspection API used by tools/living/check.gd only.
 static func source(profile: String) -> Dictionary:
-	if not models.has(profile):
-		var node: Node = load("res://assets/living/people_"+profile+".glb").instantiate()
-		var sk: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
-		var data := {}
-		var rest := []
-		for i in sk.get_bone_count():
-			rest.append([sk.get_bone_name(i),sk.get_bone_parent(i),sk.get_bone_rest(i)])
-		binds[profile] = rest
-		for child: MeshInstance3D in sk.get_children():
-			data[str(child.name)] = [child.mesh,child.skin]
-		models[profile] = data
-		node.free()
-	return models[profile]
+	var sample := {}
+	for role in Wardrobe.START:
+		var worn_sample: Wardrobe = Wardrobe.acquire(profile,Wardrobe.look(role,1,false))
+		sample[role] = [worn_sample.mesh,worn_sample.skin]
+	return sample
 
-func setup(color: Color, index: int, role: String):
-	outfit = role
+func identify(index: int):
 	acting.seed(index)
 	clock = .81*index
 	scale = Vector3.ONE*(.944+.016*posmod(index*5,7))
+	current_lod = ""
+
+func setup(color: Color, index: int, role: String):
+	outfit = role
+	tone = color
+	identify(index)
 	# Copy only bind transforms. Instantiating the whole GLB here used to
 	# create, upload and immediately free four costumes per new pedestrian.
 	rig = Skeleton3D.new()
 	add_child(rig)
-	coat_material.shader = preload("res://native/living/cloth.gdshader")
-	coat_material.set_shader_parameter("weave",load("res://assets/denim_fabric_diff_1k.jpg"))
-	coat_material.set_shader_parameter("fibres",load("res://assets/denim_fabric_nor_gl_1k.jpg"))
-	coat_material.set_shader_parameter("orm",load("res://assets/living/denim_arm.jpg"))
-	coat_material.set_shader_parameter("coat",color)
-	coat_material.set_shader_parameter("skin",Color(["c89276","905d48","d1a185","b77a5f"][posmod(index,4)]))
-	coat_material.set_shader_parameter("hair",Color(["422e27","241f20","6b5041","343132"][posmod(index*3,4)]))
 	garment = MeshInstance3D.new()
-	garment.material_override = coat_material
 	garment.custom_aabb = AABB(Vector3(-.78,-.25,-.95),Vector3(1.56,2.35,1.86))
 	garment.visibility_range_end = 78.
 	rig.add_child(garment)
@@ -110,10 +100,12 @@ func _bind(rest: Array):
 
 func _lod(profile: String):
 	if profile==current_lod: return
-	var data: Array = source(profile)[outfit]
-	_bind(binds[profile])
-	garment.mesh = data[0]
-	garment.skin = data[1]
+	person_id = Wardrobe.look(outfit,acting.index,is_player)
+	worn = Wardrobe.acquire(profile,person_id)
+	_bind(Wardrobe.rest[profile])
+	garment.mesh = worn.mesh
+	garment.skin = worn.skin
+	garment.material_override = Wardrobe.material(person_id,profile,tone)
 	current_lod = profile
 	garment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if profile=="mobile_far" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
