@@ -33,7 +33,7 @@ static func _winter(s,trade: String,side: float):
 	s.put(15,Vector3(-3.71,1.32,1.94),PI*.5,.97)
 	match trade:
 		"Study":
-			s.put(0,Vector3(-2.97,0,-1.29),.84,1.,true)
+			s.chair(0,Vector3(-2.97,0,-1.29),1.13,1.,.47)
 			s.put(1,Vector3(2.,0,-1.8),0.,1.07)
 			s.put(3,Vector3(-3.52,0,2.8),PI*.5,1.03,true)
 			s.put(4,Vector3(-3.52,1.159,2.8),PI*.5,.75,false,true)
@@ -42,24 +42,24 @@ static func _winter(s,trade: String,side: float):
 			h=s.cabinet(2,Vector3(-3.41,0,2.48),PI*.5,1.)
 			s.put(6,Vector3(-3.41,h,2.76),PI*.5,.98)
 			s.put(5,Vector3(-3.39,h,2.20),PI*.5,1.07)
-			s.put(0,Vector3(-1.91,0,-.58),-.2,.91,true)
+			s.chair(0,Vector3(-1.91,0,-.58),1.05,.95,.47)
 			s.put(3,Vector3(-3.59,0,-1.38),PI*.5,1.,true)
 			s.light(Vector3(-3.,1.82,2.31),IVORY,.64)
 		"Bakehouse":
 			s.put(7,Vector3(-1.98,.993,1.12),0.,1.)
-			s.put(9,Vector3(-2.51,1.43,1.08),.23,1.6)
+			s.put(9,Vector3(-2.51,1.435,1.08),.23,1.6)
 			s.put(10,Vector3(-1.98,1.034,1.12),0.,1.)
 			s.put(3,Vector3(-3.52,0,-1.2),PI*.5,1.35,true)
 			s.put(8,Vector3(-3.52,1.52,-1.2),0.,1.13)
 			s.light(Vector3(-2.12,2.04,1.04),GOLD,.96)
 		"Repair":
 			s.put(13,Vector3(-3.23,0,-.95),PI*.5,.99,true)
-			s.put(12,Vector3(-3.22,.954,-1.29),PI*.5,.88,false,true)
-			s.put(14,Vector3(3.06,.923,-2.54),.08,.77)
+			s.put(12,Vector3(-3.22,.867,-1.29),PI*.5,.88,false,true)
+			s.put(14,Vector3(3.11,.923,-2.54),.08,.77)
 			s.light(Vector3(2.89,1.54,-2.24),IVORY,1.02)
 
 static func _city(s,d: Dictionary,trade: String,side: float):
-	# A sliding credenza leaves the narrow return lane free.
+	# A low credenza leaves the narrow return lane free.
 	var x := side*1.78
 	var h: float = s.cabinet(19,Vector3(x,0,0),0.,.61)
 	var piece: int = {"Vault":31,"Roastery":29,"Orangery":25,"Salon":30}[trade]
@@ -75,14 +75,14 @@ static func _city(s,d: Dictionary,trade: String,side: float):
 			"Vault":
 				s.put(17,bay,0.,1.,true)
 				s.put(16,q,-offset*.89,.89,true)
-				s.put(18,bay+Vector3(0,0,1.29),PI*.5,.84,true)
+				s.put(20 if s.version==1 else 18,bay+Vector3(0,0,1.29),PI*.5,.78,true)
 			"Roastery":
 				s.put(23,bay,0.,.97,true)
 				s.put(21,q,0.,1.,true)
 				s.put(22,bay+Vector3(-offset*1.24,0,.55),offset*.7,1.,true)
 			"Orangery":
 				s.put(26,bay,0.,1.39,true)
-				s.put(24,bay+Vector3(0,.475,0),.9,.92)
+				s.put(24,bay+Vector3(0,.07,0),.9,.92)
 				s.put(25,q,0.,1.38,true)
 				s.put(22,bay+Vector3(-offset*1.15,0,.54),offset*.75,1.,true)
 			"Salon":
@@ -100,13 +100,13 @@ static func _city(s,d: Dictionary,trade: String,side: float):
 	match trade:
 		"Vault":
 			s.put(17,Vector3(-4.02,0,.56),0.,.96,true)
-			s.put(16,Vector3(3.95,0,.68),-.35,1.,true)
+			s.chair(16,Vector3(3.95,0,.68),-.35,1.,.43)
 			s.put(28,Vector3(3.,0,.56),0.,1.,true)
 			s.put(30,Vector3(3.,.551,.56),PI*.5,.94)
 		"Roastery":
 			s.put(23,Vector3(7.24,0,.17),-.08,.98,true)
 			s.put(21,Vector3(8.38,0,1.14),0.,.94,true)
-			s.put(22,Vector3(6.13,0,.62),.4,.98,true)
+			s.chair(22,Vector3(6.13,0,.62),-.27,1.,.44)
 		"Orangery":
 			for i in 3:
 				s.put(24+i%2,Vector3([-4.29,-3.14,3.14][i],0,.52),.31*i,1.04,true)
@@ -126,7 +126,8 @@ static func _canal(s,trade: String,side: float):
 		var table := Vector3(-3.63,0,-1.45)
 		var h: float=s.put(36,table,0.,1.15,true)
 		s.put(37,table+Vector3.UP*h,0.,.82)
-		for k in [-1.,1.]: s.put(35,table+Vector3(.06,0,k*.94),0.,.71,true)
+		s.put(35,table+Vector3(.06,0,-.94),0.,.71,true)
+		s.chair(35,table+Vector3(.06,0,.94),PI*.5,.71,.63)
 		s.put(32,Vector3(3.6,0,-.88),-.75,.84,true)
 		var low := Vector3(4.2,0,-2.56)
 		h=s.put(34,low,PI*.5,1.,true)
@@ -168,7 +169,7 @@ static func _court(s,trade: String):
 			var h: float=s.put(63,wall,0.,1.,true)
 			s.put(62,wall+Vector3(-.32,h,.17),0.,1.)
 			s.put(51,wall+Vector3(.3,h,-.14),0.,.84)
-			s.put(55,wall+Vector3(1.13,0,.8),0.,1.,true)
+			s.chair(55,wall+Vector3(1.13,0,.8),-.64,1.,.43)
 			s.put(50,wall+Vector3(-1.58,0,0),PI*.5,1.,true)
 		"Escapement":
 			s.put(54,wall,0.,1.14,true)
@@ -180,7 +181,7 @@ static func _court(s,trade: String):
 			s.put(49,wall,0.,1.19,true)
 			s.put(50,wall+Vector3(-1.62,0,0),PI*.5,1.,true)
 			s.put(57,wall+Vector3(1.35,0,.23),0.,1.46,true)
-			s.put(55,wall+Vector3(-.45,0,1.),0.,1.,true)
+			s.chair(55,wall+Vector3(-.45,0,1.),-.32,1.,.43)
 	s.light(wall+Vector3(0,1.72,.86),GOLD,1.14)
 
 static func _counter(s,d: Dictionary):
@@ -192,6 +193,11 @@ static func _counter(s,d: Dictionary):
 	var row := int(parts[-1])
 	var court := int(d.key.split("/")[1])
 	var side := float(parts[-2])
+	var signs := [
+		["Фонари причала","Лозовая артель","Масло и фитиль","Вечерний огонь","Корзины","Светильники"],
+		["Башенные часы","Молотки","Чеканка","Часовых дел мастер","Медная лавка","Малая кузня"],
+		["Резная утварь","Книги и лоза","Подсвечники","Бумажный ряд","Переплёты","Литая латунь"]]
+	s.plaque(signs[court][row+3*int(side>0.)],Vector3(-.61,-.56,.121))
 	var ware: int = [[62,56,51],[53,59,61],[60,57,52]][court][row]
 	var second: int = [56,60,61][posmod(court+row+int(side),3)]
 	s.put(ware,Vector3(-.61,0,-.94),-.14*side,.69 if ware==52 else .94)

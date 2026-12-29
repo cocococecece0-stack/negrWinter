@@ -79,7 +79,11 @@ func _physics_process(dt: float):
 	active.animate(dt,supply,d<7.84)
 	audio.move(player,inside and not active.counter)
 	var i := -1
-	if inside and (d<14. or (active is Fixture and active.stock.front and active.stock.front.global_position.distance_squared_to(eye)<10.)) and player.is_physics_processing():
+	var close := d<14.
+	if active is Fixture and not close:
+		var stock=active.stock
+		close=(stock.front and stock.front.global_position.distance_squared_to(eye)<10.) or (stock.extra and stock.extra.global_position.distance_squared_to(eye)<6.)
+	if inside and close and player.is_physics_processing():
 		i = active.aim(player)
 	if i<0:
 		if hint: hint.hide()
@@ -108,8 +112,9 @@ func try_use(rewind: bool) -> bool:
 	if not active or not inside: return false
 	var i: int = active.aim(player)
 	if i<0: return false
-	if i==4:
-		if not rewind or active.seat.sitting: active.seat.toggle(player)
+	if i==4 or i==6:
+		var place=active.seat if i==4 else active.stock.extra
+		if not rewind or place.sitting: place.toggle(player)
 		return true
 	if active.activate(i,rewind):
 		player.viewmodel.play_action("rewind" if rewind else "interact")

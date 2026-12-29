@@ -3,6 +3,7 @@ extends Node3D
 const ROOT := "res://assets/authentic/"
 const Plans = preload("arrangement.gd")
 var finish := ShaderMaterial.new()
+var extra
 var service: Mesh
 var pieces := MeshInstance3D.new()
 var solids := StaticBody3D.new()
@@ -108,9 +109,9 @@ func cabinet(index: int, at: Vector3, yaw: float, factor: float):
 		var base := frame*Transform3D(Basis(Vector3.UP,yaw),at)
 		var b := mesh.get_aabb()
 		var pivot := Vector3(b.position.x,0,b.end.z-.023)
-		# Pull out the farmhouse drawer, slide the long bank panel. The two
+		# Pull out the farmhouse drawer, extend the file cassette. The two
 		# narrow carved cabinet doors swing around their outer jambs.
-		travel = .25 if index==2 else (-.46 if index==19 else 0.)
+		travel = .25 if index==2 else (.187 if index==19 else 0.)
 		hinge = base.translated_local((pivot-Vector3.UP*_part(index).get_aabb().position.y)*factor)
 		front = AnimatableBody3D.new()
 		front.name = "MovingFront"
@@ -126,7 +127,7 @@ func cabinet(index: int, at: Vector3, yaw: float, factor: float):
 		leaf.position=-pivot*factor
 		handle = (Vector3(b.get_center().x,b.get_center().y,b.end.z)-pivot)*factor
 		var dims := b.size*factor
-		if index!=2: dims.z=.056
+		if travel==0.: dims.z=.056
 		shape = _box(front,Transform3D(Basis.IDENTITY,handle-Vector3.BACK*dims.z*.5),dims)
 	leaf.mesh = mesh
 	return h
@@ -134,7 +135,6 @@ func cabinet(index: int, at: Vector3, yaw: float, factor: float):
 func _frame(t: float) -> Transform3D:
 	var ease := smoothstep(0.,1.,t)
 	if travel>0.: return hinge.translated_local(Vector3.BACK*travel*ease)
-	if travel<0.: return hinge.translated_local(Vector3.RIGHT*(-travel)*ease+Vector3.BACK*.052*smoothstep(0.,.32,t))
 	return hinge.rotated_local(Vector3.UP,-1.23*ease)
 
 func _state(key: String, state: Dictionary):
@@ -158,8 +158,8 @@ func aim(player) -> bool:
 	return true
 
 func prompt() -> String:
+	if city==1: return "Задвинуть картотеку" if opened else "Выдвинуть картотеку"
 	if travel>0.: return "Закрыть ящик буфета" if opened else "Выдвинуть ящик буфета"
-	if travel<0.: return "Задвинуть панель" if opened else "Сдвинуть панель"
 	return "Прикрыть створку" if opened else "Открыть створку"
 
 func use(rewind: bool) -> bool:
@@ -194,3 +194,43 @@ func light(at: Vector3, tone: Color, energy: float):
 	lamp.distance_fade_begin=7.
 	lamp.distance_fade_length=3.
 	add_child(lamp)
+
+# The seat itself stays in the opaque batch. A lightweight collider runs the
+# same capsule-tested sit/stand path as the original desk stool.
+func chair(index: int, at: Vector3, yaw: float, factor: float, cushion: float):
+	put(index,at,yaw,factor)
+	if not first: return
+	var dims := _part(index).get_aabb().size*factor
+	extra=preload("seat.gd").new()
+	add_child(extra)
+	extra.install(city,0)
+	extra.name="GuestSeat"
+	extra.transform=frame*Transform3D(Basis(Vector3.UP,yaw+PI),at)
+	extra.drop=.37+.455-cushion*factor
+	var collider := extra.get_child(1) as CollisionShape3D
+	var box := BoxShape3D.new()
+	box.size=Vector3(dims.x-.024,cushion*factor,dims.z-.024)
+	extra.clearance=.38+maxf(box.size.x,box.size.z)*.5
+	collider.shape=box
+	collider.position.y=box.size.y*.5
+
+func seating(player) -> bool:
+	if not extra: return false
+	if extra.sitting: return true
+	if player.global_position.distance_squared_to(extra.global_position)>4.: return false
+	player.ray.force_raycast_update()
+	return player.ray.get_collider()==extra
+
+func plaque(text: String, at: Vector3):
+	if not first: return
+	var sign:=Label3D.new()
+	sign.text=text
+	sign.name="Trade"
+	sign.font_size=46
+	sign.pixel_size=.003
+	sign.outline_size=4
+	sign.modulate=Color("ffdea2")
+	sign.position=at
+	sign.alpha_cut=Label3D.ALPHA_CUT_DISCARD
+	sign.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sign)

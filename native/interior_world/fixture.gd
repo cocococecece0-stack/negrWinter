@@ -189,6 +189,7 @@ func activate(i: int, rewind: bool) -> bool:
 	return world.set_object_state(id,state)
 
 func prompt(i: int) -> String:
+	if i==6: return "Встать" if stock.extra.sitting else "Сесть у стола"
 	if i==5: return stock.prompt()
 	if i==4: return "Встать" if seat.sitting else "Сесть"
 	if i==3: return "Закрыть шкафчик" if target[i] else "Открыть шкафчик"
@@ -206,7 +207,9 @@ func point(i: int) -> Vector3:
 	return prop.position+Vector3.UP*.088
 
 func aim(player) -> int:
-	if not (seat and seat.sitting) and stock.aim(player): return 5
+	if not (seat and seat.sitting):
+		if stock.seating(player): return 6
+		if stock.aim(player): return 5
 	var ray: RayCast3D = player.ray
 	var start := to_local(ray.global_position)
 	if start.z<.42 or start.length_squared()>14.: return -1

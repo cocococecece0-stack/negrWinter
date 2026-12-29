@@ -3,6 +3,8 @@ extends StaticBody3D
 const Stock = preload("res://native/streetside/stock.gd")
 const Gothic = preload("res://assets/noctis/kit.gd")
 var model := MeshInstance3D.new()
+var clearance := .578
+var drop := .37
 var sitting := false
 var user
 var start: Vector3
@@ -51,7 +53,7 @@ func toggle(player):
 	if not player.is_on_floor(): return
 	var approach: Vector3 = global_position-player.global_position
 	approach.y = 0.
-	if approach.length()>1.76: return
+	if approach.length()<clearance or approach.length()>1.76: return
 	player.add_collision_exception_with(self)
 	if player.test_move(player.global_transform,approach):
 		player.remove_collision_exception_with(self)
@@ -99,9 +101,9 @@ func _physics_process(dt: float):
 		if sitting:
 			user.rotation.y = lerp_angle(facing,global_rotation.y,slide)
 			user.camera.rotation = user.camera.rotation.lerp(Vector3(-.16,0.,0.),minf(1.,dt*9.))
-	user.camera.position = eye-Vector3.UP*(.37*settle)
+	user.camera.position = eye-Vector3.UP*(drop*settle)
 	if user.shoulder: user.shoulder.actor.sit_fraction = settle
 	if fraction==0.:
 		var offset: Vector3 = user.global_position-global_position
 		offset.y = 0.
-		if offset.length()>.578: _release()
+		if offset.length()>=clearance: _release()
