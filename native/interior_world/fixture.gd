@@ -19,6 +19,7 @@ const TIMES := [.38,.21,.46,.41]
 const PROMPTS := [["Выдвинуть ящик","Задвинуть ящик"],["Включить лампу","Погасить лампу"]]
 const LIGHTS := [Color("ffcf94"),Color("ffe2be"),Color("ffbc74"),Color("ffac62")]
 const EXTENT := [Vector3(.6,.145,.125),Vector3(.176,.305,.18),Vector3(.26,.2,.225),Vector3(.204,.24,.152)]
+var seat
 var key: String
 var area: int
 var item: Array
@@ -67,6 +68,10 @@ func build(data: Dictionary, persistence, distant: bool):
 	add_child(prop)
 	prop.add_child(MeshInstance3D.new())
 	set_distance(distant)
+	if item[0]=="salon" or area==3:
+		seat = preload("res://native/interior_world/seat.gd").new()
+		add_child(seat)
+		seat.install(area,data.variant,far)
 	add_child(housing)
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -92,6 +97,7 @@ func _mesh(node: Node, title: String) -> MeshInstance3D:
 
 func set_distance(distant: bool):
 	far = distant
+	if seat: seat.set_distance(far)
 	var tier := "mobile_far" if far else ("mobile" if Visual.mobile() else "pc")
 	var model: Node = load(ROOT+tier+".glb").instantiate()
 	for instance in [desk,slide,lamp,shutter]:
@@ -137,6 +143,7 @@ func activate(i: int, rewind: bool) -> bool:
 	return world.set_object_state(id,state)
 
 func prompt(i: int) -> String:
+	if i==4: return "Встать" if seat.sitting else "Сесть"
 	if i==3: return "Закрыть шкафчик" if target[i] else "Открыть шкафчик"
 	if i==2:
 		if target[i]: return item[4]+"  ·  Положить на место"
@@ -156,6 +163,8 @@ func aim(player) -> int:
 	if start.z<.42 or start.length_squared()>14.: return -1
 	ray.force_raycast_update()
 	var distance := 2.35
+	if ray.is_colliding() and seat and ray.get_collider()==seat and ray.global_position.distance_to(ray.get_collision_point())<2.11:
+		return 4
 	if ray.is_colliding() and ray.get_collider()!=housing:
 		distance = minf(distance,ray.global_position.distance_to(ray.get_collision_point())+.015)
 	var end: Vector3 = start-inverse_basis_z(ray)*distance
@@ -165,6 +174,7 @@ func aim(player) -> int:
 		if hit!=null and start.distance_to(hit)<distance:
 			which = i
 			distance = start.distance_to(hit)
+	if which<0 and seat and seat.sitting: return 4
 	return which
 
 func inverse_basis_z(node: Node3D) -> Vector3:

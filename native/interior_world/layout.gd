@@ -20,6 +20,10 @@ static func locate(demo, p: Vector3) -> Dictionary:
 		var tile = city.tiles.get(Vector2i(roundi(p.x/100.),roundi(p.z/100.)))
 		if not tile or p.y>4.7: return {}
 		if city.xinhai:
+			if tile.has_node("BambooWalk"):
+				var local: Vector3 = tile.to_local(p)-Vector3(-20,0,0)
+				if absf(local.x)<7.4 and absf(local.z)<7.4:
+					return room("xinhai/tea",2,1,tile.to_global(Vector3(-20,-.09,-2.16)),PI,absf(local.x)<6.6)
 			var port = tile.get_node_or_null("Port")
 			if not port: return {}
 			var q: Vector3 = port.to_local(p)

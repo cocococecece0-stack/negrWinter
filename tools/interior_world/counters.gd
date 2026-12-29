@@ -53,7 +53,7 @@ func _run():
 			0:
 				anchor = Vector3(-11.68,.025,-2.9)
 				front = Vector3.LEFT
-				outside = Vector3(-15,0,2)
+				outside = Vector3(-15,0,.65)
 			8:
 				city.chapter.visit(0)
 				var venue = city.chapter.nearby_venue()
@@ -73,5 +73,6 @@ func _run():
 		if id==0: demo.interiors.interact("morozov/north/demo/flat01/door")
 		await _view(str(id)+"_inside",anchor+Vector3.UP*1.55+front*1.85,anchor+Vector3.UP,72.)
 	demo.free()
+	await create_timer(.15).timeout
 	print("INTERIOR_COUNTERS_PASS")
 	quit()

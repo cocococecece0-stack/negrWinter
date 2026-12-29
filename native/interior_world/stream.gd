@@ -89,6 +89,9 @@ func try_use(rewind: bool) -> bool:
 	if not active or not inside: return false
 	var i := active.aim(player)
 	if i<0: return false
+	if i==4:
+		if not rewind or active.seat.sitting: active.seat.toggle(player)
+		return true
 	if active.activate(i,rewind):
 		player.viewmodel.play_action("rewind" if rewind else "interact")
 	# Never pass a targeted rewind without history on to a different quest/object.

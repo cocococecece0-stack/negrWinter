@@ -6,6 +6,7 @@ var stream
 var visited := []
 var issues := []
 var actions := 0
+var seats := 0
 var checks := 0
 
 func check(ok: bool, label: String):
@@ -89,6 +90,18 @@ func inspect(expected: String):
 	check(not f.inspected and not f.target[2],"local rewind")
 	keyboard(KEY_X)
 	check(p.camera.current,"eye")
+	if f.seat:
+		aim_at(f.seat.global_position+Vector3.UP*.32)
+		check(f.aim(p)==4,"seat aim")
+		tap("USE")
+		await ticks(36)
+		check(f.seat.sitting and p.camera.position.y<.32,"sit")
+		check(absf(p.shoulder.actor.sit_fraction-1.)<.01,"seated pose")
+		p.camera.rotation = Vector3(.32,0,0)
+		keyboard(KEY_E)
+		await ticks(36)
+		check(not f.seat.sitting and not f.seat.user and is_equal_approx(p.camera.position.y,.65),"stand")
+		seats += 1
 	# Drive against the occupied footprint. The player may not enter the bench.
 	var front: Vector3 = f.global_basis.z
 	var d: Vector3 = p.global_basis.inverse()*-front
@@ -183,6 +196,7 @@ func _run():
 		var b := 1. if i%2 else -1.
 		await visit_path("xinhai/%d"%i,[origin+Vector3(0,0,23.9*b),origin+Vector3(0,0,28*b),
 			origin+Vector3(2.4,0,28*b),origin+Vector3(2.4,0,42.23*b)])
+	await visit_path("xinhai/tea",[Vector3(11988,0,-303.68),Vector3(11980,0,-303.68)])
 	check(city.travel(10),"noctis")
 	for i in 3:
 		city.night_city.visit(i)
@@ -191,7 +205,7 @@ func _run():
 	check(city.travel(0),"return")
 	await ticks(6)
 	for id in demo.world.objects: check(not id.begins_with("interior_v1/"),"stale registration")
-	check(visited.size()==16,"count")
-	print("INTERIOR_ROUTES rooms=",visited.size()," inputs=",actions," checks=",checks," fails=",issues.size())
+	check(visited.size()==17,"count")
+	print("INTERIOR_ROUTES rooms=",visited.size()," inputs=",actions," seats=",seats," checks=",checks," fails=",issues.size())
 	demo.free()
 	quit(0 if issues.is_empty() else 1)
