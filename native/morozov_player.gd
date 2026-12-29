@@ -15,6 +15,7 @@ var touch_jump := false
 var last_breach := ""
 var viewmodel: Node3D
 var shoulder: Node3D
+var interior_world: Node
 
 func toggle_view():
 	if not is_physics_processing(): return
@@ -56,6 +57,9 @@ func configure(s: Node3D, i: Node3D, w: Node) -> void:
 	structure = s
 	interiors = i
 	world = w
+	interior_world = preload("res://native/interior_world/stream.gd").new()
+	interiors.add_child(interior_world)
+	interior_world.setup(self)
 
 func apply_look(relative: Vector2) -> void:
 	viewmodel.look_impulse(relative)
@@ -120,6 +124,7 @@ func aimed_id() -> String:
 	return ""
 
 func _city_action(rewind: bool) -> bool:
+	if interior_world and interior_world.try_use(rewind): return true
 	var city = get_parent().get_node_or_null("Districts")
 	if city != null and city.night_city and not rewind: return city.night_city.use(self)
 	if city != null and city.xinhai and not rewind:
