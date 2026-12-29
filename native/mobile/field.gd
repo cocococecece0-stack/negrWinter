@@ -22,6 +22,8 @@ var map_start := Vector2.ZERO
 var map_previous := Vector2.ZERO
 var map_center := Vector2.ZERO
 var map_range := 104.
+var map_rect := Rect2()
+var map_ppm := 1.
 var previous_mouse := Input.MOUSE_MODE_VISIBLE
 var session := -2
 var last_ride := false
@@ -200,7 +202,53 @@ func option(key: String, rect: Rect2, text: String, active := false):
 	Glass.panel(self,rect,active)
 	Glass.text(self,rect.position+Vector2(10,rect.size.y*.5),text,rect.size.x-20,19,Glass.PEARL,true)
 
+func map_sheet():
+	# Full-screen map, independent of the compact circular HUD.
+	draw_rect(Rect2(Vector2.ZERO,size),Color("191e23"))
+	var q := safe.position
+	var w := safe.size.x
+	var h := safe.size.y
+	var side := clampf(w*.235,226.,338.)
+	var top := 74.
+	var bottom := 48.
+	map_rect=Rect2(q+Vector2(4,top),Vector2(w-side-22,h-top-bottom))
+	map_start=map_rect.get_center()
+	map_ppm=minf(map_rect.size.x,map_rect.size.y)*.5/map_range
+	chart.draw_full(self,map_rect,map_center,map_range,chart.chapter)
+	draw_rect(Rect2(q,Vector2(w,top-5)),Color("232a30"))
+	draw_rect(Rect2(q+Vector2(0,top-6),Vector2(w,2)),Color("9bb5b1"))
+	Glass.text(self,q+Vector2(17,31),"КАРТА   /   "+chart.chapter.to_upper(),w-200,27,Color("eff6f4"))
+	option("CLOSE",Rect2(q+Vector2(w-126,2),Vector2(122,66)),"Назад")
+	var x := map_rect.end.x+14.
+	var y := map_rect.position.y
+	var col := q.x+w-x
+	draw_rect(Rect2(Vector2(x,y),Vector2(col,map_rect.size.y)),Color("282f36"))
+	Glass.text(self,Vector2(x+12,y+22),"НАВИГАЦИЯ",col-24,19,Color("d8e5e3"))
+	var goal := chart.goal_name
+	if goal.is_empty(): goal="Нет активной цели"
+	Glass.text(self,Vector2(x+12,y+57),goal.left(33),col-24,17,Glass.GOLD)
+	var dist := chart.eye.distance_to(chart.target) if chart.target.is_finite() else 0.
+	Glass.text(self,Vector2(x+12,y+88),("До цели · %d м"%roundi(dist)) if chart.target.is_finite() else "Выберите отметку",col-24,16,Color("adb8bb"))
+	if chart.pin.is_finite() and chart.route.is_empty():
+		Glass.text(self,Vector2(x+12,y+117),"Нет доступного пути",col-24,16,Color("f2a19a"))
+	elif chart.route.size()>1:
+		Glass.text(self,Vector2(x+12,y+117),"Маршрут построен",col-24,16,Color("d59dff"))
+	var bh := clampf((map_rect.size.y-222.)/4.,48.,76.)
+	option("IN",Rect2(Vector2(x+8,y+145),Vector2((col-24)*.5,bh)),"+")
+	option("OUT",Rect2(Vector2(x+16+(col-24)*.5,y+145),Vector2((col-24)*.5,bh)),"−")
+	option("CLEAR",Rect2(Vector2(x+8,y+153+bh),Vector2(col-16,bh)),"К заданию")
+	if scene.mission.completed and not chart.aboard:
+		option("TRAVEL",Rect2(Vector2(x+8,y+161+bh*2),Vector2(col-16,bh)),"Атлас городов",true)
+	var legend_y := y+173+bh*3
+	if legend_y+21<map_rect.end.y:
+		draw_line(Vector2(x+14,legend_y),Vector2(x+45,legend_y),Color("d59dff"),5.,true)
+		Glass.text(self,Vector2(x+53,legend_y),"GPS",col-61,16,Color("dce7e6"))
+	Glass.text(self,q+Vector2(10,h-21),"Перетащи карту · коснись улицы для отметки   |   Обзор %d м"%roundi(map_range),w-18,16,Color("cfdbda"))
+
 func _draw_sheet():
+	if sheet=="ATLAS":
+		map_sheet()
+		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("090e13ad"))
 	var panel_size := Vector2(minf(safe.size.x,1000.),minf(640.,safe.size.y))
 	var q := safe.get_center()-panel_size*.5
@@ -210,22 +258,6 @@ func _draw_sheet():
 	var title: String = {"BAG":"ПРЕДМЕТЫ","LOG":"ЖУРНАЛ","PAUSE":"ПАУЗА","ATLAS":"МЕСТНАЯ КАРТА","RESTORE":"КОНТРОЛЬНАЯ ТОЧКА","SECTOR":"ОТКАТ СЕКТОРА"}.get(sheet,"КУРЬЕР")
 	Glass.text(self,q+Vector2(33,46),title+"    /    "+chart.chapter,w-192,23,Glass.GOLD)
 	option("CLOSE",Rect2(q+Vector2(w-132,3),Vector2(116,86)),"Назад")
-	if sheet=="ATLAS":
-		var r := (panel_size.y-128.)*.5
-		map_start = q+Vector2(r+36,r+107)
-		chart.draw(self,map_start,r,map_center,map_range)
-		var x := 2*r+68
-		var col := w-x-24
-		Glass.text(self,q+Vector2(x,136),"Радиус  %d м"%roundi(map_range),col,22)
-		Glass.text(self,q+Vector2(x,172),"Коснись улицы для отметки",col,18)
-		var valid := chart.pin.is_finite()
-		Glass.text(self,q+Vector2(x,209),("Нет пути на этом уровне" if valid and chart.route.is_empty() else chart.goal_name),col,18,Glass.GOLD)
-		option("IN",Rect2(q+Vector2(x,240),Vector2(col*.48,86)),"+")
-		option("OUT",Rect2(q+Vector2(x+col*.52,240),Vector2(col*.48,86)),"−")
-		option("CLEAR",Rect2(q+Vector2(x,338),Vector2(col,86)),"К заданию")
-		if scene.mission.completed and not chart.aboard:
-			option("TRAVEL",Rect2(q+Vector2(x,436),Vector2(col,86)),"Междугородний атлас",true)
-		return
 	if sheet in ["SECTOR","RESTORE"]:
 		Glass.text(self,q+Vector2(44,172),"Вернуть состояние объектов? Изменения после контрольной точки будут потеряны.",w-88,19)
 		option("YES",Rect2(q+Vector2(44,255),Vector2(345,96)),"Восстановить",true)
@@ -311,7 +343,7 @@ func handle(event):
 	if sheet=="": return false
 	if event is InputEventScreenDrag:
 		if held_map==event.index:
-			map_center -= event.relative*(map_range/(minf(640.,safe.size.y)*.5-64.))
+			map_center -= event.relative/maxf(map_ppm,.001)
 			map_center = chart.eye+(map_center-chart.eye).limit_length(160.)
 			queue_redraw()
 		return true
@@ -323,13 +355,13 @@ func handle(event):
 		selected = ""
 		for k in regions:
 			if regions[k].has_point(event.position): selected=k
-		if sheet=="ATLAS" and map_start.distance_to(event.position)<minf(640.,safe.size.y)*.5-64.:
+		if sheet=="ATLAS" and map_rect.has_point(event.position):
 			held_map=event.index
 	elif active_touch==event.index:
 		active_touch = -1
 		var tap: bool = not event.canceled and map_previous.distance_to(event.position)<18.
 		if tap and held_map==event.index:
-			chart.place_pin(scene,map_center+(event.position-map_start)*(map_range/(minf(640.,safe.size.y)*.5-64.)))
+			chart.place_pin(scene,map_center+(event.position-map_start)/maxf(map_ppm,.001))
 			sync()
 		elif tap and regions.has(selected) and regions[selected].has_point(event.position): choose(selected)
 		held_map=-1

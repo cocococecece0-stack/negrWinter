@@ -272,3 +272,10 @@ func prepare_grid(grid: AStarGrid2D,origin: Vector2,spacing: float):
 		var last := Vector2i(((rect.end-origin)/spacing).floor())+Vector2i.ONE
 		var zone := Rect2i(first,last-first).intersection(grid.region)
 		if zone.has_area(): grid.fill_solid_region(zone,false)
+
+func map_extra(c:CanvasItem,box:Rect2,center:Vector2,k:float):
+	for i in range(0,borders.size(),2):
+		map_line(c,box,pixel(borders[i],center,box,k),pixel(borders[i+1],center,box,k),Color("a7b8b58b"),1.5)
+	for point in locks:
+		var p := pixel(point,center,box,k)
+		if box.grow(-16).has_point(p): Glass.icon(c,"close",p,20,Color("f2a19a"))
