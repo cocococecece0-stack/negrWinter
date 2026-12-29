@@ -15,3 +15,5 @@ All nine 1024 px JPEGs are original [Poly Haven CC0](https://polyhaven.com/licen
 * [leafy_grass_diff_1k.jpg](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg) `cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a`
 * [leafy_grass_nor_gl_1k.jpg](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg) `832328216adc0a7e1f70a31d5ee48c9ab7f2152d83816122736cf42ac4b2ebd6`
 * [leafy_grass_arm_1k.jpg](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_arm_1k.jpg) `95432451cb2693794459fe7ea339ea9ffdb5959c40373740f80a4aa1703f089d`
+
+The silhouette textures silver_fir.png and broadleaf.png are orthographic Cycles bakes of the existing silver_fir_0_near and broadleaf_0_near meshes at 13.4 m across. See tools/country/canopy.py, assets/environment/SOURCES.json and assets/two_city_v5/SOURCES.md for the underlying CC0 bark and branch imagery. Generated in Blender 4.3.2. They are distant representations only. Near and middle ranges share the original meshes and wind materials.

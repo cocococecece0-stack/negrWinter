@@ -22,7 +22,7 @@ func go():
 	var failures:=0
 	var n:=0
 	for line in [0,2,3,1,4,6,7,8,9]:
-		var path:=G.tracks[line]
+		var path:PackedVector3Array=G.tracks[line].duplicate()
 		if "--return" in OS.get_cmdline_user_args(): path.reverse()
 		var start:=0
 		var end:=path.size()-1

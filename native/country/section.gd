@@ -9,8 +9,9 @@ var indices:=PackedInt32Array()
 var solid:=PackedInt32Array()
 var base:=Vector3.ZERO
 var step:=5
-
-
+var roots:=PackedVector3Array()
+var stems:=PackedVector4Array()
+var reeds:Array[Vector3]=[]
 
 var points:=PackedVector3Array()
 
@@ -123,6 +124,7 @@ func build(k:Vector2i,lod:int):
 			terrain(int(origin.x),int(origin.y))
 	for e:Vector2i in G.bins.get(k,[]): section(e.x,e.y)
 	for index in solid: points.append(vertices[index])
+	preload("woodland.gd").sow(self,k)
 
 
 func create(material:Material) -> Node3D:

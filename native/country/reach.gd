@@ -14,6 +14,7 @@ var cells:={}
 var desired:={}
 var queue:Array[Vector2i]=[]
 var jobs:={}
+var flora:=preload("woodland.gd").new()
 var land:ShaderMaterial
 var water:MeshInstance3D
 var uploads:=0
@@ -28,6 +29,7 @@ func setup(districts):
 	city=districts
 	name="Watershed"
 	city.add_child(self)
+	add_child(flora)
 	pc=city.horizon.pc
 
 func _exit_tree():
@@ -63,6 +65,7 @@ func _put(k:Vector2i,s:Section):
 	if cells.has(k): _drop(k)
 	var root:=s.create(land)
 	add_child(root)
+	flora.plant(k,s,root)
 	cells[k]={"node":root,"step":s.step}
 	uploads+=1
 	peak=maxi(peak,Time.get_ticks_usec()-start)
@@ -72,6 +75,7 @@ func _drop(k:Vector2i):
 	remove_child(node)
 	node.queue_free()
 	cells.erase(k)
+	if flora.plots.erase(k): flora.change=true
 
 func _recenter(k:Vector2i,heading:Vector2):
 	center=k
@@ -133,6 +137,7 @@ func load_around(p:Vector3,velocity:Vector3):
 			var s:=Section.new()
 			s.build(n,5)
 			_put(n,s)
+	flora.update_visible(q,.91 if city.scene.get_node("Weather").mode==2 else .41)
 	var w:=float(city.basic.get_shader_parameter("rain_wetness"))
 	if city.scene.get_node("Weather").mode==2: w=maxf(w,.58)
 	if absf(w-wet)>.01:
