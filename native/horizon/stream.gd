@@ -191,6 +191,7 @@ var center := Vector2i(-999,-999)
 var residents := {}
 var pending: Array[Vector2i] = []
 var batches := {}
+var skin: ShaderMaterial
 var members := {}
 var previous := Transform3D.IDENTITY
 var lens := Projection.IDENTITY
@@ -216,6 +217,7 @@ static func clip(f: int, desktop: bool) -> float:
 func _unload():
 	for batch in batches.values(): batch.free()
 	batches.clear()
+	skin = null
 	members.clear()
 	residents.clear()
 	pending.clear()
@@ -392,6 +394,13 @@ func _create(group: int):
 		elif family==1: draw.material_override = city.chapter.skyline.distance_material
 		elif family==2: draw.material_override = city.canal.roofs.blocks.distance_mat
 		else: draw.material_override = city.tower_material
+	if group>=FOLDED:
+		if skin==null:
+			skin = ShaderMaterial.new()
+			skin.shader = preload("res://native/urban_art/skin.gdshader")
+			var district: String = ["morozov","aurelia","xinhai"][family]
+			preload("res://native/architecture_identity/batches.gd").bind_plates(skin,district)
+		draw.material_override = skin
 	draw.multimesh = mm
 	batches[group] = draw
 	add_child(draw)

@@ -22,7 +22,7 @@ static func elevation(zone: int, pair: bool) -> ArrayMesh:
 					var y := 9.97-.26*absi(i) if pair else 9.1+.26*absi(i)
 					var x := i*2.73
 					var depth := .43+.22*(3-absi(i) if offset else absi(i))
-					m.jamb(Vector3(x,y*.5,10.+depth*.49),Vector3(.63 if i%2 else .94,y,depth+.1),BONE if offset else IRON)
+					m.jamb(Vector3(x,y*.5,10.+depth*.49),Vector3(.63 if i%2 else .94,y,depth+.1),BONE if offset else IRON,S.ASHLAR if offset else K.METAL)
 					m.jamb(Vector3(x,y-.13,10.+depth),Vector3(.84,.26,.26),BRONZE,K.METAL)
 					m.fine_detail = true
 					m.jamb(Vector3(x,y*.5,10.+depth),Vector3(.143,y,.17),BRONZE,K.METAL)
@@ -30,7 +30,7 @@ static func elevation(zone: int, pair: bool) -> ArrayMesh:
 				if offset: S.oriel(m,-4.1,1.04,1.36,5,BRONZE)
 			1: # Deep masonry reveals and a returned cornice.
 				for x in [-9.7,-5.,0.,5.,9.7]:
-					m.jamb(Vector3(x,4.9,10.2),Vector3(.68,9.8,.56),BRICK,K.OXIDE)
+					m.jamb(Vector3(x,4.9,10.2),Vector3(.68,9.8,.56),BRICK,S.BRICKWORK)
 				for h in [9.44,9.9]:
 					m.jamb(Vector3(0,h,10.34),Vector3(20.13,.18,.83 if offset else 1.17),BONE)
 				if offset:
@@ -89,11 +89,11 @@ static func crest(zone: int) -> ArrayMesh:
 					m.jamb(Vector3(i*3.52,h*.5,9.76),Vector3(3.57,h,.62),S.STONE)
 					m.jamb(Vector3(i*3.52,h*.5,10.1),Vector3(.79,h+.16,.18),BRONZE,K.METAL)
 			1:
-				m.jamb(Vector3(0,.39,9.65),Vector3(20.,.91,.71),BRICK,K.OXIDE)
-				m.jamb(Vector3(0,.94,9.65),Vector3(20.24,.22,1.14),BONE)
+				m.jamb(Vector3(0,.39,9.65),Vector3(20.,.91,.71),BRICK,S.BRICKWORK)
+				m.jamb(Vector3(0,.94,9.65),Vector3(20.24,.22,1.14),BONE,S.ASHLAR)
 				if face%2==0:
 					for x in [-6.2,-3.5]:
-						m.box(Vector3(x,1.82,8.94),Vector3(1.59,3.86,1.61),BRICK,K.OXIDE)
+						m.box(Vector3(x,1.82,8.94),Vector3(1.59,3.86,1.61),BRICK,S.BRICKWORK)
 						m.box(Vector3(x,3.8,8.94),Vector3(1.91,.23,1.97),BONE)
 			2:
 				for i in 3:

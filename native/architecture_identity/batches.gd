@@ -38,15 +38,18 @@ static func attach(body: Node3D, city: String):
 		body.tree_exiting.connect(renderer._retire.bind(id),CONNECT_ONE_SHOT)
 	return renderer
 
+static func bind_plates(target: ShaderMaterial, city_id: String):
+	target.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
+	target.set_shader_parameter("normal_plate",load(ROOT+"orders_nor_gl.jpg"))
+	target.set_shader_parameter("orm_plate",load(ROOT+"orders_arm.jpg"))
+	preload("res://native/pbr_refinement/sections.gd").bind(target,city_id)
+
 func _load_kit():
 	add_to_group("architecture_orders")
 	pc = RenderingServer.get_current_rendering_method()=="forward_plus" and not preload("res://native/morozov_visual_profile.gd").mobile()
 	material = ShaderMaterial.new()
 	material.shader = preload("res://native/architecture_identity/order.gdshader")
-	material.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
-	material.set_shader_parameter("normal_plate",load(ROOT+"orders_nor_gl.jpg"))
-	material.set_shader_parameter("orm_plate",load(ROOT+"orders_arm.jpg"))
-	preload("res://native/pbr_refinement/sections.gd").bind(material,library)
+	bind_plates(material,library)
 	if library=="xinhai":
 		# A painted gantry shares the same slot as lacquered joinery.
 		freight = material.duplicate()

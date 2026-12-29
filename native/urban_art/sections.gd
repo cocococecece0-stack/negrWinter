@@ -2,6 +2,8 @@ extends RefCounted
 ## Projecting secondary structure. The 20 x 10 frame is fitted by Sector.make
 ## between the first uninterrupted storey and the lot's existing cornice.
 const K = preload("res://native/architecture_mesh.gd")
+const BRICKWORK := 12
+const ASHLAR := 13
 const STONE = Color("bcb8ad")
 const MORTAR = Color("d7cbb8")
 const SLATE = Color("314355")
@@ -54,7 +56,7 @@ static func winter(area: int, second: bool) -> ArrayMesh:
 			1: # Railway warehouse pilasters with a stepped brick attic.
 				var span := 3.33 if mirror else 6.66
 				for s in [-1.,1.]:
-					m.jamb(Vector3(s*span,5.,10.29),Vector3(.59,10.,.76),OXIDE)
+					m.jamb(Vector3(s*span,5.,10.29),Vector3(.59,10.,.76),OXIDE,BRICKWORK)
 					m.beam(Vector3(s*span,9.33,10.61),Vector3(0,10.34,10.61),.32,.32,MORTAR,K.STONE)
 				m.box(Vector3(0,9.43,10.27),Vector3(20.27,.33,.83),MORTAR)
 				if not mirror: oriel(m,0.,1.61,.81,2,OXIDE)
@@ -127,7 +129,7 @@ static func attic(area: int) -> ArrayMesh:
 		# Stepped attic wall on flat station depots.
 		for i in range(-2,3):
 			var h := 3.84-1.25*absi(i)
-			m.box(Vector3(i*3.,h*.5-.11,9.97),Vector3(3.,h+.24,.76),OXIDE,K.OXIDE)
+			m.box(Vector3(i*3.,h*.5-.11,9.97),Vector3(3.,h+.24,.76),OXIDE,BRICKWORK)
 			m.box(Vector3(i*3.,h+.051,9.97),Vector3(3.09,.16,.96),ICE,K.SNOW)
 	else:
 		# Exterior ridge walk, framing the north lights or barrel ends.
