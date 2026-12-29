@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+TAP LEFT sheet PAUSE regions ["CLOSE", "LEFT", "SENSE", "SIZE", "ALPHA", "CITY", "SAVE", "RESTORE", "SECTOR"]
+TAP SIZE sheet PAUSE regions ["CLOSE", "LEFT", "SENSE", "SIZE", "ALPHA", "CITY", "SAVE", "RESTORE", "SECTOR"]
+TAP SENSE sheet PAUSE regions ["CLOSE", "LEFT", "SENSE", "SIZE", "ALPHA", "CITY", "SAVE", "RESTORE", "SECTOR"]
+TAP ALPHA sheet PAUSE regions ["CLOSE", "LEFT", "SENSE", "SIZE", "ALPHA", "CITY", "SAVE", "RESTORE", "SECTOR"]
+TAP CLOSE sheet PAUSE regions ["CLOSE", "LEFT", "SENSE", "SIZE", "ALPHA", "CITY", "SAVE", "RESTORE", "SECTOR"]
+TAP IN sheet ATLAS regions ["CLOSE", "IN", "OUT", "CLEAR", "TRAVEL"]
+CANAL (12015.0, 17.0) to (12015.0, -17.0) by [(12015.04, 16.96), (12014.08, 16.0), (12013.12, 16.0), (12011.52, 14.4), (12010.88, 14.4), (12007.36, 10.88), (12003.2, 10.88), (12003.2, -10.88), (12004.48, -12.16), (12004.8, -12.16), (12005.12, -12.48), (12005.44, -12.48), (12005.76, -12.8), (12006.08, -12.8), (12006.4, -13.12), (12006.72, -13.12), (12007.04, -13.44), (12007.36, -13.44), (12007.68, -13.76), (12008.32, -13.76), (12008.64, -14.08), (12008.96, -14.08), (12009.28, -14.4), (12009.6, -14.4), (12009.92, -14.72), (12010.24, -14.72), (12010.56, -15.04), (12010.88, -15.04), (12011.2, -15.36), (12011.84, -15.36), (12012.16, -15.68), (12012.48, -15.68), (12012.8, -16.0), (12013.12, -16.0), (12013.44, -16.32), (12013.76, -16.32), (12014.08, -16.64), (12014.4, -16.64), (12014.72, -16.96), (12015.04, -16.96)]
+TAP CLOSE sheet ATLAS regions ["CLOSE", "IN", "OUT", "CLEAR", "TRAVEL"]
+ACTION 3 (16000.0, 0.800391, 12.0) USE  Активировать печать route=0
+SEAL [(16000.0, 11.84), (16000.0, -31.04)]
+ACTION 3 (16000.0, 0.799023, -31.0) USE  Пройти через врата route=1
+TAP CLEAR sheet ATLAS regions ["CLOSE", "IN", "OUT", "CLEAR", "TRAVEL"]
+TAP CLOSE sheet ATLAS regions ["CLOSE", "IN", "OUT", "CLEAR", "TRAVEL"]
+PASS wet bank rejected, canal by bridge, locked/unlocked court, pins, clip, settings
