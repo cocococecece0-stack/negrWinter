@@ -38,7 +38,8 @@ func curb(zone: int) -> Vector3:
 func nearby() -> bool:
 	if not city.active or city.district<0 or city.district>=8: return false
 	var delta: Vector3=city.scene.player.position-curb(city.district)
-	return absf(delta.y)<1.2 and Vector2(delta.x,delta.z).length()<3.25
+	# The relay is 2.9 m behind the boarding edge. Its journey must stay express.
+	return absf(delta.y)<1.2 and absf(delta.x)<1.55 and absf(delta.z)<3.25
 
 func request(zone: int) -> bool:
 	if riding or zone<0 or zone>=8 or not nearby(): return false
