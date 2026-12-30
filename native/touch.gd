@@ -82,6 +82,7 @@ func layout():
 
 
 func reset():
+	if driving and is_instance_valid(game.car): game.car.lever = false
 	pad = Vector2.ZERO
 	drive.cancel()
 	hands.clear()
@@ -133,6 +134,7 @@ func refresh():
 		if driving:
 			add(KEY_M,"Атлас",l+218,y,86,86)
 			add(KEY_ESCAPE,"Пауза",l+312,y,86,86)
+			add(KEY_L,"Дальний" if game.car.high_beam else "Ближний",l+406,y,123,86)
 			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
 		else:
 			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_ESCAPE][i],"",right-(4-i)*91,y,86,86)
@@ -142,7 +144,8 @@ func refresh():
 			center = Vector2(l+134,bottom-78)
 			add(KEY_LEFT,"",l,bottom-142,121,142)
 			add(KEY_RIGHT,"",l+138,bottom-142,121,142)
-			add(KEY_H,"",l+12,bottom-256,d,d)
+			add(KEY_H,"",l+12,bottom-157-d,d,d)
+			add(KEY_X,"Ручник",l+25+d,bottom-157-d,114,d)
 			add(GAS,"",right-d,bottom-d*1.73,d,d*1.73)
 			add(KEY_SPACE,"",right-d*2.56,bottom-d,d*1.43,d)
 			add(KEY_C,"",right-d*2.36,bottom-d*2.16,d,d)
@@ -245,6 +248,7 @@ func update_state():
 func pedals():
 	if not driving: return
 	pad.x = float(int(held(KEY_RIGHT))-int(held(KEY_LEFT)))
+	game.car.lever = held(KEY_X)
 	pad.y = (1. if drive.reverse else -1.) if held(GAS) else 0.
 
 
@@ -281,7 +285,10 @@ func handle(e):
 				ui.toggle("")
 				game.command(action)
 			elif action==KEY_I: ui.toggle("bag")
-			elif driving and action in [KEY_LEFT,KEY_RIGHT,GAS,KEY_SPACE]: pedals()
+			elif driving and action in [KEY_LEFT,KEY_RIGHT,GAS,KEY_SPACE,KEY_X]: pedals()
+			elif driving and action==KEY_L:
+				game.car.focus_lamps(not game.car.high_beam)
+				refresh()
 			elif driving and action==KEY_H: drive.signal_car(game.car)
 			elif driving and action==GEAR:
 				if absf(game.car.velocity)<=.12 and not held(GAS):
@@ -377,7 +384,7 @@ func _draw():
 		var down: bool = held(key)
 		if driving and key in [KEY_SPACE,GAS]:
 			Glass.pedal(self,rect,key==GAS,down)
-		elif key in [-1,KEY_E,GEAR]:
+		elif key in [-1,KEY_E,GEAR,KEY_X,KEY_L]:
 			Glass.panel(self,rect.grow(-4),key==KEY_E or down,19)
 			if key==KEY_E: Glass.icon(self,"out" if driving else "car",p-Vector2(rect.size.x*.36,0),38)
 			Glass.text(self,rect.position+Vector2(35 if key==KEY_E else 0,rect.size.y*.5),b[2],rect.size.x-(38 if key==KEY_E else 0),20,Glass.PEARL,true)
