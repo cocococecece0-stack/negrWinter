@@ -521,7 +521,7 @@ func cycle_quality():
 
 
 func _input(e):
-	if not ready_to_play or smoke:
+	if not ready_to_play or smoke or entering_morozov:
 		return
 	if mobile and (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		ui.touch.handle(e)
@@ -557,6 +557,8 @@ func command(key):
 	if entering_morozov: return
 	if ui.menu == "map" and key == KEY_8:
 		entering_morozov = true
+		# The outgoing controller no longer owns touches during the deferred handoff.
+		if mobile: ui.touch.reset()
 		enter_morozov.call_deferred()
 		return
 	if key == KEY_G and ui.menu == "":

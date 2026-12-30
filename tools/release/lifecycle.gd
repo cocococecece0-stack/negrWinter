@@ -9,6 +9,7 @@ func point(pad, key: int) -> Vector2:
 	return Vector2.ZERO
 
 func run():
+	seed(9901)
 	if not OS.get_cmdline_user_args().has("--release-qa") or OS.get_environment("XDG_DATA_HOME").is_empty():
 		quit(2)
 		return
@@ -45,6 +46,16 @@ func run():
 	pad.simulate(0,point(pad,KEY_RIGHT),true)
 	assert(pad.pad.x>.99)
 	pad.simulate(0,Vector2.ZERO,false)
+	# A second press during a door animation cannot reverse ownership.
+	for occupied in [false,true]:
+		pad.update_state()
+		pad.press(KEY_E)
+		game.command(KEY_E)
+		assert(game.car.swinging and game.car.occupied==occupied)
+		for tick in 142: await physics_frame
+		pad.update_state()
+		assert(not game.car.swinging and pad.driving==occupied)
+		assert(pad.hands.is_empty() and pad.pad==Vector2.ZERO)
 	game.command(KEY_M)
 	game.command(KEY_8)
 	for i in 6: await process_frame
