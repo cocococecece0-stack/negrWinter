@@ -149,6 +149,34 @@ func _girder(p:Vector3,q:Vector3,u:Vector3,v:Vector3):
 		quad(a,a+h*.16,b+h*.84,b+h,5)
 		quad(p+Vector3.UP*.43,p+Vector3.UP*.51,q+Vector3.UP*.43,q+Vector3.UP*.51,5)
 
+# Only the bridge-side segment owns the joint. All wings flare outwards,
+# clear of the tyre strip and turnout polygons. End caps run down to soil.
+func _bank_end(at:Vector3,side:Vector3,into_bank:Vector3,w:float,rail:bool):
+	var dir:=into_bank.normalized()
+	var up:=Vector3.UP
+	for sign_value:float in [-1.,1.]:
+		var outside:=side*sign_value
+		var start:=at+outside*(w+.02)
+		var sill:=start+dir*6.+outside*2.74
+		var toe:=Vector3(sill.x,G.floor_at(G.xz(sill))-.46,sill.z)
+		var foot:=Vector3(start.x,minf(start.y-2.3,G.floor_at(G.xz(start))-.65),start.z)
+		var top:=start+up*.96
+		var end:=sill+up*.33
+		var thick:=outside*.68
+		quad(foot,top,toe,end,4,true)
+		quad(toe+thick,end+thick,foot+thick,top+thick,4,true)
+		quad(top,top+thick,end,end+thick,5)
+		quad(foot+thick,top+thick,foot,top,4)
+		quad(toe,end,toe+thick,end+thick,4)
+		if step==5:
+			var crown:=start+outside*.53
+			post(crown-up*.36,outside,1.52,.83,4)
+			post(crown+up*1.16,outside,.24,.88,7)
+			post(crown+up*1.4,outside,.17,.91,5)
+	if step==5 and not rail:
+		var p:=at+up*.016
+		quad(p-side*w,p+side*w,p-side*w+dir*.116,p+side*w+dir*.116,5)
+
 func section(id:int,i:int):
 	var path:=G.tracks[id]
 	var a:=path[i]
@@ -163,7 +191,22 @@ func section(id:int,i:int):
 	a+=lift
 	b+=lift
 	quad(a-u*w,a+u*w,b-v*w,b+v*w,2 if rail else (1 if id<=4 else 3),true,i*5.,12. if id<=4 else 2.*w)
-	if step>=25: return
+	if step>=25:
+		# Carry depth and pier silhouettes past the L1 boundary.
+		if bridge:
+			var cellar:=Vector3.DOWN*1.76
+			quad(a+u*w,a+u*w+cellar,b+v*w,b+v*w+cellar,4)
+			quad(b-v*w,b-v*w+cellar,a-u*w,a-u*w+cellar,4)
+			if i%7==0 and not (id==11 and absf(a.x+2000.)<13.):
+				var floor_y:=G.height(G.xz(a))-2.
+				if a.y-floor_y>1.83:
+					for s:float in [-.54,.54]:
+						var foot:=Vector3(a.x,floor_y,a.z)+u*w*s
+						post(foot,u,a.y-floor_y-1.75,1.64,4)
+		return
+	if bridge:
+		if i>0 and not G.bridges[id][i-1]: _bank_end(a,u,a-b,w,rail)
+		if i+1<path.size()-1 and not G.bridges[id][i+1]: _bank_end(b,v,b-a,w,rail)
 	var apron:=Vector3.DOWN*(.88 if bridge else .36)
 	for direction in [-1.,1.]:
 		var p:Vector3=a+u*w*direction
