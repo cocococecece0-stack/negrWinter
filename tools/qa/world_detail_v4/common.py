@@ -32,17 +32,17 @@ def roof(p,y,width,reach,mat,snow):
         p.beam(0,y-.17,reach,width+.06,.102,.087,IRON,.011)
 
 
-def rainpipe(p,h,reach):
-    bend(p,[(0,h-.15,reach),(0,h-.46,reach),(0,h-.94,.178),
-            (0,.302,.178),(0,.135,.43)],.077)
+def rainpipe(p,h,reach,x):
+    bend(p,[(x,h-.15,reach),(x,h-.46,reach),(x,h-.94,.178),
+            (x,.302,.178),(x,.135,.43)],.077)
     if p.far: return
     for j in range(int(h/1.43)):
         y=.504+1.43*j
-        collar(p,0,y,.178,.099,.095,BRASS)
-        p.beam(0,y+.041,.071,.072,.064,.16,IRON,.009)
-    p.taper(0,0,.481,.58,.653,.545,.595,.034,SLATE,.009)
+        collar(p,x,y,.178,.099,.095,BRASS)
+        p.beam(x,y+.041,.071,.072,.064,.16,IRON,.009)
+    p.taper(x,0,.481,.58,.653,.545,.595,.034,SLATE,.009)
     for j in range(8):
-        p.beam((j-3.5)*.064,.039,.481,.035,.014,.532,IRON)
+        p.beam(x+(j-3.5)*.064,.039,.481,.035,.014,.532,IRON)
 
 
 def merch(p,trade,metal,wood):
