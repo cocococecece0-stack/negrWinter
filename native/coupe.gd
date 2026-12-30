@@ -5,6 +5,7 @@ const Handling = preload("res://native/transport/handling.gd")
 const Coach = preload("res://native/transport/garage/coach.gd")
 const Catalog = preload("res://native/transport/garage/catalog.gd")
 signal telemetry(state: Dictionary)
+var strapped := false
 var preferred_view:=false
 var report_clock:=0.
 var coach: Coach=Coach.new()
@@ -83,7 +84,7 @@ func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
 	return points
 
 func access(side: int, hero: Node3D, entering: bool) -> bool:
-	if swinging or absf(velocity)>.12: return false
+	if swinging or coach.extended() or absf(velocity)>.12: return false
 	coach.set_far(false)
 	var points := corridor(side,hero.position,entering)
 	if points.is_empty() and not entering:
@@ -100,6 +101,7 @@ func access(side: int, hero: Node3D, entering: bool) -> bool:
 	swinging = side
 	elapsed = -approach
 	swing = .98
+	coach.click()
 	return true
 
 func passage(dt: float, hero, camera: Camera3D):
@@ -145,19 +147,37 @@ func hinges(dt: float):
 	elapsed += dt
 	var cycle := smoothstep(0.,.3,elapsed)*(1.-smoothstep(.61,.93,elapsed))
 	leaves[swinging].rotation.y = swinging*swing*cycle
-	if elapsed>=.93: swinging = 0
+	if elapsed>=.93:
+		coach.click()
+		swinging = 0
 
 # Only committed poses go to disk. A moving vehicle resumes braked.
 func checkpoint() -> Dictionary:
-	return {"p":position,"yaw":heading,"aboard":occupied,"view":cockpit if occupied else preferred_view,"model":spec.key}
+	return {"p":position,"yaw":heading,"aboard":occupied,"view":cockpit if occupied else preferred_view,"model":spec.key,"case_strapped":strapped}
+
+func cargo_action(at: Vector3) -> String:
+	if spec.key!="courier" or occupied or swinging or absf(velocity)>.01: return ""
+	var local := to_local(at)
+	if absf(local.y)>.68 or absf(local.x)<1.25 or absf(local.x)>2.13 or local.z<3.02 or local.z>4.38: return ""
+	if coach.travel>0. and coach.travel<coach.STROKE: return "Лоток движется"
+	if not coach.deployed: return "Выдвинуть груз"
+	if local.x>0.: return "Убрать груз"
+	return "Снять ремни" if strapped else "Стянуть ремни"
 
 func selector(at: Vector3) -> bool:
+	if cargo_action(at)!="": return true
+	if coach.extended(): return false
 	if occupied or swinging or absf(velocity)>.01: return false
 	var local:=to_local(at)
 	return absf(local.x)<.94 and absf(local.y)<.65 and local.z>3.45 and local.z<5.08
 
 func cycle(at: Vector3) -> bool:
 	if not selector(at): return false
+	if cargo_action(at)!="":
+		coach.set_far(false)
+		if not coach.operate(at): return false
+		telemetry.emit(status())
+		return true
 	var start:=Catalog.lookup(spec.key)
 	for step_index in range(1,Catalog.Fleet.size()):
 		if Catalog.try_model(self,(start+step_index)%Catalog.Fleet.size(),position,heading):
@@ -167,7 +187,8 @@ func cycle(at: Vector3) -> bool:
 
 func status() -> Dictionary:
 	return {"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
-		"door":swinging,"latched":not swinging,"braking":handling.braking,"lamps":head[0].visible,
+		"door":swinging,"latched":not swinging and not coach.extended(),
+		"case_strapped":strapped,"tray":coach.travel,"braking":handling.braking,"lamps":head[0].visible,
 		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
 		(not corridor(-1,position,false).is_empty() or not corridor(1,position,false).is_empty())}
 
@@ -188,6 +209,7 @@ func restore(data: Variant) -> bool:
 				found=true
 				break
 		if not found: return false
+	strapped = data.get("case_strapped",false)==true
 	park()
 	position = p
 	heading = angle
@@ -261,6 +283,7 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 
 
 func park():
+	coach.reset_bay()
 	if occupied: preferred_view=cockpit
 	if swinging: leaves[swinging].rotation.y = 0.
 	swinging = 0
@@ -280,6 +303,7 @@ func park():
 	for blade in blades: blade.rotation.z = 0.
 	for lamp in head: lamp.visible = false
 	tail_material.emission_energy_multiplier = 1.4
+	coach.sync(0.)
 
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	if dt<=0.: return
@@ -291,7 +315,9 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	var road := Handling.Road.RAIN if wet and surface==Handling.Road.ASPHALT else surface
 	var steps := maxi(1,ceili(dt*60.-.00001))
 	for i in steps:
+		var old := velocity
 		handling.integrate(self,dt/steps,direction,brake,boost,road)
+		if coach.tray: coach.load_step(dt/steps,(velocity-old)*steps/dt,handling.yaw_rate*velocity)
 	handling.pose(self)
 	column.rotation.z = steering*2.13
 	if pedals.size()==2:
@@ -302,6 +328,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
 	if occupied: audio.road(self,velocity,handling.braking,wet,dt)
+	coach.sync(dt)
 	for l in head:
 		l.visible = occupied
 	report_clock-=dt

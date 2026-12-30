@@ -53,6 +53,7 @@ func occupied_at(p: Vector3, x: Vector3, z: Vector3, w := 1.11, length := 2.27) 
 	return false
 
 func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
+	if gt.coach.extended(): gt.coach.advance_bay(dt,pedestrian)
 	var eye: Vector3 = gt.position if gt.occupied else pedestrian
 	if absf(eye.x)>120. or eye.z< -139. or eye.z>248. or eye.y>90.:
 		_hide()
@@ -83,6 +84,8 @@ func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
 		var next := fposmod(along[i]+step,LOOP)
 		var test := sample(next)
 		var reserved: bool = gt.passage_side!=0 and touches(test,gt.position+axis.x*gt.passage_side*1.94,axis.x,axis.z,.99,1.35)
+		if gt.coach.extended() and touches(test,gt.position+axis.z*3.295,axis.x,axis.z,1.03,.59):
+			reserved = true
 		if reserved or touches(test,gt.position,axis.x,axis.z,gt.spec.extent.x+.045,gt.spec.extent.z+.03) or (not gt.occupied and pedestrian.y<2.8 and touches(test,pedestrian,Vector3.RIGHT,Vector3.BACK,.48,.48)):
 			speed[i] = 0.
 			step = 0.
