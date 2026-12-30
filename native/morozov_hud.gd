@@ -58,9 +58,11 @@ func _build() -> void:
 	crosshair = Label.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.text = "+"
+	crosshair.hide()
+	crosshair.modulate=Color("e4c58ab5")
 	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	crosshair.add_theme_font_size_override("font_size", 23)
+	crosshair.add_theme_font_size_override("font_size", 15)
 	crosshair.add_theme_constant_override("outline_size", 3)
 	crosshair.add_theme_color_override("font_outline_color", Color(.05, .08, .10, .80))
 	root.add_child(crosshair)
@@ -138,7 +140,11 @@ func _process(_delta: float) -> void:
 		return
 	var failed: bool = player.world.save_failed
 	var city = get_parent().districts
-	var handheld: bool = get_parent().get_node("TouchControls").enabled
+	var pad=get_parent().get_node("TouchControls")
+	var handheld:bool=pad.enabled
+	var close:bool=not get_tree().paused and not finish.visible and not pad.finished and player.camera.current and not player.driver and not player.passenger
+	close=close and (not player.shoulder or not player.shoulder.enabled) and player.ray.is_colliding()
+	crosshair.visible=close and player.camera.global_position.distance_squared_to(player.ray.get_collision_point())<=16. and not player.aimed_id().is_empty()
 	panel.visible = not handheld and not finish.visible
 	target_label.visible = panel.visible
 	if city.active:
@@ -178,6 +184,8 @@ func _process(_delta: float) -> void:
 		target_label.text = ""
 	elif interiors.devices.has(id):
 		target_label.text = "Использовать / Откат" if touch else "[E] Использовать  [R] Откат"
+		if id==interiors.POWER and not touch:
+			target_label.text="[U] %s щит     [E] %s питание"%["Закрыть" if interiors.cover_open else "Открыть","Выключить" if interiors.powered else "Включить"]
 	elif structure.nodes.has(id):
 		target_label.text = "Разрушить / Откат" if touch else "[F] Разрушить  [R] Откат"
 	else:
@@ -187,5 +195,5 @@ func explore() -> void:
 	finish.hide()
 	panel.show()
 	target_label.show()
-	crosshair.show()
+	crosshair.hide()
 	_layout()

@@ -22,7 +22,7 @@ var blue = Color("b7d0cf")
 func plaque(pos, size):
 	var p = Panel.new()
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color("0b161aca")
+	style.bg_color = Color("1d1c1cef")
 	style.border_color = Color("b5c0b33d")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(8)
@@ -53,7 +53,7 @@ func _ready():
 	quest = label(p, Vector2(12, 25), Vector2(320, 24), 15)
 	aim = label(self, Vector2(630, 342), Vector2(20, 30), 20)
 	aim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	aim.text = "·"
+	aim.hide()
 	pin = label(self, Vector2.ZERO, Vector2(130, 35), 15, gold)
 	pin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var footer = plaque(Vector2(26,638),Vector2(292,48))
@@ -76,7 +76,7 @@ func _ready():
 	hint.text = "V   Крылья      R   Нить      M   Атлас      Esc   Меню"
 	panel = plaque(Vector2(214, 68), Vector2(852, 580))
 	var modal_style=panel.get_theme_stylebox("panel").duplicate()
-	modal_style.bg_color=Color("101b21f2")
+	modal_style.bg_color=Color("242324f2")
 	panel.add_theme_stylebox_override("panel",modal_style)
 	body = label(panel, Vector2(38, 28), Vector2(776, 524), 20)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -102,6 +102,9 @@ func _input(event):
 
 func toggle(which):
 	menu = which if menu == "" else ""
+	aim.hide()
+	pin.hide()
+	if menu!="": game.focus.clear()
 	panel.visible = menu != ""
 	atlas.visible = menu=="map"
 	atlas.activate(atlas.visible)
@@ -155,12 +158,12 @@ func paint():
 	if now < _next_paint:
 		return
 	_next_paint = now + 65
-	aim.visible = not (is_instance_valid(game.car) and game.car.occupied)
+	aim.hide()
 	info.text = "ПИСЬМО  %02d / 07    •    " % min(7, game.stage + 1) + game.chapters[game.stage]
 	quest.text = game.objective()
 	bar.text = (
 		(
-			"Щит %d  ·  Ур. %d  ·  %d XP  ·  %d/6\n"
+			"Здоровье %d  ·  Ур. %d  ·  Опыт %d  ·  %d/6\n"
 			% [game.hp, game.level(), game.xp, game.seals.size()]
 		)
 		+ str(game.weapon)
@@ -183,7 +186,7 @@ func paint():
 	shield_meter.value=game.hp
 	shield_meter.visible=not game.car.occupied
 	var dest = game.goal()
-	pin.visible = dest != null and menu == ""
+	pin.visible = dest != null and menu == "" and not touch
 	if pin.visible:
 		var d = game.hero.position.distance_to(dest)
 		pin.text = "◇   " + str(roundi(d)) + " м"

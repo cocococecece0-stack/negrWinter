@@ -18,6 +18,7 @@ var mobile = OS.get_name() == "iOS" or args.has("--touch")
 var graphics = preload("res://native/quality.gd").new()
 var chase = preload("res://native/chase.gd").new()
 var wallwalk = preload("res://native/wallwalk.gd").new()
+var focus:=preload("unified/focus.gd").new()
 var auto_glide = false
 var camera_ready = false
 var quality: int = 0 if mobile else 1
@@ -395,7 +396,7 @@ func objective():
 		2:
 			return "M → Собор    •    Кольца %d/5   %.1f с" % [step, route_time]
 		3:
-			return "M → Кузня    •    Страж   %d / 8" % boss_hp
+			return "M → Кузня    •    Здоровье Стража   %d / 8" % boss_hp
 		4:
 			return "M → Сад    •    Голоса  %d / 3" % step
 		5:
@@ -421,6 +422,7 @@ func goal():
 
 
 func travel(n):
+	focus.clear()
 	car.park()
 	hero.show()
 	var p = retreat.BATH_ENTRANCE if n == 6 else (points[n] if n < 5 else city.gates[next_gate] + Vector3(0, 1, 7))
@@ -428,6 +430,8 @@ func travel(n):
 	city.rim.last_safe = p
 	yaw = 0.
 	pitch = .02 if n == 6 else (.12 if n == 0 else .32)
+	cam.basis=Basis.from_euler(Vector3(pitch,yaw,0))
+	cam.position=p+Vector3.UP*1.24+cam.basis*Vector3(.85,.91,4.45)
 	flying = false
 	auto_glide = false
 	chase.reset()
@@ -532,7 +536,7 @@ func _input(e):
 		ui.touch.handle(e)
 		return
 	if e is InputEventMouseMotion and ui.menu == "":
-		if (flying or anchor != null) and Vector2(vel.x, vel.z).length_squared() > 9.:
+		if not flying and anchor != null and Vector2(vel.x, vel.z).length_squared() > 9.:
 			chase.nudge(Vector2(-e.relative.x, -e.relative.y) * .0026)
 		else:
 			yaw -= e.relative.x * .0026
@@ -565,6 +569,9 @@ func command(key):
 		# The outgoing controller no longer owns touches during the deferred handoff.
 		if mobile: ui.touch.reset()
 		enter_morozov.call_deferred()
+		return
+	if key==KEY_L and not car.occupied and ui.menu=="":
+		focus.cycle(self)
 		return
 	if key == KEY_G and ui.menu == "":
 		use_wall()
@@ -817,8 +824,10 @@ func move(dt):
 	if mobile:
 		dir += Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)
 		dir = dir.clamp(Vector3(-1,0,-1),Vector3(1,0,1)) if car.occupied else dir.limit_length()
-	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and (absf(ui.touch.pad.y) if car.occupied else ui.touch.pad.length()) > .96)
-	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and ui.touch.held(KEY_SPACE))
+	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and (absf(ui.touch.pad.y)>.96 if car.occupied else (InterfaceOptions.values.autosprint and ui.touch.pad.length()>.85)))
+	var dive:bool=mobile and flying and ui.touch.held(KEY_SPACE)
+	var landing:bool=mobile and flying and ui.touch.held(KEY_Z)
+	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and not flying and ui.touch.held(KEY_SPACE))
 	if car.occupied:
 		drive(dt, dir, leap, boost)
 		return
@@ -879,6 +888,8 @@ func move(dt):
 				)
 				* (64 if boost else 26)
 			)
+			if dive: goal_vel=Vector3(-sin(yaw)*19.,-26.,-cos(yaw)*19.)
+			elif landing: goal_vel=Vector3(0,-minf(13.,4.+p.y*.55),0)
 			vel = vel.lerp(goal_vel, 1. - exp(-6 * dt))
 		else:
 			var wanted = dir.rotated(Vector3.UP, yaw) * (12 if boost else 5.4)
@@ -917,7 +928,7 @@ func move(dt):
 	dest = city.rim.move(self,p,dest)
 	hero.position = Vector3(dest.x,minf(dest.y,225.),dest.z)
 	if dest.y>225.: vel.y=minf(vel.y,0.)
-	if grounded and auto_glide:
+	if grounded and (auto_glide or landing or dive):
 		auto_glide = false
 		flying = false
 	# Only compute roof clearance when a real high fall is underway.
@@ -933,7 +944,7 @@ func move(dt):
 		flying = true
 		auto_glide = true
 	var tracking := (flying or anchor != null) and Vector2(vel.x, vel.z).length_squared() > 9.0
-	var angles: Vector2 = chase.follow(yaw, pitch, vel, dt) if tracking else Vector2(yaw, pitch)
+	var angles: Vector2 = chase.follow(yaw, pitch, vel, dt) if tracking and not flying and not is_instance_valid(focus.locked) else Vector2(yaw, pitch)
 	yaw = angles.x
 	pitch = angles.y
 	var view: Vector2 = chase.view_angles(angles, dt, tracking)
@@ -1027,6 +1038,10 @@ func fire():
 		burst(origin, city.aqua)
 		return
 	var aim = -cam.global_basis.z
+	var assisted=focus.target(self)
+	var fixed:bool=is_instance_valid(focus.locked)
+	if is_instance_valid(assisted) and (fixed or InterfaceOptions.values.assist==2):
+		aim=cam.position.direction_to(assisted.position)
 	var tip = cam.position + aim * 245
 	var chosen = null
 	for entry in city.solids:
@@ -1049,17 +1064,19 @@ func fire():
 		stage == 3
 		and p.distance_to(boss.position) < 91
 		and (weapon == 5 or aim.dot((boss.position - origin).normalized()) > .91)
+		and focus.clear_path(self,origin,boss.position) and focus.clear_path(self,cam.position,boss.position)
 	):
 		tip = boss.position
 		chosen = boss
 	for bot in drones.duplicate():
+		if not focus.clear_path(self,origin,bot.position) or not focus.clear_path(self,cam.position,bot.position): continue
 		var delta = bot.position - origin
 		if weapon == 5 and delta.length() < 77 and chosen != boss:
 			arc(origin, bot.position, city.aqua, 2.1)
 			hit(bot, bot.position, 120.)
 		elif (
 			delta.length() < origin.distance_to(tip)
-			and aim.dot(delta.normalized()) > .996
+			and aim.dot(cam.position.direction_to(bot.position)) > .996
 			and chosen != boss
 			and chosen != city.clock
 		):
@@ -1152,11 +1169,11 @@ func encounter(dt):
 			b + Vector3(sin(seconds + b.y) * 5, cos(seconds * 2 + b.y), sin(seconds * .62) * 4)
 		)
 	if enemy_time <= 0:
-		if stage == 3 and p.distance_to(boss.position) < 94:
+		if stage == 3 and p.distance_to(boss.position) < 94 and focus.clear_path(self,boss.position,p+Vector3.UP):
 			shoot(boss.position)
 		elif stage > 1 or stage == 0:
 			for bot in drones:
-				if p.distance_to(bot.position) < 30:
+				if p.distance_to(bot.position) < 30 and focus.clear_path(self,bot.position,p+Vector3.UP):
 					shoot(bot.position)
 		if drones.is_empty():
 			spawn_drones()
@@ -1242,6 +1259,7 @@ func _physics_process(dt):
 	seconds += dt
 	cool = maxf(0, cool - dt)
 	surge = maxf(0, surge - dt)
+	focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
 	move(dt)
 	retreat.tick(dt,hero.position,cam,music.stream_paused,smoke)
 	music.volume_db=move_toward(music.volume_db,-33. if retreat.inside and retreat.audio_available else -10.,dt*30.)

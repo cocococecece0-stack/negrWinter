@@ -1,7 +1,7 @@
 extends Control
 const DiskProfile = preload("res://native/release/profile.gd")
 const Glass = preload("skin.gd")
-const ICON := {"LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
+const ICON := {"LOW":"down","LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const O=preload("../interface/options.gd")
 var hub=preload("../interface/hub.gd").new()
 const PREFS = "user://touch_controls.cfg"
@@ -65,9 +65,9 @@ func layout():
 	resized_for = screen
 	var x := safe.end.x
 	var y := safe.end.y
-	var d := 94.*float(SCALE[scale_id])
+	var d := 94.*button_scale()
 	stick_pos = Vector2(safe.position.x+121,y-122)
-	var at := {"RUN":Vector2(safe.position.x+311,y-62),"VIEW":Vector2(x-1.95*d,y-1.99*d),
+	var at := {"LOW":Vector2(safe.position.x+311,y-182),"RUN":Vector2(safe.position.x+311,y-62),"VIEW":Vector2(x-1.95*d,y-1.99*d),
 		"JUMP":Vector2(x-.61*d,y-2.09*d),"BREAK":Vector2(x-3.18*d,y-.65*d),
 		"REWIND":Vector2(x-1.96*d,y-.65*d),"USE":Vector2(x-.71*d,y-.71*d)}
 	if O.values.layout:
@@ -84,16 +84,20 @@ func layout():
 	controller.reset_touches()
 	queue_redraw()
 
+func button_scale()->float:
+	return clampf(float(O.values.button_scale)*.01*SCALE[scale_id],.90,1.10)
+
 func diameter(key: String) -> float:
 	if key=="ATLAS": return 200.
 	if key in ["SKY","BAG","LOG","PAUSE","CITY"]: return 86.
-	return float(SCALE[scale_id])*(129. if key=="USE" else 94.)
+	return button_scale()*(129. if key=="USE" else 94.)
 
 func available(key: String) -> bool:
 	if scene.mission==null: return true
 	if scene.districts.country.driving():
 		if key=="USE": return absf(scene.districts.country.tour.car.velocity)<.35
 		return key in ["VIEW","RUN","JUMP","PAUSE","ATLAS"]
+	if key=="LOW": return not chart.aboard and not controller.player.passenger and controller.player.is_physics_processing()
 	if key=="LID": return not chart.cover.is_empty() and not chart.aboard
 	if key=="USE": return not chart.door.is_empty()
 	if key=="BREAK": return chart.can_break
@@ -142,7 +146,7 @@ func _draw():
 		modulate.a = 1.
 		_draw_sheet()
 		return
-	modulate.a = FADE[alpha_id]
+	modulate.a = clampf(float(O.values.opacity)*.01*FADE[alpha_id],.2,1.)
 	case_box = Rect2()
 	if not scene.districts.country.driving() and not book.tip.is_empty():
 		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))
@@ -177,7 +181,7 @@ func _draw():
 		if city.aurelia: progress = city.chapter.stage/3.
 		if city.xinhai: progress = (city.canal.step+String.num_uint64(city.line.grid,2).count("1"))/6.
 		if city.night_city: progress = city.night_city.progress/4.
-	if chart.gps.advice!="" and (chart.pin.is_finite() or chart.overland.destination.is_finite()): subtitle=chart.gps.advice
+	if chart.gps.advice!="" and (chart.pin.is_finite() or chart.overland.destination.is_finite()): label=chart.gps.advice
 	if scene.world.save_failed: subtitle = "Ошибка записи"
 	if chart.aboard:
 		Glass.panel(self,Rect2(p+Vector2(214,10),Vector2(469,114)))
@@ -202,6 +206,10 @@ func _draw():
 			Glass.text(self,pos-Vector2(48,0),"Тормоз" if key=="JUMP" else "Турбо",96,17,Glass.PEARL,true)
 			continue
 		if key=="SKY" and not scene.districts.active: icon="sky"
+		if key=="LOW":
+			Glass.disc(self,pos,diameter(key)*.94,"",controller.player.crouched)
+			Glass.text(self,pos-Vector2(44,0),"Встать" if controller.player.crouched else "Присесть",88,16,Glass.PEARL,true)
+			continue
 		if key=="LID":
 			Glass.disc(self,pos,diameter(key),"glass",controller.touches.values().has(key),false)
 			Glass.text(self,pos-Vector2(44,0),chart.cover.get_slice(" ",0),88,16,Glass.GOLD,true)
@@ -224,6 +232,7 @@ func extra():
 		sync()
 
 func open(name_: String):
+	scene.get_node("MissionHUD").crosshair.hide()
 	controller.reset_touches()
 	active_touch = -1
 	held_map = -1

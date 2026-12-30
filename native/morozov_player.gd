@@ -12,6 +12,28 @@ var world: Node
 var touch_move := Vector2.ZERO
 var touch_sprint := false
 var touch_jump := false
+var crouched:=false
+var body_shape:CollisionShape3D
+const Options=preload("interface/options.gd")
+
+func posture(low:bool)->bool:
+	if low==crouched: return true
+	if low and (driver or passenger or not is_on_floor()): return false
+	if not low:
+		var probe:=PhysicsShapeQueryParameters3D.new()
+		var top:=CapsuleShape3D.new()
+		top.radius=.38
+		top.height=1.76
+		probe.shape=top
+		probe.transform=global_transform
+		probe.transform.origin.y+=.02
+		probe.collision_mask=1
+		if not get_world_3d().direct_space_state.intersect_shape(probe,1).is_empty(): return false
+	crouched=low
+	# Preserve the existing transform datum for steps, triggers and saves.
+	body_shape.shape.height=1.22 if low else 1.80
+	body_shape.position.y=-.29 if low else 0.
+	return true
 var last_breach := ""
 var viewmodel: Node3D
 var driver
@@ -42,6 +64,7 @@ func _ready() -> void:
 	capsule.height = 1.8
 	var collider := CollisionShape3D.new()
 	collider.shape = capsule
+	body_shape=collider
 	add_child(collider)
 	camera = Camera3D.new()
 	camera.position.y = 0.65
@@ -86,6 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 			KEY_X: toggle_view()
+			KEY_C: posture(not crouched)
 			KEY_U: toggle_panel()
 			KEY_K:
 				var district=get_parent().get_node_or_null("Districts")
@@ -99,9 +123,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if driver or passenger: return
+	camera.position.y=lerpf(camera.position.y,.115 if crouched else .65,1.-exp(-delta*13.))
+	if crouched and (touch_jump or Input.is_key_pressed(KEY_SPACE)):
+		posture(false)
+		touch_jump=false
 	if not is_on_floor():
 		velocity.y -= 18.0 * delta
-	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
+	elif not crouched and (Input.is_key_pressed(KEY_SPACE) or touch_jump):
 		velocity.y = 5.0
 	# One edge per tap, including presses released between physics ticks.
 	touch_jump = false
@@ -116,8 +144,8 @@ func _physics_process(delta: float) -> void:
 		movement.x += 1
 	movement += touch_move
 	var direction := global_transform.basis * Vector3(movement.limit_length(1.0).x, 0, movement.limit_length(1.0).y)
-	var sprinting := Input.is_key_pressed(KEY_SHIFT) or touch_sprint
-	var current_speed := sprint_speed if sprinting else speed
+	var sprinting:bool=not crouched and (Input.is_key_pressed(KEY_SHIFT) or touch_sprint or (Options.values.autosprint and touch_move.length()>.85))
+	var current_speed := 2.15 if crouched else (sprint_speed if sprinting else speed)
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
 	# Yield at shoulder distance. A tangential step stays free even

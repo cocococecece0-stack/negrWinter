@@ -3,9 +3,9 @@ extends RefCounted
 ## texels bleeding into controls at fractional DPI. No screen copy or blur.
 const Words=preload("../interface/labels.gd")
 const ATLAS = preload("res://native/mobile/glass.svg")
-const GOLD = Color("ffd788")
+const GOLD = Color("d8b46c")
 const PEARL = Color("fffaf1")
-const INK = Color("161819c9")
+const INK = Color("1b1b1cdc")
 const KEYS := ["map", "bag", "book", "settings", "jump", "run", "look", "roll", "use", "fire", "dash", "wing", "thread", "wall", "left", "right", "horn", "out", "car", "down", "pin", "sky", "hit", "rail", "expand", "close", "pause", "talk", "more", "paper", "walk", "back", "glass", "halo", "face"]
 static var styles := {}
 static func safe(size: Vector2, screen: Vector2i, clear: Rect2i) -> Rect2:
@@ -32,7 +32,7 @@ static func panel(c: CanvasItem, rect: Rect2, active := false, r := 16):
 	if not styles.has(key):
 		var s := StyleBoxFlat.new()
 		s.set_corner_radius_all(r)
-		s.set_border_width_all(2 if active else 1)
+		s.set_border_width_all(1)
 		s.bg_color = Color("574128e9") if active else INK
 		s.border_color = GOLD if active else Color("f9e7c061")
 		s.shadow_size = 6 if active else 3
@@ -77,10 +77,10 @@ static func stick(c: CanvasItem, p: Vector2, r: float, v: Vector2):
 static func player(c: CanvasItem, p: Vector2, label: String, value: float, title: String, target: String):
 	panel(c,Rect2(p,Vector2(318,77)),false,38)
 	icon(c,"face",p+Vector2(38,38),66)
-	text(c,p+Vector2(82,25),label,220,19)
+	text(c,p+Vector2(79,24),label,231,17)
 	c.draw_rect(Rect2(p+Vector2(83,49),Vector2(203,8)),Color("11161a"))
-	c.draw_rect(Rect2(p+Vector2(83,49),Vector2(203*clampf(value,0,1),8)),Color("a6d095"))
-	c.draw_rect(Rect2(p+Vector2(83,61),Vector2(119,3)),GOLD)
+	c.draw_rect(Rect2(p+Vector2(83,49),Vector2(203*clampf(value,0,1),8)),Color("cfad70"))
+	if not label.begins_with("Курьер"): c.draw_rect(Rect2(p+Vector2(83,61),Vector2(119,3)),GOLD)
 	panel(c,Rect2(p+Vector2(0,84),Vector2(356,77)))
 	icon(c,"pin",p+Vector2(22,112),30,GOLD)
 	text(c,p+Vector2(43,108),title,305,19)

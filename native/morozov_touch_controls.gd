@@ -42,7 +42,7 @@ func stick_center(screen: Vector2) -> Vector2:
 	return overlay.stick_pos if overlay else screen*Vector2(.15,.78)
 
 func stick_radius(screen: Vector2) -> float:
-	return 106.*overlay.SCALE[overlay.scale_id] if overlay else .105*screen.y
+	return 106.*overlay.button_scale() if overlay else .105*screen.y
 
 func button_radius(screen: Vector2) -> float:
 	return minf(screen.x, screen.y) * .058
@@ -88,7 +88,7 @@ func handle_touch(event: InputEvent) -> bool:
 		if role == "stick":
 			_move_stick(event.position, screen)
 		elif role == "look":
-			player.apply_look(event.relative * 1.35 * [0.67,1.,1.42][overlay.sense])
+			player.apply_look(event.relative * preload("interface/options.gd").axis() * 1.35 * [0.67,1.,1.42][overlay.sense])
 	else:
 		return false
 	if is_instance_valid(overlay):
@@ -133,6 +133,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()
 				"LID": player.toggle_panel()
+				"LOW": player.posture(not player.crouched)
 				"BREAK": player.damage_aimed()
 				"REWIND": player.rewind_aimed()
 			if player.life: player.life.encounters.finger = -1

@@ -136,10 +136,12 @@ func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	for i in range(0,lanes.size(),2):
 		segment(c,p,r-3,(lanes[i]-center)*k,(lanes[i+1]-center)*k,ROAD,clampf(6.*k,2.,8.))
 	for i in range(1,route.size()):
-		segment(c,p,r-3,(route[i-1]-center)*k,(route[i]-center)*k,Color("d59dff"),4.)
+		segment(c,p,r-3,(route[i-1]-center)*k,(route[i]-center)*k,Glass.GOLD,4.)
 	for name in marks:
 		var u: Vector2 = (marks[name]-center)*k
-		if u.length()<r-10: c.draw_circle(p+u,4.,Color("9fdfcd"))
+		if u.length()<r-18 and u.length()>19:
+			var poi:="car" if name=="Pacific GT" else "pin"
+			Glass.icon(c,poi,p+u,18,Glass.PEARL)
 	if target.is_finite():
 		var u := ((target-center)*k).limit_length(r-13)
 		Glass.icon(c,"pin",p+u,24,Glass.GOLD)
@@ -147,13 +149,14 @@ func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	if here.length()<r-14:
 		var d := Vector2.UP.rotated(bearing)
 		var s := d.orthogonal()
-		c.draw_colored_polygon(PackedVector2Array([p+here+d*14,p+here-d*9+s*9,p+here-d*6,p+here-d*9-s*9]),Color("96d4ff"))
+		c.draw_colored_polygon(PackedVector2Array([p+here+d*14,p+here-d*9+s*9,p+here-d*6,p+here-d*9-s*9]),Glass.GOLD)
 	c.draw_arc(p,r,0,TAU,72,Color("d1dbd8ba"),2.,true)
 	if heading_up: c.draw_set_transform(Vector2.ZERO)
-	Glass.text(c,p+Vector2(0,-r+13).rotated(-bearing if heading_up else 0.)-Vector2(14,0),"N",28,16,Glass.PEARL,true)
-	var metres := 10. if range_m<130. else 50.
-	var line := minf(r*.56,metres*k)
-	c.draw_line(p+Vector2(-line/2,r-14),p+Vector2(line/2,r-14),Glass.PEARL,2.)
+	for i in 4:
+		var compass:=Vector2.UP.rotated(i*PI*.5- (bearing if heading_up else 0.))
+		var at:=p+compass*(r-13.)
+		c.draw_circle(at,10.,Color("242323da"),true,-1,true)
+		Glass.text(c,at-Vector2(13,0),["N","E","S","W"][i],26,14,Glass.GOLD if i==0 else Glass.PEARL,true)
 
 static func map_line(c:CanvasItem, box:Rect2, a:Vector2, b:Vector2, col:Color, width:float):
 	var d := b-a

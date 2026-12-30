@@ -168,7 +168,7 @@ func sync(scene,book):
 			goal_name = "Запись Лики"
 	if book!=null and book.has_method("track"): book.track(self)
 	target = pin if pin.is_finite() else flat(goal3)
-	if pin.is_finite(): goal_name = "Моя отметка"
+	if pin.is_finite() and goal_name.is_empty(): goal_name = "Моя отметка"
 	if city.country.rail.riding:
 		aboard=true
 		var train=city.country.rail
