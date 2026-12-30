@@ -2,6 +2,12 @@ extends RefCounted
 ## key -> voice, delivery, Russian subtitle, English subtitle.
 ## No recorded or synthetic dialogue tracks.
 const LINES := {
+	"beacon":["jun","с воды","Смотри ниже вывески. Из павильона кажется, что горят оба огня. Отсюда видно, какой из них отвечает. На другом берегу повтори его.","Below the sign. From the pavilion both lights seem to be on. Only from here can you see which answers. Repeat it across the canal."],
+	"signal":["jun","с берега","Девочка на сходнях смотрит на тебя. Какой знак ты видел над водой?","The girl on the ramp is watching you. Which signal did you see over the water?"],
+	"ink":["ruta","на свет","Воск тоньше там, где прошла пружина. Закрой его ладонью. Видишь, как часы оказались между двумя другими следами?","The wax is thinner under the spring. Shield it with your hand. See the clock between the other two marks?"],
+	"amend":["vera","медленно","Вчерашнюю подпись уже видели. Её не сотрёшь. Но можно дать людям копию, по которой они найдут вагон, а не мою дверь.","They saw yesterday’s signature. You can’t erase that. Give people a copy that leads them to the train instead of my door."],
+	"count":["jun","перекличка","Назови каждого. Даже тех, кто опоздал. Слышишь, с причала отвечают? Теперь свою часть списка я тебе доверю.","Call every name. Even the late ones. Hear them answer from the pier? You can carry my half of the list now."],
+
 	"under":["courier","эхо","Из-под плиты. «Седьмое у окна. Вагон пустой, посадку закончить». Я слышу, как говорю это. А кто тогда стучит изнутри?","Under the slab. “Seven by the window. Empty car. Close the doors.” That’s my voice. Then who’s knocking from inside?"],
 	"window":["semyon","тихо","На стекле отпечаток маленькой ладони. Тут сидела девчонка со смены. Билет мой. Я стоя ехал. Одну строчку на нас троих оставили.","A little handprint. A girl from the shift sat here. My ticket. I stood. Just one line left for the three of us."],
 	"listen":["courier","вагон","Пока стояли, было «Просьба войти». В стекле вместо моей фамилии — СЕМЬ. Кто-то совсем рядом говорит моим голосом…","At the stop it said “All aboard”. In the window there’s SEVEN instead of my name. Someone next to me is speaking with my voice…"],

@@ -117,7 +117,8 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		var hint: String = ticket.hint
 		if key=="spool" and hint=="": hint = "Откат предмета вернёт вещь, Откат сектора — механизмы. Люди помнят слова."
 		if key in ["peal","front"] and hint=="": hint = "Удар %d из 3. Фонарь зажигает часы, часы будят пресс."%(int(m.data.sequence)+1)
-		if key=="rift" and hint=="": hint = "Разговоры и улики меняют ответ Орры."
+		if key in ["rift","shift"] and hint=="": hint = ticket.harmony_hint()
+		if key=="beacon": hint = "●   ●    Два коротких" if m.pick("lantern")==1 else "━━━━   Один долгий"
 		_say(ui,q,w,333,hint,2)
 		var labels: Array = ticket.answers()
 		if ticket.confirm!=-1:
@@ -140,6 +141,7 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 	G.text(ui,q+Vector2(31,130),str(E.act(m.id())+1)+"   /   "+E.TITLES[m.id()],w-64,23,G.GOLD)
 	_say(ui,q,w,187,m.error if m.error!="" else ticket.cached.goal,2)
 	var note: String = m.data.get("notice","Два стука. На старой ленте Лики кто-то дышит.")
+	if m.id() in ["rift","shift","press","mirror","peal"]: note=ticket.harmony_hint()
 	var optional: Array = ticket.optional()
 	_say(ui,q,w,250,note,2)
 	if optional: G.text(ui,q+Vector2(31,306),"По желанию · "+optional[0],w-62,17,G.GOLD)

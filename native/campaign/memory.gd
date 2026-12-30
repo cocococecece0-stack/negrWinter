@@ -9,7 +9,7 @@ var world
 var error := ""
 var locked := false
 const SIDE := {"breach":["under"],"passenger":["window"],"rooms":["flat","work","shop"],"coach":["late","listen"],"catalogue":["coffee","model","compare"],
-	"crossing":["water"],"shift":["rescue","lost"],"press":["walk"],"peal":["letter"],"answer":ENDINGS}
+	"crossing":["water","beacon","signal"],"shift":["rescue","lost"],"press":["walk","ink"],"rift":["walk","water","amend","count"],"peal":["letter"],"answer":ENDINGS}
 
 static func integer(value, lo: int, hi: int) -> bool:
 	return (value is int or value is float) and is_finite(value) and value>=lo and value<=hi and floor(value)==value
@@ -133,6 +133,16 @@ func decide(event: String, choice: int, line: String) -> bool:
 	next.notice = ""
 	var advance := true
 	match event:
+		"beacon","signal","ink","amend","count":
+			advance = false
+			if event=="signal" and (not flag("beacon") or choice!=pick("lantern")): return false
+			next.flags[event] = true
+			if event=="amend": _bond(next,"vera",1-trust("vera"))
+			if event=="count": _bond(next,"jun",1-trust("jun"))
+			next.notice = {"beacon":"Два коротких огня." if pick("lantern")==1 else "Один долгий огонь.",
+				"signal":"На сходнях повторили твой знак.","ink":"Часы в центре. С лицевой стороны первым горит фонарь.",
+				"amend":"Вера доверила тебе копию. Старую подпись она помнит.",
+				"count":"Цзюнь отдал свою половину списка."}[event]
 		"under","window","listen","compare":
 			if event=="compare" and choice!=1: return false
 			advance = false
