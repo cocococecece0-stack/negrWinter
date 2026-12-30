@@ -33,7 +33,8 @@ jobs:
           timeout 2700 godot --headless --editor --path . --import >/tmp/qa-import.log 2>&1 || { tail -80 /tmp/qa-import.log; exit 1; }
           result=0
           set +e
-          export XDG_DATA_HOME="$(mktemp -d /tmp/campaign-XXXXXX)" XDG_CONFIG_HOME="$XDG_DATA_HOME" MALLOC_ARENA_MAX=2
+          export XDG_DATA_HOME="$(mktemp -d /tmp/campaign-XXXXXX)"
+          export XDG_CONFIG_HOME="$XDG_DATA_HOME" MALLOC_ARENA_MAX=2
           for act in spool reader lantern press; do
             timeout 600 xvfb-run -a godot --path . --rendering-method mobile --fixed-fps 30 --audio-driver Dummy --disable-vsync --disable-render-loop --resolution 960x540 --script tools/qa/story115_preview.gd -- --touch --story-test --hz30 --draw-live --together --split >"$QA_DIR/$act.log" 2>&1
             st=$?
