@@ -61,6 +61,7 @@ func display():
 	cup.position.y = 1.255+.08*maxf(crest,0.) if not berth else 1.255
 	cup.rotation.z = -.24*crest if not berth else 0.
 	knot.visible = not east
+	if berth: greet(cup.position,"Повар. «Ваше место я никому не отдаю».",485.)
 	trace = skiff if east else cup
 	var beat := int(now/5.2)
 	if high and splash!=beat and feet.length()<7.:

@@ -1,9 +1,10 @@
 extends RefCounted
 ## Loaded by Actions, after the mission, vehicle, door, seat and local resident.
 ## The street owns its landmarks. Only the closest encounter leases a set.
+const Anthology = preload("encounters/stage.gd")
 const ROWS := {
 	4:[
-		["06",Vector3(-1979,-.09,4015),"Голос в домофоне",preload("encounters/intercom.gd")],
+		["06",Vector3(-1976,-.09,4019.99),"Голос в домофоне",preload("encounters/intercom.gd")],
 	],
 	6:[
 		["04",Vector3(2019,-.09,4014.7),"Собачья свадьба",preload("encounters/dogs.gd")],
@@ -17,7 +18,7 @@ const ROWS := {
 	],
 	8:[
 		["14",Vector3(8375,-.09,413),"Чайки и контрабандист",preload("encounters/gull.gd")],
-		["13",Vector3(8023,-.09,15),"Забытая вилла",preload("encounters/villa.gd")],
+		["13",Vector3(8026,-.09,19.64),"Забытая вилла",preload("encounters/villa.gd")],
 		["10",Vector3(8422,-.09,413),"Регата из мусора",preload("encounters/regatta.gd")],
 		["09",Vector3(7972.074,1.057,431.5),"Столик у воды",preload("encounters/water_table.gd")],
 		["15",Vector3(8375.45,.659,29.45),"Последнее письмо с причала",preload("encounters/rest.gd")]
@@ -126,8 +127,10 @@ func _ticket(reverse: bool) -> Array:
 func use(reverse: bool) -> bool:
 	if not pending.is_empty() or select(true).is_empty(): return false
 	if reverse and not notes.can_undo(active.id): return false
-	if finger>=0:
-		if pending.is_empty(): pending = {"index":finger,"ticket":_ticket(reverse),"at":life.player.global_position}
+	var source := finger
+	if source<0 and active is Anthology: source = active.key_source(reverse)
+	if source!=-1:
+		pending = {"index":source,"ticket":_ticket(reverse),"at":life.player.global_position}
 		return true
 	_fire(reverse)
 	return true

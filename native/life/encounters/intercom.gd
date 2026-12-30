@@ -57,6 +57,7 @@ func display():
 	flowers.visible = outcome=="quiet"
 	if outcome=="reply":
 		perform(father,father.position,feet,&"hail")
+		greet(father.position,"Отец. «С тех пор я отвечаю с первого звонка».",272.)
 		trace = father
 	else: father.visible = false
 

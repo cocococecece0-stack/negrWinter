@@ -12,6 +12,14 @@ func build():
 	var m := Kit.new()
 	m.box(Vector3(0,1.23,.39),Vector3(4.8,2.46,.22),Color("ac7955"),Kit.STONE)
 	signboard(m,Vector3(0,2.14,.234),"ВИЛЛА   ЛУЧ",1.72)
+	# A salvaged entrance exhibited beneath the Exchange arcade.
+	for y in [.142,1.91,2.415]:
+		m.box(Vector3(0,y,.362),Vector3(5.,.114,.471),PAPER,Kit.STONE)
+	for x in [-2.28,-1.57,1.57,2.28]:
+		m.taper(Vector3(x,.156,.156),2.218,.129,.077,PAPER,Kit.STONE,12)
+		m.taper(Vector3(x,2.195,.156),.149,.09,.17,GOLD,Kit.METAL,12)
+	m.box(Vector3(0,2.547,.342),Vector3(5.17,.155,.642),INK,Kit.TILE)
+	m.box(Vector3(0,.568,.242),Vector3(1.22,.67,.063),INK,Kit.METAL)
 	for s in [-1.,1.]:
 		var a := Vector3(s*1.97,.02,-2.52)
 		wheel(m,a,.347,GOLD,.036)
@@ -30,7 +38,7 @@ func build():
 	m.box(Vector3.ZERO,Vector3(1.22,.64,.091),OAK,Kit.ASH)
 	signboard(m,Vector3(0,0,-.074),"ПОДВАЛ")
 	cover = mesh(m,"Shutter")
-	pages = slip(Vector3(0,.589,.115))
+	pages = slip(Vector3(0,.589,.175))
 	pages.rotation.x = -PI*.5
 	target("left",Vector3(-.38,1.45,.218),.21,4.2)
 	target("right",Vector3(.38,1.45,.218),.21,4.2)
@@ -50,6 +58,7 @@ func display():
 	glow(Vector3(.38 if side==2 else -.38,1.45,-.48),1.7 if aligned else .48)
 	if outcome=="night" and life.scene.districts.chapter.night:
 		perform(contact,contact.position,feet,&"hail")
+		greet(contact.position,"«В тридцать втором меня провожали у этих колонн».",306.)
 	else: contact.visible = false
 	trace = pages if open else beam
 

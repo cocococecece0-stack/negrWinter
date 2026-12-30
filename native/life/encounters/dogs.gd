@@ -63,6 +63,8 @@ func display():
 	targets.scarf[0] = a
 	calm = watched("scarf",shy==0. and life.player.velocity.length()<.25 and not step,1.)
 	bowl.visible = outcome=="den"
+	if bowl.visible: greet(bowl.position,"Младший трогает миску лапой. Шафер требует добавки.",597.)
+	elif outcome=="keeper": greet(keeper.position,"«Опять свидетель? Шарф, пожалуйста, при себе держи!»",316.)
 	trace = scarf
 	glow(bowl.position,.67 if bowl.visible else .25)
 	perform(keeper,keeper.position,feet,&"hail" if outcome=="keeper" else &"survey")

@@ -58,6 +58,7 @@ func display():
 	pin.position = Vector3(x+.69,.837,-.25)
 	pin.visible = outcome!="tailor"
 	targets.ribbon[0] = pin.position
+	if outcome=="tailor": greet(mourners[1].position,"Портной. «У вас тоже одно плечо чуть выше. Свои люди».",237.)
 	trace = bier if outcome=="procession" else mourners[1]
 
 func hint(part: String) -> String:

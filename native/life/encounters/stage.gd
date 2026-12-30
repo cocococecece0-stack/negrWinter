@@ -2,9 +2,38 @@ extends "res://native/life/encounters/place.gd"
 ## Shared set tools. Coordinates are relative to the pavement under the set.
 const Resident = preload("res://native/aurelia_walker.gd")
 var barrier: StaticBody3D
-var actors := []
-var marks := []
+var actor_count := 0
 var trace: Node3D
+var key_frame := -1
+var held_key := 0
+var greeted := false
+
+# Reserve only if the normal player dispatcher actually reaches this set.
+# Unhandled key presses consumed by a door, map or transport never get a ticket.
+func _input(event: InputEvent):
+	if not event is InputEventKey or event.echo or not event.keycode in [KEY_E,KEY_R]: return
+	if event.pressed:
+		key_frame = Engine.get_process_frames()
+		held_key = event.keycode
+	else:
+		key_frame = -1
+		life.encounters.release(-2 if event.keycode==KEY_E else -3,event.is_canceled())
+
+func key_source(reverse: bool) -> int:
+	if key_frame!=Engine.get_process_frames() or held_key!=(KEY_R if reverse else KEY_E): return -1
+	key_frame = -1
+	return -3 if reverse else -2
+
+func _notification(what: int):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and life:
+		key_frame = -1
+		life.encounters.cancel()
+
+func greet(at: Vector3, caption: String, tone: float):
+	if greeted or outcome=="" or feet.distance_squared_to(at)>8. or life.scene.transit.opened: return
+	greeted = true
+	chime(at,tone,caption,-2)
+
 
 func block(at: Vector3, size: Vector3):
 	if not barrier:
@@ -22,8 +51,8 @@ func actor(at: Vector3, color: Color, role := "Dock"):
 	var a := Resident.new()
 	add_child(a)
 	a.position = at
-	a.setup(color, int(id)*2+actors.size(), role)
-	actors.append(a)
+	a.setup(color, int(id)*2+actor_count, role)
+	actor_count += 1
 	return a
 
 func perform(a, at: Vector3, toward: Vector3, action: StringName, distance := 0., speed := 0.):

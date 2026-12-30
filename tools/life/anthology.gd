@@ -51,6 +51,16 @@ func _run():
 func ticks(count: int):
 	await super.ticks(ceili(count*Engine.physics_ticks_per_second/60.))
 
+func key_edge(code, down: bool):
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = down
+	root.push_input(e,true)
+
+func keyboard(code):
+	key_edge(code,true)
+	key_edge(code,false)
+
 func finish_at(part: String):
 	if branch==0:
 		var r = director.active
@@ -125,6 +135,13 @@ func north():
 			await look("stop")
 			press("USE",false)
 			check(world.next_event_id==serial and not director.active.step,"same release target")
+		else:
+			await look("glass")
+			key_edge(KEY_E,true)
+			check(not director.pending.is_empty() and director.active.step==0,"keyboard reserve")
+			await look("stop")
+			key_edge(KEY_E,false)
+			check(director.active.step==0 and director.pending.is_empty(),"keyboard change target")
 		await input_at("glass")
 		await input_at("glass",true)
 		check(director.active.writing.visible,"restored lettering")

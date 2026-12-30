@@ -1,4 +1,5 @@
 extends "res://native/life/encounters/stage.gd"
+var marks := []
 ## Model-yacht basins on the paved walk, not part of the canal simulation.
 func pond():
 	var m := Kit.new()
