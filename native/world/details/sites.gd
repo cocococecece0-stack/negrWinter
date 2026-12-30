@@ -5,7 +5,7 @@ const Geo = preload("res://native/country/geo.gd")
 const ROWS = [
 	["north",0,Vector3(-6.8,1.61,21),Vector3(-12,1.75,29)],
 	["mill",2,Vector3(2012,1.65,109),Vector3(2025,3,119)],
-	["pier",8,Vector3(6956,1.65,-358),Vector3(6951,1.4,-330)],
+	["pier",8,Vector3(6956,1.65,258),Vector3(6951,1.4,280)],
 	["cafe",8,Vector3(8375,1.65,10),Vector3(8368,2.6,18)],
 	["canal",9,Vector3(12018,1.63,15),Vector3(12043,2,11)],
 	["stalls",9,Vector3(11977,1.6,-17),Vector3(11974,2.75,-25)],
