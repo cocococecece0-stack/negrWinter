@@ -41,6 +41,7 @@ var quality
 var skip:=""
 var debug:=0
 var car
+var cabinets:Dictionary={}
 var road_map:Texture2D
 var road_bounds:=Vector4.ZERO
 var counts:={}
@@ -50,11 +51,17 @@ var scans:=0
 func observe(node:Node):
 	if node is MeshInstance3D or node is MultiMeshInstance3D:
 		queued.append(node)
+		if node is MeshInstance3D and (node.get_meta("street_asset","")=="power_box_01" or node.get_parent().get_meta("street_asset","")=="power_box_01"):
+			cabinets[node.get_instance_id()]=node
 	if node is GT: car=node
 
 func forget(node:Node):
 	if not (node is MeshInstance3D or node is MultiMeshInstance3D): return
 	var id:=node.get_instance_id()
+	cabinets.erase(id)
+	unbind(node,id)
+
+func unbind(node:Node,id:int):
 	if not links.has(id): return
 	for pair in links[id]:
 		var rec:Dictionary=entries[pair[0]]
@@ -199,6 +206,15 @@ func _make(n:Node,src:Material) -> Dictionary:
 			dst.set_shader_parameter("rv_road_map",road_map)
 			dst.set_shader_parameter("rv_block",road_bounds)
 		dst.set_shader_parameter("rv_debug",debug)
+	elif src is ORMMaterial3D and cabinets.has(n.get_instance_id()) and skip!="furniture":
+		if not (src.albedo_texture and src.normal_texture and src.orm_texture): return {}
+		dst=ShaderMaterial.new()
+		dst.shader=preload("enamel.gdshader")
+		dst.set_shader_parameter("paint",src.albedo_texture)
+		dst.set_shader_parameter("relief",src.normal_texture)
+		dst.set_shader_parameter("patina",src.orm_texture)
+		dst.set_shader_parameter("rv_debug",debug)
+		domain="enamel"
 	elif src is StandardMaterial3D:
 		dst=automotive(n,src)
 		if not dst: return {}
@@ -224,6 +240,14 @@ func bind(n:GeometryInstance3D,i:int,src:Material):
 	item.refs+=1
 
 func flush():
+	# The cabinet owner replaces the entire material at its 82/112 m
+	# streaming boundary. Release the old textures in the same frame.
+	for id in cabinets:
+		var panel:MeshInstance3D=cabinets[id]
+		if links.has(id) and panel.material_override!=entries[links[id][0][0]].mat:
+			unbind(panel,id)
+		if not links.has(id) and panel.material_override and skip!="furniture":
+			bind(panel,-1,panel.material_override)
 	for n in queued:
 		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion() or links.has(n.get_instance_id()): continue
 		scans+=1
@@ -265,7 +289,7 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 				else:
 					var value=src.get_shader_parameter(k)
 					if value!=null: send(rec,k,value)
-		elif gt:
+		elif gt and rec.domain=="glass":
 			send(rec,"rv_blade",.557*(1.-cos(car.sweep)))
 			send(rec,"rv_speed",car.velocity)
 		send(rec,"WorldWetness",data.wet)
@@ -291,6 +315,7 @@ func release():
 			if pair[1]<0 and node.material_override==rec.mat: node.material_override=pair[2]
 			elif pair[1]>=0 and node.get_surface_override_material(pair[1])==rec.mat: node.set_surface_override_material(pair[1],pair[2])
 	links.clear()
+	cabinets.clear()
 	entries.clear()
 	queued.clear()
 	car=null

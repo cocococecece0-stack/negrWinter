@@ -23,6 +23,7 @@ def run(a):
                 if not a.simple: cmd.append("--layers")
                 if a.backend!="headless": cmd=["xvfb-run","-a",*cmd]
                 log=dest/(name+".log")
+                log.with_suffix(".csv").unlink(missing_ok=True)
                 with tempfile.TemporaryDirectory(prefix="rv4-") as home, log.open("w") as f:
                     env=dict(os.environ,XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,MALLOC_ARENA_MAX="2")
                     rc=subprocess.call(["timeout","-k","10","355",*cmd],env=env,stdout=f,stderr=subprocess.STDOUT)
@@ -40,7 +41,7 @@ def run(a):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--points",default="north:exchange:canal:arches:ride:gate")
-    p.add_argument("--mode",default="base,v4")
+    p.add_argument("--mode",choices=["base","v4","base,v4"],default="base,v4")
     p.add_argument("--backend",choices=["headless","mobile","forward_plus"],default="mobile")
     p.add_argument("--states",default="clear,rain,storm")
     p.add_argument("--samples",type=int,default=3)

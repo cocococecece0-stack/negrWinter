@@ -83,6 +83,7 @@ func attach():
 		director=load("res://native/rendering/v4/director.gd").new()
 		director.name="RenderV4"
 		game.add_child(director)
+	if arg("variant")=="base": assert(not director)
 	if director:
 		director.configure(arg("omit"),arg("debug"))
 	if arg("debug")=="overdraw": root.debug_draw=Viewport.DEBUG_DRAW_OVERDRAW
@@ -104,7 +105,9 @@ func sample(point: String):
 	cam.look_at(home+v[2])
 	var phase:=0
 	for weather in arg("states","clear,rain,storm").split(","):
-		var hour: float=[12.,18.5,23.5][mini(phase,2)]
+		phase=mini(phase,2)
+		if weather in ["clear","rain","storm"]: phase=["clear","rain","storm"].find(weather)
+		var hour: float=[12.,18.5,23.5][phase]
 		if v[0]==9: city.line.sky.select([2,0,1][mini(phase,2)])
 		elif v[0]==8:
 			city.chapter.daytime=phase==0
@@ -126,8 +129,8 @@ func sample(point: String):
 		cam.look_at(home+v[2])
 		phase+=1
 
-func drive():
-	assert(city.travel(0))
+func drive(repeat_run:=false):
+	if not repeat_run: assert(city.travel(0))
 	var p=game.player
 	var world=city.country
 	game.get_node("Weather").set_weather(2)
@@ -136,6 +139,7 @@ func drive():
 	p.rotation.y=PI
 	await wait(20)
 	assert(world.call_car() and p.interact_aimed() and world.driving())
+	var start:float=world.tour.metres
 	p.toggle_view()
 	var car=world.tour.car
 	assert(car.cockpit)
@@ -149,10 +153,26 @@ func drive():
 	assert(touch.handle_touch(stick))
 	for i in 7:
 		await wait(20)
-		emit_row("ride",i,"storm",17.7,car.velocity,car.sweep)
+		emit_row("replay" if repeat_run else "ride",i,"storm",17.7,car.velocity,car.sweep)
 	touch.reset_touches()
-	assert(world.tour.metres>22. and car.sweep!=0.)
-	print("RIDE ",world.tour.metres," ",world.tour.position)
+	assert(world.tour.metres-start>22. and car.sweep!=0.)
+	print("RIDE ",world.tour.metres-start," ",world.tour.position)
+	if not repeat_run:
+		assert(not world.tour.leave())
+		p.touch_move=Vector2.DOWN
+		for i in 120:
+			await physics_frame
+			if car.velocity<.18: break
+		touch.reset_touches()
+		assert(p.interact_aimed() and not world.driving() and p.camera.current)
+		await wait(4)
+		return
+	# The distant view uses the same streamed country and camera far plane.
+	var pose:=cam.global_transform
+	cam.global_position=pose.origin+Vector3(-15.,52.,-26.)
+	cam.look_at(pose.origin+Vector3(88.,12.,430.))
+	emit_row("hinterland",0,"storm",17.7,car.velocity,car.sweep)
+	cam.global_transform=pose
 
 func gates():
 	game=load("res://native/main.tscn").instantiate()
@@ -166,12 +186,17 @@ func gates():
 	OS.delay_msec(85)
 	var gate: Vector3=game.city.gates[0]+Vector3.UP*3.5
 	for i in 8:
+		if i<=1:
+			game.day=i==0
+			game.weather=1
+			game.atmosphere()
+			if director: director.present(12. if i==0 else 18.46,"clear",true)
 		var at: Vector3=game.points[2]+Vector3(8,15,70) if i==0 else gate+Vector3(4.-i*.55,1.55,43.-i*5.9)
 		cam.position=at
 		cam.look_at(game.points[2]+Vector3.UP*9. if i==0 else gate)
 		if director and i>0: director.cue(["","gate","lightning","meteor","impact","echo","macro","close"][i],at+Vector3(-.6,-.4,-1.),gate)
 		await wait(4)
-		emit_row("forge" if i==0 else "gate",i,"clear",17.)
+		emit_row("forge" if i==0 else "gate",i,"clear",12. if i==0 else 18.46)
 
 func _run():
 	assert(OS.get_environment("XDG_DATA_HOME").contains("rv4-"))
@@ -192,10 +217,14 @@ func _run():
 		game.get_node("TouchControls").hide()
 		attach()
 		for point in arg("point","north").split(","):
-			if point=="ride": await drive()
+			if point=="ride":
+				await drive()
+				await drive(true)
 			else: await sample(point)
 	if live and director and not arg("omit") and not arg("debug") and args.has("--layers"):
 		preload("layers.gd").new().measure(director,arg("point").split(",")[-1],cam)
+	if director and arg("point").split(",")[-1]=="shield" and args.has("--layers") and not arg("omit") and not arg("debug"):
+		await preload("inspection.gd").new().inspect(self,director,cam)
 	if live:
 		RenderingServer.force_sync()
 		OS.delay_msec(380)
