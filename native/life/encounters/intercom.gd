@@ -6,6 +6,7 @@ var flowers
 var father
 var close := false
 var far := false
+var clips := {}
 
 func build():
 	answers = ["quiet","reply"]
@@ -41,8 +42,17 @@ func display():
 	amber.visible = outcome=="quiet" or (pulse and not close and outcome=="")
 	blue.visible = outcome=="reply" or (not pulse and close and outcome=="")
 	glow(EAR+Vector3.FORWARD*.24,.54 if amber.visible or blue.visible else .05,BLUE if blue.visible else HOT)
-	if outcome=="" and d<4.4:
-		chime(EAR,411. if close else 154.,"«…папа, я дома»" if close else "«…дома?..» — хрипит динамик",int(now/3.)*2+int(close))
+	var beat := int(now/3.)*2+int(close)
+	if outcome!="" or d>=4.4:
+		if voice.playing: voice.stop()
+	elif beat!=last_sound and not life.scene.transit.opened:
+		last_sound = beat
+		if life.message.is_empty(): say("«Папа. Я дома»" if close else "«Ты уже дома?» — хрипит динамик",1.65)
+		if not clips.has(close):
+			clips[close] = load("res://native/life/encounters/"+("home" if close else "gate")+".wav")
+		voice.position = EAR
+		voice.stream = clips[close]
+		voice.play()
 	aftermath(flowers,Vector3(-.51,.02,-.36))
 	flowers.visible = outcome=="quiet"
 	if outcome=="reply":
@@ -52,7 +62,7 @@ func display():
 
 func hint(part: String) -> String:
 	if outcome!="": return ""
-	if step==3: return "Обесточить петлю слева" if part=="cord" else "Справа · «Я тебя слышу»"
+	if step==3: return "Красная кнопка · выключить" if part=="cord" else "Синяя · «Я тебя слышу»"
 	if step==1: return "Подойти к синей лампе и послушать"
 	if step==2: return "Отойти на три шага и сравнить"
 	return "Слушать домофон"
@@ -61,7 +71,7 @@ func use(part: String):
 	if step==3:
 		if part=="cord": decide(0,"Реле отпустило. Кто-то оставил у двери семь гвоздик.")
 		elif part=="answer": decide(1,"«Спасибо. Я полгода звонил сам себе». Отец вышел к подъезду.")
-		else: say("Шнур слева. Ответить можно правой кнопкой.")
+		else: say("Красная выключает, синяя для ответа.")
 	elif part=="ear" and ((step==1 and close) or (step==2 and far)):
 		move(3,"Две половины разговора. Отец всё ещё ждёт ответа." if notes.result("03")=="" else "Лида с Северной узнала голос отца.",3)
 	elif part=="ear" and step==0 and (close or far):

@@ -1,12 +1,17 @@
 extends "res://tools/life/encounters.gd"
 var resume := false
 var address: Vector3
+const Store = preload("res://tools/life/encounter_store.gd")
+const EARLIER := ["02","03","09","15","17","19","25","29"]
+var refusals := 0
 var args := OS.get_cmdline_user_args()
 
 func _run():
 	if OS.get_environment("XDG_DATA_HOME").is_empty() or not args.has("--life-test"):
 		quit(2)
 		return
+	if args.has("--physics-30"): Engine.physics_ticks_per_second = 30
+	print("PHYSICS ",Engine.physics_ticks_per_second)
 	await launch()
 	if not demo.transit.opened: demo.transit.toggle()
 	demo.transit.choose(0)
@@ -22,14 +27,44 @@ func _run():
 	for i in 2:
 		branch = i
 		var slot := "anthology_%d"%i
-		world.save_slot = slot if resume else "anthology_origin"
+		world.save_slot = slot if resume else ("encounters_%d"%i if args.has("--v2") else "anthology_origin")
 		check(world.load_world(),"load")
 		world.save_slot = slot
+		var previous := {}
+		for key in EARLIER:
+			previous[key] = director.notes.result(key)
+			if args.has("--v2"): check(previous[key]!="","old decision "+key)
 		for f in [north,lagoon,quays,rites]:
 			if not args.has("--city") or args.has(str(f.get_method())): await f.call()
+		for key in EARLIER: check(director.notes.result(key)==previous[key],"preserve "+key)
 		if not resume: check(world.save_world(),"save")
+		check(city.travel(2),"leave")
+		await ticks(12)
+		check(not director.active and director.pending.is_empty(),"clear on travel")
+	if not args.has("--city"):
+		check(results.size()==24 and (resume or refusals==12),"coverage")
+	print("REFUSALS ",refusals)
 	print("ANTHOLOGY resume=",resume," actions=",actions," results=",results," checks=",checks," issues=",issues.size())
 	quit(int(not issues.is_empty()))
+
+# Durations in this suite are expressed in sixtieths, even for the 30 Hz run.
+func ticks(count: int):
+	await super.ticks(ceili(count*Engine.physics_ticks_per_second/60.))
+
+func finish_at(part: String):
+	if branch==0:
+		var r = director.active
+		var before: Dictionary = director.notes.read(r.id).duplicate()
+		var refused := Store.FullDisk.new()
+		refused.progress = world.progress
+		director.notes.journal.world = refused
+		await input_at(part)
+		director.notes.journal.world = world
+		check(refused.save_failed and r.outcome=="" and director.notes.result(r.id)=="","failed write "+r.id)
+		check(director.notes.read(r.id)==before and director.pending.is_empty(),"no ghost "+r.id)
+		if refused.save_failed: refusals+=1
+		refused.free()
+	await input_at(part)
 
 func route(zone: int, key: String, start: Vector3, end: Vector3, visit := -1):
 	print("START ",key)
@@ -55,19 +90,50 @@ func back():
 	result(r.answers[branch])
 	check(r.trace!=null and r.trace.is_visible_in_tree(),"visible "+r.id)
 	check(r.focus()=="" or r.hint(r.focus())=="","sealed")
+	var second := bool(branch)
+	match r.id:
+		"01": check(r.coach.visible!=second and r.barrier.collision_layer==int(not second),"solid depot")
+		"04": check(r.bowl.visible==second and r.pack.size()==3 and r.scarf.position.x*signf(branch-.5)>2.,"scarf")
+		"06": check(r.flowers.visible!=second and r.father.visible==second,"father")
+		"10": check(r.medal.visible!=second and (r.raft.position.x>2.)==second,"final berth")
+		"13": check(r.pages.visible!=second and (r.cover.position.x==0.)==second,"shutter")
+		"14": check((r.ring.position.x<0.)==second,"ring")
+		"20": check((r.skiff.position.x<0.)==second and r.knot.visible==second,"quay")
+		"22": check((r.hatch.rotation.y>1.)==second and (r.cat.position.y>.5)!=second,"locker")
+		"24": check(r.source.visible==second and not r.streaks[0].visible,"dry")
+		"26": check(r.seal.visible!=second and r.vials[1].visible!=second,"substitution")
+		"28": check(r.writing.visible!=second and (r.note.position.y>1.)==second,"ledger")
+		"30": check((r.bier.position.x>6.)==second and r.pin.visible==second,"cortege")
 	print("TRACE ",r.id," ",r.trace.name," ",r.trace.position)
 
 func north():
 	await route(1,"01",Vector3(-2.36,0,-6),Vector3(-2.36,0,0))
 	await stride_to(Vector3(0,0,-.21))
 	if not resume:
+		if not branch:
+			await look("glass")
+			var serial: int = world.next_event_id
+			press("USE",true)
+			check(not director.pending.is_empty(),"reserved")
+			await stride_to(Vector3(.59,0,-.21))
+			press("USE",false)
+			await ticks(9)
+			check(director.pending.is_empty() and world.next_event_id==serial and not director.active.step,"walk away")
+			await stride_to(Vector3(0,0,-.21))
+			await look("glass")
+			press("USE",true)
+			await look("stop")
+			press("USE",false)
+			check(world.next_event_id==serial and not director.active.step,"same release target")
 		await input_at("glass")
 		await input_at("glass",true)
 		check(director.active.writing.visible,"restored lettering")
 		for j in 90:
 			if fposmod(clock.seconds,17.)<8.: break
 			await ticks(9)
-		await input_at("stop" if not branch else "case")
+		await finish_at("stop" if not branch else "case")
+		check(world.rewind_sector(),"sector after decision")
+		await ticks(12)
 	back()
 	await stride_to(Vector3(2.4,0,-.21))
 	await stride_to(Vector3(2.4,0,-3.5))
@@ -77,14 +143,14 @@ func north():
 		await input_at("scarf",false,88)
 		await stride_to(Vector3(3.1 if branch else -1.75,0,-1.35))
 		await ticks(325 if branch else 15)
-		await input_at("nest" if branch else "keeper")
+		await finish_at("nest" if branch else "keeper")
 	back()
 	await route(4,"06",Vector3(0,0,-8),Vector3(0,0,-3.56))
 	if not resume: await input_at("ear")
 	await stride_to(Vector3(0,0,-1.19))
 	if not resume:
 		await input_at("ear")
-		await input_at("answer" if branch else "cord")
+		await finish_at("answer" if branch else "cord")
 	back()
 
 func lagoon():
@@ -98,7 +164,7 @@ func lagoon():
 		check(director.active.step==branch+1,"cannot trim with taut line")
 		await input_at("starboard" if not branch else "port")
 		await ticks(53)
-		await input_at(first)
+		await finish_at(first)
 	back()
 	await route(8,"13",Vector3(-1.97,0,-8),Vector3(-1.97,0,-2.52),0)
 	if not resume:
@@ -106,7 +172,7 @@ func lagoon():
 		await stride_to(Vector3(1.97,0,-2.52))
 		await input_at("right",false,64)
 		await stride_to(Vector3(1.97 if branch else 0.,0,-1.56))
-		await input_at("light" if branch else "cellar")
+		await finish_at("light" if branch else "cellar")
 	back()
 	await route(8,"14",Vector3(1.73,0,-7),Vector3(1.73,0,-2.37),3)
 	if not resume:
@@ -115,7 +181,7 @@ func lagoon():
 			await ticks(5)
 		await input_at("ring",false,31)
 		if branch: await stride_to(Vector3(-2.19,0,-2.37))
-		await input_at("porter" if branch else "owner")
+		await finish_at("porter" if branch else "owner")
 	back()
 
 func quays():
@@ -131,7 +197,7 @@ func quays():
 			for i in 90:
 				if fposmod(clock.seconds,5.2)>.58 and fposmod(clock.seconds,5.2)<1.25: break
 				await ticks(6)
-		await input_at("bowl" if branch else "line")
+		await finish_at("bowl" if branch else "line")
 	back()
 	await route(9,"22",Vector3(-8,0,-2),Vector3(0,0,-2))
 	if not resume:
@@ -139,7 +205,7 @@ func quays():
 		await input_at("key",false,116)
 		await stride_to(Vector3(3.66,0,-1.05))
 		await ticks(307)
-		await input_at("lock" if branch else "towel")
+		await finish_at("lock" if branch else "towel")
 	back()
 	await route(9,"24",Vector3(0,0,-6),Vector3(-1.75,0,-1.73))
 	if not resume:
@@ -149,11 +215,11 @@ func quays():
 		if branch:
 			await stride_to(Vector3(0,0,-1.73))
 			await ticks(131)
-		await input_at("foot" if branch else "mirror")
+		await finish_at("foot" if branch else "mirror")
 	back()
 
 func rites():
-	await route(10,"26",Vector3(6,0,-4),Vector3(1.85,0,-1.32),0)
+	await route(10,"26",Vector3(3.9,0,-4.6),Vector3(1.85,0,-1.32),0)
 	if not resume:
 		await input_at("lamp",false,54)
 		await ticks(93)
@@ -162,7 +228,7 @@ func rites():
 		await input_at("lamp",false,56)
 		await ticks(92)
 		await stride_to(Vector3(1.65,0,0))
-		await input_at("left" if branch else "right")
+		await finish_at("left" if branch else "right")
 	back()
 	city.night_city.visit(1)
 	var tower = city.night_city.tower
@@ -180,7 +246,7 @@ func rites():
 		await input_at("name",false,96)
 		await input_at("name",true)
 		check(director.active.seen==1,"remember name")
-		await input_at("letter" if branch else "bell")
+		await finish_at("letter" if branch else "bell")
 	back()
 	check(state==tower.bits,"unchanged campaign")
 	await go(Vector3(16154,32,24.82))
@@ -194,7 +260,7 @@ func rites():
 		await input_at("wax")
 		await stride_to(Vector3(4.36,0,-1.62))
 		await ticks(246)
-		await input_at("ribbon" if branch else "tailor")
+		await finish_at("ribbon" if branch else "tailor")
 	back()
 
 func lift_trip(up: bool):

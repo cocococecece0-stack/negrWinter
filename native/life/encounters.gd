@@ -32,7 +32,7 @@ const ROWS := {
 	10:[
 		["30",Vector3(16200,-.10,70),"Похороны манекена",preload("encounters/tailors.gd")],
 		["28",Vector3(16156,31.90,26.5),"Исповедь на колокольне",preload("encounters/belfry.gd")],
-		["26",Vector3(15983.86,-.10,78.53),"Аукцион просроченных снов",preload("encounters/dreams.gd")],
+		["26",Vector3(15983.86,-.10,79.85),"Аукцион просроченных снов",preload("encounters/dreams.gd")],
 		["25",Vector3(16082.84,1.086,86.41),"Часовая стрелка против хода",preload("encounters/hour.gd")],
 		["29",Vector3(16217.2,1.086,93.41),"Картограф без лица",preload("encounters/imprint.gd")]
 	],

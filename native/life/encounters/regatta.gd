@@ -63,7 +63,7 @@ func display():
 
 func hint(part: String) -> String:
 	if outcome!="": return ""
-	if not step: return "Потянуть "+("левый" if part=="port" else "правый")+" конец"
+	if not step: return "Потянуть "+("красный" if part=="port" else "синий")+" конец"
 	if step==3: return "На постамент" if part=="port" else "Отвести к дальнему борту"
 	return "Уравновесить вторым концом"
 

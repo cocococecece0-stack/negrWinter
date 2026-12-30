@@ -32,7 +32,7 @@ func build():
 
 func display():
 	still = watched("name",life.player.velocity.length()<.11,1.19)
-	writing.visible = not step or outcome=="peal"
+	writing.visible = (not step and outcome=="") or outcome=="peal"
 	if outcome=="farewell":
 		note.position = Vector3(0,1.432,0)
 		trace = note
@@ -58,7 +58,7 @@ func use(part: String):
 			peal = now
 			chime(cord.position,218.,"Один низкий удар",int(now))
 	elif part=="letter": decide(1,"Звонарь поклонился. На месте имени он оставил сложенное письмо.")
-	else: say("Письмо слева у ног. Справа свисает малый шнур.")
+	else: say("Письмо у ног. Шнур у колокола.")
 
 func witness(old: int) -> int: return int(old==1)
 func undone(_old: int): say("Элия. Теперь вы оба помните. Шнур справа, письмо у камня.")

@@ -50,8 +50,8 @@ func display():
 
 func hint(part: String) -> String:
 	if outcome!="": return ""
-	if not step: return "У левой капли · перевернуть тень"
-	if step==1: return "По сухим следам вправо · смотреть в стекло"
+	if not step: return "У синей капли · перевернуть тень"
+	if step==1: return "По сухим следам · смотреть в стекло"
 	return "Опрокинуть стекло" if part=="mirror" else "Выждать на среднем следе"
 
 func use(part: String):
@@ -59,4 +59,4 @@ func use(part: String):
 	elif step==1 and aligned: move(2,"Дождь снова взлетел. Накрыть ключ стеклом или дать кругу замкнуться.")
 	elif step==2 and part=="mirror": decide(0,"Стекло легло лицом вниз. Остался один сухой след.")
 	elif step==2 and part=="foot" and absf(feet.x)<.54 and age>2.2: decide(1,"Последняя капля растаяла. Пять сухих следов возвращаются под арку.")
-	else: say("Слева свет, справа зеркало. В середине нужно постоять спокойно.")
+	else: say("Свет напротив зеркала. В середине нужно постоять спокойно.")

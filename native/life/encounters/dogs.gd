@@ -56,7 +56,7 @@ func display():
 			var key := "Walk" if procession or shy>.15 else ("Eating" if i==1 and outcome=="den" else "Idle_2" if i else "Idle")
 			if anim.current_animation!=key: anim.play(key)
 			anim.seek(fposmod(now+f*.4,anim.current_animation_length),true)
-	var a: Vector3 = pack[0].position+Vector3(0,.476,-.28)
+	var a: Vector3 = pack[0].position+pack[0].basis*Vector3(0,.482,.499)
 	if outcome=="keeper": a = keeper.position+Vector3(0,1.396,-.15)
 	elif outcome=="den": a = Vector3(3.2,.532,.9)
 	scarf.position = a
@@ -78,4 +78,4 @@ func use(part: String):
 		else: say("От быстрых шагов псы пятятся. Дайте обнюхать руку.")
 	elif part=="keeper": decide(0,"Дворник повязал шарф. Теперь вся свадьба ходит за ним.")
 	elif near_den and part=="nest": decide(1,"Шарф подстелили у труб. Младший принёс миску.")
-	else: say("Слева зовёт дворник. Справа у труб освободилось место на скамье.")
+	else: say("Дворник зовёт. У труб освободилось место на скамье.")

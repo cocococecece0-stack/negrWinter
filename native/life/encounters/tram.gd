@@ -85,16 +85,18 @@ func hint(part: String) -> String:
 	if outcome!="": return ""
 	if seen==0: return "Стекло · Откат вернёт штрихи" if step else "Стереть след ладони на стекле"
 	if not open: return "Ждать следующего звонка"
+	if part=="glass": return "Нина · кнопка или чемодан"
 	return "Взять чемодан Нины" if part=="case" else "Красная кнопка · оставить вагон в депо"
 
 func use(part: String):
 	if seen==0:
-		if not step and part=="glass": move(1,"Вместе с паром исчезла подпись. Откат вернёт её.")
+		if step and not notes.can_undo(id): move(0,"Стекло снова запотело. Попробуйте ещё раз.")
+		elif not step and part=="glass": move(1,"Вместе с паром исчезла подпись. Откат вернёт её.")
 		else: say("На среднем окне четыре бороздки.")
 	elif not open: say("Свет вернётся. Обе двери открыты.")
 	elif part=="stop": decide(0,"Красный огонь горит постоянно. В депо оставили вагон с именем Нины.")
 	elif part=="case": decide(1,"Вагон погас. На бирке чемодана — Нина, Аурелия.")
-	else: say("Слева стоп, справа её чемодан.")
+	else: say("Красная кнопка остановит рейс. На чемодане адрес.")
 
 func witness(old: int) -> int: return int(old==1)
 func undone(_old: int): say("На стекле — НИНА. До звонка можно нажать стоп или выбрать чемодан.")

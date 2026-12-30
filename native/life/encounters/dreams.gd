@@ -66,4 +66,4 @@ func use(part: String):
 	else: decide(1,"«Помнишь лестницу над морем?» На подушке осталась единственная колба.")
 
 func witness(old: int) -> int: return int(old==1 and swapped)
-func undone(_old: int): say("Синяя пломба вернулась, лишний ободок теперь слева.")
+func undone(_old: int): say("Синяя пломба вернулась, лишний ободок теперь ближе к лампе.")
