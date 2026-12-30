@@ -285,12 +285,12 @@ func _aurelia(id: String):
 			var board: Node3D = a.exchange.commute.marker
 			# The moving indicator is attached to the real car. Keep the
 			# caption legible even when the traveller is already outside.
-			cues.show_at(board.global_position-Vector3.UP*.26,"07   /   ПРОСЬБА ВЫЙТИ")
+			cues.show_at(board.global_position-Vector3.UP*.26,"07   /   PLEASE EXIT" if book.language=="en" else "07   /   ПРОСЬБА ВЫЙТИ")
 		if not memory.flag("listen"):
 			if a.direction==0 and memory.flag("on_air"):
 				var entry: Vector3=a.HUB+a.exchange.ENTRY
 				_goal("Эхо сохранилось у двери Биржи. Вернись к динамику.",entry)
-				cues.show_at(entry+Vector3.UP,"ВОЙТИ   /   ВЫЙТИ")
+				cues.show_at(entry+Vector3.UP,"BOARD   /   EXIT" if book.language=="en" else "ВОЙТИ   /   ВЫЙТИ")
 				if _near(entry,2.4): _give("listen","Разобрать объявление","echo")
 			elif moving:
 				_goal("Табло сменилось. Сверь билет с окном, пока вагон в пути.")
@@ -503,7 +503,7 @@ func snapshot(locale := "ru") -> Dictionary:
 	var at: Vector3 = cached.marker
 	var live: Dictionary = memory.data
 	var key: String = opened.get("line",cached.line)
-	return {"harmony":memory.harmony(),"frequency_hint":harmony_hint(),"episode":id,"act":E.act(id)+1,"title":E.TITLES[id],"required":[cached.goal],
+	return {"harmony":memory.harmony(),"frequency_hint":book.EN.hint(self) if locale=="en" else harmony_hint(),"episode":id,"act":E.act(id)+1,"title":book.EN.title(id) if locale=="en" else E.TITLES[id],"required":[book.EN.goal(self) if locale=="en" else cached.goal],
 		"optional":optional(),"clue":live.get("scene",""),"clues":live.get("flags",{}).duplicate(true),
 		"choices":live.get("choices",{}).duplicate(true),"relationships":live.get("trust",{}).duplicate(),
 		"paths":live.get("paths",{}).duplicate(),"phase":"line" if not opened.is_empty() else live.get("phase","start"),
@@ -511,10 +511,15 @@ func snapshot(locale := "ru") -> Dictionary:
 		"markers":[{"world":at,"caption":cached.goal}] if at.is_finite() else [],
 		"offer":cached.event,"seconds":cached.timer,"speaker":L.LINES[key][0] if key!="" else "",
 		"line_id":key,"subtitle":L.text(key,locale) if key!="" else "",
-		"answers":answers(),"history":live.get("log",[]).duplicate(true)}
+		"answers":answers(locale),"history":live.get("log",[]).duplicate(true)}
 
-func answers() -> Array:
+func answers(locale := "ru") -> Array:
 	var event: String = opened.get("event","")
+	if locale=="en" and event!="":
+		var labels: Array=book.EN.ACTIONS[event].duplicate()
+		if event=="rift" and not memory.harmony(): labels.resize(2)
+		if event=="lantern" and memory.pick("archive")==1: labels[0]="Relay the knock"
+		return labels
 	if event in ["visit","replay","source"]: return ["Закрыть"]
 	var options: Array = E.CHOICES.get(event,[]).duplicate()
 	if event=="rift" and not memory.harmony(): options.resize(2)
@@ -570,6 +575,7 @@ func _process(dt: float):
 	pose_age += dt
 	var u := smoothstep(0.,.5,pose_age)
 	var ease := u*(1.-smoothstep(1.8,2.4,pose_age))
+	if book.steady: ease=0.
 	lens.fov = fov-3.6*ease
 	lens.global_basis = shot.slerp(focus,ease*.75)
 	if is_instance_valid(witness) and witness.is_inside_tree() and witness is Actor:

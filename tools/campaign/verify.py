@@ -67,7 +67,7 @@ def route(label, hz, opts, ending, live=False):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('suite',choices=['routes','mobile30','mobile60','extras','continuous'])
+    parser.add_argument('suite',choices=['routes','mobile30','mobile60','extras','continuous','recovery'])
     args=parser.parse_args()
     version=subprocess.check_output(['godot','--version'],text=True).strip()
     if not version.startswith('4.7.2.stable.'): raise SystemExit(version)
@@ -82,6 +82,11 @@ if __name__=='__main__':
             for end,flags in [('depart',[]),('stay',['--other']),('chorus',['--together'])]:
                 mode=['--deep'] if hz==30 else ['--keys']
                 route(end+str(hz),hz,mode+flags,end)
+    elif args.suite=='recovery':
+        with tempfile.TemporaryDirectory(prefix='campaign-') as home:
+            check(['godot','--headless','--rendering-method','mobile','--fixed-fps','30',
+                   '--script','tools/campaign/recovery.gd','--','--touch','--story-test','--hz30'],
+                  dict(os.environ,XDG_DATA_HOME=home,XDG_CONFIG_HOME=home),OUT/'recovery.log','PASS recovery')
     elif args.suite=='continuous':
         route('continuous',30,['--together'],'chorus')
     elif args.suite=='extras':
