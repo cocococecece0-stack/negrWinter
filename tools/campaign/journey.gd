@@ -212,6 +212,7 @@ func _north():
 	await aim(Vector3(-5.1,1.4,1))
 	await act("BREAK")
 	assert(game.mission.stage==3 and save.flag("gap"))
+	await say("under")
 	await act("REWIND")
 	assert(save.flag("restore") and game.structure.bodies.is_empty())
 	await say("breach")
@@ -242,6 +243,9 @@ func _north():
 	await arrive(Vector3(-3.6,1,19))
 	assert(game.mission.completed)
 	await travel(0)
+	await arrive(Vector3(-12.1,1,28.55))
+	await aim(Vector3(-13.44,.72,27.216))
+	await say("window")
 	await meet(0)
 	if deep:
 		await sync()
@@ -302,6 +306,7 @@ func _capital():
 		if a.clock-a.exchange.arrival>(18. if other else 6.4): break
 		await process_frame
 	assert(save.flag("on_air"))
+	await say("listen")
 	if other: await say("late")
 	else: await say("coach",1,true)
 	for tick in rate*32:
@@ -320,6 +325,7 @@ func _capital():
 	assert(room!=null)
 	await arrive(room.to_global(Vector3(0,1,1.25)))
 	for i in (5 if other else 4): await act("USE")
+	await say("compare",1,true)
 	await say("catalogue",int(together))
 	await _roof(a)
 

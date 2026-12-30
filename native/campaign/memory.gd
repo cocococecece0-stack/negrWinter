@@ -8,7 +8,7 @@ var data := {}
 var world
 var error := ""
 var locked := false
-const SIDE := {"rooms":["flat","work","shop"],"coach":["late"],"catalogue":["coffee","model"],
+const SIDE := {"breach":["under"],"passenger":["window"],"rooms":["flat","work","shop"],"coach":["late","listen"],"catalogue":["coffee","model","compare"],
 	"crossing":["water"],"shift":["rescue","lost"],"press":["walk"],"peal":["letter"],"answer":ENDINGS}
 
 static func integer(value, lo: int, hi: int) -> bool:
@@ -133,6 +133,14 @@ func decide(event: String, choice: int, line: String) -> bool:
 	next.notice = ""
 	var advance := true
 	match event:
+		"under","window","listen","compare":
+			if event=="compare" and choice!=1: return false
+			advance = false
+			next.flags[event] = true
+			next.notice = {"under":"Под плитой · «Вагон пустой». Теперь верни этот пролом.",
+				"window":"Место 7 занято. Семён ехал стоя.",
+				"listen":"У платформы звали войти. В пути — выйти.",
+				"compare":"Штамп поставили до имени. У седьмого места две карточки."}[event]
 		"flat","work","shop","coffee","water","letter":
 			next.flags[event] = true
 			next.notice = {"flat":"В кухне дважды звякнула ложка.","work":"На жетоне нет следов компостера.",
@@ -162,7 +170,7 @@ func decide(event: String, choice: int, line: String) -> bool:
 		"passenger":
 			_bond(next,"semyon",1 if choice==0 else -1)
 			next.paths["signed"] = choice==0
-			next.notice = "Вера увидит имя Лики." if choice==0 else "У кассы останется пустая строка."
+			next.notice = "Вера узнает Лику. Семён вычеркнут." if choice==0 else "Билет у Семёна. Лика осталась у двери."
 		"receiver":
 			if choice!=1: return false
 			next.paths["train"] = true

@@ -74,12 +74,13 @@ func _input(event):
 func _history(action: StringName, item: Dictionary):
 	if memory.data.is_empty() or memory.id()!="breach": return
 	var key: String = item.get("object_id","")
-	if not game.structure.nodes.has(key): return
+	if key!="morozov/north/demo/floor_00/section_00": return
 	# WorldState is already committing this transaction. Attach knowledge
 	# to its payload without making a second save from a history observer.
 	var facts: Dictionary = memory.data.flags
 	if action==&"record" and item.after.get("destroyed",false):
 		facts.gap = key
+		facts.erase("restore")
 	elif action==&"object" and item.after.get("destroyed",false) and not item.before.get("destroyed",true):
 		facts.gap = key
 		facts.restore = key
@@ -104,6 +105,11 @@ func _talk(i: int, event: String, label: String, line := ""):
 
 func _near(at: Vector3, radius := 2.7) -> bool:
 	return p.global_position.distance_to(at)<radius
+
+func facing(at: Vector3) -> bool:
+	var view := get_viewport().get_camera_3d()
+	if view==null: view=p.camera
+	return -view.global_basis.z.dot((at-view.global_position).normalized())>.83
 
 func _observe():
 	# Only sample transitions at the existing field navigator cadence. Clocks
@@ -164,14 +170,24 @@ func _morozov(id: String):
 		if city.active and city.district!=0:
 			_goal("Атлас → Северный · пролом у западного щита.")
 			return
-		if not memory.flag("restore"):
-			if not game.mission.completed and game.mission.stage<2:
-				_goal("Подъезд → щит у западного тротуара. Отключи питание.",
-					Vector3(0,1,-7) if game.mission.stage==0 else Vector3(-5,1,12))
-			else:
-				_goal("Верни пролом Откатом, глядя на обломки." if memory.flag("gap") else "Открой пролом у щита и примени к нему Откат.",Vector3(-5.1,1.4,1))
+		const WALL := "morozov/north/demo/floor_00/section_00"
+		var slab := Vector3(-5.1,1.4,1)
+		var broken: bool = game.world.states[WALL].destroyed
+		if not game.mission.completed and game.mission.stage<2:
+			_goal("Подъезд → щит у западного тротуара. Отключи питание.",
+				Vector3(0,1,-7) if game.mission.stage==0 else Vector3(-5,1,12))
 			return
-		_goal("Сравни запись с тем, что слышал под обломками.")
+		if not broken and (not memory.flag("under") or not memory.flag("restore")):
+			_goal("Западный край первого этажа · открой пролом и послушай под плитой.",slab)
+			return
+		if not _near(slab,3.8) or not facing(slab):
+			_goal("У западного щита посмотри на нижний край пролома.",slab)
+			return
+		if broken:
+			_goal("Верни эту секцию Откатом." if memory.flag("under") else "Подойди к пролому. Пока не возвращай стену.",slab)
+			if not memory.flag("under"): _give("under","Слушать под плитой")
+			return
+		_goal("Два стука за целой стеной. Сравни с голосом под плитой.",slab)
 		_give("breach","Сверить голоса")
 		return
 	if not city.active and game.mission.completed:
@@ -198,6 +214,13 @@ func _morozov(id: String):
 	elif not game.mission.completed: _goal("Передай сигнал у маяка, затем открой Северный.",Vector3(0,1,19))
 	elif id=="passenger":
 		if city.district!=0: _goal("Атлас → Северный")
+		elif not memory.flag("window"):
+			# Local frame of the installed, mirrored M10 waiting room.
+			var stop = city.tiles[Vector2i.ZERO].get_node("WaitingRoom")
+			var seat: Vector3 = stop.to_global(Vector3(2.784,.72,-1.44))
+			_goal("М10 · посмотри на скамью у бокового окна. Чьё место занято?",seat)
+			if _near(seat,2.75) and facing(seat) and book.accessible(seat,3.25):
+				_give("window","Место 7 · прочесть след")
 		else: _talk(0,id,"Спросить Семёна","familiar" if memory.pick("spool")==0 else id)
 	else:
 		# Three independent places give the reference, repetition and echo.
@@ -219,6 +242,13 @@ func _aurelia(id: String):
 		_goal("Биржа · поднимись в монорельс и жди объявления.",a.HUB+a.exchange.ENTRY)
 		var t: float = a.clock-a.exchange.arrival
 		var easy: bool = memory.data.relaxed
+		var moving: bool = a.direction==a.exchange.RIDING and a.exchange.release<0. and t>=6. and t<30.
+		if not memory.flag("listen"):
+			if moving:
+				_goal("Табло сменилось. Сверь билет с окном, пока вагон в пути.")
+				_give("listen","У окна · сравнить билет")
+			elif a.direction==a.exchange.RIDING: _goal("Платформа · «Просьба войти». Следи за окном.")
+			return
 		if easy and memory.flag("on_air") and a.direction==0:
 			_give("coach","Ответить на запись")
 		elif a.direction==a.exchange.RIDING and t>=6. and t<30. and a.exchange.release<0.:
@@ -244,7 +274,9 @@ func _aurelia(id: String):
 			if v.district==1 and not memory.flag("coffee"): _give("coffee","Взять чек")
 			if v.district==0:
 				_goal("Каталог · запись %d/%d, нужна №%d."%[v.mode+1,v.MODES[0],expected+1],v.to_global(v.CONSOLE))
-				if v.mode==expected: _give(id,"Сверить корешок")
+				if v.mode==expected:
+					if not memory.flag("compare"): _give("compare","Наложить билет на карточку")
+					else: _give(id,"Сверить корешок")
 	elif id=="archive":
 		if a.stage==3:
 			var sent: bool = a.ending=="send"
@@ -510,13 +542,16 @@ func answer(number: int, accept := false) -> bool:
 		if event!=cached.event:
 			hint = "Сцена изменилась. Вернись к свидетелю."
 			return false
+	if event=="compare" and number==0:
+		hint = "Если бы имя уже было на карточке, краска ушла бы в ямки. Проверь края."
+		return false
 	if event=="receiver" and number==0:
 		hint = "Шумы в семи записях совпали. Это один состав."
 		return false
 	if E.CHOICES[event].size()>1 and event!="peal":
 		if not accept or confirm!=number:
 			confirm = number
-			hint = "Решение останется в памяти после Отката."
+			hint = consequence(event,number)
 			return false
 	var line: String = opened.line
 	if event=="archive":
@@ -542,3 +577,11 @@ func answer(number: int, accept := false) -> bool:
 	cancel()
 	changed.emit()
 	return true
+
+func consequence(event: String, number: int) -> String:
+	match event:
+		"passenger": return ["Вера увидит Лику. Семён потеряет свой билет.","Семён останется в списке. Имя Лики до Биржи не дойдёт."][number]
+		"archive": return ["Город услышит запись. Подпись выдаст источник Веры.","Только Лика получит ленту. Смене придётся искать огни."][number]
+		"shift": return ["Лика получит место. Смена останется. Третья частота закроется.","Поедет смена. Лике придётся держать дверь."][number]
+		"rift": return ["Рейс уйдёт без Лики. Останется твой голос. Вернуть вечер нельзя.","Семь минут с Ликой. Остальные снова забудут поездку.","Все шесть сохранят память. У Орры останется твой голос."][number]
+	return "После подтверждения Откат вернёт вещи, но не изменит этот ответ."

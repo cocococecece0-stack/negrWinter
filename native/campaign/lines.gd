@@ -2,8 +2,13 @@ extends RefCounted
 ## key -> voice, delivery, Russian subtitle, English subtitle.
 ## No recorded or synthetic dialogue tracks.
 const LINES := {
+	"under":["courier","эхо","Из-под плиты. «Седьмое у окна. Вагон пустой, посадку закончить». Я слышу, как говорю это. А кто тогда стучит изнутри?","Under the slab. “Seven by the window. Empty car. Close the doors.” That’s my voice. Then who’s knocking from inside?"],
+	"window":["semyon","тихо","На стекле отпечаток маленькой ладони. Тут сидела девчонка со смены. Билет мой. Я стоя ехал. Одну строчку на нас троих оставили.","A little handprint. A girl from the shift sat here. My ticket. I stood. Just one line left for the three of us."],
+	"listen":["courier","вагон","Пока стояли, было «Просьба войти». В стекле вместо моей фамилии — СЕМЬ. Кто-то совсем рядом говорит моим голосом…","At the stop it said “All aboard”. In the window there’s SEVEN instead of my name. Someone next to me is speaking with my voice…"],
+	"compare":["vera","точно","Проведи ногтем. Две ямки на билете совпали с карточкой. В ямках сухо. Чернила имени легли поперёк, по краям. Что было раньше?","Feel the dents. Two on the ticket, two on the card. The ink runs across their rims. Which came first?"],
+
 	"spool":["lika","шёпот","Ты опять налил на двоих? Стой. Сейчас за стеной стукнут. Если это я, ты знаешь, сколько раз.","Two cups again? Wait. Someone’s about to knock through the wall. If it’s me, you know how many times."],
-	"breach":["courier","сбивчиво","Стену вернул. А стук остался. В проломе было слышно, как я сам объявляю посадку. Я никогда этого не делал.","I put the wall back. I can still hear the knock. Through the gap I heard myself calling passengers aboard. I’ve never done that."],
+	"breach":["courier","сбивчиво","Стена цела. Вместо «вагон пустой» Лика шепчет «я держу дверь». Теперь я слышу, как за её спиной считают места.","Wall intact. Instead of “empty car” Lika whispers “I’m holding the door”. Behind her they’re counting seats."],
 	"flat":["lika","улыбка","Уронила ложку. Раз. Подняла, стукнула ещё раз. Вот и весь наш пароль. Чай у тебя, наверное, совсем холодный.","I dropped a spoon. Once. Picked it up and tapped again. That was our whole password. Your tea must be stone cold."],
 	"work":["semyon","озадаченно","Я сам выбивал эти номера. Билет прокомпостирован. А на жетоне Лики ни одной царапины.","I stamped those numbers myself. The ticket’s been punched. Not a scratch on Lika’s token."],
 	"shop":["father","сухо","Ещё одна катушка. Запишите на мой счёт. Да, опять обе стороны. Мне бы только дожить до ответа.","Another reel, please. Put it on my tab. Yes, both sides again. I only need to last until she answers."],
@@ -15,7 +20,7 @@ const LINES := {
 	"named":["vera","встревоженно","Лика. На всю Биржу одно такое имя. Мне нужно вычеркнуть того, кто выдал мне список. Оставишь подпись?","Lika. The only one on the Exchange. I have to cross out whoever gave me the list. Will you keep the signature?"],
 	"coach":["courier","изумление","«Просьба всем выйти». Мой голос. Сосед тянется к двери. У меня в руках микрофон, а я даже рта не открыл.","“Everyone off, please.” My voice. The man beside me reaches for the door. I’m holding the mic. I never opened my mouth."],
 	"late":["vera","тревожно","Не успели. Да и пусть. В конце объявления слышно, как ты набираешь воздух. Кто-то заставил вагон говорить за тебя.","Too late. Never mind. At the end I can hear you draw breath. Someone made that carriage speak for you."],
-	"catalogue":["vera","быстро","Запись четвёртая. Сначала голос, потом вписали имя. На корешке — две вмятины. Чей след возьмём для Архива?","Record four. First a voice, then a name. Two dents on the spine. Which trace shall we take to the Archive?"],
+	"catalogue":["vera","быстро","Седьмое место. Сначала голос, потом вписали имя. На корешке — две вмятины. Чей след возьмём для Архива?","Seat seven. First a voice, then a name. Two dents on the spine. Which trace shall we take to the Archive?"],
 	"coffee":["vera","смущённо","Кофе на двоих. Чек выдан в 22:38. Я бы не поверила, если бы сама не пролила на него молоко.","Coffee for two. Receipt printed at 22:38. I wouldn’t believe it if I hadn’t spilled milk on it myself."],
 	"archive":["lika","решительно","Если откроешь эфир, все узнают, как выйти. И узнают, кто помог. Вернёшь плёнку — придётся вести их без объявления.","Broadcast it and everyone will know the way out. And who helped. Send the reel back and you’ll have to lead them in silence."],
 	"sent":["vera","сдержанно","Слышишь, башни отвечают по очереди? На воде тебя тоже услышат. Я остаюсь здесь объяснять свою подпись.","Hear the towers answering in turn? They’ll hear you on the water too. I’m staying to explain my signature."],
