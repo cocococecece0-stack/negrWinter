@@ -35,6 +35,7 @@ var shot := Basis.IDENTITY
 var focus := Basis.IDENTITY
 var cues := preload("cues.gd").new()
 var companion
+var aisle = preload("aisle.gd").new()
 var escort := preload("escort.gd").new()
 
 
@@ -45,6 +46,7 @@ func _ready():
 	p = game.player
 	book = game.get_node("TouchControls").overlay.book
 	memory.attach(game.world)
+	add_child(aisle)
 	add_child(preload("tableau.gd").new())
 	game.world.history_step.connect(_history)
 	set_process_input(memory.id() in ["archive","rift"])

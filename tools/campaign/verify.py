@@ -34,6 +34,7 @@ def check(cmd, env, log, marker, limit=240):
 
 
 def route(label, hz, opts, ending, live=False):
+    walk = label == 'continuous'
     with tempfile.TemporaryDirectory(prefix='campaign-') as home:
         env=dict(os.environ,XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,MALLOC_ARENA_MAX='2')
         cmd=['godot','--rendering-method','mobile','--fixed-fps',str(hz)]
@@ -43,7 +44,8 @@ def route(label, hz, opts, ending, live=False):
             opts=[*opts,'--draw-live','--split']
         else:
             cmd.append('--headless')
-        cmd+=['--script','tools/campaign/journey.gd','--','--pc' if '--keys' in opts and not live else '--touch',
+        driver = 'footsteps' if walk else 'journey'
+        cmd+=['--script',f'tools/campaign/{driver}.gd','--','--pc' if '--keys' in opts and not live else '--touch',
               '--story-test',*opts]
         if hz==30: cmd.append('--hz30')
         journal=''
@@ -54,7 +56,9 @@ def route(label, hz, opts, ending, live=False):
                 journal+=text
             if 'ending='+ending not in journal: raise RuntimeError('Wrong ending')
         else:
-            journal=check(cmd,env,OUT/(label+'.log'),'PASS main.tscn '+ending)
+            marker = 'PASS continuous ' if walk else 'PASS main.tscn '+ending
+            journal=check(cmd,env,OUT/(label+'.log'),marker,480 if walk else 240)
+            if walk and 'chorus loads=1' not in journal: raise RuntimeError('Interrupted route')
         got=re.findall(r'^EP (\w+) ',journal,re.M)
         expected='spool breach rooms passenger receiver reader coach catalogue archive lantern crossing express shift press mirror peal rift answer credits'.split()
         if "--deep" in opts: expected.append("spool")  # first choice in slot 2
@@ -63,7 +67,7 @@ def route(label, hz, opts, ending, live=False):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('suite',choices=['routes','mobile30','mobile60','extras'])
+    parser.add_argument('suite',choices=['routes','mobile30','mobile60','extras','continuous'])
     args=parser.parse_args()
     version=subprocess.check_output(['godot','--version'],text=True).strip()
     if not version.startswith('4.7.2.stable.'): raise SystemExit(version)
@@ -78,6 +82,8 @@ if __name__=='__main__':
             for end,flags in [('depart',[]),('stay',['--other']),('chorus',['--together'])]:
                 mode=['--deep'] if hz==30 else ['--keys']
                 route(end+str(hz),hz,mode+flags,end)
+    elif args.suite=='continuous':
+        route('continuous',30,['--together'],'chorus')
     elif args.suite=='extras':
         route('repair',30,['--recover','--other'],'chorus')
         route('escort',30,['--walk','--together'],'chorus')
