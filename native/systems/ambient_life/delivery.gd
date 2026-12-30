@@ -10,7 +10,7 @@ var roll:=0.
 var dwell:=0.
 var stop:=0
 var probe:=PhysicsShapeQueryParameters3D.new()
-const HALTS=[91.,155.,263.]
+const HALTS=[91.,155.,314.]
 
 func _ready():
 	var source:=Service.new()
@@ -43,6 +43,18 @@ func _ready():
 	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
 
+func off_stage(eye:Vector3)->bool:
+	if eye.distance_to(global_position)<142.: return false
+	var start:=Vector3(1996.85,0,22)
+	if eye.distance_to(start)>142.: return true
+	var cam:=get_viewport().get_camera_3d()
+	if not cam or eye.distance_to(start)<22.: return false
+	for dz in [-3.,3.]:
+		for dx in [-1.6,1.6]:
+			for dy in [0.,3.]:
+				if cam.is_position_in_frustum(start+Vector3(dx,dy,dz)): return false
+	return true
+
 func advance(dt: float, eye: Vector3, wet: bool):
 	var dist:=eye.distance_to(global_position)
 	mesh=near if dist<38. else far
@@ -55,8 +67,8 @@ func advance(dt: float, eye: Vector3, wet: bool):
 		dwell=maxf(dwell-dt,0.)
 		if dwell==0.:
 			if stop<2: stop+=1
-			# Both ends must be outside the visibility radius before recycling.
-			elif dist>140. and eye.distance_to(Vector3(1996.85,0,22))>140.:
+			# Recycle only beyond the cull radius into an unseen entry.
+			elif off_stage(eye):
 				position.z=22.
 				stop=0
 			else: dwell=1.

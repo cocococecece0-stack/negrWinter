@@ -21,6 +21,8 @@ var groups:={}
 var visitors: Array=[]
 var wildlife:={}
 var van:Delivery
+const Rail=preload("rail.gd")
+var train:Rail
 var clock:=0.
 var last_us:=0
 var fauna_tick:=0.
@@ -41,6 +43,9 @@ func enter(id:String,sector:Node3D):
 			v.setup(sector,id,i,clock)
 			visitors.append(v)
 			groups[id].append(v)
+	if id=="ford":
+		train=Rail.new()
+		sector.add_child(train)
 	if id=="mill":
 		van=Delivery.new()
 		sector.add_child(van)
@@ -67,7 +72,10 @@ func enter(id:String,sector:Node3D):
 
 func leave(id:String):
 	if CUES.has(id): cue.emit(id,CUES[id][0],CUES[id][1],false)
-	if id=="mill": van=null
+	if id=="ford": train=null
+	if id=="mill":
+		van=null
+		wait=0.
 	for v in groups[id]: visitors.erase(v)
 	groups.erase(id)
 	wildlife.erase(id)
@@ -115,6 +123,7 @@ func _physics_process(dt:float):
 		return
 	var owner_node=get_parent()
 	var eye:Vector3=owner_node.get_parent().player.global_position
+	if train: train.advance(clock,owner_node.get_parent().districts.country.rail)
 	var nearby:=false
 	for v in visitors:
 		v.tick(dt,eye,owner_node.wet,owner_node.dark,visitors)
