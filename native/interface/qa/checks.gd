@@ -7,6 +7,18 @@ var c
 var reach
 var d
 
+func click(at:Vector2):
+	if not field.desktop:
+		await tap(at)
+		return
+	for down in [true,false]:
+		var e:=InputEventMouseButton.new()
+		e.position=at
+		e.button_index=MOUSE_BUTTON_LEFT
+		e.pressed=down
+		root.push_input(e,true)
+	await frames()
+
 func open_atlas():
 	field.open("PAUSE")
 	await frames()
@@ -18,7 +30,7 @@ func open_atlas():
 	print("OPEN ",reach.frame," outside=",reach.outside," local=",game.player.position," world=",reach.current()," area=",field.safe)
 
 func close_atlas():
-	await tap(field.regions.CLOSE.get_center())
+	await click(field.regions.CLOSE.get_center())
 	assert(not paused and not field.atlas and field.active_touch==-1)
 	assert(field.find_children("*","SubViewport",true,false).is_empty())
 
@@ -31,13 +43,32 @@ func find_place(text:String):
 	field.sync()
 	await frames()
 	assert(field.atlas.search.text==text and field.map_range==radius)
-	await tap(field.regions.POI0.get_center())
+	await click(field.regions.POI0.get_center())
 	assert(not field.atlas.query and not field.atlas.search.has_focus())
 	print("FIND ",text," ",field.atlas.chosen_city," ",field.atlas.selected," ",field.atlas.notice)
 
 func gestures():
 	var a=field.atlas
 	var mid:Vector2=field.map_start
+	if field.desktop:
+		var cursor:=mid+Vector2(53,24)
+		var old:Vector2=a.unproject(field,cursor)
+		var radius:float=field.map_range
+		var wheel:=InputEventMouseButton.new()
+		wheel.position=cursor
+		wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+		wheel.pressed=true
+		root.push_input(wheel,true)
+		await frames()
+		assert(a.unproject(field,cursor).distance_to(old)<.3 and is_equal_approx(field.map_range,radius*.8))
+		var key:=InputEventKey.new()
+		key.keycode=KEY_N
+		key.pressed=true
+		root.push_input(key,true)
+		assert(is_zero_approx(a.board.yaw))
+		field.choose("FIT")
+		print("DESKTOP anchored wheel / keyboard north PASS")
+		return
 	var u:=mid+Vector2(-90,10)
 	var v:=mid+Vector2(90,10)
 	var delta:=Vector2(45,17)
@@ -97,8 +128,12 @@ func run():
 	await frames(6)
 	game=current_scene
 	pad=game.ui.touch
-	pad.press(KEY_M)
-	pad.press(KEY_8)
+	if pad:
+		pad.press(KEY_M)
+		pad.press(KEY_8)
+	else:
+		game.command(KEY_M)
+		game.command(KEY_8)
 	await frames(10)
 	game=current_scene
 	pad=game.get_node("TouchControls")

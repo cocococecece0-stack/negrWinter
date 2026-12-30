@@ -162,7 +162,7 @@ func _draw():
 		if city.aurelia: progress = city.chapter.stage/3.
 		if city.xinhai: progress = (city.canal.step+String.num_uint64(city.line.grid,2).count("1"))/6.
 		if city.night_city: progress = city.night_city.progress/4.
-	if chart.gps.advice!="" and chart.pin.is_finite(): subtitle=chart.gps.advice
+	if chart.gps.advice!="" and (chart.pin.is_finite() or chart.overland.destination.is_finite()): subtitle=chart.gps.advice
 	if scene.world.save_failed: subtitle = "Ошибка записи"
 	if chart.aboard:
 		Glass.panel(self,Rect2(p+Vector2(214,10),Vector2(469,114)))
@@ -173,7 +173,9 @@ func _draw():
 		Glass.text(self,p+Vector2(291,44),tags[mode]+"   ·   "+chart.chapter,380,19)
 		Glass.text(self,p+Vector2(291,87),chart.status.get_slice("\n",1) if "\n" in chart.status else "Возврат на платформу",382,17,Glass.GOLD)
 	else:
-		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(("Pacific GT" if wheel else O.tr2("Пешком","Walk"))+distance) if distance!="" else label)
+		var mode:=O.tr2("Пешком","Walk")
+		if wheel or chart.gps.method==4 and chart.world_route: mode="GT"
+		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(mode+distance) if distance!="" else label)
 		Glass.stick(self,stick_pos,controller.stick_radius(size),controller.stick)
 	for key in controller.ACTIONS:
 		if key=="ATLAS" or not available(key): continue

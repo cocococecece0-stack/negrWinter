@@ -88,6 +88,9 @@ func calculate(c,manager,q:Vector2,target:Vector2,car:bool):
 	if not reach.outside and c.altitude>2. and not car:
 		error="Сначала спуститесь"
 		return
+	if dest>=0:
+		for box:Rect2 in c.gps.closures:
+			if box.grow(1.2 if car else .5).has_point(target-G.xz(G.SHIFT[dest])): return
 	if dest<0 and G.surface(target)<=G.SEA:
 		error="Вода · выберите берег"
 		return
@@ -131,7 +134,6 @@ func read_destination(manager):
 
 func guide(c,manager):
 	var reach=manager.country
-	read_destination(manager)
 	var car:bool=reach.driving() or c.gps.method==DRIVE
 	var target:=destination
 	var delta:=G.xz(G.SHIFT[reach.frame])
