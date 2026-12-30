@@ -408,7 +408,7 @@ func travel(i: int) -> bool:
 	# Settle the input context before accepting any post-arrival touches.
 	# A deferred HUD refresh would otherwise clear the first new gesture.
 	var pad = scene.get_node_or_null("TouchControls")
-	if pad and pad.overlay: pad.overlay.sync()
+	if pad and pad.overlay: pad.overlay.sync(true)
 	return true
 
 func _process(_delta: float):

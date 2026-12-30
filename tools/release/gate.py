@@ -63,6 +63,9 @@ def jobs(group):
         specs += [Path('tools/playability/' + f + '.gd') for f in ('layout', 'paths', 'cases')]
         specs += [Path('tools/transport/' + f + '.gd') for f in ('journey', 'passage', 'handling', 'shuttle', 'loading', 'shaft')]
         specs.extend(Path('tools/release') / (n+'.gd') for n in ('retention','roundtrip','revisit'))
+        for rate in ('30','60'):
+            yield 'edges-'+rate, ['--headless','--fixed-fps',rate,'--script','tools/release/soak.gd',
+                  '--','--touch','--release-qa','--edges','--hz'+rate], 'PASS district holds '+rate, 180
         for zone in ('0','8','9'):
             yield 'boundary-'+zone, ['--headless','--fixed-fps','60','--script',
                   'tools/release/boundary.gd','--','--touch','--release-qa',zone], 'PASS boundary '+zone, 180

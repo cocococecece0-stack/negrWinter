@@ -73,19 +73,24 @@ def probe(checkout, out):
     version=engine_version(editor)
     sha=sp.check_output(['git','rev-parse','HEAD'],text=True).strip()
     tests=[('versions',60,'PASS incompatible'),('roundtrip',60,'PASS same-tick'),
-           ('revisit',60,'PASS resident express'),('soak',30,'PASS 1200s plus 400s repeat')]
+           ('revisit',60,'PASS resident express'),('edges-30',30,'PASS district holds 30'),
+           ('edges-60',60,'PASS district holds 60'),('soak',30,'PASS 1200s plus 400s repeat')]
     report=[]
-    for spec,rate,marker in tests:
-        log=out/(spec+'.log')
+    for name,rate,marker in tests:
+        edges=name.startswith('edges-')
+        spec='soak' if edges else name
+        log=out/(name+'.log')
         with tempfile.TemporaryDirectory() as home:
             cmd=[editor,'--headless','--fixed-fps',str(rate),'--script',str(ROOT/'tools/release'/(spec+'.gd')),
                  '--','--touch','--release-qa']
+            if edges:
+                cmd += ['--edges','--hz'+str(rate)]
             res=run(cmd,log,isolated(home),900,marker)
         res.update(engine=version,sha=sha,seed=9901)
         report.append(res)
         (out/'probes.json').write_text(json.dumps(report,indent=2)+'\n')
-        print(spec,res['status'],res['exit'],flush=True)
-        if spec=='soak' and res['status']=='pass':
+        print(name,res['status'],res['exit'],flush=True)
+        if name=='soak' and res['status']=='pass':
             soak(log)
     return int(any(r['status']!='pass' for r in report))
 

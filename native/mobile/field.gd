@@ -85,11 +85,14 @@ func available(key: String) -> bool:
 	if chart.aboard: return key in ["LOG","BAG","PAUSE"]
 	return true
 
-func sync():
+func sync(arrival := false):
 	if not scene or scene.mission==null or not scene.districts: return
 	chart.sync(scene,book)
 	if session!=chart.region or last_ride!=chart.aboard:
-		if session!=-2: controller.reset_touches()
+		# Walking between Morozov districts changes the map label, not the finger owners.
+		var walking: bool = (not arrival and not last_ride and not chart.aboard
+			and session>=0 and session<8 and chart.region>=0 and chart.region<8)
+		if session!=-2 and not walking: controller.reset_touches()
 		session = chart.region
 		last_ride = chart.aboard
 	queue_redraw()
