@@ -122,6 +122,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				if look_index!=-1: touches[index]="guard"
 				break
 			touches[index] = key
+			if player.life: player.life.encounters.finger = index
 			match key:
 				"CITY", "SKY", "VIEW", "BAG","LOG","PAUSE","ATLAS": menu_presses[index] = pos
 				"JUMP": player.touch_jump = player.is_physics_processing()
@@ -129,6 +130,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				"USE": player.interact_aimed()
 				"BREAK": player.damage_aimed()
 				"REWIND": player.rewind_aimed()
+			if player.life: player.life.encounters.finger = -1
 			return
 	if look_index == -1 and (pos.x < screen.x*.60 if overlay.mirror else pos.x > screen.x*.40):
 		look_index = index
@@ -155,6 +157,7 @@ func _release(index: int, canceled: bool) -> void:
 	var role: String = touches[index]
 	if role=="REWIND" and player.life: player.life.cancel_hold()
 	touches.erase(index)
+	if player.life: player.life.encounters.release(index,canceled)
 	match role:
 		"stick":
 			stick_index = -1
@@ -172,7 +175,9 @@ func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
 
 func reset_touches() -> void:
-	if is_instance_valid(player) and player.life: player.life.cancel_hold()
+	if is_instance_valid(player) and player.life:
+		player.life.cancel_hold()
+		player.life.encounters.cancel()
 	menu_presses.clear()
 	touches.clear()
 	stick_index = -1

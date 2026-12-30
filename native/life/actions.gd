@@ -4,6 +4,7 @@ extends Node
 var echoes := preload("res://native/life/echoes.gd").new()
 var grip := preload("res://native/life/grip.gd").new()
 var citizens := preload("res://native/life/citizens.gd").new()
+var encounters := preload("res://native/life/encounters.gd").new()
 var climate
 var scene
 var player
@@ -29,10 +30,15 @@ func setup(node):
 	echoes.setup(self)
 	grip.setup(self)
 	citizens.setup(self)
+	encounters.setup(self)
 	scene.world.after_rewind.connect(_after)
 	scene.world.slot_loaded.connect(_reload)
 
 func _reload():
+	encounters.clear()
+	message = ""
+	prompt = ""
+	reversible = false
 	history_key = Vector3i(-1,-1,-1)
 	scan = 0.
 	cancel_hold()
@@ -56,6 +62,7 @@ func free_hands() -> bool:
 func _physics_process(dt: float):
 	grip.update(dt)
 	if district!=climate.journal.sector():
+		encounters.clear()
 		citizens.clear()
 		district = climate.journal.sector()
 		message = ""
@@ -77,6 +84,7 @@ func _physics_process(dt: float):
 	if scan<=0.:
 		scan = .125
 		citizens.tick()
+		encounters.tick()
 		refresh()
 
 func refresh():
@@ -91,6 +99,10 @@ func refresh():
 	if target:
 		prompt = "Качнуть" if target.kind in ["Pendant","ServiceLeaf"] else "Подвинуть"
 		reversible = pool.tape.available(target)
+		return
+	prompt = encounters.select()
+	if not prompt.is_empty():
+		reversible = encounters.notes.can_undo(encounters.active.id)
 		return
 	var stamp := Vector3i(district,scene.world.next_event_id,scene.world.events.size())
 	if stamp!=history_key:
@@ -118,6 +130,7 @@ func try_use(rewind: bool) -> bool:
 		else: notify("Движение уже завершилось" if rewind else "Предмет занят",1.)
 		refresh()
 		return true
+	if encounters.use(rewind): return true
 	if rewind:
 		refresh()
 		if reversible and hold<0.:

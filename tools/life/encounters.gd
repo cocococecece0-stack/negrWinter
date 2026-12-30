@@ -1,0 +1,104 @@
+extends "res://tools/life/expedition.gd"
+## All inputs go through the production touch controller or player. Never
+## invoke an encounter handler to complete a scene.
+var director
+var world
+var clock
+var results := []
+var branch := 0
+
+func arrive_at(id: String, at: Vector3):
+	await spawn(at)
+	await ticks(8)
+	check(director.active!=null and director.active.id==id,"loaded "+id)
+	check(p.is_on_floor(),"floor "+id)
+	print("ENTER ",id," ",p.position," ",stream.zone)
+
+func look(part: String, frames := 10):
+	var room = director.active
+	aim_at(room.to_global(room.targets[part][0]))
+	await ticks(frames)
+	p.life.refresh()
+	check(room.point==part and not p.life.prompt.is_empty(),"focus "+room.id+"/"+part+" "+p.life.prompt)
+	touch.overlay.sync()
+	if not touch.overlay.available("USE"):
+		print("NO ACTION ",room.id,"/",part," ",p.life.prompt," ",p.aimed_id()," ",p.ray.get_collision_point() if p.ray.is_colliding() else null)
+	check(touch.overlay.available("USE"),"USE "+part)
+
+func input_at(part: String, reverse := false, frames := 10):
+	await look(part,frames)
+	if branch==0: tap("REWIND" if reverse else "USE")
+	else: keyboard(KEY_R if reverse else KEY_E)
+	await ticks(10)
+	actions+=1
+
+func result(key: String):
+	var r = director.active
+	check(r.outcome==key and director.notes.result(r.id)==key,"decision "+key+" "+r.outcome+" "+p.life.message)
+	check(not director.notes.can_undo(r.id),"sealed "+key)
+	results.append(r.id+"/"+r.outcome)
+	print("RESULT ",results.back()," ",p.life.message)
+
+func winter():
+	check(city.travel(0),"north")
+	await spawn(Vector3(15,0,.66))
+	aim_at(Vector3(15,1.35,-.5))
+	keyboard(KEY_E)
+	await ticks(22)
+	await go(Vector3(15,0,-1.76))
+	await go(Vector3(12.93,0,-1.76))
+	check(not director.active.open,"off shift")
+	for i in 950: p.life.climate._process(.5)
+	await ticks(10)
+	check(director.active.open,"03:40")
+	await look("scale")
+	var count: int = world.events.size()
+	press("USE",true)
+	var cancel := InputEventScreenTouch.new()
+	cancel.index = 5
+	cancel.canceled = true
+	touch.handle_touch(cancel)
+	check(count==world.events.size() and director.pending.is_empty(),"canceled bread")
+	await input_at("scale")
+	check(director.active.step==1 and not director.active.buns[1].visible,"scale empty")
+	await input_at("scale",true)
+	check(director.active.buns[1].visible,"bread returned")
+	await input_at("scale")
+	await input_at("till" if not branch else "scale")
+	result(["truth","share"][branch])
+	await arrive_at("03",Vector3(0,0,-4.4))
+	for i in 2:
+		await input_at("bell")
+		await input_at("bell",true)
+		check(director.active.seen==1 and director.active.step==0,"two knocks")
+	await spawn(Vector3(0,.13,2.5))
+	await go(Vector3(-1.1,0,2.5))
+	await go(Vector3(-1.1,0,7.26))
+	await go(Vector3(1.1,0,7.26))
+	await go(Vector3(1.1,0,2.5))
+	await go(Vector3(-1.1,0,2.5))
+	await input_at("coat" if not branch else "key")
+	result(["escort","neighbours"][branch])
+
+func _run():
+	if OS.get_environment("XDG_DATA_HOME").is_empty() or not OS.get_cmdline_user_args().has("--life-test"):
+		quit(2)
+		return
+	await launch()
+	if not demo.transit.opened: demo.transit.toggle()
+	demo.transit.choose(0)
+	await ticks(5)
+	world = demo.world
+	director = p.life.encounters
+	clock = p.life.climate.clock
+	world.transient = false
+	world.save_slot = "encounter_origin"
+	check(world.save_world(),"legacy")
+	for i in 2:
+		branch = i
+		world.save_slot = "encounter_origin"
+		check(world.load_world(),"legacy load")
+		world.save_slot = "encounters_%d"%i
+		await winter()
+	print("ENCOUNTERS ",results," actions ",actions," checks ",checks," failures ",issues.size())
+	quit(int(not issues.is_empty()))
