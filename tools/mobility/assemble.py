@@ -157,9 +157,9 @@ def fittings(folder):
                     a=Vector((x*s,y,z))
                     b=Vector((top[0]*s,top[1],top[2]))
                     # Wrapped weatherstrip, cloth face and grab handles.
-                    tube(a,b,.044,2,12)
-                    lip=Vector((-.011*s,-.012,.022))
-                    tube(a+lip,b+lip,.035,7,12)
+                    tube(a,b,.023 if key=="swiftlet" else .035,2,12)
+                    lip=Vector((-.006*s,-.008,.014))
+                    tube(a+lip,b+lip,.016 if key=="swiftlet" else .029,7,12)
                     if key=='porter':
                         grip=Vector((-.044*s,0,.086))
                         p,q=a.lerp(b,.29),a.lerp(b,.72)
