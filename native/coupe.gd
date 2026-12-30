@@ -31,7 +31,11 @@ var blades: Array[Node3D] = []
 var velocity := 0.0
 var heading := 0.0
 var wheels: Array[Node3D] = []
-var head: Array[OmniLight3D] = []
+var head: Array[SpotLight3D] = []
+var high_beam := false
+var handbrake := false
+var lever := false
+var last_l := false
 var wheel_roll := 0.0
 var paint := StandardMaterial3D.new()
 var glass := StandardMaterial3D.new()
@@ -188,7 +192,7 @@ func cycle(at: Vector3) -> bool:
 
 func status() -> Dictionary:
 	return {"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
-		"door":swinging,"latched":not swinging and not coach.extended(),
+		"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"latched":not swinging and not coach.extended(),
 		"case_strapped":strapped,"tray":coach.travel,"braking":handling.braking,"lamps":head[0].visible,
 		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
 		(not corridor(-1,position,false).is_empty() or not corridor(1,position,false).is_empty())}
@@ -249,7 +253,7 @@ func configure(world):
 	position = Vector3(3.5,.03,23.0)
 	material(paint,Color("547479"),.245,.60)
 	paint.clearcoat_enabled=true
-	paint.clearcoat=.42
+	paint.clearcoat=.29
 	paint.clearcoat_roughness=.19
 	material(glass,Color(.19,.29,.34,.245),.115,.26)
 	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -284,7 +288,20 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 	return false
 
 
+func focus_lamps(high: bool):
+	high_beam = high
+	light_material.emission_energy_multiplier = 1.55 if high else 1.08
+	for lamp in head:
+		lamp.rotation.x = -.045 if high else -.123
+		lamp.spot_angle = 17. if high else 29.
+		lamp.spot_range = 41. if high else 21.
+		lamp.light_energy = 2.12 if high else 1.36
+
 func park():
+	lever = false
+	handbrake = false
+	last_l = Input.is_physical_key_pressed(KEY_L)
+	focus_lamps(false)
 	coach.reset_bay()
 	handling.suspension.spacing = 0.
 	if occupied: preferred_view=cockpit
@@ -310,6 +327,11 @@ func park():
 
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	if dt<=0.: return
+	if occupied:
+		var key := Input.is_physical_key_pressed(KEY_L)
+		if key and not last_l: focus_lamps(not high_beam)
+		last_l = key
+	handbrake = occupied and (lever or Input.is_physical_key_pressed(KEY_X))
 	if wet!=damp:
 		damp = wet
 		paint.roughness = .193 if wet else .245

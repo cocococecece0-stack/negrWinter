@@ -116,15 +116,16 @@ func build(vehicle,model: Dictionary):
 			var brake := _detail("Brake"+s,support)
 			brake.position.y = rim.position.y
 			brake.visibility_range_end = 17.
-		var lamp:=OmniLight3D.new()
+		var lamp:=SpotLight3D.new()
 		lamp.position=spec.nose*Vector3(side,1,1)
 		lamp.light_color=Color("e1e9ff")
-		lamp.omni_range=5.9
-		lamp.light_energy=.71
+		lamp.spot_attenuation=1.35
+		lamp.spot_angle_attenuation=1.7
 		lamp.shadow_enabled=false
 		lamp.visible=false
 		add_child(lamp)
 		car.head.append(lamp)
+	car.focus_lamps(false)
 	add_child(car.column)
 	car.column.position=spec.column
 	_part("Steer",lining,car.column)

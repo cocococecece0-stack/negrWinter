@@ -13,6 +13,7 @@ var roll := 0.
 var pitch_speed := 0.
 var roll_speed := 0.
 var braking := false
+var rear_lock := 0.
 var suspension := preload("suspension.gd").new()
 
 func reset():
@@ -24,6 +25,7 @@ func reset():
 	pitch_speed = 0.
 	roll_speed = 0.
 	braking = false
+	rear_lock = 0.
 
 # Four axes of the oriented body and the city's axis-aligned obstacles.
 # One broad phase per step, independent of the number of wheels.
@@ -96,7 +98,7 @@ static func sweep_body(car, travel: Vector3, turn: float) -> float:
 	return maxf(0.,fraction-.002/maxf(.001,travel.length()+radius*absf(turn)))
 
 func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: Road):
-	var grip: float = GRIP[road]
+	var grip: float = GRIP[road]*car.spec.get("grip",1.)
 	# Winter tyres keep their advantage off dry tarmac only.
 	if car.spec.key=="country" and road in [Road.SNOW,Road.ICE]:
 		grip *= 1.18
@@ -104,7 +106,10 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	var turn := clampf(-stick.x,-1.,1.)
 	var old: float = car.velocity
 	var speed := absf(old)
-	braking = brake or request*old < -.075
+	# Rear lock builds and releases progressively. A stationary car stays
+	# stopped until release, with no reversal through zero.
+	rear_lock = move_toward(rear_lock,float(car.handbrake),dt*(6. if car.handbrake else 3.5))
+	braking = brake or car.handbrake or request*old < -.075
 	var demand := 0. if braking else request*(.36+.64*absf(request))
 	pedal = lerpf(pedal,demand,1.-exp(-dt*(22. if braking else 12.)))
 	var top := (27. if boost else 20.) if pedal>=0. else 7.
@@ -115,19 +120,22 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	var acceleration := 10.4-4.3*clampf(speed/top,0.,1.)
 	acceleration *= car.spec.power/pow(mass,.32)
 	acceleration *= 1.-absf(front-.5)*(1.-grip)*.39
-	if braking: acceleration = 12.8/pow(mass,.23)
-	elif absf(request)<.02: acceleration = 3.8
+	if braking:
+		acceleration = 12.8*car.spec.get("brake",1.)/pow(mass,.23)
+		if car.handbrake and not brake: acceleration *= .53
+	elif absf(request)<.02: acceleration = car.spec.get("coast",3.8)
 	car.velocity = move_toward(old,target,dt*grip*acceleration)
 	var v: float = (car.velocity+old)*.5
 	car.steering = move_toward(car.steering,turn*(.58+.42*absf(turn)),dt*4.1)
-	var ratio: float = 2.702/(car.spec.rear-car.spec.front)
+	var ratio: float = 2.702*car.spec.get("lock",1.)/(car.spec.rear-car.spec.front)
 	var lock := 1.-.39*smoothstep(5.,26.,speed)
 	var yaw_target: float = clampf(v*.163*ratio,-1.24,1.24)*car.steering*sqrt(grip)*lock
 	yaw_target *= 1.-front*.13*absf(pedal)*(1.-grip)
+	yaw_target *= 1.+.31*rear_lock*smoothstep(2.,8.,speed)
 	yaw_rate = lerpf(yaw_rate,yaw_target,1.-exp(-dt*(5.+8.*grip)/sqrt(mass)))
-	var slide := (1.-grip)*.34+(.15 if braking else .018)
+	var slide := maxf(0.,1.-grip)*.34+.28*rear_lock+(.15 if braking else .018)
 	var angle := -yaw_rate*slide*(1.+(.28-front)*.41)*smoothstep(2.,12.,speed)
-	slip = lerpf(slip,clampf(angle,-.245,.245),1.-exp(-dt*(4.+7.*grip)))
+	slip = lerpf(slip,clampf(angle,-.245-.118*rear_lock,.245+.118*rear_lock),1.-exp(-dt*(4.+7.*grip)))
 	var yaw: float = car.heading+yaw_rate*dt if speed>.05 else car.heading
 	var rear := Vector3(sin(yaw),0,cos(yaw))
 	var right := Vector3(rear.z,0,-rear.x)
@@ -160,9 +168,13 @@ func pose(car):
 		var wheel: Node3D = car.wheels[i]
 		var toe := 0.
 		if wheel.position.z<0.:
-			toe = (1.-.39*smoothstep(5.,26.,absf(car.velocity)))*car.steering*(.458-.093*car.steering*signf(wheel.position.x))
+			toe = car.spec.get("lock",1.)*(1.-.39*smoothstep(5.,26.,absf(car.velocity)))*car.steering*(.458-.093*car.steering*signf(wheel.position.x))
 		var compression := (tilt*Vector3(wheel.position.x,HEIGHT,wheel.position.z)).y-HEIGHT
 		var offset := suspension.floor_y[i]-suspension.heave
-		wheel.position.y = HEIGHT+clampf(offset-compression,-.068,.068)
+		var travel: float = car.spec.get("travel",.068)
+		# Solve for hub height in the tilted body basis. Under compression
+		# the wheel must not pass through a raised shoulder.
+		var lift := (offset-compression)/maxf(.9,tilt.y.y)
+		wheel.position.y = HEIGHT+maxf(-travel,lift)
 		wheel.basis = tilt.transposed()*Basis(Vector3.UP,toe)
 		wheel.get_child(0).rotation.x = -car.wheel_roll

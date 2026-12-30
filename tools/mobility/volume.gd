@@ -9,7 +9,7 @@ func _run():
 	var car := Car.new()
 	root.add_child(car)
 	car.configure(self)
-	for model in 4:
+	for model in car.Catalog.Fleet.size():
 		car.Catalog.mount(car,model)
 		car.position = Vector3.ZERO
 		var size: Vector3 = car.spec.extent
@@ -31,7 +31,7 @@ func _run():
 		for y in [.1,size.y+.1]:
 			solids.append([AABB(Vector3(-2.,y,-4.),Vector3(4.,.05,8.)),car])
 		assert(Car.Handling.sweep_body(car,Vector3.FORWARD*.42,0.)==1.)
-		var corner := Car.Handling.sweep_body(car,Vector3.FORWARD*.42,.02)
+		var corner := Car.Handling.sweep_body(car,Vector3.FORWARD*.42,maxf(.02,.045/size.z))
 		assert(corner>0. and corner<.5)
 		solids.clear()
 		var traffic := Traffic.new()
@@ -55,5 +55,5 @@ func _run():
 				else: assert(absf(car.position.z+result[road])<.01)
 		print(car.spec.key," stops 15m/s ",result)
 	car.free()
-	print("PASS swept pins, slot, turn, traffic, kerb, overhead and 32 stops")
+	print("PASS swept pins, slot, turn, traffic, kerb, overhead and 64 stops")
 	quit()

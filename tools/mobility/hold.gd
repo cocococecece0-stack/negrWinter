@@ -79,17 +79,18 @@ func _run():
 	car.park()
 	var counts := []
 	for lap in 4:
-		for i in [3,0,1,2]:
+		for i in [3,0,4,5,6,7,1,2]:
 			car.Catalog.mount(car,i)
 			for far in [true,false]:
 				car.coach.set_far(far)
-				assert((car.coach.lining.normal_texture==null)==far)
+				if car.spec.has("trim_atlas"): assert(car.coach.lining==car.coach.fabric)
+				else: assert((car.coach.lining.normal_texture==null)==far)
 				for part in car.coach.details:
 					if far and part.name not in ["BrakeL","BrakeR"]: assert(part.mesh==null)
 					else: assert(part.mesh and part.material_override)
 		counts.append(car.find_children("*","Node",true,false).size())
 	assert(counts.min()==counts.max())
-	print("PASS door interlock, cargo slide, straps, F5 restart, unsecured travel ",peak," m, 16 mounts, 32 LOD changes ",counts)
+	print("PASS door interlock, cargo slide, straps, F5 restart, unsecured travel ",peak," m, 32 mounts, 64 LOD changes ",counts)
 	game.free()
 	for i in 5: await process_frame
 	OS.delay_msec(160)

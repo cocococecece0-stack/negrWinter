@@ -91,6 +91,7 @@ func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
 			step = 0.
 			brake = true
 		else:
+			if next<along[i] or (along[i]<RUN+BEND and next>=RUN+BEND): _relief(i,eye)
 			along[i] = next
 			frames[i] = test
 		vans[i].basis = frames[i].basis
@@ -99,3 +100,27 @@ func advance(dt: float, gt, pedestrian: Vector3, wet: bool):
 			var mat := vans[i].material_override as ShaderMaterial
 			mat.set_shader_parameter("turn",float(remaining<9. and blink_clock<.37))
 			mat.set_shader_parameter("wheel_angle",.49*(1.-smoothstep(-.68,.9,remaining))*smoothstep(-BEND,-BEND+1.,remaining))
+
+# Reassign only outside the rendered radius on the remote turnaround.
+# Preserve the two moving obstacles, voice pool, lane times and transforms.
+const DUTY := [
+	["shuttle","compact","tourer","hatch"],
+	["hybrid","taxi","quattro","electric"]
+]
+const LACQUER := ["983c32","408279","d19738","435a77","827063"]
+var shifts := [0,0]
+
+func _relief(i: int, eye: Vector3):
+	if vans[i].visible or frames[i].origin.distance_squared_to(eye)<(LIMIT+8.)*(LIMIT+8.): return
+	shifts[i] = (shifts[i]+1)%DUTY[i].size()
+	models[i] = DUTY[i][shifts[i]]
+	var shell := Street.new(models[i],Visual.mobile(),Color(LACQUER[shifts[i]+i]),4.87)
+	shell.finish.set_shader_parameter("snow",0.)
+	bodies[i] = shell
+	shell.mount(vans[i],false)
+	vans[i].material_override = shell.finish
+	var hit := hulls[i].get_child(0) as CollisionShape3D
+	hit.shape.size = shell.dimensions
+	hit.position.y = shell.dimensions.y*.5
+	vans[i].get_child(0).scale = Vector3(shell.dimensions.x/2.22,1.,shell.dimensions.z/4.88)
+	flags[i] = -1

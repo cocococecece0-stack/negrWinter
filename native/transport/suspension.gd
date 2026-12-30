@@ -56,7 +56,8 @@ func update(car, dt: float):
 		bank = bank_target
 		slope = pitch_target
 	else:
-		velocity += ((mean-heave)*218.-velocity*23.)*dt
+		var spring: float = car.spec.get("spring",1.)
+		velocity += ((mean-heave)*218.*spring-velocity*23.*sqrt(spring))*dt
 		heave = clampf(heave+dt*velocity,mean-.047,mean+.047)
 		bank = lerpf(bank,bank_target,1.-exp(-dt*11.))
 		slope = lerpf(slope,pitch_target,1.-exp(-dt*11.))
