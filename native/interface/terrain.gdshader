@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled;
 uniform sampler2D survey : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool base_only = false;
 uniform vec4 bounds;
 uniform vec4 inset;
 uniform float metres;
@@ -20,7 +21,7 @@ void fragment() {
 	if (plan.x>inset.x && plan.y>inset.y && plan.x<inset.z && plan.y<inset.w) {
 		discard;
 	}
-	vec3 base = texture(survey, UV).rgb;
+	vec3 base = base_only ? COLOR.rgb : texture(survey, UV).rgb;
 	// Resolve surveyed roads once they are several screen pixels wide.
 	float near_ink = 1.-smoothstep(1.6,6.,metres);
 	base = mix(base,vec3(.023,.046,.072),near_ink*lane);

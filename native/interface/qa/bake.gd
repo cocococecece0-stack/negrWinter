@@ -6,8 +6,9 @@ const S=preload("res://native/country/section.gd")
 const Forest=preload("res://native/country/woodland.gd")
 const Grids=preload("res://native/interface/geography.gd")
 const Road=preload("res://native/interface/navigation.gd")
-const N:=1536
-const TARGET:="res://native/interface/survey.res"
+const Contract=preload("survey_contract.gd")
+const N:=Contract.EDGE
+const TARGET:=Contract.PLATE
 var ink:=Image.create(N,N,false,Image.FORMAT_RGBA8)
 var scale:=float(N)/G.WORLD.size.x
 var marks:={}
@@ -123,12 +124,55 @@ func index_towns():
 					if k.x!=0 or posmod(hash(cell),5)==1: ids.append(i)
 				elif not highest.has(cell) or highest[cell][0]<score: highest[cell]=[score,i]
 			for win in highest.values(): ids.append(win[1])
+			ids.sort()
 			keep.append(ids)
 			tall+=ids.size()
 		marks[k]=keep
 
+func stop(message:String):
+	printerr("SURVEY_INVALID ",message,". Rebuild with godot --headless -s native/interface/qa/bake.gd")
+	quit(3)
+
+func negative(plate:Texture2D,mesh:Mesh) -> bool:
+	var info:Dictionary=plate.get_meta("manifest")
+	var real:Dictionary=info.inputs
+	for key in [Contract.MESH,Contract.BASIN,"res://native/interface/navigation.gd","res://native/country/woodland.gd"]:
+		var single:=real.duplicate()
+		single[key]="0".repeat(64)
+		if key not in Contract.compare(info,single): return false
+	var legacy:=info.duplicate()
+	legacy.schema-=1
+	if "schema" not in Contract.compare(legacy,real): return false
+	var ids:Dictionary=plate.get_meta("dominants").duplicate(true)
+	var first:Vector3i=ids.keys()[0]
+	var towns:Dictionary=mesh.get_meta("towns")
+	ids[first][0]=PackedInt32Array([towns[first][0].size()])
+	if "offset" not in Contract.indices(ids,towns,true): return false
+	if Contract.valid_point(Vector3.INF) or Contract.valid_point(Vector3(G.WORLD.end.x+5.,0,0)): return false
+	print("NEGATIVE_PASS wrong SHA / shore / road / forest / schema / offset / bounds")
+	return true
+
 func _initialize():
 	G.prepare()
+	var mesh:Mesh=load(Contract.MESH)
+	var args:=OS.get_cmdline_user_args()
+	if "--verify" in args or "--negative" in args:
+		var existing:Texture2D=load(TARGET)
+		var error:=Contract.verify(existing,mesh,true)
+		if error:
+			stop(error)
+			return
+		if "--negative" in args and not negative(existing,mesh):
+			stop("negative case accepted")
+			return
+		print("SURVEY_OK ",existing.get_meta("manifest").content," source=",existing.get_meta("source"))
+		quit()
+		return
+	var inputs:=Contract.inputs()
+	for key in inputs:
+		if inputs[key]=="":
+			stop("missing "+key)
+			return
 	relief()
 	woods()
 	settlements()
@@ -136,7 +180,20 @@ func _initialize():
 	ink.generate_mipmaps()
 	var plate:=ImageTexture.create_from_image(ink)
 	plate.set_meta("dominants",marks)
-	plate.set_meta("source",FileAccess.get_sha256("res://native/country/relief.res"))
-	assert(ResourceSaver.save(plate,TARGET,ResourceSaver.FLAG_COMPRESS)==OK)
+	plate.set_meta("source",inputs[Contract.MESH])
+	var summary:=Contract.manifest(ink,marks,inputs)
+	plate.set_meta("manifest",summary)
+	var temp:=TARGET.get_basename()+".building.res"
+	if ResourceSaver.save(plate,temp,ResourceSaver.FLAG_COMPRESS)!=OK:
+		stop("write failed")
+		return
+	var reopened:Texture2D=ResourceLoader.load(temp,"",ResourceLoader.CACHE_MODE_IGNORE)
+	var problem:=Contract.verify(reopened,mesh,true)
+	if problem or DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(TARGET))!=OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+		stop(problem if problem else "replace failed")
+		return
 	print("SURVEY ",roots," actual stems, ",count," footprints, ",tall," overview transforms")
+	print(JSON.stringify(summary))
+	print("SURVEY_OK ",summary.content," SHA256 ",FileAccess.get_sha256(TARGET))
 	quit()

@@ -46,16 +46,22 @@ static func datum(at:Vector2,r:float) -> float:
 const Geo=preload("../country/geo.gd")
 var strips:MeshInstance3D
 var plate:Texture2D
+const Survey=preload("qa/survey_contract.gd")
+var fallback:=false
 
 func landscape(offset:Vector3,inset:=Rect2()):
 	if not basin:
 		Geo.prepare()
 		basin=MeshInstance3D.new()
-		basin.mesh=load("res://native/country/relief.res")
-		plate=load("res://native/interface/survey.res")
+		basin.mesh=load(Survey.MESH)
+		if ResourceLoader.exists(Survey.PLATE):
+			plate=load(Survey.PLATE) as Texture2D
+		fallback=not Survey.available(plate,basin.mesh)
+		if fallback: plate=null
 		var ink:=ShaderMaterial.new()
 		ink.shader=preload("terrain.gdshader")
-		ink.set_shader_parameter("survey",plate)
+		ink.set_shader_parameter("base_only",fallback)
+		if plate: ink.set_shader_parameter("survey",plate)
 		var rect:=Geo.WORLD
 		ink.set_shader_parameter("bounds",Vector4(rect.position.x,rect.position.y,rect.size.x,rect.size.y))
 		basin.material_override=ink
@@ -77,7 +83,7 @@ func whole(locks:Array):
 	landscape(offset)
 	for obj in batches: obj.position=-offset
 	var towns:Dictionary=basin.mesh.get_meta("towns")
-	var dominants:Dictionary=plate.get_meta("dominants")
+	var dominants:Dictionary={} if fallback else plate.get_meta("dominants")
 	for k:Vector3i in towns:
 		if not region.intersects(Rect2(k.y*400,k.z*400,400,400).grow(68)): continue
 		for i in 3:
@@ -86,6 +92,11 @@ func whole(locks:Array):
 				for n in range(0,source.size(),16):
 					var p:=Vector2(source[n+3],source[n+11])-Geo.xz(Geo.SHIFT[3])
 					if p.y==-12. and locks.has(p+Vector2(0,4)) or p.y==70. and locks.has(p): continue
+					buffers[i].append_array(source.slice(n,n+16))
+					count+=1
+			elif lod==3 and fallback and k.x==0:
+				# Only current transforms. Never reuse offsets into a different mesh.
+				for n in range(0,source.size(),64):
 					buffers[i].append_array(source.slice(n,n+16))
 					count+=1
 			elif lod==3 and dominants.has(k):
