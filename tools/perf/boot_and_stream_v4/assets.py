@@ -69,6 +69,7 @@ def deps(start):
         seen.add(p)
         if p.suffix not in ('.gd','.tscn','.tres','.gdshader','.gdshaderinc'): continue
         names=re.findall(r'(?:preload\(\s*|\bpath=|#include\s+)"([^"]+)"',p.read_text())
+        if p.name=='shell.gd': names.append('res://platform/ios_launch/compass-768.png')
         for target in names:
             file=root/target[6:] if target.startswith('res://') else p.parent/target
             if file.is_file(): todo.append(file.resolve())

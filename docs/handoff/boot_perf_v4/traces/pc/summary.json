@@ -1,0 +1,100 @@
+{
+  "A": {
+    "attempts": 0,
+    "ok": 0,
+    "failed": [],
+    "first_draw_ms": null,
+    "world_draw_ms": null,
+    "accepted_ms": null,
+    "first_tick_ms": null,
+    "world_tick_ms": null,
+    "main_ready_enter..city_built_ms": null,
+    "activation_start..activation_end_ms": null,
+    "scene_active..world_draw_ms": null,
+    "link_start..link_end_ms": null,
+    "interval_ms": null,
+    "primitives": null,
+    "draws": null,
+    "gpu_bytes": null,
+    "static": null
+  },
+  "B": {
+    "attempts": 1,
+    "ok": 1,
+    "failed": [],
+    "first_draw_ms": {
+      "n": 1,
+      "median": 1624.324,
+      "p95": 1624.324,
+      "worst": 1624.324
+    },
+    "world_draw_ms": {
+      "n": 1,
+      "median": 42271.069,
+      "p95": 42271.069,
+      "worst": 42271.069
+    },
+    "accepted_ms": {
+      "n": 1,
+      "median": 42295.172,
+      "p95": 42295.172,
+      "worst": 42295.172
+    },
+    "first_tick_ms": null,
+    "world_tick_ms": null,
+    "main_ready_enter..city_built_ms": {
+      "n": 1,
+      "median": 6016.679,
+      "p95": 6016.679,
+      "worst": 6016.679
+    },
+    "activation_start..activation_end_ms": {
+      "n": 1,
+      "median": 7607.0,
+      "p95": 7607.0,
+      "worst": 7607.0
+    },
+    "scene_active..world_draw_ms": {
+      "n": 1,
+      "median": 32080.354,
+      "p95": 32080.354,
+      "worst": 32080.354
+    },
+    "link_start..link_end_ms": {
+      "n": 1,
+      "median": 590.472,
+      "p95": 590.472,
+      "worst": 590.472
+    },
+    "interval_ms": {
+      "n": 1,
+      "median": 24673.299,
+      "p95": 24673.299,
+      "worst": 24673.299
+    },
+    "primitives": {
+      "n": 1,
+      "median": 1783929,
+      "p95": 1783929,
+      "worst": 1783929
+    },
+    "draws": {
+      "n": 1,
+      "median": 1596,
+      "p95": 1596,
+      "worst": 1596
+    },
+    "gpu_bytes": {
+      "n": 1,
+      "median": 365775136,
+      "p95": 365775136,
+      "worst": 365775136
+    },
+    "static": {
+      "n": 1,
+      "median": 116730412,
+      "p95": 116730412,
+      "worst": 116730412
+    }
+  }
+}

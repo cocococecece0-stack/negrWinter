@@ -1,7 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://native/core/boot/shell.gd" id="1"]
-[ext_resource type="Texture2D" path="res://platform/ios_launch/compass-768.png" id="2"]
 
 [node name="BootShell" type="Control"]
 layout_mode = 3
@@ -24,7 +23,6 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-texture = ExtResource("2")
 expand_mode = 1
 stretch_mode = 5
 
@@ -40,13 +38,13 @@ theme_override_constants/separation = 9
 [node name="Title" type="Label" parent="Message"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.847, 0.706, 0.424, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 20
 text = "negrWinter"
 horizontal_alignment = 1
 
 [node name="Status" type="Label" parent="Message"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "Подготовка"
 horizontal_alignment = 1
 autowrap_mode = 2

@@ -6,14 +6,14 @@
   },
   "missing": [],
   "shell": {
-    "native/core/boot/BootShell.tscn": 1584,
-    "native/core/boot/entry.gd": 1980,
-    "native/core/boot/shell.gd": 6067,
+    "native/core/boot/BootShell.tscn": 1469,
+    "native/core/boot/entry.gd": 2202,
+    "native/core/boot/shell.gd": 6258,
     "native/release/atomic.gd": 1988,
     "native/release/profile.gd": 2797,
     "platform/ios_launch/compass-768.png": 29593
   },
-  "shell_bytes": 44009,
+  "shell_bytes": 44307,
   "main_files": 162,
   "main_bytes": 4515667,
   "main_top": [

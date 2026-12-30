@@ -1,5 +1,5 @@
 """Prepare disposable editor projects. All game inputs and settings are isolated."""
-import argparse, csv, hashlib, json, os, platform, shutil, statistics, subprocess, tempfile, threading, time
+import argparse, csv, hashlib, json, os, platform, shutil, subprocess, tempfile, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -61,7 +61,8 @@ def trial(args, label, dst, out):
     if args.warmup: cmd.append('--boot-warmup')
     rows = []
     with tempfile.TemporaryDirectory() as tmp, out.with_suffix('.log').open('w') as log:
-        env = dict(os.environ, XDG_DATA_HOME=tmp,XDG_CONFIG_HOME=tmp,BOOT_SHOTS=shots,BOOT_SECONDS=str(args.seconds))
+        home = str(dst.parent/('user'+label[-1])) if args.reuse_home else tmp
+        env = dict(os.environ, XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,BOOT_SHOTS=shots,BOOT_SECONDS=str(args.seconds))
         t0=time.monotonic_ns()
         p = subprocess.Popen(cmd,cwd=dst,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         deadline = threading.Timer(args.timeout, p.kill)
@@ -95,11 +96,13 @@ def run():
     ap.add_argument('--timeout',type=int,default=180)
     for flag in ('shots','overlay','warmup'):
         ap.add_argument('--'+flag,action='store_true')
+    ap.add_argument('--reuse-home',action='store_true')
     args=ap.parse_args()
     args.out.mkdir(parents=True,exist_ok=False)
     info=dict(host=platform.platform(),editor=hashlib.sha256(Path(GODOT).read_bytes()).hexdigest(),
               version=subprocess.check_output([GODOT,'--version'],text=True).strip(),order=args.order,
-              cache='process-cold, preimported, empty user data, OS cache uncontrolled, shader cache reused per arm',
+              cache='process-cold, preimported, OS cache uncontrolled, project shader cache reused per arm, shared driver cache',
+              user_data='reused within arm' if args.reuse_home else 'fresh',
               cpu=next((s for s in Path('/proc/cpuinfo').read_text().splitlines() if 'model name' in s),'unknown'))
     (args.out/'machine.json').write_text(json.dumps(info,indent=2))
     records=[]

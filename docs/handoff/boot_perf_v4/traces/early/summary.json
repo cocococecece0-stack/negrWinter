@@ -1,0 +1,150 @@
+{
+  "A": {
+    "attempts": 5,
+    "ok": 5,
+    "failed": [],
+    "first_draw_ms": {
+      "n": 5,
+      "median": 28167.683,
+      "p95": 35194.539,
+      "worst": 35194.539
+    },
+    "world_draw_ms": {
+      "n": 5,
+      "median": 28169.047,
+      "p95": 35194.696,
+      "worst": 35194.696
+    },
+    "accepted_ms": {
+      "n": 5,
+      "median": 28173.556,
+      "p95": 35205.034,
+      "worst": 35205.034
+    },
+    "first_tick_ms": null,
+    "world_tick_ms": null,
+    "main_ready_enter..city_built_ms": {
+      "n": 5,
+      "median": 5809.858,
+      "p95": 7169.515,
+      "worst": 7169.515
+    },
+    "activation_start..activation_end_ms": null,
+    "scene_active..world_draw_ms": {
+      "n": 5,
+      "median": 18382.841,
+      "p95": 24269.069,
+      "worst": 24269.069
+    },
+    "link_start..link_end_ms": null,
+    "interval_ms": {
+      "n": 54,
+      "median": 848.019,
+      "p95": 1777.281,
+      "worst": 4562.55
+    },
+    "primitives": {
+      "n": 5,
+      "median": 1384992,
+      "p95": 1384992,
+      "worst": 1384992
+    },
+    "draws": {
+      "n": 5,
+      "median": 847,
+      "p95": 849,
+      "worst": 849
+    },
+    "gpu_bytes": {
+      "n": 5,
+      "median": 324291568,
+      "p95": 324291568,
+      "worst": 324291568
+    },
+    "static": {
+      "n": 5,
+      "median": 110037884,
+      "p95": 110040676,
+      "worst": 110040676
+    }
+  },
+  "B": {
+    "attempts": 5,
+    "ok": 5,
+    "failed": [],
+    "first_draw_ms": {
+      "n": 5,
+      "median": 1259.418,
+      "p95": 1443.281,
+      "worst": 1443.281
+    },
+    "world_draw_ms": {
+      "n": 5,
+      "median": 29313.336,
+      "p95": 53247.28,
+      "worst": 53247.28
+    },
+    "accepted_ms": {
+      "n": 5,
+      "median": 29340.5,
+      "p95": 53265.992,
+      "worst": 53265.992
+    },
+    "first_tick_ms": null,
+    "world_tick_ms": null,
+    "main_ready_enter..city_built_ms": {
+      "n": 5,
+      "median": 7066.566,
+      "p95": 8199.145,
+      "worst": 8199.145
+    },
+    "activation_start..activation_end_ms": {
+      "n": 5,
+      "median": 9030.025,
+      "p95": 11441.355,
+      "worst": 11441.355
+    },
+    "scene_active..world_draw_ms": {
+      "n": 5,
+      "median": 16759.194,
+      "p95": 38976.784,
+      "worst": 38976.784
+    },
+    "link_start..link_end_ms": {
+      "n": 5,
+      "median": 802.323,
+      "p95": 1055.665,
+      "worst": 1055.665
+    },
+    "interval_ms": {
+      "n": 41,
+      "median": 942.292,
+      "p95": 1991.153,
+      "worst": 16999.947
+    },
+    "primitives": {
+      "n": 5,
+      "median": 1384992,
+      "p95": 1419314,
+      "worst": 1419314
+    },
+    "draws": {
+      "n": 5,
+      "median": 847,
+      "p95": 871,
+      "worst": 871
+    },
+    "gpu_bytes": {
+      "n": 5,
+      "median": 328748016,
+      "p95": 330204112,
+      "worst": 330204112
+    },
+    "static": {
+      "n": 5,
+      "median": 110350320,
+      "p95": 110386101,
+      "worst": 110386101
+    }
+  }
+}

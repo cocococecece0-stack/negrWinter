@@ -27,6 +27,8 @@ var probe: Node
 @onready var retry: Button = $Message/Retry
 
 func _ready():
+	# Do not pin the splash atlas through SceneTree's retained startup PackedScene.
+	$Compass.texture = ResourceLoader.load("res://platform/ios_launch/compass-768.png")
 	probe = get_node_or_null("/root/BootProbe")
 	retry.pressed.connect(restart)
 	_mark("shell_ready")
@@ -176,6 +178,7 @@ func _activate():
 	main_script = null
 	loaded.clear()
 	hide()
+	$Compass.texture = null
 	set_process(false)
 	_mark("activation_end")
 	if not is_instance_valid(world) or tree.current_scene != world:

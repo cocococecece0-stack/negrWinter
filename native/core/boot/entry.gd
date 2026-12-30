@@ -14,7 +14,12 @@ const REQUIRED := [
 	"res://assets/detail/white_sandstone_bricks_arm_2k.jpg",
 	"res://assets/detail/cobblestone_floor_03_diff_2k.jpg",
 	"res://assets/detail/cobblestone_floor_03_nor_gl_2k.jpg",
-	"res://assets/detail/cobblestone_floor_03_arm_2k.jpg", WORLD
+	"res://assets/detail/cobblestone_floor_03_arm_2k.jpg",
+	"res://assets/scans/fire_hydrant.glb",
+	"res://assets/scans/painted_wooden_bench.glb",
+	"res://assets/scans/metal_trash_can.glb",
+	"res://assets/scans/coast_rocks_03.glb",
+	"res://assets/scans/concrete_road_barrier.glb", WORLD
 ]
 
 # No rename, migration, recovery or writes here. DiskProfile.read is the sole
