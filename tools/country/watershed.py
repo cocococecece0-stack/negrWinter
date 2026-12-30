@@ -91,6 +91,15 @@ def basin(x,z):
     branches=abs(x-750+92*np.sin(z/197)+21*spur+8*ledges)
     y-=np.maximum(y+39,0)*smooth(6330,6820,z)*smooth(8170,7720,z)*smooth(131,28,branches)
     y+=near_sea*smooth(-52,-37,y)*smooth(-20,-31,y)*(1.1*ledges+.47*loose)
+    # The outer reef is part of the surveyed land (including collision).
+    # A string of eroded stacks follows the old fault beyond the lighthouse.
+    reef=np.maximum.reduce([gauss(u,v,1760,8590,355,185),gauss(u,v,2090,8650,260,160),
+                  gauss(u,v,525,8430,251,125),gauss(u,v,1220,8800,175,118),
+                  gauss(u,v,3060,8500,390,205),gauss(u,v,3985,8200,144,183)])
+    y+=smooth(.05,.38,reef)*np.maximum(0.,-88+reef*124+smooth(.04,.55,reef)*(7*hill+6*spur+3*ledges+1.6*loose)-y)
+    # Coalescing headlands, not a circular pedestal under the watch tower.
+    granite=np.maximum(gauss(x,z,1141,8199,71,44),gauss(x,z,981,8252,44,63))
+    y+=smooth(.05,.23,granite)*np.maximum(0.,-58.+granite*51.+granite*(4*ledges+2.5*loose)-y)
     # Fractured scarps. The ravine does not follow a single smooth V profile.
     lip=smooth(250,124,gorge)*smooth(44,84,gorge)*smooth(2000,2630,z)*smooth(3650,3100,z)
     bedding=y+u*.079-v*.007+ledges*1.97
@@ -99,7 +108,10 @@ def basin(x,z):
     fade=np.ones_like(y)
     for a,b,c,d,h,r in [(-3050,-2050,5050,6050,0,505),(-3650,7050,-1550,9150,-32,315),(3250,7200,3750,7900,-32,305),(5950,2900,6300,3150,68,175)]:
         dist=np.hypot(np.maximum(0,np.maximum(a-x,x-c)),np.maximum(0,np.maximum(b-z,z-d)))
-        y=h+(y-h)*smooth(0,r,dist)
+        # Preserve each urban boundary exactly, vary the *outer* transition.
+        # A wooded apron and outwash replace the uniform flat buffer.
+        reach_scale=np.clip(1.+.18*hill+.09*spur,.51,1.38)
+        y=h+(y-h)*smooth(0,r*reach_scale,dist)
         fade=np.minimum(fade,smooth(4,48,dist))
     for a,b,h in [(-1210,6250,-6),(1040,8180,-23),(5970,4090,218),(180,7160,-31),(5730,2620,7),(-1630,6970,-21),(4260,7860,-22)]:
         # Limit the construction cut to the building pad. The inherited
@@ -123,10 +135,22 @@ def basin(x,z):
     for fx,fz in foundations:
         terrain_weight=np.minimum(terrain_weight,smooth(8,17,np.hypot(x-fx,z-fz)))
     y+=earth*terrain_weight*(1+fault*.56)*smooth(-35,-20,y)
+    # Paired windbreaks frame the last junction. The original threshold
+    # and through line remain open, with wind-scoured drifts on the lee side.
+    y+=terrain_weight*(gauss(x,z,-1171,6282,14,47)*3.9+gauss(x,z,-1260,6227,45,11)*3.3)
+    y+=terrain_weight*gauss(x,z,1047,8192,105,73)*(ledges*1.49+loose*.53)
     # Drowned terrace. Keep the spur dry, with two submerged lanes and
     # a disused approach opposite the west bank.
     flood=np.hypot((x-176)*.82,z-7196)
     y+=(-35.2-y)*smooth(100,41,flood)
+    # Discontinuous silt shelves, islands and shallow channels around the
+    # flooded lots. Retain the dock footings and the existing drivable spur.
+    delta_weight=smooth(213.,72.,flood)
+    berm=abs(x-175.+6*spur+4*ledges)
+    toe=-33.68+1.32*ledges+.54*loose+.78*spur+.45*hill
+    y+=(np.maximum(y,toe)-y)*delta_weight*smooth(13,29,berm)*smooth(110,66,berm)
+    for a,b in [(148,7180),(144,7158),(214,7164),(222,7194),(131,7217)]:
+        y+=(np.minimum(y,-35.)-y)*smooth(11,5,np.hypot(x-a,z-b))
     # Grade shoulders along track, leave rivers and the gorge below viaducts.
     ds,ix=tree.query(np.c_[x.ravel(),z.ravel()],distance_upper_bound=112,workers=3)
     near=ix<len(beds)
@@ -139,6 +163,10 @@ def basin(x,z):
     wash=np.exp(-((distance-5.8)/2.45)**2)*smooth(1.2,5.,distance)*.46
     spoil=earth.ravel()[near]*smooth(4,21,distance)*(.38+.41*fault.ravel()[near])
     verge=(spoil-wash)*terrain_weight.ravel()[near]
+    # Split the compacted bank into a firm crown, eroded toe and damp
+    # ditch. Do not run a constant-height ruler down either verge.
+    toe=smooth(4.,11.,distance)*smooth(20.,12.,distance)*(.31+.21*spur.ravel()[near])
+    verge+=toe*terrain_weight.ravel()[near]
     y.flat[near]=y.ravel()[near]*(1-ramp)+(deck-.24+verge)*ramp
     # Cut through ridge shoulders underneath the deck. The rail overpass
     # must not bring its formation or an abutment through the car lane.
@@ -152,7 +180,9 @@ def basin(x,z):
 with (D/'height.tmp').open('wb') as f:
     for j in range(0,2401,80):
         x,z=np.meshgrid(np.arange(-4950,7051,5.),np.arange(-2650+j*5,min(9351,-2650+(j+80)*5),5.))
-        f.write(np.round((basin(x,z)+256)*40).astype('<u2').tobytes())
+        heights=basin(x,z)
+        assert heights.min()>-256 and heights.max()<1382
+        f.write(np.round((heights+256)*40).astype('<u2').tobytes())
 
 
 # Shared 10 m ecology channels sampled by terrain, planting and the map.
@@ -183,3 +213,10 @@ out=np.stack((frost,wet,grove,occ),axis=-1)
 # Tide is -32.68. Retain a 2.32 m dry buffer to interpolate shoals.
 bed=np.fromfile(D/'height.tmp','<u2').astype(np.float32)*.025-256.
 np.clip(np.rint((-30.-bed)*12.),0,255).astype('u1').tofile(D/'seabed.tmp')
+
+# Every point below tide votes for its 50 m patch, shared edges included.
+# Dilate one cell so waves also cover coarser LOD shore interpolation.
+from scipy.ndimage import maximum_filter
+submerged=(bed.reshape(2401,2401)<-32.42)
+shore_map=maximum_filter(submerged,size=31)[5::10,5::10]
+shore_map.astype('u1').tofile(D/'water.tmp')

@@ -26,33 +26,29 @@ func bake():
 	board=B.new()
 	root.add_child(board)
 	board.lod=1
-	for z in range(241):
-		for x in range(241):
-			var a:=x*50-4950
-			var b:=z*50-2650
-			var h:=G.sample(a,b)
-			var n:=Vector3(G.sample(a-25,b)-G.sample(a+25,b),50,G.sample(a,b-25)-G.sample(a,b+25)).normalized()
-			var soil:=G.field(a,b)
-			var tone:=Color("8b815f").lerp(Color("4f7258"),soil.g).lerp(Color("254d42"),soil.b)
-			tone=tone.lerp(Color("716b64"),smoothstep(.08,.48,1.-n.y))
-			tone=tone.lerp(Color("d9e0dd"),soil.r*(1.-.58*soil.b)).darkened(soil.a*.29)
-			var region:=G.inside(Vector2(a,b))
-			if region>=0: tone=[Color("879796"),Color("9c8779"),Color("537b79"),Color("736c7c")][region]
-			tone=tone.darkened(.52*(1.-maxf(0.,n.dot(Vector3(-.7,.55,.45).normalized()))))
-			vertex(Vector3(a,h,b),tone)
+	var shelf:=preload("shelf.gd").new()
+	shelf.bake()
+	# Draw a ragged, low-contrast fringe beyond the playable perimeter.
+	# Keep the same world projection as the registered road centrelines.
+	const RIM=14
+	const GRID=241+2*RIM
+	for z in GRID:
+		for x in GRID:
+			var a:=(x-RIM)*50-4950
+			var b:=(z-RIM)*50-2650
+			var ink:=shelf.image.get_pixel((x-RIM)*2+shelf.BORDER,(z-RIM)*2+shelf.BORDER)
+			var outside:=Vector2(a,b).distance_to(Vector2(a,b).clamp(G.WORLD.position,G.WORLD.end))
+			var weather:=smoothstep(0.,655.+sin(a*.009+b*.017)*107.,outside)
+			var tone:=Color(ink.r,ink.g,ink.b)
+			if ink.a<G.SEA:
+				tone=Color("407379").lerp(Color("21475f"),smoothstep(0.,28.,G.SEA-ink.a)).srgb_to_linear()
+			tone=tone.lerp(Color("25323d").srgb_to_linear(),weather)
+			var h:=maxf(ink.a,G.SEA)
+			xyz.append(Vector3(a,h,b))
+			colors.append(tone)
 			if x and z:
 				var i:=xyz.size()-1
-				join(i-242,i-241,i-1,i)
-	var surface:=[]
-	surface.resize(Mesh.ARRAY_MAX)
-	surface[Mesh.ARRAY_VERTEX]=xyz.duplicate()
-	surface[Mesh.ARRAY_COLOR]=colors.duplicate()
-	surface[Mesh.ARRAY_INDEX]=indices.duplicate()
-	var ridges:=ArrayMesh.new()
-	ridges.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,surface)
-	assert(ResourceSaver.save(ridges,"res://native/country/ridges.res",ResourceSaver.FLAG_COMPRESS)==OK)
-	var sea:=G.SEA
-	quad(Vector3(-4950,sea,-2650),Vector3(7050,sea,-2650),Vector3(-4950,sea,9350),Vector3(7050,sea,9350),Color("23516a"))
+				join(i-GRID-1,i-GRID,i-1,i)
 	for j in G.tracks.size():
 		var path:=G.tracks[j]
 		var rail:=j>=11
@@ -76,8 +72,14 @@ func bake():
 					var river:=f==2 and k.y==0 and axis==Vector3.RIGHT
 					var center:=at+Vector3.UP*(.45 if river else 1.)
 					var u:=axis*50.
-					var v:=Vector3.UP.cross(axis)*(10. if river else 5.)
-					quad(center-u-v,center+u-v,center-u+v,center+u+v,Color("194f63") if river else Color("505d60"))
+					# Thin secondary streets at world scale, preserve all lanes
+					# and their true centre, accent long through routes.
+					var span:=k.y if axis==Vector3.RIGHT else k.x
+					var main:=posmod(span,10)==0
+					var weight:=5.2 if main else 2.1
+					var v:=Vector3.UP.cross(axis)*(10. if river else weight)
+					var asphalt:=Color("535e61") if main else Color("858e92")
+					quad(center-u-v,center+u-v,center-u+v,center+u+v,Color("194f63") if river else asphalt)
 			board.parcels(k)
 			if f==3:
 				board.block(k.x*100.,23.,38.,46.,8.,-8.,Color("84746a"))

@@ -69,9 +69,7 @@ func _materials():
 		formation.set_shader_parameter("street"+plate,city.basic.get_shader_parameter("asphalt"+plate) if plate!="_arm" else load("res://assets/pbr_library/asphalt_02_arm_1k.jpg"))
 	for mat in [land,formation]: mat.set_shader_parameter("shift",G.SHIFT[frame])
 	water=MeshInstance3D.new()
-	var plane:=PlaneMesh.new()
-	plane.size=G.WORLD.size
-	water.mesh=plane
+	water.mesh=G.data.get_meta("water")
 	var sea:=ShaderMaterial.new()
 	sea.shader=load("res://native/country/sea.gdshader")
 	sea.set_shader_parameter("relief",land.get_shader_parameter("basalt_n"))
