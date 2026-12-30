@@ -140,6 +140,7 @@ func passage(dt: float, hero, camera: Camera3D):
 		if hit!=null: eye = hit.lerp(focus,.05)
 	camera.position = eye
 	if eye.distance_squared_to(focus)>.001: camera.look_at(focus)
+	coach.pilot(not hero.visible)
 	if not swinging: passage_side = 0
 
 func hinges(dt: float):
@@ -218,6 +219,7 @@ func restore(data: Variant) -> bool:
 	occupied = data.get("aboard")==true
 	preferred_view = data.get("view")==true
 	cockpit = occupied and preferred_view
+	coach.pilot(occupied)
 	return occupied
 
 

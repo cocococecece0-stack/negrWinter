@@ -80,6 +80,8 @@ func build(vehicle,model: Dictionary):
 	_maps(false)
 	screen.shader = preload("res://assets/transport/road/fittings/rain.gdshader")
 	screen.set_shader_parameter("slope",spec.slope)
+	screen.set_shader_parameter("phase",0.)
+	screen.set_shader_parameter("wet",0.)
 	screen.set_shader_parameter("hinge",spec.blade)
 	lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_part("Coach",car.paint,live)
@@ -212,6 +214,7 @@ func click():
 	shutter.play()
 
 func sync(dt: float):
+	pilot(car.occupied and not car.swinging)
 	var speed := clampi(roundi(absf(car.velocity)*3.6),0,999)
 	if last_speed!=speed:
 		fabric.set_shader_parameter("kmh",speed)
@@ -334,3 +337,86 @@ func advance_bay(dt: float, walker: Vector3):
 	if target==travel or not _bay_clear(walker): return
 	travel = move_toward(travel,target,dt)
 	_pose_bay()
+
+# Use the actual campaign suit, helmet and gloves. Share the existing GPU
+# meshes and skin. Only the seated ten-bone pose belongs to the car.
+var driver: Skeleton3D
+var helmet: MeshInstance3D
+var gloves: Array[MeshInstance3D] = []
+var grip_angle := INF
+
+func _wear(source: MeshInstance3D) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = source.mesh
+	part.material_override = source.material_override
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	driver.add_child(part)
+	return part
+
+func _accessory(joint: Node3D) -> MeshInstance3D:
+	for child in joint.get_children():
+		if child is MeshInstance3D: return _wear(child)
+	return null
+
+func _seat(hero):
+	var suit: Skeleton3D = hero.rig
+	driver = Skeleton3D.new()
+	driver.name = "Driver"
+	live.add_child(driver)
+	for i in suit.get_bone_count():
+		driver.add_bone(suit.get_bone_name(i))
+		driver.set_bone_parent(i,suit.get_bone_parent(i))
+		driver.set_bone_rest(i,suit.get_bone_rest(i))
+	driver.reset_bone_poses()
+	var mesh := _wear(hero.rig.mesh_node)
+	mesh.skin = hero.rig.mesh_node.skin
+	mesh.skeleton = ^".."
+	mesh.custom_aabb = AABB(Vector3(-.42,-.28,-.93),Vector3(.84,2.18,1.24))
+	var hip: Vector3 = spec.seat+Vector3(0,.302,-.025)
+	driver.set_bone_pose_position(0,hip)
+	driver.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,-.105))
+	helmet = _accessory(hero.head)
+	helmet.position = hip+Vector3(0,.583,.039)
+	helmet.rotation.x = -.052
+	for i in 2:
+		var side := "L" if i==0 else "R"
+		var thigh := driver.find_bone("Thigh"+side)
+		driver.set_bone_pose_rotation(thigh,Quaternion(Vector3.RIGHT,1.807))
+		driver.set_bone_pose_rotation(driver.find_bone("Shin"+side),Quaternion(Vector3.RIGHT,-1.187))
+		gloves.append(_accessory(hero.arms[i][1]))
+
+func pilot(show_driver: bool):
+	if not show_driver:
+		if driver and driver.visible: driver.hide()
+		return
+	if not driver:
+		var hero = car.get_parent().get("hero")
+		if not hero or not hero.is_node_ready() or not hero.get("rig"): return
+		_seat(hero)
+	driver.show()
+	helmet.visible = not car.cockpit
+	# Slide the grip along the rim at full lock instead of crossing wrists.
+	var angle := clampf(car.column.rotation.z,-.46,.46)
+	if absf(angle-grip_angle)<.002: return
+	grip_angle = angle
+	var spine := driver.get_bone_global_pose(1)
+	for i in 2:
+		var side := "L" if i==0 else "R"
+		var arm := driver.find_bone("UpperArm"+side)
+		var fore := driver.find_bone("Forearm"+side)
+		var shoulder := spine*driver.get_bone_rest(arm).origin
+		var sign_x := -1. if i==0 else 1.
+		var radius: float = parts.Steer.get_aabb().size.x*.46
+		var target: Vector3 = spec.column+Basis(Vector3.BACK,angle)*Vector3(radius*sign_x,.033,.017)
+		var axis := (target-shoulder).normalized()
+		var reach := minf(.576,shoulder.distance_to(target))
+		var rest := driver.get_bone_rest(fore).origin
+		var a := rest.length()
+		var along := (a*a-.29*.29+reach*reach)/maxf(2.*reach,.001)
+		var bend := Vector3(.31*sign_x,-1.,0.).slide(axis).normalized()
+		var elbow := shoulder+axis*along+bend*sqrt(maxf(0.,a*a-along*along))
+		var upper := Basis(Quaternion(rest.normalized(),(elbow-shoulder).normalized()))
+		var glove := Basis(Quaternion(Vector3.DOWN,(target-elbow).normalized()))
+		driver.set_bone_pose_rotation(arm,(spine.basis.inverse()*upper).get_rotation_quaternion())
+		driver.set_bone_pose_rotation(fore,(upper.inverse()*glove).get_rotation_quaternion())
+		gloves[i].transform = Transform3D(glove,elbow)
