@@ -62,6 +62,7 @@ func _materials():
 	formation.shader=load("res://native/country/formation.gdshader")
 	_scan(formation,"gravel","gravel_ground_01")
 	_scan(formation,"mud","brown_mud_rocks_01")
+	formation.set_shader_parameter("drift",land.get_shader_parameter("powder"))
 	city.Scan.bind(formation,"pier","concrete_slab_wall_02")
 	for plate in ["","_n","_arm"]:
 		formation.set_shader_parameter("steel"+plate,city.basic.get_shader_parameter("metal"+plate))

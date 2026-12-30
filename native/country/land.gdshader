@@ -36,10 +36,20 @@ void fragment(){
 	vec3 normal=normalize(slope);
 	vec2 q=pos.xz;
 	vec2 moss=(mat2(vec2(.8,.6),vec2(-.6,.8))*q+deflect*.55)/15.;
-	vec2 slab=(q+vec2(.45,-.64)*pos.y+deflect)/50.;
+	// A single oblique projection collapsed on slopes parallel to
+	// its projection vector. Each vertical face now keeps metric scale.
+	vec2 slab=(q+deflect*.42)/50.;
+	vec2 wall_x=(vec2(pos.z,-pos.y)+deflect*.38)/50.;
+	vec2 wall_z=(vec2(pos.x,-pos.y)-deflect*.38)/50.;
+	vec3 weights=normal*normal;
+	weights*=weights;
+	weights/=dot(weights,vec3(1.));
 	vec2 drift=(mat2(vec2(.6,-.8),vec2(.8,.6))*q+deflect*2.1)/80.;
 	vec3 grass=texture(heath,moss).rgb;
 	vec3 bank=texture(talus,slab).rgb;
+	if(weights.y<.992){
+		bank=bank*weights.y+texture(talus,wall_x).rgb*weights.x+texture(talus,wall_z).rgb*weights.z;
+	}
 	vec3 snow=texture(powder,drift).rgb;
 	float slope_rock=1.-smoothstep(.52,.947,normal.y);
 	float beach=1.-smoothstep(-32.55,-28.6,pos.y);
@@ -62,15 +72,28 @@ void fragment(){
 	if(near_weight>.001){
 		vec2 n1=texture(heath_n,moss).rg-.5;
 		n1=vec2(.8*n1.x+.6*n1.y,-.6*n1.x+.8*n1.y)+.5;
-		bump=mix(n1,texture(talus_n,slab).rg,rock);
-		arm=mix(texture(heath_arm,moss).rgb,texture(talus_arm,slab).rgb,rock);
-		float seam=clamp(rock*(.39+.58*slope_rock)+.16*east,0.,1.);
+		vec2 crag=texture(talus_n,slab).rg-.5;
+		vec3 ore=texture(talus_arm,slab).rgb;
+		if(weights.y<.992){
+			vec2 side=texture(talus_n,wall_x).rg-.5;
+			vec2 front=texture(talus_n,wall_z).rg-.5;
+			vec3 gradient=vec3(crag.x,0.,crag.y)*weights.y+vec3(0.,-side.y,side.x)*weights.x+vec3(front.x,-front.y,0.)*weights.z;
+			vec3 vgradient=mat3(VIEW_MATRIX)*gradient;
+			crag=vec2(dot(TANGENT,vgradient),dot(BINORMAL,vgradient));
+			ore=ore*weights.y+texture(talus_arm,wall_x).rgb*weights.x+texture(talus_arm,wall_z).rgb*weights.z;
+		}
+		bump=mix(n1,crag+.5,rock);
+		arm=mix(texture(heath_arm,moss).rgb,ore,rock);
+		float seam=clamp(rock*(.29+.42*slope_rock)+.10*east,0.,.84);
 		if(seam>.025){
-			vec2 plane=(abs(normal.x)>.62?pos.zy:(abs(normal.z)>.62?pos.xy:q));
-			vec2 uv=(plane+deflect*.12)/2.;
+			vec2 plane=weights.y>=max(weights.x,weights.z)?q:(weights.x>weights.z?pos.zy:pos.xy);
+			vec2 uv=(plane+deflect*.082)/2.;
 			vec3 basalt_scan=texture(basalt,uv).rgb;
 			base=mix(base,basalt_scan*vec3(1.23,1.32,1.48)+.17*bank,seam*near_weight);
-			bump=mix(bump,texture(basalt_n,uv).rg,seam);
+			vec2 fine=texture(basalt_n,uv).rg-.5;
+			vec3 grad=weights.y>=max(weights.x,weights.z)?vec3(fine.x,0.,fine.y):(weights.x>weights.z?vec3(0.,fine.y,fine.x):vec3(fine,0.));
+			vec3 view_fine=mat3(VIEW_MATRIX)*grad;
+			bump=mix(bump,.5+vec2(dot(view_fine,TANGENT),dot(view_fine,BINORMAL)),seam);
 			arm=mix(arm,texture(basalt_arm,uv).rgb,seam);
 		}
 		if(silt>.01 || (pack<.96 && COLOR.b>.26)){

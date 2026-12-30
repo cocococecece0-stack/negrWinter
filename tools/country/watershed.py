@@ -102,7 +102,18 @@ def basin(x,z):
         y=h+(y-h)*smooth(0,r,dist)
         fade=np.minimum(fade,smooth(4,48,dist))
     for a,b,h in [(-1210,6250,-6),(1040,8180,-23),(5970,4090,218),(180,7160,-31),(5730,2620,7),(-1630,6970,-21),(4260,7860,-22)]:
-        y+=(h-y)*smooth(116,50,np.hypot(x-a,z-b))
+        # Limit the construction cut to the building pad. The inherited
+        # fixed-radius blend produced a perfectly circular, near-vertical
+        # 110 m wall at the receiver. Spread uphill cuts along strike and
+        # keep fingers of rock between the apron and the natural ridge.
+        reach=np.hypot(x-a,z-b)
+        if a==5970:
+            extent=169.+np.minimum(100.,abs(y-h)*.74)+spur*13.
+            amount=smooth(extent,42.,reach)
+            shelf=smooth(43,104,reach)*smooth(extent,108,reach)
+            y+=(h-y)*amount+shelf*(7.*ledges+5.*spur+2.1*loose)
+        else:
+            y+=(h-y)*smooth(116,50,reach)
     # Keep landing pads level under the authored footprints, break up the
     # old 100 m diameter clear-cut plateaus with drift banks and dry gullies.
     earth=loose*.29+ledges*.72+spur*1.03

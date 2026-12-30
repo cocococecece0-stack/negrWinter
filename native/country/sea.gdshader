@@ -11,13 +11,18 @@ void vertex(){
 void fragment(){
 	vec2 t=(q/5.+1200.5)/2401.;
 	float depth=max(0.,texture(bed,t).r*21.25-2.32);
-	vec2 a=texture(relief,q*.094+vec2(TIME*.012,0.)).rg-.5;
-	vec2 b=texture(relief,vec2(-q.y,q.x)*.21-vec2(0.,TIME*.032)).rg-.5;
+	// Two oblique wave trains. A long-period fetch field modulates
+	// their local direction and breaks up the specular comb at distance.
+	vec2 fetch=texture(relief,q*.00812-vec2(TIME*.0024,0.)).rg-.5;
+	vec2 bend=q+fetch*1.7;
+	vec2 a=texture(relief,bend*.094+vec2(TIME*.012,0.)).rg-.5;
+	vec2 b=texture(relief,mat2(vec2(.6,.8),vec2(-.8,.6))*bend*.21-vec2(0.,TIME*.032)).rg-.5;
 	vec2 current=vec2(.93,.37);
-	float swell=dot(current,q)*.95-TIME*1.43;
+	float swell=dot(current,bend)*.95-TIME*1.43;
 	float shoal=1.-smoothstep(.3,6.4,depth);
 	float cap=sin(swell+2.2*b.g)+.62*sin(dot(q,vec2(-.54,1.87))+TIME*1.23);
-	vec2 n=(a+vec2(b.y,-b.x))*(.29+.15*rain)+.022*cap*current;
+	vec2 side=vec2(.6*b.x+.8*b.y,-.8*b.x+.6*b.y);
+	vec2 n=(a+side)*(.29+.15*rain)+fetch*.053+.014*cap*current*(1.-smoothstep(21.,96.,length(VERTEX)));
 	float wash=1.-smoothstep(.03,.43,depth+.1*sin(swell)+a.x*.48);
 	float foam=wash*smoothstep(-.31,.48,b.g+cap*.27+.14);
 	float grazing=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);

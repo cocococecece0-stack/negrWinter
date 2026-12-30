@@ -19,7 +19,10 @@ func add(v:Vector3,n:Vector3,t:Vector2,code:int):
 	vertices.append(v-base)
 	normals.append(n)
 	uv.append(t)
-	codes.append(Color(code*.1,clampf((7300.-v.z)*.0018+v.y*.006,0.,1.),0))
+	# The same exposure as the adjoining land. Quantise only for the
+	# 5 m ecology lookup, keep interpolation across the full crossfall.
+	var snow:=G.habitat(roundi(v.x*.2)*5,roundi(v.z*.2)*5).r if code in [1,2,3,6] else clampf((7300.-v.z)*.0018+v.y*.006,0.,1.)
+	codes.append(Color(code*.1,snow,0))
 
 func join(a:int,b:int,c:int,d:int,collision:bool):
 	indices.append_array(PackedInt32Array([a,b,c,c,b,d]))
