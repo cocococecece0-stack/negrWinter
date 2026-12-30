@@ -149,6 +149,10 @@ func _write_world() -> bool:
 	payload.merge(extra_fields)
 	var text := JSON.stringify(payload)
 	if _decode(text).is_empty(): return false
+	# A valid primary does not authorise replacing another build's generations.
+	for ext in [".bak",".tmp"]:
+		_read_valid_save(path+ext)
+		if incompatible_slot: return false
 	var previous := ""
 	if FileAccess.file_exists(path):
 		previous = FileAccess.get_file_as_string(path)

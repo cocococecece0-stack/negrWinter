@@ -1,6 +1,8 @@
 extends SceneTree
 const Glass = preload("res://native/mobile/skin.gd")
-func _initialize(): call_deferred("run")
+func _initialize():
+	Engine.physics_ticks_per_second = 30 if OS.get_cmdline_user_args().has("--hz30") else 60
+	call_deferred("run")
 
 func point(pad, key: int) -> Vector2:
 	for b in pad.buttons:
@@ -14,6 +16,10 @@ func run():
 		quit(2)
 		return
 	root.disable_3d = true
+	# Dummy display ignores --resolution. Match the project canvas at 2436x1125.
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	root.content_scale_size = Vector2i(1559,720)
 	for dims: Vector2i in [Vector2i(2436,1125),Vector2i(2796,1290),Vector2i(2388,1668),Vector2i(1920,1080)]:
 		for left in [0,132]:
 			var area := Glass.safe(Vector2(dims), dims, Rect2i(left,0,dims.x-132,dims.y-50))
@@ -22,11 +28,32 @@ func run():
 	for i in 4: await process_frame
 	var game = current_scene
 	var pad = game.ui.touch
+	assert(pad.size.is_equal_approx(Vector2(1559,720)))
 	game.travel(0)
 	pad.update_state()
 	pad.press(KEY_E)
 	for i in 142: await physics_frame
 	assert(game.car.occupied and pad.driving)
+	# Three IDs. Cancelling one must leave both of the other holds intact.
+	pad.simulate(0,point(pad,pad.GAS),true)
+	pad.simulate(1,point(pad,KEY_LEFT),true)
+	pad.simulate(2,point(pad,KEY_SPACE),true)
+	for frame in 3: await physics_frame
+	var cancel := InputEventScreenTouch.new()
+	cancel.index = 2
+	cancel.canceled = true
+	cancel.position = point(pad,KEY_SPACE)
+	game._input(cancel)
+	assert(not pad.held(KEY_SPACE) and pad.pad==Vector2(-1,-1))
+	pad.simulate(2,point(pad,KEY_SPACE),true)
+	assert(pad.held(KEY_SPACE) and pad.held(pad.GAS))
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	assert(game.ui.menu=="pause" and pad.hands.is_empty() and pad.pad==Vector2.ZERO)
+	game.command(KEY_ESCAPE)
+	pad.update_state()
+	assert(not pad.held(KEY_SPACE) and not pad.held(pad.GAS))
+	print("INPUT_HZ ",Engine.physics_ticks_per_second," layout=",pad.size," reused=2")
 	var old_view: bool = game.car.cockpit
 	for id in [0,1,2,3,4,5]:
 		var pos := point(pad,[pad.GAS,KEY_LEFT,KEY_SPACE,KEY_C,KEY_RIGHT][id]) if id<5 else Vector2(pad.size)*.5

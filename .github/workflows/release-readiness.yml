@@ -1,121 +1,108 @@
 name: Release readiness
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'PR quick' }} · ${{ inputs.sha || github.event.pull_request.head.sha }}
 on:
   workflow_dispatch:
     inputs:
-      suite:
-        type: choice
-        options: [quick, routes, full]
-        default: full
+      sha:
+        description: Exact 40-character HEAD of the selected branch
+        required: true
+        type: string
+      iphone:
+        description: Also build the unsigned iphoneos IPA
+        type: boolean
+        default: true
   pull_request:
-    paths: ['tools/release/**', 'native/**', 'project.godot', 'assets/**', 'export_presets.cfg', '.github/workflows/release-readiness.yml']
+    types: [opened, synchronize, reopened]
+    paths: ['tools/release/**', 'native/**', 'project.godot', 'assets/**', 'export_presets.cfg', '.github/workflows/release-readiness.yml', '.github/workflows/unsigned-ipa.yml']
 permissions:
   contents: read
-concurrency:
-  group: readiness-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 jobs:
-  verify:
+  select:
     runs-on: ubuntu-24.04
-    timeout-minutes: 165
+    timeout-minutes: 3
+    if: github.event.repository.private == false
+    outputs:
+      suite: ${{ steps.select.outputs.suite }}
+      sha: ${{ steps.select.outputs.sha }}
+    steps:
+      - id: select
+        env:
+          EXPECT: ${{ inputs.sha || github.event.pull_request.head.sha }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SUITE: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'quick' }}
+        run: |
+          [[ $EXPECT =~ ^[0-9a-f]{40}$ && $EXPECT == "$EVENT_SHA" ]]
+          echo "sha=$EXPECT" >> "$GITHUB_OUTPUT"
+          echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
+          echo "### $SUITE · $EXPECT · run $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+  verify:
+    needs: select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 260
+    name: Linux · ${{ needs.select.outputs.suite }}
+    env:
+      EXPECT: ${{ needs.select.outputs.sha }}
+      SUITE: ${{ needs.select.outputs.suite }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Fetch historical serializers only
+          ref: ${{ needs.select.outputs.sha }}
+          persist-credentials: false
+      - name: Fetch two historical serializers
         run: |
+          test "$(git rev-parse HEAD)" = "$EXPECT"
           git fetch --depth=1 --no-tags --filter=blob:none origin \
             d41a5850714825d03b82502f1ef1884379f2a01f 587f600568607740597d1d82ce37dadb12378cb4
-      - name: Verify Godot 4.7.2
-        run: |
-          curl --fail --location --retry 3 --max-time 300 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
-          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/editor.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/editor"
-          install -m 755 "$RUNNER_TEMP/editor/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/editor/godot"
-          echo "$RUNNER_TEMP/editor" >> "$GITHUB_PATH"
+          # No private credentials in the checkout or game processes.
+          for rev in d41a5850714825d03b82502f1ef1884379f2a01f 587f600568607740597d1d82ce37dadb12378cb4; do
+            git show "$rev:project.godot" "$rev:native/world_state.gd" >/dev/null
+          done
+      - name: Install verified 4.7.2
+        run: bash tools/release/install.sh "$SUITE"
       - uses: actions/cache@v4
+        if: env.SUITE == 'quick'
         with:
           path: .godot/imported
           key: godot-4.7.2-linux-${{ hashFiles('project.godot','assets/**','native/**') }}
           restore-keys: godot-4.7.2-linux-
-      - name: Revalidate imports with a bounded editor process
-        run: python3 tools/release/gate.py import
-      - name: Check tracked resources and restore with historical serializers
+      - name: Serial gates and full-only desktop exports
+        id: gates
+        run: bash tools/release/check.sh "$SUITE" "$EXPECT"
+      - name: Collect limited logs and summarise actual gates
+        if: always() && hashFiles('tools/release/diagnostics.py') != ''
         run: |
-          python3 tools/release/audit.py
-          python3 tools/release/legacy.py
-      - name: Check that corrupt input fails for the right reason
-        run: |
-          printf '{"version":1,"sector":"morozov_north_004","events":[],"states":{"wall":{"health":[]}}}' > "$RUNNER_TEMP/invalid.json"
-          if python3 tools/release/gate.py quick --only '^slots$' --out build/qa/negative --fixture "$RUNNER_TEMP/invalid.json"; then
-            exit 1
-          fi
-          grep -Fx 'CHECK supplied fixture load false' build/qa/negative/quick/slots.log
-          python3 -c 'import json; r=json.load(open("build/qa/negative/quick/report.json"))["results"][0]; assert (r["status"],r["exit"])==("exit",1)'
-      - name: Run sequential isolated sessions
-        run: python3 tools/release/gate.py "${{ inputs.suite || 'quick' }}"
-      - name: Interrupt disposable writers at each commit boundary
-        run: python3 tools/release/interruption.py
-      - name: Simulate 20 minutes and reject boundary churn
-        if: inputs.suite == 'full'
-        run: |
-          python3 tools/release/gate.py soak
-          python3 tools/release/measure.py . build/qa/seams s0 s8 s9 --require-stable
-      - name: Bound diagnostics
-        id: size
-        if: always()
-        run: test "$(du -sb build/qa | cut -f1)" -le 134217728
+          {
+            echo "### $SUITE · $EXPECT · run $GITHUB_RUN_ID"
+            if [[ $SUITE == quick ]]; then echo 'PR quick only. Cold/warm pair, routes, full, soak, seams, packages and iPhone skipped.'; fi
+            echo '```'
+            if test -f build/qa/steps.tsv; then cat build/qa/steps.tsv; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/release/diagnostics.py
       - uses: actions/upload-artifact@v4
-        if: always() && steps.size.outcome == 'success'
+        if: always()
         with:
-          name: release-diagnostics-${{ github.run_attempt }}
-          path: build/qa/
+          name: release-${{ env.SUITE }}-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/diagnostics/
           retention-days: 7
           if-no-files-found: warn
-
-  packages:
-    needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'full'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 155
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: .godot/imported
-          key: godot-4.7.2-linux-${{ hashFiles('project.godot','assets/**','native/**') }}
-      - name: Fetch pinned editor and templates
-        run: |
-          set -euo pipefail
-          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
-          cd "$RUNNER_TEMP"
-          curl -fLsS --max-time 300 --retry 2 "${url}_linux.x86_64.zip" -o editor.zip
-          curl -fLsS --max-time 900 --retry 2 "${url}_export_templates.tpz" -o templates.zip
-          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  editor.zip" | sha256sum -c -
-          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.zip" | sha256sum -c -
-          unzip -q editor.zip
-          install -m 755 Godot_v4.7.2-stable_linux.x86_64 godot
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
-          mkdir -p "$dest"
-          unzip -jo templates.zip templates/{linux_release.x86_64,windows_release_x86_64.exe,ios.zip,macos.zip,version.txt} -d "$dest"
-      - name: Verify exports sequentially
-        run: |
-          python3 tools/release/gate.py import
-          bash tools/release/build.sh
-      - name: Bound diagnostics
-        id: size
-        if: always()
-        run: test "$(du -sb build/qa | cut -f1)" -le 134217728
       - uses: actions/upload-artifact@v4
-        if: always() && steps.size.outcome == 'success'
+        id: packages
+        if: success() && env.SUITE == 'full' && steps.gates.outcome == 'success'
         with:
-          name: export-diagnostics
-          path: build/qa/
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-rc
+          name: unsigned-exports-${{ env.EXPECT }}-${{ github.run_attempt }}
           path: build/packages/
           compression-level: 0
           retention-days: 3
+          if-no-files-found: error
+      - if: success() && env.SUITE == 'full'
+        env:
+          URL: ${{ steps.packages.outputs.artifact-url }}
+        run: echo "[Download desktop packages and Xcode source]($URL)" >> "$GITHUB_STEP_SUMMARY"
+  iphone:
+    needs: select
+    if: needs.select.outputs.suite == 'full' && inputs.iphone
+    uses: ./.github/workflows/unsigned-ipa.yml
+    with:
+      sha: ${{ needs.select.outputs.sha }}

@@ -13,28 +13,31 @@ static func stage(path: String, text: String) -> Error:
 	if FileAccess.get_file_as_string(path) != text: return ERR_FILE_CORRUPT
 	return OK
 
-static func replace(path: String, text: String) -> Error:
+static func replace(path: String, text: String, observer := Callable()) -> Error:
 	var err := stage(path + ".tmp",text)
 	if err != OK: return err
+	if observer.is_valid(): observer.call("original_stage" if path.ends_with(".original") else "backup_stage")
 	return DirAccess.rename_absolute(path + ".tmp",path)
 
-static func preserve(path: String, previous: String) -> Error:
+static func preserve(path: String, previous: String, observer := Callable()) -> Error:
 	# v1 has no separate migration bit. Freeze the first validated predecessor
 	# once, including when it was recovered from a backup.
 	if FileAccess.file_exists(path+".original"): return OK
-	return replace(path+".original",previous)
+	var err := replace(path+".original",previous,observer)
+	if err==OK and observer.is_valid(): observer.call("original")
+	return err
 
-static func rotate(path: String, previous: String) -> Error:
-	var err := preserve(path,previous)
+static func rotate(path: String, previous: String, observer := Callable()) -> Error:
+	var err := preserve(path,previous,observer)
 	if err != OK: return err
-	return replace(path+".bak",previous)
+	return replace(path+".bak",previous,observer)
 
 static func store(path: String, text: String, previous: String, observer := Callable()) -> Error:
 	var err := stage(path + ".tmp", text)
 	if err != OK: return err
 	if observer.is_valid(): observer.call("stage")
 	if not previous.is_empty():
-		err = rotate(path, previous)
+		err = rotate(path, previous, observer)
 		if err != OK: return err
 		if observer.is_valid(): observer.call("rotate")
 	err = DirAccess.rename_absolute(path + ".tmp", path)

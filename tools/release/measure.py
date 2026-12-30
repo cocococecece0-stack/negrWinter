@@ -55,5 +55,6 @@ for point in args.points:
         for name,col in zip(header.split(',')[2:],list(zip(*sample))[2:],strict=True):
             values=sorted(map(float,col))
             result[label][name]={'median':statistics.median(values),
-                                 'p95':values[math.ceil(.95*len(values))-1],'max':max(values)}
+                                 'p95':values[math.ceil(.95*len(values))-1],
+                                 'p99':values[math.ceil(.99*len(values))-1],'max':max(values)}
     report.write_text(json.dumps(result,indent=2)+'\n')

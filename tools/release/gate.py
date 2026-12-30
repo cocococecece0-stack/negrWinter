@@ -17,7 +17,7 @@ ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FA
 MARKERS = {'mesh_inventory': 'MESH_INVENTORY ', 'test_city_art': 'CITY ART:',
            'cases': 'CASES_PASS 4 stories', 'layout': 'LAYOUT_DONE ',
            'test_aurelia': 'PASS: Aurelia street', 'retention': 'PASS: retired tiles released=400'}
-QUICK = ('slots', 'history', 'transition', 'lifecycle', 'recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
+QUICK = ('versions', 'slots', 'history', 'transition', 'lifecycle', 'recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
 
 
 def engine_version(editor):
@@ -35,15 +35,17 @@ def isolated(home):
 
 def jobs(group):
     if group == 'import':
-        yield 'import', ['--headless', '--import'], 'DONE', 7200
+        yield 'import', ['--headless', '--import'], '[ DONE ] loading_editor_layout', 7200
         return
     if group in ('quick', 'full'):
+        yield 'lifecycle-30', ['--headless','--fixed-fps','30','--resolution','2436x1125','--script',
+              'tools/release/lifecycle.gd','--','--touch','--release-qa','--hz30'], 'PASS six fingers', 180
         for mode in ('touch', 'pc'):
             yield 'main-' + mode, ['--headless', '--max-fps', '60', '--quit-after', '480',
                                     '--', '--' + mode, '--smoke'], 'WINTER PASS', 120
     if group == 'soak':
         yield 'soak', ['--headless','--fixed-fps','30','--script','tools/release/soak.gd',
-                       '--','--touch','--release-qa'], 'PASS 1200s', 600
+                       '--','--touch','--release-qa'], 'PASS 1200s plus 400s repeat', 900
         return
     if group in ('full', 'routes'):
         for name,path,marker in [('aurelia-audit','aurelia_art/audit','PASS: all streamed tiles'),
@@ -54,13 +56,16 @@ def jobs(group):
     if group in ('quick','full'):
         specs.append(Path('tools/release/recovery.gd'))
         specs.extend(Path('tools/release')/(name+'.gd')
-                     for name in ('lifecycle','slots','history','transition'))
+                     for name in ('lifecycle','slots','history','transition','versions'))
     if group == 'quick':
         specs = [p for p in specs if p.stem in QUICK]
     if group in ('routes', 'full'):
         specs += [Path('tools/playability/' + f + '.gd') for f in ('layout', 'paths', 'cases')]
         specs += [Path('tools/transport/' + f + '.gd') for f in ('journey', 'passage', 'handling', 'shuttle', 'loading', 'shaft')]
-        specs.append(Path('tools/release/retention.gd'))
+        specs.extend(Path('tools/release') / (n+'.gd') for n in ('retention','roundtrip','revisit'))
+        for rate in ('30','60'):
+            yield 'edges-'+rate, ['--headless','--fixed-fps',rate,'--script','tools/release/soak.gd',
+                  '--','--touch','--release-qa','--edges','--hz'+rate], 'PASS district holds '+rate, 180
         for zone in ('0','8','9'):
             yield 'boundary-'+zone, ['--headless','--fixed-fps','60','--script',
                   'tools/release/boundary.gd','--','--touch','--release-qa',zone], 'PASS boundary '+zone, 180
@@ -68,12 +73,22 @@ def jobs(group):
         name = path.stem
         args = ['--headless', '--fixed-fps', '60', '--script', str(path), '--', '--touch']
         if path.parent == Path('tools/release'): args.append('--release-qa')
+        if name == 'lifecycle': args[1:1] = ['--resolution','2436x1125']
         if name in ('paths', 'cases'):
             args.append('--case-test')
         if name == 'test_morozov_atlas':
             args[1] = '--max-fps'
             args.append('--atlas-test')
         yield name, args, MARKERS.get(name, 'PASS'), 180
+
+
+ANSI = re.compile(r'\x1b\[[0-9;]*m')
+
+
+def scrub(text):
+    text = ANSI.sub('', text).replace(str(ROOT), '<project>')
+    text = re.sub(r'/(?:private/)?(?:home|Users|workspace|var/folders|tmp|opt/hostedtoolcache)/[^\s"\']+', '<local>', text)
+    return re.sub(r'(?i)(?:gh[pousr]_|github_pat_|bearer +)[a-z0-9._-]+', '<redacted>', text)
 
 
 def run(cmd, log, env, timeout, marker):
@@ -85,6 +100,7 @@ def run(cmd, log, env, timeout, marker):
         deadline = start + timeout
         heartbeat = start
         reason = ''
+        checked = 0
         while proc.poll() is None:
             now = time.monotonic()
             try:
@@ -98,8 +114,12 @@ def run(cmd, log, env, timeout, marker):
                 reason = 'oversize_log'
             elif now >= deadline:
                 reason = 'timeout'
-            elif ERROR.search(log.read_text(errors='replace')):
-                reason = 'engine_error'
+            elif log.stat().st_size > checked:
+                with log.open('rb') as stream:
+                    stream.seek(max(0,checked-256))
+                    if ERROR.search(stream.read().decode(errors='replace')):
+                        reason = 'engine_error'
+                    checked = stream.tell()
             if reason:
                 try:
                     os.killpg(proc.pid, signal.SIGTERM)
@@ -114,13 +134,15 @@ def run(cmd, log, env, timeout, marker):
                 heartbeat = now
             time.sleep(.25)
         code = proc.wait()
-    text = log.read_text(errors='replace')
+    with log.open('rb') as src:
+        text = scrub(src.read(16*1024**2).decode(errors='replace'))
     match = ERROR.search(text)
     reason = reason or ('engine_error' if match else 'exit' if code else
                         'oversize_log' if log.stat().st_size > 16 * 1024**2 else
                         'missing_marker' if marker not in text else 'pass')
+    log.write_text(text)
     end = os.times()
-    return dict(name=log.stem, command=cmd, sampled_peak_kib=None if cmd[0]=="xvfb-run" else peak_kib or None,
+    return dict(name=log.stem, command=[scrub(arg) for arg in cmd], sampled_peak_kib=None if cmd[0]=="xvfb-run" else peak_kib or None,
                 cpu_s=round(end.children_user+end.children_system-cpu.children_user-cpu.children_system,3), status=reason, exit=code, log=log.name,
                 seconds=round(time.monotonic()-start, 3), marker=marker,
                 diagnostic=text[match.start():match.start()+380] if match else '')

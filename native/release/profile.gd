@@ -37,9 +37,14 @@ static func read(cfg: ConfigFile, path := RUN) -> Error:
 		return cfg.parse(text)
 	return ERR_FILE_NOT_FOUND
 
-static func write(cfg: ConfigFile, path := RUN) -> Error:
+static func write(cfg: ConfigFile, path := RUN, observer := Callable()) -> Error:
 	var text := HEAD + cfg.encode_to_text() + "\n" + END
 	if not _valid(text): return ERR_INVALID_DATA
+	# Check before stage() can truncate a newer writer's .tmp or rotate .bak.
+	for ext in [".bak",".tmp"]:
+		var other: String = path+ext
+		if FileAccess.file_exists(other) and _future(FileAccess.get_file_as_string(other)):
+			return ERR_FILE_UNRECOGNIZED
 	var previous := ""
 	if FileAccess.file_exists(path):
 		previous = FileAccess.get_file_as_string(path)
@@ -52,6 +57,6 @@ static func write(cfg: ConfigFile, path := RUN) -> Error:
 			var keep := Atomic.preserve(path,backup)
 			if keep!=OK: return keep
 			previous = ""
-	var err := Atomic.store(path, text, previous)
+	var err := Atomic.store(path, text, previous, observer)
 	if err!=OK: push_warning("Profile write failed for %s (%s)" % [path,error_string(err)])
 	return err
