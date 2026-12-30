@@ -6,6 +6,10 @@ const ROWS := {
 		["02",Vector3(12.49,0,-2.92),"Горячий хлеб в 03:40",preload("encounters/bread.gd")],
 		["03",Vector3.ZERO,"Сигнал с Северной, 12",preload("encounters/signal.gd")]
 	],
+	8:[
+		["09",Vector3(7972.074,1.057,431.5),"Столик у воды",preload("encounters/water_table.gd")],
+		["15",Vector3(8375.45,.659,29.45),"Последнее письмо с причала",preload("encounters/rest.gd")]
+	],
 }
 var notes := preload("encounters/notes.gd").new()
 var life
@@ -78,7 +82,6 @@ func select(fresh := false) -> String:
 		active.sync()
 	active.point = active.focus()
 	if active.point.is_empty():
-		active.watch = ""
 		return ""
 	return active.hint(active.point)
 

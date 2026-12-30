@@ -100,5 +100,23 @@ func _run():
 		check(world.load_world(),"legacy load")
 		world.save_slot = "encounters_%d"%i
 		await winter()
+		await coast()
 	print("ENCOUNTERS ",results," actions ",actions," checks ",checks," failures ",issues.size())
 	quit(int(not issues.is_empty()))
+func coast():
+	check(city.travel(8),"coast")
+	city.chapter.visit(2)
+	var side := -1. if not branch else 1.
+	await arrive_at("09",Vector3(7973.87,0,431.5+side*1.12))
+	await input_at("watch",false,92)
+	check(director.active.step==branch+1,"reflected text")
+	await input_at("watch",true)
+	await input_at("watch",false,92)
+	await input_at("watch")
+	result(["return","drift"][branch])
+	city.chapter.visit(1)
+	await arrive_at("15",Vector3(8374.,0,29.45))
+	await input_at("box")
+	while director.active.age<(2.29 if not branch else 3.4) and director.active.step==1: await ticks(4)
+	await input_at("box")
+	result(["answer","listen"][branch])
