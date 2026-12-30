@@ -25,7 +25,7 @@ func _run():
 		world.save_slot = slot if resume else "anthology_origin"
 		check(world.load_world(),"load")
 		world.save_slot = slot
-		for f in [north,lagoon]:
+		for f in [north,lagoon,quays]:
 			if not args.has("--city") or args.has(str(f.get_method())): await f.call()
 		if not resume: check(world.save_world(),"save")
 	print("ANTHOLOGY resume=",resume," actions=",actions," results=",results," checks=",checks," issues=",issues.size())
@@ -116,4 +116,38 @@ func lagoon():
 		await input_at("ring",false,31)
 		if branch: await stride_to(Vector3(-2.19,0,-2.37))
 		await input_at("porter" if branch else "owner")
+	back()
+
+func quays():
+	await route(9,"20",Vector3(-7,0,1.55),Vector3(0,0,1.55))
+	if not resume:
+		await input_at("float",false,54)
+		if not branch:
+			for j in 90:
+				if 3.<fposmod(clock.seconds,5.2) and fposmod(clock.seconds,5.2)<4.: break
+				await ticks(6)
+			await input_at("line")
+			check(director.active.step==1 and director.active.outcome=="","taut line")
+			for i in 90:
+				if fposmod(clock.seconds,5.2)>.58 and fposmod(clock.seconds,5.2)<1.25: break
+				await ticks(6)
+		await input_at("bowl" if branch else "line")
+	back()
+	await route(9,"22",Vector3(-8,0,-2),Vector3(0,0,-2))
+	if not resume:
+		await ticks(198)
+		await input_at("key",false,116)
+		await stride_to(Vector3(3.66,0,-1.05))
+		await ticks(307)
+		await input_at("lock" if branch else "towel")
+	back()
+	await route(9,"24",Vector3(0,0,-6),Vector3(-1.75,0,-1.73))
+	if not resume:
+		await input_at("source")
+		await stride_to(Vector3(1.75,0,-1.73))
+		await input_at("mirror",false,77)
+		if branch:
+			await stride_to(Vector3(0,0,-1.73))
+			await ticks(131)
+		await input_at("foot" if branch else "mirror")
 	back()
