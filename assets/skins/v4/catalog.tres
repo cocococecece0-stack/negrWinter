@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://assets/skins/v4/catalog.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+outfits = {
+"frost": ["384a57", "pack0", "gloves0", "scarf0"],
+"harbor": ["4b706f", "pack1", "gloves1", "scarf1"],
+"monsoon": ["b47734", "pack1", "gloves0"],
+"vesper": ["493646", "gloves1", "scarf1"],
+"aviator": ["655743", "gloves0", "visor0"]
+}
+citizens = {
+"north12": 0, "bakery": 1, "relay": 2,
+"broker": 4, "barista": 5, "gallery": 6,
+"docks": 8, "garden": 9, "dispatch": 10,
+"smith": 12, "market": 13, "archive": 14
+}
