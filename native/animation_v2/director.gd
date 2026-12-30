@@ -21,8 +21,9 @@ var serial:=0
 var zone:=""
 var paused_actor:=false
 var in_jump:=false
-var bindings:={}
-var sockets:={}
+var driver:=preload("driver.gd").new()
+var flight:=preload("flight.gd").new()
+var guardian:=preload("guardian.gd").new()
 var last_capture:={}
 
 static func mount(scene:Node3D,expedition:bool):
@@ -40,6 +41,8 @@ func _ready():
 	if north:
 		body.bind(self,game.player)
 		game.world.history_step.connect(_history)
+	else:
+		flight.bind(game.hero)
 
 func _history(action:StringName,_record:Dictionary):
 	if action in [&"object",&"sector",&"restore"]: interrupt()
@@ -66,6 +69,8 @@ func cancel(token:int):
 
 func interrupt():
 	motion.reset()
+	driver.reset()
+	flight.reset()
 	in_jump=false
 	hands.stop()
 	safety.reset()
@@ -139,10 +144,14 @@ func _physics_process(dt:float):
 		var result:=hands.update(p,dt,first,p.camera.global_basis.z*safety.pull)
 		if result: action_impact.emit(result.id,result.point,.58,event_id())
 	else:
+		driver.apply(game.car,out,sway,dt)
 		if game.hero.visible and not game.wallwalk.active:
 			Body.suit(game.hero,out)
+			flight.apply(game.hero,motion,s,dt,game.cam.global_position.distance_to(s.position))
+		if guardian.update(game,self,dt):
+			action_impact.emit(&"guardian",game.boss.global_position,.9,event_id())
 		if wing!=motion.wing:
 			wing_motion.emit(motion.wing,clampf(.25+s.velocity.length()/72.,.25,1.),event_id())
-		safety.pacific(game,space,dt,Vector2.ZERO)
+		safety.pacific(game,space,dt,driver.offset*sway)
 	_contact(s)
 	usec=Time.get_ticks_usec()-tick

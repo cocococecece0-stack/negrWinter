@@ -8,6 +8,22 @@
  	setup()
  	apply_quality()
  	atmosphere()
+@@ -516,11 +517,12 @@
+ 		ui.touch.handle(e)
+ 		return
+ 	if e is InputEventMouseMotion and ui.menu == "":
++		var delta: Vector2 = get_node("MotionV2").look(e.relative)
+ 		if (flying or anchor != null) and Vector2(vel.x, vel.z).length_squared() > 9.:
+-			chase.nudge(Vector2(-e.relative.x, -e.relative.y) * .0026)
++			chase.nudge(-delta * .0026)
+ 		else:
+-			yaw -= e.relative.x * .0026
+-			pitch = clampf(pitch - e.relative.y * .0026, -1.27, 1.39)
++			yaw -= delta.x * .0026
++			pitch = clampf(pitch - delta.y * .0026, -1.27, 1.39)
+ 	if e is InputEventMouseButton and e.pressed and ui.menu == "":
+ 		if e.button_index == MOUSE_BUTTON_LEFT and not car.occupied:
+ 			fire()
 --- a/native/morozov_destructible_demo.gd
 +++ b/native/morozov_destructible_demo.gd
 @@ -113,6 +113,7 @@
@@ -92,3 +108,50 @@
  	menu_presses.clear()
  	touches.clear()
  	stick_index = -1
+--- a/native/courier.gd
++++ b/native/courier.gd
+@@ -304,7 +304,7 @@
+ 		sail(wing,float(s),true)
+ 		sail(tip,float(s),false)
+ 		if s>0:
+-			sash(chest,s,.68,.14)
++			preload("res://native/animation_v2/flight.gd").stitch(chest,skin)
+ 	for n in batches:
+ 		var st: SurfaceTool = batches[n]
+ 		st.generate_normals()
+--- a/native/aurelia_walker.gd
++++ b/native/aurelia_walker.gd
+@@ -14,6 +14,7 @@
+ var mobile := Visual.mobile()
+ var rig_size := 0
+ var pose_updates := 0
++var response_v2 := preload("res://native/animation_v2/cast.gd").new()
+ var rig: Skeleton3D
+ var garment: MeshInstance3D
+ var outfit: String
+@@ -144,6 +145,7 @@
+ 	# Visibility notifiers are driven by rendering. Headless physics tests
+ 	# still have a camera and can reject actors entirely behind its eye.
+ 	if not is_player and camera.is_position_behind(global_position+Vector3.UP) and dist>2.: return
++	response_v2.proximity(self,dist)
+ 	rig.visible = dist<78.
+ 	if not rig.visible: return
+ 	tick+=dt
+@@ -227,6 +229,7 @@
+ 			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
+ 	acting.arms(self,sample,sit,dt)
+ 	sample[2] = Quaternion(Vector3.UP,.79*looking-.27*lag)*sample[2]
++	if not is_player: response_v2.overlay(self,sample,dt)
+ 	var inverse := basis_to_clip.inverse()
+ 	for i in 13:
+ 		if joints[i]<0: continue
+--- a/native/touch.gd
++++ b/native/touch.gd
+@@ -329,6 +329,7 @@
+ 			stick(e.position)
+ 		if mode == -3 and ui.menu == "":
+ 			var delta: Vector2 = -e.relative * (.0043*SENSITIVITY[sensitivity])
++			if game.has_node("MotionV2"): delta = game.get_node("MotionV2").look(delta)
+ 			if driving: drive.drag(delta)
+ 			elif (game.flying or game.anchor != null) and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
+ 				game.chase.nudge(delta)
