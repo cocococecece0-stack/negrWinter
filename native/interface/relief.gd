@@ -34,9 +34,14 @@ var roof_open:=false
 var zoom := 100.
 var basin:MeshInstance3D
 
+static func surface(at:Vector2) -> float:
+	var chart:=Geo.inside(at)
+	return Geo.SHIFT[chart].y if chart>=0 else maxf(Geo.SEA,Geo.surface(at))
+
 static func datum(at:Vector2,r:float) -> float:
-	var geo=preload("../country/geo.gd")
-	return maxf(geo.SEA,geo.height(at))*clampf(1.-r/1200.,0.,1.)
+	# Keep all city charts co-planar with their own street datum across
+	# both LOD thresholds. Sea-level flattening is a distant fit only.
+	return surface(at)*(1.-smoothstep(420.,1600.,r))
 
 const Geo=preload("../country/geo.gd")
 var strips:MeshInstance3D
@@ -184,9 +189,8 @@ func ground(p: Vector2) -> Vector2:
 	var b := cam.project_ray_normal(uv)
 	var pos:=G.xz(a+b*((focus_y-a.y)/b.y))
 	if city==5:
-		var geo=preload("../country/geo.gd")
-		for i in 4:
-			var y:=maxf(geo.SEA,geo.surface(pos))
+		for i in 5:
+			var y:=surface(pos)
 			pos=G.xz(a+b*((y-a.y)/b.y))
 	return pos
 

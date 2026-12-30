@@ -70,7 +70,7 @@ func unproject(h,p:Vector2) -> Vector2:
 	if wide and not board.flat:
 		var axis:=Vector2.DOWN.rotated(-board.yaw)/tan(tilt)
 		var elevation:=Board.datum(mid,h.map_range)
-		for i in 5: q=mid+plan+axis*(maxf(Basin.SEA,Basin.surface(q))-elevation)
+		for i in 5: q=mid+plan+axis*(Board.surface(q)-elevation)
 	return q
 
 func anchor(h,a:Vector2,b:Vector2,scale:float,angle:float):
