@@ -13,6 +13,7 @@ var weights:=[0.,0.]
 var correction:=[[],[]]
 var pelvis:=0.
 var step_height:=0.
+var edges:=preload("footprints.gd").new()
 
 func _init():
 	ray.collision_mask=1
@@ -72,6 +73,7 @@ func solve(p:Array,root:Transform3D,space:PhysicsDirectSpaceState3D,ground:bool,
 		ray.from=Vector3(at.x,root.origin.y+.48,at.z)
 		ray.to=ray.from-Vector3.UP*1.03
 		var hit:=space.intersect_ray(ray)
+		if hit: edges.raise_contact(hit,Vector3(at.x,root.origin.y,at.z))
 		if hit.is_empty() or hit.normal.y<.59 or absf(hit.position.y-root.origin.y)>.42:
 			pins[i]=Vector3.INF
 			continue
@@ -88,7 +90,7 @@ func solve(p:Array,root:Transform3D,space:PhysicsDirectSpaceState3D,ground:bool,
 		offset=minf(offset,goal.y+sqrt(maxf(.809*.809-r2,0.))-hip.y)
 		supports+=1
 	var desired:=clampf(offset,-.147,.082) if supports else 0.
-	pelvis=lerpf(pelvis,desired,1.-exp(-21.*dt))
+	pelvis=minf(desired+.016,lerpf(pelvis,desired,1.-exp(-21.*dt)))
 	p[13].y+=pelvis
 	for i in 2:
 		var k:=3+i*3

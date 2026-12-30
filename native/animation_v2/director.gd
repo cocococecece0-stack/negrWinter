@@ -40,6 +40,8 @@ func _ready():
 	add_child(safety.proxy)
 	if north:
 		body.bind(self,game.player)
+		motion.feet.edges.bind(game.get_node_or_null("StreetDressing"))
+		safety.edges=motion.feet.edges
 		game.world.history_step.connect(_history)
 	else:
 		flight.bind(game.hero)
@@ -74,6 +76,8 @@ func interrupt():
 	in_jump=false
 	hands.stop()
 	safety.reset()
+	if north and game.player.is_physics_processing() and game.player.camera.is_inside_tree() and game.player.shoulder.view.current:
+		game.player.camera.make_current()
 
 func cancel_touch():
 	hands.stop()
@@ -95,7 +99,7 @@ func _contact(s:Dictionary):
 		if not (motion.steps & (1<<i)): continue
 		var hit:Dictionary=motion.feet.contacts[i]
 		if not hit: continue
-		var surface:StringName=hit.collider.get_meta(&"surface",&"unknown")
+		var surface:StringName=hit.get("surface",hit.collider.get_meta(&"surface",&"unknown"))
 		if surface==&"unknown" and climate: surface=climate.contact.surface(hit.position,climate)
 		footstep.emit(surface,&"right" if i else &"left",hit.position,clampf(s.velocity.length()*.14,.14,1.),event_id())
 

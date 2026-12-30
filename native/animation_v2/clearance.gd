@@ -9,7 +9,10 @@ var arm:=INF
 var radius:=.39
 var hit:=""
 var near_plane:=.07
+var edges
+var trees:Array[Vector3]=[]
 var crowd:Array[Vector3]=[]
+var original:Camera3D
 var last_driver:=false
 var last_output:=Vector3.INF
 var blend:=0.
@@ -27,10 +30,15 @@ func reset():
 	arm=INF
 	blend=0.
 	last_output=Vector3.INF
-	if proxy.is_inside_tree() and proxy.current: proxy.clear_current()
+	if proxy.is_inside_tree() and proxy.current and is_instance_valid(original) and original.is_inside_tree():
+		original.make_current()
 
 func scan(scene:Node,pivot:Vector3):
 	crowd.clear()
+	trees.clear()
+	if edges and edges.available():
+		for pos in edges.trees:
+			if pos.distance_squared_to(pivot)<49.: trees.append(pos)
 	for actor in scene.get_tree().get_nodes_in_group(&"motion_close"):
 		if actor.is_visible_in_tree() and actor.global_position.distance_squared_to(pivot)<25.:
 			crowd.append(actor.global_position)
@@ -45,6 +53,14 @@ func people(origin:Vector3,dir:Vector3,margin:float,limit:float) -> float:
 			var d2:=v.length_squared()-t*t
 			if d2>=r*r or t<=0.: continue
 			limit=minf(limit,maxf(0.,t-sqrt(r*r-d2)))
+	for pos in trees:
+		# Crown and trunk on the actual near/far shared plot.
+		for layer:Vector2 in [Vector2(.6,.23),Vector2(1.22,.32),Vector2(1.94,.62),Vector2(2.75,.74),Vector2(3.62,.55)]:
+			var v:Vector3=pos+Vector3.UP*layer.x-origin
+			var t:=dir.dot(v)
+			var r:=margin+layer.y
+			var d2:=v.length_squared()-t*t
+			if d2<r*r and t>0.: limit=minf(limit,maxf(0.,t-sqrt(r*r-d2)))
 	return limit
 
 func sweep(space:PhysicsDirectSpaceState3D,origin:Vector3,delta:Vector3,margin:float) -> float:
@@ -76,6 +92,7 @@ func sweep(space:PhysicsDirectSpaceState3D,origin:Vector3,delta:Vector3,margin:f
 func first(space:PhysicsDirectSpaceState3D,eye:Transform3D,dt:float) -> Vector3:
 	var forward:=-eye.basis.z
 	var nearest:=people(eye.origin,forward,0.,.405)
+	var inside:=false
 	hit=""
 	for offset in [Vector3.ZERO,eye.basis.x*.092,-eye.basis.x*.092,eye.basis.y*.066,-eye.basis.y*.066]:
 		ray.from=eye.origin+offset
@@ -84,9 +101,20 @@ func first(space:PhysicsDirectSpaceState3D,eye:Transform3D,dt:float) -> Vector3:
 		if obstacle:
 			nearest=minf(nearest,ray.from.distance_to(obstacle.position))
 			hit=str(obstacle.collider.name)
+			if offset==Vector3.ZERO and obstacle.normal.is_zero_approx(): inside=true
 	var target:=maxf(0.,.402-nearest)
 	pull=maxf(target,lerpf(pull,target,1.-exp(-10.*dt)))
 	if pull>.0001: pull=minf(pull,sweep(space,eye.origin,-forward*(pull+.007),.12))
+	if inside:
+		# A moving door can engulf the start of the sweep. Recover to the
+		# first free point behind the lens on the same optical axis.
+		sphere.radius=.038
+		probe.motion=Vector3.ZERO
+		for j in range(1,13):
+			probe.transform=Transform3D(Basis.IDENTITY,eye.origin-forward*.043*j)
+			if space.intersect_shape(probe,1).is_empty():
+				pull=.043*j
+				break
 	near_plane=clampf((nearest+pull)*.23,.018,.07)
 	return eye.origin-forward*pull
 
@@ -98,6 +126,7 @@ func third(space:PhysicsDirectSpaceState3D,pivot:Vector3,desired:Vector3,dt:floa
 	return pivot+delta.normalized()*arm
 
 func display(source:Camera3D,at:Transform3D,near_z:float):
+	original=source
 	proxy.global_transform=at
 	proxy.near=near_z
 	proxy.far=source.far
