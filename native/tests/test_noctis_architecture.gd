@@ -7,12 +7,21 @@ func _initialize():
 func _mm(p: Vector3) -> Vector3i:
 	return Vector3i((p*1000.).round())
 
-func _snapshot(night: Node3D) -> String:
+func _snapshot(night: Node3D, legacy := false) -> String:
 	var rows := PackedStringArray()
 	for col: CollisionShape3D in night.find_children("*","CollisionShape3D",true,false):
 		var box := col.shape as BoxShape3D
 		assert(box and col.global_basis.is_equal_approx(Basis.IDENTITY))
+		if legacy and night.tower.is_ancestor_of(col):
+			if col.get_parent().name in ["Grille","Cage"]: continue
+			if _mm(box.size)==Vector3i(135,1800,1080): continue
 		rows.append(str(_mm(night.to_local(col.global_position)),_mm(box.size),col.disabled,col.get_parent().collision_layer))
+	if legacy:
+		# Reconstruct only the two former west walls. Verify every other
+		# collision against the original fingerprint as well as the new one.
+		for level in [0.,32.]:
+			var at: Vector3 = night.to_local(night.tower.to_global(Vector3(-2.,level+.8,0)))
+			rows.append(str(_mm(at),Vector3i(150,1800,4000),false,1))
 	rows.sort()
 	return "%d/%s" % [rows.size(),"\n".join(rows).sha256_text()]
 
@@ -37,7 +46,13 @@ func _run():
 		var snapshot := _snapshot(night)
 		print("Noctis collision ",state," ",snapshot)
 		if not reference:
-			assert(snapshot==BOXES[mini(state,1)])
+			if state>0:
+				assert(_snapshot(night,true)==BOXES[1])
+				assert(night.tower.gates.leaves.size()==4)
+				assert(night.tower.lift.get_node("Cage").get_child_count()==5)
+				assert(snapshot=="362/f1b75f6d6ad8ad04b3776a272594f33265c6b919fd5d8f988cd6960d0265cff1")
+			else:
+				assert(snapshot==BOXES[0])
 			if not _verify(night,state):
 				quit(1)
 				return

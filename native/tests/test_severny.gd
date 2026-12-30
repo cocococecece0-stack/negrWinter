@@ -59,5 +59,11 @@ func _run():
 	assert(city.travel(0))
 	assert(city.tiles[Vector2i.ZERO].has_node("Severny14"))
 	demo.free()
+	# The return trip starts transport/motor.ogg immediately before cleanup.
+	# Let the audio thread release its playback even with --fixed-fps.
+	var until := Time.get_ticks_msec()+180
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(5)
+		await process_frame
 	print("PASS: three Severny elevations, walk normals, LOD, weather, M10, 201 capsule positions and streaming")
 	quit()

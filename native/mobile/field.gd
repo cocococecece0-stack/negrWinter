@@ -1,4 +1,5 @@
 extends Control
+const DiskProfile = preload("res://native/release/profile.gd")
 const Glass = preload("skin.gd")
 const ICON := {"VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const O=preload("../interface/options.gd")
@@ -41,7 +42,7 @@ var desktop := false
 func _ready():
 	scene = controller.get_parent()
 	book = preload("cases.gd").new(scene)
-	pref.load(PREFS)
+	DiskProfile.read(pref,PREFS)
 	mirror = bool(pref.get_value("touch","stick_on_right",false))
 	sense = clampi(int(pref.get_value("touch","sensitivity",1)),0,2)
 	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
@@ -99,11 +100,14 @@ func available(key: String) -> bool:
 	if chart.aboard: return key in ["LOG","BAG","PAUSE"]
 	return true
 
-func sync():
+func sync(arrival := false):
 	if not scene or scene.mission==null or not scene.districts: return
 	chart.sync(scene,book)
 	if session!=chart.region or last_ride!=chart.aboard:
-		if session!=-2 and not scene.districts.country.driving(): controller.reset_touches()
+		# Walking between Morozov districts changes the map label, not the finger owners.
+		var walking: bool = (not arrival and not last_ride and not chart.aboard
+			and session>=0 and session<8 and chart.region>=0 and chart.region<8)
+		if session!=-2 and not walking and not scene.districts.country.driving(): controller.reset_touches()
 		session = chart.region
 		preload("../interface/session.gd").remember(scene,session)
 		last_ride = chart.aboard
@@ -316,7 +320,7 @@ func choose(key: String):
 	if key in ["LEFT","SENSE","SIZE","ALPHA"]:
 		for entry in [["stick_on_right",mirror],["sensitivity",sense],["alpha",alpha_id],["size",scale_id]]:
 			pref.set_value("touch",entry[0],entry[1])
-		if not scene.sandbox_run: pref.save(PREFS)
+		if not scene.sandbox_run: DiskProfile.write(pref,PREFS)
 		layout()
 	queue_redraw()
 

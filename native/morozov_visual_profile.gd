@@ -1,4 +1,5 @@
 extends RefCounted
+const DiskProfile = preload("res://native/release/profile.gd")
 ## Same explicit graphics choice as the campaign. Never change quality on an FPS estimate.
 const Quality = preload("res://native/quality.gd")
 
@@ -8,7 +9,7 @@ static func mobile() -> bool:
 static func selected() -> int:
 	var fallback := Quality.SHARP if mobile() else Quality.ULTRA
 	var config := ConfigFile.new()
-	if config.load("user://tide.cfg")!=OK: return fallback
+	if DiskProfile.read(config)!=OK: return fallback
 	var choice = config.get_value("graphics","quality",fallback)
 	return choice if choice is int and choice in [0,1,2] else fallback
 

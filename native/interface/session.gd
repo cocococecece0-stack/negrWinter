@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slot routing only. Both payloads and checkpoint logic remain native.
 const World=preload("../world_state.gd")
+const DiskProfile=preload("../release/profile.gd")
 const INDEX="user://journeys.cfg"
 const MAX_SLOTS=6
 static var active:=0
@@ -48,10 +49,14 @@ static func inspect(id:int) -> Dictionary:
 	var file:=path(id)
 	var record:={"id":id,"region":-1,"state":"empty","time":0,"world":false,"stage":0,"city":"Pacific","source":"","sector":"","play":false}
 	var cfg:=ConfigFile.new()
-	for p in [file,file+".bak"]:
+	for p in [file,file+".bak",file+".tmp"]:
 		if not FileAccess.file_exists(p): continue
 		record.time=maxi(record.time,FileAccess.get_modified_time(p))
-		if cfg.load(p)==OK and valid(cfg):
+		var text:=FileAccess.get_file_as_string(p)
+		if DiskProfile._future(text):
+			record.state="incompatible"
+			return record
+		if DiskProfile._valid(text) and cfg.parse(text)==OK and valid(cfg):
 			record.source=p
 			record.stage=cfg.get_value("run","stage",0)
 			record.play=cfg.has_section("run")
@@ -107,16 +112,14 @@ static func load_profile(cfg:ConfigFile) -> bool:
 		started=true
 	cache=inspect(active)
 	if cache.state in ["broken","incompatible"] or cache.source=="": return false
-	return cfg.load(cache.source)==OK
+	return DiskProfile.read(cfg,path(active))==OK
 
 static func write(cfg:ConfigFile) -> bool:
 	if cache.get("state","") in ["broken","backup","incompatible"]:
 		error="Выберите свободный слот"
 		return false
 	var file:=path(active)
-	var result:=cfg.save(file+".tmp")
-	if result==OK and FileAccess.file_exists(file): result=DirAccess.copy_absolute(file,file+".bak")
-	if result==OK: result=DirAccess.rename_absolute(file+".tmp",file)
+	var result:=DiskProfile.write(cfg,file)
 	error="" if result==OK else error_string(result)
 	return result==OK
 

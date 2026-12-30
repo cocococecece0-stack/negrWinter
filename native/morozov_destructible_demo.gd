@@ -116,6 +116,17 @@ func _ready() -> void:
 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
 	_refresh_status()
 
+func _notification(what: int) -> void:
+	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
+	if not is_node_ready() or leaving or sandbox_run or replay: return
+	var pad = get_node_or_null("TouchControls")
+	if not pad or not pad.enabled: return
+	pad.reset_touches()
+	# Preserve map, dialogue and end-of-mission ownership across suspend.
+	if not pad.finished and not transit.opened and pad.overlay.sheet=="":
+		pad.overlay.open("PAUSE")
+	if what==NOTIFICATION_APPLICATION_PAUSED: world.save_world()
+
 func _make_environment() -> void:
 	var ground := StaticBody3D.new()
 	var ground_mesh := MeshInstance3D.new()

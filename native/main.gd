@@ -268,6 +268,14 @@ func letter():
 	return letters[stage] if stage < 7 else endings[ending]
 
 
+func _notification(what):
+	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
+	if not ready_to_play or not mobile or smoke or entering_morozov: return
+	ui.touch.reset()
+	if ui.menu=="": ui.toggle("pause")
+	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging: save_game()
+
+
 func save_game():
 	if smoke:
 		return
@@ -292,10 +300,12 @@ func setup():
 		if stage == 1:
 			stage = 0
 	add_child(music)
-	music.stream = load("res://assets/second-sky.mp3")
-	music.stream.loop = true
+	# Local development may provide the optional track. Distribution requires clearance.
+	if ResourceLoader.exists("res://assets/second-sky.mp3"):
+		music.stream = load("res://assets/second-sky.mp3")
+		music.stream.loop = true
 	music.volume_db = -10.
-	if not smoke and not args.has("--mesh-inventory"):
+	if music.stream and not smoke and not args.has("--mesh-inventory"):
 		music.play()
 		music.stream_paused = profile.get_value("audio", "paused", false) == true
 	light = OmniLight3D.new()
@@ -512,7 +522,7 @@ func cycle_quality():
 
 
 func _input(e):
-	if not ready_to_play or smoke or ui.menu=="hub":
+	if not ready_to_play or smoke or entering_morozov or ui.menu=="hub":
 		return
 	if e is InputEventMouseMotion and ui.menu=="":
 		e=e.duplicate()
@@ -551,6 +561,8 @@ func command(key):
 	if entering_morozov: return
 	if ui.menu == "map" and key == KEY_8:
 		entering_morozov = true
+		# The outgoing controller no longer owns touches during the deferred handoff.
+		if mobile: ui.touch.reset()
 		enter_morozov.call_deferred()
 		return
 	if key == KEY_G and ui.menu == "":
@@ -1314,6 +1326,10 @@ func checks():
 	# audio mixer has ever consumed its start/stop pair.
 	car.audio.silence()
 	for emitter in car.convoy.voices: emitter.silence()
-	await get_tree().create_timer(.16).timeout
+	# The mixer runs on wall time even under accelerated fixed-fps QA.
+	var until := Time.get_ticks_msec()+170
+	while Time.get_ticks_msec()<until:
+		OS.delay_msec(5)
+		await get_tree().process_frame
 	print("WINTER PASS" if failures.is_empty() else str(failures))
 	get_tree().quit(0 if failures.is_empty() else 1)
