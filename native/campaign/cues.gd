@@ -20,6 +20,7 @@ func _ready():
 	player.process_mode=Node.PROCESS_MODE_PAUSABLE
 
 func show_at(at: Vector3, caption: String):
+	tag.modulate=Color("ffe6b1")
 	tag.global_position=at
 	tag.text=caption
 	tag.visible=not caption.is_empty()

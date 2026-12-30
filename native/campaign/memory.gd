@@ -41,14 +41,32 @@ static func valid(raw) -> bool:
 	if raw.flags.has("actual_first") and not integer(raw.flags.actual_first,1,2): return false
 	for name in ["gap","restore"]:
 		if raw.flags.has(name) and not raw.flags[name] is String: return false
+	if raw.flags.has("afloat") and not raw.flags.afloat is bool and not integer(raw.flags.afloat,-1,1): return false
+	if raw.choices.has("reader") and raw.episode=="catalogue" and not raw.paths.get("knock") is bool: return false
+	for key in ["epilogue","under","window","listen","compare","beacon","signal","ink","water","walk","flat","work","letter","rescue","lost"]:
+		if raw.flags.has(key) and (not raw.flags[key] is bool or not raw.flags[key]): return false
+	if raw.choices.has("rift") and raw.choices.rift==2:
+		if not (raw.flags.has("water") or raw.flags.has("walk")) or raw.choices.get("shift")!=1 or not raw.flags.has("flat"): return false
+		if raw.trust.get("jun",0)<=0 or raw.trust.get("vera",0)<=0: return false
 	if raw.log.size()!=raw.choices.size(): return false
 	var seen := {}
+	var position := 0
 	for entry in raw.log:
 		if not entry is Dictionary or entry.get("scene") not in E.ORDER: return false
-		if entry.get("line") not in preload("lines.gd").LINES or seen.has(entry.line): return false
+		if entry.get("line") not in preload("lines.gd").LINES or not entry.get("event","") is String: return false
 		if not integer(entry.get("choice"),0,2): return false
-		seen[entry.line] = true
-	return true
+		if position>=E.ORDER.size() or entry.scene!=E.ORDER[position]: return false
+		var event: String = entry.get("event",entry.line)
+		if not entry.has("event"):
+			# In the original journal voices and stage IDs were separate.
+			event = {"familiar":"passenger","named":"reader","silent":"lantern","sent":"archive",
+				"sealed":"archive","garden":"rescue","yard":"rescue","front":"peal",
+				"goodbye":"answer","again":"answer"}.get(entry.line,entry.line)
+		if not raw.choices.has(event) or raw.choices[event]!=entry.choice or seen.has(event): return false
+		if event==entry.scene or event=="late" and entry.scene=="coach": position+=1
+		elif event not in SIDE.get(entry.scene,[]): return false
+		seen[event] = true
+	return position==required
 
 func attach(host):
 	world = host
@@ -247,7 +265,7 @@ func decide(event: String, choice: int, line: String) -> bool:
 		"credits":
 			next.notice = "Города открыты. Свидетелей можно навестить."
 	next.choices[event] = choice
-	next.log.append({"scene":episode,"line":line,"choice":choice})
+	next.log.append({"event":event,"scene":episode,"line":line,"choice":choice})
 	if advance:
 		next.episode = E.next(episode)
 		next.act = E.act(next.episode)

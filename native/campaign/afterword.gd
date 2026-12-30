@@ -72,7 +72,7 @@ static func goal(d, here: int):
 static func inscription(m, here: int) -> String:
 	var end := int(m.pick("rift"))
 	match here:
-		0: return ["07   /   Смена · место у окна","Лика и Курьер   /   22:37","07   /   Лика · прибыла"][end]
+		0: return ["07   /   У окна · пусто" if m.pick("shift")==0 else "07   /   Смена · место у окна","Лика и Курьер   /   22:37","07   /   Лика · прибыла"][end]
 		1:
 			var access := "Открыто · подпись Веры" if m.pick("archive")==0 else "Опечатано · лента у Лики"
 			return access+"

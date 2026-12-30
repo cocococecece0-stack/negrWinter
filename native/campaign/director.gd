@@ -77,6 +77,10 @@ func _input(event):
 
 func _history(action: StringName, item: Dictionary):
 	if memory.data.is_empty() or memory.id()!="breach": return
+	if action in [&"sector",&"restore"] and memory.flag("under"):
+		# The interaction still checks the actual intact panel after the rewind.
+		memory.data.flags.restore = "morozov/north/demo/floor_00/section_00"
+		return
 	var key: String = item.get("object_id","")
 	if key!="morozov/north/demo/floor_00/section_00": return
 	# WorldState is already committing this transaction. Attach knowledge
@@ -148,7 +152,7 @@ func refresh():
 	cached = {"event":"","line":"","actor":null,"label":"","goal":"","marker":Vector3.INF,"timer":-1.}
 	if memory.data.is_empty():
 		_goal("Прослушай кассету у входа в экспедицию")
-		if not game.world.transient and not memory.locked and not city.active: _give("spool","Включить кассету")
+		if not game.world.transient and not memory.locked: _give("spool","Включить кассету")
 		return
 	_observe()
 	var act := E.act(id)
@@ -266,6 +270,11 @@ func _aurelia(id: String):
 		var t: float = a.clock-a.exchange.arrival
 		var easy: bool = memory.data.relaxed
 		var moving: bool = a.direction==a.exchange.RIDING and a.exchange.release<0. and t>=6. and t<30.
+		if moving:
+			var board: Node3D = a.exchange.commute.marker
+			# The moving indicator is attached to the real car. Keep the
+			# caption legible even when the traveller is already outside.
+			cues.show_at(board.global_position-Vector3.UP*.26,"07   /   ПРОСЬБА ВЫЙТИ")
 		if not memory.flag("listen"):
 			if moving:
 				_goal("Табло сменилось. Сверь билет с окном, пока вагон в пути.")
@@ -330,6 +339,9 @@ func _xinhai(id: String):
 			if lit or memory.data.relaxed:
 				var phrase := "●   ●   Два коротких" if memory.pick("lantern")==1 else "━━━━   Один долгий"
 				cues.show_at(port.to_global(Vector3(0,2.4,-port.from_side*11.)),phrase)
+				var tick := fposmod(port.elapsed,1.)
+				var flash := (tick<.18 or (tick>.34 and tick<.52)) if memory.pick("lantern")==1 else tick<.75
+				cues.tag.modulate = Color("ffdf98") if flash else Color("ad9676")
 				if not memory.flag("beacon"):
 					_give("beacon",phrase)
 					cached.timer = -1. if memory.data.relaxed else port.DURATION*.78-port.elapsed
@@ -469,7 +481,7 @@ func snapshot(locale := "ru") -> Dictionary:
 	var at: Vector3 = cached.marker
 	var live: Dictionary = memory.data
 	var key: String = opened.get("line",cached.line)
-	return {"episode":id,"act":E.act(id)+1,"title":E.TITLES[id],"required":[cached.goal],
+	return {"harmony":memory.harmony(),"frequency_hint":harmony_hint(),"episode":id,"act":E.act(id)+1,"title":E.TITLES[id],"required":[cached.goal],
 		"optional":optional(),"clue":live.get("scene",""),"clues":live.get("flags",{}).duplicate(true),
 		"choices":live.get("choices",{}).duplicate(true),"relationships":live.get("trust",{}).duplicate(),
 		"paths":live.get("paths",{}).duplicate(),"phase":"line" if not opened.is_empty() else live.get("phase","start"),

@@ -272,7 +272,12 @@ func _north():
 		assert(story.cached.event=="")
 		await aim(Vector3(-5.1,1.4,1))
 	await say("under")
-	await act("REWIND")
+	if recover:
+		await act("PAUSE")
+		await button("SECTOR")
+		await button("YES")
+		assert(save.flag("under") and game.world.events.is_empty())
+	else: await act("REWIND")
 	assert(save.flag("restore") and game.structure.bodies.is_empty())
 	await say("breach")
 	if deep:
@@ -538,6 +543,13 @@ func _bells():
 	var t = n.tower
 	await arrive(t.to_global(t.LAND+Vector3.UP))
 	await act("USE")
+	if deep:
+		await frames(rate*2)
+		assert(t.riding)
+		await reopen()
+		n=c.night_city
+		t=n.tower
+		assert(t.riding and t.elapsed>=1.9 and save.id()=="mirror")
 	await frames(rate*6+12)
 	assert(p.position.y>30.)
 	for where in [t.ARCHIVE,t.DOME,t.DOME]:
