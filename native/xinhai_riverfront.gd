@@ -1,6 +1,7 @@
 extends "res://native/xinhai_joinery.gd"
 ## Six structural bays, with reveals measured back from the outer wall.
 ## Build once on streaming the lock. The port owns its own first six metres.
+const Trade = preload("res://native/urban_art/lock_trade.gd")
 const IRON := Color("282e30")
 const BRASS := Color("c59858")
 const TILE_RED := Color("ad4731")
@@ -141,12 +142,7 @@ func _market(wall: Color, kind: int, plan: int):
 		for y in [.17,2.59,3.44]:
 			box(foot+Vector3(0,y,.095),Vector3(3.67,.33 if y<1. else .115,.18),trim,ASH)
 		for j in [-1,1]:
-			var p := foot+Vector3(j*1.32,.44,.19)
-			for shelf in 3:
-				box(p,Vector3(.81,.047,.25),BRASS,METAL)
-				taper(p+Vector3.UP*.025,.32,.11,.176,BONE if shelf!=1 else REED,STONE,10)
-				taper(p+Vector3.UP*.345,.14,.176,.066,BONE if shelf!=1 else REED,STONE,10)
-				p.y += .66
+			Trade.casework(self,foot+Vector3(j*1.32,.393,0.),(i+plan)%6,j)
 		var hub := Vector3(x,3.47,.54)
 		for n in 16:
 			var a := Vector3(cos(n*PI/16.),sin(n*PI/16.),0)
@@ -166,13 +162,7 @@ func _market(wall: Color, kind: int, plan: int):
 		var name: String = ["RIVER PRESS","JIN   TEA","STUDIO  09","LINEN","TIDAL BOOKS","PORCELAIN"][(i+plan)%6]
 		lettering(name,hub+Vector3(0,-.5,-.686),2.94,.27,NIGHT)
 		var canvas := TILE_RED if plan==3 else Color("276459")
-		box(Vector3(x,4.91,.83),Vector3(4.27,.105,2.29),canvas,CLOTH,Basis(Vector3.RIGHT,.26))
-		for j in 12:
-			var p := Vector3(x+(j-5.5)*.355,4.6,1.949)
-			_panel(p,.356,-.24-.05*sin(j*PI*.5),.07,canvas if j%4!=0 else BONE,CLOTH)
-			# Only the two bottom corners are free of the roller.
-			finishes[finishes.size()-4].y = -.71
-			finishes[finishes.size()-3].y = -.71
+		Trade.awning(self,x,canvas,i+plan)
 		box(Vector3(x,4.47,1.02),Vector3(3.28,.07,.12),NIGHT,LIGHT)
 
 func _lantern(t: Array, roof: float, flank: float, plan: int, bank: float):

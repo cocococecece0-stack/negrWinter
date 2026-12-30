@@ -1,6 +1,7 @@
 extends RefCounted
 ## Both street elevations share one surface. Keep through-arcades clear.
 const Kit = preload("res://native/architecture_mesh.gd")
+const Counters = preload("res://native/urban_art/counters.gd")
 const Shops = preload("res://native/aurelia_art/storefront.gd")
 const Profile = preload("res://native/aurelia_art/envelope.gd")
 const RAIL := Color("303c43")
@@ -50,6 +51,8 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 			var window := door+1 if door<bays/2 else door-2
 			var display := Vector3(window*spacing-10.,.337,.18)
 			Shops.window(m,area,style,display,display+Vector3.RIGHT*2.*spacing,Vector3.UP*3.513)
+			if side==0:
+				Counters.surround(m,display.x+spacing,spacing,area)
 			for k in bays:
 				var x := (k+.5)*spacing-10.
 				var z := .066 if k==door else .163
@@ -59,7 +62,14 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 				var right := left+Vector3.RIGHT*spacing
 				var rise := Vector3.UP*3.82
 				if k!=window and k!=window+1:
-					m.face(left,right,right+rise,left+rise,Color("547581"),Kit.GLASS)
+					if k!=door:
+						Counters.reveal(m,x,spacing,area,style,k)
+					# Local pane coordinates keep the reveal on its real edges.
+					var start := m.vertices.size()
+					var pane := Color("547581")
+					pane.a = (k+.5)/16.
+					m.face(left,right,right+rise,left+rise,pane,Kit.GLASS)
+					for j in 4: m.finishes[start+j] = Vector2(14.+int(j in [1,2]),float(j>1))
 				m.jamb(Vector3(x,2.67,z+.033),Vector3(spacing,.103,.103),RAIL,Kit.METAL)
 				if k==door:
 					Shops.portal(m,x,spacing,area,style,trim)

@@ -98,3 +98,58 @@ static func portal(m: M, guild: int):
 		m.beam(base+Vector3(-.79,1.89,0),base+Vector3(.79,1.89,0),.09,.09,M.BRASS)
 		for k in 7:
 			m.taper(base+Vector3.UP*(.48+k*.134),.082,.2,.13,M.BRASS,M.METAL)
+
+# The workshop clock has a recessed slate dial, rolled brass bezel and
+# hour studs. All depths come forward from the solid stone drum.
+static func clock_face(m: M, p: Vector3, far: bool):
+	var alloy := Color("806138")
+	var rim := Color("997543")
+	var patina := Color("3e5851")
+	var z := Vector3.BACK
+	var n := 24 if far else 48
+	m.wheel(p,3.18,3.17,M.BASALT,M.STONE,n)
+	m.wheel(p+z*.19,3.22,.27,alloy,M.METAL,n)
+	m.wheel(p+z*.037,2.94,.175,patina,M.METAL,n)
+	for j in n:
+		var u := m.radial(j*TAU/n)
+		var v := m.radial((j+1)*TAU/n)
+		var a := p+u*2.95+z*.19
+		var b := p+v*2.95+z*.19
+		m.face(a,b,b-z*.192,a-z*.192,patina,M.METAL)
+		a = p+u*3.22
+		b = p+v*3.22
+		m.face(b,a,a+z*.19,b+z*.19,alloy,M.METAL)
+	m.wheel(p+z*.202,3.21,.047,rim,M.METAL,n)
+	for j in 12:
+		var r := m.radial(j*PI/6.)
+		var at := p+z*.07
+		m.strip(at+r*2.23,at+r*2.75,.14,z,rim,M.METAL)
+		if j%3==0:
+			m.strip(at+r*2.31+z*.02,at+r*2.68+z*.02,.057,z,M.AMBER,M.LIGHT)
+		if not far:
+			for t in range(1,5):
+				var tick := m.radial((j*5+t)*TAU/60.)
+				m.strip(at+tick*2.61,at+tick*2.75,.038,z,alloy,M.METAL)
+	m.beam(p+z*.116,p+Vector3(-1.81,.86,.116),.17,.055,rim)
+	m.beam(p+z*.168,p+Vector3(.84,1.45,.168),.217,.041,rim)
+	m.wheel(p+z*.23,.218,.21,alloy,M.METAL,12)
+
+# Short fan capitals, backed by the full depth arch. Keep the tightest
+# court within 6400 triangles including its hanging bells and two gates.
+static func haunch(m: M, at: Vector3, court: int, j: int):
+	var saved := m.fine_detail
+	m.fine_detail = true
+	for side: float in [-1.,1.]:
+		var foot := at+Vector3(4.27*side,-.48,.98)
+		var width: float = [.64,.82,.73][court]
+		var angle := .2*side if court==2 and j%2==0 else 0.
+		var cap := foot+Vector3(angle,.45,0)
+		for i in 4:
+			var a := PI*.25*(i-2)
+			var b := a+PI*.25
+			var u := Vector3(sin(a),0,cos(a))
+			var v := Vector3(sin(b),0,cos(b))
+			m.face(foot+u*.36,foot+v*.36,cap+v*width,cap+u*width,M.ASHLAR,M.STONE)
+		m.face(cap+Vector3(-width,0,.45),cap+Vector3(width,0,.45),
+				cap+Vector3(width,.09,.45),cap+Vector3(-width,.09,.45),M.BRONZE,M.METAL)
+	m.fine_detail = saved

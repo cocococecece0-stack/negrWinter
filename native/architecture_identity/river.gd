@@ -18,6 +18,19 @@ static func dress(body: Node3D, towers: Array, guard):
 		var hand := 1. if centre.x*centre.z<0. else -1.
 		var yard := body.position.z>=300. and centre.z>0.
 		var garden := body.position.z<=-300. and centre.z<0.
+		preload("res://native/urban_art/streetworks.gd").canal(kit,body,quay,plan,top,yard)
+		# The raised six-metre ferry hall and authored dock stay open.
+		# A side elevation opposite the full-height service spine can
+		# carry three tiled eyebrows above its five 4 m bays.
+		if centre.y-dims.y*.5<1. and body.position!=Vector3(12000,0,300):
+			var side := quay.rotated_local(Vector3.UP,-hand*PI*.5)
+			if not yard and body.position.z<200.:
+				var sockets := [-8.,0.,8.] if plan%2==0 else [-4.,4.]
+				for x in sockets:
+					var pose := side.translated_local(Vector3(x,3.09,13.))
+					kit.place(body,"LaneHood",pose.scaled_local(Vector3(.92,1.,1.)),81.)
+			var seat := quay.translated_local(Vector3(hand*12.90,-.09,11.736))
+			kit.place(body,"WharfLeader",seat,67.)
 		if yard or (plan==2 and body.position.z>0.):
 			kit.place(body,"WharfBridge",quay.translated_local(Vector3(0,12.51,10.)),168.)
 		elif garden or plan in [0,4]:

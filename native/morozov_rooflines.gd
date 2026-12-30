@@ -202,6 +202,7 @@ func _roof(district: int) -> ArrayMesh:
 		Retrofit.vent(m,Vector3(5.7,0.,-5.63),district==6)
 	elif district==2:
 		Retrofit.vent(m,Vector3(-8.68,.72,-5.41),true)
+	preload("res://native/urban_art/roofscape.gd").winter(m,district,true)
 	Parts.tag(m,0,Parts.ROOF)
 	return library.assembled(m)
 

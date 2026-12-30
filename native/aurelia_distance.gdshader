@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+#include "res://native/urban_art/apertures.gdshaderinc"
 #include "res://native/aurelia_art/bays.gdshaderinc"
 #include "res://native/environment/conditions.gdshaderinc"
 uniform vec3 sun_direction;
@@ -7,6 +8,7 @@ uniform vec3 sun_color : source_color;
 uniform vec3 sky_color : source_color;
 uniform bool night = false;
 varying vec2 bays;
+varying flat float pitch;
 varying vec3 local_m;
 varying flat vec3 face;
 varying flat vec4 parcel;
@@ -19,6 +21,7 @@ void vertex(){
 	float style = office_style(block,step(vec2(0.),center-100.*block));
 	float count = office_bays(zone,style);
 	float seed = lot_hash(floor(center)+face.xz);
+	pitch = max(.76,(abs(face.x)>.5 ? length(MODEL_MATRIX[2].xyz) : length(MODEL_MATRIX[0].xyz))/count);
 	parcel = vec4(zone,style,seed,length(MODEL_MATRIX[1].xyz));
 	bays = vec2((dot(VERTEX,cross(vec3(0.,1.,0.),face))+.5)*count,(p.y+.09)/3.15);
 	local_m = vec3(p.xz-MODEL_MATRIX[3].xz,p.y+.09);
@@ -31,7 +34,8 @@ void fragment(){
 	vec2 footprint = max(fwidth(bays),vec2(.001));
 	float fil = max(footprint.x,footprint.y);
 	vec2 edge = abs(fract(bays)-.5);
-	vec2 opening = zone==1. ? vec2(.297,.31) : zone==2. ? vec2(.389,.32) : vec2(.449,.399);
+	vec2 opening = .5-tower_margin(zone,key,floor(bays),pitch,seed)/vec2(pitch,3.15);
+	if(local_m.z<4.95) opening = vec2(.452,.413);
 	vec2 cut = 1.-smoothstep(opening-footprint*.54,opening+footprint*.54,edge);
 	float area = mix(cut.x*cut.y,4.*opening.x*opening.y,smoothstep(.36,1.25,fil));
 	float lobby = 1.-smoothstep(5.2,6.8,local_m.z);
