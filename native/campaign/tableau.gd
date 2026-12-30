@@ -141,7 +141,7 @@ func _scene() -> String:
 		return "signed" if m.pick("archive")==0 else "sealed"
 	if c.xinhai and id=="crossing":
 		var port=c.canal.port(c)
-		if port and port.index==1 and port.aboard: return "lamp"
+		if port and port.index==1 and (port.aboard or (m.flag("afloat") and not m.flag("beacon"))): return "lamp"
 	if c.xinhai and id=="shift" and c.line.grid==7 and d._near(Vector3(12008,1,32),14.): return "offer"
 	if c.xinhai and id=="press" and d._near(Vector3(12008,1,32),14.): return "away" if m.pick("shift")==1 else "left"
 	if c.night_city and id=="peal" and c.night_city.court==1 and player.position.y>26.:
@@ -193,6 +193,11 @@ func _enter():
 				actor.rotation.y=-PI*.5
 			_place(actor.global_position+Vector3(.3,1.35,.28),.52)
 
+func miss():
+	wrong=true
+	reaction=2.4
+	past=0
+
 func _physics_process(dt):
 	if not is_instance_valid(player) or d.game.leaving: return
 	var next := _scene()
@@ -218,11 +223,14 @@ func _physics_process(dt):
 			_place(model.position+Vector3.UP*.43,.47)
 		"lamp":
 			var port=d.city.canal.port(d.city)
-			var t: float=port.elapsed/port.DURATION
-			var phase: float=fposmod(port.elapsed,1.)
+			var t: float=port.elapsed/port.DURATION if port.aboard else .5
+			var phase: float=fposmod(port.elapsed if port.aboard else elapsed,1.)
+			if not port.aboard:
+				model.global_position=port.to_global(Vector3(1.46,2.23,11.*float(d.memory.data.flags.afloat)))
 			var short: bool=d.memory.pick("lantern")==1
 			var on: bool=t>.26 and t<.78 and ((phase<.18 or (phase>.34 and phase<.52)) if short else phase<.75)
 			if on and flash==0.: d.cues.play("dot" if short else "long")
+			model.transparency=0. if on else .64
 			flash=float(on)
 			_place(model.position+Vector3.UP*.19,2.7*flash)
 		"offer","left","away":

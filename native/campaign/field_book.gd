@@ -5,6 +5,7 @@ const E = preload("episodes.gd")
 const L = preload("lines.gd")
 const Slots = preload("slots.gd")
 var ticket
+var inspection=preload("inspection.gd").new()
 var overlay
 var replay_index := -1
 var slot := -1
@@ -42,6 +43,7 @@ func dismiss():
 
 func _line(ui, event: String, key: String=""):
 	if ticket.begin(event,key):
+		inspection.open(event)
 		overlay = ui
 		ui.open("LINE")
 
@@ -86,7 +88,11 @@ func choose(ui,key: String):
 			if ticket.answer(ticket.confirm,true): ui.close()
 		_:
 			if key in ["CH0","CH1","CH2"]:
-				if ticket.answer(int(key.right(1))): ui.close()
+				if inspection.kind!="":
+					inspection.select(int(key.right(1)))
+					ticket.cues.play("paper")
+					ui.regions.clear()
+				elif ticket.answer(int(key.right(1))): ui.close()
 			elif key in ["SL0","SL1","SL2"]:
 				slot = int(key.right(1))
 				ui.open("SWITCH")
@@ -110,6 +116,9 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		return
 	var m = ticket.memory
 	if sheet=="LINE" and not ticket.opened.is_empty():
+		if inspection.kind!="":
+			inspection.draw(self,ui,q,w,language=="en")
+			return
 		var key: String = ticket.opened.line
 		var line: Array = L.LINES[key]
 		G.text(ui,q+Vector2(32,132),E.PEOPLE[line[0]]+"   /   "+E.TITLES[m.id()],w-60,23,G.GOLD)

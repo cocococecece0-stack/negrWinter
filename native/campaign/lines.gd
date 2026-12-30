@@ -2,6 +2,9 @@ extends RefCounted
 ## key -> voice, delivery, Russian subtitle, English subtitle.
 ## No recorded or synthetic dialogue tracks.
 const LINES := {
+	"blank":["vera","тихо","Две дырки в строке. Семён даже номер не обвёл. Если я напишу имя, это уже будут мои показания. Оставим чистой?","Two holes and no writing. Semyon didn’t even circle the number. If I fill it in, it becomes my testimony. Leave it blank?"],
+	"echo":["vera","из громкоговорителя","У дверей остался обрывок записи. Слышишь? На платформе просили войти. Здесь твоим голосом просят выйти.","The door speaker kept a fragment. Hear it? On the platform they said to board. Here your voice tells us to get off."],
+	"shore":["jun","сходни","Глазами не успел? Матрос повторит на перилах. Смотри на свет у его руки.","Missed it? The deckhand will repeat it on the rail. Watch the light by his hand."],
 	"knock_back":["lika","за стеклом","Только один? Тогда дверь не открою. Ты ведь помнишь второй?","Just one? Then I’m not opening the door. Remember the second one?"],
 	"again_north":["semyon","улыбка","Видишь маленькую ладонь? Так и оставлю стекло. На следующей смене сядет кто-нибудь пониже.","See the little handprint? I’ll leave it. Somebody short will want that seat next shift."],
 	"again_archive":["vera","между делом","Карандаш вернёшь? У меня ещё полвагона без фамилий.","Can I have my pencil back? Half a carriage still has no surname."],

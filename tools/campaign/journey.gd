@@ -219,6 +219,13 @@ func say(event: String, choice:=0, cancel_first:=false):
 		assert(not paused and is_equal_approx(lens,p.camera.fov) and save.id()==before and story.opened.is_empty())
 		await sync()
 		await extra()
+	if event in ["window","compare"]:
+		assert(ui.book.inspection.kind==event)
+		await button("CH2")
+		assert(ui.book.inspection.tried and frozen==JSON.stringify(save.data))
+		await button("CH1" if event=="window" else "CH0")
+		await button("CH2")
+		assert(ui.book.inspection.kind=="" and frozen==JSON.stringify(save.data))
 	await button("CH"+str(choice))
 	if story.confirm>=0:
 		assert(paused and save.id()==before and frozen==JSON.stringify(save.data))
@@ -322,7 +329,7 @@ func _north():
 		await frames(4)
 		assert(not paused and story.opened.is_empty() and save.id()=="passenger")
 		await meet(0)
-	await say("passenger",int(other),true)
+	await say("passenger",2 if recover else int(other),true)
 	for district in [0,5 if other else 1,3]:
 		if c.district!=district: await travel(district)
 		await arrive(c.relay(district)+Vector3.UP)
@@ -394,6 +401,14 @@ func _capital():
 		await reopen()
 		a=c.chapter
 		assert(a.direction==a.exchange.RIDING and save.id()=="coach")
+	if recover:
+		assert(story.cached.event=="listen")
+		for tick in rate*39:
+			if a.direction==0: break
+			await process_frame
+		await sync()
+		assert(a.direction==0 and story.cached.line=="echo" and save.id()=="coach")
+		print("MISSED coach recovered from the door speaker")
 	await say("listen")
 	if other: await say("late")
 	else: await say("coach",1,true)
@@ -462,12 +477,17 @@ func _canal():
 	if not other and not walk: await say("water")
 	await frames(ceili(port.DURATION*.38*rate))
 	assert(story.companion and story.companion.get_parent()==port)
-	await say("beacon")
+	if not recover: await say("beacon")
 	if deep:
 		await reopen()
 		port=c.canal.port(c)
 		assert(port.aboard and save.flag("beacon"))
 	await frames(ceili(port.DURATION*.65*rate)+8)
+	if recover:
+		await sync()
+		assert(not save.flag("beacon") and story.cached.line=="shore")
+		await say("beacon")
+		print("MISSED ferry recovered on the correct bank")
 	assert(story.companion.landed and story.companion.position.z*port.from_side>=11.9)
 	if deep:
 		var pier: Vector3=p.position
@@ -497,6 +517,7 @@ func _canal():
 		assert(c.line.aboard and save.id()=="shift")
 	await frames(ceili(c.line.TIME*rate)+4)
 	assert(not c.line.aboard)
+	assert(save.data.flags.arrival==(2 if yard else 1))
 	await _stop(11980,z)
 	if recover:
 		assert(c.line.grid!=save.data.paths.first)

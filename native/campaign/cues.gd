@@ -27,7 +27,7 @@ func show_at(at: Vector3, caption: String):
 
 # Original, brief percussive motifs. Zero is an actual rest before the low reply.
 func play(key: String):
-	var sequence: Array = {"dot":[554],"long":[440,440,440],"spool":[831,831],"under":[415,0,311],"breach":[831,831],
+	var sequence: Array = {"miss":[310,196],"paper":[263],"dot":[554],"long":[440,440,440],"spool":[831,831],"under":[415,0,311],"breach":[831,831],
 		"listen":[587,415],"beacon":[466,466],"water":[147,110],
 		"empty":[0,0,0,110],"knock_back":[831],"goodbye":[831],"again":[831,622],"answer":[330,440,554]}.get(key,[])
 	if sequence.is_empty(): return

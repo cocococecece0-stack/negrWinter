@@ -35,6 +35,9 @@ var shot := Basis.IDENTITY
 var focus := Basis.IDENTITY
 var cues := preload("cues.gd").new()
 var companion
+var linger := 0.
+var previous_speaker
+var gallery = preload("tableau.gd").new()
 var aisle = preload("aisle.gd").new()
 var escort := preload("escort.gd").new()
 
@@ -47,7 +50,7 @@ func _ready():
 	book = game.get_node("TouchControls").overlay.book
 	memory.attach(game.world)
 	add_child(aisle)
-	add_child(preload("tableau.gd").new())
+	add_child(gallery)
 	game.world.history_step.connect(_history)
 	set_process_input(memory.id() in ["archive","rift"])
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -112,7 +115,8 @@ func _talk(i: int, event: String, label: String, line := ""):
 	if not is_instance_valid(actor) or not actor.is_visible_in_tree(): return
 	var at: Vector3 = actor.global_position+Vector3.UP*1.34
 	_goal(label,at)
-	if book.accessible(at,3.15,actor): _give(event,label,line,actor)
+	var retry: bool=is_instance_valid(previous_speaker) and actor==previous_speaker and linger>Time.get_ticks_msec()
+	if book.accessible(at,4.15 if retry else 3.15,actor): _give(event,label,line,actor)
 
 func _near(at: Vector3, radius := 2.7) -> bool:
 	return p.global_position.distance_to(at)<radius
@@ -146,8 +150,12 @@ func _observe():
 			if not memory.flag("outage"):
 				memory.stamp("outage")
 				city.line.sky.select(1)
+		if id=="shift" and not city.line.aboard and not city.line.moving() and city.line.station in [0,2]:
+			var stop: Vector3=city.line.to_global(Vector3(4.6,.81,city.line.STOPS[city.line.station]))
+			if _near(stop,3.) and not memory.flag("arrival"):
+				memory.stamp("arrival",1 if city.line.station==0 else 2)
 		if id=="shift" and city.line.grid in [1,2]:
-			memory.stamp("actual_first",city.line.grid)
+			memory.stamp("actual_first",int(memory.data.flags.get("arrival",city.line.grid)))
 
 func refresh():
 	var id := memory.id()
@@ -267,7 +275,7 @@ func _morozov(id: String):
 func _aurelia(id: String):
 	var a = city.chapter
 	if id=="reader":
-		_talk(1,id,"Найти Веру на Бирже","named" if memory.pick("passenger")==0 else id)
+		_talk(1,id,"Найти Веру на Бирже",["named","reader","blank"][memory.pick("passenger")])
 	elif id=="coach":
 		_goal("Биржа · поднимись в монорельс и жди объявления.",a.HUB+a.exchange.ENTRY)
 		var t: float = a.clock-a.exchange.arrival
@@ -279,7 +287,12 @@ func _aurelia(id: String):
 			# caption legible even when the traveller is already outside.
 			cues.show_at(board.global_position-Vector3.UP*.26,"07   /   ПРОСЬБА ВЫЙТИ")
 		if not memory.flag("listen"):
-			if moving:
+			if a.direction==0 and memory.flag("on_air"):
+				var entry: Vector3=a.HUB+a.exchange.ENTRY
+				_goal("Эхо сохранилось у двери Биржи. Вернись к динамику.",entry)
+				cues.show_at(entry+Vector3.UP,"ВОЙТИ   /   ВЫЙТИ")
+				if _near(entry,2.4): _give("listen","Разобрать объявление","echo")
+			elif moving:
 				_goal("Табло сменилось. Сверь билет с окном, пока вагон в пути.")
 				_give("listen","У окна · сравнить билет")
 			elif a.direction==a.exchange.RIDING: _goal("Платформа · «Просьба войти». Следи за окном.")
@@ -352,14 +365,15 @@ func _xinhai(id: String):
 			if not memory.flag("water"): _give("water","Слушать воду")
 			return
 		if memory.flag("afloat") and not city.canal.riding:
-			if not memory.flag("beacon"):
-				_goal("Огонь погас. Вернись на паром. У середины нажми на знак огня.",at)
-				return
 			var bank = memory.data.flags.afloat
 			if not bank is bool: at=port.to_global(Vector3(0,.81,12.*float(bank)))
 			_goal("Повтори огонь на причале высадки.",at)
 			if not _near(at,2.25): return
-			if not memory.flag("signal"): _give("signal","Повторить огни")
+			if not memory.flag("beacon"):
+				_goal("Матрос повторяет знак у сходней.",at)
+				cues.show_at(at+Vector3.UP*.94,"●    ●" if memory.pick("lantern")==1 else "━━━━")
+				_give("beacon","Посмотреть на поручень","shore")
+			elif not memory.flag("signal"): _give("signal","Повторить огни")
 			else: _give("crossing","Ответить с берега")
 	elif id=="express":
 		if city.canal.step<3:
@@ -373,7 +387,10 @@ func _xinhai(id: String):
 		var first: int = memory.data.paths.first
 		var grid: int = rail.grid
 		var required := first if grid==0 else (3^grid)
-		var actual := int(memory.data.flags.get("actual_first",first))
+		var actual := int(memory.data.flags.get("actual_first",memory.data.flags.get("arrival",first)))
+		if rail.aboard:
+			_goal("Встречай смену на платформе · "+rail.TITLES[rail.destination])
+			return
 		if actual!=first and not memory.flag("lost"):
 			_goal("Уточни, на каком берегу остались люди.")
 			_give("lost","Ответить Цзюню")
@@ -455,6 +472,8 @@ func _noctis(id: String):
 			var symbol := 2-beat if proof else beat
 			var point := strike_point(tower,symbol)
 			var mark: String = ["Огонь","Пружина","Воск"][symbol]
+			if gallery.wrong and gallery.reaction>0:
+				mark="Знак погас. Начни от "+("воска" if proof else "огня")
 			_goal("Звонница · след %d/3. %s. Встань у метки."%[beat+1,mark],point)
 			cues.show_at(point+Vector3.UP*.38,mark+"   /   "+str(beat+1))
 			if _near(point,1.8): _give("peal","Ответить звоном","peal" if proof else "front")
@@ -567,6 +586,8 @@ func cancel():
 		lens.fov = fov
 		if lens.is_inside_tree(): lens.global_basis = shot
 	if is_instance_valid(witness):
+		previous_speaker=witness
+		linger=Time.get_ticks_msec()+1700.
 		witness.transform = start_pose
 		if witness is Actor:
 			witness.looking = turn
@@ -582,6 +603,7 @@ func _exit_tree():
 func _effect(id: String, choice: int):
 	if id in ["window","compare","beacon","signal","shift","ink","answer","knock_back","under","breach"]: p.viewmodel.play_action("interact")
 	cues.play(opened.line)
+	if id=="beacon": cues.play("beacon" if memory.pick("lantern")==1 else "long")
 	match id:
 		"spool":
 			if not city.active: game.get_node("Weather").set_weather(2)
@@ -601,6 +623,9 @@ func _effect(id: String, choice: int):
 				bell.swing=4.
 				cues.play("empty")
 			elif memory.data.sequence>0: bell._strike()
+			else:
+				gallery.miss()
+				cues.play("miss")
 		"rift":
 			var air = game.get_node("Climate")
 			air.noctis_mode = [2,1,0][choice]
@@ -665,7 +690,7 @@ func answer(number: int, accept := false) -> bool:
 
 func consequence(event: String, number: int) -> String:
 	match event:
-		"passenger": return ["Вера увидит Лику. Семён потеряет свой билет.","Семён останется в списке. Имя Лики до Биржи не дойдёт."][number]
+		"passenger": return ["Вера увидит Лику. Семён потеряет свой билет.","Семён останется в списке. Имя Лики до Биржи не дойдёт.","Семён отправит пустую строку. Вера не станет заполнять её за тебя."][number]
 		"archive": return ["Город услышит запись. Подпись выдаст источник Веры.","Только Лика получит ленту. Смене придётся искать огни."][number]
 		"shift": return ["Лика получит место. Смена останется. Третья частота закроется.","Поедет смена. Лике придётся держать дверь."][number]
 		"rift": return ["Рейс уйдёт без Лики. Останется твой голос. Вернуть вечер нельзя.","Семь минут с Ликой. Остальные снова забудут поездку.","Все шесть сохранят память. У Орры останется твой голос."][number]
