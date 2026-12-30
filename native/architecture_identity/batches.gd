@@ -63,7 +63,7 @@ func _load_kit():
 			showroom.set_shader_parameter(key,material.get_shader_parameter(key))
 		_append("horizon")
 	_append(library)
-	if library=="morozov": _append("street_"+library)
+	if library in ["morozov","aurelia"]: _append("street_"+library)
 	preload("res://native/urban_art/streetworks.gd").load_orders(self)
 	process_priority = 90
 

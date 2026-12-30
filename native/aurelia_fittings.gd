@@ -82,6 +82,7 @@ func _curbs(id: int, fixtures, signals: bool) -> ArrayMesh:
 		m.box(Vector3(7.52,3.05,11.52),Vector3(2.63,.49,.105),JADE,Kit.PAINT)
 		m.box(Vector3(7.52,3.63,11.53),Vector3(2.41,.43,.105),INK,Kit.PAINT)
 		m.fine_detail = true
+		if signals: Kerb.backplate(m)
 		Kerb.verge(m,i,id)
 		fixtures.append(m,"Cover",Vector3(2.64,-.114,22.57+4.73*((i+id)%4)))
 		Detail.ironwork(m,i,id)

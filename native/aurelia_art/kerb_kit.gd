@@ -114,3 +114,20 @@ static func _stone(s: float, z: float, top: float) -> PackedVector3Array:
 	return PackedVector3Array([Vector3(s*6.936,-.099,z),Vector3(s*6.936,top-.017,z),
 		Vector3(s*6.955,top,z),Vector3(s*7.222,top,z),
 		Vector3(s*7.241,top-.019,z),Vector3(s*7.241,-.099,z)])
+
+# Mechanical back of the signal housing. The live hood and lenses end up
+# in front of the plate. The pole axis and arm are those of signals.py.
+static func backplate(m: K):
+	var post := Vector3(7.52,-.09,11.4)
+	m.taper(post,.064,.27,.239,DARK,K.METAL,8)
+	m.taper(post+Vector3.UP*.37,.079,.165,.152,STEEL,K.METAL,8)
+	for height in [3.05,3.63,4.86]:
+		var y: float = height-.073
+		m.taper(Vector3(7.52,y,11.4),.146,.118,.118,DARK,K.METAL,8)
+	for s in [-1.,1.]:
+		m.jamb(Vector3(3.35+s*.226,4.24,11.297),Vector3(.051,1.24,.054),STEEL,K.METAL)
+	for y in [3.685,4.795]:
+		m.jamb(Vector3(3.35,y,11.271),Vector3(.51,.064,.072),DARK,K.METAL)
+	# Service disconnect and a protected lead on the rear of the housing.
+	m.box(Vector3(3.35,4.218,11.236),Vector3(.236,.274,.155),DARK,K.METAL)
+	m.beam(Vector3(3.35,4.327,11.21),Vector3(3.35,4.845,11.383),.043,.047,STEEL)

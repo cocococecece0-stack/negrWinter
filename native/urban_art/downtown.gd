@@ -88,6 +88,12 @@ static func crest(zone: int) -> ArrayMesh:
 					var h := 5.24-1.62*absi(i)
 					m.jamb(Vector3(i*3.52,h*.5,9.76),Vector3(3.57,h,.62),S.STONE)
 					m.jamb(Vector3(i*3.52,h*.5,10.1),Vector3(.79,h+.16,.18),BRONZE,K.METAL)
+					# Folded coping and a projecting copper fin. The same
+					# crest runs in the near and distant terrace batches.
+					var foot := Vector3(i*3.52,h,9.76)
+					m.box(foot,Vector3(3.61,.16,.93),VERDE,K.METAL)
+					if face%2==1 and abs(i)<2:
+						m.taper(foot,.82+.26*(2-absi(i)),.37,.123,BRONZE,K.METAL,4)
 			1:
 				m.jamb(Vector3(0,.39,9.65),Vector3(20.,.91,.71),BRICK,S.BRICKWORK)
 				m.jamb(Vector3(0,.94,9.65),Vector3(20.24,.22,1.14),BONE,S.ASHLAR)
