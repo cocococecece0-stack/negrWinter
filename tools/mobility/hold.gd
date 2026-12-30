@@ -43,6 +43,7 @@ func _run():
 	assert(car.cargo_action(left)=="Стянуть ремни")
 	if game.mobile:
 		game.ui.touch.refresh()
+		assert(game.ui.touch.car_action()=="Стянуть ремни")
 		game.ui.touch.press(KEY_E)
 	else: game.command(KEY_E)
 	assert(coach.belts.visible and car.strapped)
