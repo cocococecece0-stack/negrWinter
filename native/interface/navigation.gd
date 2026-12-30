@@ -96,7 +96,7 @@ func connection(c,manager,b:Vector2) -> Vector2:
 		if high==0 and n.court!=court:
 			# Prefer the continuous workshop crossing when both ends exist.
 			for i in range(mini(n.court,court),maxi(n.court,court)):
-				if n.streets.bridges[i].collision_layer: continue
+				if n.streets.bridges[i].collision_layer and maxf(c.eye.y,b.y)>45.: continue
 				var forward:bool=n.court<court
 				advice="Врата · "+G.N.TITLES[n.court+(1 if forward else -1)]
 				return G.xz(G.N.HUB+(G.N.EXIT if forward else G.N.BACK))+Vector2(n.court*100,0)

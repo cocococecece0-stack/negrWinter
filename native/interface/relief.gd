@@ -47,7 +47,7 @@ const Geo=preload("../country/geo.gd")
 var strips:MeshInstance3D
 var plate:Texture2D
 
-func whole(locks:Array):
+func landscape(offset:Vector3,inset:=Rect2()):
 	if not basin:
 		Geo.prepare()
 		basin=MeshInstance3D.new()
@@ -66,11 +66,15 @@ func whole(locks:Array):
 		roads.shader=preload("ink.gdshader")
 		strips.material_override=roads
 		add_child(strips)
-	var offset:Vector3=Vector3.ZERO if city==5 else Geo.SHIFT[city]
-	var region:=Rect2(window.position+Geo.xz(offset),window.size)
 	for obj in [basin,strips]:
 		obj.visible=true
 		obj.position=-offset
+	basin.material_override.set_shader_parameter("inset",Vector4(inset.position.x,inset.position.y,inset.end.x,inset.end.y))
+
+func whole(locks:Array):
+	var offset:Vector3=Vector3.ZERO if city==5 else Geo.SHIFT[city]
+	var region:=Rect2(window.position+Geo.xz(offset),window.size)
+	landscape(offset)
 	for obj in batches: obj.position=-offset
 	var towns:Dictionary=basin.mesh.get_meta("towns")
 	var dominants:Dictionary=plate.get_meta("dominants")
@@ -162,13 +166,14 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	cam.look_at(point,az*Vector3.FORWARD)
 	var detail := 0 if r<143. else (1 if r<225. else (2 if r<1200. else 3))
 	var rev := str(locks)
+	var changed:=city!=c
+	city=c
 	var visible_box := Rect2(center,Vector2.ZERO)
 	for edge in [area.position,area.end,Vector2(area.end.x,area.position.y),Vector2(area.position.x,area.end.y)]:
 		visible_box=visible_box.expand(ground(edge))
-	if city!=c or lod!=detail or deck!=level or revision!=rev or not window.encloses(visible_box) or window.size.length()>r*(11.+aspect*6.):
+	if changed or lod!=detail or deck!=level or revision!=rev or not window.encloses(visible_box) or window.size.length()>r*(11.+aspect*6.):
 		window=visible_box.grow(maxf(65.,r*.44))
 		lod=detail
-		city=c
 		level=deck
 		revision=rev
 		rebuild(locks)
@@ -177,9 +182,13 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	material.set_shader_parameter("metres",metres)
 	# Graphical foreshortening of high-rise parcels only. Never scale a
 	# navigable floor, terrain elevation, route or positional datum.
-	var factor:=1. if flat or c not in [1,2] or lod>=2 else lerpf(.46,1.,smoothstep(43.,77.,pitch))
+	var factor:=1.
+	if not flat and c in [1,2] and lod<2:
+		factor=lerpf(.49,1.,maxf(smoothstep(43.,77.,pitch),smoothstep(105.,200.,r)))
 	material.set_shader_parameter("profile",factor)
-	if strips and strips.visible: strips.material_override.set_shader_parameter("metres",metres)
+	if strips and strips.visible:
+		strips.material_override.set_shader_parameter("metres",metres)
+		basin.material_override.set_shader_parameter("metres",metres)
 	render_target_update_mode=UPDATE_ONCE
 	build_us=Time.get_ticks_usec()-begin
 
@@ -196,7 +205,7 @@ func ground(p: Vector2) -> Vector2:
 
 func screen(p: Vector2,y:=0.) -> Vector2:
 	var v := Vector3(p.x,y,p.y)
-	if cam.is_position_behind(v): return Vector2.INF
+	if cam.projection==Camera3D.PROJECTION_PERSPECTIVE and cam.is_position_behind(v): return Vector2.INF
 	return frame.position+cam.unproject_position(v)*frame.size/Vector2(size)
 
 func rebuild(locks: Array):
@@ -219,6 +228,11 @@ func rebuild(locks: Array):
 		noctis(locks)
 	else:
 		var area: Rect2 = G.LIMIT[city]
+		if not area.encloses(window):
+			# Same watershed under the street inset on edge cells. Draw
+			# the street plan in chart space without occluding country roads.
+			var offset:Vector3=Geo.SHIFT[city]
+			landscape(offset,Rect2(area.position+Geo.xz(offset),area.size))
 		var center := area.get_center()
 		block(center.x,center.y,area.size.x,area.size.y,1,-1.42,LAND)
 		var keys := G.cover(window,city)
@@ -367,7 +381,7 @@ func noctis(locks: Array):
 		block(16128,21.5,18,5,1,-1,LINE)
 		block(16150,21.5,26,26,3,-3,WALK)
 	block(16146,21.5,5,5,32,0,LINE)
-	if level in [-1,32]:
+	if level in [-1,32] or level==64 and not roof_open:
 		for side in [-1,1]:
 			block(16150+7.5*side,21.5,11,26,1,31,STONE)
 			block(16150,21.5+side*7.5,4,11,1,31,STONE)

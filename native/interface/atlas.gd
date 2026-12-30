@@ -35,6 +35,7 @@ var fitting:=false
 var fit_pose:=[]
 var moved_px:=0.
 var query_hits:=[]
+var elevations:={}
 const Options=preload("options.gd")
 
 func cancel_focus():
@@ -137,13 +138,17 @@ func fit(h):
 	world_pick=Vector2.INF
 	query=false
 
+func ink_height(q:Vector2) -> float:
+	if not elevations.has(q): elevations[q]=Board.surface(q)
+	return elevations[q]
+
 func world_line(h,c,points:PackedVector2Array,offset:Vector3,color:Color):
 	if points.size()<2: return
 	var prev:=Vector2.ZERO
 	var area:Rect2=h.map_rect.grow(-5)
 	for i in points.size():
 		var q:=points[i]+Basin.xz(offset)
-		var at:=board.screen(q,Board.surface(q) if offset==Vector3.ZERO else offset.y)
+		var at:=board.screen(q,ink_height(q) if offset==Vector3.ZERO else offset.y)
 		if i and (i==points.size()-1 or prev.distance_squared_to(at)>3.):
 			c.map_line(h,area,prev,at,Folio.INK,7.)
 			c.map_line(h,area,prev,at,color,3.6)
@@ -169,7 +174,7 @@ func world_marks(h,area:Rect2,c):
 			arrow(h,pos,Vector2.UP.rotated(board.yaw+c.bearing),13,MINT)
 			used.append(Rect2(pos-Vector2.ONE*17.,Vector2.ONE*34.))
 	if world_pick.is_finite():
-		mark(h,world_pick,"pin",Glass.GOLD,maxf(Basin.SEA,Basin.surface(world_pick)))
+		mark(h,world_pick,"pin",Glass.GOLD,ink_height(world_pick))
 	for i in 4:
 		var centre:Vector2=Basin.CITY[i].get_center()
 		if h.map_range>2200.:
@@ -671,6 +676,7 @@ func choose(h,key:String):
 
 func navigate(h):
 	if current<0 or selected.is_empty() or chosen_city<0: return
+	elevations.clear()
 	var c=h.chart
 	var target:Vector2=selected[1]
 	var d=h.scene.districts
