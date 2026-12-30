@@ -331,6 +331,9 @@ func stream(p: Vector3):
 			var key := center+Vector2i(x,y)
 			if not tiles.has(key): _build(key)
 	if line:
+		# Two local hops before _process can restore the centre but replace
+		# edge cells. Rebind water strips to this exact set of live tiles.
+		line.get_node("Surfaces").grid._collect(self)
 		for yard in line.yards: yard.terminal.sync_cell()
 	horizon.move(center)
 
