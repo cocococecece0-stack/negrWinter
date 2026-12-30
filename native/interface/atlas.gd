@@ -38,11 +38,130 @@ var query_hits:=[]
 var elevations:={}
 const Options=preload("options.gd")
 
+# The last view is an optional UI bookmark, never the spawn position or
+# a mandatory zoom on entry. Save world XZ even when viewing a street.
+var bookmark:=[]
+var pan:=Vector2.ZERO
+var orbit_axis:=Vector2.ZERO
+var highlight:=""
+var crosshair:=false
+
+func save_view(h):
+	if fitting or current<0 or not board or not h: return
+	var q:=position(h)
+	if not Basin.WORLD.has_point(q): return
+	var cfg:=ConfigFile.new()
+	if cfg.load(path) not in [OK,ERR_FILE_NOT_FOUND]: return
+	cfg.set_value("camera","last",[q,h.map_range,board.yaw,board.pitch,board.flat,deck,wide,base_radius])
+	if cfg.save(path)!=OK: push_warning("Atlas view not saved")
+
+func read_view():
+	var pose=history.get_value("camera","last",[])
+	if not pose is Array or pose.size()!=8 or not pose[0] is Vector2 or not Basin.WORLD.has_point(pose[0]): return
+	for i in [1,2,3,7]:
+		if typeof(pose[i]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(pose[i]): return
+	if not pose[4] is bool or not pose[6] is bool or not pose[5] is int or pose[5] not in [-1,0,32,64]: return
+	if not pose[6] and Basin.inside(pose[0])<0: return
+	bookmark=pose
+
+func restore_view(h):
+	if not bookmark: return
+	fitting=false
+	wide=bookmark[6]
+	if not wide: city=Basin.inside(bookmark[0])
+	h.map_center=bookmark[0]-shift()
+	h.map_range=clampf(bookmark[1],14.,9500.)
+	board.yaw=wrapf(bookmark[2],-PI,PI)
+	board.pitch=clampf(bookmark[3],34.,84.)
+	board.flat=bookmark[4] or bool(Options.values.calm)
+	deck=bookmark[5] if not wide and city==3 else -1
+	base_radius=clampf(bookmark[7],0.,9500.)
+	selected=[]
+	chosen_city=-1
+	query=false
+
+func pad_tick(h,dt:float):
+	if pan==Vector2.ZERO and orbit_axis==Vector2.ZERO: return
+	if query or fingers or not h.map_rect.has_area(): return
+	if zoom_tween:
+		zoom_tween.kill()
+		zoom_tween=null
+	var secs:=minf(dt,.05)
+	var mid:Vector2=h.map_start
+	var step:Vector2=pan.limit_length()*h.map_rect.size.y*secs*.9
+	if not board.flat: board.pitch=clampf(board.pitch-orbit_axis.y*secs*42.,35.,84.)
+	anchor(h,mid,mid-step,1.,orbit_axis.x*secs*1.5)
+	h.queue_redraw()
+
+func cycle(h,step:int):
+	var keys:Array=h.regions.keys()
+	if not keys: return
+	var i:=keys.find(highlight)
+	highlight=keys[posmod(i+step if i>=0 else (0 if step>0 else -1),keys.size())]
+	crosshair=false
+	h.queue_redraw()
+
+func press(h,key:String):
+	highlight=""
+	crosshair=false
+	if current>=0: h.choose(key)
+	elif key=="CLOSE": h.leave_map()
+	elif key=="SYSTEM": h.go("pause")
+	else: choose(h,key)
+
+func gamepad(h,e) -> bool:
+	if e is InputEventJoypadMotion:
+		if e.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y,JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]: return true
+		var amount:=signf(e.axis_value)*clampf((absf(e.axis_value)-.21)/.79,0.,1.)
+		match e.axis:
+			JOY_AXIS_LEFT_X: pan.x=amount
+			JOY_AXIS_LEFT_Y: pan.y=amount
+			JOY_AXIS_RIGHT_X: orbit_axis.x=amount
+			JOY_AXIS_RIGHT_Y: orbit_axis.y=amount
+		if amount and not query:
+			highlight=""
+			crosshair=true
+		return true
+	if not e is InputEventJoypadButton: return false
+	if not e.pressed: return true
+	match e.button_index:
+		JOY_BUTTON_B:
+			if query: choose(h,"FIND")
+			else: press(h,"CLOSE")
+		JOY_BUTTON_Y: choose(h,"FIT")
+		JOY_BUTTON_X: choose(h,"HOME" if current>=0 else "FIT")
+		JOY_BUTTON_RIGHT_SHOULDER: choose(h,"IN")
+		JOY_BUTTON_LEFT_SHOULDER: choose(h,"OUT")
+		JOY_BUTTON_RIGHT_STICK: choose(h,"NORTH")
+		JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT: cycle(h,-1)
+		JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_RIGHT: cycle(h,1)
+		JOY_BUTTON_A:
+			if h.regions.has(highlight): press(h,highlight)
+			elif query:
+				if visible_rows: choose(h,"POI"+str(first_row))
+			else:
+				pick(h,h.map_start)
+				h.queue_redraw()
+	return true
+
+func focus_ink(h):
+	if highlight and h.regions.has(highlight):
+		h.draw_rect(h.regions[highlight].grow(2.),Glass.GOLD,false,3.,true)
+	elif crosshair and not query:
+		var mid:Vector2=h.map_start
+		for dir in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			h.draw_line(mid+dir*5.,mid+dir*17.,Folio.INK,5.,true)
+			h.draw_line(mid+dir*5.,mid+dir*17.,Glass.PEARL,2.,true)
+
 func cancel_focus():
 	if search and search.has_focus(): search.release_focus()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD): DisplayServer.virtual_keyboard_hide()
 
 func cancel_motion():
+	pan=Vector2.ZERO
+	orbit_axis=Vector2.ZERO
+	highlight=""
+	crosshair=false
 	if zoom_tween:
 		zoom_tween.kill()
 		zoom_tween=null
@@ -99,6 +218,8 @@ func keyboard(h,e:InputEventKey) -> bool:
 			return true
 		return false
 	match e.keycode:
+		KEY_V: choose(h,"LAST")
+		KEY_TAB: cycle(h,-1 if e.shift_pressed else 1)
 		KEY_F: choose(h,"FIND")
 		KEY_HOME: choose(h,"HOME" if current>=0 else "FIT")
 		KEY_N: choose(h,"NORTH")
@@ -110,8 +231,14 @@ func keyboard(h,e:InputEventKey) -> bool:
 		KEY_DELETE,KEY_BACKSPACE:
 			if current>=0: choose(h,"CLEAR")
 		KEY_ENTER,KEY_KP_ENTER:
-			if current>=0 and selected: choose(h,"GO")
+			if h.regions.has(highlight): press(h,highlight)
+			elif crosshair:
+				pick(h,h.map_start)
+				h.queue_redraw()
+			elif current>=0 and selected: choose(h,"GO")
 		KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN:
+			cancel_motion()
+			crosshair=true
 			var v:=Vector2(int(e.keycode==KEY_RIGHT)-int(e.keycode==KEY_LEFT),int(e.keycode==KEY_DOWN)-int(e.keycode==KEY_UP))
 			anchor(h,h.map_start,h.map_start-v*67.,1.,0.)
 			h.queue_redraw()
@@ -120,6 +247,7 @@ func keyboard(h,e:InputEventKey) -> bool:
 
 func orbit(h,event):
 	if not fingers.is_empty(): return
+	fitting=false
 	board.yaw=wrapf(board.yaw+event.relative.x*.008,-PI,PI)
 	if not Options.values.calm and not board.flat: board.pitch=clampf(board.pitch-event.relative.y*.2,43.,84.)
 	h.queue_redraw()
@@ -155,6 +283,13 @@ func world_line(h,c,points:PackedVector2Array,offset:Vector3,color:Color):
 		elif i: continue
 		prev=at
 
+# Bearings live in world XZ. Project a direction with the same pitch
+# and rotation as the orthographic plan (including the compass).
+func direction(bearing:float) -> Vector2:
+	var line:=Vector2.UP.rotated(board.yaw+bearing)
+	if not board.flat: line.y*=sin(deg_to_rad(board.pitch))
+	return line.normalized()
+
 func world_marks(h,area:Rect2,c):
 	if c:
 		var reach=h.scene.districts.country
@@ -171,7 +306,7 @@ func world_marks(h,area:Rect2,c):
 		var pos:=board.screen(Basin.xz(v),v.y)
 		if area.grow(-13).has_point(pos):
 			h.draw_circle(pos,16,Glass.INK)
-			arrow(h,pos,Vector2.UP.rotated(board.yaw+c.bearing),13,MINT)
+			arrow(h,pos,direction(c.bearing),13,MINT)
 			used.append(Rect2(pos-Vector2.ONE*17.,Vector2.ONE*34.))
 	for box:Rect2 in preload("guidance.gd").exclusions(feed.closures):
 		var at:=box.get_center()
@@ -227,6 +362,7 @@ func start(h,preview:=false):
 	var S=preload("session.gd")
 	path=preload("address.gd").file(S.slot(S.active) if preview else h.scene.save_slot)
 	history.load(path)
+	if not preview: read_view()
 	search=LineEdit.new()
 	search.placeholder_text=Glass.Words.ui("Место или X Z")
 	search.visible=false
@@ -267,6 +403,7 @@ func collect_locks(h):
 		if not open: locks.append(Vector2(16050+100*i,70))
 
 func dispose():
+	save_view(board.get_parent())
 	dismiss()
 	board.queue_free()
 	search.queue_free()
@@ -336,7 +473,7 @@ func draw(h):
 	var rose:=area.position+Vector2(40,42)
 	used.append(Rect2(rose-Vector2(38,38),Vector2(76,76)))
 	h.draw_circle(rose,30,Glass.INK)
-	var north:=Vector2.UP.rotated(board.yaw)
+	var north:=direction(0.)
 	arrow(h,rose,north,14.,Glass.PEARL)
 	Glass.text(h,rose+24.*north-Vector2(8,0),"N",16,14,Glass.GOLD,true)
 	var active: bool=not wide and city==current
@@ -363,7 +500,7 @@ func draw(h):
 				var p:=board.screen(c.eye,board.focus_y)
 				if area.grow(-19).has_point(p):
 					h.draw_circle(p,18,Glass.INK)
-					arrow(h,p,Vector2.UP.rotated(board.yaw+c.bearing),14,MINT)
+					arrow(h,p,direction(c.bearing),14,MINT)
 					used.append(Rect2(p-Vector2(19,19),Vector2(38,38)))
 			if not on_deck and c.pin.is_finite() and c.gps.floor_y==deck:
 				mark(h,c.pin,"pin",Glass.GOLD)
@@ -408,6 +545,7 @@ func draw(h):
 	rail.size.y-=132
 	if query:
 		results(h,rail)
+		focus_ink(h)
 		return
 	var title:String="Четыре города" if wide else G.TITLES[city]
 	if c and c.goal_name and (wide or active): title=c.goal_name
@@ -424,6 +562,7 @@ func draw(h):
 	if notice and (not c or selected and blocked(h,chosen_city,selected)!="" or not c.route): message=notice
 	Glass.text(h,rail.position+Vector2(4,48),message,side-8,18,Folio.AQUA)
 	var rows: Array = [[["FIT","Весь мир"],["HOME","К себе"] if c else ["CENTER","Центр"]]]
+	if bookmark: rows[0].append(["LAST","К виду"])
 	rows.append([["TOP","3D" if board.flat else "Сверху"],["ROT","↻ 30°"],["TILT","Угол"]])
 	if city==3 and not wide:
 		rows.append([["DECK","Ярус  ·  "+deck_name(deck)+"    ›"]])
@@ -432,7 +571,9 @@ func draw(h):
 	elif c: rows.append([["CLEAR","Снять пин"]])
 	if selected:
 		var actions:=[["STAR","Убрать" if selected in saved("fav") else "Сохранить"]]
-		if c: actions.push_front(["GO","Маршрут"])
+		if c:
+			var ready:bool=not notice and not c.route.is_empty() and not blocked(h,chosen_city,selected)
+			actions.push_front(["START","В путь"] if ready else ["GO","Маршрут"])
 		rows.append(actions)
 	if c and h.scene.mission.completed and not c.aboard and not h.scene.districts.country.driving():
 		var actions:=[["TRAVEL","Переезд"]]
@@ -444,13 +585,15 @@ func draw(h):
 		var step:float=(side+6)/rows[j].size()
 		for i in rows[j].size():
 			var entry=rows[j][i]
-			Folio.action(h,entry[0],Rect2(rail.position+Vector2(i*step,72+j*height),Vector2(step-6,height-6)),entry[1],entry[0] in ["GO","WAY"])
+			Folio.action(h,entry[0],Rect2(rail.position+Vector2(i*step,72+j*height),Vector2(step-6,height-6)),entry[1],entry[0] in ["GO","START","WAY"])
 	if rail.size.y-72-rows.size()*height>118:
 		var pos:=Vector2(rail.position.x+6,rail.end.y-102)
 		h.draw_line(pos,pos+Vector2(side-10,0),Color("315364"),1.)
 		Glass.text(h,pos+Vector2(0,28),"Управление",side-12,20,Glass.GOLD)
-		Glass.text(h,pos+Vector2(0,58),"Сдвиг  ·  один палец или мышь",side-12,17,Folio.DIM)
-		Glass.text(h,pos+Vector2(0,85),"Масштаб  ·  два пальца или колесо",side-12,17,Folio.DIM)
+		Glass.text(h,pos+Vector2(0,58),"Сдвиг  ·  палец, мышь или стик",side-12,17,Folio.DIM)
+		Glass.text(h,pos+Vector2(0,85),"Масштаб  ·  щипок, колесо, LB/RB",side-12,17,Folio.DIM)
+
+	focus_ink(h)
 
 static func deck_name(value:int) -> String:
 	return {-1:"Все уровни",0:"Дворы",32:"Звонница",64:"Венец"}.get(value,"Дворы")
@@ -627,6 +770,7 @@ func choose(h,key:String):
 	else:
 		match key:
 			"FIT": fit(h)
+			"LAST": restore_view(h)
 			"NORTH": board.yaw=0.
 			"CENTER":
 				if wide: fit(h)
@@ -686,6 +830,7 @@ func choose(h,key:String):
 					h.chart.gps.select(h.chart.pin,h.chart.gps.floor_y,method)
 					h.chart.Address.remember(h.scene.save_slot,h.chart.pin_origin,h.chart.pin,h.chart.gps.floor_y,method)
 					h.sync()
+			"START": h.close(); return
 			"GO": navigate(h)
 	search.visible=query
 	if not query: cancel_focus()

@@ -406,6 +406,7 @@ func revert():
 	apply()
 
 func _process(dt):
+	if preview: preview.pad_tick(self,dt)
 	if not visible and not field and host and host.menu=="pause" and game.ready_to_play and not game.smoke:
 		open("pause")
 	if trial>0:
@@ -528,6 +529,9 @@ func leave_map():
 	else: go(from_map)
 
 func browse(event):
+	if preview and preview.gamepad(self,event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and preview.keyboard(self,event):
 		get_viewport().set_input_as_handled()
 		return
