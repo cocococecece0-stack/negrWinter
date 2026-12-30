@@ -155,3 +155,8 @@ static func canal(m: M, region: int, wide: bool):
 				var foot := Vector3(p.x-s*.71,-.15,p.z-.41)
 				m.beam(foot,p,.26,.31,VERDIGRIS if region else COPPER,M.ASH)
 			last = p
+		# Two-part ridge terminal above the last purlin, also on the skyline.
+		var horn := last+Vector3(-s*.46,.08,-.39)
+		var tip := horn+Vector3(s*.53,.64 if region==0 else 1.09,-.42)
+		m.beam(horn,tip,.184,.266,TIN if region==0 else VERDIGRIS,M.TILE)
+		m.taper(tip-Vector3.UP*.084,.237,.168,.06,COPPER,M.METAL,6)
