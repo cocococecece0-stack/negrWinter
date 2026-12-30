@@ -85,7 +85,7 @@ static func ribs(region: int) -> ArrayMesh:
 				m.fine_detail = true
 				m.jamb(Vector3(x,y+.118,11.24),Vector3(4.98,.078,.166),TILE,K.TILE)
 				m.fine_detail = false
-	return m.bake()
+	return preload("res://native/urban_art/returns.gd").finish(m,12+region,2)
 
 # Street additions go in the existing facade draw, anchored to the column
 # pitch. The lower 3.05 m stay completely open around each working door.

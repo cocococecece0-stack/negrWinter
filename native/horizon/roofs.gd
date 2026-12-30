@@ -94,4 +94,4 @@ static func elevation(zone: int) -> ArrayMesh:
 				if zone==11:
 					m.beam(Vector3(-7.98,.1,10.45),Vector3(0,9.85,10.45),.27,.22,ZINC)
 					m.beam(Vector3(0,9.85,10.45),Vector3(7.98,.1,10.45),.27,.22,ZINC)
-	return m.bake()
+	return preload("res://native/urban_art/returns.gd").finish(m,zone,0)

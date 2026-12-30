@@ -39,6 +39,8 @@ static func attach(body: Node3D, city: String):
 	return renderer
 
 static func bind_plates(target: ShaderMaterial, city_id: String):
+	if target.shader==preload("res://native/urban_art/skin.gdshader"):
+		target.set_shader_parameter("return_rooms",load("res://assets/xinhai_facades/windows.png"))
 	target.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
 	target.set_shader_parameter("normal_plate",load(ROOT+"orders_nor_gl.jpg"))
 	target.set_shader_parameter("orm_plate",load(ROOT+"orders_arm.jpg"))

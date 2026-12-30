@@ -98,3 +98,58 @@ static func portal(m: M, guild: int):
 		m.beam(base+Vector3(-.79,1.89,0),base+Vector3(.79,1.89,0),.09,.09,M.BRASS)
 		for k in 7:
 			m.taper(base+Vector3.UP*(.48+k*.134),.082,.2,.13,M.BRASS,M.METAL)
+
+# The workshop clock has a recessed slate dial, rolled brass bezel and
+# hour studs. All depths come forward from the solid stone drum.
+static func clock_face(m: M, p: Vector3, far: bool):
+	var alloy := Color("806138")
+	var rim := Color("997543")
+	var patina := Color("3e5851")
+	var z := Vector3.BACK
+	var n := 24 if far else 48
+	m.wheel(p,3.18,3.17,M.BASALT,M.STONE,n)
+	m.wheel(p+z*.19,3.22,.27,alloy,M.METAL,n)
+	m.wheel(p+z*.037,2.94,.175,patina,M.METAL,n)
+	for j in n:
+		var u := m.radial(j*TAU/n)
+		var v := m.radial((j+1)*TAU/n)
+		var a := p+u*2.95+z*.19
+		var b := p+v*2.95+z*.19
+		m.face(a,b,b-z*.192,a-z*.192,patina,M.METAL)
+		a = p+u*3.22
+		b = p+v*3.22
+		m.face(b,a,a+z*.19,b+z*.19,alloy,M.METAL)
+	m.wheel(p+z*.202,3.21,.047,rim,M.METAL,n)
+	for j in 12:
+		var r := m.radial(j*PI/6.)
+		var at := p+z*.07
+		m.strip(at+r*2.23,at+r*2.75,.14,z,rim,M.METAL)
+		if j%3==0:
+			m.strip(at+r*2.31+z*.02,at+r*2.68+z*.02,.057,z,M.AMBER,M.LIGHT)
+		if not far:
+			for t in range(1,5):
+				var tick := m.radial((j*5+t)*TAU/60.)
+				m.strip(at+tick*2.61,at+tick*2.75,.038,z,alloy,M.METAL)
+	m.beam(p+z*.116,p+Vector3(-1.81,.86,.116),.17,.055,rim)
+	m.beam(p+z*.168,p+Vector3(.84,1.45,.168),.217,.041,rim)
+	m.wheel(p+z*.23,.218,.21,alloy,M.METAL,12)
+
+# Arcades spring from the same 11 m bays. Stepped archivolts at the archive,
+# split voussoirs on the fault and shallow, continuous bands in the cloister.
+static func haunch(m: M, at: Vector3, court: int, j: int, rise: float):
+	var saved := m.fine_detail
+	m.fine_detail = true
+	for side: float in [-1.,1.]:
+		var pad := at+Vector3(4.23*side,-.36,0)
+		m.taper(pad,.21,.69,.91,M.SLATE,M.STONE,8)
+		m.taper(pad+Vector3.UP*.21,.15,.91,.89,M.ASHLAR,M.STONE,8)
+		var skew := side*.51 if court==2 else 0.
+		var spring := at+Vector3(side*3.27,rise*.73+skew,.13)
+		var head := at+Vector3(side*4.92,rise+(.8 if court==1 else .21)+skew,.13)
+		m.beam(spring,head,.46,.94,M.SLATE,M.STONE)
+		m.beam(head,at+Vector3(side*4.91,-.13,.13),.48,.98,M.ASHLAR,M.STONE)
+		if court==1 or (court==2 and (side>0.)==(j%2==1)):
+			m.pinnacle(head,.85,2.95 if court==1 else 1.38)
+		elif court==0:
+			m.taper(head,.71,.48,.16,M.BRONZE,M.METAL,6)
+	m.fine_detail = saved

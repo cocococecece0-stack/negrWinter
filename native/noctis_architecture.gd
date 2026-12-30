@@ -5,7 +5,7 @@ const Kit = preload("res://native/noctis_masonry.gd")
 const INK = Color("322c47")
 const ROCK = Color("696385")
 const CHALK = Color("92879e")
-const GOLD = Color("d7a35c")
+const GOLD = Color("977548")
 const FIRE = Color("ffc677")
 
 # Continuous arch: four exposed faces per segment, no buried box ends.
@@ -97,11 +97,14 @@ static func court(body: Node3D, index: int):
 		shadow.pose = m.pose
 		for j in 3:
 			var at := Vector3((10.5+11.*j)*side,5.8,0)
-			_rib(m,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE)
-			_rib(shadow,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE,3)
+			var rise: float = [6.42+.38*int(j==1),7.14+.63*int(j==1),6.28+.51*j][index]
+			var width: float = [.81,1.04,.94][index]
+			_rib(m,at,4.31,rise,width,2.61,ROCK,Kit.STONE,10)
+			Guilds.haunch(m,at,index,j,rise)
+			_rib(shadow,at,4.31,rise,width,2.61,ROCK,Kit.STONE,3)
 			m.fine_detail = true
-			_rib(m,at+Vector3.BACK*1.29,4.3,6.85,.22,.32,GOLD,Kit.METAL)
-			_rib(m,at+Vector3.BACK*1.37,3.89,6.1,.11,.19,CHALK,Kit.STONE)
+			_rib(m,at+Vector3.BACK*1.29,4.3,rise+.05,.22,.32,GOLD,Kit.METAL)
+			_rib(m,at+Vector3.BACK*1.37,3.89,rise-.7,.11,.19,CHALK,Kit.STONE)
 			if index==0 and j!=1:
 				m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
 				m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
