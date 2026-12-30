@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-384 -384 768 768" width="768" height="768">
+  <title>negrWinter • Polestar</title>
+  <defs>
+    <g id="arc" stroke="#D8B46C" fill="none" stroke-width="2">
+      <path d="M12 -88 A89 89 0 0 1 88 -12 M16 -79 A81 81 0 0 1 79 -16" />
+      <path d="M0 -95V-83 M0 -89V-82" transform="rotate(45)" stroke-width="4" />
+      <path d="M0 -88V-80" transform="rotate(15)" />
+      <path d="M0 -88V-80" transform="rotate(30)" />
+      <path d="M0 -88V-80" transform="rotate(60)" />
+      <path d="M0 -88V-80" transform="rotate(75)" />
+    </g>
+    <g id="point">
+      <path d="M0 -109L16 -16L0 -25L-16 -16Z" fill="#D8B46C"/>
+      <path d="M0 -83L10 -24L0 -30Z" fill="#191c22"/>
+      <path d="M22 -14L52 -52L14 -22Z" fill="#D8B46C"/>
+    </g>
+  </defs>
+  <use xlink:href="#arc"/><use xlink:href="#arc" transform="rotate(90)"/>
+  <use xlink:href="#arc" transform="rotate(180)"/><use xlink:href="#arc" transform="rotate(270)"/>
+  <use xlink:href="#point"/><use xlink:href="#point" transform="rotate(90)"/>
+  <use xlink:href="#point" transform="rotate(180)"/><use xlink:href="#point" transform="rotate(270)"/>
+  <circle r="16" fill="none" stroke="#D8B46C" stroke-width="3"/>
+  <circle r="7" fill="#D8B46C"/>
+  <path d="M-7 -123L0 -133L7 -123L0 -113Z" fill="#D8B46C"/>
+</svg>

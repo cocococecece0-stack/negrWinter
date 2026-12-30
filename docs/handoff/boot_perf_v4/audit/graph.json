@@ -1,0 +1,69 @@
+{
+  "formats": {
+    "shared": 366,
+    "etc2": 46,
+    "astc": 301
+  },
+  "missing": [],
+  "shell": {
+    "native/core/boot/BootShell.tscn": 1469,
+    "native/core/boot/entry.gd": 2202,
+    "native/core/boot/shell.gd": 6258,
+    "native/release/atomic.gd": 1988,
+    "native/release/profile.gd": 2797,
+    "platform/ios_launch/compass-768.png": 29593
+  },
+  "shell_bytes": 44307,
+  "main_files": 162,
+  "main_bytes": 4515667,
+  "main_top": [
+    [
+      "assets/grey_plaster_diff_1k.jpg",
+      704079
+    ],
+    [
+      "assets/human_v3/actions.tres",
+      501569
+    ],
+    [
+      "assets/architecture/blue_metal_plate_arm_1k.jpg",
+      419910
+    ],
+    [
+      "assets/blue_metal_plate_diff_1k.jpg",
+      395923
+    ],
+    [
+      "assets/grey_plaster_nor_gl_1k.jpg",
+      355288
+    ],
+    [
+      "assets/architecture/grey_plaster_arm_1k.jpg",
+      349854
+    ],
+    [
+      "assets/people_v4/gestures.tres",
+      321967
+    ],
+    [
+      "assets/animations/courier_motion.tres",
+      304164
+    ],
+    [
+      "assets/blue_metal_plate_nor_gl_1k.jpg",
+      238025
+    ],
+    [
+      "assets/morozov/ash_relief_1k.jpg",
+      203295
+    ],
+    [
+      "native/main.gd",
+      41150
+    ],
+    [
+      "native/coupe_model.gd",
+      23301
+    ]
+  ]
+}

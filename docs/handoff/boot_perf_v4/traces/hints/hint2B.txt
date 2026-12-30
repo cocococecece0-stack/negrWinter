@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+NATIVE GRAPHICS Чётко scale=1.0 renderer=forward_plus
+MAP issued=3 held=3 estimate=16777218
+PASS map to simulation 1353214 us warnings=1 active=25

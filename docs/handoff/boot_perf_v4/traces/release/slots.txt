@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+CHECK preserve first migrated bytes true
+CHECK reject invalid live world before rotation true
+CHECK neighbor intact true
+CHECK preserve original cfg true
+CHECK wrong schema falls back true
+CHECK future profile untouched true
+PASS six isolated slots, rollback, invalid write and migrations

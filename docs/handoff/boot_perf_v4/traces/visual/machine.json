@@ -1,0 +1,8 @@
+{
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "editor": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e",
+  "version": "4.7.2.stable.official.ed1daf0bf",
+  "order": "B",
+  "cache": "process-cold, preimported, empty user data, OS cache uncontrolled, shader cache reused per arm",
+  "cpu": "model name\t: AMD EPYC 9V45 96-Core Processor"
+}

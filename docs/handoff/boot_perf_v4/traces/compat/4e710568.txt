@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SEAM (-20, 11) step=5 origin=(-4050.0, 2150.0) local_bounds=[P: (0.0, -15.025, 0.0), S: (200.0, 28.425, 200.0)] missing=0
+SEAM (-20, 11) step=10 origin=(-4050.0, 2150.0) local_bounds=[P: (0.0, -15.025, 0.0), S: (200.0, 28.425, 200.0)] missing=0
+SEAM (-20, 11) step=25 origin=(-4050.0, 2150.0) local_bounds=[P: (0.0, -14.15, 0.0), S: (200.0, 27.55, 200.0)] missing=0
+SEAM (27, 4) step=5 origin=(5350.0, 750.0) local_bounds=[P: (0.0, 46.2, 0.0), S: (200.0, 79.85001, 200.0)] missing=0
+SEAM (27, 4) step=10 origin=(5350.0, 750.0) local_bounds=[P: (0.0, 46.2, 0.0), S: (200.0, 79.85001, 200.0)] missing=0
+SEAM (27, 4) step=25 origin=(5350.0, 750.0) local_bounds=[P: (0.0, 46.2, 0.0), S: (200.0, 79.85001, 200.0)] missing=0
+SEAM (-10, 33) step=5 origin=(-2050.0, 6550.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 19.3, 200.0)] missing=0
+SEAM (-10, 33) step=10 origin=(-2050.0, 6550.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 19.3, 200.0)] missing=0
+SEAM (-10, 33) step=25 origin=(-2050.0, 6550.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 19.3, 200.0)] missing=0
+SEAM (2, 35) step=5 origin=(350.0, 6950.0) local_bounds=[P: (0.0, -40.775, 0.0), S: (200.0, 33.025, 200.0)] missing=0
+SEAM (2, 35) step=10 origin=(350.0, 6950.0) local_bounds=[P: (0.0, -40.775, 0.0), S: (200.0, 33.025, 200.0)] missing=0
+SEAM (2, 35) step=25 origin=(350.0, 6950.0) local_bounds=[P: (0.0, -40.775, 0.0), S: (200.0, 33.025, 200.0)] missing=0
+SEAM (19, 32) step=5 origin=(3750.0, 6350.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 21.425, 200.0)] missing=0
+SEAM (19, 32) step=10 origin=(3750.0, 6350.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 21.425, 200.0)] missing=0
+SEAM (19, 32) step=25 origin=(3750.0, 6350.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 21.425, 200.0)] missing=0
+EDGE_TOTAL 615 missing=0 max_m=0.00000305175786 sample={ "xz": "(5550.0, 765.0)", "actual": 93.4499969482422, "reference": 93.45, "step": 5 }
+PASS terrain samples

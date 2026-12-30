@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SEAM (-20, 11) step=5 origin=(-4050.0, 2150.0) local_bounds=[P: (0.0, 1.25, 0.0), S: (200.0, 12.1, 200.0)] missing=0
+SEAM (-20, 11) step=10 origin=(-4050.0, 2150.0) local_bounds=[P: (0.0, -16.625, 0.0), S: (200.0, 29.975, 200.0)] missing=20
+SEAM (-20, 11) step=25 origin=(-4050.0, 2150.0) local_bounds=[P: (0.0, -16.65, 0.0), S: (200.0, 30.0, 200.0)] missing=32
+SEAM (27, 4) step=5 origin=(5350.0, 750.0) local_bounds=[P: (0.0, 47.4, 0.0), S: (200.0, 78.825, 200.0)] missing=0
+SEAM (27, 4) step=10 origin=(5350.0, 750.0) local_bounds=[P: (0.0, 29.4, 0.0), S: (200.0, 96.8, 200.0)] missing=20
+SEAM (27, 4) step=25 origin=(5350.0, 750.0) local_bounds=[P: (0.0, 29.4, 0.0), S: (200.0, 96.4, 200.0)] missing=32
+SEAM (-10, 33) step=5 origin=(-2050.0, 6550.0) local_bounds=[P: (0.0, -48.0, 0.0), S: (200.0, 15.95, 200.0)] missing=0
+SEAM (-10, 33) step=10 origin=(-2050.0, 6550.0) local_bounds=[P: (0.0, -66.0, 0.0), S: (200.0, 33.95, 200.0)] missing=20
+SEAM (-10, 33) step=25 origin=(-2050.0, 6550.0) local_bounds=[P: (0.0, -66.0, 0.0), S: (200.0, 33.95, 200.0)] missing=32
+SEAM (2, 35) step=5 origin=(350.0, 6950.0) local_bounds=[P: (0.0, -36.8, 0.0), S: (200.0, 21.2, 200.0)] missing=0
+SEAM (2, 35) step=10 origin=(350.0, 6950.0) local_bounds=[P: (0.0, -54.8, 0.0), S: (200.0, 39.2, 200.0)] missing=20
+SEAM (2, 35) step=25 origin=(350.0, 6950.0) local_bounds=[P: (0.0, -54.8, 0.0), S: (200.0, 38.825, 200.0)] missing=32
+SEAM (19, 32) step=5 origin=(3750.0, 6350.0) local_bounds=[P: (0.0, -47.975, 0.0), S: (200.0, 23.475, 200.0)] missing=0
+SEAM (19, 32) step=10 origin=(3750.0, 6350.0) local_bounds=[P: (0.0, -65.975, 0.0), S: (200.0, 41.475, 200.0)] missing=20
+SEAM (19, 32) step=25 origin=(3750.0, 6350.0) local_bounds=[P: (0.0, -65.975, 0.0), S: (200.0, 41.475, 200.0)] missing=32
+EDGE_TOTAL 615 missing=260 max_m=0.52500152587893 sample={ "xz": "(5550.0, 915.0)", "actual": 123.824998474121, "reference": 124.35, "step": 25 }
+PASS terrain samples

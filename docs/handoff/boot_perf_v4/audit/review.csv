@@ -1,0 +1,49 @@
+path,category,source,imported,format,width,height,mips,texture_est,review
+assets/asphalt_02_rough_1k.jpg,texture,544032,975900,shared,1024,1024,1,5592405,review mobile format
+assets/blue_metal_plate_rough_1k.jpg,texture,402450,521620,shared,1024,1024,1,5592405,review mobile format
+assets/coast_rocks_03_diff_1k.jpg,texture,642256,1452786,shared,1024,1024,1,5592405,review mobile format
+assets/coast_rocks_03_nor_gl_1k.jpg,texture,1163273,2601154,shared,1024,1024,1,5592405,review mobile format
+assets/cobblestone_floor_03_diff_1k.jpg,texture,531203,1684938,shared,1024,1024,1,5592405,review mobile format
+assets/cobblestone_floor_03_nor_gl_1k.jpg,texture,531882,2005434,shared,1024,1024,1,5592405,review mobile format
+assets/cobblestone_floor_03_rough_1k.jpg,texture,251847,595134,shared,1024,1024,1,5592405,review mobile format
+assets/concrete_road_barrier_diff_1k.jpg,texture,792641,1609110,shared,1024,1024,1,5592405,review mobile format
+assets/concrete_road_barrier_nor_gl_1k.jpg,texture,961760,2276038,shared,1024,1024,1,5592405,review mobile format
+assets/concrete_tile_facade_diff_1k.jpg,texture,625160,1229000,shared,1024,1024,1,5592405,review mobile format
+assets/concrete_tile_facade_nor_gl_1k.jpg,texture,936569,2196166,shared,1024,1024,1,5592405,review mobile format
+assets/cracked_concrete_wall_diff_1k.jpg,texture,1073985,1925754,shared,1024,1024,1,5592405,review mobile format
+assets/cracked_concrete_wall_nor_gl_1k.jpg,texture,950747,2253130,shared,1024,1024,1,5592405,review mobile format
+assets/denim_fabric_diff_1k.jpg,texture,886486,2586474,shared,1024,1024,1,5592405,review mobile format
+assets/denim_fabric_nor_gl_1k.jpg,texture,474669,1874486,shared,1024,1024,1,5592405,review mobile format
+assets/detail/cobblestone_floor_03_arm_2k.jpg,texture,540210,2796268,etc2,2048,2048,1,2796216,check tier
+assets/detail/cobblestone_floor_03_diff_2k.jpg,texture,2104557,2796268,etc2,2048,2048,1,2796216,check tier
+assets/detail/cobblestone_floor_03_nor_gl_2k.jpg,texture,1630942,5592484,etc2,2048,2048,1,5592432,check tier
+assets/detail/white_sandstone_bricks_arm_2k.jpg,texture,1382980,2796268,etc2,2048,2048,1,2796216,check tier
+assets/detail/white_sandstone_bricks_diff_2k.jpg,texture,2664250,2796268,etc2,2048,2048,1,2796216,check tier
+assets/detail/white_sandstone_bricks_nor_gl_2k.jpg,texture,1493166,5592484,etc2,2048,2048,1,5592432,check tier
+assets/morozov/facades/cladding_diffuse.svg,texture,1493986,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/cladding_nor_gl.svg,texture,2588929,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/joinery_diffuse.svg,texture,2268170,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/joinery_nor_gl.svg,texture,2169397,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/masonry_diffuse.svg,texture,2217738,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/masonry_nor_gl.svg,texture,3006825,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov_v3/road.png,texture,10990205,5592484,astc,2048,2048,1,5592432,check tier
+assets/noctis/atelier_arm.jpg,texture,1393534,2796292,astc,2048,1024,1,2796240,check tier
+assets/noctis/atelier_diff.jpg,texture,1067871,2796292,astc,2048,1024,1,2796240,check tier
+assets/noctis/atelier_nor_gl.jpg,texture,1173558,2796292,astc,2048,1024,1,2796240,check tier
+assets/noctis/irradiance.png,texture,186210,142026,shared,1024,1024,0,4194304,review no mips (except UI/data) / review mobile format
+assets/painted_wooden_bench_diff_1k.jpg,texture,545216,1243774,shared,1024,1024,1,5592405,review mobile format
+assets/painted_wooden_bench_nor_gl_1k.jpg,texture,830104,1915508,shared,1024,1024,1,5592405,review mobile format
+assets/shipyard/blue_metal_plate_arm_2k.jpg,texture,1640935,5592484,astc,2048,2048,1,5592432,check tier
+assets/shipyard/blue_metal_plate_diff_2k.jpg,texture,1518621,5592484,astc,2048,2048,1,5592432,check tier
+assets/shipyard/blue_metal_plate_nor_gl_2k.jpg,texture,948237,5592484,astc,2048,2048,1,5592432,check tier
+assets/shipyard/hx07_masks_pc.png,texture,124601,5592484,astc,2048,2048,1,5592432,check tier
+assets/venice_sunset.hdr,texture,5723224,8388660,shared,2048,1024,0,16777216,check tier / review no mips (except UI/data) / review mobile format
+assets/white_sandstone_bricks_diff_1k.jpg,texture,651114,1838638,shared,1024,1024,1,5592405,review mobile format
+assets/white_sandstone_bricks_nor_gl_1k.jpg,texture,537905,2005668,shared,1024,1024,1,5592405,review mobile format
+assets/white_sandstone_bricks_rough_1k.jpg,texture,590611,1063038,shared,1024,1024,1,5592405,review mobile format
+assets/xinhai/lock_cast_4k.png,texture,127379,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai/lock_rooms_4k.png,texture,68856,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai/river_inlay_4k.png,texture,248753,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai_world/loom_base_2048.jpg,texture,2431287,5592484,astc,2048,2048,1,5592432,check tier
+assets/xinhai_world/loom_normal_2048.jpg,texture,1283687,5592484,astc,2048,2048,1,5592432,check tier
+assets/xinhai_world/loom_orm_2048.jpg,texture,2062536,5592484,astc,2048,2048,1,5592432,check tier

@@ -1,0 +1,36 @@
+path,category,source,imported,format,width,height,mips,texture_est,review
+native/morozov_paving.gdshader,.gdshader,17781,0,source,0,0,0,0,
+native/aurelia_art/avenue.gdshader,.gdshader,13910,0,source,0,0,0,0,
+native/xinhai_paving.gdshader,.gdshader,10820,0,source,0,0,0,0,
+native/morozov_facades/trim.gdshader,.gdshader,10154,0,source,0,0,0,0,
+native/morozov_blocks.gdshader,.gdshader,9119,0,source,0,0,0,0,
+native/core/boot/BootShell.tscn,.tscn,1469,0,source,0,0,0,0,
+native/morozov_destructible_demo.tscn,.tscn,207,0,source,0,0,0,0,
+native/main.tscn,.tscn,157,0,source,0,0,0,0,
+assets/xinhai_facades/colour_pc.webp,2d_array_texture,22851552,44739620,astc,0,0,1,44739620,
+assets/xinhai_facades/surface_pc.jpg,2d_array_texture,18275930,44739620,astc,0,0,1,44739620,
+assets/xinhai_facades/colour_mobile.webp,2d_array_texture,6111836,11185188,astc,0,0,1,11185188,
+assets/xinhai_facades/surface_mobile.jpg,2d_array_texture,5038144,11185188,astc,0,0,1,11185188,
+assets/xinhai_facades/windows.png,2d_array_texture,6108577,5593124,astc,0,0,1,5593124,
+assets/second-sky.mp3,mp3,1536812,1537147,shared,0,0,0,0,
+assets/sauna-loop.mp3,mp3,152600,152935,shared,0,0,0,0,
+assets/environment_sfx/rain.ogg,oggvorbisstr,148424,158987,shared,0,0,0,0,
+assets/environment_sfx/roof.ogg,oggvorbisstr,99384,109911,shared,0,0,0,0,
+assets/environment_sfx/wind.ogg,oggvorbisstr,41202,44423,shared,0,0,0,0,
+assets/environment_sfx/thunder.ogg,oggvorbisstr,37872,40947,shared,0,0,0,0,
+assets/transport/motor.ogg,oggvorbisstr,29774,31971,shared,0,0,0,0,
+assets/transport/pacific/pc.glb,scene,2835216,2520279,shared,0,0,0,0,
+assets/interior_world/pc.glb,scene,2364180,767751,shared,0,0,0,0,
+assets/interior_world/mobile.glb,scene,2116032,672271,shared,0,0,0,0,
+assets/authentic/3_mobile.glb,scene,1884064,939488,shared,0,0,0,0,
+assets/living/people_pc.glb,scene,1783524,1043841,shared,0,0,0,0,
+assets/xinhai/lock_cast_4k.png,texture,127379,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai/lock_rooms_4k.png,texture,68856,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai/river_inlay_4k.png,texture,248753,22369700,astc,4096,4096,1,22369648,check tier
+assets/morozov_v3/road.png,texture,10990205,5592484,astc,2048,2048,1,5592432,check tier
+assets/venice_sunset.hdr,texture,5723224,8388660,shared,2048,1024,0,16777216,check tier / review no mips (except UI/data) / review mobile format
+assets/morozov_props/pc/estate.obj,wavefront_obj,1487700,1064559,shared,0,0,0,0,
+assets/morozov_props/pc/coach.obj,wavefront_obj,1199870,960737,shared,0,0,0,0,
+assets/morozov_props/mobile/estate.obj,wavefront_obj,775222,587943,shared,0,0,0,0,
+assets/morozov_props/pc/shelter.obj,wavefront_obj,756383,639093,shared,0,0,0,0,
+assets/morozov_props/mobile/coach.obj,wavefront_obj,667095,548041,shared,0,0,0,0,

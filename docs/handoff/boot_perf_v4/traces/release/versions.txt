@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VERSION profile accepted=false intact=true
+VERSION sector accepted=false intact=true
+VERSION profile.bak accepted=false intact=true
+VERSION sector.bak accepted=false intact=true
+VERSION profile.tmp accepted=false intact=true
+VERSION sector.tmp accepted=false intact=true
+PASS incompatible generations are read-only

@@ -1,0 +1,21 @@
+path,category,source,imported,format,width,height,mips,texture_est,review
+assets/xinhai_facades/colour_pc.webp,2d_array_texture,22851552,44739620,astc,0,0,1,44739620,
+assets/xinhai_facades/surface_pc.jpg,2d_array_texture,18275930,44739620,astc,0,0,1,44739620,
+assets/xinhai/lock_cast_4k.png,texture,127379,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai/lock_rooms_4k.png,texture,68856,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai/river_inlay_4k.png,texture,248753,22369700,astc,4096,4096,1,22369648,check tier
+assets/xinhai_facades/colour_mobile.webp,2d_array_texture,6111836,11185188,astc,0,0,1,11185188,
+assets/xinhai_facades/surface_mobile.jpg,2d_array_texture,5038144,11185188,astc,0,0,1,11185188,
+assets/venice_sunset.hdr,texture,5723224,8388660,shared,2048,1024,0,16777216,check tier / review no mips (except UI/data) / review mobile format
+assets/xinhai_facades/windows.png,2d_array_texture,6108577,5593124,astc,0,0,1,5593124,
+assets/detail/cobblestone_floor_03_nor_gl_2k.jpg,texture,1630942,5592484,etc2,2048,2048,1,5592432,check tier
+assets/detail/white_sandstone_bricks_nor_gl_2k.jpg,texture,1493166,5592484,etc2,2048,2048,1,5592432,check tier
+assets/morozov/facades/cladding_diffuse.svg,texture,1493986,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/cladding_nor_gl.svg,texture,2588929,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/joinery_diffuse.svg,texture,2268170,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/joinery_nor_gl.svg,texture,2169397,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/masonry_diffuse.svg,texture,2217738,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov/facades/masonry_nor_gl.svg,texture,3006825,5592484,astc,2048,2048,1,5592432,check tier
+assets/morozov_v3/road.png,texture,10990205,5592484,astc,2048,2048,1,5592432,check tier
+assets/shipyard/blue_metal_plate_arm_2k.jpg,texture,1640935,5592484,astc,2048,2048,1,5592432,check tier
+assets/shipyard/blue_metal_plate_diff_2k.jpg,texture,1518621,5592484,astc,2048,2048,1,5592432,check tier
