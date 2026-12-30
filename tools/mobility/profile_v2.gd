@@ -18,7 +18,8 @@ func _run():
 	RenderingServer.viewport_set_measure_render_time(rid,true)
 	print("CONFIG ",RenderingServer.get_video_adapter_name()," ",RenderingServer.get_current_rendering_method()," ",root.size," touch ",game.mobile)
 	var car = game.car
-	for id in [0,2]:
+	var selection = range(car.Catalog.Fleet.size()) if "--full-fleet" in OS.get_cmdline_user_args() else [0,2]
+	for id in selection:
 		if id:
 			car.park()
 			car.Catalog.mount(car,id)

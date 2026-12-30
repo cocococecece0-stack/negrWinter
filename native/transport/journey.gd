@@ -21,6 +21,7 @@ var restore_shoulder := false
 var restore_hands := false
 
 func _release_cabin():
+	if repeater: repeater.release()
 	repeater = null
 	landing_test = null
 	exit_blocked = false

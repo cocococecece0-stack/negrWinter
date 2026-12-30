@@ -8,6 +8,16 @@ var indicator: MeshInstance3D
 var lettering: Label3D
 var caption := ""
 var last_phase := -1
+var platform_display: Label3D
+
+func release():
+	if is_instance_valid(platform_display): platform_display.show()
+	platform_display = null
+
+func _replace(label: Label3D):
+	if is_instance_valid(label) and label.visible:
+		platform_display = label
+		label.hide()
 
 static func read(tier: String, label: String, moving := "") -> Array[Mesh]:
 	var scene: Node = load(ROOT+tier+".glb").instantiate()
@@ -43,17 +53,19 @@ func mount(parent: MeshInstance3D, mobile: bool, ticket: Dictionary, subject, ci
 			housing.rotation.y = PI
 			caption = str(city.NAMES[ticket.b]).to_upper()
 		"express":
+			_replace(subject.display)
 			var outbound: bool = ticket.b>ticket.a
 			housing.position = Vector3(0.,2.414,3.55 if outbound else -3.55)
 			if outbound: housing.rotation.y = PI
 			caption = str(subject.TITLES[ticket.b]).to_upper()
 		"exchange":
+			_replace(subject.exchange.panel)
 			housing.position = Vector3(0.,1.,-3.85)
-			caption = "БИРЖА"
+			caption = "БИРЖА  /  СЕВЕР" if fposmod(subject.exchange.arrival,60.)<30. else "БИРЖА  /  ЮГ"
 	if not dial:
 		lettering = Label3D.new()
-		lettering.font_size = 38
-		lettering.pixel_size = minf(.00192,1.31/(38.*maxi(1,caption.length())))
+		lettering.font_size = 52
+		lettering.pixel_size = minf(.00212,1.39/(52.*maxi(1,caption.length())))
 		lettering.outline_size = 5
 		lettering.modulate = Color("ffdc99")
 		lettering.position = Vector3(0.,.022,.006)

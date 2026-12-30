@@ -125,7 +125,7 @@ func pair(route: String, start: Vector3, finish: Vector3, approach: Vector3, bac
 	await walk_to(start+approach)
 
 func _run():
-	root.disable_3d = true
+	root.disable_3d = "--view-rides" not in OS.get_cmdline_user_args()
 	clear_slot()
 	enter()
 	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,

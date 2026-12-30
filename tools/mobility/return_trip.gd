@@ -12,6 +12,12 @@ func inspect(route: String, steps: int, carrier: Node3D):
 	assert(unit and unit.mesh and unit.get_parent()==carrier and unit.is_visible_in_tree())
 	assert(unit.get_child(0) is OmniLight3D and not unit.get_child(0).shadow_enabled)
 	assert(not p.viewmodel.visible)
+	var panel = trip.repeater
+	assert(panel and panel.housing.get_parent()==unit and panel.indicator.mesh!=null)
+	var cursor: Transform3D = panel.indicator.transform
+	var moved := false
+	var sign: Label3D = panel.platform_display
+	if route in ["exchange","express"]: assert(sign and not sign.visible)
 	if route=="ferry": assert(p.camera.global_basis.z.z*trip.ticket.b>.97)
 	var point := carrier.to_local(p.camera.global_position)
 	assert(absf(point.x)<1.5 and absf(point.z)<2. and point.y<2.5)
@@ -19,7 +25,10 @@ func inspect(route: String, steps: int, carrier: Node3D):
 	for i in 2600:
 		await physics_frame
 		if p.is_physics_processing(): break
+		if not panel.indicator.transform.is_equal_approx(cursor): moved = true
 	for i in 12: await physics_frame
+	assert(moved and trip.repeater==null)
+	if sign: assert(sign.visible)
 	assert(not is_instance_valid(unit) and trip.ticket.is_empty() and trip.cabin==null)
 	assert(p.is_on_floor() and p.is_physics_processing())
 	assert(p.viewmodel.visible and not demo.world.progress.has(trip.KEY))
