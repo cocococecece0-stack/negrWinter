@@ -69,7 +69,7 @@ func unproject(h,p:Vector2) -> Vector2:
 	var plan:=Vector2(u.x,u.y/sin(tilt)).rotated(-board.yaw)
 	var q:=mid+plan
 	if wide and not board.flat:
-		var axis:=Vector2.DOWN.rotated(-board.yaw)/tan(tilt)
+		var axis:=Vector2.DOWN.rotated(-board.yaw)*Board.exaggeration(h.map_range)/tan(tilt)
 		var elevation:=Board.datum(mid,h.map_range)
 		for i in 5: q=mid+plan+axis*(Board.surface(q)-elevation)
 	return q
@@ -131,7 +131,7 @@ func fit(h):
 	h.map_center=Basin.WORLD.get_center()
 	var aspect:float=(h.safe.size.x-clampf(h.safe.size.x*.25,255,340)-16.)/maxf(1.,h.safe.size.y-46.)
 	board.yaw=0. if board.flat or aspect<1.39 else .5
-	board.pitch=45.
+	board.pitch=42.
 	h.map_range=Basin.WORLD.size.y*.52/clampf(aspect,.66,1.)
 	chosen_city=-1
 	selected=[]
@@ -186,8 +186,10 @@ func world_marks(h,area:Rect2,c):
 				if item[2]=="district": label(h,item[0],item[1]+Basin.xz(Basin.SHIFT[i]),item[3]+Basin.SHIFT[i].y,false,i,item)
 	for i in Basin.tracks.size():
 		var pt:=landmark(i)
-		if h.map_range<3900. or i in [0,1]:
-			label(h,Basin.LANDMARKS[i],Basin.xz(pt),pt.y,false,5,[Basin.LANDMARKS[i],Basin.xz(pt),"road",0])
+		if h.map_range<3900. or i in [0,1,2,3]:
+			var title:String=Basin.data.get_meta("network")[i][0]
+			var caption:=title if h.map_range<3000. else title.get_slice(" · ",0)
+			label(h,caption,Basin.xz(pt),pt.y,false,5,[title,Basin.xz(pt),"train" if i>=11 else "road",0])
 
 static func landmark(i:int) -> Vector3:
 	var route:=Basin.tracks[i]
@@ -376,6 +378,8 @@ func draw(h):
 				c.map_line(h,area.grow(-4),a,b,Folio.INK,7.)
 				c.map_line(h,area.grow(-4),a,b,accent,3.6)
 			mark(h,c.overland.destination-delta,"pin",Glass.GOLD)
+		if city==3 and deck in [0,32]:
+			mark(h,Vector2(16146,21.5),"expand" if not locks.has(Vector2(16000,-8)) else "close",Glass.GOLD)
 		if city==3 and deck==64 and not board.roof_open:
 			mark(h,Vector2(16150,21.5),"close",Color("ff9777"))
 		if city==3 and deck<=0:
@@ -484,7 +488,9 @@ func label(h,text:String,point:Vector2,y:float,major:bool,f:=-1,row:=[]):
 	used.append(tag.grow(4))
 	if f>=0:
 		query_hits.append([tag.grow(4),f,row])
-	Folio.card(h,tag,Color("0b1c2cdb"),7)
+	var road:bool=not row.is_empty() and row[2]=="road"
+	Folio.card(h,tag,Color("574329f5") if road else Color("0b1c2cdb"),7)
+	if road: h.draw_line(tag.position+Vector2(6,tag.size.y),tag.end-Vector2(6,0),Glass.GOLD,1.5,true)
 	Glass.text(h,p-Vector2(width*.5,0),text,width,px,Glass.GOLD if major else Glass.PEARL,true)
 
 func saved(kind:String,f:=-1) -> Array:

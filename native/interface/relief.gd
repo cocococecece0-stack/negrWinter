@@ -32,6 +32,16 @@ var build_us:=0
 var section_mask:=0
 var roof_open:=false
 var zoom := 100.
+var vertical:=1.
+var compact:=true
+var offset_y:=0.
+var underlay:=false
+var rebuilds:=0
+
+# Both map projections apply the same display-only vertical exaggeration.
+# The observation plane at street and floor scales stays exactly metric.
+static func exaggeration(radius:float) -> float:
+	return 1.+1.55*smoothstep(450.,2900.,radius)
 var basin:MeshInstance3D
 
 static func surface(at:Vector2) -> float:
@@ -72,6 +82,7 @@ func landscape(offset:Vector3,inset:=Rect2()):
 		roads.shader=preload("ink.gdshader")
 		strips.material_override=roads
 		add_child(strips)
+	offset_y=offset.y
 	for obj in [basin,strips]:
 		obj.visible=true
 		obj.position=-offset
@@ -112,6 +123,7 @@ func _init():
 	world_3d = World3D.new()
 
 func _ready():
+	compact=RenderingServer.get_current_rendering_method()!="forward_plus"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	render_target_update_mode = UPDATE_DISABLED
 	var env := Environment.new()
@@ -145,6 +157,12 @@ func _ready():
 		buffers.append(PackedFloat32Array())
 
 func block(x: float,z: float,w: float,d: float,h: float,base: float,tone: Color,kind:=0):
+	if underlay:
+		# Reuse the real lower footprints and only the unlocked crossings.
+		# Cut their silhouettes below the selected deck so they cannot occlude it.
+		h = minf(h, maxf(.1, 12.-base))
+		if base>=12.: return
+		tone=Color("122938").lerp(tone,.23 if tone!=LINE else .37)
 	# TRANSFORM_3D rows followed by linear instance RGBA.
 	buffers[kind].append_array(PackedFloat32Array([w,0,0,x,0,h,0,base+h*.5,0,0,d,z,tone.r,tone.g,tone.b,1]))
 	count+=1
@@ -156,9 +174,11 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	stamp = signature
 	frame = area
 	zoom = r
+	vertical=exaggeration(r) if c in [0,1,2,5] and not flat else 1.
 	# Canvas units may be larger than the physical display. Text remains native.
 	var ratio:=clampf(get_parent().get_viewport().get_final_transform().get_scale().x,.5,1.)
-	var pixels := Vector2i((area.size*minf(ratio,1024./area.size.x)).ceil())
+	var budget:=900. if compact else 1400.
+	var pixels := Vector2i((area.size*minf(ratio,budget/area.size.x)).ceil())
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
 	if c==5:
@@ -168,14 +188,16 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	var distance := maxf(570. if c==5 else 0.,r/tan(deg_to_rad(cam.fov)*.5))
 	var az := Basis(Vector3.UP,yaw)
 	var tilt := PI*.5 if flat else deg_to_rad(pitch)
-	var point := Vector3(center.x,focus_y,center.y)
+	var point := Vector3(center.x,focus_y*vertical,center.y)
 	cam.near = maxf(.3,distance*.002)
 	cam.far = distance*5.+400.
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat or c!=4 else Camera3D.PROJECTION_PERSPECTIVE
 	cam.size = r*2.
 	cam.position = point+az*Vector3(0,sin(tilt),cos(tilt))*distance
 	cam.look_at(point,az*Vector3.FORWARD)
-	var detail := 0 if r<143. else (1 if r<225. else (2 if r<1200. else 3))
+	var density:=2.*r/maxf(1.,float(size.y))
+	var simplified:bool=r>=1400. or (compact and density>3.65 and r>=700.)
+	var detail := 0 if r<134. else (1 if r<225. else (3 if simplified else 2))
 	var rev := str(locks)
 	var changed:=city!=c
 	city=c
@@ -188,6 +210,13 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 		level=deck
 		revision=rev
 		rebuild(locks)
+	for obj in batches:
+		obj.scale.y=vertical
+		if city==5 or city in [0,1,2] and lod>=2: obj.position.y=-offset_y*vertical
+	if basin and basin.visible:
+		for obj in [basin,strips]:
+			obj.scale.y=vertical
+			obj.position.y=-offset_y*vertical
 	var metres:=2.*r/size.y
 	var material:ShaderMaterial=batches[0].material_override
 	material.set_shader_parameter("metres",metres)
@@ -207,19 +236,21 @@ func ground(p: Vector2) -> Vector2:
 	var uv := (p-frame.position)/frame.size*Vector2(size)
 	var a := cam.project_ray_origin(uv)
 	var b := cam.project_ray_normal(uv)
-	var pos:=G.xz(a+b*((focus_y-a.y)/b.y))
+	var pos:=G.xz(a+b*((focus_y*vertical-a.y)/b.y))
 	if city==5:
 		for i in 5:
-			var y:=surface(pos)
+			var y:=surface(pos)*vertical
 			pos=G.xz(a+b*((y-a.y)/b.y))
 	return pos
 
 func screen(p: Vector2,y:=0.) -> Vector2:
-	var v := Vector3(p.x,y,p.y)
+	var v := Vector3(p.x,y*vertical,p.y)
 	if cam.projection==Camera3D.PROJECTION_PERSPECTIVE and cam.is_position_behind(v): return Vector2.INF
 	return frame.position+cam.unproject_position(v)*frame.size/Vector2(size)
 
 func rebuild(locks: Array):
+	rebuilds+=1
+	offset_y=0.
 	count=0
 	for data in buffers: data.clear()
 	if basin:
@@ -273,12 +304,15 @@ func rebuild(locks: Array):
 					block(p.x,p.y,100,width+6,.1,-.35,WALK)
 			parcels(k)
 		if city==1:
-			rail(7990,0,460,9.61)
+			var hub:Vector3=G.A.HUB
+			var platform:Vector3=hub+preload("../transport/exchange.gd").FLOOR
+			rail(platform.x,hub.z,460,platform.y)
+			station(platform.x,platform.z,platform.y)
 			block(8000,-94,7,7,49,0,LINE)
 			block(8050,-100,100,6,.7,48,WALK)
 		elif city==2:
 			rail(12008,0,600,8.)
-			for z in G.X.STOPS: block(12008,z,12,8,.7,7.4,WALK)
+			for z in G.X.STOPS: station(12008,z,8.)
 			for i in 4:
 				for side in [-1,1]: block(11926+100*i,side*G.Dock.PIER,4,3,.6,0,LINE)
 	for i in batches.size():
@@ -288,6 +322,15 @@ func rebuild(locks: Array):
 		if mm.instance_count: mm.buffer=data
 		batches[i].visibility_range_end = cam.far
 		buffers[i]=PackedFloat32Array()
+
+func station(x:float,z:float,y:float):
+	if not window.grow(12).has_point(Vector2(x,z)): return
+	block(x,z,12.,9.,.7,y-.6,WALK)
+	for hand in [-1,1]:
+		for end in [-1,1]:
+			block(x+hand*4.5,z+end*3.5,.38,.38,3.8,y,CONTACT)
+		block(x+hand*4.3,z,3.4,11.,1.2,y+3.8,LINE,1)
+		block(x+hand*2.55,z,.26,8.,.22,y+.1,LINE)
 
 func rail(x: float,z: float,d: float,y: float):
 	block(x,z,4,d,.9,y,CONTACT)
@@ -375,23 +418,36 @@ func arch(x:float,z:float,y:float):
 	block(x,z,7,1.7,3,y+6,STONE,1)
 
 func noctis(locks: Array):
-	if level<=0:
-		for i in 3:
-			var x := 16000+100*i
-			parcels(Vector2i(160+i,0))
-			block(x,23,38,46,3,-3,WALK)
-			block(x,-31,18,16,3,-3,WALK)
-			arch(x,-31,0)
-			if i: arch(x,38,0)
-			if not locks.has(Vector2(x,-8)): block(x,-11.5,5,23,1,-1,LINE)
-			block(x+9,53,6,14,1,-1,LINE)
-			block(x,80,56,40,3,-3,LAND)
-			block(x,89,24,18,8,0,STONE)
-			block(x,89,24,18,4,8,SLATE,1)
-			if i<2 and not locks.has(Vector2(x+50,70)): block(x+50,70,44,6,1,-1,LINE)
-		block(16128,21.5,18,5,1,-1,LINE)
-		block(16150,21.5,26,26,3,-3,WALK)
-	block(16146,21.5,5,5,32,0,LINE)
+	underlay=level>0
+	lower_court(locks)
+	underlay=false
+	tower(locks)
+
+func lower_court(locks:Array):
+	for i in 3:
+		var x := 16000+100*i
+		parcels(Vector2i(160+i,0))
+		block(x,23,38,46,3,-3,WALK)
+		block(x,-31,18,16,3,-3,WALK)
+		arch(x,-31,0)
+		if i: arch(x,38,0)
+		if not locks.has(Vector2(x,-8)): block(x,-11.5,5,23,1,-1,LINE)
+		block(x+9,53,6,14,1,-1,LINE)
+		block(x,80,56,40,3,-3,LAND)
+		block(x,89,24,18,8,0,STONE)
+		block(x,89,24,18,4,8,SLATE,1)
+		if i<2 and not locks.has(Vector2(x+50,70)): block(x+50,70,44,6,1,-1,LINE)
+	block(16128,21.5,18,5,1,-1,LINE)
+	block(16150,21.5,26,26,3,-3,WALK)
+
+func tower(locks:Array):
+	# The shaft and landings remain distinct from the active floor.
+	block(16146,21.5,4.6,4.6,32,0,CONTACT)
+	for side in [-1,1]:
+		for end in [-1,1]:
+			block(16146+side*2.2,21.5+end*2.2,.31,.31,32.,0.,LINE)
+	for floor_y in [0.,32.]:
+		if level==-1 or level==floor_y: block(16146,21.5,4.8,4.8,.4,floor_y,LINE)
 	if level in [-1,32] or level==64 and not roof_open:
 		for side in [-1,1]:
 			block(16150+7.5*side,21.5,11,26,1,31,STONE)
@@ -416,6 +472,10 @@ func noctis(locks: Array):
 	if level in [-1,64]:
 		if roof_open:
 			block(16150,21.5,26,26,1.8,62.2,SLATE)
+			for side in [-1,1]:
+				for end in [-1,1]:
+					block(16150+side*10,21.5+end*10,4.,4.,8.,64.,STONE,2)
+				block(16150+side*12,21.5,.5,24.,1.8,64.,LINE)
 			for i in 24:
 				var pos:=Vector2(16150,21.5)+Vector2.from_angle(PI*.5-TAU*i/24.)*(44.+(i%3)*8.)
 				var h:=6.+(7*i)%11
