@@ -103,3 +103,11 @@ static func kerbs(kit, body: Node3D):
 				for station in [19.86,41.34]:
 					var p := frame*Vector3(station*side,-.09 if river else -.091,5.10 if river else 7.117)
 					kit.place(body,"Setts",Transform3D(frame,p),98.)
+				if not river:
+					# Midpoint between the two dropped noses. Both ramp and
+					# drain terminate before the nearest wall or service stair.
+					var at := frame*Vector3(30.6*side,-.091,7.117)
+					var lots: Array = body.get_meta("parcels")
+					var lot = lots[2*int(at.x>0.)+int(at.z>0.)]
+					if lot.built() and (lot.frontage!=1 or lot.district in [2,3,6,7]):
+						kit.place(body,"CourtCut",Transform3D(frame,at),73.)

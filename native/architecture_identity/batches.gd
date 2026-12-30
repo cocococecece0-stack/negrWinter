@@ -5,7 +5,7 @@ extends Node3D
 const ROOT := "res://assets/architecture_identity/"
 # Keep the paired shell until the original reach. Millimetre hardware
 # can fold into the shell sooner than the full-storey orders.
-const HARDWARE := {"ColdPorch":30.,"ServicePipe":32.,"Fanlight":39.,"ArcadeShoe":26.,
+const HARDWARE := {"CourtCut":22.,"ColdPorch":30.,"ServicePipe":32.,"Fanlight":39.,"ArcadeShoe":26.,
 		"LaneHood":37.,"WharfLeader":27.,"PierCabinet":35.,"BookButtress":31.}
 var owners := {}
 var bounds_by_tile := {}

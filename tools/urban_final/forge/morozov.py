@@ -51,3 +51,40 @@ def ServicePipe(p):
             for k in range(len(p.v)-8,len(p.v)):
                 x,z,h=p.v[k]
                 p.v[k]=(x,z,h+2.04+i*.124)
+
+
+@model
+def CourtCut(p):
+    # Six-metre service apron. Origin at the dropped sett, street on -Z.
+    # Cast panels flare into the 7.08 m kerb gap. Surface 16 mm above snow.
+    runs = [(0.,3.48),(1.67,2.48),(4.19,2.39),(6.12,2.33)]
+    for (a,x),(b,y) in zip(runs,runs[1:]):
+        gap = .0 if p.far else .008
+        course(p,[(-x,a+gap),(x,a+gap),(y,b-gap),(-y,b-gap)],
+               -.022,.038,CEMENT,0,.77+.021*a)
+    for s in (-1,1):
+        # The scraped ribbon is compressed by the snowplough at the
+        # two shoulders. Follow the flare, taper to grade at each end.
+        lo = [(s*x,y,z) for x,y,z in [(3.44,-.012,.18),(2.43,-.02,1.72),
+                (2.33,-.02,4.05),(2.32,-.02,5.96)]]
+        hi = [(s*x,y,z) for x,y,z in [(3.61,.036,.34),(2.77,.167,1.85),
+                (2.59,.126,4.21),(2.45,.031,5.94)]]
+        for i in range(3):
+            def section(k):
+                x,y,z = hi[k]
+                return [lo[k],(x,y,z),(x+s*.21,y*.7,z),(x+s*.49,-.024,z)]
+            p.solid(section(i),section(i+1),LIME,0,.71 if i==1 else .82)
+    if p.far:
+        return
+    # Inlet at low point and paired inspection eyes. Grate bars run
+    # transverse to the tyres. The long edges sit inside the apron.
+    p.beam(0,.016,.474,4.05,.013,.326,SLATE)
+    for j in range(4):
+        x = (j-1.5)*1.007
+        for z in (.346,.474,.602):
+            p.beam(x,.025,z,.982,.012,.029,IRON)
+        for side in (-1,1):
+            p.beam(x+.478*side,.026,.474,.032,.012,.309,IRON)
+    for s in (-1,1):
+        p.drum(s*1.994,.016,3.679,.156,.156,.01,IRON,10)
+        p.drum(s*1.994,.026,3.679,.129,.129,.006,SLATE,10)

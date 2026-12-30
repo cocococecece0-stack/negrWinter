@@ -56,12 +56,15 @@ static func verge(m: K, side: int, area: int):
 	m.taper(pole,2.74,.035,.035,STEEL,K.METAL,6)
 	m.taper(pole,.123,.089,.081,DARK,K.METAL,6)
 	var center := pole+Vector3(0,2.458,.053)
-	m.box(center,Vector3(.426,.591,.039),WHITE,REFLECTOR)
+	# Only the face carries reflective enamel. The galvanised reverse
+	# shows the bands that clamp it to the post, including at night.
+	m.box(center,Vector3(.426,.591,.039),STEEL,K.METAL)
+	m.strip(center+Vector3(-.201,0,.021),center+Vector3(.201,0,.021),.567,Vector3.BACK,WHITE,REFLECTOR)
 	m.jamb(center+Vector3(0,.18,.026),Vector3(.378,.18,.014),ENAMEL[area],K.PAINT)
 	m.strip(center+Vector3(-.134,-.085,.036),center+Vector3(.136,-.085,.036),.047,Vector3.BACK,DARK,K.PAINT)
 	for s in [-1.,1.]:
 		m.strip(center+Vector3(.144,-.085,.037),center+Vector3(.047,s*.091-.085,.037),.036,Vector3.BACK,DARK,K.PAINT)
-		m.box(center+Vector3(0,s*.188,-.052),Vector3(.096,.042,.082),DARK,K.METAL)
+		m.box(center+Vector3(0,s*.188,-.052),Vector3(.271,.042,.082),DARK,K.METAL)
 	m.strip(center+Vector3(-.173,-.227,.026),center+Vector3(.173,-.227,.026),.044,Vector3.BACK,RED,REFLECTOR)
 
 static func inlet(m: K, z: float):
