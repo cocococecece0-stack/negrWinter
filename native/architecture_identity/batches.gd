@@ -3,6 +3,10 @@ extends Node3D
 ## Both LODs have identical anchors. Only changed batches upload new transforms.
 
 const ROOT := "res://assets/architecture_identity/"
+# Keep the paired shell until the original reach. Millimetre hardware
+# can fold into the shell sooner than the full-storey orders.
+const HARDWARE := {"ColdPorch":30.,"ServicePipe":32.,"Fanlight":39.,"ArcadeShoe":26.,
+		"LaneHood":37.,"WharfLeader":27.,"PierCabinet":35.,"BookButtress":31.}
 var owners := {}
 var bounds_by_tile := {}
 var active_tiles := {}
@@ -83,7 +87,8 @@ func place(body: Node3D, style: String, local: Transform3D, reach := 185.):
 	var id := body.get_instance_id()
 	var box: AABB = bounds_by_tile.get(id,bounds)
 	bounds_by_tile[id] = box.merge(bounds)
-	owners[id].append([style,pose,bounds.get_center(),radius,reach,""])
+	var detail := 19. if style.begins_with("Street") or style=="Setts" else float(HARDWARE.get(style,47.))
+	owners[id].append([style,pose,bounds.get_center(),radius,reach,"",detail])
 	changed = true
 
 func _retire(id: int):
@@ -144,7 +149,7 @@ func _process(_delta):
 				reverse = pose.basis.z.dot(eye-pose.origin)<-1.1
 			if not reverse and dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
-				var cutoff := 19. if next.begins_with("Street") or next=="Setts" else 47.
+				var cutoff: float = rec[6]
 				if dist>(cutoff+(.17*cutoff if rec[5]==next else 0.))*scale_lod: next += "Far"
 			if next!=rec[5]:
 				dirty[rec[5]] = true

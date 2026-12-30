@@ -1,7 +1,7 @@
 extends Node3D
 ## The archive mechanism lives entirely above the 32 m passage. The clock
-## in the lower workshop remains the timepiece. This train turns the hands
-## of the upper astronomical register, without touching bell or quest state.
+## in the lower workshop remains the timepiece. The upper train turns at a 2:1
+## ratio and has no connection to bell or quest state.
 const M = preload("res://native/noctis_masonry.gd")
 const BRONZE := Color("89603b")
 const GREEN := Color("405c58")

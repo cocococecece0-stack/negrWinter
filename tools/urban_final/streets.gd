@@ -86,7 +86,7 @@ func _run():
 		await _section("Station",[[0,26],[-10,26],[0,26],[0,6],[-12,6],[-10,14],[0,14],[0,-94]])
 	if args.has("--all") or args.has("--quay"):
 		await _select(9)
-		await _section("Market",[[0,14],[49,14],[49,56],[49,96]])
+		await _section("Market",[[0,14],[0,-16],[-30,-16],[-23,-16],[-23,-21.7],[-23,-16],[0,-16],[0,14],[49,14],[49,56],[49,96]])
 		await _section("Quay",[[49,100],[49,200],[0,200],[-100,200],[-100,300],[-144,300],[-144,308]])
 	if args.has("--all") or args.has("--spire"):
 		await _select(10)

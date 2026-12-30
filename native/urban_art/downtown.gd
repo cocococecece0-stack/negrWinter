@@ -91,7 +91,10 @@ static func crest(zone: int) -> ArrayMesh:
 					# Folded coping and a projecting copper fin. The same
 					# crest runs in the near and distant terrace batches.
 					var foot := Vector3(i*3.52,h,9.76)
-					m.box(foot,Vector3(3.61,.16,.93),VERDE,K.METAL)
+					var a := foot+Vector3(-1.805,.08,.465)
+					var b := a+Vector3.RIGHT*3.61
+					m.face(a,b,b+Vector3.FORWARD*.93,a+Vector3.FORWARD*.93,VERDE,K.METAL)
+					m.face(a+Vector3.DOWN*.16,b+Vector3.DOWN*.16,b,a,VERDE,K.METAL)
 					if face%2==1 and abs(i)<2:
 						m.taper(foot,.82+.26*(2-absi(i)),.37,.123,BRONZE,K.METAL,4)
 			1:
