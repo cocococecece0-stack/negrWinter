@@ -28,9 +28,11 @@ func _run():
 	for flip in [true,false]:
 		pad.stick_on_right = flip
 		for scale in 3:
+			car.velocity = 0.
 			pad.scale_id = scale
 			pad.refresh()
 			find_button(pad,KEY_L)
+			find_button(pad,pad.GEAR)
 			var distance: float = car.head[0].spot_range
 			pad.press(KEY_L)
 			assert(car.high_beam and car.head[0].spot_range>distance)

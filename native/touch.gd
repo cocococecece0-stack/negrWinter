@@ -149,7 +149,7 @@ func refresh():
 			add(GAS,"",right-d,bottom-d*1.73,d,d*1.73)
 			add(KEY_SPACE,"",right-d*2.56,bottom-d,d*1.43,d)
 			add(KEY_C,"",right-d*2.36,bottom-d*2.16,d,d)
-			if absf(game.car.velocity)<=.12: add(GEAR,"D" if drive.reverse else "R",right-d,bottom-d*2.89,d,d)
+			if absf(game.car.velocity)<=.12: add(GEAR,"D" if drive.reverse else "R",l+272,bottom-d,d,d)
 		else:
 			center = Vector2(l+125,bottom-123)
 			add(KEY_F,"",right-1.4*d,bottom-1.4*d,1.4*d,1.4*d)
