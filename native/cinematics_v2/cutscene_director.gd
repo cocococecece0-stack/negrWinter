@@ -9,6 +9,7 @@ const Slots=preload("res://native/campaign/slots.gd")
 const Walker=preload("res://native/aurelia_walker.gd")
 const Wall="morozov/north/demo/floor_00/section_00"
 const OPTIONS="user://cinematics_options.cfg"
+var ports:=preload("ports.gd").new()
 var audio:=preload("audio_director.gd").new()
 var lens:=preload("shot_camera.gd").new()
 var screen:=preload("screen.gd").new()
@@ -45,7 +46,6 @@ var selected:=""
 var fallback:=true
 var releases:=0
 var previous_space:=[]
-var started:=0
 var old_zone:=-1
 var headlight:=SpotLight3D.new()
 var foot_low:=[false,false]
@@ -58,20 +58,19 @@ var licence:=ConfigFile.new()
 var bound_node:Node
 var bound:=false
 var motion_parts:=[]
+const VIEW_ORDER:=["","morozov","m1","aurelia","xinhai","spire","",""]
 var credit_views:={}
 var setting:=false
 var action_clock:=0.
 var start_fov:=60.
 var moving:={}
 var start_pos:=Vector3.INF
-var gain:=0.
 
 func _ready():
 	name="CutsceneDirector"
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	game=get_parent()
 	story=game.get_node_or_null("Campaign")
-	started=Time.get_ticks_usec()
 	selected=game.save_slot if story else Slots.current()
 	generation=int(get_tree().get_meta("film_generation",0))+1
 	get_tree().set_meta("film_generation",generation)
@@ -185,6 +184,7 @@ func cancelled(token:int):
 	ready_slot=""
 	if get_tree().has_meta("film_continue"): get_tree().remove_meta("film_continue")
 	_restore("cancel")
+	ports.detach()
 	generation+=1
 	get_tree().set_meta("film_generation",generation)
 
@@ -332,11 +332,11 @@ func start(id:String, event_id:String, point:Vector3, token:int, qualifier:="", 
 	bound=is_instance_valid(owner)
 	bound_node=owner if is_instance_valid(owner) else null
 	actor=who
-	if is_instance_valid(actor) and actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
+	if not ports.rig and is_instance_valid(actor) and actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
 	fired.clear()
 	if key=="arrival": audio.space("street")
 	if key=="answer": audio.silence(1.)
-	if not story and id in ["gate","guardian"]:
+	if not story and (id=="guardian" or (id=="gate" and not ports.rig)):
 		var parts:Array=game.hero.frames+game.hero.tips if id=="gate" else game.boss.get_children()
 		for part in parts:
 			if part is Node3D: motion_parts.append([part,part.transform,part.visible])
@@ -373,7 +373,8 @@ func _render():
 		if row[5]!="":
 			var socket:String={"blink":"blink","turn":"head","aim":"aim","gesture":"gesture","wings":"wing"}.get(row[5],"pose")
 			pose.emit(1,row[5],socket,1.,id)
-			if is_instance_valid(actor) and actor is Walker:
+			if row[5]=="gesture": pose.emit(1,"speak","jaw",.55,id+"/jaw")
+			if not ports.rig and is_instance_valid(actor) and actor is Walker:
 				actor.looking=-.49 if row[5]=="turn" else .32
 				actor.gesture=1. if row[5]=="gesture" else .23
 				actor.speaking=row[5]=="gesture"
@@ -394,7 +395,7 @@ func _render():
 		audio.silence(1.-smoothstep(2.4,4.6,t))
 		intensity+=.33*pow(.5+.5*cos(motion*3.),4.) if t>5. else 0.
 		audio.duck=1.
-	if is_instance_valid(actor) and actor is Walker and actor.is_inside_tree(): actor._apply(.016)
+	if not ports.rig and is_instance_valid(actor) and actor is Walker and actor.is_inside_tree(): actor._apply(.016)
 	lamp.visible=intensity>.02
 	lamp.light_energy=minf(intensity,.37 if lens.reduced else 2.3)
 	lamp.global_position=anchor+Vector3(sin(motion*1.65)*(.95 if key=="gate" else .16),.45,.32)
@@ -460,6 +461,29 @@ func begin_credits() -> bool:
 	origin=lens.camera.global_transform
 	return true
 
+# The integrator may register passive Camera3D markers from resident segments only.
+# They never become current. At most one transform is sampled on a page.
+func credit_view(id:String, marker:Camera3D, token:int) -> bool:
+	if not valid(token) or id=="" or not id in VIEW_ORDER: return false
+	if not is_instance_valid(marker) or not marker.is_inside_tree() or marker.get_viewport()!=get_viewport(): return false
+	credit_views[id]=weakref(marker)
+	return true
+
+func _credits_camera():
+	var index:=clampi(int(t/4.),0,7)
+	var name_id:String=VIEW_ORDER[index]
+	var marker=credit_views[name_id].get_ref() if name_id in credit_views else null
+	var view:=origin
+	var focal:=lens.previous.fov
+	if is_instance_valid(marker) and marker.is_inside_tree() and marker.is_visible_in_tree():
+		view=marker.global_transform
+		focal=marker.fov
+	var u:=0. if lens.reduced else smoothstep(0.,4.,fposmod(t,4.))
+	var direction:=1. if index%2==0 else -1.
+	# Missing segments use the current ending's own location, with a cut to a tighter lens.
+	lens.camera.global_transform=view.rotated_local(Vector3.UP,direction*.14*u)
+	lens.camera.fov=clampf(focal*(1.-.12*(index%3)-.055*u),12.,150.)
+
 func ending_label() -> String:
 	return {"stay":"ОСТАТЬСЯ","depart":"ОТПРАВЛЕНИЕ","chorus":"ТРЕТЬЯ ЧАСТОТА"}.get(story.memory.ending(),"22:37") if story else "22:37"
 
@@ -501,39 +525,36 @@ func _process(dt):
 				if story: welcome.call_deferred()
 		"credits":
 			if t>=32.: stop("complete")
-			elif not lens.reduced:
-				# Exhibit only an available setting. Never teleport the save for the roll.
-				var phase:=fposmod(t,4.)/4.
-				var side:=1. if int(t/4.)%2==0 else -1.
-				lens.camera.global_transform=origin.rotated_local(Vector3.UP,side*.18*smoothstep(0.,1.,phase))
+			else: _credits_camera()
 	screen.queue_redraw()
 
 func _live(dt:float):
+	ports.poll()
 	ambience-=dt
 	if not story:
 		if game.ui.menu!="" or not game.ready_to_play: return
 		if game.seals.size()>gate_count:
 			gate_count=game.seals.size()
-			start("gate","seal/"+str(gate_count),game.city.gates[game.next_gate]+Vector3.UP*2.5,generation)
+			start("gate","seal/"+str(gate_count),game.city.gates[int(game.seals[-1])]+Vector3.UP*2.5,generation)
 			return
 		if game.stage==3 and game.hero.position.distance_to(game.boss.position)<94. and game.boss.visible:
 			if start("guardian","forge",game.boss.global_position,generation,"",null,"",0,game.boss): return
-		if flying!=game.flying:
+		if not ports.has_wings and flying!=game.flying:
 			flying=game.flying
 			serial+=1
 			audio.wing_motion("open" if flying else "fold",.85,"wing/"+str(serial))
 		action_clock-=dt
-		if game.car.occupied and action_clock<=0.:
+		if not ports.has_impacts and game.car.occupied and action_clock<=0.:
 			action_clock=1.42
 			serial+=1
 			if game.weather==2: audio.action_impact("wiper",game.car.to_global(Vector3(0,1,-.9)),.66,"wipe/"+str(serial))
 			if absf(game.car.velocity)>6.: audio.action_impact("tire",game.car.to_global(Vector3(-.7,.16,-1.)),.41,"tyre/"+str(serial))
-		if game.car.swinging!=0 and not was_open:
+		if not ports.has_impacts and game.car.swinging!=0 and not was_open:
 			serial+=1
 			audio.action_impact("door",game.car.position,.64,"car/"+str(serial))
 		was_open=game.car.swinging!=0
 		audio.space("cabin" if game.car.occupied else "street",game.car.swing)
-		if game.grounded and not game.car.occupied and game.hero.legs.size()==2:
+		if not ports.has_contacts and game.grounded and not game.car.occupied and game.hero.legs.size()==2:
 			for i in 2:
 				var point:Vector3=game.hero.legs[i][2].global_position
 				var low:bool=point.y-game.hero.global_position.y<.16
@@ -551,7 +572,7 @@ func _live(dt:float):
 		ambience=.32
 		var dark:bool=c.chapter.night if c.aurelia else (c.line.sky.mode!=0 if c.xinhai else (true if c.night_city else game.get_node("Weather").mode==1))
 		audio.environment(3 if c.night_city else (2 if c.xinhai else (1 if c.aurelia else 0)),
-			dark,cl.rainfall,cl.gust,cl.wetness)
+			dark,cl.rainfall,cl.gust,cl.wetness,cl.state.mist)
 		audio.space("hall" if cl.indoors else ("cabin" if story.aisle.active else "street"))
 	if c.aurelia and story.aisle.active and story.aisle.sitting:
 		_mini("07",game.player.global_position,"rail","07   ·   Стекло дрожит")
@@ -561,7 +582,12 @@ func _live(dt:float):
 			_mini("ferry",port.boat.global_position,"water","Паром   ·   Вода под настилом")
 
 func _mini(id:String, at:Vector3, sound:String, text:String):
-	if moving.has(id) or memory.played.has("mini/"+id): return
+	if moving.has(id):
+		if OS.is_debug_build() and moving[id]!=Vector3.INF and at.distance_to(moving[id])>.45:
+			print("MOTION ",id," metres=",at.distance_to(moving[id])," mode=",mode)
+			moving[id]=Vector3.INF
+		return
+	if memory.played.has("mini/"+id): return
 	moving[id]=at
 	memory.finish("mini/"+id,game.world)
 	screen.notice(text)
@@ -609,7 +635,11 @@ func _button(id:String):
 
 func _input(e):
 	if mode=="": return
-	if screen.manual and (e is InputEventScreenDrag or e is InputEventMouseMotion or (e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT)): return
+	if screen.manual and e is InputEventScreenDrag:
+		screen.reader.get_v_scroll_bar().value-=e.relative.y
+		get_viewport().set_input_as_handled()
+		return
+	if screen.manual and (e is InputEventMouseMotion or (e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT)): return
 	if e is InputEventKey and (e.echo or e.physical_keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_SPACE,KEY_P]):
 		get_viewport().set_input_as_handled()
 		return
@@ -651,3 +681,4 @@ func _notification(what):
 
 func _exit_tree():
 	stop("unload")
+	ports.detach()

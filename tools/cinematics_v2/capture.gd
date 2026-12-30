@@ -144,7 +144,8 @@ func take(id:String):
 		if only!="":
 			assert(tool.sample(0.))
 			print("IN ",Engine.get_process_frames()," ",id)
-			while tool.active!="": await process_frame
+			# Assert state at the release boundary before the next live physics step.
+			await film.released
 			print("OUT ",Engine.get_process_frames()," ",id)
 		else: tool.abort()
 		assert(Engine.time_scale==clock and root.get_camera_3d()==previous and film.mode=="" and original.is_empty())

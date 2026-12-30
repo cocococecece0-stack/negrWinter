@@ -36,6 +36,8 @@ var bulletin:=-1
 const HISTORY:=["Хроника   /   У окна осталось место 07.","Биржа   /   Передача в 22:37.","Канал   /   Сигналы видны с воды."]
 var old_players := {}
 var climate
+var contact_owned:=false
+var mist:=0.
 var profile := ConfigFile.new()
 const PREFS := "user://cinematic_sound_v1.cfg"
 var writable := true
@@ -89,6 +91,7 @@ func bind(game):
 		climate=game.get_node("Climate")
 		# Take over only contact audio. Snow prints, thunder and plot sounds still run.
 		if climate.contact.footfall.is_connected(climate.sound._step):
+			contact_owned=true
 			climate.contact.footfall.disconnect(climate.sound._step)
 			climate.contact.footfall.connect(_contact)
 		for p in climate.sound.beds: route(p,outdoor)
@@ -99,6 +102,12 @@ func bind(game):
 func route(player, bus):
 	if not old_players.has(player): old_players[player]=player.bus
 	player.bus=bus if AudioServer.get_bus_index(bus)>=0 else &"Master"
+
+func use_contacts(enable:bool):
+	if not is_inside_tree() or not is_instance_valid(climate) or not contact_owned: return
+	var hook=climate.contact.footfall
+	if enable and not hook.is_connected(_contact): hook.connect(_contact)
+	elif not enable and hook.is_connected(_contact): hook.disconnect(_contact)
 
 func _contact(surface, point, force):
 	serial+=1
@@ -168,13 +177,14 @@ func _drop(key):
 	loops.erase(key)
 	targets.erase(key)
 
-func environment(region: int, dark: bool, rain: float, wind: float, wetness: float):
+func environment(region: int, dark: bool, rain: float, wind: float, wetness: float, fog:=0.):
 	if region<0 or region>=4: return
 	if zone!=region:
 		for p in pool:
 			if p.get_meta("priority")<3: p.stop()
 		detail=1.6
 	zone=region
+	mist=clampf(fog,0.,1.)
 	night=dark
 	_layer("place",ZONES[zone]+("_night" if night else "_day"),.25,outdoor)
 	_layer("weather","rain" if rain>.04 else "",clampf(.14*rain+.08*wetness,0.,.24),outdoor)
@@ -199,21 +209,21 @@ func footstep(surface: String, foot: String, world_position: Vector3, intensity:
 	variations[surface]=(n+1)%3
 	_fire(surface+str(n),world_position,intensity,2,12.,("L" if foot=="L" else "R"))
 
-func action_impact(kind: String, point: Vector3, intensity: float, event_id: String):
+func action_impact(kind: String, point: Vector3, intensity: float, event_id: String, cinematic:=false):
 	if not kind in ["door","switch","lever","rail","tire","wiper","wing","bell","rewind","core","knock","heat","cafe","water","gull","stone_echo","train"]: return
 	if not once(event_id): return
 	var important:=kind in ["bell","rewind","core","knock"]
 	if important:
 		caption.emit({"bell":"◉  Звон вдали","rewind":"↶  Откат","knock":"•  Стук","core":"◉  Ядро"}[kind])
 		duck=1.25
-	_fire(kind,point,intensity,3 if important else 1,64. if important else 30.)
+	_fire(kind,point,intensity,3 if important else 1,64. if important else 30.,"",cinematic)
 
 func wing_motion(phase: String, intensity: float, event_id: String):
 	var cam=get_viewport().get_camera_3d()
 	if cam and phase in ["open","stroke","fold"]:
 		action_impact("wing",cam.global_position-cam.global_basis.z,intensity,event_id)
 
-func _fire(key: String, point: Vector3, intensity: float, priority: int, reach: float, foot:=""):
+func _fire(key: String, point: Vector3, intensity: float, priority: int, reach: float, foot:="", cinematic:=false):
 	if not audible or muted or intensity<=0. or not point.is_finite(): return
 	var cam=get_viewport().get_camera_3d()
 	var far:bool=cam!=null and cam.global_position.distance_to(point)>16.
@@ -227,7 +237,7 @@ func _fire(key: String, point: Vector3, intensity: float, priority: int, reach: 
 		rejected+=1
 		return
 	pick.stop()
-	pick.set_meta("cinematic",false)
+	pick.set_meta("cinematic",cinematic)
 	pick.set_meta("kind",key)
 	pick.set_meta("priority",priority)
 	pick.set_meta("foot",foot)
@@ -253,6 +263,7 @@ func _process(dt):
 	for p in pool:
 		if not p.playing: p.stream=null
 	var cutoff:float={"street":18500.,"hall":4100.,"cabin":1160.,"tunnel":2850.}[snapshot]
+	cutoff*=1.-.31*mist
 	var wet:float={"street":0.,"hall":.091,"cabin":.027,"tunnel":.14}[snapshot]
 	lpf.cutoff_hz=lerpf(lpf.cutoff_hz,lerpf(cutoff,18500.,opening),1.-exp(-8.*dt))
 	room.wet=lerpf(room.wet,wet*(1.-opening),1.-exp(-6.*dt))
@@ -278,9 +289,10 @@ func stats():
 		"effects":2 if outdoor==&"WinterExterior" else 0,"starts":started,"rejected":rejected}
 
 func _exit_tree():
-	if is_instance_valid(climate) and climate.contact.footfall.is_connected(_contact):
-		climate.contact.footfall.disconnect(_contact)
-		if is_instance_valid(climate.sound): climate.contact.footfall.connect(climate.sound._step)
+	if is_instance_valid(climate):
+		use_contacts(false)
+		if contact_owned and is_instance_valid(climate.sound) and not climate.contact.footfall.is_connected(climate.sound._step):
+			climate.contact.footfall.connect(climate.sound._step)
 	for p in old_players:
 		if is_instance_valid(p): p.bus=old_players[p]
 	for p in pool: p.stop()
@@ -303,8 +315,4 @@ func end_track():
 			voice.set_meta("cinematic",false)
 
 func critical(kind:String, at:Vector3, level:float, id:String):
-	var old:=[]
-	for p in pool: old.append(p.stream)
-	action_impact(kind,at,level,id)
-	for i in pool.size():
-		if pool[i].stream!=old[i] and pool[i].playing: pool[i].set_meta("cinematic",true)
+	action_impact(kind,at,level,id,true)

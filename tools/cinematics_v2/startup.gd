@@ -25,7 +25,12 @@ func run():
 	var first=ms()
 	var requested=first
 	var wait=0
+	var accepted=first
 	if d:
+		for i in 5:
+			if d.mode=="intro": break
+			await process_frame
+		accepted=ms()
 		assert(d.mode=="intro")
 		var key:=InputEventKey.new()
 		key.physical_keycode=KEY_ENTER
@@ -45,7 +50,7 @@ func run():
 	root.push_input(motion,true)
 	assert(not is_equal_approx(before,game.yaw) and game.ready_to_play)
 	print("ENTRY ",JSON.stringify({"director":d!=null,"pack_ms":parsed,"ready_ms":ready,"first_process_ms":first,
-		"input_ms":ms(),"request_ms":requested,"descent_ticks":wait,"hidden_city_load_ms":0,"roots":root.get_child_count()}))
+		"input_ms":ms(),"first_action_ms":accepted,"request_ms":requested,"descent_ticks":wait,"hidden_city_load_ms":maxf(0.,ready-accepted),"roots":root.get_child_count()}))
 	current_scene.queue_free()
 	for i in 16: await process_frame
 	assert(get_node_count()==1)

@@ -3,7 +3,12 @@ const Screens=preload("res://native/cinematics_v2/screen.gd")
 const Memory=preload("res://native/cinematics_v2/memory.gd")
 var film
 var game
-var tags:=[]
+class MotionProbe extends Node:
+	signal footstep(surface,foot,point,level,id)
+	signal action_impact(kind,point,level,id)
+	signal wing_motion(phase,level,id)
+	var poses:=[]
+	func pose_cue(version,action,socket,level,id): poses.append([version,action,socket,level,id])
 var count:=0
 
 func _initialize():
@@ -45,7 +50,9 @@ func verify(stop:String, id:String, location:Vector3, n:int):
 	assert(film.fired.size()==c)
 	match stop:
 		"focus": film.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-		"rollback": film._history(&"restore",{})
+		"rollback":
+			if film.story: film._history(&"restore",{})
+			else: film.stop("rollback")
 		"pause":
 			paused=true
 			await frames(2)
@@ -62,6 +69,7 @@ func verify(stop:String, id:String, location:Vector3, n:int):
 			await frames(36)
 			finger(0,false)
 		"full":
+			film.seek(0.)
 			await frames(60*23)
 	film.stop()
 	assert(film.releases==before+1 and film.mode=="" and old.visible==vis)
@@ -114,18 +122,48 @@ func run():
 	await frames(103)
 	assert(film.mode=="" and game.ui.visible and game.ui.touch.hands.is_empty())
 	print("PASS intro, immediate skip, wait, stale, invalid, licenses, margins")
+	var pad=game.ui.touch
+	pad.simulate(1,pad.center,true)
+	pad.stick(pad.center+Vector2.UP*68.)
+	var low:=1e3
+	var high:=-1e3
+	var start:Vector3=game.hero.position
+	for tick in 138:
+		await physics_frame
+		var h:float=game.hero.legs[0][2].global_position.y-game.hero.global_position.y
+		low=minf(low,h)
+		high=maxf(high,h)
+	pad.simulate(1,Vector2.ZERO,false)
+	print("CONTACT ankle ",low," ",high," metres=",start.distance_to(game.hero.position)," events=",film.audio.variations)
+	assert(film.audio.variations.has("asphalt") and start.distance_to(game.hero.position)>1.)
+	var mock:=MotionProbe.new()
+	root.add_child(mock)
+	film.ports.connect_live(film,mock,mock)
+	mock.footstep.emit("metal","L",Vector3.ZERO,.8,"id1")
+	mock.footstep.emit("metal","L",Vector3.ZERO,.8,"id1")
+	mock.action_impact.emit("switch",Vector3.ZERO,.7,"id2")
+	mock.wing_motion.emit("open",.7,"id3")
+	assert(film.audio.variations.metal==1 and film.audio.seen.has("motion/id2") and film.audio.seen.has("motion/id3"))
+	assert(film.start("signal","rig",game.hero.position+Vector3.UP,film.generation))
+	await frames(446)
+	film.stop()
+	assert(mock.poses[-1][1]=="cancel")
+	assert(mock.poses.any(func(row):return row[2]=="jaw"))
+	film.ports.detach()
+	mock.queue_free()
+	print("PASS contacts, dedup, gesture, jaw and cancel")
 	var old_hp:int=game.boss_hp
 	var initial_shots:int=game.shots.size()
 	for id in ["guardian","gate"]:
 		var point:Vector3=game.boss.position if id=="guardian" else game.city.gates[0]
-		for reason in ["abort","focus","pause","unload","skip","full"]:
+		for reason in ["abort","focus","pause","unload","rollback","skip","full"]:
 			film.memory.played.clear()
 			await verify(reason,id,point,count)
 	assert(game.boss_hp==old_hp and game.shots.size()==initial_shots)
 	film.memory.played.clear()
 	game.hero.position=game.city.gates[0]+Vector3.UP*2.
 	await frames(4)
-	assert(film.key=="gate")
+	assert(film.key=="gate" and film.anchor==game.city.gates[0]+Vector3.UP*2.5)
 	film.stop("skip")
 	game.stage=3
 	game.travel(2)
@@ -139,6 +177,26 @@ func run():
 	game=current_scene
 	film=game.get_node("CutsceneDirector")
 	film.stop()
+	var cam:=Camera3D.new()
+	game.add_child(cam)
+	cam.global_position=Vector3(3,1,2)
+	assert(film.credit_view("m1",cam,film.generation))
+	assert(film.borrow("credits"))
+	film.origin=film.lens.previous.global_transform
+	film.t=8.1
+	await frames(2)
+	assert(film.lens.camera.global_position==cam.global_position)
+	film._button("pause")
+	var stamp:float=film.t
+	await frames(3)
+	assert(stamp==film.t)
+	cam.queue_free()
+	film._button("pause")
+	film._button("fast")
+	await frames(3)
+	assert(film.lens.camera.global_position.is_equal_approx(film.origin.origin))
+	film.stop()
+	print("PASS credits marker, pause, local cut after unload")
 	var old:=JSON.stringify(film.story.memory.data)
 	var at:=Vector3(-3.8,1.59,1.1)
 	for id in ["arrival","breach","signal","answer"]:
@@ -146,6 +204,12 @@ func run():
 			film.memory.played.clear()
 			await verify(reason,id,at,count)
 	assert(JSON.stringify(film.story.memory.data)==old)
+	var terrain:=Node3D.new()
+	game.add_child(terrain)
+	assert(film.start("signal","terrain",at,film.generation,"",null,"",0,terrain))
+	terrain.queue_free()
+	await frames(4)
+	assert(film.mode=="" and game.get_node("TouchControls").visible)
 	assert(not film.start("unknown","absent",at,film.generation))
 	assert(not film.start("arrival","invalid",Vector3.INF,film.generation))
 	assert(film.start("breach","echo",at,film.generation,"echo"))

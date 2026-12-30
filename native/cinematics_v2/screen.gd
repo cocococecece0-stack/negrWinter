@@ -18,7 +18,6 @@ var buttons:={}
 var safe:=Rect2()
 var font:Font
 var reader:RichTextLabel
-var back:=false
 var manual:=false
 var pages: Array=[]
 var section:=0
@@ -168,6 +167,12 @@ func _draw():
 			button(["pause","fast","licenses","leave"][j],Rect2(x+j*w/4.,edge.y-65*k,w/4.-5,59*k),
 				["Дальше" if host.frozen else "Пауза","×1" if host.fast else "×3","Лицензии","Выйти"][j])
 	elif state=="scene":
+		if host.key=="answer" and seconds>4. and seconds<13. and not host.lens.reduced:
+			# A local two-second loop, without spawning a weather system or rewinding the world.
+			var cycle:=.5-.5*cos(seconds*PI)
+			for i in 34:
+				var p:=Vector2(fposmod(i*.618+.035*cycle,1.),fposmod(i*.369+.135*cycle,1.))
+				draw_circle(p*size,1.+i%3,Color(PAPER,.37*(1.-smoothstep(11.,13.,seconds))))
 		if host.bars and size.x/size.y<2.33 and size.x>size.y:
 			var bar:float=(size.y-size.x/2.33)*.5
 			draw_rect(Rect2(0,0,size.x,bar),INK)

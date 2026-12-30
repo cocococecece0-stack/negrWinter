@@ -42,10 +42,13 @@ func run():
 				for tick in 14: await process_frame
 			assert(a.variations[s]==0)
 			print("FOOT ",s," ",a.stats())
+		a.environment(3,true,.73,.51,.82,.9)
 		a.space("tunnel")
 		for index in 3:
 			a.select_radio(index)
 			for tick in 38: await process_frame
+		assert(a.lpf.cutoff_hz<2200 and a.mist>.8)
+		print("FOG ",a.mist," cutoff=",a.lpf.cutoff_hz)
 		a.select_radio(1)
 		a.action_impact("rewind",Vector3(-1,0,-2),.95,"turn")
 		for tick in 68: await process_frame
