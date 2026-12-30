@@ -7,6 +7,11 @@ var cache:={}
 var layout:=[]
 var live:={}
 var selected:=-1
+# Attachments share the original building datum. Indices 0,10,12 remain
+# the stove, beacon and receiver. No extra action or save IDs.
+const ANNEX=["winter_porch","fuel_shed","keeper","winter_porch","fuel_shed",
+	"warehouse_pier","davit","warehouse_pier","davit","davit",
+	"watch_platform","keeper","receiver","keeper","cutwater"]
 var timer:=0.
 var scene
 var plume:GPUParticles3D
@@ -47,6 +52,9 @@ func plates():
 	material.shader=preload("wayside.gdshader")
 	Scan.bind(material,"wood","dark_wood")
 	Scan.bind(material,"wall","concrete_slab_wall_02")
+	for ext in ["","_n","_arm"]:
+		var suf:String={"":"diff","_n":"nor_gl","_arm":"arm"}[ext]
+		material.set_shader_parameter("frost"+ext,load("res://assets/north/snow_02_"+suf+".jpg"))
 	for key in ["metal","slate"]:
 		for ext in ["","_n","_arm"]:
 			var channel:String={"":"diff","_n":"nor_gl","_arm":"arm"}[ext]
@@ -76,11 +84,24 @@ func _build(index:int):
 	var hit:=CollisionShape3D.new()
 	hit.shape=cache[id].shape
 	root.add_child(hit)
+	if index<ANNEX.size():
+		var part:String=ANNEX[index]
+		var addition:=MeshInstance3D.new()
+		addition.name=part
+		addition.mesh=mesh_for(part)
+		addition.material_override=material
+		addition.visibility_range_end=328. if id in ["array","beacon","vault"] else 230.
+		addition.visibility_range_end_margin=14.
+		root.add_child(addition)
+		var contact:=CollisionShape3D.new()
+		contact.shape=cache[part].shape
+		root.add_child(contact)
 	add_child(root)
 	live[index]=root
 	if index==0:
 		plume=GPUParticles3D.new()
 		plume.position=Vector3(-3.18,5.46,-1.65)
+		plume.local_coords=true
 		plume.amount=18
 		plume.lifetime=4.
 		plume.visibility_aabb=AABB(Vector3(-3,-1,-3),Vector3(12,13,9))
@@ -133,6 +154,7 @@ func update(p:Vector3,dt:float,wet:float):
 		if live.has(i):
 			var root:Node3D=live[i]
 			root.get_child(0).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d<92. else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if i<ANNEX.size(): root.get_child(2).cast_shadow=root.get_child(0).cast_shadow
 			root.collision_layer=1 if d<124. else 0
 		if i==0 and p.distance_to(item[1]+Vector3(3.18,1,1.65))<2.8: selected=i
 		if item[0]=="beacon" and d<6.5: selected=i

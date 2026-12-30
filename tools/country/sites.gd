@@ -33,7 +33,7 @@ func go():
 			assert(p.interact_aimed() and d.world.progress.stove_v1)
 		if at.x==1054: assert(p.interact_aimed() and d.world.progress.lightwatch_v1)
 		if at.x==5988: assert(p.interact_aimed() and d.world.progress.echo_v1)
-	for id in ["beacon","wayhouse","array","inundated","vault","shelter"]:
+	for id in ["beacon","wayhouse","array","inundated","vault","shelter"]+w.sites.ANNEX:
 		var mesh:Mesh=w.sites.mesh_for(id)
 		var arrays:=mesh.surface_get_arrays(0)
 		assert(mesh.get_surface_count()==1 and arrays[Mesh.ARRAY_COLOR] and arrays[Mesh.ARRAY_TEX_UV] and arrays[Mesh.ARRAY_NORMAL] and arrays[Mesh.ARRAY_TANGENT])
