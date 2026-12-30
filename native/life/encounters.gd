@@ -2,6 +2,15 @@ extends RefCounted
 ## Loaded by Actions, after the mission, vehicle, door, seat and local resident.
 ## The street owns its landmarks. Only the closest encounter leases a set.
 const ROWS := {
+	4:[
+		["06",Vector3(-1979,-.09,4015),"Голос в домофоне",preload("encounters/intercom.gd")],
+	],
+	6:[
+		["04",Vector3(2019,-.09,4014.7),"Собачья свадьба",preload("encounters/dogs.gd")],
+	],
+	1:[
+		["01",Vector3(-1976,-.09,13.32),"Последний трамвай",preload("encounters/tram.gd")],
+	],
 	0:[
 		["02",Vector3(12.49,0,-2.92),"Горячий хлеб в 03:40",preload("encounters/bread.gd")],
 		["03",Vector3.ZERO,"Сигнал с Северной, 12",preload("encounters/signal.gd")]
@@ -54,7 +63,7 @@ func allowed() -> bool:
 	var city = life.scene.districts
 	if not city.active or not life.scene.mission.completed: return false
 	match city.district:
-		0: return true
+		0,1,4,6: return true
 		8: return city.aurelia and city.chapter.stage>=3
 		9: return city.xinhai and city.canal.step==city.canal.ROUTE.size()
 		10: return city.night_city!=null and city.night_city.progress>=3 and city.night_city.streets.bits==7
