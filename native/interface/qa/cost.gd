@@ -8,6 +8,16 @@ func stats(a: Array) -> Array:
 	q.sort()
 	return [q[(q.size()-1)/2],q[ceili(q.size()*.95)-1],q[-1]]
 
+func linux_memory() -> Vector2i:
+	var f:=FileAccess.open("/proc/self/status",FileAccess.READ)
+	var value:=Vector2i(-1,-1)
+	if not f: return value
+	while not f.eof_reached():
+		var line:=f.get_line()
+		if line.begins_with("VmRSS:"): value.x=line.get_slice(":",1).to_int()
+		if line.begins_with("Threads:"): value.y=line.get_slice(":",1).to_int()
+	return value
+
 func _run():
 	root.disable_3d=true
 	var flags:=OS.get_cmdline_user_args()
@@ -25,7 +35,10 @@ func _run():
 	var gpu:=[]
 	var nodes:=[]
 	var heap:=[]
-	var n:=20
+	var rss:=[]
+	var threads:=[]
+	var resources:=[]
+	var n:=21
 	for i in n:
 		var before:=Time.get_ticks_usec()
 		hub.go("world")
@@ -51,7 +64,12 @@ func _run():
 		assert(hub.preview==null and hub.find_children("*","SubViewport",true,false).is_empty())
 		nodes.append(get_node_count())
 		heap.append(OS.get_static_memory_usage())
-	print("COST 20 p50/p95/max warm_us=",stats(openings.slice(1))," build_us=",stats(builds.slice(1))," motion_us=",stats(motion),
+		var sample:=linux_memory()
+		rss.append(sample.x)
+		threads.append(sample.y)
+		resources.append(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
+	print("POST_CLOSE RSS_KiB=",stats(rss)," threads=",stats(threads)," resources=",stats(resources)," first/last=",rss[0],"/",rss[-1]," thread first/last=",threads[0],"/",threads[-1])
+	print("COST 21 p50/p95/max warm_us=",stats(openings.slice(1))," build_us=",stats(builds.slice(1))," motion_us=",stats(motion),
 		" map_calls=",stats(calls)," prim=",stats(triangles)," video_bytes=",stats(gpu)," nodes_after=",stats(nodes)," heap_after=",stats(heap))
 	current_scene.queue_free()
 	for i in 6: await process_frame
