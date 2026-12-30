@@ -55,7 +55,7 @@ def clean(attrs,tri,paint=False):
         t[:]=unit(t-n*(t*n).sum(1,keepdims=True))
     return compact(attrs,tri)
 
-def clearance(a,t,origin):
+def clearance(a,t,origin,fascia):
     # Clear every triangle touching the wheel/knuckle cylinder, not just
     # vertices inside it. Only modify the forward cabin, never the seats.
     p=a['POSITION']
@@ -66,7 +66,24 @@ def clearance(a,t,origin):
     near&=(hi[:,2]>-.148)&(lo[:,2]<.192)
     near&=hi[:,1]>-.188
     touched=np.unique(t[near]); touched=touched[z[touched]>-.148]
-    p[touched,2]=origin[2]-.149+.025*np.tanh((z[touched]+.148)*2.)-.025
+    if fascia:
+        # Keep the full-width fascia, lip and vent slats together. Moving just
+        # one side of a long pair of triangles leaves a diagonal across the rim.
+        _,w=np.unique(p.round(5),axis=0,return_inverse=True)
+        w=w.ravel();q=w[t]
+        graph=coo_matrix((np.ones(q.size),(q.ravel(),np.roll(q,1,axis=1).ravel())))
+        _,labels=connected_components(graph,directed=False)
+        island=labels[w]
+        for j in np.unique(island):
+            row=np.flatnonzero(island==j)
+            if xyz[row,1].max()<.125:
+                p[row,2]=origin[2]-.207+.43*z[row]
+            elif xyz[row,1].min()<.08:
+                # Sweep the foot of both A-pillars to the new glazing return.
+                p[row,2]-=.166*np.clip((.26-xyz[row,1])/.22,0.,1.)
+        touched=np.flatnonzero(abs(p[:,2]-origin[2]-z)>.00001)
+    else:
+        p[touched,2]=origin[2]-.149+.025*np.tanh((z[touched]+.148)*2.)-.025
     # Re-establish split normals only in the reshaped region.
     v,w,x=p[t].transpose(1,0,2)
     face=np.cross(w-v,x-v)
@@ -92,7 +109,7 @@ def parts(d,k,tier,specs):
         if label=='Plate':continue
         p=a['POSITION']
         if k=='vector' and label in ['Trim','Reveal_vector']:
-            changed[label]=clearance(a,t,np.array(specs['column']))
+            changed[label]=clearance(a,t,np.array(specs['column']),label=='Reveal_vector')
         if k=='porter' and label=='Panes' and tier!='far':
             pane=p[(p[:,2]<-1.55)&(p[:,1]>1.32)]
             outline=pane[ConvexHull(pane[:,:2]).vertices]

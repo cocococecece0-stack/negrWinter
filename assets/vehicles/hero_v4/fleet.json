@@ -525,20 +525,20 @@
         "sha256": "a6a48401380df64147754037d420698caec84a12f290dc7c360a06aa9909ba12",
         "changed_vertices": {
           "Trim": 110,
-          "Reveal_vector": 372
+          "Reveal_vector": 736
         },
         "file": "res://assets/vehicles/hero_v4/vector/mobile.glb",
-        "sha256_v4": "49bf63418b570f36e90129e4e8e91554562db437742401120397bcaf23048b3c"
+        "sha256_v4": "943cbeaaa1d9cfab1cb8f0e25d4926fec571bfb1bdfd488fda48a5d5abed90fc"
       },
       "pc": {
         "input": "assets/transport/road/v3/vector/pc.glb",
         "sha256": "b7e771cb9853055bfbb7582ae12b5f33de77912d8ade0db4a9363f21b1173592",
         "changed_vertices": {
           "Trim": 110,
-          "Reveal_vector": 372
+          "Reveal_vector": 736
         },
         "file": "res://assets/vehicles/hero_v4/vector/pc.glb",
-        "sha256_v4": "2b913338d2e01072b8e87ae64949cb5a4e83b167bb5555f6b29b971a068736aa"
+        "sha256_v4": "50c5f2800f53c871bf21d74acebfe85fdf1f390caa6357a123d3c3ecc5da7ef8"
       },
       "far": {
         "input": "assets/transport/road/v3/vector/far.glb",
