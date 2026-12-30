@@ -210,6 +210,18 @@ func say(event: String, choice:=0, cancel_first:=false):
 	var before: String = save.id()
 	var lens: float = p.camera.fov
 	if event in ["archive","rift"]:
+		if deep:
+			var start: Vector2=ui.size*pad.ACTIONS.USE
+			finger(start,true,5)
+			var moved:=InputEventScreenDrag.new()
+			moved.index=5
+			moved.position=start+Vector2(55,0)
+			moved.relative=Vector2(55,0)
+			root.push_input(moved,true)
+			finger(start,false,5)
+			await frames()
+			assert(not paused and save.id()==before and story.opened.is_empty())
+			assert(frozen==JSON.stringify(save.data))
 		await act("USE")
 	else: await extra()
 	assert(paused and ui.sheet=="LINE" and not story.opened.is_empty())
@@ -406,9 +418,25 @@ func _capital():
 		await process_frame
 	assert(save.flag("on_air"))
 	if deep:
+		assert(story.aisle.active)
+		var local: Vector3=p.global_basis.inverse()*Vector3.BACK
+		var swipe:=InputEventScreenDrag.new()
+		swipe.index=3
+		swipe.position=ui.stick_pos+Vector2(local.x,local.z)*pad.stick_radius(ui.size)
+		finger(ui.stick_pos,true,3)
+		root.push_input(swipe,true)
+		await frames(rate)
+		finger(ui.stick_pos,false,3)
+		await tap(ui.size*pad.ACTIONS.USE)
+		await frames(rate)
+		assert(story.aisle.sit>.99 and story.aisle.sitting)
+		var saved_seat: Vector3=a.exchange.interior.to_local(p.global_position)
 		await reopen()
 		a=c.chapter
 		assert(a.direction==a.exchange.RIDING and save.id()=="coach")
+		assert(story.aisle.sitting and story.aisle.sit>.99)
+		assert(a.exchange.interior.to_local(p.global_position).distance_to(saved_seat)<.05)
+		print("RESUME bench at ",saved_seat)
 	if recover:
 		assert(story.cached.event=="listen")
 		for tick in rate*39:

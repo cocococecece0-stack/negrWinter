@@ -21,6 +21,28 @@ var reaction := 0.
 var wrong := false
 var shapes := {}
 var flash := 0.
+var listener
+var stance := 0.
+var turn := 0.
+var kept := false
+
+# Borrow the moving visitor's gaze, never the visitor's route or world transform.
+func respond(who, private: bool):
+	if not who is Walker: return
+	listener=who
+	turn=who.looking
+	kept=private
+	stance=2.2
+
+func _reaction(dt):
+	if not is_instance_valid(listener) or stance<=0.: return
+	stance=maxf(0.,stance-dt)
+	var weight:=smoothstep(0.,.32,stance)*(1.-smoothstep(1.84,2.2,stance))
+	listener.looking=lerpf(turn,.56 if kept else -.61,weight)
+	listener.speaking=kept and stance>.54
+	if stance==0.:
+		listener.speaking=false
+		listener=null
 
 func _ready():
 	d=get_parent()
@@ -200,6 +222,7 @@ func miss():
 
 func _physics_process(dt):
 	if not is_instance_valid(player) or d.game.leaving: return
+	_reaction(dt)
 	var next := _scene()
 	if next!=beat:
 		clear()
@@ -238,8 +261,12 @@ func _physics_process(dt):
 			actor.global_position=Vector3(12009.45,-.08,32.46)+Vector3(1.91,0,.04)*u
 			actor.rotation.y=lerp(PI*.5,-PI*.5,u)
 			actor.busy=beat=="offer"
+			actor.speaking=beat=="left" and elapsed<2.
 			actor.pose(u*1.91,1.2 if u>0. and u<1. else 0.)
-			model.global_position=actor.global_position+Vector3(-.36,1.19+.05*sin(elapsed*3.),-.12)
+			var hand:=actor.global_position+Vector3(-.36,1.19+.05*sin(elapsed*3.),-.12)
+			if beat=="away":
+				hand=hand.lerp(Vector3(12008.54,1.22,32.01),1.-smoothstep(0.,.36,elapsed))
+			model.global_position=hand
 			model.rotation=Vector3(-.52,-1.54,0)
 			model.visible=beat!="left"
 			_place(actor.global_position+Vector3(-.45,1.22,0),.54)

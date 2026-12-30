@@ -37,6 +37,13 @@ var cues := preload("cues.gd").new()
 var companion
 var linger := 0.
 var previous_speaker
+var press_id := -1
+var press_start := Vector2.ZERO
+
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		press_id=-1
+
 var gallery = preload("tableau.gd").new()
 var aisle = preload("aisle.gd").new()
 var escort := preload("escort.gd").new()
@@ -59,7 +66,13 @@ func _ready():
 # Intercept only the two original irreversible terminal actions, while
 # their matching story scene is live. Keep USE and REWIND elsewhere intact.
 func _input(event):
-	if not opened.is_empty() or get_tree().paused or game.transit.opened: return
+	if not opened.is_empty() or get_tree().paused or game.transit.opened:
+		press_id=-1
+		return
+	if event is InputEventScreenDrag and event.index==press_id:
+		if press_start.distance_to(event.position)>20.: press_id=-1
+		get_viewport().set_input_as_handled()
+		return
 	var episode := memory.id()
 	if episode not in ["archive","rift"]: return
 	if episode=="archive" and (not city.aurelia or city.chapter.stage!=2 or not city.chapter.at(city.chapter.ARCHIVE)): return
@@ -68,12 +81,22 @@ func _input(event):
 	if event is InputEventKey:
 		if not event.pressed or event.echo or (event.keycode!=KEY_E and (episode!="archive" or event.keycode!=KEY_R)): return
 	elif event is InputEventScreenTouch and ui.controller.enabled:
-		if not event.pressed or event.canceled: return
+		if not event.pressed or event.canceled:
+			if event.index!=press_id: return
+			press_id=-1
+			get_viewport().set_input_as_handled()
+			if event.canceled or press_start.distance_to(event.position)>20.: return
 		var buttons := ["USE","REWIND"] if episode=="archive" else ["USE"]
 		var hit := false
 		for key in buttons:
 			if event.position.distance_to(ui.size*ui.controller.ACTIONS[key])<=ui.diameter(key)*.5: hit = true
 		if not hit: return
+		if event.pressed:
+			if press_id<0 or press_id==event.index:
+				press_id=event.index
+				press_start=event.position
+			get_viewport().set_input_as_handled()
+			return
 	else: return
 	refresh()
 	if cached.event==episode:
@@ -581,10 +604,15 @@ func _process(dt: float):
 	if is_instance_valid(witness) and witness.is_inside_tree() and witness is Actor:
 		var offset: Vector3 = witness.to_local(p.global_position)
 		var yaw := clampf(atan2(-offset.x,-offset.z),-.72,.72)
-		witness.looking = yaw*u
+		var aside:=0.
+		if opened.event=="reader": aside=-.49 if memory.pick("passenger")==0 else .39
+		if opened.event=="passenger": aside=.47
+		if opened.event=="visit": aside=-.42 if memory.ending()=="stay" else .25
+		witness.looking = lerpf(yaw*u,aside,smoothstep(.8,1.38,pose_age)*(1.-smoothstep(1.7,2.5,pose_age)))
 		if not witness.seated:
 			witness.transform = start_pose*Transform3D(Basis(Vector3.UP,yaw*.45*u),Vector3.ZERO)
 		witness._apply(minf(dt,.05))
+	if opened.event=="credits" or confirm>=0: game.get_node("TouchControls").overlay.queue_redraw()
 
 func cancel():
 	if opened.is_empty(): return
@@ -615,6 +643,8 @@ func _effect(id: String, choice: int):
 			if not city.active: game.get_node("Weather").set_weather(2)
 		"passenger": game.get_node("Weather").set_weather(0 if choice==0 else 1)
 		"receiver": city.signals = game.world.progress.relays
+		"reader":
+			gallery.respond(witness,choice==0)
 		"coach","late":
 			city.chapter.set_rain(id=="late" or choice==0)
 		"lantern": city.line.sky.select(3 if choice==0 else 1)

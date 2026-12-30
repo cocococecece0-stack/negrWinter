@@ -18,9 +18,31 @@ var active := false
 var enabled := false
 var signalled := false
 var request := false
+var resume := {}
+
+# Optional rider coordinate travels with the existing passenger record.
+# Never store an input ID, animation clock, node or additional world record.
+func _capture_resume():
+	var trip=d.game.world.progress.get("passenger_v4")
+	if not trip is Dictionary or trip.get("route")!="exchange": return
+	if not trip.get("bench") is bool: return
+	for key in ["aisle_x","aisle_z","began","arrival"]:
+		var number=trip.get(key)
+		if not (number is int or number is float) or not is_finite(number): return
+	if absf(trip.aisle_z)>4.051 or absf(trip.aisle_x)>1.231: return
+	resume=trip.duplicate()
+
+func _resume(line):
+	if resume.is_empty(): return
+	if is_equal_approx(line.began,resume.began) and is_equal_approx(line.arrival,resume.arrival):
+		offset=Vector2(resume.aisle_x,resume.aisle_z)
+		sitting=resume.bench and absf(offset.y-ROW)<.64
+		sit=1. if sitting else 0.
+	resume.clear()
 
 func _ready():
 	d=get_parent()
+	_capture_resume()
 	pad=d.game.get_node("TouchControls")
 	hud=pad.overlay
 	face.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -46,12 +68,14 @@ func _process(_dt):
 
 func _toggle():
 	if sitting or absf(offset.y-ROW)<.64:
+		request=false
 		sitting=not sitting
 		d.p.viewmodel.play_action("interact")
 	else:
 		# The request is reversible. The real station door opens on the
 		# next dwell, never over the viaduct.
 		request=not request
+		d.p.viewmodel.play_action("interact")
 		d.cues.play("dot")
 
 func _input(event):
@@ -93,7 +117,7 @@ func _draw():
 	var en: bool=d.book.language=="en"
 	var label: String=("Stand up" if en else "Встать") if sitting else ("Take seat 07" if en else "Сесть · 07")
 	if not sitting and absf(offset.y-ROW)>=.64:
-		label=("Stop requested" if en else "Выход заказан") if request else ("Request stop" if en else "К выходу")
+		label=("Stay here" if en else "Остаться") if request else ("To the door" if en else "К выходу")
 	var at: Vector2=hud.size*pad.ACTIONS.USE
 	Glass.panel(face,Rect2(at-Vector2(92,38),Vector2(184,76)),true)
 	Glass.text(face,at+Vector2(-75,6),("E  " if hud.desktop else "")+label,154,18,Glass.GOLD,true)
@@ -121,6 +145,7 @@ func _physics_process(dt):
 	if a.direction!=line.RIDING or line.release>=0. or t<5.32 or t>=line.CYCLE:
 		_end()
 		return
+	if not active: _resume(line)
 	active=true
 	enabled=t<line.CYCLE-2.8
 	if not enabled:
@@ -132,9 +157,13 @@ func _physics_process(dt):
 	var dir: Vector3=d.p.global_basis*Vector3(axis.x+float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),0,axis.y+float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
 	if not enabled:
 		offset=offset.move_toward(Vector2.ZERO,dt*2.3)
+	elif request and dir.length_squared()<.01:
+		# Follow the aisle first, then cross the empty door bay.
+		offset=offset.move_toward(Vector2.ZERO if absf(offset.y)>.05 else Vector2(-1.18,0),dt*1.65)
 	elif sitting:
 		offset=offset.move_toward(Vector2(0,ROW),dt*1.45)
 	elif sit<.05:
+		request=false
 		offset+=Vector2(dir.x,dir.z).limit_length()*dt*1.72
 		# Wider passing bay opposite the doors, narrower between seat backs.
 		var half_width:=.43+.8*(1.-smoothstep(.3,1.,absf(offset.y)))
@@ -142,6 +171,11 @@ func _physics_process(dt):
 	sit=move_toward(sit,float(sitting and absf(offset.y-ROW)<.12),dt*2.)
 	var at := Vector3(offset.x,0,offset.y).lerp(Vector3(-1.33,-.38,ROW),smoothstep(0.,1.,sit))
 	d.p.global_position+=at
+	var trip=d.game.world.progress.get("passenger_v4")
+	if trip is Dictionary and trip.get("route")=="exchange":
+		trip.aisle_x=offset.x
+		trip.aisle_z=offset.y
+		trip.bench=sitting
 	face.visible=enabled
 	face.queue_redraw()
 
