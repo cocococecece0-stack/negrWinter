@@ -43,3 +43,16 @@ godot --headless --editor --import --quit
 The checksums identify the shipped files. Blender export ordering and the
 decimator can vary across builds. Verify a rebuild with imports.gd, glazing.gd,
 cabin.gd and garage.gd before regenerating the checksum list.
+
+## Original voyage kit
+
+The voyage pair is original negrWinter geometry authored with Blender
+5.3.1. Neither file contains a CARLA mesh or an embedded texture. Both
+reuse the project fittings atlas described above. Metric UV0 and finish
+indices in UV2 are supplied by the same bevel and sharp-edge export as
+the passenger handrails. Build the kit separately from the four donors
+before checking outputs.sha256.
+
+```sh
+bash "$BLENDER46/tools/blender/cloud.sh" run "$PWD/tools/mobility/assemble.py" -- --voyage "$PWD/assets/transport/road/v3/voyage"
+```

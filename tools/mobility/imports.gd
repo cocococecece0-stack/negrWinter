@@ -63,5 +63,6 @@ func _run():
 	if ResourceLoader.exists("res://assets/transport/road/fittings/mobile.glb"):
 		for level in ["mobile","pc","far"]:
 			_audit("res://assets/transport/road/fittings/"+level+".glb",level)
+	for level in ["mobile","pc"]: _audit("res://assets/transport/road/v3/voyage/"+level+".glb",level)
 	print("PASS ",glbs," GLB and ",maps," maps ",sizes)
 	quit()

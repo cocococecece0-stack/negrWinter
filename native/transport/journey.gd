@@ -14,11 +14,14 @@ const CABINS := {
 	"relay_bus":["Relay","495e75","e2ecff"],
 	"tower":["Belfry","693a2b","ffad58"]
 }
+const Onboard = preload("onboard.gd")
+var repeater: Onboard
 var cabin: MeshInstance3D
 var restore_shoulder := false
 var restore_hands := false
 
 func _release_cabin():
+	repeater = null
 	if is_instance_valid(cabin):
 		cabin.queue_free()
 	cabin = null
@@ -66,16 +69,8 @@ func _board(route: String):
 		# overrides this boarding orientation in resume().
 		player.rotation.y = 0. if ticket.b>0 else PI
 		player.camera.rotation.x = -.054
-	if route=="relay_bus":
-		var sign := Label3D.new()
-		sign.text = get_parent().NAMES[ticket.b].to_upper()
-		sign.font_size = 42
-		sign.pixel_size = .0021
-		sign.outline_size = 9
-		sign.modulate = Color("ffd48c")
-		sign.rotation.y = PI
-		sign.position = Vector3(0.,2.19,2.87)
-		cabin.add_child(sign)
+	repeater = Onboard.new()
+	repeater.mount(cabin,Fittings.Visual.mobile(),ticket,subject,get_parent())
 
 func departures() -> Array[Dictionary]:
 	return preload("departures.gd").read(get_parent())
@@ -146,6 +141,7 @@ func _physics_process(_dt: float):
 				active = subject.get("riding")
 				ticket.t = subject.get("elapsed")
 	if active:
+		if repeater: repeater.update(ticket,subject)
 		ticket.yaw = city.scene.player.rotation.y
 		ticket.pitch = city.scene.player.camera.rotation.x
 		return

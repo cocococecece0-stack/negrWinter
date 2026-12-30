@@ -141,6 +141,86 @@ def fittings(folder):
             mod=ob.modifiers.new('Edge returns','WEIGHTED_NORMAL')
             mod.keep_sharp=True
             bpy.ops.object.modifier_apply(modifier=mod.name)
+        if '--voyage' in sys.argv:
+            if tier=='far':
+                bm.free()
+                continue
+            # Paired inner mouldings follow the glass edges, not the hinge.
+            # The dashboard cowl overlaps the foot of both uprights.
+            for key,low,top,depth in [
+                    ('swiftlet',(.603,1.012,-.80),(.461,1.429,-.105),.21),
+                    ('porter',(.747,1.347,-1.84),(.674,1.827,-1.63),.26),
+                    ('vector',(.707,1.091,-.986),(.561,1.474,-.362),.19),
+                    ('livery',(.697,.965,-1.118),(.536,1.376,-.452),.23)]:
+                x,y,z=low
+                for s in (-1,1):
+                    a=Vector((x*s,y,z))
+                    b=Vector((top[0]*s,top[1],top[2]))
+                    # Wrapped weatherstrip, cloth face and grab handles.
+                    tube(a,b,.044,2,12)
+                    lip=Vector((-.011*s,-.012,.022))
+                    tube(a+lip,b+lip,.035,7,12)
+                    if key=='porter':
+                        grip=Vector((-.044*s,0,.086))
+                        p,q=a.lerp(b,.29),a.lerp(b,.72)
+                        for pt in [p,q]:
+                            tube(pt,pt+grip,.026,1,10)
+                        tube(p+grip,q+grip,.022,2,12)
+                pad((0,y-.043,z+depth*.46),(x*2.03,.115,depth),2,.019)
+                tube((-x,y-.014,z+depth),(x,y-.014,z+depth),.009,1,10)
+                # Short vents with rolled surrounds and individual blades.
+                for s in (-1,1):
+                    at=s*x*.63
+                    pad((at,y+.016,z+depth*.61),(.252,.01,.048),1,.003)
+                    for j in range(3):
+                        pad((at,y+.024,z+depth*.61+(j-1)*.012),(.242,.009,.009),2,.002)
+                finish('Reveal_'+key)
+            # Each vehicle gets one instrument case with its own mount and
+            # one moving part. All pivots are authored at the local origin.
+            for key in ('tower','ferry'):
+                brass=key=='tower'
+                tube((0,0,-.068),(0,0,.003),.176,0 if brass else 9,rings)
+                tube((0,0,.002),(0,0,.012),.158,2,rings)
+                ring((0,0,.012),(0,0,1),.164,.013,9 if brass else 1,rings)
+                for i in range(17):
+                    a=(i-8)*.27
+                    d=.104 if i%4==0 else .126
+                    tube((d*sin(a),d*cos(a),.014),(.143*sin(a),.143*cos(a),.014),
+                         .005,4 if i%4==0 else 9,6)
+                if brass:
+                    for s in (-1,1):
+                        tube((.115*s,.11,-.037),(.115*s,.67,-.037),.021,9)
+                        ring((s*.116,.328,-.035),(0,1,0),.036,.009,1,12)
+                else:
+                    for s in (-1,1):
+                        pad((s*.104,0,-.096),(.048,.19,.066),0,.009)
+                finish('Case_'+key)
+            prism([(-.018,-.04,.023),(0,.125,.023),(.018,-.04,.023)],(0,0,.009),5)
+            tube((0,0,.017),(0,0,.046),.021,9,12)
+            finish('Index')
+            for key in ('express','exchange','relay_bus'):
+                kind=9 if key=='express' else 1
+                pad((0,0,-.043),(.952,.155,.078),2,.013)
+                for s in (-1,1):
+                    tube((.342*s,.069,-.043),(.342*s,.38,-.043),.015,kind)
+                    pad((0,s*.069,0),(.925,.011,.018),kind,.003)
+                if key=='relay_bus':
+                    # Hinged cord runs along the inside of the saloon header.
+                    for s in (-1,1):
+                        tube((.442*s,-.029,0),(.442*s,-.187,0),.009,1)
+                    tube((-.442,-.187,0),(.442,-.187,0),.008,8)
+                else:
+                    for i in range(9 if key=='exchange' else 3):
+                        x=(i-4)*.1 if key=='exchange' else (i-1)*.397
+                        tube((x,-.031,-.008),(x,-.031,.005),.013,kind,10)
+                finish('Case_'+key)
+            pad((0,0,0),(.053,.021,.009),4,.003)
+            finish('Runner')
+            bm.free()
+            bpy.ops.export_scene.gltf(filepath=str(folder/(tier+'.glb')),export_format='GLB',
+                export_materials='NONE',export_normals=True,export_tangents=True,
+                export_texcoords=True,export_animations=False,export_cameras=False,export_lights=False)
+            continue
         # One non-rolling assembly on each steering knuckle. The outside
         # wheel barrel and tyre remain the model's original rotating mesh.
         for s,label in [(-1,'L'),(1,'R')]:
@@ -297,6 +377,10 @@ def passenger(finish,pad,tube,ring,rings):
                 tube((x+dx,2.58,s*1.22),(x+dx,2.92,s*1.22),.012,2)
     finish('Belfry')
 
+
+if '--voyage' in sys.argv:
+    fittings(Path(sys.argv[sys.argv.index('--voyage')+1]))
+    sys.exit(0)
 
 if '--fittings' in sys.argv:
     fittings(Path(sys.argv[sys.argv.index('--fittings')+1]))

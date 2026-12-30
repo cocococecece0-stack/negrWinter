@@ -14,6 +14,7 @@ const GT={
 	"extent":Vector3(1.075,1.52,2.25),"mass":1580.,"drive":.28,"power":1.
 }
 var car
+const Onboard = preload("../onboard.gd")
 var spec: Dictionary
 var parts: Dictionary
 var lining: Material = ORMMaterial3D.new()
@@ -26,6 +27,9 @@ func _read(far: bool):
 	var tier: String="far" if far else ("mobile" if Visual.mobile() else "pc")
 	var donor: Node=load(spec.root+tier+".glb").instantiate()
 	parts.clear()
+	if not far and spec.root.begins_with("res://assets/transport/road/v3/"):
+		var reveal: String = "Reveal_"+spec.key
+		parts[reveal] = Onboard.read(tier,reveal)[0]
 	var kit := fittings(tier)
 	for key: String in kit:
 		if key in ["Relay","Ferry","Exchange","Express","Belfry"]: continue
@@ -85,6 +89,11 @@ func build(vehicle,model: Dictionary):
 	screen.set_shader_parameter("hinge",spec.blade)
 	if spec.has("trim_atlas"): lining = fabric
 	else: lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var reveal: String = "Reveal_"+spec.key
+	if parts.has(reveal):
+		_detail(reveal,live)
+		if not spec.has("trim_atlas"): lining.cull_mode = BaseMaterial3D.CULL_DISABLED
+	car.paint.cull_mode = BaseMaterial3D.CULL_DISABLED if parts.has(reveal) else BaseMaterial3D.CULL_BACK
 	_part("Coach",car.paint,live)
 	_part("Trim",lining,live)
 	if parts.has("Plate"): _part("Plate",car.metal,live)
@@ -135,10 +144,10 @@ func build(vehicle,model: Dictionary):
 # Calibrated against the top of the centre stack, light lens and wheel
 # barrel of each donor. Offsets relative to steering column except optics.
 const MOUNTS := {
-	"swiftlet":[Vector3(.392,.127,-.163),Vector3(.555,.85,-1.508),-.38,"456561","a2ffee"],
-	"livery":[Vector3(.405,.12,-.159),Vector3(.565,.682,-2.534),-.37,"524643","ffc466"],
-	"porter":[Vector3(.397,.08,-.256),Vector3(.607,.88,-2.122),-.07,"435765","ffe797"],
-	"vector":[Vector3(.4,.143,-.116),Vector3(.706,.829,-2.071),-.57,"5e4755","98dcff"],
+	"swiftlet":[Vector3(.322,.127,-.163),Vector3(.555,.85,-1.508),-.38,"456561","a2ffee"],
+	"livery":[Vector3(.332,.12,-.159),Vector3(.565,.682,-2.534),-.37,"524643","ffc466"],
+	"porter":[Vector3(.315,.105,-.256),Vector3(.607,.88,-2.122),-.07,"435765","ffe797"],
+	"vector":[Vector3(.308,.154,-.116),Vector3(.706,.829,-2.071),-.57,"5e4755","98dcff"],
 	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","9ce4fa"],
 	"saloon":[Vector3(.436,.088,-.363),Vector3(.659,.681,-2.196),-.7,"69534a","ffdb9c"],
 	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],
