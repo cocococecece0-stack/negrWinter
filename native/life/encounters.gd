@@ -24,6 +24,7 @@ var life
 var active
 var pending := {}
 var finger := -1
+var down := Vector2.ZERO
 var sector := -1
 
 func setup(owner):
@@ -56,7 +57,7 @@ func allowed() -> bool:
 		0: return true
 		8: return city.aurelia and city.chapter.stage>=3
 		9: return city.xinhai and city.canal.step==city.canal.ROUTE.size()
-		10: return city.night_city!=null and city.night_city.progress>=3
+		10: return city.night_city!=null and city.night_city.progress>=3 and city.night_city.streets.bits==7
 	return false
 
 func tick():
@@ -68,6 +69,7 @@ func tick():
 	var nearest := 15.*15.
 	var row := []
 	for r in ROWS.get(district,[]):
+		if r[0]=="29" and life.scene.districts.night_city.streets.delivery<3: continue
 		var d := p.distance_squared_to(r[1])
 		if active and active.id==r[0]: d *= .8
 		if d<nearest:
@@ -94,20 +96,24 @@ func select(fresh := false) -> String:
 	return active.hint(active.point)
 
 func _ticket(reverse: bool) -> Array:
-	return [active.id,active.point,active.step,active.seen,active.outcome,sector,reverse,life.scene.world.next_event_id]
+	return [active.id,active.point,active.step,active.seen,active.outcome,sector,reverse,life.scene.world.next_event_id,active.hint(active.point)]
 
 func use(reverse: bool) -> bool:
-	if select(true).is_empty(): return false
+	if not pending.is_empty() or select(true).is_empty(): return false
 	if reverse and not notes.can_undo(active.id): return false
 	if finger>=0:
-		if pending.is_empty(): pending = {"index":finger,"ticket":_ticket(reverse)}
+		if pending.is_empty(): pending = {"index":finger,"ticket":_ticket(reverse),"at":life.player.global_position}
 		return true
 	_fire(reverse)
 	return true
 
+func drag(index: int, pos: Vector2):
+	if pending.get("index")==index and pos.distance_to(down)>32.: cancel()
+
 func release(index: int, canceled: bool):
 	if pending.get("index")!=index: return
 	var expected: Array = pending.ticket
+	if life.player.global_position.distance_to(pending.at)>.26: canceled = true
 	cancel()
 	if canceled or not life.free_hands() or select(true).is_empty(): return
 	if not life.citizens.select().is_empty() or life.pool.focus(life.player.ray): return

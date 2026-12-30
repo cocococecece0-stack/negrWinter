@@ -69,7 +69,7 @@ func display():
 func hint(part: String) -> String:
 	if not outcome.is_empty(): return "Прочитать записку" if not open else "Зайти на огонёк"
 	if not open: return "Узнать время выпечки"
-	if step==0: return "Снять тёплый хлеб с весов"
+	if step==0: return "Снять тёплый хлеб с весов" if part=="scale" else "Узнать о пекаре"
 	return "Разделить хлеб молча" if part=="scale" else "Рассказать о сыне"
 
 func use(part: String):
@@ -78,6 +78,7 @@ func use(part: String):
 	elif not open:
 		var minute := int(fposmod(now*2.+720.,1440.))
 		say("Сейчас %02d:%02d. «Пеку с 03:40 до 06:20. Дождитесь света»."%[minute/60,minute%60])
+	elif step==0 and part=="till": say("«Поможете? Снимите хлеб с весов. Осторожно, горячий».")
 	elif step==0: move(1,"«Вы с рейса? Лёша там был?» У кассы — его письмо. Можно просто разломить хлеб.",1)
 	elif part=="till": decide(0,"«Он жив? Остался на станции?.. Я сама за ним поеду». На кассе остаётся записка.")
 	else: decide(1,"Хлеб хрустит на двоих. «Оставлю свет. Пусть видят, что здесь ждут».")

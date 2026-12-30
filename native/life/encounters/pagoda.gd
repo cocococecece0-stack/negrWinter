@@ -61,7 +61,7 @@ func display():
 	var match_ray := reflected.dot((LANTERN-position_on_water).normalized())>.997
 	angle = match_ray and gaze.dot(incidence)>.996
 	var wet: float = life.climate.wetness
-	reflection.visible = outcome!="passage" and step==0 and eye.x<4. and eye.x>1.
+	reflection.visible = outcome!="passage" and (step==0 or outcome=="still") and eye.x<4. and eye.x>1.
 	reflection.scale.x = (.32 if not match_ray else 1.)+.13*sin(now*3.)*(1.+wet)
 	stamp.visible = reflection.visible and (angle or seen!=0)
 	raised = outcome=="passage" or (step==1 and outcome=="")
@@ -80,7 +80,7 @@ func display():
 
 func hint(part: String) -> String:
 	if outcome!="": return "Посмотреть на затвор"
-	if step: return "Откатить пробный подъём"
+	if step: return "Откатить пробный подъём" if notes.can_undo(id) else "Опустить затвор"
 	if part=="image": return "Совместить огни" if angle else "Посмотреть с моста"
 	if seen: return "Открыть водный ход" if part=="west" else "Оставить тихую воду"
 	return "Прочитать насечку"
@@ -88,10 +88,11 @@ func hint(part: String) -> String:
 func use(part: String):
 	if outcome!="":
 		say("Из-под пагоды выходят бумажные лодки." if outcome=="passage" else "По обе стороны заслонки снова одна гладь.")
+	elif step and not notes.can_undo(id): move(0,"Затвор опустился. Поймайте блик ещё раз.")
 	elif step: say("С поднятым затвором знак исчез. Верните его Откатом.")
 	elif part=="image" and angle:
 		move(1,"Створка поднимается. Вспомните погасший знак Откатом.")
-		life.climate.contact.wakes.hit(Vector2(8.,9.31),.92)
+		if step: life.climate.contact.wakes.hit(Vector2(8.,9.31),.92)
 	elif part=="image" or not seen:
 		say("Восточные перила моста, ближе к югу. Прижмитесь к ним и поймайте блик в воде.")
 	elif part=="west":

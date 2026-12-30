@@ -39,14 +39,15 @@ func display():
 	raking = side and towards.dot((Vector3.UP*.12-eye).normalized())>.988
 	light.position = flame.position
 	light.light_energy = .46+.15*sin(now*4.) if step==0 or outcome=="publish" else .05
-	map.visible = step==0 and outcome==""
+	map.visible = step==0 and not seen and outcome==""
 	paper.position = Vector3.UP*.07
 	paper.rotation.x = 0.
 	if map.visible:
 		paper.rotation.x = -.78
 		paper.position = Vector3(0,.246,.149)
-	if outcome=="seal": paper.position = Vector3(0,.045,.388)
+	if outcome=="seal": paper.position = Vector3(0,.065,.166)
 	inked.visible = (seen and raking and outcome=="") or outcome=="publish"
+	if not seen: exposed = false
 	if seen and raking: exposed = true
 	flame.visible = outcome!="seal" and (not step or outcome=="publish")
 

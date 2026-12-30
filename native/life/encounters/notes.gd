@@ -26,17 +26,21 @@ func result(id: String) -> String:
 		return choices[DECISION+id]
 	return ""
 
+# JSON numbers deserialize as floats. Array.has uses typed equality.
+func _index(value, limit: int) -> bool:
+	return typeof(value) in [TYPE_FLOAT,TYPE_INT] and is_finite(value) and value>=0 and value<=limit and value==int(value)
+
 func evidence(id: String) -> int:
 	var data = world.progress.get(MEMORY)
 	if data is Dictionary:
 		var record = data.get(id)
-		if record is Dictionary and record.get("bits") in [1,2,3]:
+		if record is Dictionary and _index(record.get("bits"),3):
 			return int(record.bits)
 	return 0
 
 func read(id: String) -> Dictionary:
 	var value = world.states.get(PREFIX+id)
-	if value is Dictionary and value.get("v")==1 and value.get("step") in [0,1,2,3,4]:
+	if value is Dictionary and value.get("v")==1 and _index(value.get("step"),4):
 		if typeof(value.get("at")) in [TYPE_INT,TYPE_FLOAT] and is_finite(value.at):
 			return value
 	return {"step":0,"at":0.}

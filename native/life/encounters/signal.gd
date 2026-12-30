@@ -23,6 +23,10 @@ func build():
 		tag.rotation = Vector3(PI*.5,PI*.5,0)
 		cards.append(tag)
 		target(["coat","key"][i],at,.223)
+	m = Kit.new()
+	m.box(LANDING+Vector3(-.092,0,0),Vector3(.134,.52,1.03),INK,Kit.METAL)
+	m.box(LANDING+Vector3(-.024,.197,0),Vector3(.04,.083,.927),GOLD,Kit.METAL)
+	mesh(m,"NoticeRail")
 	upper = lamp(LANDING+Vector3.UP*.2,.102,BLUE)
 	ribbon = slip(BELL+Vector3(-.063,.015,0),BLUE)
 	ribbon.rotation = Vector3(PI*.5,-PI*.5,0)
@@ -43,7 +47,7 @@ func display():
 func hint(part: String) -> String:
 	if outcome!="": return "Узнать, кто ответил"
 	if part=="bell":
-		if seen: return "Повторить сигнал"
+		if seen and not step: return "Повторить сигнал"
 		return "Слушать / Откат" if step else "Прислушаться к домофону"
 	if not seen: return "Сопоставить вспышки"
 	return "Встретить у выхода" if part=="coat" else "Позвать соседей"
@@ -53,8 +57,7 @@ func use(part: String):
 		say("У домофона благодарность. Лида переехала к сестре." if outcome=="escort" else "У ящиков светло. Соседи теперь провожают Лиду по лестнице.")
 	elif part=="bell":
 		if seen:
-			replay = now
-			say("Два коротких. Длинный — на одну площадку выше. Там две записки.")
+			move(1,"Два коротких. Длинный — на одну площадку выше. Там две записки.")
 		else: move(1,"«Лида, я не вижу ступеней…» Звук раздвоился. Откатите вызов.")
 	elif not seen: say("Снизу отзывается домофон. Верните его вызов в тамбуре.")
 	elif part=="coat": decide(0,"Вы провожаете Лиду. У домофона осталась голубая записка.")
@@ -63,4 +66,4 @@ func use(part: String):
 func witness(_old: int) -> int: return 1
 
 func undone(_old: int):
-	say("Сначала домофон. Потом скрип наверху. Поднимитесь на одну площадку к двум запискам.",5.)
+	say("Первым щёлкнул домофон. Длинный свет и скрип ступени — выше. Там две записки.",5.)

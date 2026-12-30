@@ -43,7 +43,7 @@ func display():
 	letter.position = Vector3(-.06+.23*loss,.355-.344*loss*loss,0)
 	letter.rotation.z = -.68*sin(t*PI)
 	red.visible = t>.79 and outcome==""
-	latch.visible = seen!=0 or outcome=="shelter"
+	latch.visible = (seen!=0 and outcome=="") or outcome=="shelter"
 	if outcome!="":
 		letter.position = Vector3(-.064,.045,-.31) if outcome=="shelter" else Vector3(-.068,.084,.29)
 		letter.rotation.z = 0.
