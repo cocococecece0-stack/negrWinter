@@ -58,6 +58,10 @@ var licence:=ConfigFile.new()
 var saved_stage:=0
 var intro_view:=Transform3D.IDENTITY
 var bound_node:Node
+var bound:=false
+var motion_parts:=[]
+var credit_views:={}
+var was_sector:=-1
 var moving:={}
 var start_pos:=Vector3.INF
 var gain:=0.
@@ -130,8 +134,8 @@ func first_frame_ready(token:int):
 	if not borrow("menu" if no_intro else "intro"): return
 	get_tree().set_meta("film_arrived",true)
 	if not no_intro:
-		audio.action_impact("bell",lens.camera.global_position-lens.camera.global_basis.z,.55,"intro")
-		audio.action_impact("wing",lens.camera.global_position-lens.camera.global_basis.z,.6,"wind")
+		audio.critical("bell",lens.camera.global_position-lens.camera.global_basis.z,.55,"intro")
+		audio.critical("wing",lens.camera.global_position-lens.camera.global_basis.z,.6,"wind")
 	_menu_view()
 
 func world_ready(slot:String, position:Vector3, token:int):
@@ -175,7 +179,7 @@ func cancelled(token:int):
 	get_tree().set_meta("film_generation",generation)
 
 func welcome():
-	if story and story.memory.id()=="spool" and not story.memory.locked and not game.world.transient:
+	if is_inside_tree() and story and story.memory.id()=="spool" and not story.memory.locked and not game.world.transient:
 		start("arrival","arrival/"+selected,Vector3(-3.8,1.59,1.1),generation)
 
 func _menu_view():
@@ -245,6 +249,13 @@ func _restore(reason:String):
 	actor=null
 	actor_restore=[]
 	bound_node=null
+	bound=false
+	for part in motion_parts:
+		if is_instance_valid(part[0]):
+			part[0].transform=part[1]
+			part[0].visible=part[2]
+	motion_parts.clear()
+	audio.end_track()
 	lamp.hide()
 	screen.line=""
 	screen.signal_time=0.
@@ -294,10 +305,15 @@ func start(id:String, event_id:String, point:Vector3, token:int, qualifier:="", 
 	track=data
 	anchor=point
 	old_zone=game.districts.district if story else -1
+	bound=is_instance_valid(owner)
 	bound_node=owner if is_instance_valid(owner) else null
 	actor=who
-	if actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
+	if is_instance_valid(actor) and actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
 	fired.clear()
+	if not story and id in ["gate","guardian"]:
+		var parts:Array=game.hero.frames+game.hero.tips if id=="gate" else game.boss.get_children()
+		for part in parts:
+			if part is Node3D: motion_parts.append([part,part.transform,part.visible])
 	_render()
 	return true
 
@@ -310,7 +326,10 @@ func seek(seconds:float):
 	_render()
 
 func _render():
-	lens.frame(track.shots,anchor,track.duration)
+	var target:Vector3=anchor
+	if key=="gate" and not story and t>=10.: target=game.hero.global_position+Vector3.UP*1.2
+	_animate_props()
+	lens.frame(track.shots,target,track.duration)
 	screen.line=""
 	var intensity:=0.
 	for i in track.cues.size():
@@ -323,7 +342,7 @@ func _render():
 		if fired.has(i): continue
 		fired[i]=true
 		var id:=event+"/"+str(i)
-		if row[3]!="": audio.action_impact(row[3],anchor,.83,id)
+		if row[3]!="": audio.critical(row[3],anchor,.83,id)
 		light_cue.emit(track.anchor,row[4],id)
 		if row[5]!="":
 			var socket:String={"blink":"blink","turn":"head","aim":"aim","gesture":"gesture","wings":"wing"}.get(row[5],"pose")
@@ -342,6 +361,25 @@ func _render():
 	lamp.global_position=anchor+Vector3(sin(motion*1.65)*(.95 if key=="gate" else .16),.45,.32)
 	screen.queue_redraw()
 
+func _animate_props():
+	if lens.reduced or motion_parts.is_empty(): return
+	for i in motion_parts.size():
+		var node=motion_parts[i][0]
+		if not is_instance_valid(node): continue
+		var rest:Transform3D=motion_parts[i][1]
+		node.transform=rest
+		if key=="guardian":
+			var u:=1.-smoothstep(4.2,10.+.23*i,t)
+			node.position=rest.origin*(1.+.63*u)
+			node.rotate_z(u*.52)
+		elif key=="gate":
+			var spread:=smoothstep(9.45,11.53,t)*(1.-smoothstep(14.3,16.,t))
+			node.visible=spread>.025 or motion_parts[i][2]
+			if i<2:
+				node.scale=rest.basis.get_scale().lerp(Vector3.ONE,spread)
+				node.rotation.z+=(-1. if i==0 else 1.)*.32*spread
+			else: node.rotation.z*=1.-spread*.92
+
 func _weather(index:int):
 	old_sky=index
 
@@ -359,7 +397,7 @@ func _history(action:StringName,item:Dictionary):
 			audio.action_impact("switch" if "power" in id else "door",game.player.position,.56,"act/"+str(serial))
 
 func committed(id:String, number:int, who, token:int):
-	if not valid(token) or not story or game.leaving: return
+	if not valid(token) or not story or game.leaving or game.get_node_or_null("Campaign")!=story: return
 	var m=story.memory
 	var tag:=selected+"/"+id+"/"+str(m.data.get("log",[]).size())
 	match id:
@@ -401,7 +439,7 @@ func _process(dt):
 		return
 	if screen.manual or frozen: return
 	if mode=="scene":
-		if (story and (game.leaving or old_zone!=game.districts.district)) or (bound_node!=null and not is_instance_valid(bound_node)):
+		if (story and (game.leaving or old_zone!=game.districts.district)) or (bound and (not is_instance_valid(bound_node) or not bound_node.is_inside_tree())):
 			stop("sector")
 			return
 		if hand>=0:
@@ -479,8 +517,9 @@ func _live(dt:float):
 			_mini("ferry",port.boat.global_position,"water","Паром   ·   Вода под настилом")
 
 func _mini(id:String, at:Vector3, sound:String, text:String):
-	if moving.has(id): return
+	if moving.has(id) or memory.played.has("mini/"+id): return
 	moving[id]=at
+	memory.finish("mini/"+id,game.world)
 	screen.notice(text)
 	audio.action_impact(sound,at,.56,selected+"/"+id)
 	if OS.is_debug_build(): print("MINI ",id," ",at)
@@ -519,7 +558,9 @@ func _button(id:String):
 func _input(e):
 	if mode=="": return
 	if screen.manual and (e is InputEventScreenDrag or e is InputEventMouseMotion or (e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT)): return
-	if e is InputEventKey and (e.echo or e.physical_keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_SPACE,KEY_P]): return
+	if e is InputEventKey and (e.echo or e.physical_keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_SPACE,KEY_P]):
+		get_viewport().set_input_as_handled()
+		return
 	var k:int=e.physical_keycode if e is InputEventKey else 0
 	var pointer:bool=e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT)
 	if mode=="credits" and e is InputEventScreenDrag and not screen.manual:

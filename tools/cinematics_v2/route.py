@@ -66,7 +66,9 @@ def run(label):
     end='chorus' if walk else label[:-2]
     assert ('chorus loads=1' if walk else 'PASS main.tscn '+end) in s
     assert all('END '+k in s for k in ['arrival','breach','signal','answer','credits'])
-    assert 'MINI 07' in s and 'MINI ferry' in s
+    assert 'MINI ferry' in s
+    # Only --deep and the continuous route actually sit down. Keyboard runs stand.
+    if walk or '--deep' in args: assert 'MINI 07' in s
     print('PASS',label,'seconds',round(time.monotonic()-start,2),flush=True)
 if __name__=='__main__':
     drivers()

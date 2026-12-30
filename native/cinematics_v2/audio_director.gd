@@ -221,6 +221,7 @@ func _fire(key: String, point: Vector3, intensity: float, priority: int, reach: 
 		rejected+=1
 		return
 	pick.stop()
+	pick.set_meta("cinematic",false)
 	pick.set_meta("kind",key)
 	pick.set_meta("priority",priority)
 	pick.set_meta("foot",foot)
@@ -278,3 +279,17 @@ func _exit_tree():
 	for bus in created:
 		var idx:=AudioServer.get_bus_index(bus)
 		if idx>0: AudioServer.remove_bus(idx)
+
+func end_track():
+	for voice in pool:
+		if voice.get_meta("cinematic",false):
+			voice.stop()
+			voice.stream=null
+			voice.set_meta("cinematic",false)
+
+func critical(kind:String, at:Vector3, level:float, id:String):
+	var old:=[]
+	for p in pool: old.append(p.stream)
+	action_impact(kind,at,level,id)
+	for i in pool.size():
+		if pool[i].stream!=old[i] and pool[i].playing: pool[i].set_meta("cinematic",true)
