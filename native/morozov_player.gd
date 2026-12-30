@@ -18,6 +18,7 @@ var driver
 var passenger
 var shoulder: Node3D
 var interior_world: Node
+var life: Node
 
 func toggle_view():
 	if passenger: return
@@ -77,6 +78,7 @@ func apply_look(relative: Vector2) -> void:
 	camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode==KEY_R and not event.pressed and life: life.cancel_hold()
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		apply_look(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -163,6 +165,7 @@ func interact_aimed() -> bool:
 		return true
 	if _city_action(false): return true
 	var id := aimed_id()
+	if id.is_empty() and life: return life.try_use(false)
 	if interiors.devices.has(id):
 		var changed: bool = interiors.interact(id)
 		if changed:
@@ -196,7 +199,7 @@ func rewind_aimed() -> bool:
 			return true
 		return false
 	if id.is_empty():
-		return false
+		return life.try_use(true) if life else false
 	var changed: bool = world.rewind_object(id)
 	if changed:
 		viewmodel.play_action("rewind")

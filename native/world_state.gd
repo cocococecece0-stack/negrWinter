@@ -1,6 +1,11 @@
 extends Node
 ## Persistent sector state and reversible event history for Morozov.
 ## Add this node as a child of a test scene, then call register_object().
+signal before_rewind(kind: StringName, ids: Array)
+signal after_rewind(kind: StringName, ids: Array)
+signal slot_loaded
+var in_scope: Callable
+var clearance: Callable
 signal state_changed(object_id: String, state: Dictionary)
 
 # Synchronous observers may attach optional v1-compatible metadata. Never
@@ -92,45 +97,76 @@ func create_checkpoint() -> void:
 	save_world()
 
 func restore_checkpoint() -> void:
+	if clearance.is_valid() and not clearance.call(baseline): return
+	before_rewind.emit(&"restore",states.keys())
 	_history_step(&"restore",progress)
 	states = baseline.duplicate(true)
 	events.clear()
 	for object_id in states:
 		_apply(object_id)
+	after_rewind.emit(&"restore",states.keys())
 	save_world()
 
 func _record(object_id: String, before: Dictionary, after: Dictionary) -> void:
 	events.append({"id": next_event_id, "object_id": object_id, "before": before, "after": after})
 	_history_step(&"record",events.back())
 	next_event_id += 1
-	if events.size() > history_limit:
-		var oldest: Dictionary = events.pop_front()
-		baseline[oldest["object_id"]] = oldest["after"].duplicate(true)
+	_trim_history()
 	states[object_id] = after.duplicate(true)
 	_apply(object_id)
 	save_world()
+
+func _trim_history():
+	var drop := events.size()-history_limit
+	if drop<=0: return
+	for i in drop:
+		var oldest: Dictionary = events[i]
+		baseline[oldest.object_id] = oldest.get("after",states.get(oldest.object_id,oldest.before)).duplicate(true)
+	if drop==1: events.pop_front()
+	else: events = events.slice(drop)
 
 func rewind_object(object_id: String) -> bool:
 	for i in range(events.size() - 1, -1, -1):
 		var event: Dictionary = events[i]
 		if event["object_id"] == object_id:
+			if in_scope.is_valid() and not in_scope.call(event): return false
+			if clearance.is_valid() and not clearance.call({object_id:event.before}): return false
+			before_rewind.emit(&"object",[object_id])
 			states[object_id] = event["before"].duplicate(true)
 			_history_step(&"object",event)
 			events.remove_at(i)
 			_apply(object_id)
+			after_rewind.emit(&"object",[object_id])
 			save_world()
 			return true
 	return false
 
-func rewind_sector() -> void:
-	_history_step(&"sector",{})
-	for i in range(events.size() - 1, -1, -1):
+func rewind_sector() -> bool:
+	# Only a contiguous suffix per object is reversible. Never cross a later
+	# update by another sector even when both refer to the same mechanism.
+	var blocked := {}
+	var delta := {}
+	var keep: Array[Dictionary] = []
+	var first := {}
+	for i in range(events.size()-1,-1,-1):
 		var event: Dictionary = events[i]
-		states[event["object_id"]] = event["before"].duplicate(true)
-	events.clear()
-	for object_id in states:
-		_apply(object_id)
+		var id: String = event.object_id
+		if blocked.has(id) or (in_scope.is_valid() and not in_scope.call(event)):
+			blocked[id] = true
+			keep.append(event)
+		else:
+			delta[id] = event.before
+			first = event
+	if clearance.is_valid() and not clearance.call(delta): return false
+	before_rewind.emit(&"sector",delta.keys())
+	_history_step(&"sector",first)
+	keep.reverse()
+	events = keep
+	for id in delta: states[id] = delta[id].duplicate(true)
+	for id in delta: _apply(id)
+	after_rewind.emit(&"sector",delta.keys())
 	save_world()
+	return true
 
 func save_world() -> bool:
 	if transient or batch_depth > 0:
@@ -240,6 +276,16 @@ func load_world() -> bool:
 			baseline[object_id] = states[object_id].duplicate(true)
 	events.assign(parsed.events)
 	next_event_id = maxi(1, int(parsed.get("next_event_id", 1)))
+	# Earlier slots sometimes missed the counter or individual IDs.
+	var previous := 0
+	for event in events:
+		var value = event.get("id")
+		if not (value is float or value is int) or not is_finite(value) or int(value)<=previous:
+			event.id = previous+1
+		previous = int(event.id)
+	next_event_id = maxi(next_event_id,previous+1)
+	_trim_history()
 	for object_id in objects:
 		_apply(object_id)
+	slot_loaded.emit()
 	return true
