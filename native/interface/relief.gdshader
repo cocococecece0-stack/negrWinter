@@ -5,11 +5,15 @@ varying vec3 at;
 varying vec3 half_size;
 varying vec3 face;
 uniform float metres;
+uniform float profile = 1.;
 
 void vertex() {
 	vec3 dim = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	half_size = .5*dim;
 	at = VERTEX*dim;
+	if (profile<1. && dim.y>.3 && max(dim.x,dim.z)<40.) {
+		VERTEX.y -= (1.-profile)*max(0.,MODEL_MATRIX[3].y+at.y)/dim.y;
+	}
 	face = normalize(NORMAL / max(dim,vec3(.01)));
 	float sun = max(0., dot(face, normalize(vec3(-.56,.72,-.57))));
 	vec3 fill = vec3(.31,.40,.49) + max(0.,face.y)*.14;

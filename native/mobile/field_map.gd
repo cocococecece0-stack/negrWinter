@@ -21,8 +21,9 @@ var dirty := true
 var bounded := false
 var tick := 0
 var serial := ""
+const Address=preload("../interface/address.gd")
 var pin_origin:=""
-var overland:=preload("../country/path.gd").new()
+var overland:=preload("../interface/guidance.gd").new()
 var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
@@ -35,7 +36,8 @@ func place_pin(scene,value: Vector2):
 		scene.world.progress[pin_key]=[pin.x,pin.y]
 	elif not scene.world.progress.erase(pin_origin if pin_origin else pin_key):
 		return
-	scene.world.save_world()
+	if scene.world.save_world():
+		Address.remember(scene.save_slot,pin_origin,pin,gps.floor_y,gps.method)
 
 func read_pin(scene):
 	pin_origin=pin_key
@@ -76,7 +78,8 @@ func sync(scene,book):
 		pin_key = slot
 		if not carry:
 			read_pin(scene)
-			gps.select(pin,roundi(altitude),0)
+			var hint:=Address.restore(scene.save_slot,pin_key,pin,altitude)
+			gps.select(pin,hint.x,hint.y)
 		dirty = true
 	var night = city.night_city
 	var key := str([city.center,deck,night.progress if night else -1,night.streets.bits if night else -1,scene.world.next_event_id])
@@ -143,7 +146,9 @@ func sync(scene,book):
 		chapter=train.G.LANDMARKS[train.index]
 		status="Поезд\n"+("Морозов" if train.reverse else "Синьхай")+" · %d с · "%ceili((train.duration-train.elapsed)/(3. if train.fast else 1.))+train.nameplate()
 	span = 98. if aboard else (52. if night else 74.)
-	if not city.country.outside: gps.update(self,city)
+	var country_pin:bool=scene.world.progress.has(overland.SLOT)
+	if not city.country.outside and not (city.active and not aboard and (country_pin or pin.is_finite() and (gps.method==4 or city.country.driving()))):
+		gps.update(self,city)
 	overland.guide(self,city)
 	update_actions(scene)
 	tick+=1

@@ -168,7 +168,12 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 		revision=rev
 		rebuild(locks)
 	var metres:=2.*r/size.y
-	batches[0].material_override.set_shader_parameter("metres",metres)
+	var material:ShaderMaterial=batches[0].material_override
+	material.set_shader_parameter("metres",metres)
+	# Graphical foreshortening of high-rise parcels only. Never scale a
+	# navigable floor, terrain elevation, route or positional datum.
+	var factor:=1. if flat or c not in [1,2] or lod>=2 else lerpf(.46,1.,smoothstep(43.,77.,pitch))
+	material.set_shader_parameter("profile",factor)
 	if strips and strips.visible: strips.material_override.set_shader_parameter("metres",metres)
 	render_target_update_mode=UPDATE_ONCE
 	build_us=Time.get_ticks_usec()-begin
@@ -223,7 +228,10 @@ func rebuild(locks: Array):
 				if lod<2: north()
 			elif city==2 and k.y==0:
 				block(p.x,0,100,20,.2,-.28,BLUE)
-				block(p.x,0,8,20,1,-.7,WALK)
+				block(p.x,0,8,20,1,-.7,ROAD)
+				for edge in [-1,1]:
+					block(p.x+edge*3.85,0,.45,20.,1.2,.3,LINE)
+					block(p.x,edge*10.3,100.,.6,.6,-.38,CONTACT)
 				for side in [-1,1]:
 					block(p.x,side*17,100,13,.22,-.34,WALK)
 					block(p.x,side*30,9,40,.15,-.31,ROAD)
@@ -253,7 +261,8 @@ func rebuild(locks: Array):
 		buffers[i]=PackedFloat32Array()
 
 func rail(x: float,z: float,d: float,y: float):
-	block(x,z,4,d,.9,y,LINE)
+	block(x,z,4,d,.9,y,CONTACT)
+	for edge in [-1,1]: block(x+edge*1.14,z,.42,d,.32,y+.89,LINE)
 	for j in range(-int(d/2),int(d/2),25): block(x,z+j,1.5,1.6,y,0,CONTACT)
 
 func parcels(k: Vector2i):
@@ -268,8 +277,12 @@ func parcels(k: Vector2i):
 		var style := int(row[i+6])
 		var use := int(row[i+7])
 		var rise := row[i+9]
-		var tint:=Color(G.P.COLORS[district]) if city==0 else [STONE,Color("78aab7"),Color("d29363"),Color("908296")][city] as Color
-		var tone := STONE.lerp(SLATE,.12*(style%6)).lerp(tint,.45)
+		var tint:=Color("908296")
+		match city:
+			0: tint=Color(G.P.COLORS[district])
+			1: tint=G.P.Business.TONES[G.P.zone(k)]
+			2: tint=G.P.Canal.TONES[style]
+		var tone := STONE.lerp(SLATE,.12*(style%6)).lerp(tint,.63)
 		if use>=G.P.Use.CARGO:
 			block(x,z,w,d,.26,-.34,GREEN if use==G.P.Use.PERGOLA else CONTACT)
 			continue
@@ -285,7 +298,15 @@ func parcels(k: Vector2i):
 		block(x,z,w,d,h-gap,gap,tone)
 		if city==2:
 			for plan in G.P.Canal.PLANS[style]:
-				block(x+plan[0],z,plan[1],plan[2],3.15*plan[4],h+3.15*plan[3],SLATE)
+				var cap:float=h+3.15*(plan[3]+plan[4])
+				block(x+plan[0],z,plan[1],plan[2],3.15*plan[4],h+3.15*plan[3],tone.darkened(.18))
+				if lod==0:
+					block(x+plan[0],z,plan[1]+.95,plan[2]+.95,.52,cap-.5,tint.lightened(.28))
+			if lod==0:
+				for edge in [-1,1]:
+					for end in [-1,1]:
+						block(x+edge*(w*.5-.32),z+end*(d*.5-.32),1.1,1.1,h-gap,gap,tint.darkened(.25))
+				if use==G.P.Use.FERRY: block(x,z-signf(z)*10.,w,3.,.8,5.6,LINE)
 		elif city==1:
 			for j in style+1:
 				var f := maxf(.26,.82-.145*j)
@@ -352,6 +373,10 @@ func noctis(locks: Array):
 					block(16150+side*7.75,21.5+edge*12.5,10.5,1,44,0,SLATE)
 		for side in [-1,1]:
 			block(16150,21.5+side*32.5,5,37,1,31,LINE)
+			for edge in [-1,1]:
+				block(16150+edge*2.32,21.5+side*32.5,.3,37,1.6,32,STONE)
+				for j in 3:
+					block(16150+edge*2.32,21.5+side*(17+j*14),.7,.7,2.5,32,SLATE,2)
 			block(16150,21.5+side*64,28,28,2,30,STONE)
 			arch(16150,21.5+side*74,32)
 			for edge in [-1,1]:
@@ -360,8 +385,8 @@ func noctis(locks: Array):
 					var h:=26.+k*6.
 					block(16150+edge*(19+k*2),21.5+side*64+k*7-14,6,6,h,38-h,CONTACT)
 	if level in [-1,64]:
-		block(16150,21.5,26,26,1.8,62.2,SLATE)
 		if roof_open:
+			block(16150,21.5,26,26,1.8,62.2,SLATE)
 			for i in 24:
 				var pos:=Vector2(16150,21.5)+Vector2.from_angle(PI*.5-TAU*i/24.)*(44.+(i%3)*8.)
 				var h:=6.+(7*i)%11
