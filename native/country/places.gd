@@ -47,6 +47,10 @@ func setup(manager):
 		var tangent:Vector3=(road[j+1]-road[j-1]).normalized()
 		add_model("vault",road[j],atan2(tangent.x,tangent.z),-asin(tangent.y),730.)
 
+	# Append without changing the order of existing switches or shelters.
+	for lot in G.Compounds.LOTS:
+		add_model(lot[0],lot[1],lot[2],0.,380.)
+
 func plates():
 	material=ShaderMaterial.new()
 	material.shader=preload("wayside.gdshader")

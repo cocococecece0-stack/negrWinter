@@ -515,6 +515,46 @@
       "generator": "tools/country/settlements.py",
       "origin": "negrWinter original",
       "sha256": "ba8819a34167544bd40c2789ad3c97808e9cb241409c1da3165f5bb7d42d8d1b"
+    },
+    "assets/country/threshing_floor.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "c9d6a80ed3b767746742a196d30d6a78d09af6aa3b0044b1268bea8e766af4ce"
+    },
+    "assets/country/header_tank.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "2a36e9edef3734fbcbe338ee3bfb7a425479d5c3eda239cfea0b2dd18a9ccb61"
+    },
+    "assets/country/leaning_rail.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "1435b132a08633522ea543c6dc4b34e7d9ec27a30a50ccd3d382eb6b461e7523"
+    },
+    "assets/country/signal_yard.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "5a4413c8441333a2d5135ddd417af947f43934e960717a8674b1b9a80af2008c"
+    },
+    "assets/country/relay_gallery.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "1eaa9f8bf63a86ac4571b61128aa50ac343a6b7afe586da02de50dd9425a2aba"
+    },
+    "assets/country/fish_stage.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "ca91d3be5d21514c998a61f97c181cd7ce1fc23746ff6fe247bc3a77d85bd290"
+    },
+    "assets/country/cable_pit.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "d31893ed7eaa4f75d6e45f02696fdd44ff46009820a89823028a7fca75b387c4"
+    },
+    "assets/country/battered_wall.glb": {
+      "generator": "tools/country/outposts.py",
+      "origin": "negrWinter original",
+      "sha256": "173c6c0f6b832fae41e218309434ce3a3c5d1d227fece62170d5ef85a8e12971"
     }
   }
 }

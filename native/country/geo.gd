@@ -130,10 +130,11 @@ static func shoulder(q:Vector2,h:float) -> float:
 	return near
 
 # Clearance includes the rear window, front steps and interaction pad.
+const Compounds=preload("compounds.gd")
 const YARDS=[Vector2(-1234,6232),Vector2(-1209,6228),Vector2(-1187,6244),Vector2(-1202,6274),Vector2(-1231,6270),
 	Vector2(1059,8180),Vector2(1032,8197),Vector2(5990,4090),Vector2(5967,4075),Vector2(5746,2636),
 	Vector2(148,7180),Vector2(144,7158),Vector2(214,7164),Vector2(222,7194),Vector2(131,7217)]
 static func pad(q:Vector2) -> float:
 	var dist:=1600.
 	for centre:Vector2 in YARDS: dist=minf(dist,centre.distance_squared_to(q))
-	return sqrt(dist)
+	return minf(sqrt(dist),Compounds.clearance(q))

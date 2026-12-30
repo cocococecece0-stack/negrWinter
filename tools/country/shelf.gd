@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shared survey for the map and distance shell. 25 m matches the outer
-## streamed sectors. Only the last 350 m outside the playable rim are used
+## streamed sectors. Only the last 700 m outside the playable rim are used
 ## by the atlas. No extra destinations, traffic, or simulation cells.
 const G=preload("res://native/country/geo.gd")
 const D=preload("res://native/horizon/parcel.gd")
@@ -38,13 +38,14 @@ func sample_at(x:int,z:int) -> Color:
 			var k:=Vector2i((q*.01).round())
 			var district:=D.district(k)
 			var core:=1.-smoothstep(250.,1310.,Vector2(k-D.CENTERS[district]).length()*100.)
-			var lots:=smoothstep(0.,650.,-G.margin(q,0)+soil.a*180.)
+			var exposure:=soil.b*.45+soil.g*.30+soil.a*.25
+			var lots:=smoothstep(0.,1040.,-G.margin(q,0))
 			var street:=Color("bbc5c2").lerp(Color(D.COLORS[district]),.13+core*.46)
 			if district in [2,3,6,7]: street=street.lerp(Color("8c928a"),.34)
-			tone=tone.lerp(street,.28+.66*lots)
+			tone=tone.lerp(street,lots*(.46+.39*core)*(1.-.71*exposure))
 		elif region>0:
 			var city:Color=[Color.WHITE,Color("a08e7e"),Color("537b79"),Color("736c7c")][region]
-			tone=tone.lerp(city,.59+.38*smoothstep(0.,130.,-G.margin(q,region)))
+			tone=tone.lerp(city,smoothstep(0.,180.,-G.margin(q,region))*.75)
 	var light:=maxf(0.,n.dot(Vector3(-.7,.75,.45).normalized()))
 	tone=tone.darkened(.52*(1.-light)).srgb_to_linear()
 	tone.a=h

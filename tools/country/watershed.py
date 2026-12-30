@@ -151,6 +151,14 @@ def basin(x,z):
     y+=(np.maximum(y,toe)-y)*delta_weight*smooth(13,29,berm)*smooth(110,66,berm)
     for a,b in [(148,7180),(144,7158),(214,7164),(222,7194),(131,7217)]:
         y+=(np.minimum(y,-35.)-y)*smooth(11,5,np.hypot(x-a,z-b))
+    # Break the tops of the bench cuts into local buttresses and gullies.
+    # Keep a service yard at each foundation, and the entire trail profile.
+    for a,b,rx,rz,depth in [(6000,4042,69,24,16),(5913,4094,33,67,19),
+                            (5788,2590,38,76,27),(5695,2686,31,65,18),
+                            (1101,8163,22,54,6),(-1162,6207,39,23,6)]:
+        buttress=gauss(x,z,a,b,rx,rz)
+        cut=.55+.23*spur+.31*ledges+.11*loose
+        y+=depth*buttress*cut*terrain_weight*smooth(20.,43.,np.hypot(x-6003,z-4071))*smooth(13.,36.,np.hypot(x-5767,z-2622))*smooth(19.,37.,np.hypot(x-1077,z-8169))*smooth(15.,34.,np.hypot(x+1191,z-6220))
     # Grade shoulders along track, leave rivers and the gorge below viaducts.
     ds,ix=tree.query(np.c_[x.ravel(),z.ravel()],distance_upper_bound=112,workers=3)
     near=ix<len(beds)
@@ -168,6 +176,15 @@ def basin(x,z):
     toe=smooth(4.,11.,distance)*smooth(20.,12.,distance)*(.31+.21*spur.ravel()[near])
     verge+=toe*terrain_weight.ravel()[near]
     y.flat[near]=y.ravel()[near]*(1-ramp)+(deck-.24+verge)*ramp
+    # The wide 71 m road embankment used to backfill the drowned
+    # houses and close the inlets. Keep the centre formation and the
+    # pedestrian landing at its end, narrow only this local causeway.
+    at_delta=flood.ravel()[near]
+    if np.any(at_delta<126):
+        bank_width=6.9+1.52*ledges.ravel()[near]+.9*loose.ravel()[near]
+        creek=smooth(bank_width,bank_width+9.,ds[near])*smooth(126.,60.,at_delta)
+        bed=-33.97+.59*ledges.ravel()[near]+.48*spur.ravel()[near]
+        y.flat[near]+=creek*np.minimum(0.,bed-y.ravel()[near])
     # Cut through ridge shoulders underneath the deck. The rail overpass
     # must not bring its formation or an abutment through the car lane.
     qs=np.c_[x.ravel()[near],z.ravel()[near]]

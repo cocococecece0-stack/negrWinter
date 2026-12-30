@@ -30,6 +30,7 @@ void vertex() {
 	TANGENT=normalize(cross(NORMAL,BINORMAL));
 	deflect = vec2(COLOR.g-COLOR.b,COLOR.r-COLOR.a)*4.3;
 }
+#include "paths.gdshaderinc"
 void fragment(){
 	// Deposited snow, drainage, tree cover & concavity are baked at 10 m.
 	// The two large scans have independent world orientations and offsets.
@@ -58,9 +59,16 @@ void fragment(){
 	float rock=max(slope_rock,bed*.85);
 	float cavity=clamp(COLOR.a*.64+COLOR.b*.46,0.,1.);
 	float silt=smoothstep(.46,.86,COLOR.g+beach*.27+.085*COLOR.b-grass.g*.6)*(1.-slope_rock);
+	// Worn margins follow the real walking graph, not the road centre.
+	float wear=0.;
+	if(length(VERTEX)<225.){
+		float distance_to_path=worn(q)+.28*deflect.x+grass.g*.55-.2;
+		wear=(1.-smoothstep(.47,1.64,distance_to_path))*(1.-smoothstep(133.,225.,length(VERTEX)));
+		silt=max(silt,wear*.93);
+	}
 	float cold=COLOR.r+.13*(wetness-.28);
 	float pack=smoothstep(.31,1.04,cold+snow.r*.61-.35*rock-.23*COLOR.b-.21*COLOR.a);
-	pack*=smoothstep(.43,.95,normal.y);
+	pack*=smoothstep(.43,.95,normal.y)*(1.-wear*.87);
 	vec3 mossy=grass*vec3(.63,.81,.61);
 	vec3 rock_tint=mix(vec3(.85,.92,1.01),vec3(.57,.64,.75),east);
 	vec3 base=mix(mossy,bank*rock_tint,rock);

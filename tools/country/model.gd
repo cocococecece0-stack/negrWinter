@@ -38,7 +38,8 @@ func bake():
 			var b:=(z-RIM)*50-2650
 			var ink:=shelf.image.get_pixel((x-RIM)*2+shelf.BORDER,(z-RIM)*2+shelf.BORDER)
 			var outside:=Vector2(a,b).distance_to(Vector2(a,b).clamp(G.WORLD.position,G.WORLD.end))
-			var weather:=smoothstep(0.,655.+sin(a*.009+b*.017)*107.,outside)
+			var erosion:=sin(a*.0026+b*.0022)*134.+cos(a*.0044-b*.007)*72.+sin(a*.016+b*.021)*39.
+			var weather:=smoothstep(-135.,446.+erosion,outside) if outside>0. else 0.
 			var tone:=Color(ink.r,ink.g,ink.b)
 			if ink.a<G.SEA:
 				tone=Color("407379").lerp(Color("21475f"),smoothstep(0.,28.,G.SEA-ink.a)).srgb_to_linear()
@@ -76,9 +77,9 @@ func bake():
 					# and their true centre, accent long through routes.
 					var span:=k.y if axis==Vector3.RIGHT else k.x
 					var main:=posmod(span,10)==0
-					var weight:=5.2 if main else 2.1
+					var weight:=5.2 if main else 1.45
 					var v:=Vector3.UP.cross(axis)*(10. if river else weight)
-					var asphalt:=Color("535e61") if main else Color("858e92")
+					var asphalt:=Color("535e61") if main else Color("758087")
 					quad(center-u-v,center+u-v,center-u+v,center+u+v,Color("194f63") if river else asphalt)
 			board.parcels(k)
 			if f==3:
@@ -93,7 +94,12 @@ func bake():
 					data[i+7]+=shift.y
 					data[i+11]+=shift.z
 					var tint:Color=[Color(Cities.P.COLORS[Cities.P.district(k)]) if f==0 else Color("acb6bf"),Color("6998aa") if k.x>82 else Color("af7961"),Color("bb8762"),Color("93798b")][f]
-					for col in 3: data[i+12+col]=lerpf(data[i+12+col],tint[col],.52)
+					# Roof snow cover and planted yards match the same sample
+					# as their ground. Preserve the actual locations and sizes.
+					if f==0:
+						var soil:=G.habitat(roundi(data[i+3]/5.)*5,roundi(data[i+11]/5.)*5)
+						tint=tint.lerp(Color("a5ae99"),soil.b*.5).darkened(soil.b*.26)
+					for col in 3: data[i+12+col]=lerpf(data[i+12+col],tint[col],.62)
 					count+=1
 				parts[slot].append_array(data)
 				board.buffers[slot]=PackedFloat32Array()
