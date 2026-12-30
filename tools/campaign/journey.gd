@@ -15,7 +15,9 @@ var flags := OS.get_cmdline_user_args()
 var keyboard := flags.has("--keys")
 var deep := flags.has("--deep")
 var other := flags.has("--other")
-var together := flags.has("--together")
+var recover := flags.has("--recover")
+var together := flags.has("--together") or recover
+var walk := flags.has("--walk")
 var rate := 30 if flags.has("--hz30") else 60
 var began := 0
 var session := 0
@@ -276,8 +278,11 @@ func _north():
 	if deep:
 		await reopen()
 		assert(save.flag("restore") and game.mission.stage==3)
-	for place in (["work","flat"] if other else ["flat","work"]):
+	var rooms := ["work","flat"] if other else ["flat","work"]
+	if recover: rooms.push_front("shop")
+	for place in rooms:
 		var door := Vector3(-15,1.3,-.5) if place=="flat" else Vector3(15,1.3,8.5)
+		if place=="shop": door=Vector3(15,1.3,-.5)
 		await arrive(door+Vector3(0,-.36,1.94))
 		await aim(door)
 		await act("USE")
@@ -331,6 +336,23 @@ func _run():
 	await enter()
 	session=Engine.get_physics_frames()
 	began=session
+	if flags.has("--split"):
+		# No fixture, restore only the previous process's autosaved world.
+		var entry: String=save.id()
+		match entry:
+			"spool": await _north()
+			"reader": await _capital()
+			"lantern": await _canal()
+			"press": await _bells()
+			_: assert(false,"unexpected phase "+entry)
+		assert(save.id()=={"spool":"reader","reader":"lantern","lantern":"press","press":"free"}[entry])
+		print("PASS act ",entry," -> ",save.id()," log=",save.data.log.size()," ending=",save.ending())
+		game.queue_free()
+		for i in 12:
+			RenderingServer.force_draw(false)
+			await process_frame
+		quit()
+		return
 	await _north()
 	if deep:
 		await backtrack(3,0)
@@ -382,12 +404,19 @@ func _capital():
 		assert(model.exhibit==3)
 		await say("model")
 		await arrive(Vector3(8000,1,43))
+	if recover:
+		await arrive(a.HUB+a.STOPS[1])
+		var cafe = a.nearby_venue()
+		assert(cafe and cafe.district==1)
+		await arrive(cafe.to_global(Vector3(0,1,1.25)))
+		await say("coffee")
+		await arrive(a.HUB+a.STOPS[0])
 	var room = a.nearby_venue()
 	assert(room!=null)
 	await arrive(room.to_global(Vector3(0,1,1.25)))
 	for i in (5 if other else 4): await act("USE")
 	await say("compare",1,true)
-	await say("catalogue",int(together))
+	await say("catalogue",int(together and not recover))
 	await _roof(a)
 
 func _roof(a):
@@ -399,8 +428,11 @@ func _roof(a):
 	await frames(rate*5+10)
 	assert(a.stage==2)
 	await arrive(a.HUB+a.ARCHIVE)
-	await say("archive",int(other),true)
-	assert(a.stage==3 and a.ending==("rewind" if other else "send"))
+	var private := other and not recover
+	await say("archive",int(private),true)
+	assert(a.stage==3 and a.ending==("rewind" if private else "send"))
+	assert(story.cached.event=="source" and story.cached.line==("sealed" if private else "sent"))
+	await say("source")
 
 func _stop(x: float,z: float):
 	await arrive(Vector3(x,1,z))
@@ -416,7 +448,8 @@ func _canal():
 	await travel(9)
 	if other: await _stop(12026,34)
 	await meet(2)
-	await say("lantern",int(other or together))
+	var two := (other or together) and not recover
+	await say("lantern",int(two))
 	var port = c.canal.port(c)
 	await arrive(port.to_global(Vector3(0,.81,12.*port.bank)))
 	await act("USE")
@@ -437,10 +470,10 @@ func _canal():
 		assert(story.cached.event!="signal")
 		await arrive(pier)
 		await extra()
-		await button("CH"+str(int(not (other or together))))
+		await button("CH"+str(int(not two)))
 		assert(paused and not save.flag("signal") and story.confirm<0)
 		await button("CLOSE")
-	await say("signal",int(other or together))
+	await say("signal",int(two))
 	assert(not c.canal.riding and save.flag("afloat"))
 	await say("crossing",int(other))
 	for i in 3:
@@ -453,21 +486,29 @@ func _canal():
 	await _stop(12011.4 if yard else 12004.6,32)
 	assert(c.line.aboard)
 	await frames(2*rate)
-	await say("express",int(yard))
+	await say("express",int(not yard if recover else yard))
 	if deep:
 		await reopen()
 		assert(c.line.aboard and save.id()=="shift")
 	await frames(ceili(c.line.TIME*rate)+4)
 	assert(not c.line.aboard)
 	await _stop(11980,z)
-	assert(c.line.grid==save.data.paths.first)
+	if recover:
+		assert(c.line.grid!=save.data.paths.first)
+		await say("lost")
+	else: assert(c.line.grid==save.data.paths.first)
 	await _stop(12024,z)
-	assert(c.line.machines==save.data.paths.first)
-	await say("rescue")
+	if not recover:
+		assert(c.line.machines==save.data.paths.first)
+		await say("rescue")
 	await _ride(12004.6,z)
 	await _ride(12004.6 if yard else 12011.4,32)
 	await _stop(11980,-z)
 	assert(c.line.grid==3)
+	if recover:
+		await _stop(12024,-z)
+		assert(c.line.machines==3)
+		await say("rescue")
 	await _ride(12004.6,-z)
 	await _stop(12008,32)
 	assert(c.line.grid==7)
@@ -485,6 +526,7 @@ func _bells():
 			await _stop(16000 if j==0 else 16089,12 if j==0 else 18)
 			await _stop(16000+100*j,-31)
 			assert(n.court==j+1)
+	if walk: await accompany(n.streets)
 	for j in [2,1,0]:
 		await _stop(16000+100*j,87.5)
 		assert(n.streets.delivery==3-j)
@@ -524,6 +566,32 @@ func _bells():
 	assert(n.court==2)
 	await _stop(16211,10)
 	await arrive(Vector3(16200,1,-31))
+	if recover:
+		assert(other and not save.harmony() and save.trust("jun")<=0 and save.trust("vera")<=0)
+		await extra()
+		assert(story.answers().size()==2 and not story.answer(2,true))
+		await button("CLOSE")
+		var choices: Dictionary=save.data.choices.duplicate()
+		await travel(8)
+		await meet(1)
+		await say("amend")
+		await travel(9)
+		await meet(2)
+		await say("count")
+		assert(not save.harmony() and save.trust("vera")>0 and save.trust("jun")>0)
+		var pier = c.canal.port(c)
+		await arrive(pier.to_global(Vector3(0,.81,12.*pier.from_side)))
+		await act("USE")
+		await say("water")
+		await frames(rate*5)
+		assert(save.harmony())
+		for event in choices: assert(save.pick(event)==choices[event])
+		await travel(10)
+		n = c.night_city
+		for j in 2:
+			if n.court==j: await _stop(16000+100*j,-31)
+		await arrive(Vector3(16200,1,-31))
+		print("REPAIRED trust and water without altering the confirmed choices")
 	assert(n.progress==3 and save.harmony()==together)
 	if not together:
 		await extra()
@@ -589,3 +657,37 @@ func _bells():
 	await travel(10)
 	await meet(3)
 	await say("visit")
+
+# Wait for a courier on an already open bridge. After the initial approach
+# use the real stick, matching his speed from measured positions.
+func accompany(street):
+	var partner
+	for frame in rate*100:
+		for j in [1,3,5]:
+			var walker=street.actors[j]
+			var x: float = fposmod(walker.position.x,100.)
+			if x>=40. and x<=60.:
+				partner=walker
+				break
+		if partner: break
+		await process_frame
+	assert(partner)
+	var gap := 2.05 if partner.position.z<70. else -2.05
+	await arrive(partner.global_position+Vector3(0,.95,gap))
+	await aim(partner.global_position+Vector3.UP*1.6)
+	var start: Vector3=p.position
+	finger(ui.stick_pos,true,3)
+	for frame in rate*10:
+		var delta: Vector3=partner.global_position+Vector3(0,0,gap)-p.position
+		var motion: Vector3=p.global_basis.inverse()*delta
+		var force := Vector2(motion.x,motion.z).limit_length(.88)
+		var drag := InputEventScreenDrag.new()
+		drag.index=3
+		drag.position=ui.stick_pos+force*pad.stick_radius(ui.size)
+		root.push_input(drag,true)
+		await process_frame
+		if story.cached.event=="walk": break
+	finger(ui.stick_pos,false,3)
+	print("ESCORT ",start," -> ",p.position," matched=",story.escort.metres)
+	assert(story.escort.metres>=6. and story.cached.actor==partner)
+	await say("walk")

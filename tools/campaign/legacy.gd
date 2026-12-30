@@ -1,9 +1,27 @@
 extends "res://tools/campaign/journey.gd"
 ## --write-fixture runs against the *original* world_state.gd in a scratch
-## project. The reader uses the same isolated XDG directory with PR102.
+## project. The reader uses the same isolated XDG directory with the current checkout.
 const POWER := "morozov/north/demo/power/main"
 
 func _run():
+	if flags.has("--pr102"):
+		root.disable_3d=true
+		await enter()
+		assert(save.id()=="free" and save.ending()=="chorus" and not save.locked)
+		var log: Array=save.data.log.duplicate(true)
+		assert(not save.data.has("schema") and not log.is_empty())
+		await travel(0)
+		await meet(0)
+		await say("visit")
+		await reopen()
+		assert(save.data.schema==1 and save.data.log.size()==log.size())
+		assert(save.ending()=="chorus" and save.harmony())
+		for i in log.size(): assert(log[i].line==save.data.log[i].line)
+		print("PASS PR102 original journal, afterword, resave and chorus")
+		game.queue_free()
+		await frames(8)
+		quit()
+		return
 	var tag := "PR92" if flags.has("--pr92") else "PR99"
 	if flags.has("--write-fixture"):
 		var w = load("res://native/world_state.gd").new()
