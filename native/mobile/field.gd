@@ -1,7 +1,7 @@
 extends Control
 const DiskProfile = preload("res://native/release/profile.gd")
 const Glass = preload("skin.gd")
-const ICON := {"VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
+const ICON := {"LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const O=preload("../interface/options.gd")
 var hub=preload("../interface/hub.gd").new()
 const PREFS = "user://touch_controls.cfg"
@@ -77,6 +77,7 @@ func layout():
 		for key in at: at[key].x = safe.position.x+x-at[key].x
 	var row := ["SKY","BAG","LOG","PAUSE"]
 	for i in 4: at[row[i]] = Vector2(x-45-(3-i)*93,safe.position.y+45)
+	at.LID=Vector2(at.BREAK.x,at.VIEW.y)
 	at.CITY = Vector2(x-45,safe.position.y+140)
 	at.ATLAS = safe.position+Vector2(103,103)
 	for key in at: controller.ACTIONS[key] = at[key]/screen
@@ -93,6 +94,7 @@ func available(key: String) -> bool:
 	if scene.districts.country.driving():
 		if key=="USE": return absf(scene.districts.country.tour.car.velocity)<.35
 		return key in ["VIEW","RUN","JUMP","PAUSE","ATLAS"]
+	if key=="LID": return not chart.cover.is_empty() and not chart.aboard
 	if key=="USE": return not chart.door.is_empty()
 	if key=="BREAK": return chart.can_break
 	if key=="REWIND": return chart.can_rewind
@@ -200,11 +202,15 @@ func _draw():
 			Glass.text(self,pos-Vector2(48,0),"Тормоз" if key=="JUMP" else "Турбо",96,17,Glass.PEARL,true)
 			continue
 		if key=="SKY" and not scene.districts.active: icon="sky"
+		if key=="LID":
+			Glass.disc(self,pos,diameter(key),"glass",controller.touches.values().has(key),false)
+			Glass.text(self,pos-Vector2(44,0),chart.cover.get_slice(" ",0),88,16,Glass.GOLD,true)
+			continue
 		if key=="USE":
 			if "Поговорить" in chart.door: icon="talk"
 			var edge: float = size.x*controller.ACTIONS.VIEW.x
 			var rx := edge+67. if mirror else edge-335.
-			var box := Rect2(rx,pos.y-169.,268,65)
+			var box := Rect2(rx,pos.y-(236. if chart.cover!="" else 169.),268,65)
 			Glass.panel(self,box,true)
 			Glass.text(self,box.position+Vector2(8,32),chart.door,252,17,Glass.PEARL,true)
 		Glass.disc(self,pos,diameter(key)*.94,icon,controller.touches.values().has(key),key=="USE")

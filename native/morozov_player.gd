@@ -86,6 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 			KEY_X: toggle_view()
+			KEY_U: toggle_panel()
 			KEY_K:
 				var district=get_parent().get_node_or_null("Districts")
 				if district: district.country.call_car()
@@ -119,7 +120,20 @@ func _physics_process(delta: float) -> void:
 	var current_speed := sprint_speed if sprinting else speed
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
+	# Yield at shoulder distance. A tangential step stays free even
+	# when a walking resident has just stopped to speak.
+	for walker in get_tree().get_nodes_in_group("walking_resident"):
+		if not walker.is_visible_in_tree(): continue
+		var gap:Vector3=global_position-walker.global_position
+		if absf(gap.y-.9)>1.25: continue
+		gap.y=0.
+		if gap.length_squared()>1.: continue
+		var away:=gap.normalized() if gap.length_squared()>.0001 else global_basis.z
+		var approach:=velocity.dot(away)
+		var limit:=clampf((.66-gap.length())/maxf(.001,delta),-current_speed,1.65)
+		if approach<limit: velocity+=away*(limit-approach)
 	move_and_slide()
+	viewmodel.clearance=camera.global_position.distance_to(ray.get_collision_point()) if ray.is_colliding() else 4.5
 	viewmodel.update_pose(delta, get_real_velocity(), is_on_floor(), sprinting)
 
 func aimed_id() -> String:
@@ -154,6 +168,12 @@ func _city_action(rewind: bool) -> bool:
 		viewmodel.play_action("rewind" if rewind else "interact")
 		return true
 	return false
+
+func toggle_panel() -> bool:
+	if driver or passenger or aimed_id()!=interiors.POWER: return false
+	if not interiors.toggle_cover(): return false
+	viewmodel.play_action("interact")
+	return true
 
 func interact_aimed() -> bool:
 	if driver: return driver.leave()

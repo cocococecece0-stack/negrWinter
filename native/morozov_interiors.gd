@@ -13,7 +13,11 @@ var suites := {}
 var floor_finishes := {}
 var resident_floors := {}
 var plates := {}
+const POWER:="morozov/north/demo/power/main"
 var cabinet_door: MeshInstance3D
+var cover_slide:Tween
+var cover_open:=false
+var lid_shape:CollisionShape3D
 var close_models: Array[Node3D] = []
 var models_resident := true
 var tools_resident := false
@@ -154,6 +158,18 @@ func _register_device(id: String, kind: String, position: Vector3, initial_on: b
 		else:
 			block.get_child(0).hide()
 			cabinet_door = preload("res://native/morozov_switchgear.gd").install(node)
+			lid_shape=CollisionShape3D.new()
+			var plate:=BoxShape3D.new()
+			plate.size=Vector3(.60,.89,.036)
+			lid_shape.shape=plate
+			block.add_child(lid_shape)
+			# Solid plinth and posts. The old body stopped at waist level.
+			var base:=CollisionShape3D.new()
+			var foot:=BoxShape3D.new()
+			foot.size=Vector3(.76,.69,.4)
+			base.shape=foot
+			base.position=Vector3(0,-.845,-.035)
+			block.add_child(base)
 	world.register_object(id, node, 1.0)
 	if not world.states[id].has("active"):
 		world.states[id]["active"] = initial_on
@@ -210,9 +226,34 @@ func _update_device(id: String) -> void:
 		var plate: StaticBody3D = plates[id]
 		plate.get_node("Rocker").rotation_degrees.x = -15. if on else 15.
 	else:
-		var box: Node3D = visuals[id]
-		box.rotation_degrees.z = 0 if on else 25
-		cabinet_door.rotation_degrees.y = 0. if on else -109.
+		# Legacy saves implicitly opened the lid on loss of power.
+		var opened:bool=world.states[id].get("cover_open",not on)
+		if opened!=cover_open or not lid_shape.has_meta("ready"):
+			if cover_slide and cover_slide.is_valid(): cover_slide.kill()
+			cover_open=opened
+			var angle:float=-109. if opened else 0.
+			if lid_shape.has_meta("ready") and world.states[id].has("cover_open"):
+				cover_slide=create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+				cover_slide.tween_method(_swing,cabinet_door.rotation_degrees.y,angle,.31).set_trans(Tween.TRANS_SINE)
+			else: _swing(angle)
+			lid_shape.set_meta("ready",true)
+
+func _swing(degrees:float):
+	cabinet_door.rotation_degrees.y=degrees
+	lid_shape.rotation.y=deg_to_rad(degrees)
+	lid_shape.position=cabinet_door.get_parent_node_3d().transform*cabinet_door.position+lid_shape.basis*Vector3(.30,0,.01)
+
+func toggle_cover() -> bool:
+	if cover_slide and cover_slide.is_running(): return false
+	var player=get_parent().get_node_or_null("Player")
+	if player:
+		var pos:Vector3=devices[POWER].node.to_local(player.global_position)
+		if pos.z>-.23 and pos.z<1.20 and pos.x>-.90 and pos.x<.69:
+			interaction_message.emit("Отступите на шаг от щита")
+			return false
+	var after:Dictionary=world.states[POWER].duplicate(true)
+	after.cover_open=not cover_open
+	return world.set_object_state(POWER,after)
 
 func _update_power() -> void:
 	var id := "morozov/north/demo/power/main"
@@ -230,7 +271,8 @@ func interact(id: String) -> bool:
 	var after: Dictionary = before.duplicate(true)
 	after["active"] = not bool(before.get("active", devices[id]["default"]))
 	world.set_object_state(id, after)
-	interaction_message.emit("%s: %s" % [id.get_file(), "ON" if after["active"] else "OFF"])
+	var words:Dictionary={"power":["Питание выключено","Питание включено"],"light":["Свет выключен","Свет включён"],"door":["Дверь закрыта","Дверь открыта"]}
+	interaction_message.emit(words[devices[id].kind][int(after.active)])
 	return true
 
 func get_device_ids() -> Array[String]:

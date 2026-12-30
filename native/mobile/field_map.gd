@@ -11,6 +11,7 @@ var pin_key := ""
 var borders: Array[Vector2] = []
 var chapter := ""
 var goal_name := ""
+var cover: String
 var door: String
 var can_rewind := false
 var can_break := false
@@ -187,6 +188,7 @@ func sync(scene,book):
 	tick+=1
 
 func update_actions(scene):
+	cover=""
 	var p = scene.player
 	var city = scene.districts
 	door = ""
@@ -236,7 +238,9 @@ func update_actions(scene):
 		match info.kind:
 			"door": door = "Закрыть дверь" if active else "Открыть дверь"
 			"light": door = "Погасить свет" if active else "Включить свет"
-			_: door = "Отключить щит" if active else "Подать питание"
+			_:
+				door = "Выключить питание" if active else "Включить питание"
+				cover = "Закрыть щит" if scene.interiors.cover_open else "Открыть щит"
 	can_rewind = _history(scene.world,p.rewind_target())
 	if id.is_empty() and not can_rewind and p.life:
 		door = p.life.prompt

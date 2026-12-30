@@ -222,5 +222,18 @@ func _real_firs() -> bool:
 					batch.name = "Fir_%d_%d_%s" % [side, cell, key]
 					batch.visibility_range_begin = 0.0 if level == "near" else 27.0
 					batch.visibility_range_end = 27.0 if level == "near" else 95.0
+	# The same sixteen pivots drive the two mesh LODs and a single
+	# permanent trunk body. No collision for needles or ghost canopy.
+	var stems:=StaticBody3D.new()
+	stems.name="FirTrunks"
+	add_child(stems)
+	var capsule:=CapsuleShape3D.new()
+	capsule.height=2.65
+	capsule.radius=.164
+	for pivot in fir_plots:
+		var trunk:=CollisionShape3D.new()
+		trunk.shape=capsule
+		trunk.position=pivot.origin+Vector3.UP*1.25
+		stems.add_child(trunk)
 	real_tree_assets = true
 	return true

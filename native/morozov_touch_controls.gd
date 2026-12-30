@@ -132,6 +132,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				"JUMP": player.touch_jump = player.is_physics_processing()
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()
+				"LID": player.toggle_panel()
 				"BREAK": player.damage_aimed()
 				"REWIND": player.rewind_aimed()
 			if player.life: player.life.encounters.finger = -1

@@ -82,7 +82,10 @@ func _ready() -> void:
 	var colors := [Color("516272"), Color("334542"), Color("643c35"), Color("999589"), Color("202b3d")]
 	for i in 5:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var pos := Vector3(side * 3.0, -.08, -16.0 + i * 8.0)
+		# The central building spans x ±2.4 to the rear of the stair landing.
+		# Move the two bays intersecting its footprint onto open kerb.
+		var z:float=[-16.,-9.5,-25.,22.5,16.][i]
+		var pos := Vector3(side * 3.0, -.08,z)
 		# Face each curb's traffic direction, without changing road clearance.
 		_spawn(pos, PI if side == 1.0 else 0.0, colors[i])
 
@@ -194,9 +197,10 @@ func _spawn(pos: Vector3, yaw: float, tint: Color) -> void:
 	body.add_child(instance)
 	var collision := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.92, 1.32, 3.91)
+	var bounds:=instance.transform*shared_mesh.get_aabb()
+	box.size = Vector3(maxf(1.92,bounds.size.x),maxf(1.32,bounds.end.y),maxf(3.91,bounds.size.z))
 	collision.shape = box
-	collision.position.y = .66
+	collision.position = Vector3(bounds.get_center().x,box.size.y*.5,bounds.get_center().z)
 	body.add_child(collision)
 	distant.set_surface_override_material(paint_surface, color_variant)
 	body.add_child(distant)

@@ -49,6 +49,7 @@ func _physics_process(dt: float):
 		for i in 2:
 			if get_child_count()<=i:
 				var person := Walker.new()
+				person.add_to_group("walking_resident")
 				person.setup(Color("374955") if i else Color("793b32"),i+zone,"Winter")
 				add_child(person)
 			else:
