@@ -34,6 +34,10 @@ var roof_open:=false
 var zoom := 100.
 var basin:MeshInstance3D
 
+static func datum(at:Vector2,r:float) -> float:
+	var geo=preload("../country/geo.gd")
+	return maxf(geo.SEA,geo.height(at))*clampf(1.-r/1200.,0.,1.)
+
 func whole():
 	if not basin:
 		basin=MeshInstance3D.new()
@@ -108,8 +112,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
 	if c==5:
-		var geo=preload("../country/geo.gd")
-		focus_y=geo.height(center)*clampf(1.-r/1200.,0.,1.)
+		focus_y=datum(center,r)
 	var aspect := area.size.x/area.size.y
 	cam.fov = minf(31.,rad_to_deg(2.*atan(r/200.)))
 	var distance := maxf(570. if c==5 else 0.,r/tan(deg_to_rad(cam.fov)*.5))
@@ -118,7 +121,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	var point := Vector3(center.x,focus_y,center.y)
 	cam.near = maxf(.3,distance*.002)
 	cam.far = distance*5.+400.
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat or c==5 else Camera3D.PROJECTION_PERSPECTIVE
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat or c!=4 else Camera3D.PROJECTION_PERSPECTIVE
 	cam.size = r*2.
 	cam.position = point+az*Vector3(0,sin(tilt),cos(tilt))*distance
 	cam.look_at(point,az*Vector3.FORWARD)
@@ -145,7 +148,7 @@ func ground(p: Vector2) -> Vector2:
 	if city==5:
 		var geo=preload("../country/geo.gd")
 		for i in 4:
-			var y:=maxf(geo.SEA,geo.height(pos))
+			var y:=maxf(geo.SEA,geo.surface(pos))
 			pos=G.xz(a+b*((y-a.y)/b.y))
 	return pos
 

@@ -27,16 +27,109 @@ const Basin=preload("../country/geo.gd")
 var wide:=true
 var world_pick:=Vector2.INF
 var zoom_tween:Tween
+var chosen_city:=-1
+var hovered:=""
+var base_radius:=0.
+var pause_entry:=false
+var moved_px:=0.
+var query_hits:=[]
+const Options=preload("options.gd")
+
+func cancel_focus():
+	if search and search.has_focus(): search.release_focus()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD): DisplayServer.virtual_keyboard_hide()
+
+func cancel_motion():
+	if zoom_tween:
+		zoom_tween.kill()
+		zoom_tween=null
+	fingers.clear()
+	hovered=""
+	moved=true
+	moved_px=0.
+
+func dismiss():
+	cancel_motion()
+	cancel_focus()
+
+func shift() -> Vector2:
+	return Vector2.ZERO if wide else Basin.xz(Basin.SHIFT[city])
+
+func position(h) -> Vector2:
+	return h.map_center+shift()
+
+# Snapshot-independent inverse of the atlas orthographic projection. Draw may
+# be one frame behind a pair of iOS events, so never read stale camera rays.
+func unproject(h,p:Vector2) -> Vector2:
+	var mid:=position(h)
+	var u:Vector2=(p-h.map_rect.get_center())*(2.*h.map_range/maxf(1.,h.map_rect.size.y))
+	var tilt:=PI*.5 if board.flat else deg_to_rad(board.pitch)
+	var plan:=Vector2(u.x,u.y/sin(tilt)).rotated(-board.yaw)
+	var q:=mid+plan
+	if wide and not board.flat:
+		var axis:=Vector2.DOWN.rotated(-board.yaw)/tan(tilt)
+		var elevation:=Board.datum(mid,h.map_range)
+		for i in 5: q=mid+plan+axis*(maxf(Basin.SEA,Basin.surface(q))-elevation)
+	return q
+
+func anchor(h,a:Vector2,b:Vector2,scale:float,angle:float):
+	var point:=unproject(h,a)
+	h.map_range=clampf(h.map_range*scale,14.,9500.)
+	board.yaw=wrapf(board.yaw+angle,-PI,PI)
+	for i in 3:
+		h.map_center+=point-unproject(h,b)
+		limit(h)
+
+func zoom_at(h,at:Vector2,scale:float):
+	cancel_motion()
+	anchor(h,at,at,scale,0.)
+	h.queue_redraw()
+
+func keyboard(h,e:InputEventKey) -> bool:
+	if not e.pressed: return false
+	if search.has_focus():
+		if e.keycode==KEY_ESCAPE:
+			choose(h,"FIND")
+			return true
+		if e.keycode in [KEY_ENTER,KEY_KP_ENTER] and visible_rows:
+			choose(h,"POI0")
+			return true
+		return false
+	match e.keycode:
+		KEY_F: choose(h,"FIND")
+		KEY_HOME: choose(h,"HOME" if current>=0 else "FIT")
+		KEY_N: choose(h,"NORTH")
+		KEY_0,KEY_KP_0: choose(h,"FIT")
+		KEY_PLUS,KEY_EQUAL,KEY_KP_ADD: choose(h,"IN")
+		KEY_MINUS,KEY_KP_SUBTRACT: choose(h,"OUT")
+		KEY_T: choose(h,"TOP")
+		KEY_R: choose(h,"ROT")
+		KEY_DELETE,KEY_BACKSPACE:
+			if current>=0: choose(h,"CLEAR")
+		KEY_ENTER,KEY_KP_ENTER:
+			if current>=0 and world_pick.is_finite(): choose(h,"WAY")
+			elif current>=0 and selected: navigate(h)
+		KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN:
+			var v:=Vector2(int(e.keycode==KEY_RIGHT)-int(e.keycode==KEY_LEFT),int(e.keycode==KEY_DOWN)-int(e.keycode==KEY_UP))
+			anchor(h,h.map_start,h.map_start-v*67.,1.,0.)
+			h.queue_redraw()
+		_: return false
+	return true
+
+func orbit(h,event):
+	if not fingers.is_empty(): return
+	board.yaw=wrapf(board.yaw+event.relative.x*.008,-PI,PI)
+	if not Options.values.calm and not board.flat: board.pitch=clampf(board.pitch-event.relative.y*.2,43.,84.)
+	h.queue_redraw()
 
 func fit(h):
 	wide=true
 	h.map_center=Basin.WORLD.get_center()
-	var size:Vector2=h.safe.size
-	h.map_range=6670.*maxf(1.,(size.y-112.)/maxf(300.,size.x-clampf(size.x*.25,255.,340.)-12.))
+	h.map_range=Basin.WORLD.size.y*.536
 	board.yaw=0.
-	board.pitch=64.
-	world_pick=Vector2.INF
-	selected.clear()
+	board.pitch=63.
+	chosen_city=-1
+	selected=[]
 	query=false
 
 func world_marks(h,area:Rect2,c):
@@ -74,6 +167,7 @@ func change_scale(h,factor:float):
 	var initial:float=h.map_range
 	if preload("options.gd").values.calm:
 		h.map_range*=factor
+		limit(h)
 		return
 	zoom_tween=h.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	zoom_tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -125,7 +219,7 @@ func collect_locks(h):
 		if i<2 and (not night or not night.streets.bridges[i].collision_layer): locks.append(Vector2(16050+100*i,70))
 
 func dispose():
-	if zoom_tween: zoom_tween.kill()
+	dismiss()
 	board.queue_free()
 	search.queue_free()
 
@@ -135,27 +229,27 @@ func overview(h):
 	h.map_center=box.get_center()
 	h.map_range=maxf(box.size.y,box.size.x*h.map_rect.size.y/maxf(1.,h.map_rect.size.x))*.59
 	board.yaw=0.
-	board.pitch=77.
+	board.pitch=67.
+	base_radius=h.map_range
 
 func limit(h):
+	# Never clamp to the local streets before converting back to world.
+	var q:=position(h)
+	var index:=Basin.inside(q)
+	if wide:
+		if index>=0 and h.map_range<=168. and Basin.margin(q,index)<-10.:
+			city=index
+			wide=false
+			base_radius=0.
+			h.map_center=q-shift()
+			deck=selected[3] if selected and chosen_city==city and city==3 else -1
+	elif index!=city or h.map_range>maxf(184.,base_radius*1.01):
+		wide=true
+		h.map_center=q
+		base_radius=0.
 	if wide:
 		h.map_center=h.map_center.clamp(Basin.WORLD.position,Basin.WORLD.end)
-		h.map_range=clampf(h.map_range,26.,9500.)
-		var index:=Basin.inside(h.map_center)
-		if index<0 or h.map_range>154. or Basin.margin(h.map_center,index)>-28.: return
-		city=index
-		wide=false
-		h.map_center-=Basin.xz(Basin.SHIFT[city])
-		deck=-1
-		selected=[]
-	elif h.map_range>[6500.,1670.,590.,338.][city]:
-		wide=true
-		h.map_center+=Basin.xz(Basin.SHIFT[city])
-		selected=[]
-		return
-	var b: Rect2=G.LIMIT[city]
-	h.map_center=h.map_center.clamp(b.position,b.end)
-	h.map_range=clampf(h.map_range,14.,[6600.,1700.,600.,340.][city])
+	h.map_range=clampf(h.map_range,14.,9500.)
 
 func draw(h):
 	var rect: Rect2=h.safe
@@ -177,6 +271,7 @@ func draw(h):
 	board.show_area(5 if wide else city,area,h.map_center,h.map_range,-1 if wide else deck,locks if city==3 and not wide else [])
 	h.draw_texture_rect(board.get_texture(),area,false)
 	used.clear()
+	query_hits.clear()
 	var accent:=preload("options.gd").accent()
 	var rose:=area.position+Vector2(40,42)
 	used.append(Rect2(rose-Vector2(38,38),Vector2(76,76)))
@@ -258,6 +353,7 @@ func draw(h):
 		var actions:=[["TRAVEL","Переезд"]]
 		if h.scene.districts.active and current!=3: actions.append(["GT","Вызвать GT"])
 		rows.append(actions)
+	if pause_entry: rows.append([["SYSTEM","Меню паузы"]])
 	var height:=minf(73.,(rail.size.y-68)/rows.size())
 	for j in rows.size():
 		var step:float=side/rows[j].size()
@@ -330,7 +426,7 @@ func results(h,r:Rect2):
 	if (page+1)*rows<visible_rows.size(): h.option("NEXT",Rect2(r.end.x-115,r.end.y-50,115,50),"›")
 
 func choose(h,key:String):
-	if zoom_tween: zoom_tween.kill()
+	cancel_motion()
 	notice=""
 	if key.begins_with("CITY"):
 		city=int(key.right(1))
@@ -341,6 +437,8 @@ func choose(h,key:String):
 	elif key.begins_with("POI"):
 		wide=false
 		selected=visible_rows[int(key.substr(3))]
+		chosen_city=city
+		base_radius=0.
 		h.map_center=selected[1]
 		h.map_range=74.
 		deck=selected[3] if city==3 else -1
@@ -348,6 +446,7 @@ func choose(h,key:String):
 	else:
 		match key:
 			"FIT": fit(h)
+			"NORTH": board.yaw=0.
 			"CENTER":
 				if wide: fit(h)
 				else: overview(h)
@@ -367,6 +466,7 @@ func choose(h,key:String):
 				board.flat=false
 				board.pitch=board.pitch-16 if board.pitch>43 else 77.
 			"HOME","CLEAR":
+				base_radius=0.
 				city=current
 				wide=h.scene.districts.country.outside
 				h.map_center=Basin.xz(h.scene.districts.country.current()) if wide else h.chart.eye
@@ -393,6 +493,8 @@ func choose(h,key:String):
 				if selected: navigate(h)
 			"GO": navigate(h)
 	search.visible=query
+	if not query: cancel_focus()
+	elif key=="FIND": search.grab_focus()
 	limit(h)
 	h.queue_redraw()
 
@@ -406,48 +508,63 @@ func navigate(h):
 	h.sync()
 	remember("recent")
 
+func pick(h,at:Vector2):
+	for tag in query_hits:
+		if tag[0].has_point(at):
+			choose(h,tag[1])
+			return
+	var q:=unproject(h,at)
+	if not Basin.WORLD.has_point(q): return
+	query=false
+	search.hide()
+	notice=""
+	cancel_focus()
+	if wide:
+		world_pick=q
+		selected=[]
+		if current>=0 and h.scene.districts.active:
+			h.chart.overland.select(h.scene,q,"Метка")
+			h.sync()
+	else:
+		var p:=q-shift()
+		if not G.LIMIT[city].has_point(p): return
+		chosen_city=city
+		selected=["%d  /  %d"%[p.x,p.y],p,"pin",maxi(0,deck)]
+		if current==city: navigate(h)
+
 func handle(h,event) -> bool:
 	if event is InputEventScreenTouch:
-		if event.pressed and not event.canceled:
+		if event.canceled:
+			if not fingers.has(event.index): return false
+			cancel_motion()
+		elif event.pressed:
 			if not h.map_rect.has_point(event.position): return false
 			if fingers.is_empty():
+				cancel_motion()
+				cancel_focus()
 				origin=event.position
 				moved=false
 			else: moved=true
 			fingers[event.index]=event.position
 		elif fingers.has(event.index):
 			fingers.erase(event.index)
-			if not event.canceled and not moved and origin.distance_to(event.position)<14.:
-				var p:=board.ground(event.position)
-				if wide and Basin.WORLD.has_point(p):
-					world_pick=p
-					query=false
-					search.hide()
-					notice=""
-					var f:=Basin.inside(p)
-					if f>=0 and h.map_range>1100.:
-						h.map_center=p
-						h.map_range=620.
-				elif not wide and G.LIMIT[city].has_point(p):
-					selected=["%d  /  %d"%[p.x,p.y],p,"pin",maxi(0,deck)]
-					query=false
-					search.hide()
-					notice=""
-					if current==city: navigate(h)
+			if fingers.is_empty() and not moved and origin.distance_to(event.position)<12. and h.map_rect.has_point(event.position):
+				pick(h,event.position)
 		else: return false
 	elif event is InputEventScreenDrag and fingers.has(event.index):
 		var prev:Vector2=fingers[event.index]
 		var next:Vector2=prev+event.relative
+		moved_px+=event.relative.length()
+		moved=moved or moved_px>10.
 		if fingers.size()==1:
-			h.map_center+=board.ground(prev)-board.ground(next)
-			moved=moved or next.distance_to(origin)>14.
+			anchor(h,prev,next,1.,0.)
 		elif fingers.size()==2:
 			var other:Vector2=fingers[fingers.keys()[1] if fingers.keys()[0]==event.index else fingers.keys()[0]]
-			h.map_range*=maxf(30.,prev.distance_to(other))/maxf(30.,next.distance_to(other))
-			board.yaw-=(prev-other).angle_to(next-other)
-			board.pitch=clampf(board.pitch-event.relative.y*.08,30,84)
+			var d:=prev.distance_to(other)
+			var e:=next.distance_to(other)
+			var turn:float=(prev-other).angle_to(next-other) if minf(d,e)>44. else 0.
+			anchor(h,(prev+other)*.5,(next+other)*.5,maxf(40.,d)/maxf(40.,e),turn)
 		fingers[event.index]=next
-		limit(h)
 	else: return false
 	h.queue_redraw()
 	return true
