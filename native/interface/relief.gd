@@ -291,6 +291,7 @@ func rebuild(locks: Array):
 				block(p.x,0,8,20,1,-.7,ROAD)
 				for edge in [-1,1]:
 					block(p.x+edge*3.85,0,.45,20.,1.2,.3,LINE)
+					if lod==0: tied_arch(p.x+edge*4.12)
 					block(p.x,edge*10.3,100.,.6,.6,-.38,CONTACT)
 				for side in [-1,1]:
 					block(p.x,side*17,100,13,.22,-.34,WALK)
@@ -311,8 +312,9 @@ func rebuild(locks: Array):
 			block(8000,-94,7,7,49,0,LINE)
 			block(8050,-100,100,6,.7,48,WALK)
 		elif city==2:
-			rail(12008,0,600,8.)
-			for z in G.X.STOPS: station(12008,z,8.)
+			var stops:=G.X.STOPS
+			rail(12008,(stops[-1]+stops[0])*.5,stops[-1]-stops[0],G.X.HEIGHT)
+			for z in stops: station(12008,z,G.X.HEIGHT)
 			for i in 4:
 				for side in [-1,1]: block(11926+100*i,side*G.Dock.PIER,4,3,.6,0,LINE)
 	for i in batches.size():
@@ -322,6 +324,21 @@ func rebuild(locks: Array):
 		if mm.instance_count: mm.buffer=data
 		batches[i].visibility_range_end = cam.far
 		buffers[i]=PackedFloat32Array()
+
+# Public arches follow Xinhai Quay's 20 m parabolic span. Rotated
+# segments share the same batch as parapets and buildings.
+func tied_arch(x:float):
+	for i in 8:
+		var z:=i*2.5-10.
+		var a:=4.65*(1.-z*z*.01)
+		var b:=4.65*(1.-(z+2.5)*(z+2.5)*.01)
+		var length:=Vector2(2.5,b-a).length()
+		var tone:=Color("eaad65")
+		buffers[0].append_array(PackedFloat32Array([
+			.46,0,0,x, 0,1.15/length,b-a,(a+b)*.5,
+			0,.46*(a-b)/length,2.5,z+1.25,tone.r,tone.g,tone.b,1.]))
+		count+=1
+		if i in [2,4,6]: block(x,z,.21,.21,a,0,LINE)
 
 func station(x:float,z:float,y:float):
 	if not window.grow(12).has_point(Vector2(x,z)): return

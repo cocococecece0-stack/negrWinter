@@ -497,6 +497,10 @@ func draw(h):
 					if a.is_finite() and b.is_finite():
 						c.map_line(h,area.grow(-5),a,b,Color("102e3f"),8.)
 						c.map_line(h,area.grow(-5),a,b,accent,4.)
+						# A chevron makes direction legible without relying on colour.
+						if a.distance_squared_to(b)>11000.:
+							var mid:=a.lerp(b,.54)
+							if area.grow(-16).has_point(mid): arrow(h,mid,a.direction_to(b),7.,Glass.PEARL)
 				var p:=board.screen(c.eye,board.focus_y)
 				if area.grow(-19).has_point(p):
 					h.draw_circle(p,18,Glass.INK)
@@ -535,7 +539,7 @@ func draw(h):
 			for key in c.marks: label(h,key,c.marks[key],board.focus_y,false)
 		if active:
 			for box:Rect2 in feed.closures: mark(h,box.get_center(),"close",Color("ff9777"))
-	Folio.keyline(h,area,h.map_ppm)
+	Folio.keyline(h,area,h.map_ppm,-1 if wide else city)
 	var rail:=Rect2(x-side,q.y,side,rect.size.y)
 	var head:=rail.position
 	Glass.text(h,head+Vector2(5,28),"АТЛАС",side-142,26,Glass.PEARL)
