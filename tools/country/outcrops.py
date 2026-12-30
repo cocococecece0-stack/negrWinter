@@ -1,6 +1,6 @@
 """Rebuild the country survey GLBs in Blender 4.3+
 blender -b -t 2 --factory-startup --python-exit-code 1 -P tools/country/outcrops.py -- /path/to/scans
-The directory contains <id>/<id>.gltf and <id>/<id>.bin verified in field/manifest.json.
+The directory contains <id>/<id>.gltf and <id>/<id>.bin verified in provenance.json.
 Textures are bound at runtime. Preserve the authored island UVs at every LOD.
 """
 from pathlib import Path
@@ -11,7 +11,7 @@ from math import radians
 src = Path(sys.argv[sys.argv.index("--")+1])
 dest = Path(__file__).resolve().parents[2]/"assets/country/field"
 dest.mkdir(exist_ok=True)
-source={entry["id"]:entry for entry in json.loads((dest/"manifest.json").read_text())}
+source={entry["id"]:entry for entry in json.loads((dest.parent/"provenance.json").read_text())["scans"]}
 for scan,targets in [
     ("rock_moss_set_01",[(1,"erratic",284),(4,"shard",186)]),
     ("tree_stump_01",[(0,"snag",444)]),
