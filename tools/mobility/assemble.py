@@ -127,6 +127,7 @@ def fittings(folder):
             for e in bm.edges:
                 assert e.is_manifold
                 e.smooth=e.calc_face_angle()<.68
+            bmesh.ops.triangulate(bm,faces=list(bm.faces))
             bm.transform(Matrix.Rotation(pi/2,4,'X'))
             me = bpy.data.meshes.new(name)
             bm.to_mesh(me)
@@ -247,13 +248,21 @@ def passenger(finish,pad,tube,ring,rings):
                     if name=='Relay' and s<0 and side>0: continue
                     pad((x,y-.079,z),(.018,.177,.043),7,.004)
                     ring((x,y-.235,z),(1,0,0),.077,.011,8,12 if rings==24 else 18)
-                pad((x*.47,roof-.035,side*span*.535),(.109,.052,span*.81),2,.012)
-                pad((x*.47,roof-.063,side*span*.535),(.071,.012,span*.78),4,.005)
+                if name!='Express':  # Keep the existing crossmembers and paired light tracks.
+                    pad((x*.47,roof-.035,side*span*.535),(.109,.052,span*.81),2,.012)
+                    pad((x*.47,roof-.063,side*span*.535),(.071,.012,span*.78),4,.005)
+                else:
+                    tube((x,2.329,side*1.17),(x,y,side*1.17),.024,9,10)
             if name=='Express':
                 for j in (-3.98,-3.34,-2.70,-2.06,-1.42,1.42,2.06,2.70,3.34,3.98):
                     pad((s*1.32,.895,j),(.104,.616,.619),7,.039)
                     pad((s*1.302,1.176,j),(.139,.09,.59),8,.024)
                     pad((s*.849,.504,j),(.073,.118,.624),7,.023)
+        if name=='Relay':
+            # Route panel faces the passenger at z=.34, just behind the header.
+            pad((0,2.19,2.899),(1.14,.202,.045),2,.018)
+            for x in (-.415,.415):
+                tube((x,2.28,2.90),(x,2.655,2.90),.024,1)
         # Finalize each cabin separately.
         finish(name)
     for s in (-1,1):
@@ -261,11 +270,19 @@ def passenger(finish,pad,tube,ring,rings):
             tube((s*1.796,.89,z),(s*1.796,2.55,z),.048,9)
             for y in (1.05,2.32):
                 ring((s*1.796,y,z),(0,1,0),.057,.013,9,12)
-        tube((s*1.78,1.09,-1.6),(s*1.78,1.09,1.6),.031,9)
+        # RiverCabin already contains cushions and a ceiling lamp. Dress
+        # the forward stile with a cork ring and a braided perimeter rope.
+        tube((s*1.78,1.284,-1.6),(s*1.78,1.284,1.6),.027,9)
+        x=s*1.655
+        pad((s*1.757,1.88,0),(.067,.54,.112),0,.015)
+        ring((x,1.87,0),(1,0,0),.231,.058,3,rings)
+        ring((x,1.87,0),(1,0,0),.311,.011,8,rings)
+        for dy,dz in [(1,0),(-1,0),(0,1),(0,-1)]:
+            pad((x,1.87+dy*.245,dz*.245),(.124,.15 if dy else .065,.065 if dy else .15),7,.02)
+        for y in (1.64,2.1):
+            tube((s*1.706,y,0),(s*1.78,y,0),.028,9)
         for j in range(5):
-            pad((s*1.573,.723,(j-2)*.614),(.574,.063,.592),0,.018)
-        pad((s*.99,2.489,0),(.146,.102,2.81),9,.02)
-        pad((s*.99,2.431,0),(.09,.023,2.73),4,.008)
+            pad((s*1.351,.789,(j-2)*.601),(.038,.089,.555),0,.014)
     finish('Ferry')
     for s in (-1,1):
         tube((-1.66,1.058,s*1.51),(1.66,1.058,s*1.51),.037,0,12)
