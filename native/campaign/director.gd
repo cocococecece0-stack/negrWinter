@@ -45,6 +45,7 @@ func _ready():
 	p = game.player
 	book = game.get_node("TouchControls").overlay.book
 	memory.attach(game.world)
+	add_child(preload("tableau.gd").new())
 	game.world.history_step.connect(_history)
 	set_process_input(memory.id() in ["archive","rift"])
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -577,6 +578,7 @@ func _exit_tree():
 	cancel()
 
 func _effect(id: String, choice: int):
+	if id in ["window","compare","beacon","signal","shift","ink","answer","knock_back","under","breach"]: p.viewmodel.play_action("interact")
 	cues.play(opened.line)
 	match id:
 		"spool":
