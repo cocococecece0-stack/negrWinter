@@ -1,6 +1,7 @@
 extends RefCounted
 const G = preload("geography.gd")
 const Glass = preload("../mobile/skin.gd")
+const Folio=preload("folio.gd")
 const Board = preload("relief.gd")
 const MINT = Color("67ffda")
 var board: Board
@@ -125,42 +126,65 @@ func orbit(h,event):
 func fit(h):
 	wide=true
 	h.map_center=Basin.WORLD.get_center()
-	h.map_range=Basin.WORLD.size.y*.536
-	board.yaw=0.
-	board.pitch=63.
+	var aspect:float=(h.safe.size.x-clampf(h.safe.size.x*.25,255,340)-16.)/maxf(1.,h.safe.size.y-46.)
+	board.yaw=0. if board.flat or aspect<1.39 else .5
+	board.pitch=45.
+	h.map_range=Basin.WORLD.size.y*.52/clampf(aspect,.66,1.)
 	chosen_city=-1
 	selected=[]
 	query=false
+
+func world_line(h,c,points:PackedVector2Array,offset:Vector3,color:Color):
+	if points.size()<2: return
+	var prev:=Vector2.ZERO
+	var area:Rect2=h.map_rect.grow(-5)
+	for i in points.size():
+		var q:=points[i]+Basin.xz(offset)
+		var at:=board.screen(q,maxf(Basin.SEA,Basin.height(q)) if offset==Vector3.ZERO else offset.y)
+		if i and (i==points.size()-1 or prev.distance_squared_to(at)>3.):
+			c.map_line(h,area,prev,at,Folio.INK,7.)
+			c.map_line(h,area,prev,at,color,3.6)
+		elif i: continue
+		prev=at
 
 func world_marks(h,area:Rect2,c):
 	if c:
 		var reach=h.scene.districts.country
 		var v:Vector3=reach.current()
+		if c.overland.destination.is_finite():
+			world_line(h,c,c.overland.world,Vector3.ZERO,Options.accent())
+			if not world_pick.is_finite(): world_pick=c.overland.destination
+		elif not reach.outside:
+			var offset:Vector3=Basin.SHIFT[reach.frame]+Vector3.UP*maxf(0.,c.altitude)
+			world_line(h,c,c.route,offset,Options.accent())
+			world_line(h,c,c.gps.transfer,offset,Glass.GOLD)
+			world_line(h,c,c.gps.final_walk,offset,Options.accent())
+			if c.target.is_finite(): mark(h,c.target+Basin.xz(offset),"pin",Glass.GOLD,offset.y)
 		var pos:=board.screen(Basin.xz(v),v.y)
 		if area.grow(-13).has_point(pos):
 			h.draw_circle(pos,16,Glass.INK)
 			arrow(h,pos,Vector2.UP.rotated(board.yaw+c.bearing),13,MINT)
 			used.append(Rect2(pos-Vector2.ONE*17.,Vector2.ONE*34.))
-		var route:PackedVector2Array=c.overland.world
-		for j in range(1,route.size()):
-			var a:=board.screen(route[j-1],Basin.height(route[j-1]))
-			var b:=board.screen(route[j],Basin.height(route[j]))
-			c.map_line(h,area.grow(-4),a,b,Glass.GOLD,4.)
-		if not world_pick.is_finite() and c.overland.destination.is_finite(): world_pick=c.overland.destination
+	if world_pick.is_finite():
+		mark(h,world_pick,"pin",Glass.GOLD,maxf(Basin.SEA,Basin.surface(world_pick)))
 	for i in 4:
 		var centre:Vector2=Basin.CITY[i].get_center()
-		if h.map_range>420.:
+		if h.map_range>2200.:
+			Folio.tab(h,self,i,board.screen(centre,Basin.SHIFT[i].y))
+		elif h.map_range>420.:
 			label(h,G.TITLES[i],centre,Basin.SHIFT[i].y,true)
-		if h.map_range<3300.:
+		if h.map_range<3500. and Basin.CITY[i].intersects(board.window):
 			for item in G.poi(i):
 				if item[2]=="district": label(h,item[0],item[1]+Basin.xz(Basin.SHIFT[i]),item[3]+Basin.SHIFT[i].y,false)
-	for i in [0,1,2,3,4,6,7,8,9,10]:
-		var path:=Basin.tracks[i]
-		var pt:=path[path.size()/2] if i<5 else path[-1]
-		if h.map_range<3600. or i in [0,1,6,8]: label(h,Basin.LANDMARKS[i],Basin.xz(pt),pt.y,false)
-	if world_pick.is_finite():
-		var tag:=board.screen(world_pick,Basin.height(world_pick))
-		if area.grow(-14).has_point(tag): Glass.icon(h,"pin",tag,29,Glass.GOLD)
+	for i in Basin.tracks.size():
+		var pt:=landmark(i)
+		if h.map_range<3900. or i in [0,1]:
+			label(h,Basin.LANDMARKS[i],Basin.xz(pt),pt.y,false)
+
+static func landmark(i:int) -> Vector3:
+	var route:=Basin.tracks[i]
+	return route[route.size()/2] if i<5 or i>=11 else route[-1]
+
 
 func change_scale(h,factor:float):
 	if zoom_tween: zoom_tween.kill()
@@ -197,7 +221,9 @@ func start(h,preview:=false):
 	search.text_changed.connect(func(_s): page=0; h.queue_redraw())
 	Basin.prepare()
 	fit(h)
-	if preview: return
+	if preview:
+		collect_locks(null)
+		return
 	if city==3: deck = 64 if h.chart.altitude>50 else (32 if h.chart.altitude>25 else 0)
 	collect_locks(h)
 	for i in h.scene.structure.sections.size():
@@ -211,12 +237,19 @@ func places() -> Array:
 	return result
 
 func collect_locks(h):
-	var night=h.scene.districts.night_city
-	if not night: return
-	board.roof_open=night!=null and night.tower!=null and night.tower.roof_open()
+	var night=h.scene.districts.night_city if h else null
+	var progress:Dictionary=h.scene.world.progress if h else {}
+	var seals:=int(progress.get(G.N.KEY,0))
+	var bits:=int(progress.get(G.Guild.KEY,0))
+	board.roof_open=night.tower.roof_open() if night and night.tower else seals==4 and (int(progress.get(G.Tower.KEY,0))&7)==7
+	locks.clear()
 	for i in 3:
-		if not night or not night.bridges[i].collision_layer: locks.append(Vector2(16000+100*i,-8))
-		if i<2 and (not night or not night.streets.bridges[i].collision_layer): locks.append(Vector2(16050+100*i,70))
+		var open:bool=night.bridges[i].collision_layer!=0 if night else seals>i
+		if not open: locks.append(Vector2(16000+100*i,-8))
+		if i==2: break
+		var pair:=3<<i
+		open=night.streets.bridges[i].collision_layer!=0 if night else seals>i and (bits&pair)==pair
+		if not open: locks.append(Vector2(16050+100*i,70))
 
 func dispose():
 	dismiss()
@@ -256,22 +289,26 @@ func draw(h):
 	var q:=rect.position
 	var x:=rect.end.x
 	var side:=clampf(rect.size.x*.25,255,340)
-	var span:=(rect.size.x-133.)/5.
-	var w:=rect.size.x-side-12
-	h.draw_rect(Rect2(Vector2.ZERO,h.size),Color("121b23"))
-	span=(rect.size.x-133.)/6.
-	h.option("FIT",Rect2(q,Vector2(span-6,57)),"Весь мир",wide)
-	for i in 4: h.option("CITY"+str(i),Rect2(q+Vector2((i+1)*span,0),Vector2(span-6,57)),G.TITLES[i],not wide and i==city)
-	h.option("FIND",Rect2(q+Vector2(span*5,0),Vector2(span-6,57)),"Поиск",query)
-	h.option("CLOSE",Rect2(x-125,q.y,125,57),"Назад")
-	var area:=Rect2(q+Vector2(0,66),Vector2(w,rect.size.y-112))
+	var w:=rect.size.x-side-16
+	h.draw_rect(Rect2(Vector2.ZERO,h.size),Folio.INK)
+	var area:=Rect2(q,Vector2(w,rect.size.y-46))
 	h.map_rect=area
 	h.map_start=area.get_center()
 	h.map_ppm=area.size.y/(2*h.map_range)
-	board.show_area(5 if wide else city,area,h.map_center,h.map_range,-1 if wide else deck,locks if city==3 and not wide else [])
+	board.show_area(5 if wide else city,area,h.map_center,h.map_range,-1 if wide else deck,locks)
 	h.draw_texture_rect(board.get_texture(),area,false)
 	used.clear()
 	query_hits.clear()
+	for i in 2:
+		var zone:=Rect2(q+Vector2(13,area.size.y-141+66*i),Vector2(60,60))
+		var key:="IN" if i==0 else "OUT"
+		Folio.action(h,key,zone,"+" if i==0 else "−")
+		used.append(zone)
+		query_hits.append([zone,key])
+	var home:=Rect2(q+Vector2(6,5),Vector2(74,74))
+	h.regions.NORTH=home
+	query_hits.append([home,"NORTH"])
+
 	var accent:=preload("options.gd").accent()
 	var rose:=area.position+Vector2(40,42)
 	used.append(Rect2(rose-Vector2(38,38),Vector2(76,76)))
@@ -308,7 +345,7 @@ func draw(h):
 			if c.target.is_finite() and on_deck: mark(h,c.target,"pin",Glass.GOLD)
 		if city==3 and deck<=0:
 			for p in locks: mark(h,p,"close",Color("ff9777"))
-		if selected and (not active or selected[1]!=c.target): mark(h,selected[1],"pin",accent)
+		if selected and chosen_city==city and (deck<0 or selected[3]==deck) and (not active or selected[1]!=c.target): mark(h,selected[1],"pin",accent)
 		for item in places():
 			if item[2]=="gallery" and h.map_range>180: continue
 			if deck>=0 and item[3]!=deck: continue
@@ -318,48 +355,62 @@ func draw(h):
 			for key in c.marks: label(h,key,c.marks[key],board.focus_y,false)
 		if active:
 			for box:Rect2 in feed.closures: mark(h,box.get_center(),"close",Color("ff9777"))
-	var y:=area.end.y+24.
-	var length:=pow(10.,floorf(log(115./h.map_ppm)/log(10.)))
-	if length*h.map_ppm<37: length*=3
-	h.draw_line(Vector2(q.x,y),Vector2(q.x+length*h.map_ppm,y),MINT,3)
-	Glass.text(h,Vector2(q.x+length*h.map_ppm+9,y),str(length)+" м",90,17)
-	Glass.text(h,Vector2(q.x+211,y),"GPS   •   Золото — переправы и линии   /   Синий — вода   /   Зелёный — сады",rect.size.x-211,16,Color("c0cece"))
-	var rail:=Rect2(x-side,area.position.y,side,area.size.y)
+	Folio.keyline(h,area,h.map_ppm)
+	var rail:=Rect2(x-side,q.y,side,rect.size.y)
+	var head:=rail.position
+	Glass.text(h,head+Vector2(5,28),"АТЛАС",side-142,26,Glass.PEARL)
+	Folio.action(h,"CLOSE",Rect2(x-138,q.y,138,56),"Назад")
+	Folio.action(h,"FIND",Rect2(head+Vector2(0,64),Vector2(side,57)),"К карте" if query else "Найти место",query)
+	rail.position.y+=132
+	rail.size.y-=132
 	if query:
 		results(h,rail)
 		return
-	Glass.text(h,rail.position+Vector2(4,19),selected[0] if selected else (c.goal_name if active else ("Четыре города" if wide else G.TITLES[city])),side-8,19,Glass.GOLD)
-	var message: String="Обзор города"
-	if not active and city==3: message=Glass.Words.O.tr2("Схема всех мостов","All bridge locations")
-	if active:
-		message="Коснитесь места"
-		if c.target.is_finite(): message=c.gps.why if c.route.is_empty() else "%d м  ·  "%roundi(c.gps.metres)+(c.gps.advice if c.gps.advice else c.gps.cue)
-	if wide:
-		message="Выберите дорогу или район"
-		if c and c.overland.destination.is_finite(): message=c.gps.why if c.overland.world.is_empty() else "%d м · по дорогам"%roundi(c.gps.metres)
+	var title:String="Четыре города" if wide else G.TITLES[city]
+	if c and c.goal_name and (wide or active): title=c.goal_name
+	if selected: title=selected[0]
+	Glass.text(h,rail.position+Vector2(4,18),title,side-8,21,Glass.GOLD)
+	var message: String="Выберите город на карте" if wide else "Коснитесь места"
+	if c and (active or wide) and c.target.is_finite():
+		message=c.gps.why if c.route.is_empty() else "%d м  ·  "%roundi(c.gps.metres)+(c.gps.advice if c.gps.advice else c.gps.cue)
+	if city==3 and not wide and not selected:
+		message="Мосты  %d / 5   ·   "%(5-locks.size())+("Венец открыт" if board.roof_open else "Венец закрыт")
 	if notice: message=notice
-	Glass.text(h,rail.position+Vector2(4,48),message,side-8,17,MINT)
-	var rows: Array = [[["OUT","−"],["IN","+"],["CENTER","Центр"]],[["TOP","3D" if board.flat else "План"],["ROT","↻ 30°"],["TILT","Угол"]]]
-	if city in [1,2] and active: rows.append([["METHOD",["Пешком","Экспресс","Паром","Монорельс"][method]+"  ›"]])
-	if city==3 and not wide: rows.append([["DECK","Ярус   "+("все" if deck<0 else str(deck)+" м")]])
-	if current>=0: rows.append([["HOME","Я"],["CLEAR","К заданию"]])
-	if wide and world_pick.is_finite() and current>=0 and h.scene.districts.active:
-		rows.append([["WAY","Проложить путь"]])
-	if selected and not wide:
+	Glass.text(h,rail.position+Vector2(4,48),message,side-8,18,Folio.AQUA)
+	var rows: Array = [[["FIT","Весь мир"],["HOME","К себе"] if c else ["CENTER","Центр"]]]
+	rows.append([["TOP","3D" if board.flat else "Сверху"],["ROT","↻ 30°"],["TILT","Угол"]])
+	if city==3 and not wide:
+		rows.append([["DECK","Ярус  ·  "+deck_name(deck)+"    ›"]])
+	if c and (wide or active) and current!=3 and h.scene.districts.active:
+		rows.append([["METHOD",["Пешком","Экспресс","Паром","Монорельс","На машине"][method]+"    ›"],["CLEAR","Снять пин"]])
+	elif c: rows.append([["CLEAR","Снять пин"]])
+	if selected:
 		var actions:=[["STAR","Убрать" if selected in saved("fav") else "Сохранить"]]
-		if active: actions.push_front(["GO","Маршрут"])
+		if c: actions.push_front(["GO","Маршрут"])
 		rows.append(actions)
-	if current>=0 and h.scene.mission.completed and not c.aboard and not h.scene.districts.country.driving():
+	elif wide and world_pick.is_finite() and c and h.scene.districts.active:
+		rows.append([["WAY","Проложить путь"]])
+	if c and h.scene.mission.completed and not c.aboard and not h.scene.districts.country.driving():
 		var actions:=[["TRAVEL","Переезд"]]
 		if h.scene.districts.active and current!=3: actions.append(["GT","Вызвать GT"])
 		rows.append(actions)
 	if pause_entry: rows.append([["SYSTEM","Меню паузы"]])
-	var height:=minf(73.,(rail.size.y-68)/rows.size())
+	var height:=minf(70.,(rail.size.y-72.)/rows.size())
 	for j in rows.size():
-		var step:float=side/rows[j].size()
+		var step:float=(side+6)/rows[j].size()
 		for i in rows[j].size():
 			var entry=rows[j][i]
-			h.option(entry[0],Rect2(rail.position+Vector2(i*step,68+j*height),Vector2(step-4,height-5)),entry[1],entry[0]=="GO")
+			Folio.action(h,entry[0],Rect2(rail.position+Vector2(i*step,72+j*height),Vector2(step-6,height-6)),entry[1],entry[0] in ["GO","WAY"])
+	if rail.size.y-72-rows.size()*height>118:
+		var pos:=Vector2(rail.position.x+6,rail.end.y-102)
+		h.draw_line(pos,pos+Vector2(side-10,0),Color("315364"),1.)
+		Glass.text(h,pos+Vector2(0,28),"Управление",side-12,20,Glass.GOLD)
+		Glass.text(h,pos+Vector2(0,58),"Сдвиг  ·  один палец или мышь",side-12,17,Folio.DIM)
+		Glass.text(h,pos+Vector2(0,85),"Масштаб  ·  два пальца или колесо",side-12,17,Folio.DIM)
+
+static func deck_name(value:int) -> String:
+	return {-1:"Все уровни",0:"Дворы",32:"Звонница",64:"Венец"}.get(value,"Дворы")
+
 
 static func metres(route: PackedVector2Array) -> float:
 	var distance:=0.
@@ -370,8 +421,8 @@ static func arrow(h,p:Vector2,d:Vector2,r:float,col:Color):
 	var s:=d.orthogonal()*r*.68
 	h.draw_colored_polygon(PackedVector2Array([p+r*d,p-r*d+s,p-r*d*.55,p-r*d-s]),col)
 
-func mark(h,point: Vector2,key: String,color:Color):
-	var p:=board.screen(point,board.focus_y)
+func mark(h,point: Vector2,key: String,color:Color,y:=INF):
+	var p:=board.screen(point,board.focus_y if is_inf(y) else y)
 	if not h.map_rect.grow(-18).has_point(p): return
 	h.draw_circle(p,16,Glass.INK)
 	Glass.icon(h,key,p,27,color)
@@ -388,7 +439,7 @@ func label(h,text:String,point:Vector2,y:float,major:bool):
 	for r in used:
 		if tag.intersects(r): return
 	used.append(tag.grow(4))
-	Glass.panel(h,tag,false,9)
+	Folio.card(h,tag,Color("0b1c2cdb"),7)
 	Glass.text(h,p-Vector2(width*.5,0),text,width,px,Glass.GOLD if major else Glass.PEARL,true)
 
 func saved(kind:String) -> Array:
@@ -464,7 +515,7 @@ func choose(h,key:String):
 			"ROT": board.yaw+=PI/6
 			"TILT":
 				board.flat=false
-				board.pitch=board.pitch-16 if board.pitch>43 else 77.
+				board.pitch=board.pitch-16 if board.pitch>=59 else 77.
 			"HOME","CLEAR":
 				base_radius=0.
 				city=current
