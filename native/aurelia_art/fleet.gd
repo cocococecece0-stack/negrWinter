@@ -1,6 +1,8 @@
 extends RefCounted
 ## The hinged wheels and signal lenses stay independent of the painted body.
-## All fastbacks share two chassis buffers and the same paired-axle mesh.
+## Keep one articulated fastback, use the shared one-pass fleet for other slots.
+const Street=preload("res://native/transport/garage/street.gd")
+var mobile_profile: bool
 var cabin := preload("res://native/living/cabin.gd").build()
 var near := ArrayMesh.new()
 var distant := ArrayMesh.new()
@@ -11,6 +13,7 @@ var coat := ShaderMaterial.new()
 var shadow := PlaneMesh.new()
 
 func _init(mobile: bool):
+	mobile_profile=mobile
 	for lens in [heads,stop]:
 		lens.emission_enabled = true
 		lens.metallic = .51
@@ -100,6 +103,19 @@ func assemble(mesh: ArrayMesh, profile: String):
 		mesh.surface_set_material(3,glass)
 
 func mount(chapter, actor: Node3D, index: int, paint: Color):
+	if index!=0:
+		var key: String=Street.Exchange[(index/3-1)%Street.Exchange.size()]
+		var unit:=Street.new(key,mobile_profile,Color("dea534") if key=="taxi" else paint,4.55)
+		chapter.street_fleet[index]=unit
+		for close in [true,false]:
+			var body:=MeshInstance3D.new()
+			actor.add_child(body)
+			unit.mount(body,close)
+			body.visible=close
+			if close: chapter.cars[index]=body
+			else: chapter.proxies[index]=body
+		_pad(actor)
+		return
 	var finish := coat.duplicate() as ShaderMaterial
 	finish.set_shader_parameter("enamel",paint)
 	finish.set_shader_parameter("number",float((index/3)%5))
@@ -125,6 +141,9 @@ func mount(chapter, actor: Node3D, index: int, paint: Color):
 		pair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		actor.add_child(pair)
 		chapter.axles[index].append(pair)
+	_pad(actor)
+
+func _pad(actor: Node3D):
 	var pad := MeshInstance3D.new()
 	pad.mesh = shadow
 	pad.position.y = .039

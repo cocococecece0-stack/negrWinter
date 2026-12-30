@@ -55,6 +55,7 @@ var rain_grid := Vector2i(-999,-999)
 var rain_material := ShaderMaterial.new()
 var roofs := PackedVector4Array()
 var cars := {}
+var street_fleet := {}
 var proxies := {}
 const CAR_RANGE := 54.0
 
@@ -481,6 +482,11 @@ func _build_life():
 			var collider := CollisionShape3D.new()
 			collider.shape = chassis
 			collider.position.y = .75
+			if street_fleet.has(i):
+				var size: Vector3=street_fleet[i].dimensions
+				collider.shape=BoxShape3D.new()
+				collider.shape.size=Vector3(size.x*.94,size.y-.14,size.z)
+				collider.position.y=size.y*.5+.07
 			hull.add_child(collider)
 			actor.add_child(hull)
 			contact[i] = hull
@@ -559,6 +565,9 @@ func _update_life(dt: float):
 		var motion := flow.state[i]
 		if i%3==0:
 			var close := distance < CAR_RANGE + (4. if cars[i].visible else 0.)
+			if street_fleet.has(i):
+				street_fleet[i].advance(cars[i],proxies[i],close,motion,flow.turns[i],clock,headlamp.emission_energy_multiplier)
+				continue
 			if not close and cars[i].visible:
 				preload("res://native/living/cabin.gd").park(cars[i],axles[i][0])
 			cars[i].visible = close

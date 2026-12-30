@@ -3,6 +3,7 @@ extends Node3D
 ## existing east-west street per district. The yard uses its own clear aisle.
 const Sound = preload("res://native/transport/audio.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
+const Handling = preload("handling.gd")
 const PERIOD := 212.
 const ALIGN := 3.15
 const LIMIT := 82.
@@ -19,6 +20,9 @@ var dwell := 0.
 var timer := 0.
 var near: Mesh
 var far: Mesh
+const Street=preload("garage/street.gd")
+var bodies: Array[Street]=[]
+var models: Array[String]=[]
 var yard := false
 const Winter = preload("winter.gd")
 var coach: Winter
@@ -51,7 +55,7 @@ func _dispatch(city, zone: int):
 	var shelter: Vector3 = city.STOPS[zone]
 	lane = signf(shelter.x)*4.8
 	approach = -signf(lane)
-	stop = shelter.z-approach*2.92
+	stop = shelter.z-approach*1.38
 	coach.rotation.y = -PI*.5 if zone==0 else (PI if approach<0. else 0.)
 	cursor = stop-approach*18.
 	bus_speed = 0.
@@ -94,6 +98,7 @@ func _shuttle(dt: float, eye: Vector3, grip: float, wet: bool):
 	var step := minf(bus_speed*dt,gap)
 	if step>=gap: bus_speed = 0.
 	cursor += step*approach
+	coach.shader.set_shader_parameter("slide",smoothstep(0.,.45,wait)*(1.-smoothstep(3.32,3.8,wait)))
 	coach.advance(Vector3(lane,-.085,cursor),eye,step,bus_speed,brake,dt,climate,wet)
 
 
@@ -106,19 +111,21 @@ func _load(profile: String) -> Mesh:
 	return model
 
 func build():
-	near = _load("mobile" if Visual.mobile() else "pc")
-	far = _load("mobile_far")
+	if models.is_empty():
+		near = _load("mobile" if Visual.mobile() else "pc")
+		far = _load("mobile_far")
 	var shadow := PlaneMesh.new()
 	shadow.size = Vector2(2.83,5.48)
 	var contact := ShaderMaterial.new()
 	contact.shader = preload("res://native/aurelia_art/contact.gdshader")
 	shadow.material = contact
 	var shader := ShaderMaterial.new()
-	shader.shader = preload("res://native/transport/service.gdshader")
-	shader.set_shader_parameter("panel",load("res://assets/transport/service.png"))
-	shader.set_shader_parameter("grain",load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
-	shader.set_shader_parameter("orm",load("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
-	shader.set_shader_parameter("snow",0. if yard else 1.)
+	if models.is_empty():
+		shader.shader = preload("res://native/transport/service.gdshader")
+		shader.set_shader_parameter("panel",load("res://assets/transport/service.png"))
+		shader.set_shader_parameter("grain",load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
+		shader.set_shader_parameter("orm",load("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
+		shader.set_shader_parameter("snow",0. if yard else 1.)
 	var bounds := BoxShape3D.new()
 	bounds.size = Vector3(2.22,2.47,4.88)
 	for i in (1 if yard or coach else 2):
@@ -143,6 +150,15 @@ func build():
 		var shape := CollisionShape3D.new()
 		shape.shape = bounds
 		shape.position.y = 1.28
+		if not models.is_empty():
+			var unit:=Street.new(models[i],Visual.mobile(),Color("317774"),4.87)
+			bodies.append(unit)
+			unit.mount(van,true)
+			van.material_override=unit.finish
+			shape.shape=BoxShape3D.new()
+			shape.shape.size=unit.dimensions
+			shape.position.y=unit.dimensions.y*.5
+			patch.scale=Vector3(unit.dimensions.x/2.22,1.,unit.dimensions.z/4.88)
 		hull.add_child(shape)
 		van.add_child(hull)
 		add_child(van)
@@ -163,7 +179,7 @@ func _hide():
 func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: float, wet := false):
 	var van := vans[i]
 	var d := p.distance_squared_to(eye)
-	spin[i] = fposmod(spin[i]+step/.4277,TAU)
+	spin[i] = fposmod(spin[i]+step/(.4277 if bodies.is_empty() else bodies[i].radius),TAU)
 	van.visible = d<LIMIT*LIMIT
 	var collidable := d<20.*20.
 	if collidable != (hulls[i].collision_layer!=0):
@@ -173,7 +189,8 @@ func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: fl
 		return
 	van.position = p
 	var close := d<36.*36.
-	if close!=(van.mesh==near): van.mesh = near if close else far
+	var want: Mesh=(near if close else far) if bodies.is_empty() else (bodies[i].near if close else bodies[i].far)
+	if van.mesh!=want: van.mesh=want
 	var mat := van.material_override as ShaderMaterial
 	var mask := int(brake)+2*int(wet)+4*int(yard and step<0.)
 	if flags[i]!=mask:
@@ -226,7 +243,7 @@ func _physics_process(dt: float):
 	if not is_instance_valid(city.scene) or city.aurelia or city.xinhai or city.night_city!=null or not city.active:
 		_hide()
 		return
-	if city.scene.transit.opened: return
+	if city.scene.transit.opened or city.bus.riding: return
 	var player: Vector3 = city.scene.player.position
 	var zone: int = city.region(player)
 	if zone<0 or zone>=8:
@@ -240,6 +257,7 @@ func _physics_process(dt: float):
 		_hide()
 		return
 	var entering := district!=zone or not visible or vans.is_empty()
+	if city.bus.waiting and (city.bus.origin!=zone or not city.bus.nearby()): city.bus.waiting=false
 	if district!=zone:
 		district = zone
 		position = road
@@ -261,9 +279,9 @@ func _physics_process(dt: float):
 	if not entering and absf(eye.z)>46. and (zone==0 or eye.distance_squared_to(Vector3(lane,0,cursor))>2116.) and timer<.10: return
 	var delta := minf(timer,.15)
 	timer = 0.
-	var surface: StringName = climate.contact.surface(position+Vector3(eye.x,0,0),climate) if climate else &"snow"
-	var grip := .55 if surface==&"ice" else (.88 if surface==&"wet" else .77)
-	var wet := surface==&"wet"
+	var surface := Handling.surface_at(climate,position+Vector3(eye.x,0,0),false,Handling.Road.SNOW)
+	var grip := .55 if surface==Handling.Road.ICE else (.88 if surface==Handling.Road.RAIN else .77)
+	var wet := surface==Handling.Road.RAIN
 	_shuttle(delta,eye,grip,wet)
 	for i in 2:
 		var s := 1. if i==0 else -1.
@@ -271,8 +289,19 @@ func _physics_process(dt: float):
 		if absf(x-eye.x)>PERIOD*.5:
 			x += PERIOD*roundf((eye.x-x)/PERIOD)
 			speed[i] = 0.
+			if zone==0 and i==1:
+				wait=0.
+				served=false
 		var p := Vector3(x,-.085,ALIGN*s)
 		var gap := clearance(p,eye,s)
+		if i==1 and zone==0 and not served:
+			var to_bay: float=x-city.bus.NORTH_X-city.bus.DOOR
+			if to_bay>=-.001:
+				gap=minf(gap,maxf(0.,to_bay))
+				if to_bay<.002:
+					wait+=delta
+					if wait>=3.8: served=true
+			coach.shader.set_shader_parameter("slide",smoothstep(0.,.45,wait)*(1.-smoothstep(3.32,3.8,wait)))
 		if i==1 and zone==0 and eye.y<3.3 and absf(eye.z-p.z)<2.1 and (eye.x-x)*s>=0.:
 			gap = minf(gap,maxf(0.,(eye.x-x)*s-4.67))
 		if crossing and (lane-x)*s>=0.:
@@ -295,3 +324,4 @@ func _physics_process(dt: float):
 				stamps = fmod(stamps,.39)
 				for side in [-1.,1.]:
 					climate.contact.wheel_contact(position+p+Vector3(-1.352,0,.86*side),Vector2.RIGHT,.68)
+	city.bus.station_tick()

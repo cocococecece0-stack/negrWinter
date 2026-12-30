@@ -18,6 +18,7 @@ var strides := [0.,0.]
 var powered := false
 var running := false
 var clock := 0.
+var reverse_time:=0.
 var van
 var crane: MeshInstance3D
 var terminal
@@ -73,6 +74,11 @@ func setup(city, flag: int):
 	cargo.append([Vector3(0,6.2,0),Vector3(.6,.46,13.),accent,3])
 	add_child(machine)
 	machine.position.x = 32.
+	if bit==1:
+		van=preload("res://native/transport/service.gd").new()
+		van.yard=true
+		van.models.assign(["freight"])
+		add_child(van)
 	if bit==2:
 		# The moving bridge follows the existing actuator. Keep the original
 		# pedestal collider, interaction distance, workers and cargo beds.
@@ -101,6 +107,7 @@ func setup(city, flag: int):
 func refresh(grid: int, mask: int):
 	powered = (grid & bit)!=0
 	running = (grid & mask & bit)!=0
+	if not running: reverse_time=0.
 	if bit==2:
 		var panel := get_node("Pendant") as MeshInstance3D
 		if panel.material_override: sync_panel(panel.material_override)
@@ -122,7 +129,9 @@ func advance(dt: float, visitor: Vector3):
 	if van: van.yard_step(dt,visitor,running,get_parent().sky.mode==3)
 	if not visible: return
 	if running:
-		clock = fmod(clock+dt,12.)
+		var back:=minf(dt,reverse_time)
+		reverse_time-=back
+		clock = fposmod(clock+dt-2.*back,12.)
 		var travel := 5.5*sin(clock*TAU/12.)
 		machine.position.x = 32.+travel
 		if crane:

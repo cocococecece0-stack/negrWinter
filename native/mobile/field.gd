@@ -103,6 +103,14 @@ func available(key: String) -> bool:
 func sync(arrival := false):
 	if not scene or scene.mission==null or not scene.districts: return
 	chart.sync(scene,book)
+	var city=scene.districts
+	if city.bus.riding:
+		chart.aboard=true
+		chart.door=""
+		chart.can_break=false
+		chart.status=city.status()
+		book.action=""
+	if city.journey.controls_time() or city.journey.machine(): chart.can_rewind=true
 	if session!=chart.region or last_ride!=chart.aboard:
 		# Walking between Morozov districts changes the map label, not the finger owners.
 		var walking: bool = (not arrival and not last_ride and not chart.aboard
