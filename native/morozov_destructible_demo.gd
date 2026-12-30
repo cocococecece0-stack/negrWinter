@@ -30,6 +30,7 @@ func _ready() -> void:
 	if not world.transient and save_slot=="slot_01":
 		save_slot = preload("res://native/campaign/slots.gd").current()
 	world.save_slot = save_slot
+	preload("res://native/campaign/slots.gd").protect(world)
 	world.name = "WorldState"
 	add_child(world)
 	_make_environment()

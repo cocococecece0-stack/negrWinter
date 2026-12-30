@@ -30,6 +30,28 @@ func _initialize():
 		book.attach(world)
 	assert(book.ending()=="stay" and book.id()=="free" and book.data.log.size()==20)
 	assert(world.events.is_empty() and world.progress.relays==3)
+	for field in ["schema","log","sequence","trust","choices","paths","episode","flags"]:
+		var broken: Dictionary = book.data.duplicate(true)
+		broken[field] = ["damaged"]
+		assert(not M.valid(broken),field)
+	var old: Dictionary = book.data.duplicate(true)
+	old.erase("schema")
+	assert(M.valid(old))
+	old.choices.rift = "2"
+	assert(not M.valid(old))
+	assert(OS.get_environment("XDG_DATA_HOME").contains("campaign-"))
+	world.transient = false
+	world.save_slot = "ticket_guard_test"
+	world.progress[M.KEY] = old
+	assert(world.save_world())
+	var path: String = world._save_path()
+	var original := FileAccess.get_file_as_string(path)
+	preload("res://native/campaign/slots.gd").protect(world)
+	book = M.new()
+	book.attach(world)
+	assert(book.locked and world.transient and not book.decide("spool",0,"spool"))
+	world.progress.clear()
+	assert(world.save_world() and FileAccess.get_file_as_string(path)==original)
 	world.free()
 	print("PASS ledger order, choice guard, symbol retry, protected route, JSON and EN/RU keys")
 	quit()

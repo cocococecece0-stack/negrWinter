@@ -11,29 +11,57 @@ var locked := false
 const SIDE := {"rooms":["flat","work","shop"],"coach":["late"],"catalogue":["coffee","model"],
 	"crossing":["water"],"shift":["rescue","lost"],"press":["walk"],"peal":["letter"],"answer":ENDINGS}
 
+static func integer(value, lo: int, hi: int) -> bool:
+	return (value is int or value is float) and is_finite(value) and value>=lo and value<=hi and floor(value)==value
+
+# PR102 has no schema member. JSON round trips integers as floats.
+static func valid(raw) -> bool:
+	if not raw is Dictionary or not integer(raw.get("schema",1),1,1): return false
+	if raw.get("episode") not in E.ORDER+["free"]: return false
+	for field in ["flags","choices","trust","paths","checkpoint"]:
+		if not raw.get(field) is Dictionary: return false
+	if not raw.get("log") is Array or not raw.get("relaxed") is bool: return false
+	if not integer(raw.get("sequence"),0,3) or not integer(raw.get("act"),0,3): return false
+	if not raw.get("notice","") is String or not raw.get("scene","") is String: return false
+	for name in raw.trust:
+		if not integer(raw.trust[name],-32,32): return false
+	for name in raw.choices:
+		if not E.CHOICES.has(name) or not integer(raw.choices[name],0,E.CHOICES[name].size()-1): return false
+	var required := E.ORDER.size() if raw.episode=="free" else E.ORDER.find(raw.episode)
+	for i in E.ORDER.size():
+		var done: bool = raw.choices.has(E.ORDER[i]) or (i==6 and raw.choices.has("late"))
+		if done!=(i<required): return false
+	if raw.choices.has("late") and raw.choices.has("coach"): return false
+	if raw.episode=="peal" and raw.sequence>2: return false
+	if raw.choices.has("express") and (not integer(raw.paths.get("first"),1,2) or raw.paths.first!=1+raw.choices.express): return false
+	if raw.choices.has("rift"):
+		var end: String = ENDINGS[int(raw.choices.rift)]
+		if (not raw.paths.get("ending") is String or raw.paths.ending!=end) or (raw.flags.has("epilogue")!=raw.choices.has(end)): return false
+	if raw.choices.has("breach") and (not raw.flags.has("echo")): return false
+	if raw.flags.has("actual_first") and not integer(raw.flags.actual_first,1,2): return false
+	for name in ["gap","restore"]:
+		if raw.flags.has(name) and not raw.flags[name] is String: return false
+	if raw.log.size()!=raw.choices.size(): return false
+	var seen := {}
+	for entry in raw.log:
+		if not entry is Dictionary or entry.get("scene") not in E.ORDER: return false
+		if entry.get("line") not in preload("lines.gd").LINES or seen.has(entry.line): return false
+		if not integer(entry.get("choice"),0,2): return false
+		seen[entry.line] = true
+	return true
+
 func attach(host):
 	world = host
-	var raw = world.progress.get(KEY)
-	if raw==null: return
-	locked = true
-	if not raw is Dictionary or not raw.get("episode","") in E.ORDER+["free"]:
-		error = "Неизвестная версия истории. Исходный слот сохранён."
+	locked = world.has_meta("ticket_read_only")
+	if locked:
+		error = "Слот повреждён или новее игры. Запись отключена. Выберите другой слот."
 		return
-	for field in ["flags","choices","trust","paths","checkpoint"]:
-		if not raw.get(field) is Dictionary:
-			error = "Не удалось прочесть историю. Выберите другой слот."
-			return
-	if not raw.get("log") is Array or not raw.get("relaxed") is bool:
-		error = "Не удалось прочесть журнал. Выберите другой слот."
+	if not world.progress.has(KEY): return
+	var raw = world.progress[KEY]
+	if not valid(raw):
+		locked = true
+		error = "Не удалось прочесть историю. Выберите другой слот."
 		return
-	for entry in raw.log:
-		if not entry is Dictionary or entry.get("scene") not in E.ORDER or entry.get("line") not in preload("lines.gd").LINES:
-			error = "Запись из другой версии. Выберите другой слот."
-			return
-	if raw.episode in ["answer","credits","free"] and int(raw.choices.get("rift",-1)) not in [0,1,2]:
-		error = "Повреждён ответ Архива. Выберите другой слот."
-		return
-	locked = false
 	data = raw
 
 func id() -> String:
@@ -55,6 +83,8 @@ func harmony() -> bool:
 	return (flag("water") or flag("walk")) and pick("shift")==1 and trust("jun")>0 and trust("vera")>0 and flag("flat")
 
 func write(next: Dictionary) -> bool:
+	if locked: return false
+	next.schema = 1
 	world.progress[KEY] = next
 	if not world.save_world():
 		if data.is_empty(): world.progress.erase(KEY)
@@ -82,7 +112,7 @@ func _bond(next: Dictionary, person: String, amount: int):
 	next.trust[person] = int(next.trust.get(person,0))+amount
 
 func decide(event: String, choice: int, line: String) -> bool:
-	if event not in E.CHOICES or choice<0 or choice>=E.CHOICES[event].size(): return false
+	if locked or line not in preload("lines.gd").LINES or event not in E.CHOICES or choice<0 or choice>=E.CHOICES[event].size(): return false
 	if data.is_empty() and (event!="spool" or locked): return false
 	var next := data.duplicate(true)
 	if data.is_empty():
@@ -94,6 +124,10 @@ func decide(event: String, choice: int, line: String) -> bool:
 	if event in ENDINGS and event!=ending(): return false
 	if event=="answer" and not flag("epilogue"): return false
 	if event!="peal" and next.choices.has(event): return false
+	# Capture the state before a decision in the *same* world write.
+	if E.CHOICES[event].size()>1 and event!="peal":
+		next.checkpoint = {"episode":episode,"choice":choice,"event":event,"facts":next.flags.duplicate(),
+			"paths":next.paths.duplicate(),"answers":next.choices.duplicate(),"trust":next.trust.duplicate()}
 	next.scene = line
 	next.phase = "after"
 	next.notice = ""

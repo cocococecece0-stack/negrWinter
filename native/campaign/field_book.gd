@@ -145,7 +145,10 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 	if optional: G.text(ui,q+Vector2(31,306),"По желанию · "+optional[0],w-62,17,G.GOLD)
 	var menu := ["START" if m.data.is_empty() else "FOLLOW","SIDE"]
 	var labels := ["Включить" if m.data.is_empty() else "Вести", "Поручения"]
-	if not ui.chart.aboard and not scene.world.transient:
+	if m.locked:
+		menu.pop_front()
+		labels.pop_front()
+	if not ui.chart.aboard and (not scene.world.transient or m.locked):
 		menu.append("SLOTS")
 		labels.append("Слоты")
 	_row(ui,q,w,327.,menu,labels)

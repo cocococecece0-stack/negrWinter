@@ -518,9 +518,6 @@ func answer(number: int, accept := false) -> bool:
 			confirm = number
 			hint = "Решение останется в памяти после Отката."
 			return false
-		if not memory.checkpoint(event,number):
-			hint = memory.error
-			return false
 	var line: String = opened.line
 	if event=="archive":
 		if not city.chapter.use(number==1) or city.chapter.stage!=3:
