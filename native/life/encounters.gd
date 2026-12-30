@@ -30,6 +30,9 @@ const ROWS := {
 		["19",Vector3(12032,.757,-20.3),"Кассета без конца",preload("encounters/tape.gd")]
 	],
 	10:[
+		["30",Vector3(16200,-.10,70),"Похороны манекена",preload("encounters/tailors.gd")],
+		["28",Vector3(16156,31.90,26.5),"Исповедь на колокольне",preload("encounters/belfry.gd")],
+		["26",Vector3(15983.86,-.10,78.53),"Аукцион просроченных снов",preload("encounters/dreams.gd")],
 		["25",Vector3(16082.84,1.086,86.41),"Часовая стрелка против хода",preload("encounters/hour.gd")],
 		["29",Vector3(16217.2,1.086,93.41),"Картограф без лица",preload("encounters/imprint.gd")]
 	],
@@ -89,6 +92,9 @@ func tick():
 	var row := []
 	for r in ROWS.get(district,[]):
 		if r[0]=="29" and life.scene.districts.night_city.streets.delivery<3: continue
+		if r[0]=="28":
+			var tower = life.scene.districts.night_city.tower
+			if not tower or not tower.visible or tower.riding or p.y<30.: continue
 		var d := p.distance_squared_to(r[1])
 		if active and active.id==r[0]: d *= .8
 		if d<nearest:

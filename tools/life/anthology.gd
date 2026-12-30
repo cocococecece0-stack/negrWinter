@@ -25,7 +25,7 @@ func _run():
 		world.save_slot = slot if resume else "anthology_origin"
 		check(world.load_world(),"load")
 		world.save_slot = slot
-		for f in [north,lagoon,quays]:
+		for f in [north,lagoon,quays,rites]:
 			if not args.has("--city") or args.has(str(f.get_method())): await f.call()
 		if not resume: check(world.save_world(),"save")
 	print("ANTHOLOGY resume=",resume," actions=",actions," results=",results," checks=",checks," issues=",issues.size())
@@ -151,3 +151,58 @@ func quays():
 			await ticks(131)
 		await input_at("foot" if branch else "mirror")
 	back()
+
+func rites():
+	await route(10,"26",Vector3(6,0,-4),Vector3(1.85,0,-1.32),0)
+	if not resume:
+		await input_at("lamp",false,54)
+		await ticks(93)
+		await input_at("lamp",true)
+		check(director.active.seen==1,"observed substitution")
+		await input_at("lamp",false,56)
+		await ticks(92)
+		await stride_to(Vector3(1.65,0,0))
+		await input_at("left" if branch else "right")
+	back()
+	city.night_city.visit(1)
+	var tower = city.night_city.tower
+	var state: int = tower.bits
+	await spawn(Vector3(16128,0,21.5))
+	await go(Vector3(16146,0,21.5))
+	await lift_trip(true)
+	await go(Vector3(16146,32,26.37))
+	await go(Vector3(16154,32,26.37))
+	await go(Vector3(16154,32,24.82))
+	await go(Vector3(16156,32,24.82))
+	await ticks(12)
+	check(director.active and director.active.id=="28","upper landing")
+	if not resume:
+		await input_at("name",false,96)
+		await input_at("name",true)
+		check(director.active.seen==1,"remember name")
+		await input_at("letter" if branch else "bell")
+	back()
+	check(state==tower.bits,"unchanged campaign")
+	await go(Vector3(16154,32,24.82))
+	await go(Vector3(16154,32,26.37))
+	await go(Vector3(16146,32,26.37))
+	await go(Vector3(16146,32,21.5))
+	await lift_trip(false)
+	await route(10,"30",Vector3(9,0,-8),Vector3(0,0,-1.5),2)
+	if not resume:
+		check(director.active.shield,"shield")
+		await input_at("wax")
+		await stride_to(Vector3(4.36,0,-1.62))
+		await ticks(246)
+		await input_at("ribbon" if branch else "tailor")
+	back()
+
+func lift_trip(up: bool):
+	var tower = city.night_city.tower
+	if branch: keyboard(KEY_E)
+	else: tap("USE")
+	await ticks(16)
+	check(tower.riding,"boarding")
+	await ticks(381)
+	print("LIFT ",p.position," ",tower.riding)
+	check(not tower.riding and p.is_on_floor() and absf(p.position.y-(32.8 if up else .8))<.28,"lift floor")
