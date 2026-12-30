@@ -210,6 +210,18 @@ func say(event: String, choice:=0, cancel_first:=false):
 	var before: String = save.id()
 	var lens: float = p.camera.fov
 	if event in ["archive","rift"]:
+		if deep:
+			var start: Vector2=ui.size*pad.ACTIONS.USE
+			finger(start,true,5)
+			var moved:=InputEventScreenDrag.new()
+			moved.index=5
+			moved.position=start+Vector2(55,0)
+			moved.relative=Vector2(55,0)
+			root.push_input(moved,true)
+			finger(start,false,5)
+			await frames()
+			assert(not paused and save.id()==before and story.opened.is_empty())
+			assert(frozen==JSON.stringify(save.data))
 		await act("USE")
 	else: await extra()
 	assert(paused and ui.sheet=="LINE" and not story.opened.is_empty())
@@ -219,6 +231,13 @@ func say(event: String, choice:=0, cancel_first:=false):
 		assert(not paused and is_equal_approx(lens,p.camera.fov) and save.id()==before and story.opened.is_empty())
 		await sync()
 		await extra()
+	if event in ["window","compare"]:
+		assert(ui.book.inspection.kind==event)
+		await button("CH2")
+		assert(ui.book.inspection.tried and frozen==JSON.stringify(save.data))
+		await button("CH1" if event=="window" else "CH0")
+		await button("CH2")
+		assert(ui.book.inspection.kind=="" and frozen==JSON.stringify(save.data))
 	await button("CH"+str(choice))
 	if story.confirm>=0:
 		assert(paused and save.id()==before and frozen==JSON.stringify(save.data))
@@ -226,6 +245,8 @@ func say(event: String, choice:=0, cancel_first:=false):
 			await button("NO")
 			assert(story.confirm<0 and frozen==JSON.stringify(save.data))
 			await button("CH"+str(choice))
+		if event in ["archive","rift","shift","passenger"]:
+			await frames(ceili(.36*rate))
 		await button("KEEP")
 	assert(not paused and ui.sheet=="" and story.opened.is_empty() and pad.touches.is_empty())
 	if event!="visit" and save.id()!=before:
@@ -255,6 +276,14 @@ func _north():
 		assert(not paused and save.data.is_empty())
 		await act("VIEW")
 		assert(not p.shoulder.enabled)
+	if other and deep:
+		await extra()
+		await button("LANG")
+		await button("LENS")
+		await frames(18)
+		assert(ui.book.steady and ui.book.language=="en" and story.snapshot("en").answers[0]=="Knock twice")
+		assert(is_equal_approx(p.camera.fov,story.fov))
+		await button("CLOSE")
 	await say("spool",int(other),true)
 	assert(game.get_node("Weather").mode==2)
 	await arrive(Vector3(-2,1,-7))
@@ -322,7 +351,7 @@ func _north():
 		await frames(4)
 		assert(not paused and story.opened.is_empty() and save.id()=="passenger")
 		await meet(0)
-	await say("passenger",int(other),true)
+	await say("passenger",2 if recover else int(other),true)
 	for district in [0,5 if other else 1,3]:
 		if c.district!=district: await travel(district)
 		await arrive(c.relay(district)+Vector3.UP)
@@ -391,9 +420,33 @@ func _capital():
 		await process_frame
 	assert(save.flag("on_air"))
 	if deep:
+		assert(story.aisle.active)
+		var local: Vector3=p.global_basis.inverse()*Vector3.BACK
+		var swipe:=InputEventScreenDrag.new()
+		swipe.index=3
+		swipe.position=ui.stick_pos+Vector2(local.x,local.z)*pad.stick_radius(ui.size)
+		finger(ui.stick_pos,true,3)
+		root.push_input(swipe,true)
+		await frames(rate)
+		finger(ui.stick_pos,false,3)
+		await tap(ui.size*pad.ACTIONS.USE)
+		await frames(rate)
+		assert(story.aisle.sit>.99 and story.aisle.sitting)
+		var saved_seat: Vector3=a.exchange.interior.to_local(p.global_position)
 		await reopen()
 		a=c.chapter
 		assert(a.direction==a.exchange.RIDING and save.id()=="coach")
+		assert(story.aisle.sitting and story.aisle.sit>.99)
+		assert(a.exchange.interior.to_local(p.global_position).distance_to(saved_seat)<.05)
+		print("RESUME bench at ",saved_seat)
+	if recover:
+		assert(story.cached.event=="listen")
+		for tick in rate*39:
+			if a.direction==0: break
+			await process_frame
+		await sync()
+		assert(a.direction==0 and story.cached.line=="echo" and save.id()=="coach")
+		print("MISSED coach recovered from the door speaker")
 	await say("listen")
 	if other: await say("late")
 	else: await say("coach",1,true)
@@ -462,12 +515,17 @@ func _canal():
 	if not other and not walk: await say("water")
 	await frames(ceili(port.DURATION*.38*rate))
 	assert(story.companion and story.companion.get_parent()==port)
-	await say("beacon")
+	if not recover: await say("beacon")
 	if deep:
 		await reopen()
 		port=c.canal.port(c)
 		assert(port.aboard and save.flag("beacon"))
 	await frames(ceili(port.DURATION*.65*rate)+8)
+	if recover:
+		await sync()
+		assert(not save.flag("beacon") and story.cached.line=="shore")
+		await say("beacon")
+		print("MISSED ferry recovered on the correct bank")
 	assert(story.companion.landed and story.companion.position.z*port.from_side>=11.9)
 	if deep:
 		var pier: Vector3=p.position
@@ -497,6 +555,7 @@ func _canal():
 		assert(c.line.aboard and save.id()=="shift")
 	await frames(ceili(c.line.TIME*rate)+4)
 	assert(not c.line.aboard)
+	assert(save.data.flags.arrival==(2 if yard else 1))
 	await _stop(11980,z)
 	if recover:
 		assert(c.line.grid!=save.data.paths.first)

@@ -38,6 +38,7 @@ static func valid(raw) -> bool:
 		var end: String = ENDINGS[int(raw.choices.rift)]
 		if (not raw.paths.get("ending") is String or raw.paths.ending!=end) or (raw.flags.has("epilogue")!=raw.choices.has(end)): return false
 	if raw.choices.has("breach") and (not raw.flags.has("echo")): return false
+	if raw.flags.has("arrival") and not integer(raw.flags.arrival,1,2): return false
 	if raw.flags.has("actual_first") and not integer(raw.flags.actual_first,1,2): return false
 	for name in ["gap","restore"]:
 		if raw.flags.has(name) and not raw.flags[name] is String: return false
@@ -197,9 +198,9 @@ func decide(event: String, choice: int, line: String) -> bool:
 			next.flags["version"] = choice
 			next.notice = "Семён проверит твою версию по списку."
 		"passenger":
-			_bond(next,"semyon",1 if choice==0 else -1)
+			_bond(next,"semyon",[1,-1,0][choice])
 			next.paths["signed"] = choice==0
-			next.notice = "Вера узнает Лику. Семён вычеркнут." if choice==0 else "Билет у Семёна. Лика осталась у двери."
+			next.notice = ["Вера узнает Лику. Семён вычеркнут.","Билет у Семёна. Лика осталась у двери.","Семён не заполнил строку. Остались два прокола."][choice]
 		"receiver":
 			if choice!=1: return false
 			next.paths["train"] = true

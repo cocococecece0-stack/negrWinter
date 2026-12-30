@@ -1,0 +1,246 @@
+talk spool 0 cancel
+go -7 19
+go -7 -7
+go -2 -7
+go -7 -7
+go -7 12
+look -5 1.2 12
+use
+go -7 3
+go -4.98 3
+look -5.1 1.4 1
+use BREAK
+talk under
+use REWIND
+talk breach
+go -7 3
+go -7 .8
+go -15 .8
+look -15 1.3 -.5
+use
+wait .6
+go -15 -2.5
+go -13.2 -2.9
+desk 0
+use
+talk flat
+wait .6
+desk 0
+use REWIND
+go -15 -2.5
+go -15 .8
+go -7 .8
+go -7 14
+go 15 14
+go 15 10.4
+look 15 1.3 8.5
+use
+wait .6
+go 15 6.5
+go 16.8 6.1
+desk 2
+use
+talk work
+talk rooms 1
+go 15 6.5
+go 15 14
+go 7 14
+go 7 19
+go 3.6 19
+map 0
+go -12.1 28.55
+look -13.44 .72 27.216
+talk window
+person 0
+talk passenger 0 cancel
+relay
+map 1
+relay
+map 3
+relay
+talk receiver 1
+map 8
+person 1
+talk reader
+go 7986.75 36.96
+use
+station
+talk listen
+talk coach 1 cancel
+home
+wait .5
+go 7985 33
+go 7985 14.5
+go 7971 11
+go 7971 30.25
+use
+use
+use
+use
+talk compare 1 cancel
+talk catalogue 1
+go 7971 11
+go 8000 11
+go 8000 26
+relay
+go 8000 26
+go 8000 -94
+use
+wait 5
+go 8000 -103
+go 8100 -103
+go 8100 -100
+talk archive 0 cancel
+talk source
+map 9
+go 12000 18
+go 12003.25 18
+go 12026 31
+go 12034 34
+talk lantern 1 cancel
+go 12026 31
+go 12026 12
+use
+talk water
+wait 1.7
+talk beacon
+wait 3.5
+talk signal 1
+talk crossing
+go 12026 -13
+go 12038 -13
+wait 3
+crew
+go 12100 -13
+go 12100 -18
+go 12100 13
+go 12200 13
+go 12200 18
+go 12200 13
+go 12010 13
+go 12011.4 32
+use
+wait 2
+talk express 1
+wait 8.5
+go 11980 300
+use
+go 12024 300
+use
+talk rescue
+go 12004.6 300
+use
+wait 10.4
+go 12004.6 32
+use
+wait 10.4
+go 11980 -300
+use
+go 12004.6 -300
+use
+wait 10.4
+go 12008 32
+use
+wait .4
+talk shift 1 cancel
+map 10
+go 16009 33
+go 16009 23
+go 16009 70
+go 16000 70
+go 16000 87.5
+use
+go 16000 70
+go 16009 70
+go 16009 23
+go 16000 12
+use
+go 16000 -31
+use
+go 16109 33
+go 16109 70
+go 16100 70
+go 16100 87.5
+use
+go 16100 70
+go 16109 70
+go 16109 25
+go 16089 18
+use
+go 16100 10
+go 16100 -31
+use
+go 16209 33
+go 16209 70
+go 16200 70
+go 16200 87.5
+use
+use
+go 16200 70
+go 16100 70
+go 16100 87.5
+use
+go 16100 70
+go 16000 70
+go 16000 87.5
+use
+talk ink
+person 3
+talk press 1
+go 16000 70
+go 16100 70
+go 16109 70
+go 16109 21.5
+go 16146 21.5
+use
+wait 6.5
+go 16146 14
+go 16150 14
+go 16150 -42.5
+use
+go 16150 14
+go 16146 14
+go 16146 28
+go 16150 28
+go 16150 85.5
+use
+use
+talk mirror
+go 16150 28
+go 16158 28
+go 16158 21.5
+use
+go 16155 17.5
+talk peal
+go 16155 25.5
+talk peal 2
+go 16158 21.5
+talk peal 1
+go 16155 17.5
+talk peal
+go 16155 14
+go 16146 14
+go 16146 21.5
+use
+wait 6.4
+go 16100 21.5
+go 16100 -31
+use
+go 16211 10
+use
+go 16200 8
+go 16200 -31
+talk rift 2 cancel
+talk chorus
+go 16200 38
+use
+go 16100 21.5
+go 16146 21.5
+use
+wait 6.4
+go 16142 21.5
+use
+go 16150 15.5
+use
+talk answer
+talk credits

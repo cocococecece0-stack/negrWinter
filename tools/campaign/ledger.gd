@@ -3,7 +3,9 @@ const E = preload("res://native/campaign/episodes.gd")
 const M = preload("res://native/campaign/memory.gd")
 const L = preload("res://native/campaign/lines.gd")
 func _initialize():
+	const EN=preload("res://native/campaign/english.gd")
 	for key in E.CHOICES:
+		assert(EN.ACTIONS.has(key) and EN.ACTIONS[key].size()==E.CHOICES[key].size())
 		if key=="rescue": continue
 		assert(L.LINES.has(key) and E.PEOPLE.has(L.LINES[key][0]))
 		assert(L.text(key).length()>8 and L.text(key,"en").length()>8)
