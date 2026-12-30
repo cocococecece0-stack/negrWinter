@@ -1,0 +1,56 @@
+name: QA story actual gameplay previews
+on:
+  push:
+    branches: ['qa/pr115-story-visual-20261230']
+    paths: ['.github/workflows/qa-story-visual.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2 and software graphics
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip' | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers ffmpeg
+      - name: Import and capture real rendered frames
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export QA_DIR="$PWD/docs/qa/story115-preview"
+          mkdir -p "$QA_DIR"
+          printf '%s\n' '0a151e0e6d1a15d47c4c7521f3ab66e1d2f5c0a1' > "$QA_DIR/source.txt"
+          timeout 2700 godot --headless --editor --path . --import >/tmp/qa-import.log 2>&1 || { tail -80 /tmp/qa-import.log; exit 1; }
+          result=0
+          set +e
+          export XDG_DATA_HOME="$(mktemp -d /tmp/campaign-XXXXXX)" XDG_CONFIG_HOME="$XDG_DATA_HOME" MALLOC_ARENA_MAX=2
+          for act in spool reader lantern press; do
+            timeout 600 xvfb-run -a godot --path . --rendering-method mobile --fixed-fps 30 --audio-driver Dummy --disable-vsync --disable-render-loop --resolution 960x540 --script tools/qa/story115_preview.gd -- --touch --story-test --hz30 --draw-live --together --split >"$QA_DIR/$act.log" 2>&1
+            st=$?
+            tail -45 "$QA_DIR/$act.log"
+            if [ "$st" -ne 0 ]; then result=$st; break; fi
+          done
+          set -e
+          echo "$result" > "$QA_DIR/exit.txt"
+          git config user.name 'negrWinter QA'
+          git config user.email 'qa@users.noreply.github.com'
+          git add "docs/qa/story115-preview"
+          git commit -m 'QA actual story gameplay preview [skip ci]'
+          git push origin HEAD:refs/heads/qa/pr115-story-visual-20261230
+          test "$result" = 0
+          test "$(find "$QA_DIR" -name '*.jpg' | wc -l)" -ge 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: story-real-preview
+          path: docs/qa/story115-preview
