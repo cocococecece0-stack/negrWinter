@@ -9,7 +9,7 @@ const GT={
 	"track":.814,"front":-1.475,"rear":1.227,"radius":.328,
 	"hinge":Vector3(.875,.69,-.823),"width":1.29,
 	"column":Vector3(-.379,.891,-.403),"eye":Vector3(-.379,1.156,.069),
-	"blade":Vector3(.31,.933,-1.016),"slope":.81,
+	"blade":Vector3(.31,.981,-.893),"slope":1.042,
 	"nose":Vector3(.66,.66,-2.10),"seat":Vector3(-.379,.228,.064),
 	"extent":Vector3(1.075,1.52,2.25),"mass":1580.,"drive":.28,"power":1.
 }
@@ -26,6 +26,11 @@ func _read(far: bool):
 	var tier: String="far" if far else ("mobile" if Visual.mobile() else "pc")
 	var donor: Node=load(spec.root+tier+".glb").instantiate()
 	parts.clear()
+	var kit := fittings(tier)
+	for key: String in kit:
+		if key in ["Relay","Ferry","Exchange","Express","Belfry"]: continue
+		if key in ["Hold","Belts","Drawer","Trunk"] and spec.key!="courier": continue
+		parts[key] = kit[key]
 	for p: MeshInstance3D in donor.find_children("*","MeshInstance3D",true,false):
 		parts[str(p.name)]=p.mesh
 	donor.free()
@@ -47,18 +52,20 @@ func _process(dt: float):
 	var camera:=get_viewport().get_camera_3d()
 	if not camera: return
 	var gap:=camera.global_position.distance_squared_to(global_position)
-	var far: bool=not car.occupied and not car.swinging and gap>(36.*36. if distant else 46.*46.)
+	var far: bool=not car.occupied and not car.swinging and not extended() and gap>(36.*36. if distant else 46.*46.)
 	if far!=distant: set_far(far)
 
 func set_far(value: bool):
 	if distant==value: return
 	distant=value
 	_read(value)
+	_maps(value)
 	for m in instances:
 		m.mesh=parts.get(str(m.name))
 		if m.name.begins_with("Rim"):
 			# Older far tyres have asymmetric bounds after simplification.
 			m.position.y=-m.mesh.get_aabb().position.y-car.Handling.RADIUS
+			m.get_parent().get_child(1).position.y = m.position.y
 	for group in car.blades+car.pedals+[car.gauge]: group.visible=not value
 
 func build(vehicle,model: Dictionary):
@@ -68,16 +75,19 @@ func build(vehicle,model: Dictionary):
 	live.name="Chassis"
 	add_child(live)
 	_read(false)
-	lining.albedo_texture=load(spec.root+"liner.png")
-	lining.normal_enabled=true
-	lining.normal_texture=load(spec.root+"liner_gl.png")
-	lining.orm_texture=load(spec.root+"liner_orm.png")
-	lining.ao_enabled=true
+	var mount: Array = MOUNTS[spec.key]
+	fabric = finish(Color(mount[3]),Color(mount[4]))
+	_maps(false)
+	screen.shader = preload("res://assets/transport/road/fittings/rain.gdshader")
+	screen.set_shader_parameter("slope",spec.slope)
+	screen.set_shader_parameter("phase",0.)
+	screen.set_shader_parameter("wet",0.)
+	screen.set_shader_parameter("hinge",spec.blade)
 	lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_part("Coach",car.paint,live)
 	_part("Trim",lining,live)
 	if parts.has("Plate"): _part("Plate",car.metal,live)
-	_part("Panes",car.glass,live)
+	_part("Panes",screen,live).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_part("Beam",car.light_material,live)
 	_part("Tail",car.tail_material,live)
 	for side in [-1,1]:
@@ -102,6 +112,9 @@ func build(vehicle,model: Dictionary):
 			car.wheels.append(support)
 			var rim: MeshInstance3D=_part("Rim"+s,lining,support)
 			rim.position.y=spec.radius-car.Handling.RADIUS
+			var brake := _detail("Brake"+s,support)
+			brake.position.y = rim.position.y
+			brake.visibility_range_end = 17.
 		var lamp:=OmniLight3D.new()
 		lamp.position=spec.nose*Vector3(side,1,1)
 		lamp.light_color=Color("e1e9ff")
@@ -115,21 +128,75 @@ func build(vehicle,model: Dictionary):
 	car.column.position=spec.column
 	_part("Steer",lining,car.column)
 	_instruments()
+	if spec.key=="courier": _hold()
+
+# Calibrated against the top of the centre stack, light lens and wheel
+# barrel of each donor. Offsets relative to steering column except optics.
+const MOUNTS := {
+	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","9ce4fa"],
+	"saloon":[Vector3(.436,.088,-.363),Vector3(.659,.681,-2.196),-.7,"69534a","ffdb9c"],
+	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],
+	"country":[Vector3(.43,.224,-.257),Vector3(.789,.892,-1.894),-.62,"6b533f","ffb782"]
+}
+# Cubic centre section and even lateral terms fitted to 13 blade
+# angles on the actual Panes mesh. Units are metres and radians.
+const GLASS := {
+	"pacific":[Vector4(-.89279,1.50695,.47217,-.98890),Vector4(.23801,-.15574,3.07016,-.04881)],
+	"saloon":[Vector4(-1.25035,1.30565,1.25133,-1.06234),Vector4(.41892,.59005,-1.23098,-.26906)],
+	"courier":[Vector4(-2.04905,.91706,.03031,.31613),Vector4(.16003,.06763,-.26095,.02254)],
+	"country":[Vector4(-.92738,1.08204,.19220,.30082),Vector4(.16936,.32272,-.04402,.06274)]
+}
+var wiping: Array[ShaderMaterial] = []
+var details: Array[MeshInstance3D] = []
+var fabric: ShaderMaterial
+var screen := ShaderMaterial.new()
+var last_speed := -1
+var film := 0.
+var instrument: MeshInstance3D
+var shutter: AudioStreamPlayer3D
+
+func _detail(label: String, parent: Node3D, mat: Material = null) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.name = label
+	m.set_meta("source",label)
+	m.mesh = parts[label]
+	m.material_override = mat if mat else fabric
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	details.append(m)
+	return m
+
+func _maps(far: bool):
+	lining.albedo_texture = load(spec.root+"liner.png") if not far or spec.key!="pacific" else null
+	lining.normal_enabled = not far
+	lining.normal_texture = null if far else load(spec.root+"liner_gl.png")
+	lining.orm_texture = null if far else load(spec.root+"liner_orm.png")
+	lining.ao_enabled = not far
+	for m in details:
+		m.mesh = parts.get(m.get_meta("source"))
+	for plate in ["diff","nor_gl","arm"]:
+		fabric.set_shader_parameter(plate,null if far else Atlas.vram_plate("res://assets/interior_world/"+plate+".jpg",plate=="nor_gl"))
 
 func _instruments():
 	var rods=preload("res://native/coupe_model.gd").new()
 	rods.car=car
 	var axis: Vector3=spec.column
-	add_child(car.gauge)
-	car.gauge.position=axis+Vector3(0,.057,-.184)
-	rods.rod([Vector3.DOWN*.008,Vector3.UP*.046],.003,car.tail_material,car.gauge)
+	var mount: Array = MOUNTS[spec.key]
+	instrument = _detail("Instrument",live)
+	instrument.position = axis+mount[0]
+	instrument.rotation.x = -.14
+	instrument.rotation.y = -.23
+	instrument.add_child(car.gauge)
+	car.gauge.position = Vector3(-.067,0,.019)
+	_detail("Pointer",car.gauge)
 	for side in [-1.,1.]:
-		var pedal:=Node3D.new()
-		add_child(pedal)
+		var projector := _detail("Projector",live)
+		projector.position = mount[1]*Vector3(side,1.,1.)
+		projector.rotation.y = mount[2]*side
+		projector.visibility_range_end = 24.
+		var pedal := _detail("BrakePedal" if side<0 else "Throttle",live)
 		car.pedals.append(pedal)
 		pedal.position=axis+Vector3(side*.079,-.298,-.18)
-		rods.rod([Vector3.ZERO,Vector3(0,-.11,.05)],.009,car.metal,pedal)
-		car.box_piece(Vector3(0,-.128,.056),Vector3(.084 if side<0. else .047,.067,.014),car.rubber,pedal)
 		var axis_node:=Node3D.new()
 		axis_node.position=spec.blade*Vector3(side,1.,1.)+Vector3.RIGHT*.132
 		axis_node.rotation.x=spec.slope
@@ -138,5 +205,296 @@ func _instruments():
 		axis_node.add_child(blade)
 		car.blades.append(blade)
 		rods.rod([Vector3.ZERO,Vector3(-.175,.064,0)],.009,car.rubber,blade)
-		rods.rod([Vector3(-.428,.052,0),Vector3(.077,.072,0)],.011,car.rubber,blade)
+		var edge := []
+		for i in 6:
+			var x := lerpf(-.428,.05,i*.2)
+			edge.append(Vector3(x,.069+.04*x,0))
+		rods.rod(edge,.007,car.rubber,blade)
 		rods.batch_materials(blade,[])
+		var w := ShaderMaterial.new()
+		w.shader = preload("res://assets/transport/road/fittings/blade.gdshader")
+		w.set_shader_parameter("profile",GLASS[spec.key][0])
+		w.set_shader_parameter("curve",GLASS[spec.key][1])
+		w.set_shader_parameter("pivot",axis_node.position)
+		w.set_shader_parameter("rise",tan(spec.slope))
+		w.set_shader_parameter("joint",axis_node.basis)
+		wiping.append(w)
+		var strip := blade.get_child(0) as MeshInstance3D
+		strip.material_override = w
+		strip.extra_cull_margin = .23
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sync(0.)
+
+func click():
+	if not shutter:
+		shutter = AudioStreamPlayer3D.new()
+		shutter.stream = preload("res://assets/transport/door.ogg")
+		shutter.volume_db = -17.
+		shutter.max_distance = 14.
+		shutter.unit_size = 3.
+		shutter.tree_exiting.connect(shutter.stop)
+		add_child(shutter)
+	shutter.position = car.leaves[car.swinging].position if car.swinging else Vector3(0,1,2.84)
+	shutter.pitch_scale = .87 if spec.key=="courier" else 1.12
+	shutter.play()
+
+func sync(dt: float):
+	pilot(car.occupied and not car.swinging)
+	var speed := clampi(roundi(absf(car.velocity)*3.6),0,999)
+	if last_speed!=speed:
+		fabric.set_shader_parameter("kmh",speed)
+		last_speed = speed
+	if car.damp or film>0.:
+		film = move_toward(film,1. if car.damp and not covered else 0.,dt*(1.4 if car.damp and not covered else .48))
+		screen.set_shader_parameter("wet",film)
+		screen.set_shader_parameter("phase",car.sweep)
+		for i in wiping.size():
+			var blade: Node3D = car.blades[i]
+			wiping[i].set_shader_parameter("joint",blade.get_parent().basis*blade.basis)
+	_sound(dt)
+
+var rain: AudioStreamPlayer3D
+var covered := false
+var shelter_clock := 0.
+var cabin_mix := 0.
+
+func precipitation(dt: float, wet: bool) -> bool:
+	if not wet:
+		shelter_clock = 0.
+		covered = false
+		return false
+	shelter_clock -= dt
+	if shelter_clock<=0.:
+		covered = false
+		shelter_clock = .12
+		var at: Vector3 = car.position+Basis(Vector3.UP,car.heading)*Vector3(0,spec.extent.y,spec.blade.z*.65)
+		for entry in car.city.solids:
+			var b: AABB = entry[0]
+			if b.position.y<=at.y or b.position.y>at.y+14.: continue
+			if b.size.x<1. or b.size.z<1.: continue
+			if b.has_point(Vector3(at.x,b.position.y,at.z)) and entry[1].visible:
+				covered = true
+				break
+	return not covered
+
+func _sound(dt: float):
+	if not car.occupied:
+		if rain: rain.stop()
+		cabin_mix = 0.
+		return
+	cabin_mix = move_toward(cabin_mix,float(car.cockpit),dt*4.)
+	var target: bool = car.damp and not covered and not get_viewport().disable_3d
+	if target and not rain:
+		rain = AudioStreamPlayer3D.new()
+		rain.position = spec.eye+Vector3.UP*.18
+		rain.stream = load("res://assets/environment_sfx/roof.ogg")
+		rain.unit_size = 3.
+		rain.max_distance = 16.
+		rain.volume_db = -60.
+		rain.tree_exiting.connect(rain.stop)
+		add_child(rain)
+	if rain:
+		var level := lerpf(-29.,-19.,cabin_mix) if target else -60.
+		rain.volume_db = move_toward(rain.volume_db,level,dt*72.)
+		if target and not rain.playing: rain.play()
+		if not target and rain.volume_db<=-59.: rain.stop()
+	var cutoff := lerpf(6200.,2200.,cabin_mix)
+	var load := clampf(absf(car.velocity)/24.,0.,1.)
+	if car.audio.motor:
+		car.audio.motor.volume_db = -22.+load*6.-cabin_mix*4.
+		car.audio.motor.attenuation_filter_cutoff_hz = cutoff
+	if car.audio.contact:
+		car.audio.contact.volume_db = -30.+load*13.+(4. if car.damp else 0.)-cabin_mix*6.
+		car.audio.contact.attenuation_filter_cutoff_hz = cutoff
+
+const FIT := "res://assets/transport/road/fittings/"
+const Atlas = preload("res://native/morozov_surface_detail.gd")
+
+# The scene donor can be released immediately. Only meshes actually placed
+# on this vehicle and one common set of photo plates remain referenced.
+static func fittings(tier: String) -> Dictionary:
+	var donor: Node = load(FIT+tier+".glb").instantiate()
+	var result := {}
+	for part: MeshInstance3D in donor.find_children("*","MeshInstance3D",true,false):
+		result[str(part.name)] = part.mesh
+	donor.free()
+	return result
+
+static func finish(tint: Color, lamp: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/transport/road/fittings/finish.gdshader")
+	for plate in ["diff","nor_gl","arm"]:
+		mat.set_shader_parameter(plate,Atlas.vram_plate("res://assets/interior_world/"+plate+".jpg",plate=="nor_gl"))
+	mat.set_shader_parameter("trim",tint)
+	mat.set_shader_parameter("light_color",lamp)
+	return mat
+
+# The load travels on a captive slide. Its inertial displacement is local to
+# the tray. One fixed-size state, no detached body or world save registry.
+var gates: Array[Node3D] = []
+var tray: MeshInstance3D
+var trunk: MeshInstance3D
+var belts: MeshInstance3D
+var deployed := false
+var travel := 0.
+var offset := Vector2.ZERO
+var inertia := Vector2.ZERO
+const STROKE := 1.42
+
+func _hold():
+	for side in [-1,1]:
+		var pivot := Node3D.new()
+		pivot.position = Vector3(side*.718,1.42,2.913)
+		live.add_child(pivot)
+		gates.append(pivot)
+		for key: String in ["Coach","Trim","Panes"]:
+			var mat: Material = car.paint if key=="Coach" else (lining if key=="Trim" else car.glass)
+			var section := _detail("Gate"+key+("L" if side<0 else "R"),pivot,mat)
+			section.position = -pivot.position
+	_detail("Hold",live)
+	tray = _detail("Drawer",live)
+	trunk = _detail("Trunk",tray)
+	belts = _detail("Belts",tray)
+	_pose_bay()
+
+func _pose_bay():
+	var angle := 1.612*smoothstep(0.,.62,travel)
+	gates[0].rotation.y = -angle
+	gates[1].rotation.y = angle
+	tray.position = Vector3(0,.729,2.34+1.03*smoothstep(.65,STROKE,travel))
+	trunk.position = Vector3(offset.x,0.,offset.y)
+	belts.visible = car.strapped
+
+func extended() -> bool:
+	return deployed or travel>0.
+
+func reset_bay():
+	if not tray: return
+	travel = 0.
+	deployed = false
+	inertia = Vector2.ZERO
+	offset = Vector2.ZERO
+	_pose_bay()
+
+func load_step(dt: float, acceleration: float, lateral: float):
+	if car.strapped: return
+	inertia += (Vector2(lateral,acceleration).limit_length(15.)-offset*18.-inertia*6.)*dt
+	offset += inertia*dt
+	for i in 2:
+		var bound := .081 if i==0 else .073
+		if absf(offset[i])>bound:
+			offset[i] = signf(offset[i])*bound
+			inertia[i] *= -.16
+	trunk.position = Vector3(offset.x,0.,offset.y)
+
+func _bay_clear(walker: Vector3) -> bool:
+	var local := to_local(walker)
+	if absf(local.x)<1.23 and local.z>2.43 and local.z<4.22 and absf(local.y)<2.3: return false
+	var frame := Basis(Vector3.UP,car.heading)
+	var at: Vector3 = car.position+frame.z*3.295
+	# Full aperture including the inner return of the CARLA door skins.
+	return not car.Handling.blocked(car,at,frame.x,frame.z,Vector3(.994,2.29,.549))
+
+func operate(walker: Vector3) -> bool:
+	if travel>0. and travel<STROKE: return false
+	if deployed and to_local(walker).x<0.:
+		car.strapped = not car.strapped
+		inertia = Vector2.ZERO
+		offset = Vector2.ZERO
+		_pose_bay()
+	else:
+		if not _bay_clear(walker): return false
+		deployed = not deployed
+	click()
+	return true
+
+func advance_bay(dt: float, walker: Vector3):
+	if not extended(): return
+	if walker.distance_squared_to(car.position)>36.: deployed = false
+	var target := STROKE if deployed else 0.
+	if target==travel or not _bay_clear(walker): return
+	travel = move_toward(travel,target,dt)
+	_pose_bay()
+
+# Use the actual campaign suit, helmet and gloves. Share the existing GPU
+# meshes and skin. Only the seated ten-bone pose belongs to the car.
+var driver: Skeleton3D
+var helmet: MeshInstance3D
+var gloves: Array[MeshInstance3D] = []
+var grip_angle := INF
+
+func _wear(source: MeshInstance3D) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = source.mesh
+	part.material_override = source.material_override
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	driver.add_child(part)
+	return part
+
+func _accessory(joint: Node3D) -> MeshInstance3D:
+	for child in joint.get_children():
+		if child is MeshInstance3D: return _wear(child)
+	return null
+
+func _seat(hero):
+	var suit: Skeleton3D = hero.rig
+	driver = Skeleton3D.new()
+	driver.name = "Driver"
+	live.add_child(driver)
+	for i in suit.get_bone_count():
+		driver.add_bone(suit.get_bone_name(i))
+		driver.set_bone_parent(i,suit.get_bone_parent(i))
+		driver.set_bone_rest(i,suit.get_bone_rest(i))
+	driver.reset_bone_poses()
+	var mesh := _wear(hero.rig.mesh_node)
+	mesh.skin = hero.rig.mesh_node.skin
+	mesh.skeleton = ^".."
+	mesh.custom_aabb = AABB(Vector3(-.42,-.28,-.93),Vector3(.84,2.18,1.24))
+	var hip: Vector3 = spec.seat+Vector3(0,.302,-.025)
+	driver.set_bone_pose_position(0,hip)
+	driver.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,-.105))
+	helmet = _accessory(hero.head)
+	helmet.position = hip+Vector3(0,.583,.039)
+	helmet.rotation.x = -.052
+	for i in 2:
+		var side := "L" if i==0 else "R"
+		var thigh := driver.find_bone("Thigh"+side)
+		driver.set_bone_pose_rotation(thigh,Quaternion(Vector3.RIGHT,1.807))
+		driver.set_bone_pose_rotation(driver.find_bone("Shin"+side),Quaternion(Vector3.RIGHT,-1.187))
+		gloves.append(_accessory(hero.arms[i][1]))
+
+func pilot(show_driver: bool):
+	if not show_driver:
+		if driver and driver.visible: driver.hide()
+		return
+	if not driver:
+		var hero = car.get_parent().get("hero")
+		if not hero or not hero.is_node_ready() or not hero.get("rig"): return
+		_seat(hero)
+	driver.show()
+	helmet.visible = not car.cockpit
+	# Slide the grip along the rim at full lock instead of crossing wrists.
+	var angle := clampf(car.column.rotation.z,-.46,.46)
+	if absf(angle-grip_angle)<.002: return
+	grip_angle = angle
+	var spine := driver.get_bone_global_pose(1)
+	for i in 2:
+		var side := "L" if i==0 else "R"
+		var arm := driver.find_bone("UpperArm"+side)
+		var fore := driver.find_bone("Forearm"+side)
+		var shoulder := spine*driver.get_bone_rest(arm).origin
+		var sign_x := -1. if i==0 else 1.
+		var radius: float = parts.Steer.get_aabb().size.x*.46
+		var target: Vector3 = spec.column+Basis(Vector3.BACK,angle)*Vector3(radius*sign_x,.033,.017)
+		var axis := (target-shoulder).normalized()
+		var reach := minf(.576,shoulder.distance_to(target))
+		var rest := driver.get_bone_rest(fore).origin
+		var a := rest.length()
+		var along := (a*a-.29*.29+reach*reach)/maxf(2.*reach,.001)
+		var bend := Vector3(.31*sign_x,-1.,0.).slide(axis).normalized()
+		var elbow := shoulder+axis*along+bend*sqrt(maxf(0.,a*a-along*along))
+		var upper := Basis(Quaternion(rest.normalized(),(elbow-shoulder).normalized()))
+		var glove := Basis(Quaternion(Vector3.DOWN,(target-elbow).normalized()))
+		driver.set_bone_pose_rotation(arm,(spine.basis.inverse()*upper).get_rotation_quaternion())
+		driver.set_bone_pose_rotation(fore,(upper.inverse()*glove).get_rotation_quaternion())
+		gloves[i].transform = Transform3D(glove,elbow)

@@ -106,6 +106,9 @@ func car_action() -> String:
 		if absf(game.car.velocity)>.12: return ""
 		if game.car.corridor(-1,game.hero.position,false).is_empty() and game.car.corridor(1,game.hero.position,false).is_empty(): return ""
 		return "Выйти"
+	var cargo: String = game.car.cargo_action(game.hero.position)
+	if cargo!="": return cargo if game.car_near() else ""
+	if game.car.coach.extended(): return ""
 	if game.car.selector(game.hero.position): return "Сменить авто"
 	return "В машину" if game.car_near() else ""
 
@@ -154,7 +157,7 @@ func refresh():
 			if game.flying: add(KEY_Z,"",right-3.36*d,bottom-2.57*d,d,d)
 			elif game.wall_near(): add(KEY_G,"",right-3.36*d,bottom-2.57*d,d,d)
 			if not car_action().is_empty():
-				add(KEY_E,"Сменить авто" if game.car.selector(game.hero.position) else "Сесть в машину",right-d*4.95,bottom-2.49*d,2.53*d,d)
+				add(KEY_E,car_action(),right-d*4.95,bottom-2.49*d,2.53*d,d)
 		if stick_on_right:
 			center.x = right-(center.x-l)
 			for i in range(first,buttons.size()):

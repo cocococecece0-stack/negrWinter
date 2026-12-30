@@ -11,6 +11,8 @@ var shader := ShaderMaterial.new()
 var coach := false
 var odometer := 0.
 var track := 0.
+const Contact = preload("suspension.gd")
+var spray: Contact.Wake
 var half := 2.31
 var radius := .32
 var lateral := .749
@@ -69,6 +71,7 @@ func assign(zone: int):
 	shader.set_shader_parameter("paint",paint)
 
 func sleep():
+	if spray: spray.clear_marks()
 	visible = false
 	hull.collision_layer = 0
 	sound.silence()
@@ -97,4 +100,13 @@ func advance(p: Vector3, eye: Vector3, step: float, speed: float, braking: bool,
 		var z := global_basis.z
 		var axle := global_position-z*rear
 		for side in [-1.,1.]:
-			climate.contact.wheel_contact(axle+global_basis.x*lateral*side,Vector2(z.x,z.z),.78 if braking else .53)
+			var at: Vector3 = axle+global_basis.x*lateral*side
+			var profile: Vector4 = climate.contact.surface_profile(at)
+			climate.contact.wheel_contact(at,Vector2(z.x,z.z),.78 if braking else .53)
+			if speed>1. and profile.x+profile.y>.12 and profile.z<.77:
+				if not spray:
+					spray = Contact.Wake.new()
+					spray.fx.set_shader_parameter("spray_only",true)
+					add_child(spray)
+				at.y += .022
+				spray.stamp(at,z,-side,profile.x,clampf(speed*.098+(.21 if braking else 0.),.2,1.))
