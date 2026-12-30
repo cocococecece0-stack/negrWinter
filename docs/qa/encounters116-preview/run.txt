@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+NATIVE GRAPHICS Чётко scale=1.0 renderer=mobile
+CAPTURE 01-bakery (960, 442) at (13.00172, 0.925118, -1.757023) encounter 02
+CAPTURE 02-bakery-conversation (960, 442) at (13.00172, 0.925118, -1.757023) encounter 02
+CAPTURE 03-tram-approach (960, 442) at (-1978.36, 0.81017, 7.32) encounter 01
+CAPTURE 04-tram-inside (960, 442) at (-1976.029, 0.81017, 13.11156) encounter 01
+CAPTURE 05-tram-echo (960, 442) at (-1976.029, 0.81017, 13.11156) encounter 01
+CAPTURE 06-heating-main (960, 442) at (2019.0, 0.81017, 4012.7) encounter 04
+CAPTURE 07-floating-kitchen (960, 442) at (12107.0, 0.810156, 11.75) encounter 20
+CAPTURE 08-night-market (960, 442) at (15985.71, 0.800898, 78.53) encounter 26
+CAPTURES complete; actual engine llvmpipe (LLVM 20.1.2, 256 bits)
