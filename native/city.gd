@@ -2,6 +2,7 @@ extends Node3D
 const UP = Vector3.UP
 var batches = {}
 var solids = []
+var rim = preload("unified/rim.gd").new()
 var scans = {}
 var facades = ShaderMaterial.new()
 var pavement = ShaderMaterial.new()
@@ -363,8 +364,10 @@ func _ready():
 			Vector3(rng.randf_range(1, 4), height * .31, 2.2),
 			theta
 		)
-		rock.visibility_range_end = 780
-		var bounds = AABB(p - Vector3(11, 0, 10), Vector3(22, height * .5, 20))
+		rock.visibility_range_end = 1650
+		rim.register(rock)
+		var bounds = rock.transform * rock.get_aabb()
+		rock.set_meta("relief",true)
 		solids.append([bounds, rock])
 	for j in sites.size():
 		var p = sites[j]
@@ -384,8 +387,8 @@ func _ready():
 			ring.rotation.z = k * .73
 			rotors.append(ring)
 	for p in gates:
-		var rock = prop("coast_rocks_03", p - UP * 7, Vector3(1.5, 2.2, 1.2), .5)
-		rock.visibility_range_end = 900
+		var rock = prop("coast_rocks_03", p - UP * 4, Vector3(.78, 1.03, .60), .5)
+		rock.visibility_range_end = 0
 		box(p - UP * .45, Vector3(19, .9, 19), dark)
 		solids.append([AABB(p - Vector3(9.5, 4, 9.5), Vector3(19, 4, 19)), self])
 		portals.append(hoop(p + UP * 3.5, 3.44, aqua))
@@ -408,6 +411,7 @@ func wilderness():
 	shore.set_shader_parameter("normals", texture("coast_rocks_03", "nor_gl"))
 	shore.set_shader_parameter("ground_color",load("res://assets/environment/forest_ground.jpg"))
 	shore.set_shader_parameter("ground_normal",load("res://assets/environment/forest_ground_normal.jpg"))
+	rim.apron(self,shore)
 	for side in [-1, 1]:
 		box(Vector3(0, -.514, 750 * side), Vector3(2160, 1, 660), shore)
 		box(Vector3(750 * side, -.514, 0), Vector3(660, 1, 840), shore)
@@ -444,6 +448,11 @@ func wilderness():
 					stamp(pos + UP * 18 + side * f * 2, Vector3(.8, 36, .8), pale, a)
 					stamp(pos + UP * 36 + side * f * 1.1, Vector3(.42, 5, .42), aqua, .48 * f, v)
 			elif j == 1:
+				# Structural piers bridge the five lit courses. Leave a real
+				# southern entrance aligned with the inner colonnade.
+				if k==0: continue
+				stamp(pos+UP*19.5,Vector3(6.95,39.,5.42),metal,a)
+				solids.append([AABB(pos-Vector3(3.72,0,3.3),Vector3(7.44,40.,6.6)),self])
 				for f in range(5):
 					stamp(pos + UP * (5 + 8 * f), Vector3(8, 5, 6), dark, a)
 					stamp(pos + UP * (8 + 8 * f), Vector3(8, .5, 6), flame, a)

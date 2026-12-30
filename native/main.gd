@@ -425,6 +425,7 @@ func travel(n):
 	hero.show()
 	var p = retreat.BATH_ENTRANCE if n == 6 else (points[n] if n < 5 else city.gates[next_gate] + Vector3(0, 1, 7))
 	hero.position = p
+	city.rim.last_safe = p
 	yaw = 0.
 	pitch = .02 if n == 6 else (.12 if n == 0 else .32)
 	flying = false
@@ -795,6 +796,7 @@ func drive(dt: float, direction: Vector3, brake: bool, boost: bool):
 
 
 func move(dt):
+	if not car.occupied and not car.swinging: city.rim.rescue(self)
 	car.convoy.advance(dt,car,hero.position,weather!=1)
 	if car.swinging:
 		car.passage(dt,hero,cam)
@@ -888,7 +890,7 @@ func move(dt):
 	var dest = p + vel * dt
 	for entry in city.solids:
 		var b: AABB = entry[0]
-		if abs(dest.x - b.position.x) > b.size.x + 1 or not entry[1].visible:
+		if dest.x < b.position.x-.34 or dest.x > b.end.x+.34 or not entry[1].visible or entry[1].has_meta("relief"):
 			continue
 		if (
 			dest.x < b.position.x - .33
@@ -912,11 +914,9 @@ func move(dt):
 		else:
 			dest.z = p.z
 			vel.z = 0
-	if dest.y < 0:
-		dest.y = 0
-		grounded = true
-		vel.y = maxf(0, vel.y)
-	hero.position = dest.clamp(Vector3(-1079, 0, -1079), Vector3(1079, 225, 1079))
+	dest = city.rim.move(self,p,dest)
+	hero.position = Vector3(dest.x,minf(dest.y,225.),dest.z)
+	if dest.y>225.: vel.y=minf(vel.y,0.)
 	if grounded and auto_glide:
 		auto_glide = false
 		flying = false
@@ -950,7 +950,7 @@ func move(dt):
 	end.y = maxf(end.y, .34)
 	for entry in city.solids:
 		var b: AABB = entry[0]
-		if not entry[1].visible or abs(b.get_center().x - base.x) > 35:
+		if not entry[1].visible or entry[1].has_meta("relief") or abs(b.get_center().x - base.x) > b.size.x*.5+7.:
 			continue
 		var hit = b.intersects_segment(base, end)
 		if hit != null:
@@ -962,12 +962,12 @@ func move(dt):
 		if not tracking or (candidate - base).dot(Vector3(vel.x, 0, vel.z)) <= 0.0:
 			for entry in city.solids:
 				var box: AABB = entry[0]
-				if entry[1].visible and abs(box.get_center().x - base.x) <= 35.:
+				if entry[1].visible and not entry[1].has_meta("relief") and abs(box.get_center().x - base.x) <= box.size.x*.5+7.:
 					var hit = box.intersects_segment(base, candidate)
 					if hit != null:
 						candidate = hit + (base - hit).normalized() * .27
 			end = candidate
-	cam.position = end
+	cam.position = city.rim.camera(base,end)
 	camera_ready = true
 	cam.fov = lerpf(cam.fov, 59. + minf(vel.length() * .28, 16), dt * 4)
 	light.position = hero.position + Vector3(1, 4, 1)
