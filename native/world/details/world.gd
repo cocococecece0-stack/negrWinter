@@ -1,0 +1,64 @@
+extends Node3D
+## Lifetime follows the game, not the viewport. Stream in canonical country
+## coordinates and place local city assemblies only in their own chart.
+const Sites = preload("sites.gd")
+signal site_entered(id: String, sector: Node3D)
+signal site_left(id: String)
+signal climate_changed(wet: bool, dark: bool)
+var loaded := {}
+var elapsed := 0.
+var countdown := 0.
+var last_district := -1
+var tick_us := 0
+var wet := false
+var dark := false
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+
+func _process(dt: float):
+	var game = get_parent()
+	var city = game.districts
+	if not city or not game.player: return
+	elapsed += dt
+	countdown -= dt
+	if countdown>0. and last_district==city.district: return
+	var t := Time.get_ticks_usec()
+	last_district = city.district
+	countdown = .16
+	var eye: Vector3 = game.player.global_position
+	for r in Sites.ROWS:
+		var id: String = r[0]
+		var here := Sites.active(r,city,eye,306. if loaded.has(id) else 272.)
+		if not here:
+			if loaded.has(id):
+				site_left.emit(id)
+				loaded[id].free()
+				loaded.erase(id)
+			continue
+		var offset := Sites.shift(r,city)
+		if not loaded.has(id):
+			var sector := Node3D.new()
+			sector.name = id
+			add_child(sector)
+			loaded[id] = sector
+			sector.position = offset
+			site_entered.emit(id,sector)
+		loaded[id].position = offset
+	var sky: int = game.get_node("Weather").mode
+	var next_wet: bool = sky==2
+	var next_dark: bool = sky==1
+	if city.aurelia:
+		next_wet = city.chapter.raining
+		next_dark = not city.chapter.daytime
+	elif city.xinhai:
+		next_wet = city.line.sky.mode==3
+		next_dark = city.line.sky.mode==1
+	if wet!=next_wet or dark!=next_dark:
+		wet = next_wet
+		dark = next_dark
+		climate_changed.emit(wet,dark)
+	tick_us = Time.get_ticks_usec()-t
+
+func metrics() -> Dictionary:
+	return {"cells":loaded.keys(),"detail_us":tick_us}
