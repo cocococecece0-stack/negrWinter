@@ -1,0 +1,94 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -76,6 +76,7 @@
+ 	cam.position = Vector3(.85, 1.79, 24.55)
+ 	cam.look_at(Vector3(0, 12, -60))
+ 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
++	preload("res://native/animation_v2/director.gd").mount(self,false)
+ 	setup()
+ 	apply_quality()
+ 	atmosphere()
+--- a/native/morozov_destructible_demo.gd
++++ b/native/morozov_destructible_demo.gd
+@@ -113,6 +113,7 @@
+ 	wind.name = "VegetationWind"
+ 	add_child(wind)
+ 	hud.configure(player, mission, structure, interiors)
++	preload("res://native/animation_v2/director.gd").mount(self,true)
+ 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
+ 	_refresh_status()
+ 
+--- a/native/morozov_player.gd
++++ b/native/morozov_player.gd
+@@ -15,6 +15,9 @@
+ var last_breach := ""
+ var viewmodel: Node3D
+ var shoulder: Node3D
++
++func presentation():
++	return get_parent().get_node_or_null("MotionV2")
+ var interior_world: Node
+ 
+ func toggle_view():
+@@ -22,6 +25,9 @@
+ 	if not shoulder:
+ 		shoulder = preload("res://native/living/shoulder.gd").new()
+ 		add_child(shoulder)
++	if presentation():
++		presentation().cancel_touch()
++		get_parent().get_node("TouchControls").reset_touches()
+ 	shoulder.toggle()
+ 
+ 
+@@ -62,6 +68,7 @@
+ 	interior_world.setup(self)
+ 
+ func apply_look(relative: Vector2) -> void:
++	if presentation(): relative = presentation().look(relative)
+ 	viewmodel.look_impulse(relative)
+ 	rotate_y(-relative.x * mouse_sensitivity)
+ 	camera.rotate_x(-relative.y * mouse_sensitivity)
+@@ -87,6 +94,7 @@
+ 		velocity.y -= 18.0 * delta
+ 	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
+ 		velocity.y = 5.0
++		if presentation(): presentation().in_jump = true
+ 	# One edge per tap, including presses released between physics ticks.
+ 	touch_jump = false
+ 	var movement := Vector2.ZERO
+@@ -141,6 +149,7 @@
+ 	return false
+ 
+ func interact_aimed() -> bool:
++	if presentation(): presentation().attempt()
+ 	if _city_action(false): return true
+ 	var id := aimed_id()
+ 	if interiors.devices.has(id):
+@@ -168,6 +177,7 @@
+ 	return aimed_id()
+ 
+ func rewind_aimed() -> bool:
++	if presentation(): presentation().cancel_touch()
+ 	if _city_action(true): return true
+ 	var id := rewind_target()
+ 	if structure.nodes.has(id) and world.states[id].get("destroyed", false):
+--- a/native/morozov_touch_controls.gd
++++ b/native/morozov_touch_controls.gd
+@@ -70,6 +70,8 @@
+ 			var key: String = touches.get(index, "")
+ 			var tap: bool = menu_presses.has(index) and not event.canceled and event.position.distance_to(menu_presses[index]) <= 20.
+ 			menu_presses.erase(index)
++			if event.canceled and get_parent().has_node("MotionV2"):
++				get_parent().get_node("MotionV2").cancel_touch()
+ 			_release(index, event.canceled)
+ 			if tap:
+ 				_menu_action(key)
+@@ -171,6 +173,8 @@
+ 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
+ 
+ func reset_touches() -> void:
++	if is_inside_tree() and get_parent().has_node("MotionV2"):
++		get_parent().get_node("MotionV2").cancel_touch()
+ 	menu_presses.clear()
+ 	touches.clear()
+ 	stick_index = -1
