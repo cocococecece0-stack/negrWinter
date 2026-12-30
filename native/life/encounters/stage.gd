@@ -7,6 +7,19 @@ var trace: Node3D
 var key_frame := -1
 var held_key := 0
 var greeted := false
+var committed_at := -INF
+
+# Only the immediate audience sees the final movement. A new lease, disk
+# restore or rollback across this instant reconstructs the settled arrangement.
+func decide(index: int, response: String):
+	committed_at = now
+	super.decide(index,response)
+	if outcome=="": committed_at = -INF
+
+func settle(duration: float) -> float:
+	if outcome=="": return 0.
+	if now<committed_at: committed_at = -INF
+	return smoothstep(0.,duration,now-committed_at)
 
 # Reserve only if the normal player dispatcher actually reaches this set.
 # Unhandled key presses consumed by a door, map or transport never get a ticket.
@@ -47,11 +60,11 @@ func block(at: Vector3, size: Vector3):
 	barrier.add_child(shape)
 	shape.position = at
 
-func actor(at: Vector3, color: Color, role := "Dock"):
+func actor(at: Vector3, color: Color, role := "Dock", look := -1):
 	var a := Resident.new()
 	add_child(a)
 	a.position = at
-	a.setup(color, int(id)*2+actor_count, role)
+	a.setup(color,look if look>=0 else int(id)*2+actor_count,role)
 	actor_count += 1
 	return a
 

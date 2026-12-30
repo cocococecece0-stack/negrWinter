@@ -37,7 +37,9 @@ func _run():
 		for f in [north,lagoon,quays,rites]:
 			if not args.has("--city") or args.has(str(f.get_method())): await f.call()
 		for key in EARLIER: check(director.notes.result(key)==previous[key],"preserve "+key)
-		if not resume: check(world.save_world(),"save")
+		if not resume:
+			check(world.save_world(),"save")
+			if not args.has("--city"): await revisit_streamed()
 		check(city.travel(2),"leave")
 		await ticks(12)
 		check(not director.active and director.pending.is_empty(),"clear on travel")
@@ -75,6 +77,9 @@ func finish_at(part: String):
 		if refused.save_failed: refusals+=1
 		refused.free()
 	await input_at(part)
+	if director.active.id in ["10","13","20","22","24","30"]:
+		check(director.active.settle(2.)<.18,"moving at commit")
+		await ticks(128)
 
 func route(zone: int, key: String, start: Vector3, end: Vector3, visit := -1):
 	print("START ",key)
@@ -95,9 +100,27 @@ func stride_to(offset: Vector3):
 	await go(address+offset)
 	check(p.is_on_floor() and absf(p.position.y-address.y-.9)<.35,"safe approach")
 
-func back():
+func revisit_streamed():
+	# No slot reload. Drop the previous lease, visit each city again and
+	# confirm every resolved set in situ, including after a sector rollback.
+	var cost = preload("res://tools/life/anthology_cost.gd")
+	for row in cost.STOPS:
+		if row[2] in EARLIER or row[2]=="out": continue
+		if city.district!=row[0]: check(city.travel(row[0]),"return")
+		if row[0]==8: city.chapter.visit(row[1])
+		if row[0]==10: city.night_city.visit(row[1])
+		await spawn(row[3])
+		await ticks(11)
+		var r = director.active
+		check(r and r.id==row[2] and r.outcome==r.answers[branch],"returned "+row[2])
+		check(world.rewind_sector(),"local history after ending")
+		await ticks(11)
+		check(r.outcome==r.answers[branch] and not director.notes.can_undo(r.id),"cannot change "+row[2])
+		back(false)
+
+func back(record := true):
 	var r = director.active
-	result(r.answers[branch])
+	if record: result(r.answers[branch])
 	check(r.trace!=null and r.trace.is_visible_in_tree(),"visible "+r.id)
 	check(r.focus()=="" or r.hint(r.focus())=="","sealed")
 	var second := bool(branch)
@@ -194,7 +217,7 @@ func lagoon():
 	await route(8,"14",Vector3(1.73,0,-7),Vector3(1.73,0,-2.37),3)
 	if not resume:
 		for i in 160:
-			if fposmod(clock.seconds,10.)>4.24 and fposmod(clock.seconds,10.)<4.93: break
+			if fposmod(clock.seconds,10.)>4.6 and fposmod(clock.seconds,10.)<4.93: break
 			await ticks(5)
 		await input_at("ring",false,31)
 		if branch: await stride_to(Vector3(-2.19,0,-2.37))

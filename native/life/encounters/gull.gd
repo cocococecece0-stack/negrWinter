@@ -46,12 +46,14 @@ func display():
 	var u := smoothstep(.05,.41,t)-smoothstep(.58,.95,t)
 	var x := lerpf(-2.24,2.24,u)
 	var h := 4.*u*(1.-u)
-	landed = u>.98
+	landed = t>=.41 and t<=.58
 	if step or outcome!="":
 		h = 0.
 		x = 1.08 if outcome!="alibi" else -1.08
 	bird.position = Vector3(x,.81+h*1.55,-.86)
-	bird.rotation.y = PI if t>.5 else 0.
+	# Keep the beak over one spot for the whole perch. Turning halfway
+	# through the pause used to move the focus out from under a held tap.
+	bird.rotation.y = PI*(smoothstep(.581,.665,t)-smoothstep(.951,.998,t)) if not step else 0.
 	for i in 2: wings[i].rotation.x = (i*2.-1.)*(.12 if h<.05 else .74*sin(now*13.))
 	var at: Vector3 = bird.position+bird.basis*Vector3(.24,-.017,0)
 	if outcome=="return": at = hostess.position+Vector3(0,1.22,-.18)
@@ -62,7 +64,7 @@ func display():
 	noticed = watched("ring",landed and feet.x>.53,.35)
 	perform(hostess,hostess.position,bird.position,&"hail" if landed or outcome=="return" else &"survey")
 	perform(porter,porter.position,feet,&"hail" if outcome=="alibi" else &"demur")
-	if not step and landed: chime(at,946.,"Хозяйка поднимает руку. «Моё кольцо для салфеток!»",int(now/10.))
+	if not step and landed and outcome=="": chime(at,946.,"Хозяйка поднимает руку. «Моё кольцо для салфеток!»",int(now/10.))
 
 func hint(part: String) -> String:
 	if outcome!="": return ""

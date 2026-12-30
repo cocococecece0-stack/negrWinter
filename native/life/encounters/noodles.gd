@@ -27,7 +27,8 @@ func build():
 	for i in 6: m.taper(Vector3(i*.4-1.,.82,.42),.147,.065,.131,PAPER,Kit.TILE,12)
 	m.taper(Vector3(-.96,1.357,.55),.42,.14,.131,HOT,Kit.LIGHT,12)
 	skiff = mesh(m,"FloatingKitchen")
-	cook = actor(Vector3.ZERO,RED)
+	# Reuse the cut already resident with the express passenger.
+	cook = actor(Vector3.ZERO,RED,"Dock",7)
 	m = Kit.new()
 	for x in [-.72,.72]:
 		m.taper(Vector3(x,1.113,.129),.273,.046,.046,GOLD,Kit.METAL)
@@ -49,7 +50,9 @@ func display():
 	high = crest>.43
 	var east := outcome=="east"
 	var berth := outcome=="supper"
-	skiff.position = Vector3(2.526 if east else -.72+.214*crest,-.146+.089*crest,-1.264 if berth else -1.68)
+	var t := settle(1.78)
+	var drift := -.72+.214*crest
+	skiff.position = Vector3(lerpf(drift,2.526,t) if east else drift,-.146+.089*crest,-1.68+(.416*t if berth else 0.))
 	skiff.rotation.z = .042*crest if outcome=="" else .01*crest
 	var a := Vector3(.17,.077,-.14)
 	perform(cook,skiff.transform*a,feet,&"hail" if berth else &"adjust")
@@ -57,7 +60,7 @@ func display():
 	targets.float[0] = float_lamp.position
 	glow(float_lamp.position,1.1 if high else .48)
 	bobbing = watched("float",outcome=="" and not step,.55)
-	cup.position.x = -.44 if berth else .56
+	cup.position.x = .56-t if berth else .56
 	cup.position.y = 1.255+.08*maxf(crest,0.) if not berth else 1.255
 	cup.rotation.z = -.24*crest if not berth else 0.
 	knot.visible = not east
@@ -67,7 +70,7 @@ func display():
 	if high and splash!=beat and feet.length()<7.:
 		splash = beat
 		life.climate.contact.wakes.hit(Vector2(107.+skiff.position.x,10.2+skiff.position.z),.43)
-		if not step: chime(float_lamp.position,507.,"Волна приподнимает лампу и миску.",beat)
+		if not step and outcome=="": chime(float_lamp.position,507.,"Волна приподнимает лампу и миску.",beat)
 
 func hint(part: String) -> String:
 	if outcome!="": return ""

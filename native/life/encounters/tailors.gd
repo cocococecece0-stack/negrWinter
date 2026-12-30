@@ -37,7 +37,7 @@ func build():
 func display():
 	var t := smoothstep(0.,3.91,age) if step else 0.
 	if outcome!="": t = 1.
-	var x := 3.6*t if outcome!="procession" else 6.19
+	var x := 3.6*t+2.59*settle(1.92) if outcome=="procession" else 3.6*t
 	bier.position.x = x
 	var wind: float = life.climate.wind_velocity.length()
 	gust = (.5+.5*sin(TAU*cycle(4.8)))*clampf(.69+wind*.052,.69,1.)
@@ -49,8 +49,8 @@ func display():
 	for i in 2:
 		var s := i*2.-1.
 		var a := Vector3(x+s*1.67,0,.15)
-		var moving := step and t<1. and outcome==""
-		perform(mourners[i],a,a+Vector3.RIGHT if moving else feet,&"hail" if outcome=="tailor" else &"demur",t*3.6,1. if moving else 0.)
+		var moving := (step and t<1. and outcome=="") or (outcome=="procession" and x<6.18)
+		perform(mourners[i],a,a+Vector3.RIGHT if moving else feet,&"hail" if outcome=="tailor" else &"demur",x,1. if moving else 0.)
 		flames[i].position = Vector3(x+s*.969,1.168,-.256+.076*gust)
 		flames[i].visible = warm
 		if i: targets.tailor[0] = a+Vector3.UP*1.24

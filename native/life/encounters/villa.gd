@@ -52,7 +52,7 @@ func display():
 	var in_line := absf(absf(feet.x)-1.97)<.42 and absf(feet.z+2.52)<.48
 	aligned = watched("left" if side==1 else "right",in_line)
 	var open := outcome=="archive"
-	cover.position = Vector3(-1.27 if open else 0.,.58,.089)
+	cover.position = Vector3(-1.27*settle(.82) if open else 0.,.58,.089)
 	pages.visible = open
 	beam.visible = outcome=="night" or (not open and (aligned or step==3 or cycle(3.)<.52))
 	glow(Vector3(.38 if side==2 else -.38,1.45,-.48),1.7 if aligned else .48)

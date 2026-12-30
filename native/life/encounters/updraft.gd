@@ -39,7 +39,7 @@ func display():
 		streaks[j].position.y = .07+3.23*cycle(1.67,j*.418)*direction+(3.23 if direction<0 else 0.)
 	shadow.position = Vector3(direction*.45,.032,-.16)
 	shadow.rotation.y = .19*direction
-	mirror.rotation.x = -1.39 if outcome=="stop" else 0.
+	mirror.rotation.x = -1.39*settle(.48) if outcome=="stop" else 0.
 	source.visible = outcome!="stop"
 	glow(mirror.position,.0 if not source.visible else .69,BLUE)
 	for i in 5:

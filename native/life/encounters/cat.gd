@@ -92,7 +92,7 @@ func display():
 	latch.position = cat.transform*Vector3(.334,.286,0)
 	if outcome=="hatch": latch.position = Vector3(4.43,.766,.816)
 	targets.key[0] = latch.position
-	hatch.rotation.y = 1.42 if outcome=="hatch" else 0.
+	hatch.rotation.y = 1.42*settle(.77) if outcome=="hatch" else 0.
 	trace = hatch if outcome=="hatch" else cat
 	trust = watched("key",not done and not step and shy==0. and life.player.velocity.length()<.2 and feet.length()>1.55,1.46)
 	if trust: chime(latch.position,728.,"Ключ звякнул. Кот поднял хвост.",int(now/6.))
