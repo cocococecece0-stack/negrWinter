@@ -57,7 +57,7 @@ def ForgeRib(p):
         if not p.far:
             for i in range(9):
                 r=.196 if i%2 else .101
-                hoop(p,x,7.622-i*.317,r,r-.047,.115,.068,IRON,8)
+                hoop(p,x,7.622-i*.317,.115,r,r-.047,.068,IRON,8)
         p.drum(x,4.276,0,.162,.572,.557,BRASS,9)
         p.drum(x,4.827,0,.576,.593,.109,RED,9)
         tube(p,(4.53*s,4.716,0),(x,4.348,0),.106)

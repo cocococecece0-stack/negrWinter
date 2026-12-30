@@ -12,9 +12,16 @@ var last_district := -1
 var tick_us := 0
 var wet := false
 var dark := false
+var life:=preload("res://native/systems/ambient_life/pool.gd").new()
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	life.name="AmbientLife"
+	add_child(life)
+	get_parent().ready.connect(_attach,CONNECT_ONE_SHOT)
+
+func _attach():
+	get_parent().world.history_step.connect(life.on_history)
 
 func _process(dt: float):
 	var game = get_parent()
@@ -66,4 +73,4 @@ func _process(dt: float):
 	tick_us = Time.get_ticks_usec()-t
 
 func metrics() -> Dictionary:
-	return {"cells":loaded.keys(),"detail_us":tick_us}
+	return {"cells":loaded.keys(),"detail_us":tick_us,"pool_us":life.last_us,"walkers":life.visitors.size(),"delivery":int(life.van!=null)}
