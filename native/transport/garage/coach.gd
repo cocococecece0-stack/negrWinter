@@ -220,14 +220,64 @@ func sync(dt: float):
 		fabric.set_shader_parameter("kmh",speed)
 		last_speed = speed
 	if car.damp or film>0.:
-		film = move_toward(film,1. if car.damp else 0.,dt*(1.4 if car.damp else .48))
+		film = move_toward(film,1. if car.damp and not covered else 0.,dt*(1.4 if car.damp and not covered else .48))
 		screen.set_shader_parameter("wet",film)
 		screen.set_shader_parameter("phase",car.sweep)
-	# Do not attenuate the other cars or the world mix.
-	for voice: AudioStreamPlayer3D in [car.audio.motor,car.audio.contact]:
-		if voice:
-			voice.max_db = -4. if car.cockpit else 3.
-			voice.attenuation_filter_cutoff_hz = 2200. if car.cockpit else 6200.
+	_sound(dt)
+
+var rain: AudioStreamPlayer3D
+var covered := false
+var shelter_clock := 0.
+var cabin_mix := 0.
+
+func precipitation(dt: float, wet: bool) -> bool:
+	if not wet:
+		shelter_clock = 0.
+		covered = false
+		return false
+	shelter_clock -= dt
+	if shelter_clock<=0.:
+		covered = false
+		shelter_clock = .12
+		var at: Vector3 = car.position+Basis(Vector3.UP,car.heading)*Vector3(0,spec.extent.y,spec.blade.z*.65)
+		for entry in car.city.solids:
+			var b: AABB = entry[0]
+			if b.position.y<=at.y or b.position.y>at.y+14.: continue
+			if b.size.x<1. or b.size.z<1.: continue
+			if b.has_point(Vector3(at.x,b.position.y,at.z)) and entry[1].visible:
+				covered = true
+				break
+	return not covered
+
+func _sound(dt: float):
+	if not car.occupied:
+		if rain: rain.stop()
+		cabin_mix = 0.
+		return
+	cabin_mix = move_toward(cabin_mix,float(car.cockpit),dt*4.)
+	var target: bool = car.damp and not covered and not get_viewport().disable_3d
+	if target and not rain:
+		rain = AudioStreamPlayer3D.new()
+		rain.position = spec.eye+Vector3.UP*.18
+		rain.stream = load("res://assets/environment_sfx/roof.ogg")
+		rain.unit_size = 3.
+		rain.max_distance = 16.
+		rain.volume_db = -60.
+		rain.tree_exiting.connect(rain.stop)
+		add_child(rain)
+	if rain:
+		var level := lerpf(-29.,-19.,cabin_mix) if target else -60.
+		rain.volume_db = move_toward(rain.volume_db,level,dt*72.)
+		if target and not rain.playing: rain.play()
+		if not target and rain.volume_db<=-59.: rain.stop()
+	var cutoff := lerpf(6200.,2200.,cabin_mix)
+	var load := clampf(absf(car.velocity)/24.,0.,1.)
+	if car.audio.motor:
+		car.audio.motor.volume_db = -22.+load*6.-cabin_mix*4.
+		car.audio.motor.attenuation_filter_cutoff_hz = cutoff
+	if car.audio.contact:
+		car.audio.contact.volume_db = -30.+load*13.+(4. if car.damp else 0.)-cabin_mix*6.
+		car.audio.contact.attenuation_filter_cutoff_hz = cutoff
 
 const FIT := "res://assets/transport/road/fittings/"
 const Atlas = preload("res://native/morozov_surface_detail.gd")

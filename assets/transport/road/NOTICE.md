@@ -44,3 +44,12 @@ do
 done
 bash "$CLOUD" run "$script" -- --gates "$scratch" "$out/courier"
 ```
+
+The roof input is the existing filtered mono 24 kHz excerpt of
+[Rain and Thunder Loop](https://opengameart.org/content/rain-and-thunder-loop)
+by DoKashiteru, 2009-06-25, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+[Source WAV](https://opengameart.org/sites/default/files/rain_thunder_loop.wav)
+SHA-256 `a4246483a6f17a63042374212e670cda4ab1f7d7c7fbe6820c520673d99ccbc7`.
+[Project conversion](../../environment_sfx/credits.json) roof.ogg SHA-256
+`49ebea0335fbd529de57dff851b6c4ebc5212ea171e8b8ed679e61cde93c57df`.
+Only gain and placement change at runtime.

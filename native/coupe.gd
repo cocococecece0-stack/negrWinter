@@ -286,6 +286,7 @@ func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 
 func park():
 	coach.reset_bay()
+	handling.suspension.spacing = 0.
 	if occupied: preferred_view=cockpit
 	if swinging: leaves[swinging].rotation.y = 0.
 	swinging = 0
@@ -321,11 +322,12 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 		handling.integrate(self,dt/steps,direction,brake,boost,road)
 		if coach.tray: coach.load_step(dt/steps,(velocity-old)*steps/dt,handling.yaw_rate*velocity)
 	handling.pose(self)
+	handling.suspension.marks(self,dt,road)
 	column.rotation.z = steering*2.13
 	if pedals.size()==2:
 		pedals[0].rotation.x = move_toward(pedals[0].rotation.x,-.27 if handling.braking else 0.,dt*3.)
 		pedals[1].rotation.x = -.21*absf(handling.pedal)
-	sweep = fposmod(sweep+dt*4.51,TAU) if wet else move_toward(sweep,TAU if sweep>PI else 0.,dt*6.)
+	sweep = fposmod(sweep+dt*4.51,TAU) if coach.precipitation(dt,wet) else move_toward(sweep,TAU if sweep>PI else 0.,dt*6.)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
