@@ -2,6 +2,11 @@ extends Node3D
 ## Standalone dressing/garage fixture. No camera or scripts installed in gameplay.
 const Looks=preload("res://assets/skins/v4/catalog.tres")
 const Art=preload("res://assets/characters/creatures_v4/articulation.gd")
+const Pose=preload("pose_adapter.gd")
+const Source=preload("res://native/courier.gd")
+var driver
+var walking:=false
+var grip_id:=-1
 const Coupe=preload("res://native/coupe.gd")
 const Furnish=preload("res://native/morozov_props/kit.gd")
 class Forecourt extends Node3D:
@@ -73,6 +78,9 @@ func _camera(eye: Vector3, at: Vector3, lens:=42.):
 func exhibit(key: String):
 	if stand:stand.free()
 	mannequin=null
+	driver=null
+	walking=false
+	grip_id=-1
 	car=null
 	prop=null
 	pose=0.
@@ -164,6 +172,9 @@ func _vehicle():
 	car.coach.sync(1.)
 
 func _process(dt):
+	if walking and driver:
+		driver.animate(dt,Vector3(0.,0.,-5.6),false,false,0.)
+		Pose.retarget(driver.rig,mannequin.find_children("*","Skeleton3D")[0])
 	if is_equal_approx(goal,pose):return
 	pose=move_toward(pose,goal,dt*.89)
 	if car:_vehicle()
@@ -185,6 +196,20 @@ func _unhandled_key_input(e: InputEvent):
 		exhibit(Looks.outfits.keys()[e.keycode-KEY_1])
 		return
 	match e.keycode:
+		KEY_R:
+			if sample.begins_with("hands"):
+				grip_id=(grip_id+1)%Pose.LABELS.size()
+				for side in 2:
+					Pose.grasp(mannequin,side,grip_id)
+					if grip_id==0:mannequin.get_node("LeftWrist" if side==0 else "RightWrist").position+=Vector3(0,-.19,-.5)
+				print("Grip ",Pose.LABELS[grip_id])
+			elif mannequin and not prop:
+				if not driver:
+					driver=Source.new()
+					driver.hide()
+					stand.add_child(driver)
+				walking=not walking
+				if not walking:mannequin.find_children("*","Skeleton3D")[0].reset_bone_poses()
 		KEY_B:exhibit("back/"+item)
 		KEY_C:exhibit("face/"+item)
 		KEY_H:exhibit("hands/"+item)

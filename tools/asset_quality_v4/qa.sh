@@ -29,6 +29,7 @@ if [[ ${1:-} == studio ]]; then
 fi
 method=mobile
 runner "$src/inspect.gd" --touch
+runner "$src/poses.gd" --touch
 runner "$src/mechanics.gd" --touch
 runner glass.gd --touch
 for method in mobile forward_plus; do

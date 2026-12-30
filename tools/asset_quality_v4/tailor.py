@@ -162,21 +162,45 @@ def accessory(tier,a,t,lane,kind,index):
         for s in [-1,1]:
             m.block(piping,[.07*s,1.18,.304],[.029,.32,.016])
             m.block(metal,[.07*s,1.202,.318],[.04,.046,.013])
-            m.rod(piping,[.135*s,1.379,.191],[.137*s,1.443,-.057],.022,8)
-            m.rod(piping,[.137*s,1.443,-.057],[.149*s,1.014,-.123],.019,8)
+            path=[[.115*s,1.304,.246],[.139*s,1.459,.102],[.15*s,1.482,-.055],
+                  [.15*s,1.362,-.148],[.15*s,1.184,-.185],[.179*s,1.052,-.152],[.153*s,1.007,.15]]
+            for u,v in zip(path,path[1:]):
+                l=np.array([.022,0,0])
+                m.panel(piping,u-l,u+l,v+l,v-l)
+                if tier!='far':m.rod(mat,u+l,v+l,.004,6)
+            m.block(metal,[s*.149,1.184,-.19],[.049,.026,.011])
+        d.g['materials'][piping]['doubleSided']=True
         if index:m.rod(mat,[-.181,1.372,.221],[.181,1.372,.221],.065,n)
         wear(d,m,'Pack','chest')
     elif kind=='scarf':
         warm=d.mat('Wool','a6292b' if not index else 'c39755',.91)
-        primitive(d,'KnitLoop',a,t[lane==5])
+        # One folded neck wrap with turned-under edges. The loose end
+        # tucks inside the return, then swings clear of the parka pockets.
+        trim=Draw(d)
+        loops=[]
+        for y,rx,rz in [(1.391,.118,.142),(1.402,.162,.155),(1.414,.172,.161),
+                         (1.438,.169,.158),(1.45,.163,.155),(1.454,.168,.16),
+                         (1.48,.151,.152),(1.498,.142,.148),(1.503,.121,.134),
+                         (1.485,.111,.122),(1.419,.109,.126)]:
+            loops.append([[rx*np.cos(u),y+.022*np.cos(u-.42)-.009*np.sin(2*u)-.005*np.sin(6*u),
+                           -.033-rz*np.sin(u)] for u in np.linspace(0,2*np.pi,n*2+1)])
+        trim.loft(warm,loops)
+        wear(d,trim,'KnitLoop','scarf_0')
         rings=[]
-        for j in range(13):
-            y=1.46-j*(.034 if not index else .026)
-            rings.append([[-.09+.054*i+.014*np.sin(j*.41),y,-.174-.041*np.sin(j*.198)+.007*np.cos(i*4+j)] for i in np.linspace(-1,1,7)])
-        m.loft(warm,rings,False)
+        for j in range(16):
+            u=j/15
+            y=1.477-u*(.437 if not index else .326)
+            rings.append([[-.069-.027*u+.056*i+.009*np.sin(j*.54),y+.011*i-.006*np.cos(4*i),
+                           -.146-.09*np.sin(min(u*4.,1.57))+.009*np.cos(i*5+j*.36)+.011*i*i]
+                           for i in np.linspace(-1,1,9)])
+        m.loft(warm,rings)
         d.g['materials'][warm]['doubleSided']=True
-        for j in range(0,7,2):
-            p=rings[-1][j];m.rod(piping,p,np.add(p,[.003,-.035,.006]),.0035,5)
+        if tier!='far':
+            for j,p in enumerate(rings[-1]):
+                m.rod(warm,p,np.add(p,[.003,-.026-.004*(j%2),.006]),.004,5)
+            for j in (12,13):
+                m.loft(d.mat('Selvedge','cc915e',.89),[np.array(rings[j])+[0,0,-.001],
+                    np.array(rings[j])+[0,-.005,-.002]])
         wear(d,m,'ScarfCloth',lambda p:'scarf_'+str(int(np.clip(round((1.465-p[1])/.132),0,3))))
     elif kind=='visor':
         glass=d.mat('Visor','e8ab61' if index else 'b3b8a2',.11,.19,0,.29)
@@ -220,14 +244,21 @@ def coat(tier,i,a,t):
     edge=np.clip((1.5-h)*6,0,1)*np.clip((h-.8)*7,0,1)
     p[:,2]*=1.+edge*[.098,.027,.05,.067,.012][i]
     p[:,0]*=1.+edge*[.039,.008,.021,.03,.006][i]
+    # Extend the source hem with its pockets and folds. Leave cuffs
+    # and the articulated wrist out of the garment-length adjustment.
+    waist=np.clip((1.08-h)/.219,0,1)*np.clip((.24-abs(p[:,0]))/.038,0,1)
+    p[:,0]*=1+waist*[.037,.065,0.,.091,.01][i]
+    p[:,1]-=waist*[.093,.183,.021,.246,0.][i]
     primitive(g,'Jacket',a,t)
-    top=[1.49,1.552,1.515,1.499,1.476][i]
-    m.turn(skin,[(1.382,.156,.149),(1.445,.122,.128),(top,.113,.124),(top+.004,.103,.115),(top-.019,.102,.114)],n,(0,0,-.029))
-    m.turn(bind,[(top-.015,.114,.125),(top-.009,.114,.126)],n,(0,0,-.029))
-    if i in (0,1,3):
-        bottom=[.765,.666,0,.602,0][i]
-        m.turn(skin,[(bottom,.238,.19),(bottom+.011,.239,.191),(.951,.205,.184),(1.022,.184,.167)],n,(0,0,-.026))
-        m.turn(bind,[(bottom,.24,.191),(bottom+.012,.24,.192)],n,(0,0,-.026))
+    top=[1.472,1.518,1.516,1.483,1.46][i]
+    collar=[]
+    for y,r in [(1.388,.149),(1.417,.136),(top-.008,.112),(top,.111),(top+.003,.105),(top-.018,.102)]:
+        collar.append([[r*np.cos(u),y-.026*max(0,np.sin(u))**6+.005*np.cos(4*u),
+                        -.028-r*1.06*np.sin(u)] for u in np.linspace(0,2*np.pi,n+1)])
+    m.loft(skin,collar)
+    if i in (1,2,3,4):
+        # A second face tape on the high marine collar.
+        m.loft(bind,[np.array(collar[2])*[1.012,1.,1.012],np.array(collar[3])*[1.012,1.,1.012]])
     if i==2:
         # Fitted hood conceals hair only, never the face.
         hood=[]
@@ -248,17 +279,23 @@ def coat(tier,i,a,t):
         # Centre placket shaped to the nearest frontmost fabric each 42 mm.
         q=p[np.unique(t)]
         line=[]
-        for y in np.linspace(.862,1.398,14):
+        for y in np.linspace([.79,.7,.86,.64,.88][i],1.38,16):
             r=q[(abs(q[:,1]-y)<.042)&(abs(q[:,0])<.084)]
             line.append([.017 if i!=1 else .05,y,(r[:,2].min() if len(r) else -.166)-.004])
-        for u,v in zip(line,line[1:]):m.rod(bind,u,v,.004,5)
+        for j,(u,v) in enumerate(zip(line,line[1:])):
+            edge=np.array([.012,0,0])
+            m.panel(bind,u+edge,u-edge,v-edge,v+edge)
+            if i in (1,3,4):m.rod(brass,u,v,.002,5)
         for u in line[::3]:m.rod(brass,u,np.add(u,[0,0,-.006]),.008,8)
     if i==4:
         for s in [-1,1]:
-            path=[[s*.151,1.439,.096],[s*.145,1.459,-.067],[s*.111,1.313,-.176],[s*.084,1.147,-.19],[s*.131,.965,-.178]]
+            path=[[s*.124,1.125,.181],[s*.146,1.37,.163],[s*.151,1.461,.101],[s*.145,1.479,-.067],
+                  [s*.117,1.335,-.178],[s*.084,1.147,-.217],[s*.131,.965,-.206]]
+            m.rod(brass,[s*.125,1.287,.18],[s*.125,1.287,.204],.033,n)
+            m.rod(brass,[s*.086,1.167,-.212],[s*.086,1.167,-.224],.029,n)
             for u,v in zip(path,path[1:]):
                 delta=np.array([.022,0,0]);m.panel(bind,u-delta,u+delta,v+delta,v-delta)
-            m.block(brass,[s*.088,1.156,-.198],[.053,.039,.009])
+            m.block(brass,[s*.088,1.156,-.226],[.053,.039,.009])
         g.g['materials'][bind]['doubleSided']=True
     def follow(p):
         side='l' if p[0]<0 else 'r'

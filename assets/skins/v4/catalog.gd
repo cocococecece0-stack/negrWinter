@@ -33,7 +33,11 @@ func _fabric(finish: StandardMaterial3D) -> Material:
 	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	mat.ao_enabled = true
 	mat.ao_texture = mat.roughness_texture
-	mat.uv1_scale = Vector3(2.,2.,1.)
+	# Keep the centre seam on each scarf end. Crop out the zip on circular cuts.
+	mat.uv1_scale=Vector3(1.,1.,1.) if finish.resource_name=="Wool" else Vector3(.29,.95,1.)
+	if finish.resource_name=="Wool":
+		mat.albedo_color=Color("ed3539" if finish.albedo_color.r>finish.albedo_color.g*1.8 else "f5bd76")
+	mat.albedo_color=mat.albedo_color.lightened(.06)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat
 
@@ -66,6 +70,8 @@ func courier(key: String, tier: String, changes := {}) -> Node3D:
 	var tone := Color(outfits[plan.cut][0])
 	var atlas: ShaderMaterial = Wardrobe.material(16,"mobile_far" if tier=="far" else tier,tone).duplicate()
 	atlas.set_shader_parameter("dye",tone)
+	atlas.set_shader_parameter("iris_cell",Vector2(1,0))
+	atlas.set_shader_parameter("guild",true)
 	atlas.set_shader_parameter("piping",Color("ae3236" if plan.get("scarf")=="scarf0" else "b68e56"))
 	for piece in skeleton.find_children("*","MeshInstance3D"): _dress(piece,atlas,tier)
 	_add_piece(skeleton,src+"lower",atlas,tier)
