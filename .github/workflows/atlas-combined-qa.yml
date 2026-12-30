@@ -1,0 +1,63 @@
+name: Disposable atlas and terrain compatibility QA
+on:
+  push:
+    branches: ['qa/pr108-world-art-v3-20261230']
+    paths: ['.github/workflows/atlas-combined-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4e71056810fe7dc51cf7273a1d3f9ab85b13d307
+          persist-credentials: false
+      - name: Overlay only PR112's exact interface files in disposable checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4e71056810fe7dc51cf7273a1d3f9ab85b13d307
+          base='https://raw.githubusercontent.com/cocococecece0-stack/negrWinter/2f7fc0c150326fd3d362fc09bf3ea6f9c55db325'
+          for f in native/interface/address.gd native/interface/atlas.gd native/interface/corridors.gd native/interface/folio.gd native/interface/guidance.gd native/interface/hub.gd native/interface/ink.gdshader native/interface/navigation.gd native/interface/qa/bake.gd native/interface/qa/checks.gd native/interface/qa/cost.gd native/interface/relief.gd native/interface/relief.gdshader native/interface/survey.res native/interface/terrain.gdshader native/mobile/field.gd native/mobile/field_map.gd; do
+            mkdir -p "$(dirname "$f")"
+            curl -fsSL --retry 3 "$base/$f" -o "$f"
+          done
+          git status --short
+      - name: Install Godot 4.7.2
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip' | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Record stale source and import combined candidate
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qa"
+          printf '%s\n' 'extends SceneTree' 'func _initialize():' $'\tvar survey=load("res://native/interface/survey.res")' $'\tvar actual=FileAccess.get_sha256("res://native/country/relief.res")' $'\tprint("SURVEY SOURCE: ",survey.get_meta("source","missing"))' $'\tprint("ACTUAL RELIEF: ",actual)' $'\tprint("HASH_MATCH: ",survey.get_meta("source","missing")==actual)' $'\tquit()' >qa_source_check.gd
+          godot --headless --path . -s res://qa_source_check.gd | tee "$RUNNER_TEMP/qa/before.log"
+          timeout 2700 godot --headless --editor --path . --import >"$RUNNER_TEMP/qa/import.log" 2>&1
+          tail -50 "$RUNNER_TEMP/qa/import.log"
+          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/qa/import.log"; then exit 1; fi
+      - name: Rebake atlas from actual PR108 relief
+        run: |
+          set -euo pipefail
+          timeout 1000 godot --headless --path . -s res://native/interface/qa/bake.gd | tee "$RUNNER_TEMP/qa/bake.log"
+          godot --headless --path . -s res://qa_source_check.gd | tee "$RUNNER_TEMP/qa/after.log"
+          grep -q 'HASH_MATCH: true' "$RUNNER_TEMP/qa/after.log"
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/qa/bake.log"
+      - name: Runtime checks for all four cities, GPS, closed passage and bridge
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          timeout 900 godot --headless --path . --resolution 1218x562 -s res://native/interface/qa/checks.gd -- --disposable --touch 2>&1 | tee "$RUNNER_TEMP/qa/checks.log"
+          grep -q 'CHECKS_PASS' "$RUNNER_TEMP/qa/checks.log"
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:' "$RUNNER_TEMP/qa/checks.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-relief-combined-diagnostics
+          path: ${{ runner.temp }}/qa
