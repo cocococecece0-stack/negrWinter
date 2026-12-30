@@ -1,4 +1,6 @@
 extends SceneTree
+const Stats = preload("stats.gd")
+const MAIL := "interior_v1/morozov/entrance/0"
 ## 36,000 actual physics steps with input, weather and 3 Atlas circuits.
 ## Use --headless --fixed-fps 30. This measures object lifetime, not GPU time.
 func _initialize():
@@ -14,6 +16,22 @@ func run():
 	assert(change_scene_to_file("res://native/main.tscn")==OK)
 	for i in 5: await process_frame
 	var game = current_scene
+	game.travel(0)
+	var pad = game.ui.touch
+	pad.update_state()
+	pad.press(KEY_E)
+	for i in 80: await physics_frame
+	assert(game.car.occupied and pad.driving)
+	pad.press(KEY_C)
+	assert(game.car.cockpit)
+	var parked: Vector3 = game.car.position
+	for b in pad.buttons:
+		if b[1]==pad.GAS: pad.simulate(1,b[0].get_center(),true)
+	for i in 24: await physics_frame
+	pad.simulate(1,Vector2.ZERO,false)
+	assert(parked.distance_to(game.car.position)>.1)
+	game.command(KEY_F5)
+	print("CABIN ",parked," -> ",game.car.position)
 	game.command(KEY_M)
 	game.command(KEY_8)
 	for i in 5: await process_frame
@@ -51,12 +69,71 @@ func run():
 					prior=city.center
 			p.touch_move=Vector2.ZERO
 			assert(demo.world.save_world() and demo.world.events.size()<=demo.world.history_limit)
+			Stats.sample("lap%d-zone%d"%[lap,zone])
 			print("SOAK,",lap,",",zone,",",Engine.get_physics_frames()-begin,",",get_node_count(),",",
 				Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),",",
 				Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),",",OS.get_static_memory_usage(),",",
 				FileAccess.get_file_as_bytes(demo.world._save_path()).size(),",",moved,",",changes)
 	assert(Engine.get_physics_frames()-begin>=36000 and moved>1000. and changes>50)
+	await interior(demo)
+	var original := FileAccess.get_file_as_bytes(demo.world._save_path())
+	var slot: String = demo.save_slot
 	demo.queue_free()
-	for tick in 6: await process_frame
+	for tick in 8: await process_frame
+	Stats.sample("unload0")
+	# PR104 selects the sector slot before _ready(), not via a six-slot UI.
+	var other = await reopen("qa_neighbor")
+	assert(not other.world.states.has(MAIL))
+	other.world.progress["neighbor"] = true
+	assert(other.world.save_world())
+	other.queue_free()
+	for tick in 8: await process_frame
+	Stats.sample("unload1")
+	var restored = await reopen(slot)
+	assert(not restored.world.progress.has("neighbor"))
+	assert(restored.world.states[MAIL].active)
+	assert(restored.get_node("TouchControls").overlay.book.record(0).read)
+	print("INTERIOR_RELOAD checkpoint=",restored.player.position," source_bytes=",original.size())
+	assert(restored.world.rewind_object(MAIL))
+	assert(not restored.world.states[MAIL].get("active",false))
+	assert(restored.get_node("TouchControls").overlay.book.record(0).read)
+	restored.queue_free()
+	for tick in 8: await process_frame
+	Stats.sample("unload2")
 	print("PASS 1200s of expedition physics, three city circuits, distance ",moved," transitions ",changes)
 	quit()
+
+func reopen(slot: String):
+	var expedition = load("res://native/morozov_destructible_demo.tscn").instantiate()
+	expedition.save_slot = slot
+	root.add_child(expedition)
+	current_scene = expedition
+	for tick in 6: await process_frame
+	return expedition
+
+func interior(demo):
+	assert(demo.districts.travel(0))
+	var p = demo.player
+	p.position = Vector3(0,1,-7.98)
+	p.rotation = Vector3.ZERO
+	p.velocity = Vector3.ZERO
+	demo.districts.stream(p.position)
+	for i in 15: await physics_frame
+	for i in 90:
+		if p.position.z>=-4.3: break
+		p.touch_move = Vector2.DOWN
+		await physics_frame
+	p.touch_move = Vector2.ZERO
+	for i in 4: await physics_frame
+	assert(p.interior_world.inside and p.interior_world.zone=="morozov/entrance")
+	var ui = demo.get_node("TouchControls").overlay
+	ui.book.index = 0
+	ui.book.advance(3,1)
+	p.camera.look_at(Vector3(-1.31,1.19,-4.22))
+	assert(p.interact_aimed() and demo.world.states[MAIL].active)
+	demo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert(paused and ui.sheet=="PAUSE" and not demo.world.save_failed)
+	demo.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	ui.close()
+	assert(not paused and demo.world.save_world())
+	print("INTERIOR_SAVED ",p.position)

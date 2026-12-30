@@ -4,6 +4,7 @@ from pathlib import Path
 import argparse
 import json
 import os
+import platform
 import re
 import signal
 import subprocess as sp
@@ -12,16 +13,29 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FAILED|COMPILE ERROR|^ERROR:|ObjectDB instances (?:were )?leaked|resources still in use|Program crashed|Assertion failed', re.I | re.M)
+ERROR = re.compile(r'SCRIPT ERROR|PARSE ERROR|SHADER ERROR|SHADER COMPILATION FAILED|COMPILE ERROR|^(?:\s|\x1b\[[0-9;]*m)*ERROR:|ObjectDB instances (?:were )?leaked|resources still in use|Program crashed|Assertion failed', re.I | re.M)
 MARKERS = {'mesh_inventory': 'MESH_INVENTORY ', 'test_city_art': 'CITY ART:',
            'cases': 'CASES_PASS 4 stories', 'layout': 'LAYOUT_DONE ',
            'test_aurelia': 'PASS: Aurelia street', 'retention': 'PASS: retired tiles released=400'}
-QUICK = ('lifecycle', 'recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
+QUICK = ('slots', 'history', 'transition', 'lifecycle', 'recovery', 'test_world_state', 'test_expedition_gestures', 'test_transit_input', 'test_morozov_atlas')
+
+
+def engine_version(editor):
+    version = sp.check_output([editor, '--version'], text=True, timeout=20).strip()
+    if version != '4.7.2.stable.official.ed1daf0bf':
+        raise SystemExit('Expected official Godot 4.7.2, got '+version)
+    return version
+
+
+def isolated(home):
+    return dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home,
+                XDG_CACHE_HOME=home, XDG_STATE_HOME=home, CFFIXED_USER_HOME=home,
+                APPDATA=home, LOCALAPPDATA=home)
 
 
 def jobs(group):
     if group == 'import':
-        yield 'import', ['--headless', '--import'], 'DONE', 2400
+        yield 'import', ['--headless', '--import'], 'DONE', 7200
         return
     if group in ('quick', 'full'):
         for mode in ('touch', 'pc'):
@@ -39,17 +53,21 @@ def jobs(group):
     specs = sorted(Path('native/tests').glob('*.gd')) if group in ('quick', 'full') else []
     if group in ('quick','full'):
         specs.append(Path('tools/release/recovery.gd'))
-        specs.append(Path('tools/release/lifecycle.gd'))
+        specs.extend(Path('tools/release')/(name+'.gd')
+                     for name in ('lifecycle','slots','history','transition'))
     if group == 'quick':
         specs = [p for p in specs if p.stem in QUICK]
     if group in ('routes', 'full'):
         specs += [Path('tools/playability/' + f + '.gd') for f in ('layout', 'paths', 'cases')]
         specs += [Path('tools/transport/' + f + '.gd') for f in ('journey', 'passage', 'handling', 'shuttle', 'loading', 'shaft')]
-        specs.append(Path('tools/four_city_qa/retention.gd'))
+        specs.append(Path('tools/release/retention.gd'))
+        for zone in ('0','8','9'):
+            yield 'boundary-'+zone, ['--headless','--fixed-fps','60','--script',
+                  'tools/release/boundary.gd','--','--touch','--release-qa',zone], 'PASS boundary '+zone, 180
     for path in specs:
         name = path.stem
         args = ['--headless', '--fixed-fps', '60', '--script', str(path), '--', '--touch']
-        if name in ('lifecycle','recovery'): args.append('--release-qa')
+        if path.parent == Path('tools/release'): args.append('--release-qa')
         if name in ('paths', 'cases'):
             args.append('--case-test')
         if name == 'test_morozov_atlas':
@@ -60,6 +78,8 @@ def jobs(group):
 
 def run(cmd, log, env, timeout, marker):
     start = time.monotonic()
+    cpu = os.times()
+    peak_kib = 0
     with log.open('wb') as out:
         proc = sp.Popen(cmd, env=env, stdout=out, stderr=sp.STDOUT, start_new_session=True)
         deadline = start + timeout
@@ -67,7 +87,16 @@ def run(cmd, log, env, timeout, marker):
         reason = ''
         while proc.poll() is None:
             now = time.monotonic()
-            if now >= deadline:
+            try:
+                status = Path(f'/proc/{proc.pid}/status').read_text()
+                peak = re.search(r'^VmHWM:\s+(\d+)', status, re.M)
+                if peak:
+                    peak_kib = max(peak_kib, int(peak[1]))
+            except OSError:
+                pass
+            if log.stat().st_size > 16 * 1024**2:
+                reason = 'oversize_log'
+            elif now >= deadline:
                 reason = 'timeout'
             elif ERROR.search(log.read_text(errors='replace')):
                 reason = 'engine_error'
@@ -88,8 +117,11 @@ def run(cmd, log, env, timeout, marker):
     text = log.read_text(errors='replace')
     match = ERROR.search(text)
     reason = reason or ('engine_error' if match else 'exit' if code else
+                        'oversize_log' if log.stat().st_size > 16 * 1024**2 else
                         'missing_marker' if marker not in text else 'pass')
-    return dict(name=log.stem, status=reason, exit=code, log=log.name,
+    end = os.times()
+    return dict(name=log.stem, command=cmd, sampled_peak_kib=None if cmd[0]=="xvfb-run" else peak_kib or None,
+                cpu_s=round(end.children_user+end.children_system-cpu.children_user-cpu.children_system,3), status=reason, exit=code, log=log.name,
                 seconds=round(time.monotonic()-start, 3), marker=marker,
                 diagnostic=text[match.start():match.start()+380] if match else '')
 
@@ -100,24 +132,28 @@ def main():
     (ROOT/"build"/".gdignore").touch()
     parser = argparse.ArgumentParser()
     parser.add_argument('group', choices=['import', 'quick', 'routes', 'full', 'soak'])
+    parser.add_argument('--fixture', type=Path, help='Check a copy of a sector JSON with quick --only ^slots$')
     parser.add_argument('--only', help='regular expression for names')
     parser.add_argument('--out', type=Path, default=Path('build/qa'))
     parser.add_argument('--godot', default=os.getenv('GODOT', 'godot'))
     a = parser.parse_args()
-    version = sp.check_output([a.godot, '--version'], text=True).strip()
-    if not version.startswith('4.7.2.stable.'):
-        raise SystemExit('Expected Godot 4.7.2 stable, got '+version)
+    version = engine_version(a.godot)
     tests = [j for j in jobs(a.group) if not a.only or re.search(a.only, j[0])]
     if not tests:
         raise SystemExit('No tests selected')
+    if a.fixture and (len(tests)!=1 or tests[0][0]!='slots' or not a.fixture.is_file()):
+        parser.error('expected a sector file and --only ^slots$')
     folder = a.out.resolve() / a.group
     folder.mkdir(exist_ok=True, parents=True)
-    report = dict(engine=version, sha=sp.check_output(['git','rev-parse','HEAD'], text=True).strip(),
+    report = dict(platform=platform.platform(), engine=version, sha=sp.check_output(['git','rev-parse','HEAD'], text=True).strip(),
                   selected=[j[0] for j in tests], results=[])
     for name, args, marker, limit in tests:
         with tempfile.TemporaryDirectory(prefix='winter-') as home:
-            env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home,
-                       CFFIXED_USER_HOME=home, APPDATA=home)
+            env = isolated(home)
+            if a.fixture:
+                copy = Path(home)/'input.json'
+                copy.write_bytes(a.fixture.read_bytes())
+                args += ['--fixture',str(copy)]
             result = run([a.godot, *args], folder/(name+'.log'), env, limit, marker)
         report['results'].append(result)
         print(name, result['status'], result['exit'], result['seconds'], result['diagnostic'], flush=True)

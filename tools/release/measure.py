@@ -2,10 +2,14 @@
 from pathlib import Path
 import argparse
 import csv
+import json
+import math
+import platform
+import statistics
 import os
 import subprocess as sp
 import tempfile
-from gate import ROOT, run
+from gate import ROOT, run, isolated, engine_version
 
 parser = argparse.ArgumentParser()
 parser.add_argument('checkout',type=Path)
@@ -17,8 +21,8 @@ out=args.out.resolve()
 out.mkdir(exist_ok=True, parents=True)
 os.chdir(args.checkout)
 editor=os.environ.get('GODOT','godot')
-if not sp.check_output([editor,'--version'],text=True).startswith('4.7.2.stable.'):
-    raise SystemExit('Expected Godot 4.7.2')
+version=engine_version(editor)
+revision=sp.check_output(['git','rev-parse','HEAD'],text=True).strip()
 for point in args.points:
     profile, city = point[0],point[1:]
     if profile not in ('s','m','p') or city not in ('0','8','9','10'):
@@ -31,12 +35,25 @@ for point in args.points:
     if args.require_stable: cmd.append('--require-stable')
     log=out/(point+'.log')
     with tempfile.TemporaryDirectory() as home:
-        result=run(cmd+[city],log,dict(os.environ,XDG_DATA_HOME=home),360,'MEASURE_DONE '+city)
+        result=run(cmd+[city],log,isolated(home),360 if profile=='s' else 1500,'MEASURE_DONE '+city)
+    result.update(sha=revision,engine=version,platform=platform.platform(),seed=9901)
+    report=out/(point+'.json')
+    report.write_text(json.dumps(result,indent=2)+'\n')
     print(result,flush=True)
     if result['status']!='pass': raise SystemExit(1)
-    header = 'zone,frame,stream_us,rebuild' if profile=='s' else 'zone,frame,interval_us,draws,prim,shadow_prim,video_bytes,process_us,physics_us,static_bytes,nodes'
+    header = 'zone,frame,stream_us,rebuild' if profile=='s' else 'zone,frame,interval_us,draws,prim,shadow_prim,video_bytes,process_us,physics_us,static_bytes,nodes,resources,rss_kib'
     rows=[line.split(',')[1:] for line in log.read_text().splitlines() if line.startswith(('FRAME,','SEAM,'))]
-    if len(rows)!=(24 if profile=='s' else 12): raise SystemExit('incomplete sample')
+    if len(rows)!=(24 if profile=='s' else 19): raise SystemExit('incomplete sample')
     with (out/(point+'.csv')).open('w') as f:
         f.write(header+'\n')
         csv.writer(f,lineterminator='\n').writerows(rows)
+
+    result['setup']=next(line for line in log.read_text().splitlines() if line.startswith('SETUP '))
+    groups={'jitter': rows} if profile=='s' else {'cold': rows[:7], 'warm': rows[7:]}
+    for label, sample in groups.items():
+        result[label]={}
+        for name,col in zip(header.split(',')[2:],list(zip(*sample))[2:],strict=True):
+            values=sorted(map(float,col))
+            result[label][name]={'median':statistics.median(values),
+                                 'p95':values[math.ceil(.95*len(values))-1],'max':max(values)}
+    report.write_text(json.dumps(result,indent=2)+'\n')
