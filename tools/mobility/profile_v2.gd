@@ -22,9 +22,9 @@ func _run():
 		if id:
 			car.park()
 			car.Catalog.mount(car,id)
-		game.hero.position = car.position+Vector3.LEFT*2.35
+		game.hero.position = car.to_global(Vector3(-2.35,0.,car.spec.seat.z-.064))
 		game.command(KEY_E)
-		for i in 70: game.move(1./60.)
+		for i in 85: game.move(1./60.)
 		assert(car.occupied and not car.swinging)
 		for inside in [false,true]:
 			if car.cockpit!=inside: game.command(KEY_C)

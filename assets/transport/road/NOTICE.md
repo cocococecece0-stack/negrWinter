@@ -7,3 +7,40 @@ Each source URL is the following prefix followed by its literal path in [sources
     https://huggingface.co/datasets/jerry73204/carla-0.9.16-isaac-usd/resolve/38347e26ab35c223492235de06234b614430f664/
 
 Modifications for negrWinter include chassis alignment, panel selection, weld and split normals, omission of licence plates and selected badges, new steering pivots, simplified meshes, UV2 traffic tags, repacking source textures, dropping height and flipping the green channel of normals on Godot import. Original albedo, normal and packed AO/roughness/metal inputs are used where available. Older traffic vehicles use separate shader finishes. See tools/mobility/prepare.py for the per-model source mapping and tools/mobility/assemble.py for Blender export.
+
+## Cabin fittings and rear access, 2026-12-30
+
+The original negrWinter hard-surface parts in fittings (including the brake
+assembly, instruments, case, webbing and carriage fittings) are generated
+from [assemble.py](../../../tools/mobility/assemble.py) in Blender 5.3.1.
+No third-party vehicle or logo is embedded in the fittings. Their runtime
+material reuses the 1K project atlas diff/nor_gl/arm from
+[interior_world](../../interior_world/SOURCES.json) with its published
+authors, source hashes, URLs and CC0 terms for dark_wood, metal_plate_02
+and denim_fabric. The shader reads the colour plate in sRGB, normal and
+ORM as data. The existing engine recording remains CC BY 3.0, see
+[transport sources](../../README.md) for qubodup's attribution.
+
+The Courier rear split derives from the CC BY 4.0 CARLA conversion credited
+above, [frozen inputs](https://github.com/cocococecece0-stack/negrWinter/tree/163957dee61c2174e14e841580db21e6046eb070/assets/transport/road/courier).
+The two original SHA-256 sums for mobile.glb and pc.glb are respectively
+`a7b06a1c103e7c2ddae57711fbdf6b8ad0a21eb62bd50cbd94a8fa2bcfa30239`
+and `4f8951dbbdc62667136b6c5205056aed1baa6b297bfe1165375538718eabb632`.
+The splitter bisects paint, glass and lining at two hinges and the centre
+seam. The closed far silhouette remains the original derivative.
+
+Run from the game checkout with CLOUD pointing to PR46 tools/blender/cloud.sh.
+The first command produces the three additive LODs. Use the PR103 donor
+only for the second operation. The original NPZ workflow is unchanged.
+
+```bash
+out="$PWD/assets/transport/road"
+script="$PWD/tools/mobility/assemble.py"
+bash "$CLOUD" run "$script" -- --fittings "$out/fittings"
+scratch=$(mktemp -d)
+for level in mobile pc
+do
+  git show "163957dee61c2174e14e841580db21e6046eb070:assets/transport/road/courier/$level.glb" >"$scratch/$level.glb"
+done
+bash "$CLOUD" run "$script" -- --gates "$scratch" "$out/courier"
+```

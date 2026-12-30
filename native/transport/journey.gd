@@ -6,6 +6,72 @@ var subject: Node
 var ticket := {}
 var reverse_time:=0.
 
+const Fittings = preload("garage/coach.gd")
+const CABINS := {
+	"exchange":["Exchange","47706b","ffe7bc"],
+	"express":["Express","8d4040","ffe3b1"],
+	"ferry":["Ferry","377466","ffcb8b"],
+	"relay_bus":["Relay","495e75","e2ecff"],
+	"tower":["Belfry","693a2b","ffad58"]
+}
+var cabin: MeshInstance3D
+var restore_shoulder := false
+var restore_hands := false
+
+func _release_cabin():
+	if is_instance_valid(cabin):
+		cabin.queue_free()
+	cabin = null
+	var player = get_parent().scene.player
+	if restore_hands: player.viewmodel.visible = true
+	if restore_shoulder and player.shoulder and not player.shoulder.enabled:
+		player.shoulder.toggle()
+	restore_hands = false
+	restore_shoulder = false
+
+func _board(route: String):
+	if not CABINS.has(route): return
+	var target: Node3D
+	match route:
+		"exchange": target = subject.get("train")
+		"express": target = subject.get("car")
+		"ferry": target = subject.get("boat")
+		"relay_bus": target = subject.get("fleet").coach
+		"tower": target = subject.get("lift")
+	var player = get_parent().scene.player
+	# The bus already manages its hands and external camera across transfer.
+	if route!="relay_bus":
+		restore_shoulder = player.shoulder!=null and player.shoulder.enabled
+		if restore_shoulder: player.shoulder.toggle()
+		restore_hands = player.viewmodel.visible
+		player.viewmodel.visible = false
+	var spec: Array = CABINS[route]
+	cabin = MeshInstance3D.new()
+	cabin.name = "Passenger"+str(spec[0])
+	cabin.mesh = Fittings.fittings("mobile" if Fittings.Visual.mobile() else "pc")[spec[0]]
+	cabin.material_override = Fittings.finish(Color(spec[1]),Color(spec[2]))
+	cabin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	target.add_child(cabin)
+	# One short, shadowless pool follows the passenger compartment. No
+	# environment or exposure changes on the platform or the next sector.
+	var pool := OmniLight3D.new()
+	pool.omni_range = 3.12
+	pool.light_color = Color(spec[2])
+	pool.light_energy = .26 if route=="tower" else .38
+	pool.position.y = {"exchange":1.12,"express":2.48,"ferry":2.25,"tower":2.66,"relay_bus":2.36}[route]
+	pool.shadow_enabled = false
+	cabin.add_child(pool)
+	if route=="relay_bus":
+		var sign := Label3D.new()
+		sign.text = get_parent().NAMES[ticket.b].to_upper()
+		sign.font_size = 42
+		sign.pixel_size = .0021
+		sign.outline_size = 9
+		sign.modulate = Color("ffd48c")
+		sign.rotation.y = PI
+		sign.position = Vector3(0.,2.19,2.87)
+		cabin.add_child(sign)
+
 func departures() -> Array[Dictionary]:
 	return preload("departures.gd").read(get_parent())
 
@@ -44,9 +110,11 @@ func _ready():
 
 func start(vehicle: Node, route: String, entry: Vector3, a := 0, b := 0):
 	reverse_time=0.
+	if cabin: _release_cabin()
 	subject = vehicle
 	ticket = {"route":route,"city":get_parent().district,"x":entry.x,"y":entry.y,
 		"z":entry.z,"a":a,"b":b,"t":0.,"yaw":0.,"pitch":0.}
+	_board(route)
 	get_parent().scene.world.progress[KEY] = ticket
 	set_physics_process(true)
 	_physics_process(0.)
@@ -77,6 +145,7 @@ func _physics_process(_dt: float):
 		ticket.pitch = city.scene.player.camera.rotation.x
 		return
 	reverse_time=0.
+	_release_cabin()
 	subject = null
 	set_physics_process(false)
 	ticket = {}

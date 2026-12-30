@@ -140,3 +140,25 @@ func _instruments():
 		rods.rod([Vector3.ZERO,Vector3(-.175,.064,0)],.009,car.rubber,blade)
 		rods.rod([Vector3(-.428,.052,0),Vector3(.077,.072,0)],.011,car.rubber,blade)
 		rods.batch_materials(blade,[])
+
+const FIT := "res://assets/transport/road/fittings/"
+const Atlas = preload("res://native/morozov_surface_detail.gd")
+
+# The scene donor can be released immediately. Only meshes actually placed
+# on this vehicle and one common set of photo plates remain referenced.
+static func fittings(tier: String) -> Dictionary:
+	var donor: Node = load(FIT+tier+".glb").instantiate()
+	var result := {}
+	for part: MeshInstance3D in donor.find_children("*","MeshInstance3D",true,false):
+		result[str(part.name)] = part.mesh
+	donor.free()
+	return result
+
+static func finish(tint: Color, lamp: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/transport/road/fittings/finish.gdshader")
+	for plate in ["diff","nor_gl","arm"]:
+		mat.set_shader_parameter(plate,Atlas.vram_plate("res://assets/interior_world/"+plate+".jpg",plate=="nor_gl"))
+	mat.set_shader_parameter("trim",tint)
+	mat.set_shader_parameter("light_color",lamp)
+	return mat
