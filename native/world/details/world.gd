@@ -47,6 +47,7 @@ func _process(dt: float):
 			if id in ["pier","cafe"]: preload("exchange.gd").dress(sector,id)
 			if id in ["canal","stalls"]: preload("lock.gd").dress(sector,id)
 			if id in ["market","archive"]: preload("tower.gd").dress(sector,id)
+			if r.size()>4: preload("wayside.gd").dress(sector,r)
 			site_entered.emit(id,sector)
 		loaded[id].position = offset
 	var sky: int = game.get_node("Weather").mode
