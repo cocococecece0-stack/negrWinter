@@ -22,9 +22,11 @@ for group; do
         sed -e '/^uid=/d' -e '/^path=/d' -e '/^dest_files=/d' -e '/^source_file=/d' assets/architecture_identity/streetworks.glb.import >"$tmp/$imp"
     fi
 done
+if [[ ! -e "$dst/letters.png" || "$q/posters.py" -nt "$dst/letters.png" ]]; then
 python3 "$q/posters.py" "$tmp/$dst/letters.png"
 if test -f "$dst/letters.png.import";then cp "$dst/letters.png.import" "$tmp/$dst/";else
     sed -e '/^uid=/d' -e '/^path/d' -e '/^dest_files=/d' -e '/^source_file=/d' assets/architecture_identity/orders_diff.jpg.import >"$tmp/$dst/letters.png.import"
+fi
 fi
 godot --headless --path "$tmp" --import >"$tmp/import.log" 2>&1
 if grep -E 'ERROR:|SCRIPT ERROR' "$tmp/import.log"; then exit 1;fi

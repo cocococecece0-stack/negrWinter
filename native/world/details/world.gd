@@ -45,6 +45,7 @@ func _process(dt: float):
 			sector.position = offset
 			if id in ["north","mill"]: preload("winter.gd").dress(sector,id,city)
 			if id in ["pier","cafe"]: preload("exchange.gd").dress(sector,id)
+			if id in ["canal","stalls"]: preload("lock.gd").dress(sector,id)
 			site_entered.emit(id,sector)
 		loaded[id].position = offset
 	var sky: int = game.get_node("Weather").mode
