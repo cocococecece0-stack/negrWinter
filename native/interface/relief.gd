@@ -2,15 +2,15 @@ extends SubViewport
 ## Independent miniature. The drawing surface and instance buffers live only
 ## as long as the sheet. No gameplay nodes or resources enter this World3D.
 const G = preload("geography.gd")
-const ROAD = Color("52606b")
-const WALK = Color("9ba6a4")
+const ROAD = Color("263b4b")
+const WALK = Color("869598")
 const LINE = Color("e2b571")
 const BLUE = Color("193e59")
-const LAND = Color("788688")
+const LAND = Color("4a686a")
 const GREEN = Color("528675")
-const STONE = Color("c5c8c2")
+const STONE = Color("b2aea1")
 const SLATE = Color("8896a3")
-const CONTACT = Color("4a555b")
+const CONTACT = Color("253641")
 var cam := Camera3D.new()
 var city := -1
 var level := -1
@@ -38,25 +38,55 @@ static func datum(at:Vector2,r:float) -> float:
 	var geo=preload("../country/geo.gd")
 	return maxf(geo.SEA,geo.height(at))*clampf(1.-r/1200.,0.,1.)
 
-func whole():
+const Geo=preload("../country/geo.gd")
+var strips:MeshInstance3D
+var plate:Texture2D
+
+func whole(locks:Array):
 	if not basin:
+		Geo.prepare()
 		basin=MeshInstance3D.new()
 		basin.mesh=load("res://native/country/relief.res")
-		var ink:=StandardMaterial3D.new()
-		ink.vertex_color_use_as_albedo=true
-		ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		ink.cull_mode=BaseMaterial3D.CULL_DISABLED
+		plate=load("res://native/interface/survey.res")
+		var ink:=ShaderMaterial.new()
+		ink.shader=preload("terrain.gdshader")
+		ink.set_shader_parameter("survey",plate)
+		var rect:=Geo.WORLD
+		ink.set_shader_parameter("bounds",Vector4(rect.position.x,rect.position.y,rect.size.x,rect.size.y))
 		basin.material_override=ink
 		add_child(basin)
-	basin.visible=true
+		strips=MeshInstance3D.new()
+		strips.mesh=preload("corridors.gd").mesh()
+		var roads:=ShaderMaterial.new()
+		roads.shader=preload("ink.gdshader")
+		strips.material_override=roads
+		add_child(strips)
+	var offset:Vector3=Vector3.ZERO if city==5 else Geo.SHIFT[city]
+	var region:=Rect2(window.position+Geo.xz(offset),window.size)
+	for obj in [basin,strips]:
+		obj.visible=true
+		obj.position=-offset
+	for obj in batches: obj.position=-offset
 	var towns:Dictionary=basin.mesh.get_meta("towns")
+	var dominants:Dictionary=plate.get_meta("dominants")
 	for k:Vector3i in towns:
-		if not window.intersects(Rect2(k.y*400,k.z*400,400,400).grow(58)): continue
+		if not region.intersects(Rect2(k.y*400,k.z*400,400,400).grow(68)): continue
 		for i in 3:
 			var source:PackedFloat32Array=towns[k][i]
-			buffers[i].append_array(source)
-			count+=source.size()/16
-
+			if k.x==3 and i==0 and locks:
+				for n in range(0,source.size(),16):
+					var p:=Vector2(source[n+3],source[n+11])-Geo.xz(Geo.SHIFT[3])
+					if p.y==-12. and locks.has(p+Vector2(0,4)) or p.y==70. and locks.has(p): continue
+					buffers[i].append_array(source.slice(n,n+16))
+					count+=1
+			elif lod==3 and dominants.has(k):
+				for n in dominants[k][i]:
+					if n+16<=source.size():
+						buffers[i].append_array(source.slice(n,n+16))
+						count+=1
+			else:
+				buffers[i].append_array(source)
+				count+=source.size()/16
 
 func _init():
 	world_3d = World3D.new()
@@ -66,7 +96,7 @@ func _ready():
 	render_target_update_mode = UPDATE_DISABLED
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("25323d")
+	env.background_color = Color("0e2231")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("deebff")
 	env.ambient_light_energy = .93
@@ -125,7 +155,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	cam.size = r*2.
 	cam.position = point+az*Vector3(0,sin(tilt),cos(tilt))*distance
 	cam.look_at(point,az*Vector3.FORWARD)
-	var detail := 0 if r<143. else (1 if r<693. else 2)
+	var detail := 0 if r<143. else (1 if r<225. else (2 if r<1200. else 3))
 	var rev := str(locks)
 	var visible_box := Rect2(center,Vector2.ZERO)
 	for edge in [area.position,area.end,Vector2(area.end.x,area.position.y),Vector2(area.position.x,area.end.y)]:
@@ -137,6 +167,9 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 		level=deck
 		revision=rev
 		rebuild(locks)
+	var metres:=2.*r/size.y
+	batches[0].material_override.set_shader_parameter("metres",metres)
+	if strips and strips.visible: strips.material_override.set_shader_parameter("metres",metres)
 	render_target_update_mode=UPDATE_ONCE
 	build_us=Time.get_ticks_usec()-begin
 
@@ -160,8 +193,11 @@ func screen(p: Vector2,y:=0.) -> Vector2:
 func rebuild(locks: Array):
 	count=0
 	for data in buffers: data.clear()
-	if basin: basin.visible=false
-	if city==5: whole()
+	if basin:
+		basin.visible=false
+		strips.visible=false
+	for obj in batches: obj.position=Vector3.ZERO
+	if city==5 or city<3 and lod>=2: whole(locks)
 	elif city==4:
 		block(0,0,2160,2160,1,-1.38,LAND)
 		for a in pacific:
@@ -198,14 +234,7 @@ func rebuild(locks: Array):
 				if lod<2:
 					block(p.x,p.y,width+6,100,.09,-.35,WALK)
 					block(p.x,p.y,100,width+6,.1,-.35,WALK)
-			if lod==2:
-				var s := G.summary(k)
-				if s.w>0: block(s.x,s.y,62.,16.*s.w,s.z,0,SLATE.lightened(s.w*.066))
-			else: parcels(k)
-		for a in 2:
-			for split in G.region_lines(city)[a]:
-				if a==0: block(split,center.y,1.3,area.size.y,.1,-.08,LINE)
-				else: block(center.x,split,area.size.x,1.3,.1,-.08,LINE)
+			parcels(k)
 		if city==1:
 			rail(7990,0,460,9.61)
 			block(8000,-94,7,7,49,0,LINE)
@@ -239,11 +268,15 @@ func parcels(k: Vector2i):
 		var style := int(row[i+6])
 		var use := int(row[i+7])
 		var rise := row[i+9]
-		var tone := STONE.lerp(SLATE,.12*(style%6))
+		var tint:=Color(G.P.COLORS[district]) if city==0 else [STONE,Color("78aab7"),Color("d29363"),Color("908296")][city] as Color
+		var tone := STONE.lerp(SLATE,.12*(style%6)).lerp(tint,.45)
 		if use>=G.P.Use.CARGO:
 			block(x,z,w,d,.26,-.34,GREEN if use==G.P.Use.PERGOLA else CONTACT)
 			continue
-		if lod==0: block(x+.5,z+.7,w+2,d+2,.22,-.28,CONTACT)
+		if lod==0:
+			var run:=minf(h*.22,5.)
+			block(x+run*.5,z+run*.5,w+run+1.,d+run+1.,.23,-.28,CONTACT)
+			if h>6.: block(x,z,w+.8,d+.8,.6,h-.55,tone.lightened(.12))
 		var gap := 6. if use==G.P.Use.FERRY else (5. if use in [1,2,3] else 0.)
 		if gap>0 and lod==0:
 			for a in [-1,1]:
