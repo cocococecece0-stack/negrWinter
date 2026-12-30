@@ -33,7 +33,7 @@ func _board(route: String):
 	if not CABINS.has(route): return
 	var target: Node3D
 	match route:
-		"exchange": target = subject.get("train")
+		"exchange": target = subject.get("exchange").interior.get_parent()
 		"express": target = subject.get("car")
 		"ferry": target = subject.get("boat")
 		"relay_bus": target = subject.get("fleet").coach
@@ -61,6 +61,11 @@ func _board(route: String):
 	pool.position.y = {"exchange":1.12,"express":2.48,"ferry":2.25,"tower":2.66,"relay_bus":2.36}[route]
 	pool.shadow_enabled = false
 	cabin.add_child(pool)
+	if route=="ferry":
+		# The second crossing starts facing the other pier. A saved view
+		# overrides this boarding orientation in resume().
+		player.rotation.y = 0. if ticket.b>0 else PI
+		player.camera.rotation.x = -.054
 	if route=="relay_bus":
 		var sign := Label3D.new()
 		sign.text = get_parent().NAMES[ticket.b].to_upper()
