@@ -2,6 +2,7 @@
 from pathlib import Path
 import collections
 import json
+import hashlib
 import os
 import re
 import subprocess as sp
@@ -53,7 +54,30 @@ for p in sorted(inputs):
                 maps['textures']+=1
                 for key in ('mipmaps/generate=true','path.astc','path.etc2','path.bptc','path.s3tc','compress/normal_map=1'):
                     maps[key]+=int(key in text)
-report = dict(sha=sp.check_output(['git','rev-parse','HEAD'],text=True).strip(),
+# The two source MP3s have no clearance. The exporter must also exclude
+# their remapped payloads. Only the reviewed effects may pass as new audio.
+effects = {}
+for line in Path(__file__).with_name('sfx.sha256').read_text().splitlines():
+    digest, name = line.split(maxsplit=1)
+    effects[Path(name)] = digest
+credits = json.loads(Path('assets/environment_sfx/credits.json').read_text())
+covered = set()
+for source, record in credits.items():
+    if not record.get('author') or record.get('license') not in {
+        'https://creativecommons.org/licenses/by/3.0/', 'https://creativecommons.org/publicdomain/zero/1.0/'
+    }:
+        problems.append('review SFX license '+source)
+    covered.update(record['outputs'])
+excluded = {'assets/second-sky.mp3','assets/sauna-loop.mp3'}
+for p in inputs:
+    if p.suffix.lower() in ('.ogg','.wav','.mp3','.flac') and str(p) not in excluded and p not in effects:
+        problems.append('unreviewed audio '+str(p))
+for p, digest in effects.items():
+    if p not in tracked or not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=digest:
+        problems.append('missing or changed effect '+str(p))
+    if p.parent.name=='environment_sfx' and p.name not in covered:
+        problems.append('missing attribution '+str(p))
+report = dict(effects=len(effects), excluded_audio=sorted(excluded),sha=sp.check_output(['git','rev-parse','HEAD'],text=True).strip(),
               source_bytes=sum(p.stat().st_size for p in tracked if p.exists()),
               assets_bytes=sum(p.stat().st_size for p in inputs if p.parts[0]=='assets' and p.exists()),
               types=types, texture_settings=maps, references=references, ids=len(uid),

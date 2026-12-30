@@ -16,11 +16,16 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 165
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Fetch historical serializers only
+        run: |
+          git fetch --depth=1 --no-tags --filter=blob:none origin \
+            d41a5850714825d03b82502f1ef1884379f2a01f 587f600568607740597d1d82ce37dadb12378cb4
       - name: Verify Godot 4.7.2
         run: |
           curl --fail --location --retry 3 --max-time 300 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
@@ -39,6 +44,14 @@ jobs:
         run: |
           python3 tools/release/audit.py
           python3 tools/release/legacy.py
+      - name: Check that corrupt input fails for the right reason
+        run: |
+          printf '{"version":1,"sector":"morozov_north_004","events":[],"states":{"wall":{"health":[]}}}' > "$RUNNER_TEMP/invalid.json"
+          if python3 tools/release/gate.py quick --only '^slots$' --out build/qa/negative --fixture "$RUNNER_TEMP/invalid.json"; then
+            exit 1
+          fi
+          grep -Fx 'CHECK supplied fixture load false' build/qa/negative/quick/slots.log
+          python3 -c 'import json; r=json.load(open("build/qa/negative/quick/report.json"))["results"][0]; assert (r["status"],r["exit"])==("exit",1)'
       - name: Run sequential isolated sessions
         run: python3 tools/release/gate.py "${{ inputs.suite || 'quick' }}"
       - name: Interrupt disposable writers at each commit boundary
@@ -48,18 +61,23 @@ jobs:
         run: |
           python3 tools/release/gate.py soak
           python3 tools/release/measure.py . build/qa/seams s0 s8 s9 --require-stable
-      - uses: actions/upload-artifact@v4
+      - name: Bound diagnostics
+        id: size
         if: always()
+        run: test "$(du -sb build/qa | cut -f1)" -le 134217728
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.size.outcome == 'success'
         with:
           name: release-diagnostics-${{ github.run_attempt }}
           path: build/qa/
+          retention-days: 7
           if-no-files-found: warn
 
   packages:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && inputs.suite == 'full'
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 155
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -85,13 +103,19 @@ jobs:
         run: |
           python3 tools/release/gate.py import
           bash tools/release/build.sh
-      - uses: actions/upload-artifact@v4
+      - name: Bound diagnostics
+        id: size
         if: always()
+        run: test "$(du -sb build/qa | cut -f1)" -le 134217728
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.size.outcome == 'success'
         with:
           name: export-diagnostics
           path: build/qa/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-rc
           path: build/packages/
           compression-level: 0
+          retention-days: 3
