@@ -16,6 +16,10 @@ func run():
 		quit(2)
 		return
 	root.disable_3d = true
+	# Dummy display ignores --resolution. Match the project canvas at 2436x1125.
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	root.content_scale_size = Vector2i(1559,720)
 	for dims: Vector2i in [Vector2i(2436,1125),Vector2i(2796,1290),Vector2i(2388,1668),Vector2i(1920,1080)]:
 		for left in [0,132]:
 			var area := Glass.safe(Vector2(dims), dims, Rect2i(left,0,dims.x-132,dims.y-50))
@@ -24,6 +28,7 @@ func run():
 	for i in 4: await process_frame
 	var game = current_scene
 	var pad = game.ui.touch
+	assert(pad.size.is_equal_approx(Vector2(1559,720)))
 	game.travel(0)
 	pad.update_state()
 	pad.press(KEY_E)
