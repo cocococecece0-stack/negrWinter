@@ -544,7 +544,7 @@
     "assets/country/fish_stage.glb": {
       "generator": "tools/country/outposts.py",
       "origin": "negrWinter original",
-      "sha256": "ca91d3be5d21514c998a61f97c181cd7ce1fc23746ff6fe247bc3a77d85bd290"
+      "sha256": "ff8949659432e1a6adbd1245aa54dbe520562bb12170e7724d80afd5d8b82303"
     },
     "assets/country/cable_pit.glb": {
       "generator": "tools/country/outposts.py",

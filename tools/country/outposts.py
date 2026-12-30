@@ -166,6 +166,18 @@ def fishery():
     block((-6,-1.43,1.56),(4.3,.19,.15))
     for n in range(7):
         rod((-7.71+n*.55,-1.43,1.55),(-7.78+n*.55,-1.44,.52+.35*cos(n)),.083,lime)
+    # The end block of the deck now has a timber gangway. Its slope
+    # connects to the existing gravel lip. Both sills sit below the
+    # upper planks, so a small step cannot snag the player capsule.
+    pitch(9.92,14.32,-.06,-.141,0.,2.18,wood,.127)
+    for y in [-1.07,1.07]:
+        pitch(9.80,14.32,-.10,-.181,y,.14,steel,.236)
+        rod((10.3,y,-.07),(10.3,y,.96),.09,steel)
+        rod((13.6,y,-.155),(13.6,y,.91),.09,steel)
+        rod((10.29,y,.91),(13.61,y,.85),.086,paint)
+    for i in range(11):
+        x=10.21+.36*i
+        block((x,0,.002-(x-9.92)*.0184),(.061,1.99,.012),steel)
     export('fish_stage')
 
 def winch():
@@ -215,11 +227,14 @@ def crib():
     for z in [2.66,3.12]:block((0,0,z),(13.91,.12,.109),paint)
     export('battered_wall')
 
-granary()
-tower()
-palisade()
-keeper()
-radar()
-fishery()
-winch()
-crib()
+if '--fishery' in sys.argv:
+    fishery()
+else:
+    granary()
+    tower()
+    palisade()
+    keeper()
+    radar()
+    fishery()
+    winch()
+    crib()
