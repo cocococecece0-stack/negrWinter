@@ -10,10 +10,14 @@ var ui
 var story
 var save
 var clicks := 0
+var keys := 0
 var flags := OS.get_cmdline_user_args()
+var keyboard := flags.has("--keys")
 var deep := flags.has("--deep")
 var other := flags.has("--other")
-var together := flags.has("--together")
+var recover := flags.has("--recover")
+var together := flags.has("--together") or recover
+var walk := flags.has("--walk")
 var rate := 30 if flags.has("--hz30") else 60
 var began := 0
 var session := 0
@@ -40,9 +44,21 @@ func tap(at: Vector2):
 	finger(at,false)
 	await frames()
 
+func press(code: int):
+	keys+=1
+	for down in [true,false]:
+		var ev := InputEventKey.new()
+		ev.keycode=code
+		ev.physical_keycode=code
+		ev.pressed=down
+		root.push_input(ev,true)
+	await frames()
+
 func button(key: String):
 	assert(ui.regions.has(key),key+" "+str(ui.regions.keys()))
-	await tap(ui.regions[key].get_center())
+	var codes := {"CH0":KEY_1,"CH1":KEY_2,"CH2":KEY_3,"CLOSE":KEY_ESCAPE,"KEEP":KEY_ENTER}
+	if keyboard and codes.has(key): await press(codes[key])
+	else: await tap(ui.regions[key].get_center())
 
 func sync():
 	ui.sync()
@@ -64,13 +80,21 @@ func aim(at: Vector3):
 func act(key: String):
 	await sync()
 	assert(ui.available(key),key+" "+str(p.position)+" "+ui.chart.door)
-	await tap(pad.ACTIONS[key]*ui.size)
+	if keyboard: await press({"USE":KEY_E,"REWIND":KEY_R,"BREAK":KEY_F,"VIEW":KEY_X,"LOG":KEY_J}[key])
+	else: await tap(pad.ACTIONS[key]*ui.size)
 
 func enter(resume:=false):
 	if resume:
 		game.return_to_city()
 	else: assert(change_scene_to_file("res://native/main.tscn")==OK)
 	await frames(4)
+	if keyboard:
+		await press(KEY_M)
+		assert(current_scene.ui.menu=="map")
+		await press(KEY_8)
+		await frames(5)
+		bind()
+		return
 	var start = current_scene.ui.touch
 	await tap(start.buttons[0][0].get_center())
 	assert(current_scene.ui.menu=="map")
@@ -92,9 +116,13 @@ func bind():
 	entries+=1
 
 func travel(id: int):
-	if not game.transit.opened: game.transit.toggle()
+	if not game.transit.opened:
+		if keyboard: await press(KEY_M)
+		elif c.active: await act("SKY")
+		else: await tap(game.get_node("MissionHUD").explore_label.get_global_rect().get_center())
 	assert(game.transit.opened)
-	game.transit.choose(id)
+	if keyboard: await press(KEY_N if id==10 else KEY_0 if id==9 else KEY_1+id)
+	else: await tap(game.transit.entries[id].get_global_rect().get_center())
 	await frames(7)
 	assert(c.district==id and c.active and not game.transit.opened)
 	await sync()
@@ -135,10 +163,13 @@ func audit():
 		var line: String = story.cached.line
 		assert(story.L.LINES[line][0]==["semyon","vera","jun","ruta"][i])
 		await say("visit",0,true)
-		assert(save.ending()==conclusion)
+		assert(save.ending()==conclusion and save.flag("visit_"+str(i)))
+		assert(story.cached.line.begins_with("again_"))
 	await switch_to(1)
 	assert(save.data.is_empty() and not c.active and not game.mission.completed)
 	await say("spool",1)
+	await switch_to(2)
+	assert(save.data.is_empty() and game.save_slot=="ticket_03")
 	await switch_to(0)
 	assert(save.id()=="free" and save.ending()==conclusion)
 	await travel(0)
@@ -152,25 +183,49 @@ func meet(id: int):
 		if story.cached.actor==actor: return
 	assert(false,"No clear approach for "+str(id))
 
+func extra():
+	if keyboard: await press(KEY_Y)
+	else: await tap(ui.case_box.get_center())
+
+# --disable-render-loop keeps the long transit intervals inexpensive on
+# software Vulkan. Draw only named live views. No texture readback or capture.
+func draw_live(event: String):
+	if not flags.has("--draw-live") or event not in ["under","listen","beacon","peal","answer","credits"]: return
+	if event=="peal" and save.data.sequence!=1: return
+	assert(RenderingServer.get_current_rendering_method()=="mobile")
+	root.disable_3d=false
+	for i in 3: RenderingServer.force_draw(false)
+	var draws := root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var prim := root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
+	print("LIVE ",event," ",RenderingServer.get_video_adapter_name()," draws=",draws," prim=",prim)
+	assert(draws>0 and prim>0)
+	root.disable_3d=true
+
 func say(event: String, choice:=0, cancel_first:=false):
 	await sync()
 	print("OFFER ",event," at ",p.position," got ",story.cached.event," / ",story.cached.goal)
 	assert(story.cached.event==event and ui.book.action=="OPEN_TICKET" and ui.case_box.has_area())
+	draw_live(event)
+	var frozen := JSON.stringify(save.data)
 	var before: String = save.id()
 	var lens: float = p.camera.fov
 	if event in ["archive","rift"]:
 		await act("USE")
-	else: await tap(ui.case_box.get_center())
+	else: await extra()
 	assert(paused and ui.sheet=="LINE" and not story.opened.is_empty())
 	if cancel_first:
 		await frames(5)
 		await button("CLOSE")
 		assert(not paused and is_equal_approx(lens,p.camera.fov) and save.id()==before and story.opened.is_empty())
 		await sync()
-		await tap(ui.case_box.get_center())
+		await extra()
 	await button("CH"+str(choice))
 	if story.confirm>=0:
-		assert(paused and save.id()==before)
+		assert(paused and save.id()==before and frozen==JSON.stringify(save.data))
+		if cancel_first and not keyboard:
+			await button("NO")
+			assert(story.confirm<0 and frozen==JSON.stringify(save.data))
+			await button("CH"+str(choice))
 		await button("KEEP")
 	assert(not paused and ui.sheet=="" and story.opened.is_empty() and pad.touches.is_empty())
 	if event!="visit" and save.id()!=before:
@@ -180,7 +235,7 @@ func say(event: String, choice:=0, cancel_first:=false):
 
 func _north():
 	assert(save.data.is_empty() and game.mission.stage==0 and not c.active)
-	if deep:
+	if deep and not keyboard:
 		assert(not story.begin("rift"))
 		await act("VIEW")
 		assert(p.shoulder.enabled)
@@ -190,7 +245,7 @@ func _north():
 		finger(ui.size*.5,true,2)
 		finger(pad.ACTIONS.RUN*ui.size,true,3)
 		assert(pad.touches.size()==3 and p.touch_sprint and p.touch_move.length()>.1)
-		await tap(ui.case_box.get_center())
+		await extra()
 		assert(paused and pad.touches.is_empty() and p.touch_move==Vector2.ZERO and not p.touch_sprint)
 		for j in [1,2,3]: finger(stick,false,j)
 		await button("CH1")
@@ -212,14 +267,27 @@ func _north():
 	await aim(Vector3(-5.1,1.4,1))
 	await act("BREAK")
 	assert(game.mission.stage==3 and save.flag("gap"))
-	await act("REWIND")
+	if deep:
+		await aim(Vector3(2,1,7))
+		assert(story.cached.event=="")
+		await aim(Vector3(-5.1,1.4,1))
+	await say("under")
+	if recover:
+		await act("PAUSE")
+		await button("SECTOR")
+		await button("YES")
+		assert(save.flag("under") and game.world.events.is_empty())
+	else: await act("REWIND")
 	assert(save.flag("restore") and game.structure.bodies.is_empty())
 	await say("breach")
 	if deep:
 		await reopen()
 		assert(save.flag("restore") and game.mission.stage==3)
-	for place in (["work","flat"] if other else ["flat","work"]):
+	var rooms := ["work","flat"] if other else ["flat","work"]
+	if recover: rooms.push_front("shop")
+	for place in rooms:
 		var door := Vector3(-15,1.3,-.5) if place=="flat" else Vector3(15,1.3,8.5)
+		if place=="shop": door=Vector3(15,1.3,-.5)
 		await arrive(door+Vector3(0,-.36,1.94))
 		await aim(door)
 		await act("USE")
@@ -242,10 +310,13 @@ func _north():
 	await arrive(Vector3(-3.6,1,19))
 	assert(game.mission.completed)
 	await travel(0)
+	await arrive(Vector3(-12.1,1,28.55))
+	await aim(Vector3(-13.44,.72,27.216))
+	await say("window")
 	await meet(0)
 	if deep:
 		await sync()
-		await tap(ui.case_box.get_center())
+		await extra()
 		assert(paused)
 		p.position+=Vector3.RIGHT*6.
 		await frames(4)
@@ -258,7 +329,7 @@ func _north():
 		assert(c.signals&(1<<district))
 	if deep:
 		await sync()
-		await tap(ui.case_box.get_center())
+		await extra()
 		await button("CH0")
 		assert(paused and story.confirm==-1 and not story.hint.is_empty())
 		await button("CLOSE")
@@ -270,6 +341,23 @@ func _run():
 	await enter()
 	session=Engine.get_physics_frames()
 	began=session
+	if flags.has("--split"):
+		# No fixture, restore only the previous process's autosaved world.
+		var entry: String=save.id()
+		match entry:
+			"spool": await _north()
+			"reader": await _capital()
+			"lantern": await _canal()
+			"press": await _bells()
+			_: assert(false,"unexpected phase "+entry)
+		assert(save.id()=={"spool":"reader","reader":"lantern","lantern":"press","press":"free"}[entry])
+		print("PASS act ",entry," -> ",save.id()," log=",save.data.log.size()," ending=",save.ending())
+		game.queue_free()
+		for i in 12:
+			RenderingServer.force_draw(false)
+			await process_frame
+		quit()
+		return
 	await _north()
 	if deep:
 		await backtrack(3,0)
@@ -285,7 +373,7 @@ func _run():
 	await _bells()
 	if deep: await audit()
 	assert(save.id()=="free")
-	print("PASS main.tscn ",save.ending()," rate=",rate," touches=",clicks," loads=",entries," ticks=",Engine.get_physics_frames()-session)
+	print("PASS main.tscn ",save.ending()," rate=",rate," touches=",clicks," keys=",keys," loads=",entries," ticks=",Engine.get_physics_frames()-session)
 	game.queue_free()
 	await frames(8)
 	quit()
@@ -302,6 +390,11 @@ func _capital():
 		if a.clock-a.exchange.arrival>(18. if other else 6.4): break
 		await process_frame
 	assert(save.flag("on_air"))
+	if deep:
+		await reopen()
+		a=c.chapter
+		assert(a.direction==a.exchange.RIDING and save.id()=="coach")
+	await say("listen")
 	if other: await say("late")
 	else: await say("coach",1,true)
 	for tick in rate*32:
@@ -316,11 +409,19 @@ func _capital():
 		assert(model.exhibit==3)
 		await say("model")
 		await arrive(Vector3(8000,1,43))
+	if recover:
+		await arrive(a.HUB+a.STOPS[1])
+		var cafe = a.nearby_venue()
+		assert(cafe and cafe.district==1)
+		await arrive(cafe.to_global(Vector3(0,1,1.25)))
+		await say("coffee")
+		await arrive(a.HUB+a.STOPS[0])
 	var room = a.nearby_venue()
 	assert(room!=null)
 	await arrive(room.to_global(Vector3(0,1,1.25)))
 	for i in (5 if other else 4): await act("USE")
-	await say("catalogue",int(together))
+	await say("compare",1,true)
+	await say("catalogue",int(together and not recover))
 	await _roof(a)
 
 func _roof(a):
@@ -332,8 +433,11 @@ func _roof(a):
 	await frames(rate*5+10)
 	assert(a.stage==2)
 	await arrive(a.HUB+a.ARCHIVE)
-	await say("archive",int(other),true)
-	assert(a.stage==3 and a.ending==("rewind" if other else "send"))
+	var private := other and not recover
+	await say("archive",int(private),true)
+	assert(a.stage==3 and a.ending==("rewind" if private else "send"))
+	assert(story.cached.event=="source" and story.cached.line==("sealed" if private else "sent"))
+	await say("source")
 
 func _stop(x: float,z: float):
 	await arrive(Vector3(x,1,z))
@@ -349,13 +453,32 @@ func _canal():
 	await travel(9)
 	if other: await _stop(12026,34)
 	await meet(2)
-	await say("lantern",int(other or together))
+	var two := (other or together) and not recover
+	await say("lantern",int(two))
 	var port = c.canal.port(c)
 	await arrive(port.to_global(Vector3(0,.81,12.*port.bank)))
 	await act("USE")
 	assert(port.aboard)
-	if not other: await say("water")
-	await frames(ceili(port.DURATION*rate)+8)
+	if not other and not walk: await say("water")
+	await frames(ceili(port.DURATION*.38*rate))
+	assert(story.companion and story.companion.get_parent()==port)
+	await say("beacon")
+	if deep:
+		await reopen()
+		port=c.canal.port(c)
+		assert(port.aboard and save.flag("beacon"))
+	await frames(ceili(port.DURATION*.65*rate)+8)
+	assert(story.companion.landed and story.companion.position.z*port.from_side>=11.9)
+	if deep:
+		var pier: Vector3=p.position
+		await arrive(pier+Vector3.RIGHT*6)
+		assert(story.cached.event!="signal")
+		await arrive(pier)
+		await extra()
+		await button("CH"+str(int(not two)))
+		assert(paused and not save.flag("signal") and story.confirm<0)
+		await button("CLOSE")
+	await say("signal",int(two))
 	assert(not c.canal.riding and save.flag("afloat"))
 	await say("crossing",int(other))
 	for i in 3:
@@ -368,18 +491,29 @@ func _canal():
 	await _stop(12011.4 if yard else 12004.6,32)
 	assert(c.line.aboard)
 	await frames(2*rate)
-	await say("express",int(yard))
+	await say("express",int(not yard if recover else yard))
+	if deep:
+		await reopen()
+		assert(c.line.aboard and save.id()=="shift")
 	await frames(ceili(c.line.TIME*rate)+4)
 	assert(not c.line.aboard)
 	await _stop(11980,z)
-	assert(c.line.grid==save.data.paths.first)
+	if recover:
+		assert(c.line.grid!=save.data.paths.first)
+		await say("lost")
+	else: assert(c.line.grid==save.data.paths.first)
 	await _stop(12024,z)
-	assert(c.line.machines==save.data.paths.first)
-	await say("rescue")
+	if not recover:
+		assert(c.line.machines==save.data.paths.first)
+		await say("rescue")
 	await _ride(12004.6,z)
 	await _ride(12004.6 if yard else 12011.4,32)
 	await _stop(11980,-z)
 	assert(c.line.grid==3)
+	if recover:
+		await _stop(12024,-z)
+		assert(c.line.machines==3)
+		await say("rescue")
 	await _ride(12004.6,-z)
 	await _stop(12008,32)
 	assert(c.line.grid==7)
@@ -397,9 +531,15 @@ func _bells():
 			await _stop(16000 if j==0 else 16089,12 if j==0 else 18)
 			await _stop(16000+100*j,-31)
 			assert(n.court==j+1)
+	if walk:
+		assert(not save.flag("water") and not save.harmony())
+		await accompany(n.streets)
+		assert(save.flag("walk") and not save.flag("water") and save.harmony())
+		print("BRIDGE third frequency without the ferry witness")
 	for j in [2,1,0]:
 		await _stop(16000+100*j,87.5)
 		assert(n.streets.delivery==3-j)
+	await say("ink")
 	await meet(3)
 	await say("press",int(not other))
 	await _stop(16000,-31)
@@ -407,6 +547,13 @@ func _bells():
 	var t = n.tower
 	await arrive(t.to_global(t.LAND+Vector3.UP))
 	await act("USE")
+	if deep:
+		await frames(rate*2)
+		assert(t.riding)
+		await reopen()
+		n=c.night_city
+		t=n.tower
+		assert(t.riding and t.elapsed>=1.9 and save.id()=="mirror")
 	await frames(rate*6+12)
 	assert(p.position.y>30.)
 	for where in [t.ARCHIVE,t.DOME,t.DOME]:
@@ -420,9 +567,13 @@ func _bells():
 	await arrive(t.to_global(t.BELL+Vector3.UP))
 	await act("USE")
 	assert(t.bits==7)
+	await arrive(story.strike_point(t,0 if other else 2))
 	await say("peal",2 if other else 0)
 	assert(save.id()=="peal" and save.data.sequence==0)
-	for i in ([0,1,2] if other else [2,1,0]): await say("peal",i)
+	for i in ([0,1,2] if other else [2,1,0]):
+		await arrive(story.strike_point(t,i))
+		await say("peal",i)
+	assert(story.cues.pattern=="empty")
 	await arrive(t.to_global(t.LAND+Vector3.UP*33.))
 	await act("USE")
 	await frames(rate*6+12)
@@ -431,7 +582,38 @@ func _bells():
 	assert(n.court==2)
 	await _stop(16211,10)
 	await arrive(Vector3(16200,1,-31))
+	if recover:
+		assert(other and not save.harmony() and save.trust("jun")<=0 and save.trust("vera")<=0)
+		await extra()
+		assert(story.answers().size()==2 and not story.answer(2,true))
+		await button("CLOSE")
+		var choices: Dictionary=save.data.choices.duplicate()
+		await travel(8)
+		await meet(1)
+		await say("amend")
+		await travel(9)
+		await meet(2)
+		await say("count")
+		assert(not save.harmony() and save.trust("vera")>0 and save.trust("jun")>0)
+		var pier = c.canal.port(c)
+		await arrive(pier.to_global(Vector3(0,.81,12.*pier.from_side)))
+		await act("USE")
+		await say("water")
+		await frames(rate*5)
+		assert(save.harmony())
+		for event in choices: assert(save.pick(event)==choices[event])
+		await travel(10)
+		n = c.night_city
+		for j in 2:
+			if n.court==j: await _stop(16000+100*j,-31)
+		await arrive(Vector3(16200,1,-31))
+		print("REPAIRED trust and water without altering the confirmed choices")
 	assert(n.progress==3 and save.harmony()==together)
+	if not together:
+		await extra()
+		assert(story.answers().size()==2 and not ui.regions.has("CH2"))
+		assert(not story.answer(2,true) and save.pick("rift")==-1)
+		await button("CLOSE")
 	await say("rift",2 if together else int(other),true)
 	assert(n.progress==4 and save.ending()==("chorus" if together else ("stay" if other else "depart")))
 	if deep:
@@ -459,6 +641,14 @@ func _bells():
 		await act("USE")
 		await arrive(Vector3(-15,.94,-2.5))
 		assert(p.interior_world.inside)
+		var table = p.interior_world.active
+		assert(table.seat!=null and story.cached.event!="answer")
+		await arrive(table.to_global(Vector3(0,1,1.52)))
+		await aim(table.seat.global_position+Vector3.UP*.32)
+		assert(table.aim(p)==4)
+		await act("USE")
+		await frames(rate+2)
+		assert(table.seat.sitting)
 	else:
 		await travel(8)
 		var a = c.chapter
@@ -468,8 +658,13 @@ func _bells():
 			if a.clock-a.exchange.arrival>=6.4: break
 			await process_frame
 		assert(a.direction==a.exchange.RIDING)
+		await say("knock_back")
 	await say("answer")
 	await say("credits")
+	if other and not together:
+		await aim(p.interior_world.active.seat.global_position+Vector3.UP*.32)
+		await act("USE")
+		await frames(rate)
 	if c.aurelia:
 		for i in 36*rate:
 			if c.chapter.direction==0: break
@@ -478,3 +673,37 @@ func _bells():
 	await travel(10)
 	await meet(3)
 	await say("visit")
+
+# Wait for a courier on an already open bridge. After the initial approach
+# use the real stick, matching his speed from measured positions.
+func accompany(street):
+	var partner
+	for frame in rate*100:
+		for j in [1,3,5]:
+			var walker=street.actors[j]
+			var x: float = fposmod(walker.position.x,100.)
+			if x>=40. and x<=60.:
+				partner=walker
+				break
+		if partner: break
+		await process_frame
+	assert(partner)
+	var gap := 2.05 if partner.position.z<70. else -2.05
+	await arrive(partner.global_position+Vector3(0,.95,gap))
+	await aim(partner.global_position+Vector3.UP*1.6)
+	var start: Vector3=p.position
+	finger(ui.stick_pos,true,3)
+	for frame in rate*10:
+		var delta: Vector3=partner.global_position+Vector3(0,0,gap)-p.position
+		var motion: Vector3=p.global_basis.inverse()*delta
+		var force := Vector2(motion.x,motion.z).limit_length(.88)
+		var drag := InputEventScreenDrag.new()
+		drag.index=3
+		drag.position=ui.stick_pos+force*pad.stick_radius(ui.size)
+		root.push_input(drag,true)
+		await process_frame
+		if story.cached.event=="walk": break
+	finger(ui.stick_pos,false,3)
+	print("ESCORT ",start," -> ",p.position," matched=",story.escort.metres)
+	assert(story.escort.metres>=6. and story.cached.actor==partner)
+	await say("walk")
