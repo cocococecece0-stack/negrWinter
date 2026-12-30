@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://native/morozov_destructible_demo.tscn" id="1_base"]
+[ext_resource type="Script" path="res://native/world/details/world.gd" id="2_detail"]
+
+[node name="MorozovDestructionDemo" instance=ExtResource("1_base")]
+
+[node name="WorldDetail" type="Node3D" parent="."]
+script = ExtResource("2_detail")
