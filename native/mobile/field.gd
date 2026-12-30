@@ -9,6 +9,7 @@ const FADE := [.64,.82,1.]
 var controller
 var scene
 var atlas
+var paused_before:=false
 var chart := preload("field_map.gd").new()
 var sheet := ""
 var pref := ConfigFile.new()
@@ -56,7 +57,7 @@ func _ready():
 func layout():
 	if not controller: return
 	active_touch=-1
-	if atlas: atlas.fingers.clear()
+	if atlas: atlas.dismiss()
 	held_map=-1
 	var screen := get_viewport_rect().size
 	safe = Glass.bounds(screen)
@@ -109,6 +110,7 @@ func sync():
 	queue_redraw()
 
 func _process(dt):
+	if atlas: atlas.pad_tick(self,dt)
 	if O.values.calm and scene.player and scene.player.viewmodel and sheet=="":
 		scene.player.viewmodel.sway*=.2
 		scene.player.viewmodel.landing*=.4
@@ -161,7 +163,7 @@ func _draw():
 		if city.aurelia: progress = city.chapter.stage/3.
 		if city.xinhai: progress = (city.canal.step+String.num_uint64(city.line.grid,2).count("1"))/6.
 		if city.night_city: progress = city.night_city.progress/4.
-	if chart.gps.advice!="" and chart.pin.is_finite(): subtitle=chart.gps.advice
+	if chart.gps.advice!="" and (chart.pin.is_finite() or chart.overland.destination.is_finite()): subtitle=chart.gps.advice
 	if scene.world.save_failed: subtitle = "Ошибка записи"
 	if chart.aboard:
 		Glass.panel(self,Rect2(p+Vector2(214,10),Vector2(469,114)))
@@ -172,7 +174,9 @@ func _draw():
 		Glass.text(self,p+Vector2(291,44),tags[mode]+"   ·   "+chart.chapter,380,19)
 		Glass.text(self,p+Vector2(291,87),chart.status.get_slice("\n",1) if "\n" in chart.status else "Возврат на платформу",382,17,Glass.GOLD)
 	else:
-		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(("Pacific GT" if wheel else O.tr2("Пешком","Walk"))+distance) if distance!="" else label)
+		var mode:=O.tr2("Пешком","Walk")
+		if wheel or chart.gps.method==4 and chart.world_route: mode="GT"
+		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(mode+distance) if distance!="" else label)
 		Glass.stick(self,stick_pos,controller.stick_radius(size),controller.stick)
 	for key in controller.ACTIONS:
 		if key=="ATLAS" or not available(key): continue
@@ -207,17 +211,19 @@ func open(name_: String):
 	held_map = -1
 	if sheet=="":
 		sync()
+		paused_before=get_tree().paused
 		previous_mouse = Input.mouse_mode
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().paused = true
 	if atlas:
 		atlas.dispose()
 		atlas=null
-	if name_=="ATLAS":
+	if name_ in ["ATLAS","PAUSE"]:
 		atlas=preload("../interface/atlas.gd").new()
 		atlas.start(self)
+		atlas.pause_entry=true
 	if name_ in ["LOG","BAG"]: book.page=book.index
-	sheet = name_
+	sheet = "PAUSE" if name_=="SYSTEM" else name_
 	regions.clear()
 	queue_redraw()
 
@@ -227,7 +233,7 @@ func close():
 		atlas.dispose()
 		atlas=null
 	sheet = ""
-	get_tree().paused = false
+	get_tree().paused = paused_before
 	Input.mouse_mode = previous_mouse
 	controller.reset_touches()
 	regions.clear()
@@ -237,14 +243,15 @@ func close():
 	queue_redraw()
 
 func _exit_tree():
-	if sheet!="": get_tree().paused = false
+	if atlas: atlas.dismiss()
+	if sheet!="": get_tree().paused = paused_before
 
 func option(key:String, rect:Rect2, text:String, active:=false):
 	regions[key]=rect
 	Glass.action(self,key,rect,text,active)
 
 func _draw_sheet():
-	if sheet=="ATLAS":
+	if atlas:
 		atlas.draw(self)
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("090e13ad"))
@@ -276,6 +283,10 @@ func _draw_sheet():
 		return
 	book.draw_page(self,q,w,sheet)
 func choose(key: String):
+	if key in ["SYSTEM","PAUSE"]:
+		open("SYSTEM")
+		return
+	if atlas and key in ["OPTIONS","SAVE","SECTOR","RESTORE"]: open("SYSTEM")
 	if atlas and key not in ["TRAVEL","CLOSE"]:
 		atlas.choose(self,key)
 		return
@@ -316,6 +327,14 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
+	if atlas and atlas.gamepad(self,event):
+		get_viewport().set_input_as_handled()
+		return
+	if atlas and event is InputEventKey:
+		if atlas.keyboard(self,event):
+			get_viewport().set_input_as_handled()
+			return
+		if atlas.search.has_focus(): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if sheet!="":
 			if event.keycode==KEY_ESCAPE: close()
@@ -329,14 +348,12 @@ func _input(event):
 	if sheet=="": return
 	if atlas and atlas.search.visible and event is InputEventMouse and atlas.search.get_rect().has_point(event.position): return
 	if event is InputEventMouseMotion and atlas and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		atlas.board.yaw-=event.relative.x*.008
-		atlas.board.pitch=clampf(atlas.board.pitch-event.relative.y*.2,30,85)
-		queue_redraw()
+		atlas.orbit(self,event)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and sheet=="ATLAS" and event.pressed:
-			choose("IN" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "OUT")
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and atlas and event.pressed and map_rect.has_point(event.position):
+			atlas.zoom_at(self,event.position,.8 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.25)
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			var tap := InputEventScreenTouch.new()
 			tap.position=event.position
@@ -361,12 +378,16 @@ func handle(event):
 				if scene.mission and available(k) and event.position.distance_to(size*controller.ACTIONS[k])<=diameter(k)*.5: O.feedback()
 		return false
 	if atlas:
-		if event is InputEventScreenTouch and atlas.search.visible and atlas.search.get_rect().has_point(event.position) and not atlas.fingers.has(event.index):
+		if event is InputEventScreenTouch and event.pressed and not event.canceled and active_touch!=-1 and active_touch!=event.index:
+			active_touch=-1
+			selected=""
+		if event is InputEventScreenTouch and event.pressed and atlas.search.visible and atlas.search.get_rect().has_point(event.position) and not atlas.fingers.has(event.index):
 			atlas.search.grab_focus()
 			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 				DisplayServer.virtual_keyboard_show(atlas.search.text,atlas.search.get_global_rect())
 			return true
 		if atlas.handle(self,event): return true
+		if not atlas.fingers.is_empty(): return true
 	if not event is InputEventScreenTouch: return true
 	if event.pressed and not event.canceled:
 		if active_touch!=-1: return true
@@ -383,5 +404,7 @@ func handle(event):
 
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
-		if atlas: atlas.fingers.clear()
+		if atlas: atlas.dismiss()
 		active_touch=-1
+		held_map=-1
+		selected=""

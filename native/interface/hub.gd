@@ -20,6 +20,8 @@ var map_range:=100.
 var map_ppm:=1.
 var regions:={}
 var from_map:=""
+var before_map_mouse:=Input.MOUSE_MODE_VISIBLE
+var before_map_pause:=false
 var page:=""
 var root_page:=""
 var title:Label
@@ -132,6 +134,7 @@ func boot():
 
 func reflow():
 	if not grid: return
+	if preview: preview.dismiss()
 	captured.clear()
 	safe=Glass.bounds(size)
 	var box:=safe.grow(-28)
@@ -151,6 +154,8 @@ func reflow():
 
 func open(next:String):
 	if not visible:
+		before_map_mouse=Input.mouse_mode
+		before_map_pause=get_tree().paused
 		if field:
 			host.controller.reset_touches()
 		else:
@@ -162,9 +167,15 @@ func open(next:String):
 		root_page=next
 		show()
 	notice=""
-	go(next)
+	if next=="pause" and not field:
+		page="pause"
+		go("world")
+	else: go(next)
 
 func close():
+	if preview:
+		preview.dispose()
+		preview=null
 	if trial>0: revert()
 	hide()
 	captured.clear()
@@ -177,8 +188,8 @@ func close():
 		if host.touch:
 			host.touch.reset()
 			host.touch.refresh()
-		get_tree().paused=false
-		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if game.mobile else Input.MOUSE_MODE_CAPTURED
+		get_tree().paused=before_map_pause
+		Input.mouse_mode=before_map_mouse if root_page=="pause" else (Input.MOUSE_MODE_VISIBLE if game.mobile else Input.MOUSE_MODE_CAPTURED)
 	page=""
 	screen_changed.emit(page)
 
@@ -231,6 +242,7 @@ func go(next:String):
 		page=next
 		preview=preload("atlas.gd").new()
 		preview.start(self,true)
+		preview.pause_entry=from_map=="pause"
 		captured.clear()
 		reflow()
 		screen_changed.emit(page)
@@ -394,6 +406,9 @@ func revert():
 	apply()
 
 func _process(dt):
+	if preview: preview.pad_tick(self,dt)
+	if not visible and not field and host and host.menu=="pause" and game.ready_to_play and not game.smoke:
+		open("pause")
 	if trial>0:
 		trial-=dt
 		sub.text=O.tr2("Возврат через ","Restore in ")+str(ceili(trial))
@@ -509,14 +524,23 @@ func advance():
 	training+=1
 	go(return_page if training>=6 else "lesson")
 
+func leave_map():
+	if from_map=="pause": close()
+	else: go(from_map)
+
 func browse(event):
+	if preview and preview.gamepad(self,event):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and preview.keyboard(self,event):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and preview.search.has_focus(): return
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
-		go(from_map)
+		leave_map()
 	elif event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-			preview.board.yaw-=event.relative.x*.008
-			preview.board.pitch=clampf(preview.board.pitch-event.relative.y*.2,30,85)
-			queue_redraw()
+			preview.orbit(self,event)
 		elif preview.fingers.has(-1):
 			var pan:=InputEventScreenDrag.new()
 			pan.index=-1
@@ -530,13 +554,14 @@ func browse(event):
 			tap.position=event.position
 			tap.pressed=event.pressed
 			browse(tap)
-		elif event.pressed: preview.choose(self,"IN" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "OUT")
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and map_rect.has_point(event.position): preview.zoom_at(self,event.position,.8 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.25)
 	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
-		if event is InputEventScreenTouch and preview.search.visible and preview.search.get_rect().has_point(event.position):
+		if event is InputEventScreenTouch and event.pressed and preview.search.visible and preview.search.get_rect().has_point(event.position):
 			preview.search.grab_focus()
 			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 				DisplayServer.virtual_keyboard_show(preview.search.text,preview.search.get_global_rect())
-		elif not preview.handle(self,event) and event is InputEventScreenTouch:
+		elif preview.handle(self,event): captured.clear()
+		elif event is InputEventScreenTouch and preview.fingers.is_empty():
 			if event.pressed and not event.canceled:
 				for k in regions:
 					if regions[k].has_point(event.position): captured[event.index]=k
@@ -544,7 +569,8 @@ func browse(event):
 				var key:String=captured.get(event.index,"")
 				captured.erase(event.index)
 				if not event.canceled and regions.has(key) and regions[key].has_point(event.position):
-					if key=="CLOSE": go(from_map)
+					if key=="CLOSE": leave_map()
+					elif key=="SYSTEM": go("pause")
 					else: preview.choose(self,key)
 	else: return
 	get_viewport().set_input_as_handled()
@@ -587,7 +613,7 @@ func _input(event):
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		captured.clear()
-		if preview: preview.fingers.clear()
+		if preview: preview.dismiss()
 		training_id=-1
 		if trial>0:
 			revert()
