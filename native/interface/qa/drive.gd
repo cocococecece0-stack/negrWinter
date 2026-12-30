@@ -133,7 +133,7 @@ func run():
 			var latest:=B.xz(reach.current())
 			# Field sync is at 8 Hz. Compare world metres, never a stale chart.
 			assert(c.overland.world[0].distance_to(latest)<8.,str([tick,latest,c.overland.world[0]]))
-		if not audited and (reach.outside and t.metres>270. or canal and t.metres>200.):
+		if not audited and (reach.outside and t.metres>155. and (reach.jobs or t.metres>500.) or canal and t.metres>155. and (reach.jobs or t.metres>360.)):
 			audited=true
 			await pause_on_route()
 		if canal: assert(not gap.grow(1.2).has_point(q-B.xz(B.SHIFT[2])))
@@ -184,7 +184,7 @@ func pause_on_route():
 	touch(7,b,false)
 	assert(field.atlas.fingers.is_empty())
 	samples.sort()
-	print("IN_ROUTE cells=",reach.cells.size()," jobs=",reach.jobs.size()," gesture_us=",samples[11],"/",samples[22],"/",samples[-1])
+	print("IN_ROUTE world=",reach.current()," cells=",reach.cells.size()," jobs=",reach.jobs.size()," gesture_us=",samples[11],"/",samples[22],"/",samples[-1])
 	var button:Vector2=field.regions.CLOSE.get_center()
 	touch(1,button,true)
 	touch(1,button,false)

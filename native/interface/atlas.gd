@@ -190,7 +190,10 @@ func unproject(h,p:Vector2) -> Vector2:
 	if wide and not board.flat:
 		var axis:=Vector2.DOWN.rotated(-board.yaw)*Board.exaggeration(h.map_range)/tan(tilt)
 		var elevation:=Board.datum(mid,h.map_range)
-		for i in 5: q=mid+plan+axis*(Board.surface(q)-elevation)
+		for i in 5:
+			var next:=mid+plan+axis*(Board.surface(q)-elevation)
+			if next.distance_squared_to(q)<.000025: return next
+			q=next
 	return q
 
 func anchor(h,a:Vector2,b:Vector2,scale:float,angle:float):
@@ -199,8 +202,10 @@ func anchor(h,a:Vector2,b:Vector2,scale:float,angle:float):
 	h.map_range=clampf(h.map_range*scale,14.,9500.)
 	board.yaw=wrapf(board.yaw+angle,-PI,PI)
 	for i in 3:
-		h.map_center+=point-unproject(h,b)
+		var correction:=point-unproject(h,b)
+		h.map_center+=correction
 		limit(h)
+		if correction.length_squared()<.000025: break
 
 func zoom_at(h,at:Vector2,scale:float):
 	cancel_motion()

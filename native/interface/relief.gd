@@ -51,6 +51,7 @@ static func surface(at:Vector2) -> float:
 static func datum(at:Vector2,r:float) -> float:
 	# Keep all city charts co-planar with their own street datum across
 	# both LOD thresholds. Sea-level flattening is a distant fit only.
+	if r>=1600.: return 0.
 	return surface(at)*(1.-smoothstep(420.,1600.,r))
 
 const Geo=preload("../country/geo.gd")
@@ -240,7 +241,9 @@ func ground(p: Vector2) -> Vector2:
 	if city==5:
 		for i in 5:
 			var y:=surface(pos)*vertical
-			pos=G.xz(a+b*((y-a.y)/b.y))
+			var next:=G.xz(a+b*((y-a.y)/b.y))
+			if next.distance_squared_to(pos)<.000025: return next
+			pos=next
 	return pos
 
 func screen(p: Vector2,y:=0.) -> Vector2:
