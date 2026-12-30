@@ -16,4 +16,4 @@ for i,(title,sub) in enumerate(labels):
           '-stroke','none','-fill','#debc82','-draw',f'polygon {x+128},{y+26} {x+146},{y+48} {x+128},{y+70} {x+110},{y+48} rectangle {x+24},{y+141} {x+232},{y+144}']
     for text,top,pts in [(title,76,min(48,int(298/len(title)))),(sub,165,min(24,int(288/len(sub))))]:
         cmd+=['(','-background','none','-fill','#f1daa1','-font','DejaVu-Sans-Bold','-pointsize',str(pts),'label:'+text,'-resize','218x58','-gravity','center','-extent','222x59',')','-gravity','NorthWest','-geometry',f'+{x+17}+{y+top}','-composite']
-subprocess.run(cmd+['-alpha','off','PNG24:'+sys.argv[1]],check=True)
+subprocess.run(cmd+['-alpha','off','-strip','PNG24:'+sys.argv[1]],check=True)
