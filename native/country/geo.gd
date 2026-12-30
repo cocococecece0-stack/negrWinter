@@ -49,6 +49,7 @@ static func prepare():
 		tracks.append(path)
 		widths.append(line[1])
 		bridges.append(span)
+	_verges()
 
 static func sample(x:int,z:int) -> float:
 	var ix:=clampi((x+4950)/5,0,2400)
@@ -102,3 +103,37 @@ static func floor_at(q:Vector2,lod:=5) -> float:
 	var c:=sample(x,z+lod)
 	if s.x+s.y<=1.: return sample(x,z)*(1.-s.x-s.y)+b*s.x+c*s.y
 	return sample(x+lod,z+lod)*(s.x+s.y-1.)+b*(1.-s.y)+c*(1.-s.x)
+
+# Small road stencil instead of a nearest-neighbour search over 9 sectors
+# for every stem. Values are immutable before the first worker starts.
+static var easement:Dictionary={}
+static func _verges():
+	for id in tracks.size():
+		for i in range(tracks[id].size()-1):
+			var a:=xz(tracks[id][i])
+			var b:=xz(tracks[id][i+1])
+			var key0:=Vector2i(((a+b)/40.).floor())
+			for dz in range(-2,3):
+				for dx in range(-2,3):
+					var bucket:=key0+Vector2i(dx,dz)
+					var p:=(Vector2(bucket)+Vector2(.5,.5))*20.
+					if p.distance_squared_to(a)>47.*47.: continue
+					if not easement.has(bucket): easement[bucket]=PackedVector4Array()
+					easement[bucket].append(Vector4(a.x,a.y,widths[id]*.5,tracks[id][i].y))
+
+static func shoulder(q:Vector2,h:float) -> float:
+	var near:=26.
+	for d:Vector4 in easement.get(Vector2i((q/20.).floor()),[]):
+		if h<d.w-29.: continue
+		var r:=Vector2(d.x,d.y).distance_to(q)-d.z
+		if r<near: near=r
+	return near
+
+# Clearance includes the rear window, front steps and interaction pad.
+const YARDS=[Vector2(-1234,6232),Vector2(-1209,6228),Vector2(-1187,6244),Vector2(-1202,6274),Vector2(-1231,6270),
+	Vector2(1059,8180),Vector2(1032,8197),Vector2(5990,4090),Vector2(5967,4075),Vector2(5746,2636),
+	Vector2(148,7180),Vector2(144,7158),Vector2(214,7164),Vector2(222,7194),Vector2(131,7217)]
+static func pad(q:Vector2) -> float:
+	var dist:=1600.
+	for centre:Vector2 in YARDS: dist=minf(dist,centre.distance_squared_to(q))
+	return sqrt(dist)

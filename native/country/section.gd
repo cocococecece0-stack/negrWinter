@@ -9,9 +9,9 @@ var indices:=PackedInt32Array()
 var solid:=PackedInt32Array()
 var base:=Vector3.ZERO
 var step:=5
-var roots:=PackedVector3Array()
 var stems:=PackedVector4Array()
-var reeds:Array[Vector3]=[]
+var flora:Dictionary={}
+var borders:Dictionary={}
 
 var points:=PackedVector3Array()
 
@@ -68,6 +68,7 @@ func terrain(x:int,z:int):
 				# of L0. Every adjacent pair (5/10/25) now shares one profile.
 				var corners:=[at,at+1,at+row+1,at+row]
 				var border:=[v==base.z,u+step==base.x+G.SIZE,v+step==base.z+G.SIZE,u==base.x]
+				var begin_edge:=indices.size()
 				var mid:=_sample(u+step/10*5,v+step/10*5)
 				for side in 4:
 					var begin:int=corners[side]
@@ -80,6 +81,7 @@ func terrain(x:int,z:int):
 							indices.append_array(PackedInt32Array([mid,begin,cut]))
 							begin=cut
 					indices.append_array(PackedInt32Array([mid,begin,end]))
+				borders[Vector2i(u,v)]=Vector2i(begin_edge,indices.size())
 
 func post(p:Vector3,side:Vector3,h:float,w:float,code:int):
 	var up:=Vector3.UP*h
@@ -183,3 +185,22 @@ func create(material:Material,formation:Material) -> Node3D:
 		collision.shape=shape
 		root.add_child(collision)
 	return root
+
+func soil(q:Vector2) -> float:
+	if step>5:
+		var k:=Vector2i((q/step).floor())*step
+		if borders.has(k):
+			var edge:Vector2i=borders[k]
+			var pt:=q-G.xz(base)
+			for i in range(edge.x,edge.y,3):
+				var a:=vertices[indices[i]]
+				var b:=vertices[indices[i+1]]
+				var c:=vertices[indices[i+2]]
+				var u:=G.xz(b-a)
+				var v:=G.xz(c-a)
+				var t:=pt-G.xz(a)
+				var den:=u.cross(v)
+				var s:=t.cross(v)/den
+				var z:=u.cross(t)/den
+				if minf(s,z)>=-.0001 and s+z<=1.0001: return a.y+(b.y-a.y)*s+(c.y-a.y)*z
+	return G.floor_at(q,step)

@@ -81,9 +81,9 @@ func _materials():
 func _put(k:Vector2i,s:Section):
 	var start:=Time.get_ticks_usec()
 	if cells.has(k): _drop(k)
+	flora.plant(k,s)
 	var root:=s.create(land,formation)
 	add_child(root)
-	flora.plant(k,s,root)
 	cells[k]={"node":root,"step":s.step}
 	uploads+=1
 	peak=maxi(peak,Time.get_ticks_usec()-start)
@@ -94,6 +94,7 @@ func _drop(k:Vector2i):
 	node.queue_free()
 	cells.erase(k)
 	if flora.plots.erase(k): flora.change=true
+	if flora.floor_cover.bank.erase(k): flora.change=true
 
 func _recenter(k:Vector2i,heading:Vector2):
 	center=k
