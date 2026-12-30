@@ -9,9 +9,11 @@ var indices:=PackedInt32Array()
 var solid:=PackedInt32Array()
 var base:=Vector3.ZERO
 var step:=5
-var roots:=PackedVector3Array()
 var stems:=PackedVector4Array()
-var reeds:Array[Vector3]=[]
+var canopies:=[PackedFloat32Array(), PackedFloat32Array()]
+var flora:Dictionary={}
+var borders:Dictionary={}
+var blocks:Dictionary={}
 
 var points:=PackedVector3Array()
 
@@ -19,7 +21,10 @@ func add(v:Vector3,n:Vector3,t:Vector2,code:int):
 	vertices.append(v-base)
 	normals.append(n)
 	uv.append(t)
-	codes.append(Color(code*.1,clampf((7300.-v.z)*.0018+v.y*.006,0.,1.),0))
+	# The same exposure as the adjoining land. Quantise only for the
+	# 5 m ecology lookup, keep interpolation across the full crossfall.
+	var snow:=G.habitat(roundi(v.x*.2)*5,roundi(v.z*.2)*5).r if code in [1,2,3,6] else clampf((7300.-v.z)*.0018+v.y*.006,0.,1.)
+	codes.append(Color(code*.1,snow,0))
 
 func join(a:int,b:int,c:int,d:int,collision:bool):
 	indices.append_array(PackedInt32Array([a,b,c,c,b,d]))
@@ -34,31 +39,74 @@ func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,code:int,collision:=false,s:=0
 	add(b,n,Vector2(w,s),code)
 	add(c,n,Vector2(0,l),code)
 	add(d,n,Vector2(w,l),code)
+	if code==3:
+		for j in range(i,i+4): codes[j].b=w/16.
 	join(i,i+1,i+2,i+3,collision)
 
+var ground_end:=0
+var ground_vertices:=0
+
+func _sample(u:int,v:int) -> int:
+	var h:=G.sample(u,v)
+	var n:=Vector3(G.sample(u-5,v)-G.sample(u+5,v),10,G.sample(u,v-5)-G.sample(u,v+5)).normalized()
+	vertices.append(Vector3(u,h,v)-base)
+	normals.append(n)
+	uv.append(Vector2.ZERO)
+	codes.append(G.habitat(u,v))
+	return vertices.size()-1
+
+# UV.x stores local litter and contact under the actual L0 canopies.
+# Tile borders reuse the same sample on either side of the 50 m block.
+func duff(q:Vector2,radius:float):
+	var cell:=(q*.2).floor()*5.
+	for j in 2:
+		for i in 2:
+			var point:=cell+Vector2(i*5.,j*5.)
+			var shade:=1.-smoothstep(0.,radius,q.distance_to(point))
+			if shade<=0.: continue
+			var p:=Vector2i(point)-Vector2i(base.x,base.z)
+			if p.x<=0 or p.y<=0 or p.x>=200 or p.y>=200: continue
+			for dz in (2 if p.y%50==0 else 1):
+				for dx in (2 if p.x%50==0 else 1):
+					var k:=Vector2i(p.x/50-dx,p.y/50-dz)
+					if not blocks.has(k): continue
+					var local:=p-k*50
+					var slot:int=blocks[k]+local.y/5*11+local.x/5
+					uv[slot]=Vector2(maxf(shade,uv[slot].x),0.)
+
 func terrain(x:int,z:int):
+	if step==5: blocks[Vector2i(x-base.x,z-base.z)/50]=vertices.size()
 	var start:=vertices.size()
 	var count:=50/step
 	var row:=count+1
 	for j in row:
-		for i in row:
+		for i in row: _sample(x+i*step,z+j*step)
+	for j in count:
+		for i in count:
+			var at:=start+j*row+i
 			var u:=x+i*step
 			var v:=z+j*step
-			var h:=G.sample(u,v)
-			var normal:=Vector3(G.sample(u-5,v)-G.sample(u+5,v),10,G.sample(u,v-5)-G.sample(u,v+5)).normalized()
-			add(Vector3(u,h,v),normal,Vector2(u,v),0)
-
-			if i>0 and j>0:
-				var at:=vertices.size()-1
-				join(at-row-1,at-row,at-1,at,true)
-	# Drop a short rock skirt at each coarse border. No extra colliders.
-	if step>5:
-		for side in 4:
-			for r in count:
-				var i:int=start+[0,count,row*count,0][side]+r*(1 if side%2==0 else row)
-				var a:=vertices[i]+base
-				var b:=vertices[i+(1 if side%2==0 else row)]+base
-				quad(a,b,a-Vector3.UP*18,b-Vector3.UP*18,4)
+			if step==5 or (u>base.x and v>base.z and u+step<base.x+G.SIZE and v+step<base.z+G.SIZE):
+				join(at,at+1,at+row,at+row+1,true)
+			else:
+				# Split only the perimeter, into the exact 5 m edge vertices
+				# of L0. Every adjacent pair (5/10/25) now shares one profile.
+				var corners:=[at,at+1,at+row+1,at+row]
+				var border:=[v==base.z,u+step==base.x+G.SIZE,v+step==base.z+G.SIZE,u==base.x]
+				var begin_edge:=indices.size()
+				var mid:=_sample(u+step/10*5,v+step/10*5)
+				for side in 4:
+					var begin:int=corners[side]
+					var end:int=corners[(side+1)%4]
+					if border[side]:
+						var d:=(vertices[end]-vertices[begin])/step
+						var p:=vertices[begin]+base
+						for k in range(5,step,5):
+							var cut:=_sample(int(p.x+k*d.x),int(p.z+k*d.z))
+							indices.append_array(PackedInt32Array([mid,begin,cut]))
+							begin=cut
+					indices.append_array(PackedInt32Array([mid,begin,end]))
+				borders[Vector2i(u,v)]=Vector2i(begin_edge,indices.size())
 
 func post(p:Vector3,side:Vector3,h:float,w:float,code:int):
 	var up:=Vector3.UP*h
@@ -70,6 +118,85 @@ func post(p:Vector3,side:Vector3,h:float,w:float,code:int):
 		u=v
 		v=-tmp
 	quad(p-u-v+up,p+u-v+up,p-u+v+up,p+u+v+up,code)
+
+# The shoulder profile starts flush with the surveyed deck. Crossfall is
+# shallow at the tyre line, then daylight it into the same collidable soil.
+func _toe(p:Vector3,out:Vector3,id:int) -> Vector3:
+	var width:float=(1.76 if id<5 else 1.12) + .23*sin(p.x*.42+p.z*.27)+.13*cos(p.z*.79)
+	var q:=p+out*width
+	q.y=clampf(G.floor_at(G.xz(q))-.045,p.y-.64,p.y-.12)
+	return q
+
+func _verge(p:Vector3,q:Vector3,u:Vector3,v:Vector3,id:int,i:int):
+	var a:=p+u*.49-Vector3.UP*.045
+	var b:=q+v*.49-Vector3.UP*.045
+	var c:=_toe(p,u,id)
+	var d:=_toe(q,v,id)
+	# Reverse the strip on the opposite shoulder so normals still face up.
+	if (q-p).cross(u).y>0.:
+		quad(p,a,q,b,6,true,i*5.)
+		quad(a,c,b,d,6,true,i*5.)
+	else:
+		quad(a,p,b,q,6,true,i*5.)
+		quad(c,a,d,b,6,true,i*5.)
+	if id>4: return
+	# Never close a side road with a continuous crash barrier.
+	for line in range(11):
+		if line==id: continue
+		if p.distance_to(G.tracks[line][0])<23. or p.distance_to(G.tracks[line][-1])<23.: return
+	var fall:=p.y-G.height(G.xz(p+u*8.))
+	var marker:=a+u*.32-Vector3.UP*.11
+	var end:=b+v*.32-Vector3.UP*.11
+	if fall>1.65 or id==3 and p.y>78. and u.x>.01:
+		quad(marker+Vector3.UP*.58,marker+Vector3.UP*.89,end+Vector3.UP*.58,end+Vector3.UP*.89,5)
+		if step==5:
+			post(marker,u,.94,.1,5)
+			quad(marker+Vector3.UP*.73-u*.046,marker+Vector3.UP*.73-u*.087,end+Vector3.UP*.73-v*.046,end+Vector3.UP*.73-v*.087,5)
+			for pt in [marker,end,end+Vector3.UP*.78,marker,end+Vector3.UP*.78,marker+Vector3.UP*.78]:
+				points.append(pt-base)
+	elif i%7==3 and step==5 and i>6 and i<G.tracks[id].size()-6:
+		post(marker,u,.73,.118,4)
+		post(marker+Vector3.UP*.73,u,.18,.119,7)
+
+func _girder(p:Vector3,q:Vector3,u:Vector3,v:Vector3):
+	var a:=p-u*.42-Vector3.UP*.82
+	var b:=q-v*.42-Vector3.UP*.82
+	var h:=Vector3.DOWN*1.03
+	quad(a,a+h,b,b+h,5)
+	quad(a+h-u*.19,a+h+u*.19,b+h-v*.19,b+h+v*.19,5)
+	if step==5:
+		quad(a,a+u*.17,a+h,a+h+u*.17,5)
+		quad(a+h,a+h*.84,b+h*.16,b,5)
+		quad(a,a+h*.16,b+h*.84,b+h,5)
+		quad(p+Vector3.UP*.43,p+Vector3.UP*.51,q+Vector3.UP*.43,q+Vector3.UP*.51,5)
+
+# Only the bridge-side segment owns the joint. All wings flare outwards,
+# clear of the tyre strip and turnout polygons. End caps run down to soil.
+func _bank_end(at:Vector3,side:Vector3,into_bank:Vector3,w:float,rail:bool):
+	var dir:=into_bank.normalized()
+	var up:=Vector3.UP
+	for sign_value:float in [-1.,1.]:
+		var outside:=side*sign_value
+		var start:=at+outside*(w+.02)
+		var sill:=start+dir*6.+outside*2.74
+		var toe:=Vector3(sill.x,G.floor_at(G.xz(sill))-.46,sill.z)
+		var foot:=Vector3(start.x,minf(start.y-2.3,G.floor_at(G.xz(start))-.65),start.z)
+		var top:=start+up*.96
+		var end:=sill+up*.33
+		var thick:=outside*.68
+		quad(foot,top,toe,end,4,true)
+		quad(toe+thick,end+thick,foot+thick,top+thick,4,true)
+		quad(top,top+thick,end,end+thick,5)
+		quad(foot+thick,top+thick,foot,top,4)
+		quad(toe,end,toe+thick,end+thick,4)
+		if step==5:
+			var crown:=start+outside*.53
+			post(crown-up*.36,outside,1.52,.83,4)
+			post(crown+up*1.16,outside,.24,.88,7)
+			post(crown+up*1.4,outside,.17,.91,5)
+	if step==5 and not rail:
+		var p:=at+up*.016
+		quad(p-side*w,p+side*w,p-side*w+dir*.116,p+side*w+dir*.116,5)
 
 func section(id:int,i:int):
 	var path:=G.tracks[id]
@@ -85,18 +212,37 @@ func section(id:int,i:int):
 	a+=lift
 	b+=lift
 	quad(a-u*w,a+u*w,b-v*w,b+v*w,2 if rail else (1 if id<=4 else 3),true,i*5.,12. if id<=4 else 2.*w)
-	if step>=25: return
+	if step>=25:
+		# Carry depth and pier silhouettes past the L1 boundary.
+		if bridge:
+			var cellar:=Vector3.DOWN*1.76
+			quad(a+u*w,a+u*w+cellar,b+v*w,b+v*w+cellar,4)
+			quad(b-v*w,b-v*w+cellar,a-u*w,a-u*w+cellar,4)
+			if i%7==0 and not (id==11 and absf(a.x+2000.)<13.):
+				var floor_y:=G.height(G.xz(a))-2.
+				if a.y-floor_y>1.83:
+					for s:float in [-.54,.54]:
+						var foot:=Vector3(a.x,floor_y,a.z)+u*w*s
+						post(foot,u,a.y-floor_y-1.75,1.64,4)
+		return
+	if bridge:
+		if i>0 and not G.bridges[id][i-1]: _bank_end(a,u,a-b,w,rail)
+		if i+1<path.size()-1 and not G.bridges[id][i+1]: _bank_end(b,v,b-a,w,rail)
 	var apron:=Vector3.DOWN*(.88 if bridge else .36)
 	for direction in [-1.,1.]:
 		var p:Vector3=a+u*w*direction
 		var q:Vector3=b+v*w*direction
-		quad(p,p+apron,q,q+apron,4)
-		if bridge:
+		if not bridge:
+			_verge(p,q,u*direction,v*direction,id,i)
+		else:
+			quad(p,p+apron,q,q+apron,4)
+			_girder(p,q,u*direction,v*direction)
 			var edge:=Vector3.UP*.8
 			quad(p+edge,p+edge+Vector3.UP*.19,q+edge,q+edge+Vector3.UP*.19,5)
 			if step==5:
 				# Solid parapet, visually open between posts.
 				post(p,u,1.,.14,5)
+				if i%3==0: post(p+Vector3.UP,u,.12,.147,7)
 				var wall:=PackedVector3Array([p,q,q+edge,p,q+edge,p+edge])
 				for pt in wall: points.append(pt-base)
 		if rail:
@@ -109,8 +255,21 @@ func section(id:int,i:int):
 		if i%7==0 and not (id==11 and absf(a.x+2000.)<13.):
 			var foot:=G.height(G.xz(a))-2.
 			if a.y-foot>1.5:
+				var across:=u*(w-.2)
+				var along:=u.cross(Vector3.UP)*1.07
+				var slab:=a-Vector3.UP*1.83
+				var down:=Vector3.DOWN*1.36
+				for sign_value:float in [-1.,1.]:
+					var edge:=slab+along*sign_value
+					quad(edge-across,edge+across,edge-across+down,edge+across+down,4)
+					var corner:=slab+across*sign_value
+					quad(corner-along,corner+along,corner-along+down,corner+along+down,4)
+				quad(slab-across-along+down,slab+across-along+down,slab-across+along+down,slab+across+along+down,4)
 				for hand in [-.54,.54]:
-					post(Vector3(a.x,foot,a.z)+u*w*float(hand),u,a.y-foot-.6,1.38,4)
+					var toe:=Vector3(a.x,foot,a.z)+u*w*float(hand)
+					post(toe,u,a.y-foot-1.83,1.64,4)
+					if a.y>G.SEA+3. and foot<G.SEA:
+						post(Vector3(toe.x,G.SEA-.55,toe.z),u,1.24,2.32,4)
 
 func build(k:Vector2i,lod:int):
 	var p:=G.origin(k)
@@ -122,27 +281,36 @@ func build(k:Vector2i,lod:int):
 			var mid:=origin+Vector2.ONE*25.
 			if not G.WORLD.has_point(mid) or G.inside(mid)>=0: continue
 			terrain(int(origin.x),int(origin.y))
+	ground_end=indices.size()
+	ground_vertices=vertices.size()
 	for e:Vector2i in G.bins.get(k,[]): section(e.x,e.y)
 	for index in solid: points.append(vertices[index])
 	preload("woodland.gd").sow(self,k)
 
 
-func create(material:Material) -> Node3D:
+func create(material:Material,formation:Material) -> Node3D:
 	var root:=StaticBody3D.new()
 	root.position=base
 	if not vertices.is_empty():
-		var arrays:=[]
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX]=vertices
-		arrays[Mesh.ARRAY_NORMAL]=normals
-		arrays[Mesh.ARRAY_COLOR]=codes
-		arrays[Mesh.ARRAY_TEX_UV]=uv
-		arrays[Mesh.ARRAY_INDEX]=indices
 		var mesh:=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		for road in 2:
+			var first:=ground_vertices if road else 0
+			var end:=vertices.size() if road else ground_vertices
+			if first==end: continue
+			var ids:=indices.slice(ground_end) if road else indices.slice(0,ground_end)
+			if first:
+				for i in ids.size(): ids[i]-=first
+			var arrays:=[]
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX]=vertices.slice(first,end)
+			arrays[Mesh.ARRAY_NORMAL]=normals.slice(first,end)
+			arrays[Mesh.ARRAY_COLOR]=codes.slice(first,end)
+			arrays[Mesh.ARRAY_TEX_UV]=uv.slice(first,end)
+			arrays[Mesh.ARRAY_INDEX]=ids
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			mesh.surface_set_material(mesh.get_surface_count()-1,formation if road else material)
 		var instance:=MeshInstance3D.new()
 		instance.mesh=mesh
-		instance.material_override=material
 		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(instance)
 	if not points.is_empty():
@@ -153,3 +321,22 @@ func create(material:Material) -> Node3D:
 		collision.shape=shape
 		root.add_child(collision)
 	return root
+
+func soil(q:Vector2) -> float:
+	if step>5:
+		var k:=Vector2i((q/step).floor())*step
+		if borders.has(k):
+			var edge:Vector2i=borders[k]
+			var pt:=q-G.xz(base)
+			for i in range(edge.x,edge.y,3):
+				var a:=vertices[indices[i]]
+				var b:=vertices[indices[i+1]]
+				var c:=vertices[indices[i+2]]
+				var u:=G.xz(b-a)
+				var v:=G.xz(c-a)
+				var t:=pt-G.xz(a)
+				var den:=u.cross(v)
+				var s:=t.cross(v)/den
+				var z:=u.cross(t)/den
+				if minf(s,z)>=-.0001 and s+z<=1.0001: return a.y+(b.y-a.y)*s+(c.y-a.y)*z
+	return G.floor_at(q,step)

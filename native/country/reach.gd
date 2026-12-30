@@ -18,7 +18,9 @@ var flora:=preload("woodland.gd").new()
 var ridges:=preload("hinterland.gd").new()
 var rail:=preload("service.gd").new()
 var sites:=preload("places.gd").new()
+var formation:ShaderMaterial
 var land:ShaderMaterial
+var wakes:MultiMeshInstance3D
 var water:MeshInstance3D
 var uploads:=0
 var peak:=0
@@ -42,36 +44,67 @@ func _exit_tree():
 	for job in jobs.values(): WorkerThreadPool.wait_for_task_completion(job.task)
 	jobs.clear()
 
+func _scan(mat:ShaderMaterial,slot:String,id:String):
+	var suffixes:={"":"Diffuse","_n":"nor_gl","_arm":"arm"}
+	for ext in suffixes:
+		mat.set_shader_parameter(slot+ext,load("res://assets/country/biomes/"+id+"_"+suffixes[ext]+".jpg"))
+
 func _materials():
 	land=ShaderMaterial.new()
 	land.shader=load("res://native/country/land.gdshader")
-	for id in ["leafy_grass","rock_face_03","forest_ground_04"]:
-		var slot:String=["turf","cliff","litter"][["leafy_grass","rock_face_03","forest_ground_04"].find(id)]
-		for plate in {"":"Diffuse","_n":"nor_gl","_arm":"arm"}:
-			var name_part:String={"":"Diffuse","_n":"nor_gl","_arm":"arm"}[plate]
-			land.set_shader_parameter(slot+plate,load("res://assets/country/"+id+"_"+name_part+".jpg"))
+	_scan(land,"heath","aerial_grass_rock")
+	_scan(land,"talus","aerial_rocks_02")
+	_scan(land,"basalt","dark_rock_02")
+	_scan(land,"marsh","brown_mud_rocks_01")
+	_scan(land,"powder","snow_field_aerial")
+	land.set_shader_parameter("grain_n",load("res://assets/north/snow_02_nor_gl.jpg"))
+	formation=ShaderMaterial.new()
+	formation.shader=load("res://native/country/formation.gdshader")
+	_scan(formation,"gravel","gravel_ground_01")
+	_scan(formation,"mud","brown_mud_rocks_01")
+	formation.set_shader_parameter("drift",land.get_shader_parameter("powder"))
+	city.Scan.bind(formation,"pier","concrete_slab_wall_02")
 	for plate in ["","_n","_arm"]:
-		land.set_shader_parameter("street"+plate,city.basic.get_shader_parameter("asphalt"+plate) if plate!="_arm" else load("res://assets/pbr_library/asphalt_02_arm_1k.jpg"))
-	city.Scan.bind(land,"snow","snow_05")
-	land.set_shader_parameter("shift",G.SHIFT[frame])
+		formation.set_shader_parameter("steel"+plate,city.basic.get_shader_parameter("metal"+plate))
+		formation.set_shader_parameter("street"+plate,city.basic.get_shader_parameter("asphalt"+plate) if plate!="_arm" else load("res://assets/pbr_library/asphalt_02_arm_1k.jpg"))
+	for mat in [land,formation]: mat.set_shader_parameter("shift",G.SHIFT[frame])
 	water=MeshInstance3D.new()
-	var plane:=PlaneMesh.new()
-	plane.size=G.WORLD.size
-	water.mesh=plane
+	water.mesh=G.data.get_meta("water")
 	var sea:=ShaderMaterial.new()
 	sea.shader=load("res://native/country/sea.gdshader")
-	sea.set_shader_parameter("relief",land.get_shader_parameter("cliff_n"))
+	sea.set_shader_parameter("relief",land.get_shader_parameter("basalt_n"))
+	var depths:=Image.create_from_data(2401,2401,false,Image.FORMAT_R8,G.data.get_meta("depth"))
+	sea.set_shader_parameter("bed",ImageTexture.create_from_image(depths))
 	water.material_override=sea
 	water.position=Vector3(G.WORLD.get_center().x,G.SEA,G.WORLD.get_center().y)
 	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
+	var wake:=ShaderMaterial.new()
+	wake.shader=preload("wake.gdshader")
+	wake.set_shader_parameter("detail",land.get_shader_parameter("basalt_n"))
+	var decal:=PlaneMesh.new()
+	decal.size=Vector2.ONE*11.5
+	decal.material=wake
+	var poses:=[]
+	for id in G.tracks.size():
+		var line:=G.tracks[id]
+		for j in range(0,line.size()-1,7):
+			if not G.bridges[id][j] or line[j].y<G.SEA+3.: continue
+			if G.height(G.xz(line[j]))-2.>=G.SEA: continue
+			var right:=(line[j+1]-line[maxi(0,j-1)]).cross(Vector3.UP).normalized()
+			for side:float in [-.27,.27]:
+				var at:Vector3=line[j]+right*side*G.widths[id]
+				at.y=G.SEA+.034
+				poses.append(Transform3D(Basis(Vector3.UP,atan2(-right.z,right.x)),at))
+	wakes=flora.group(decal,poses,0.)
+	add_child(wakes)
 
 func _put(k:Vector2i,s:Section):
 	var start:=Time.get_ticks_usec()
 	if cells.has(k): _drop(k)
-	var root:=s.create(land)
+	flora.plant(k,s)
+	var root:=s.create(land,formation)
 	add_child(root)
-	flora.plant(k,s,root)
 	cells[k]={"node":root,"step":s.step}
 	uploads+=1
 	peak=maxi(peak,Time.get_ticks_usec()-start)
@@ -82,6 +115,7 @@ func _drop(k:Vector2i):
 	node.queue_free()
 	cells.erase(k)
 	if flora.plots.erase(k): flora.change=true
+	if flora.floor_cover.bank.erase(k): flora.change=true
 
 func _recenter(k:Vector2i,heading:Vector2):
 	center=k
@@ -108,7 +142,9 @@ func _recenter(k:Vector2i,heading:Vector2):
 	var focus:=Vector2(k)+heading.limit_length(.85)
 	queue.sort_custom(func(a,b): return Vector2(a).distance_squared_to(focus)>Vector2(b).distance_squared_to(focus))
 	if not land and not desired.is_empty(): _materials()
-	if water: water.visible=not desired.is_empty()
+	if water:
+		water.visible=not desired.is_empty()
+		wakes.visible=water.visible
 
 func _pump():
 	for k:Vector2i in jobs.keys():
@@ -149,11 +185,14 @@ func load_around(p:Vector3,velocity:Vector3):
 	if absf(w-wet)>.01:
 		wet=w
 		land.set_shader_parameter("wetness",wet)
+		formation.set_shader_parameter("wetness",wet)
+		water.material_override.set_shader_parameter("rain",wet)
 
 func chart(index:int):
 	frame=G.chart(index)
 	position=-G.SHIFT[frame]
-	if land: land.set_shader_parameter("shift",G.SHIFT[frame])
+	if land:
+		for mat in [land,formation]: mat.set_shader_parameter("shift",G.SHIFT[frame])
 	outside=false
 	last_ground=Vector3.INF
 
