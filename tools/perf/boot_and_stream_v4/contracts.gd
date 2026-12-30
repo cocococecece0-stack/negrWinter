@@ -72,6 +72,8 @@ func run():
 	assert(arrivals==1 and skipped==4)
 	print("RESUME ",current_scene.hero.position," stage=",current_scene.stage," arrivals=",arrivals)
 	unload_current_scene()
+	# Fixed-fps teardown can outrun the audio mixing thread. Outside measured timing.
+	OS.delay_msec(120)
 	for i in 8: await process_frame
 	assert(get_node_count()==1 and Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)==0)
 	print("PASS blocked slots, backup, generation, suspend, skip, legacy entry, teardown")

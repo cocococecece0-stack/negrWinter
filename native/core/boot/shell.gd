@@ -133,18 +133,20 @@ func _process(_dt):
 				phase = Phase.SPAWN
 				status.text = "Подготовка сцены"
 		Phase.SPAWN:
-			_mark("instantiate_start")
-			world = (loaded[Entry.WORLD] as PackedScene).instantiate()
-			if not world:
-				_fail(ERR_CANT_CREATE)
-				return
-			_mark("instantiate_end")
 			phase = Phase.ACTIVATE
 			status.text = "Проверка точки входа"
 		Phase.ACTIVATE:
 			if Entry.inspect() != header:
 				restart()
 				return
+			# The native root creates unparented child objects in _init. There
+			# must be no suspension point between instantiate and add_child.
+			_mark("instantiate_start")
+			world = (loaded[Entry.WORLD] as PackedScene).instantiate()
+			if not world:
+				_fail(ERR_CANT_CREATE)
+				return
+			_mark("instantiate_end")
 			_activate()
 
 func _poll():
@@ -176,7 +178,6 @@ func _activate():
 	hide()
 	set_process(false)
 	_mark("activation_end")
-	await tree.physics_frame
 	if not is_instance_valid(world) or tree.current_scene != world:
 		queue_free()
 		return
@@ -185,7 +186,8 @@ func _activate():
 		queue_free()
 		return
 	_mark("collisions",{"solids":world.city.solids.size()})
-	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() == "headless": await tree.physics_frame
+	else: await RenderingServer.frame_post_draw
 	if is_instance_valid(world) and tree.current_scene == world and world.is_physics_processing() and world.ui.menu == "":
 		_mark("interactive_ready")
 		interactive_ready.emit(world)

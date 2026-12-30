@@ -93,6 +93,7 @@ func observe():
 
 func drain():
 	get_tree().unload_current_scene()
+	OS.delay_msec(120) # Drain asynchronous audio playback after the measured interval.
 	for i in 8: await get_tree().process_frame
 	mark("unload",counters())
 	get_tree().quit()

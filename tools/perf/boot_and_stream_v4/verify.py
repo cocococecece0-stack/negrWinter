@@ -24,6 +24,7 @@ if __name__ == '__main__':
     ap.add_argument('source',type=Path)
     ap.add_argument('out',type=Path)
     ap.add_argument('--release',action='store_true')
+    ap.add_argument('--hint',action='store_true')
     ap.add_argument('--soak',action='store_true')
     args=ap.parse_args()
     args.out.mkdir(parents=True,exist_ok=False)
@@ -44,3 +45,11 @@ if __name__ == '__main__':
         if args.soak:
             execute(dst,args.out/'soak.log','tools/release/soak.gd','PASS 1200s plus 400s repeat',timeout=1200)
             subprocess.run(['python3',dst/'tools/release/stress.py','--out',args.out],check=True)
+
+        if args.hint:
+            hint=Path(tmp)/'hint'
+            stage(args.source,hint,True,False,True)
+            shutil.copy(HERE/'prefetch.gd',hint)
+            for i,arm in enumerate('ABBA'):
+                flags=['--boot-warmup'] if arm=='B' else []
+                execute(hint,args.out/f'hint{i}{arm}.log','prefetch.gd','PASS map',flags=flags)

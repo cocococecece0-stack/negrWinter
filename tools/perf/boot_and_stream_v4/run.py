@@ -10,7 +10,7 @@ MAIN = "res://native/main.tscn"
 SHELL = "res://native/core/boot/BootShell.tscn"
 
 
-def stage(src, dst, candidate, probe=True):
+def stage(src, dst, candidate, probe=True, runtime=False):
     assert (src/'.godot/imported').is_dir(), 'Import the base first'
     dst.mkdir()
     for path in ('native','platform'):
@@ -29,12 +29,14 @@ def stage(src, dst, candidate, probe=True):
             shutil.copytree(ROOT/path,dst/path,dirs_exist_ok=True)
         for name in ('launch','shell'):
             subprocess.run(['git','apply',str(DOC/(name+'.patch'))],cwd=dst,check=True)
+        if runtime: subprocess.run(["git","apply",str(DOC/"runtime.patch")],cwd=dst,check=True)
     if not probe:
         return
     shutil.copy(HERE/'probe.gd',dst)
     config = dst/'project.godot'
-    assert '[autoload]' not in config.read_text()
-    config.write_text(config.read_text()+'\n[autoload]\nBootProbe="*res://probe.gd"\n')
+    if candidate and runtime:
+        config.write_text(config.read_text().replace('[autoload]', '[autoload]\nBootProbe="*res://probe.gd"'))
+    else: config.write_text(config.read_text()+'\n[autoload]\nBootProbe="*res://probe.gd"\n')
     main = dst/'native/main.gd'
     text = main.read_text()
     for anchor, event in [('func _ready():','main_ready_enter'),('add_child(city)','city_built'),
@@ -103,7 +105,7 @@ def run():
     records=[]
     with tempfile.TemporaryDirectory(dir=args.out) as tmp:
         for arm in sorted(set(args.order)):
-            stage(args.source,Path(tmp)/arm,arm=='B')
+            stage(args.source,Path(tmp)/arm,arm=='B',runtime=args.warmup)
         for i,arm in enumerate(args.order):
             label=f'{i:02d}{arm}'
             records.append(trial(args,label,Path(tmp)/arm,args.out/(label+'.json')))

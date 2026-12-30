@@ -1,0 +1,21 @@
+path,category,source,imported,format,width,height,mips,texture_est,review
+assets/xinhai_facades/colour_pc.webp,2d_array_texture,22851552,44739620,astc,0,0,1,44739620,
+assets/xinhai_facades/surface_pc.jpg,2d_array_texture,18275930,44739620,astc,0,0,1,44739620,
+assets/morozov_v3/road.png,texture,10990205,5592484,astc,2048,2048,1,5592432,check tier
+assets/ground/ground_xyar.png,texture,7458763,3145828,astc,1536,1536,1,3145776,
+assets/ground/ground_ch.png,texture,7025359,3145828,astc,1536,1536,1,3145776,
+assets/xinhai_facades/colour_mobile.webp,2d_array_texture,6111836,11185188,astc,0,0,1,11185188,
+assets/xinhai_facades/windows.png,2d_array_texture,6108577,5593124,astc,0,0,1,5593124,
+assets/venice_sunset.hdr,texture,5723224,8388660,shared,2048,1024,0,16777216,check tier / review no mips (except UI/data) / review mobile format
+assets/xinhai_facades/surface_mobile.jpg,2d_array_texture,5038144,11185188,astc,0,0,1,11185188,
+assets/morozov/facades/masonry_nor_gl.svg,texture,3006825,5592484,astc,2048,2048,1,5592432,check tier
+assets/two_city_v5/winter_surface.png,texture,2991264,1398180,astc,1024,1024,1,1398128,
+assets/aurelia_art/asphalt_macro.png,texture,2873089,1398180,astc,1024,1024,1,1398128,
+assets/two_city_v5/winter.png,texture,2872102,1398180,astc,1024,1024,1,1398128,
+assets/xinhai_facades/lotus.png,texture,2838244,1398180,astc,1024,1024,1,1398128,
+assets/transport/pacific/pc.glb,scene,2835216,2520279,shared,0,0,0,0,
+assets/detail/white_sandstone_bricks_diff_2k.jpg,texture,2664250,2796268,etc2,2048,2048,1,2796216,check tier
+assets/morozov/facades/cladding_nor_gl.svg,texture,2588929,5592484,astc,2048,2048,1,5592432,check tier
+assets/xinhai_world/loom_base_2048.jpg,texture,2431287,5592484,astc,2048,2048,1,5592432,check tier
+assets/interior_world/pc.glb,scene,2364180,767751,shared,0,0,0,0,
+assets/morozov/facades/joinery_diffuse.svg,texture,2268170,5592484,astc,2048,2048,1,5592432,check tier
