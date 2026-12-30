@@ -1,0 +1,559 @@
+extends Node3D
+## The active scene owns this node. It cannot load a city or commit a quest.
+signal pose(version:int, action:String, socket:String, strength:float, event_id:String)
+signal light_cue(anchor:String, intensity:float, event_id:String)
+signal released(key:String, reason:String)
+signal request_continue(slot:String, generation:int)
+const Tracks=preload("res://assets/cinematics_v2/tracks.gd")
+const Slots=preload("res://native/campaign/slots.gd")
+const Walker=preload("res://native/aurelia_walker.gd")
+const Wall="morozov/north/demo/floor_00/section_00"
+const OPTIONS="user://cinematics_options.cfg"
+var audio:=preload("audio_director.gd").new()
+var lens:=preload("shot_camera.gd").new()
+var screen:=preload("screen.gd").new()
+var memory:=preload("memory.gd").new()
+var layer:=CanvasLayer.new()
+var lamp:=OmniLight3D.new()
+var game
+var story
+var actor
+var actor_restore:=[]
+var witness_id:=""
+var mode:=""
+var key:=""
+var event:=""
+var anchor:=Vector3.ZERO
+var origin:Transform3D
+var track:={}
+var fired:={}
+var consumed:={}
+var generation:=0
+var held:=[]
+var mouse:=Input.MOUSE_MODE_VISIBLE
+var t:=0.
+var hold:=0.
+var hand:=-1
+var fast:=false
+var frozen:=false
+var reduced:=false
+var no_intro:=false
+var bars:=false
+var waiting:=false
+var ready_slot:=""
+var selected:=""
+var fallback:=true
+var releases:=0
+var previous_space:=[]
+var started:=0
+var old_zone:=-1
+var old_sky:=-1
+var foot_low:=[false,false]
+var flying:=false
+var serial:=0
+var gate_count:=0
+var was_open:=false
+var ambience:=0.
+var licence:=ConfigFile.new()
+var saved_stage:=0
+var intro_view:=Transform3D.IDENTITY
+var bound_node:Node
+var moving:={}
+var start_pos:=Vector3.INF
+var gain:=0.
+
+func _ready():
+	name="CutsceneDirector"
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	game=get_parent()
+	story=game.get_node_or_null("Campaign")
+	started=Time.get_ticks_usec()
+	selected=game.save_slot if story else Slots.current()
+	generation=int(get_tree().get_meta("film_generation",0))+1
+	get_tree().set_meta("film_generation",generation)
+	add_child(audio)
+	audio.bind(game)
+	add_child(lens)
+	lamp.omni_range=6.
+	lamp.shadow_enabled=false
+	lamp.light_color=Color("ffd698")
+	add_child(lamp)
+	lamp.hide()
+	layer.layer=108
+	add_child(layer)
+	screen.host=self
+	layer.add_child(screen)
+	audio.caption.connect(screen.notice)
+	if licence.load(OPTIONS)==OK:
+		no_intro=licence.get_value("cinema","intro",false)==true
+		reduced=licence.get_value("cinema","reduced",false)==true
+		bars=licence.get_value("cinema","bars",false)==true
+	if story:
+		memory.read(game.world.progress)
+		game.world.history_step.connect(_history)
+		story.line_started.connect(func(_id,_speaker,duration): audio.duck=duration)
+		game.get_node("Weather").weather_changed.connect(_weather)
+	else:
+		gate_count=game.seals.size()
+		saved_stage=game.stage
+	# BootShell can opt out of the existing scene-ready fallback before insertion.
+	if fallback: _ready_fallback.call_deferred(generation)
+
+func _ready_fallback(token:int):
+	if not valid(token): return
+	if story:
+		if story.memory.locked:
+			cancelled(token)
+			screen.notice("Слот недоступен для записи")
+			return
+		world_ready(game.save_slot,game.player.global_position,token)
+		var pending=get_tree().get_meta("film_continue","")
+		if pending!="":
+			get_tree().remove_meta("film_continue")
+			if pending==selected:
+				play_requested(selected,token)
+				return
+		await get_tree().physics_frame
+		if valid(token): welcome()
+	else:
+		world_ready(selected,game.hero.global_position,token)
+		if not get_tree().has_meta("film_arrived"): first_frame_ready(token)
+
+func valid(token:int) -> bool:
+	return is_inside_tree() and token==generation and int(get_tree().get_meta("film_generation",-1))==token
+
+func slot_label() -> String:
+	return "Слот %d"%(Slots.KEYS.find(selected)+1)
+
+func first_frame_ready(token:int):
+	if not valid(token) or mode!="" or story: return
+	if not borrow("menu" if no_intro else "intro"): return
+	get_tree().set_meta("film_arrived",true)
+	if not no_intro:
+		audio.action_impact("bell",lens.camera.global_position-lens.camera.global_basis.z,.55,"intro")
+		audio.action_impact("wing",lens.camera.global_position-lens.camera.global_basis.z,.6,"wind")
+	_menu_view()
+
+func world_ready(slot:String, position:Vector3, token:int):
+	if not valid(token): return
+	if slot!=selected or slot not in Slots.KEYS or not position.is_finite() or (story and story.memory.locked):
+		cancelled(token)
+		return
+	ready_slot=slot
+	start_pos=position
+	if waiting: play_requested(slot,token)
+
+func play_requested(slot:String, token:int):
+	if not valid(token): return
+	if slot!=selected or slot not in Slots.KEYS:
+		cancelled(token)
+		return
+	if mode not in ["intro","menu",""]: return
+	if ready_slot!=slot:
+		waiting=true
+		return
+	waiting=false
+	if mode=="" and not borrow("descent"): return
+	mode="descent"
+	t=0.
+	if story:
+		var view:=lens.previous.global_transform
+		lens.camera.global_transform=view.translated(Vector3(0,1.25,.95))
+	else:
+		# Same world, with the menu camera already looking into the loaded avenue.
+		lens.camera.global_transform=lens.previous.global_transform.translated(Vector3(0,2.,1.4))
+	if reduced: lens.camera.global_transform=lens.previous.global_transform
+	origin=lens.camera.global_transform
+
+func cancelled(token:int):
+	if not valid(token): return
+	waiting=false
+	ready_slot=""
+	if get_tree().has_meta("film_continue"): get_tree().remove_meta("film_continue")
+	_restore("cancel")
+	generation+=1
+	get_tree().set_meta("film_generation",generation)
+
+func welcome():
+	if story and story.memory.id()=="spool" and not story.memory.locked and not game.world.transient:
+		start("arrival","arrival/"+selected,Vector3(-3.8,1.59,1.1),generation)
+
+func _menu_view():
+	var view:=lens.previous.global_transform
+	var shift:=0. if reduced else .21*sin(t*.35)
+	lens.camera.global_transform=view.translated(Vector3(shift,2.,1.4))
+	if not reduced: lens.camera.rotate_y(.012*sin(t*.32))
+
+func _reset():
+	if story:
+		game.get_node("TouchControls").reset_touches()
+		story.aisle.reset_input()
+	elif game.ui.touch: game.ui.touch.reset()
+
+func borrow(next:String) -> bool:
+	if mode!="" or get_tree().paused or not is_inside_tree(): return false
+	if not lens.acquire(get_viewport().get_camera_3d(),45.): return false
+	mode=next
+	var control=game.get_node("TouchControls") if story else game.ui
+	_reset()
+	mouse=Input.mouse_mode
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	previous_space=[audio.snapshot,audio.opening,audio.duck]
+	# Suspend script clocks locally. Never detach collision shapes or pause the scene tree.
+	_suspend(game)
+	if control and control.visible: control.hide()
+	t=0.
+	hold=0.
+	hand=-1
+	fast=false
+	frozen=false
+	lens.reduced=reduced or (story and story.book.steady)
+	screen.queue_redraw()
+	return true
+
+func _suspend(n:Node):
+	if n==self: return
+	var visible_layer:bool=n is CanvasLayer and n.visible
+	var bits:=int(n.is_processing())+2*int(n.is_physics_processing())+4*int(n.is_processing_input())+8*int(n.is_processing_unhandled_input())+16*int(visible_layer)
+	if bits:
+		held.append([weakref(n),bits])
+		if bits&1: n.set_process(false)
+		if bits&2: n.set_physics_process(false)
+		if bits&4: n.set_process_input(false)
+		if bits&8: n.set_process_unhandled_input(false)
+		if bits&16: n.hide()
+	for child in n.get_children(): _suspend(child)
+
+func _restore(reason:String):
+	if mode=="": return
+	var prior:=mode
+	var id:=key
+	mode=""
+	key=""
+	waiting=false
+	hand=-1
+	hold=0.
+	lens.release()
+	if not event.is_empty():
+		pose.emit(1,"cancel","all",0.,event)
+		light_cue.emit(track.get("anchor",""),0.,event)
+	if is_instance_valid(actor) and actor_restore:
+		actor.looking=actor_restore[0]
+		actor.gesture=actor_restore[1]
+		actor.speaking=actor_restore[2]
+		if actor.is_inside_tree(): actor._apply(.016)
+	actor=null
+	actor_restore=[]
+	bound_node=null
+	lamp.hide()
+	screen.line=""
+	screen.signal_time=0.
+	screen.close_reader()
+	event=""
+	track.clear()
+	for entry in held:
+		var n=entry[0].get_ref()
+		if not is_instance_valid(n) or n.is_queued_for_deletion(): continue
+		var bits:int=entry[1]
+		if bits&1: n.set_process(true)
+		if bits&2: n.set_physics_process(true)
+		if bits&4: n.set_process_input(true)
+		if bits&8: n.set_process_unhandled_input(true)
+		if bits&16: n.show()
+	held.clear()
+	Input.mouse_mode=mouse
+	if is_instance_valid(game) and game.is_inside_tree() and reason!="unload": _reset()
+	audio.space(previous_space[0],previous_space[1])
+	audio.duck=previous_space[2]
+	if prior=="credits" and is_instance_valid(story):
+		if reason in ["complete","skip"] and story.opened.get("event")=="credits":
+			if not story.answer(0): story.cancel()
+		else: story.cancel()
+	releases+=1
+	released.emit(id if id!="" else prior,reason)
+
+func stop(reason:="abort"):
+	if mode=="": return
+	if mode=="scene" and reason in ["complete","skip"]:
+		memory.finish(witness_id,game.world if story else null)
+	_restore(reason)
+
+func start(id:String, event_id:String, point:Vector3, token:int, qualifier:="", who=null, ending:="", choice:=0, owner=null) -> bool:
+	if not valid(token) or mode!="" or event_id.is_empty() or consumed.has(event_id) or not point.is_finite(): return false
+	if story and (story.memory.locked or not story.opened.is_empty()): return false
+	var data:=Tracks.build(id,qualifier,ending,choice)
+	if data.is_empty(): return false
+	var unique:=id+"/"+ending+"/"+qualifier
+	if memory.played.has(unique) and qualifier not in ["echo","macro"]: return false
+	if not borrow("scene"): return false
+	key=id
+	event=event_id
+	witness_id=unique
+	consumed[event_id]=true
+	if consumed.size()>256: consumed.erase(consumed.keys()[0])
+	track=data
+	anchor=point
+	old_zone=game.districts.district if story else -1
+	bound_node=owner if is_instance_valid(owner) else null
+	actor=who
+	if actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
+	fired.clear()
+	_render()
+	return true
+
+func seek(seconds:float):
+	if mode!="scene" or not is_finite(seconds): return
+	t=clampf(seconds,0.,track.duration)
+	lens.seek(t)
+	for i in track.cues.size():
+		if track.cues[i][0]<t: fired[i]=true
+	_render()
+
+func _render():
+	lens.frame(track.shots,anchor,track.duration)
+	screen.line=""
+	var intensity:=0.
+	for i in track.cues.size():
+		var row:Array=track.cues[i]
+		var age:float=t-row[0]
+		if age<0.: continue
+		screen.line=row[2] if age<4.55 else ""
+		screen.who=row[1]
+		intensity=float(row[4])*exp(-age*1.55)
+		if fired.has(i): continue
+		fired[i]=true
+		var id:=event+"/"+str(i)
+		if row[3]!="": audio.action_impact(row[3],anchor,.83,id)
+		light_cue.emit(track.anchor,row[4],id)
+		if row[5]!="":
+			var socket:String={"blink":"blink","turn":"head","aim":"aim","gesture":"gesture","wings":"wing"}.get(row[5],"pose")
+			pose.emit(1,row[5],socket,1.,id)
+			if is_instance_valid(actor) and actor is Walker:
+				actor.looking=-.49 if row[5]=="turn" else .32
+				actor.gesture=1. if row[5]=="gesture" else .23
+				actor.speaking=row[5]=="gesture"
+	var motion:=0. if lens.reduced else t
+	if key=="answer":
+		intensity+=.33*pow(.5+.5*cos(motion*3.),4.) if t>5. else 0.
+		audio.duck=1.
+	if is_instance_valid(actor) and actor is Walker and actor.is_inside_tree(): actor._apply(.016)
+	lamp.visible=intensity>.02
+	lamp.light_energy=minf(intensity,.37 if lens.reduced else 2.3)
+	lamp.global_position=anchor+Vector3(sin(motion*1.65)*(.95 if key=="gate" else .16),.45,.32)
+	screen.queue_redraw()
+
+func _weather(index:int):
+	old_sky=index
+
+func _history(action:StringName,item:Dictionary):
+	if action in [&"object",&"restore",&"sector"]:
+		stop("rollback")
+		serial+=1
+		audio.action_impact("rewind",game.player.position,.76,"undo/"+str(serial))
+		if action==&"sector" and story.memory.flag("under"):
+			committed.call_deferred("macro",0,null,generation)
+	elif action==&"record":
+		var id:String=item.get("object_id","")
+		if "power" in id or "door" in id:
+			serial+=1
+			audio.action_impact("switch" if "power" in id else "door",game.player.position,.56,"act/"+str(serial))
+
+func committed(id:String, number:int, who, token:int):
+	if not valid(token) or not story or game.leaving: return
+	var m=story.memory
+	var tag:=selected+"/"+id+"/"+str(m.data.get("log",[]).size())
+	match id:
+		"under","breach","macro":
+			var restored:bool=not game.world.states[Wall].destroyed
+			if not m.flag("under"): return
+			var at:=Vector3(-3.8,1.59,1.1) if restored else Vector3(-4.57,.23,1.24)
+			start("breach",tag,at,token,"macro" if id=="macro" else ("restored" if restored else ""),story.gallery.actor)
+		"passenger":
+			var at:Vector3=who.global_position+Vector3.UP*1.46 if is_instance_valid(who) else Vector3(-13.44,.77,27.216)
+			start("signal",tag,at,token,"",who,"",number)
+		"answer":
+			var end:String=m.ending()
+			var at:Vector3=game.player.global_position+Vector3.UP*.49
+			if end=="stay": at=game.player.interior_world.active.seat.global_position+Vector3.UP*.9
+			if end=="chorus": at=game.districts.night_city.tower.to_global(game.districts.night_city.tower.ROOF+Vector3(0,1,-6))
+			start("answer",tag,at,token,"",story.gallery.actor,end)
+		"replay":
+			if m.flag("under"): start("breach",tag,game.player.global_position+Vector3.UP*.7,token,"echo")
+
+func begin_credits() -> bool:
+	if not story or story.opened.get("event")!="credits" or story.memory.id()!="credits": return false
+	if not borrow("credits"): return false
+	origin=lens.camera.global_transform
+	return true
+
+func ending_label() -> String:
+	return {"stay":"ОСТАТЬСЯ","depart":"ОТПРАВЛЕНИЕ","chorus":"ТРЕТЬЯ ЧАСТОТА"}.get(story.memory.ending(),"22:37") if story else "22:37"
+
+func _process(dt):
+	if screen.signal_time>0:
+		screen.signal_time-=dt
+		screen.queue_redraw()
+	if mode=="":
+		if not get_tree().paused: _live(dt)
+		return
+	if get_tree().paused or not is_instance_valid(lens.previous) or not lens.previous.is_inside_tree():
+		stop("pause")
+		return
+	if screen.manual or frozen: return
+	if mode=="scene":
+		if (story and (game.leaving or old_zone!=game.districts.district)) or (bound_node!=null and not is_instance_valid(bound_node)):
+			stop("sector")
+			return
+		if hand>=0:
+			hold+=dt
+			if hold>=.55:
+				stop("skip")
+				return
+		lens.animator.advance(dt)
+		t=lens.elapsed
+		if t>=track.duration: stop("complete")
+		else: _render()
+		return
+	t+=dt*(3. if fast else 1.)
+	match mode:
+		"intro":
+			if t>=2.25: _menu()
+		"menu": _menu_view()
+		"descent":
+			lens.camera.global_transform=origin.interpolate_with(lens.previous.global_transform,smoothstep(0.,1.65,t))
+			if t>=1.65 or reduced:
+				stop("complete")
+				if story: welcome.call_deferred()
+		"credits":
+			if t>=32.: stop("complete")
+			elif not lens.reduced:
+				# Exhibit only an available setting. Never teleport the save for the roll.
+				var phase:=fposmod(t,4.)/4.
+				var side:=1. if int(t/4.)%2==0 else -1.
+				lens.camera.global_transform=origin.rotated_local(Vector3.UP,side*.18*smoothstep(0.,1.,phase))
+	screen.queue_redraw()
+
+func _live(dt:float):
+	ambience-=dt
+	if not story:
+		if game.ui.menu!="" or not game.ready_to_play: return
+		if game.seals.size()>gate_count:
+			gate_count=game.seals.size()
+			start("gate","seal/"+str(gate_count),game.city.gates[game.next_gate]+Vector3.UP*2.5,generation)
+			return
+		if game.stage==3 and game.hero.position.distance_to(game.boss.position)<94. and game.boss.visible:
+			if start("guardian","forge",game.boss.global_position,generation,"",null,"",0,game.boss): return
+		if flying!=game.flying:
+			flying=game.flying
+			serial+=1
+			audio.wing_motion("open" if flying else "fold",.85,"wing/"+str(serial))
+		if game.car.swinging!=0 and not was_open:
+			serial+=1
+			audio.action_impact("door",game.car.position,.64,"car/"+str(serial))
+		was_open=game.car.swinging!=0
+		audio.space("cabin" if game.car.occupied else "street",game.car.swing)
+		if game.grounded and not game.car.occupied and game.hero.legs.size()==2:
+			for i in 2:
+				var point:Vector3=game.hero.legs[i][2].global_position
+				var low:bool=point.y-game.hero.global_position.y<.16
+				if low and not foot_low[i] and game.vel.length()>1.:
+					serial+=1
+					audio.footstep("puddle" if game.weather==2 else "asphalt","L" if i==0 else "R",point,.8,"sole/"+str(serial))
+				foot_low[i]=low
+		if ambience<=0.:
+			ambience=.32
+			audio.environment(1,not game.day,1. if game.weather==2 else 0.,1. if flying else .22,.6)
+		return
+	var c=game.districts
+	var cl=game.get_node("Climate")
+	if ambience<=0.:
+		ambience=.32
+		audio.environment(3 if c.night_city else (2 if c.xinhai else (1 if c.aurelia else 0)),
+			game.get_node("Weather").mode==1,cl.rainfall,cl.gust,cl.wetness)
+		audio.space("hall" if cl.indoors else ("cabin" if story.aisle.active else "street"))
+	if c.aurelia and story.aisle.active and story.aisle.sitting:
+		_mini("07",game.player.global_position,"rail","07   ·   Стекло дрожит")
+	if c.xinhai:
+		var port=c.canal.port(c)
+		if port and port.index==1 and port.aboard and port.elapsed>1.1 and port.elapsed<port.DURATION-.65:
+			_mini("ferry",port.boat.global_position,"water","Паром   ·   Вода под настилом")
+
+func _mini(id:String, at:Vector3, sound:String, text:String):
+	if moving.has(id): return
+	moving[id]=at
+	screen.notice(text)
+	audio.action_impact(sound,at,.56,selected+"/"+id)
+	if OS.is_debug_build(): print("MINI ",id," ",at)
+
+func _menu():
+	mode="menu"
+	t=0.
+	screen.queue_redraw()
+
+func _button(id:String):
+	match id:
+		"play": play_requested(selected,generation)
+		"continue":
+			if selected not in Slots.KEYS: cancelled(generation)
+			else:
+				request_continue.emit(selected,generation)
+				if fallback:
+					get_tree().set_meta("film_continue",selected)
+					stop("transfer")
+					game.enter_morozov.call_deferred()
+		"intro","reduce":
+			if id=="intro": no_intro=not no_intro
+			else: reduced=not reduced
+			licence.set_value("cinema",id,no_intro if id=="intro" else reduced)
+			licence.save(OPTIONS)
+		"mute": audio.mute(not audio.muted)
+		"radio": audio.select_radio((audio.station+2)%4-1)
+		"licenses": screen.licenses()
+		"prev","next": screen.page(1 if id=="next" else -1)
+		"back": screen.close_reader()
+		"leave": stop("skip")
+		"fast": fast=not fast
+		"pause": frozen=not frozen
+	screen.queue_redraw()
+
+func _input(e):
+	if mode=="": return
+	if screen.manual and (e is InputEventScreenDrag or e is InputEventMouseMotion or (e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT)): return
+	if e is InputEventKey and (e.echo or e.physical_keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_SPACE,KEY_P]): return
+	var k:int=e.physical_keycode if e is InputEventKey else 0
+	var pointer:bool=e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT)
+	if mode=="credits" and e is InputEventScreenDrag and not screen.manual:
+		t=clampf(t-e.relative.y*.033,0.,31.99)
+		screen.queue_redraw()
+	get_viewport().set_input_as_handled()
+	if not pointer and not k: return
+	var id:int=e.index if e is InputEventScreenTouch else (100 if k else 101)
+	if not e.pressed or e.is_canceled():
+		if hand==id:
+			hold=0.
+			hand=-1
+		return
+	if k==KEY_ESCAPE:
+		if screen.manual: screen.close_reader()
+		elif mode=="intro": _menu()
+		elif mode=="credits": stop("skip")
+		else: stop("cancel")
+	elif mode=="intro": _menu()
+	elif mode=="scene":
+		if k==KEY_P: stop("pause")
+		elif hand<0: hand=id
+	elif pointer:
+		for action in screen.buttons:
+			if screen.buttons[action].has_point(e.position):
+				_button(action)
+				break
+	elif not screen.manual:
+		if mode=="credits": _button("leave" if k==KEY_ENTER else "pause")
+		elif mode=="menu": _button("play")
+
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		stop("focus")
+
+func _exit_tree():
+	stop("unload")

@@ -35,6 +35,7 @@ var climate
 var profile := ConfigFile.new()
 const PREFS := "user://cinematic_sound_v1.cfg"
 var writable := true
+var audible := DisplayServer.get_name()!="headless"
 
 func _ready():
 	rng.seed = 223707
@@ -72,7 +73,7 @@ func _ready():
 	music_db=original["Music"][0]
 	if writable:
 		for bus in LEVELS:
-			var x=profile.get_value("mix",bus,null)
+			var x=profile.get_value("mix",bus,false)
 			if x is float and is_finite(x): set_level(bus,x,false)
 		mute(profile.get_value("mix","mute",false)==true,false)
 		var preset=profile.get_value("mix","wave",-1)
@@ -129,6 +130,7 @@ func select_radio(n: int, persist:=true):
 	if persist: _save("wave",n)
 
 func _layer(group: String, key: String, gain: float, bus: String):
+	if not audible: return
 	for name in loops.keys():
 		if loops[name].get_meta("group")==group and name!=key: targets[name]=0.
 	if key=="": return
@@ -206,7 +208,7 @@ func wing_motion(phase: String, intensity: float, event_id: String):
 		action_impact("wing",cam.global_position-cam.global_basis.z,intensity,event_id)
 
 func _fire(key: String, point: Vector3, intensity: float, priority: int, reach: float, foot:=""):
-	if muted or intensity<=0. or not point.is_finite(): return
+	if not audible or muted or intensity<=0. or not point.is_finite(): return
 	var cam=get_viewport().get_camera_3d()
 	var far:bool=cam!=null and cam.global_position.distance_to(point)>16.
 	if cam and cam.global_position.distance_to(point)>reach: return

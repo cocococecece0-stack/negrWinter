@@ -1,0 +1,27 @@
+--- a/native/campaign/director.gd
++++ b/native/campaign/director.gd
+@@ -686,4 +686,7 @@
+ 			return false
+ 	if event in ["replay","visit","source"]:
++		var film=game.get_node_or_null("CutsceneDirector")
++		if film and event=="replay" and opened.line in ["under","breach"]:
++			film.committed.call_deferred("replay",0,null,film.generation)
+ 		cancel()
+ 		return true
+@@ -738,4 +741,7 @@
+ 		return false
+ 	_effect(event,number)
++	var film=game.get_node_or_null("CutsceneDirector")
++	if film and event in ["under","breach","passenger","answer"]:
++		film.committed.call_deferred(event,number,witness,film.generation)
+ 	set_process_input(memory.id() in ["archive","rift"])
+ 	cancel()
+--- a/native/campaign/field_book.gd
++++ b/native/campaign/field_book.gd
+@@ -49,4 +49,6 @@
+ func _line(ui, event: String, key: String=""):
+ 	if ticket.begin(event,key):
++		var film=scene.get_node_or_null("CutsceneDirector")
++		if event=="credits" and film and film.begin_credits(): return
+ 		inspection.open(event)
+ 		overlay = ui
