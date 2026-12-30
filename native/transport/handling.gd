@@ -38,14 +38,68 @@ static func blocked(car, p: Vector3, right: Vector3, rear: Vector3, extent:=Vect
 		var b: AABB = entry[0]
 		if b.position.x > p.x+half_x or b.end.x < p.x-half_x: continue
 		if b.position.z > p.z+half_z or b.end.z < p.z-half_z: continue
-		if b.position.y >= extent.y or b.end.y <= .21 or not entry[1].visible: continue
+		if b.position.y >= p.y+extent.y or b.end.y <= p.y+.21 or not entry[1].visible: continue
 		var delta := p-b.get_center()
 		if absf(right.dot(delta)) > extent.x+.5*(rx*b.size.x+rz*b.size.z): continue
 		if absf(rear.dot(delta)) <= extent.z+.5*(rz*b.size.x+rx*b.size.z): return true
 	return false
 
+# Time of entry into the Minkowski difference of two oriented footprints.
+# Continuous translation on all four axes. For a turn, enclose the arc in
+# the mid-angle rectangle plus the maximum displacement of a corner. Split
+# only intervals with possible contact, down to <0.5 mm of angular error.
+static func _hit(delta: Vector3, travel: Vector3, yaw: float, turn: float, size: Vector3,
+		obstacle: Basis, w: float, length: float) -> float:
+	var frame := Basis(Vector3.UP,yaw+turn*.5)
+	var margin := absf(turn)*.5*Vector2(size.x,size.z).length()
+	var enter := 0.
+	var leave := 1.
+	for axis: Vector3 in [frame.x,frame.z,obstacle.x,obstacle.z]:
+		var r := absf(axis.dot(frame.x))*size.x+absf(axis.dot(frame.z))*size.z+margin
+		r += absf(axis.dot(obstacle.x))*w+absf(axis.dot(obstacle.z))*length
+		var s := axis.dot(delta)
+		var v := axis.dot(travel)
+		if absf(v)<.0000001:
+			if absf(s)>r: return 1.
+			continue
+		var a := (-r-s)/v
+		var b := (r-s)/v
+		enter = maxf(enter,minf(a,b))
+		leave = minf(leave,maxf(a,b))
+		if enter>leave: return 1.
+	if margin<.0005: return enter
+	var half := travel*.5
+	var first := _hit(delta,half,yaw,turn*.5,size,obstacle,w,length)
+	if first<1.: return .5*first
+	return .5+.5*_hit(delta+half,half,yaw+turn*.5,turn*.5,size,obstacle,w,length)
+
+static func sweep_body(car, travel: Vector3, turn: float) -> float:
+	var size: Vector3 = car.spec.extent
+	var p: Vector3 = car.position
+	var mid := p+travel*.5
+	var radius := Vector2(size.x,size.z).length()
+	var reach := radius+.5*travel.length()
+	var fraction := 1.
+	for entry in car.city.solids:
+		var b: AABB = entry[0]
+		if b.position.x>mid.x+reach or b.end.x<mid.x-reach: continue
+		if b.position.z>mid.z+reach or b.end.z<mid.z-reach: continue
+		if b.position.y>=p.y+size.y or b.end.y<=p.y+.21 or not entry[1].visible: continue
+		fraction = minf(fraction,_hit(p-b.get_center(),travel,car.heading,turn,size,Basis.IDENTITY,b.size.x*.5,b.size.z*.5))
+	if car.convoy:
+		for van: Transform3D in car.convoy.frames:
+			if mid.distance_squared_to(van.origin)>pow(reach+2.8,2): continue
+			fraction = minf(fraction,_hit(p-van.origin,travel,car.heading,turn,
+				size+Vector3(.035,0,.02),van.basis,1.19,2.49))
+	if fraction>=1.: return 1.
+	# Leave room for float precision and steering away on the next step.
+	return maxf(0.,fraction-.002/maxf(.001,travel.length()+radius*absf(turn)))
+
 func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: Road):
 	var grip: float = GRIP[road]
+	# Winter tyres keep their advantage off dry tarmac only.
+	if car.spec.key=="country" and road in [Road.SNOW,Road.ICE]:
+		grip *= 1.18
 	var request := clampf(-stick.z,-1.,1.)
 	var turn := clampf(-stick.x,-1.,1.)
 	var old: float = car.velocity
@@ -78,24 +132,18 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	var rear := Vector3(sin(yaw),0,cos(yaw))
 	var right := Vector3(rear.z,0,-rear.x)
 	var next: Vector3 = car.position-(rear*cos(slip)+right*sin(slip))*v*dt
-	if absf(next.x)>1075. or absf(next.z)>1075. or blocked(car,next,right,rear):
-		# Approach the true contact point even if the first blocked step
-		# was long. Never rotate a stopped corner through the obstacle.
-		if absf(next.x)<=1075. and absf(next.z)<=1075. and not blocked(car,car.position,right,rear):
-			var safe: Vector3 = car.position
-			for j in 9:
-				var mid := safe.lerp(next,.5)
-				if blocked(car,mid,right,rear): next = mid
-				else: safe = mid
-			car.position = safe
-			car.heading = yaw
+	var travel: Vector3 = next-car.position
+	var turn_delta: float = yaw-car.heading
+	var fraction := 1.
+	if absf(next.x)>1075. or absf(next.z)>1075.: fraction = 0.
+	elif travel.length_squared()>0. or turn_delta!=0.: fraction = sweep_body(car,travel,turn_delta)
+	car.position += travel*fraction
+	car.heading += turn_delta*fraction
+	car.wheel_roll = fposmod(car.wheel_roll+v*dt*fraction/car.spec.radius,TAU)
+	if fraction<1.:
 		car.velocity = 0.
 		slip = 0.
 		yaw_rate = 0.
-	else:
-		car.heading = yaw
-		car.position = next
-		car.wheel_roll = fposmod(car.wheel_roll+v*dt/car.spec.radius,TAU)
 	suspension.update(car,dt)
 	# Damped weight transfer. Keep all four contact patches on the road.
 	var load := clampf((car.velocity-old)/dt,-13.,11.)
