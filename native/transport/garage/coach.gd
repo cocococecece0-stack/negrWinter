@@ -16,7 +16,7 @@ const GT={
 var car
 var spec: Dictionary
 var parts: Dictionary
-var lining:=ORMMaterial3D.new()
+var lining: Material = ORMMaterial3D.new()
 var instances: Array[MeshInstance3D]=[]
 var distant:=false
 var clock:=0.
@@ -83,7 +83,8 @@ func build(vehicle,model: Dictionary):
 	screen.set_shader_parameter("phase",0.)
 	screen.set_shader_parameter("wet",0.)
 	screen.set_shader_parameter("hinge",spec.blade)
-	lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if spec.has("trim_atlas"): lining = fabric
+	else: lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_part("Coach",car.paint,live)
 	_part("Trim",lining,live)
 	if parts.has("Plate"): _part("Plate",car.metal,live)
@@ -133,6 +134,10 @@ func build(vehicle,model: Dictionary):
 # Calibrated against the top of the centre stack, light lens and wheel
 # barrel of each donor. Offsets relative to steering column except optics.
 const MOUNTS := {
+	"swiftlet":[Vector3(.392,.127,-.163),Vector3(.555,.85,-1.508),-.38,"456561","a2ffee"],
+	"livery":[Vector3(.405,.12,-.159),Vector3(.565,.682,-2.534),-.37,"524643","ffc466"],
+	"porter":[Vector3(.397,.08,-.256),Vector3(.607,.88,-2.122),-.07,"435765","ffe797"],
+	"vector":[Vector3(.4,.143,-.116),Vector3(.706,.829,-2.071),-.57,"5e4755","98dcff"],
 	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","9ce4fa"],
 	"saloon":[Vector3(.436,.088,-.363),Vector3(.659,.681,-2.196),-.7,"69534a","ffdb9c"],
 	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],
@@ -141,6 +146,10 @@ const MOUNTS := {
 # Cubic centre section and even lateral terms fitted to 13 blade
 # angles on the actual Panes mesh. Units are metres and radians.
 const GLASS := {
+	"swiftlet":[Vector4(-.821007,1.554418,1.429604,-3.730679),Vector4(.094107,1.067936,-.457059,-.145738)],
+	"livery":[Vector4(-1.33767,1.784442,-.073723,1.764031),Vector4(.320943,.214331,1.54809,.098285)],
+	"porter":[Vector4(-1.969191,.467328,.35426,-.341882),Vector4(.091158,.420097,-1.712086,-.061315)],
+	"vector":[Vector4(-1.084903,2.160392,-3.197845,18.178068),Vector4(.180117,.625681,-2.16739,.413994)],
 	"pacific":[Vector4(-.89279,1.50695,.47217,-.98890),Vector4(.23801,-.15574,3.07016,-.04881)],
 	"saloon":[Vector4(-1.25035,1.30565,1.25133,-1.06234),Vector4(.41892,.59005,-1.23098,-.26906)],
 	"courier":[Vector4(-2.04905,.91706,.03031,.31613),Vector4(.16003,.06763,-.26095,.02254)],
@@ -167,11 +176,13 @@ func _detail(label: String, parent: Node3D, mat: Material = null) -> MeshInstanc
 	return m
 
 func _maps(far: bool):
-	lining.albedo_texture = load(spec.root+"liner.png") if not far or spec.key!="pacific" else null
-	lining.normal_enabled = not far
-	lining.normal_texture = null if far else load(spec.root+"liner_gl.png")
-	lining.orm_texture = null if far else load(spec.root+"liner_orm.png")
-	lining.ao_enabled = not far
+	if not spec.has("trim_atlas"):
+		var atlas: String = spec.get("atlas",spec.root)
+		lining.albedo_texture = load(atlas+"liner.png") if not far or spec.key!="pacific" else null
+		lining.normal_enabled = not far
+		lining.normal_texture = null if far else load(atlas+"liner_gl.png")
+		lining.orm_texture = null if far else load(atlas+"liner_orm.png")
+		lining.ao_enabled = not far
 	for m in details:
 		m.mesh = parts.get(m.get_meta("source"))
 	for plate in ["diff","nor_gl","arm"]:

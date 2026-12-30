@@ -306,7 +306,7 @@ if '--fittings' in sys.argv:
 tmp,out=map(Path,sys.argv[sys.argv.index('--')+1:])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-def section(name,rows):
+def section(name,rows,atlas=False):
     coords,indices,uv,parts=[],[],[],[]
     axle=.125 if name.startswith('Front') else .875 if name.startswith('Rear') else .5
     count=0
@@ -316,13 +316,13 @@ def section(name,rows):
         indices.append(idx.reshape(-1,3)+count)
         count+=len(unique)
         uv.append(st)
-        parts.append(np.tile([(kind+.5)/20,1-axle],(f.size,1)))
+        parts.append(np.tile([(kind+.5)/(64 if atlas else 20),1-axle],(f.size,1)))
     me=bpy.data.meshes.new(name)
     me.from_pydata(np.concatenate(coords).tolist(),[],np.concatenate(indices).tolist())
     me.update()
     layer=me.uv_layers.new(name='UVMap')
     layer.data.foreach_set('uv',np.concatenate(uv).astype('f').ravel())
-    if name in ['Hull','FrontL','FrontR','RearL','RearR']:
+    if atlas or name in ['Hull','FrontL','FrontR','RearL','RearR']:
         me.uv_layers.new(name='Finish').data.foreach_set('uv',np.concatenate(parts).astype('f').ravel())
     bm=bmesh.new()
     bm.from_mesh(me)
@@ -393,6 +393,49 @@ def sliding_leaf(ob):
     ob.data.validate()
     ob.data.update()
 
+def door_cards(meshes,key):
+    # Split only the continuous, single-piece shells. Do not cut the
+    # passenger cushions, mirrors, or the separately manufactured glass.
+    edge, front, rear, sill, crown = {
+        'porter':(.739,.811,1.805,.808,1.801),
+        'swiftlet':(.664,-.329,.68,.366,1.012),
+        'vector':(.766,-.137,.925,.426,1.167)
+    }[key]
+    for skin,leaf in ([('Trim','Inner'),('Coach','Leaf')] if key=='porter' else [('Trim','Inner')]):
+        bm=bmesh.new()
+        bm.from_mesh(meshes[skin])
+        for axis,cut in ((0,-edge),(0,edge),(1,front),(1,rear),(2,sill),(2,crown)):
+            n=[0.,0.,0.]
+            n[axis]=1.
+            geom=set()
+            for f in bm.faces:
+                if not any(abs(v.co.x)>edge-.01 for v in f.verts): continue
+                if min(v.co[axis] for v in f.verts)<cut<max(v.co[axis] for v in f.verts):
+                    geom.add(f)
+                    geom.update(f.edges)
+                    geom.update(f.verts)
+            if geom:
+                bmesh.ops.bisect_plane(bm,geom=list(geom),dist=.000001,
+                    plane_co=[x*cut for x in n],plane_no=n)
+        bmesh.ops.triangulate(bm,faces=list(bm.faces))
+        def label(f):
+            x,y,z=f.calc_center_median()
+            if abs(x)>edge and front<y<rear and sill<z<crown:
+                return leaf+('L' if x<0 else 'R')
+            return skin
+        for name in (skin,leaf+'L',leaf+'R'):
+            copy=bm.copy()
+            bmesh.ops.delete(copy,geom=[f for f in copy.faces if label(f)!=name],context='FACES')
+            if name!=skin and name in meshes: copy.from_mesh(meshes[name])
+            assert copy.faces
+            me=bpy.data.meshes.new(name)
+            copy.to_mesh(me)
+            me.validate()
+            me.update()
+            meshes[name]=me
+            copy.free()
+        bm.free()
+
 for source in sorted(tmp.glob('*.npz')):
     groups=defaultdict(list)
     with np.load(source) as data:
@@ -402,7 +445,8 @@ for source in sorted(tmp.glob('*.npz')):
     road='Hull' in groups
     prefix=out/'street'/source.stem if road else out/source.stem
     prefix.mkdir(exist_ok=True,parents=True)
-    meshes={name:section(name,rows) for name,rows in groups.items()}
+    meshes={name:section(name,rows,source.stem=='porter') for name,rows in groups.items()}
+    if source.stem in ("swiftlet","porter","vector"): door_cards(meshes,source.stem)
     tiers=[('mobile',1.),('pc',2.45),('far',.144)]
     if source.stem=='coach': tiers.append(('boarding',7.))
     for tier,mult in tiers:

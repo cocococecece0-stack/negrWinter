@@ -26,7 +26,6 @@ func _run():
 						var at := Vector3(x,h+spec.blade.y,z)
 						var nearest := INF
 						for k in range(0,faces.size(),3):
-							if faces[k].z>spec.column.z+.4: continue
 							var hit = Geometry3D.segment_intersects_triangle(at-Vector3.BACK*.07,at+Vector3.BACK*.07,faces[k],faces[k+1],faces[k+2])
 							if hit!=null: nearest = minf(nearest,hit.z-z)
 						if nearest==INF: continue

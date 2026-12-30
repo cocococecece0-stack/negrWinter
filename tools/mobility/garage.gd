@@ -12,7 +12,7 @@ func _run():
 	game.ui.toggle("")
 	var car=game.car
 	var speeds: Array[float]=[]
-	for i in [1,2,3,0]:
+	for i in [1,2,3,4,5,6,7,0]:
 		var model: Dictionary=car.Catalog.Fleet[i]
 		game.hero.position=car.position+car.basis.z*3.78
 		if game.mobile: assert(game.ui.touch.car_action()=="Сменить авто")
@@ -56,7 +56,7 @@ func _run():
 		game.command(KEY_E)
 		for frame in 37: game.move(1./30.)
 		assert(game.hero.visible and not car.occupied and not car.swinging)
-	assert(speeds[1]<speeds[0] and speeds[0]<speeds[2] and speeds[2]<speeds[3])
+	assert(speeds[1]<speeds[0] and speeds[0]<speeds[2] and speeds[2]<speeds[7])
 	var legacy={"p":Vector3(3.5,0,23),"yaw":0.,"aboard":true,"view":false}
 	assert(car.restore(legacy) and car.spec.key=="pacific")
 	legacy.model="courier"
@@ -64,7 +64,7 @@ func _run():
 	assert(car.restore(legacy) and car.spec.key=="courier" and car.position.z!=23.)
 	game.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tide.cfg"))
-	print("PASS four garage cycles, touch selector, hinge, tyres, camera, motion, safe recovery and legacy slot ",speeds)
+	print("PASS eight garage cycles, touch selector, hinge, tyres, camera, motion, safe recovery and legacy slot ",speeds)
 	# Allow the mixer to consume queued stops after fixed-step runs.
 	var end:=Time.get_ticks_msec()+180
 	while Time.get_ticks_msec()<end:

@@ -35,7 +35,7 @@ func _run():
 			for n: Vector3 in arrays[Mesh.ARRAY_NORMAL]: assert(n.is_normalized())
 			tris += mesh.surface_get_array_index_len(0)/3
 		print("DONOR ",tier," surfaces ",meshes.size()," triangles ",tris)
-	for id in 4:
+	for id in car.Catalog.Fleet.size():
 		car.Catalog.mount(car,id)
 		game.hero.position = car.to_global(Vector3(-2.35,0,car.spec.seat.z-.064))
 		game.command(KEY_E)
@@ -81,5 +81,5 @@ func _run():
 	game.free()
 	for i in 5: await process_frame
 	OS.delay_msec(160)
-	print("PASS 4 cockpits, steering contact, 32 light and weather states, meshes, driver handover")
+	print("PASS 8 cockpits, steering contact, 64 light and weather states, meshes, driver handover")
 	quit()

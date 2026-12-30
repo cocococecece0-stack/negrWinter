@@ -26,8 +26,40 @@ const Fleet=[GT,{
 	"blade":Vector3(.325,1.142,-.927),"slope":.88,
 	"nose":Vector3(.801,.892,-2.071),"seat":Vector3(-.407,.367,.127),
 	"extent":Vector3(1.11,1.79,2.32),"mass":1655.,"drive":.54,"power":.87
+},{
+	"key":"swiftlet","name":"Swiftlet 16","root":Root+"v3/swiftlet/","atlas":Root+"street/",
+	"track":.6993,"front":-1.1732,"rear":1.317,"radius":.3283,
+	"hinge":Vector3(.776,.7,-.7),"width":1.034,
+	"column":Vector3(-.3665,1.0152,-.5678),"eye":Vector3(-.3665,1.268,-.096),
+	"blade":Vector3(.22,1.089,-.821),"slope":1.14,
+	"nose":Vector3(.561,.84,-1.65),"seat":Vector3(-.3665,.327,-.096),
+	"extent":Vector3(.951,1.54,1.854),"mass":1030.,"drive":1.,"power":.74
+},{
+	"key":"livery","name":"Lantern L8","root":Root+"v3/livery/","atlas":Root+"street/",
+	"track":.7849,"front":-1.7736,"rear":1.143,"radius":.349,
+	"hinge":Vector3(.86,.704,-1.14),"width":1.225,
+	"column":Vector3(-.3816,.9152,-.7684),"eye":Vector3(-.3816,1.181,-.294),
+	"blade":Vector3(.31,1.014,-1.338),"slope":.993,
+	"nose":Vector3(.571,.69,-2.68),"seat":Vector3(-.3816,.24,-.294),
+	"extent":Vector3(1.,1.61,2.885),"mass":1940.,"drive":0.,"power":.83
+},{
+	"key":"porter","name":"Porter 8","root":Root+"v3/porter/","trim_atlas":true,
+	"track":.7592,"front":-1.1698,"rear":1.274,"radius":.3525,
+	"hinge":Vector3(.85,1.21,-1.805),"width":.994,
+	"column":Vector3(-.4517,1.3416,-1.417),"eye":Vector3(-.4517,1.596,-.975),
+	"blade":Vector3(.33,1.409,-1.969),"slope":.57,
+	"nose":Vector3(.605,.876,-2.24),"seat":Vector3(-.4517,.662,-.975),
+	"extent":Vector3(1.065,2.08,2.272),"mass":1650.,"drive":.04,"power":.68
+},{
+	"key":"vector","name":"Vector E6","root":Root+"v3/vector/","atlas":Root+"street/",
+	"track":.796,"front":-1.5145,"rear":1.386,"radius":.3834,
+	"hinge":Vector3(.905,.8,-.956),"width":1.138,
+	"column":Vector3(-.3954,1.0177,-.984),"eye":Vector3(-.3954,1.325,-.474),
+	"blade":Vector3(.27,1.205,-1.085),"slope":1.18,
+	"nose":Vector3(.706,.833,-2.263),"seat":Vector3(-.3954,.384,-.474),
+	"extent":Vector3(1.054,1.69,2.463),"mass":2370.,"drive":.48,"power":1.14
 }]
-const Paint=["547479","34425b","c5c1ae","7c3832"]
+const Paint=["547479","34425b","c5c1ae","7c3832","4b8b83","dfa636","315785","613548"]
 
 static func lookup(key: Variant) -> int:
 	for i in Fleet.size():

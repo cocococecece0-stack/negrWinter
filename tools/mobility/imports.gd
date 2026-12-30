@@ -52,6 +52,7 @@ func _initialize():
 func _run():
 	for model in Catalog.Fleet:
 		for level in ["mobile","pc","far"]: _audit(model.root+level+".glb",level)
+		if model.has("atlas") or model.has("trim_atlas"): continue # shared plates audited below
 		for plate in ["liner","liner_gl","liner_orm"]: _map(model.root+plate+".png")
 	for id in Street.Axles:
 		for level in ["mobile","pc","far"]: _audit(Street.Root+id+"/"+level+".glb",level)
