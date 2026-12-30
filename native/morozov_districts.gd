@@ -356,7 +356,12 @@ func travel(i: int) -> bool:
 		remove_child(night_city)
 		night_city.queue_free()
 		night_city = null
-	if is_instance_valid(line):
+	# Re-selecting the canal in this visit only moves the player. Keep the
+	# express, its sky and station bindings unless a save/rewind changed power.
+	var data: Dictionary = scene.world.progress
+	var local_canal: bool = (i==9 and is_instance_valid(line)
+		and line.grid==data.get(Line.KEY,0) and line.machines==data.get(Line.Yard.KEY,0))
+	if is_instance_valid(line) and not local_canal:
 		remove_child(line)
 		line.queue_free()
 		line = null
@@ -366,8 +371,8 @@ func travel(i: int) -> bool:
 	district = i
 	aurelia = i == 8
 	xinhai = i == 9
-	if xinhai:
-		canal.restore(scene.world)
+	if xinhai: canal.restore(scene.world)
+	if xinhai and not local_canal:
 		line = Line.new()
 		line.name = "CanalExpress"
 		add_child(line)
@@ -394,7 +399,8 @@ func travel(i: int) -> bool:
 		night_city.setup(self)
 	scene.get_node("Snowfall").visible = not aurelia and not xinhai and i!=10
 	scene.get_node("Snowfall").particles.restart()
-	scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
+	if not local_canal:
+		scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
 	if xinhai: canal.update(self,p)
 	journey.resume.call_deferred(i)
 	if aurelia: chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
