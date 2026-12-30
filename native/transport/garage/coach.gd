@@ -9,7 +9,7 @@ const GT={
 	"track":.814,"front":-1.475,"rear":1.227,"radius":.328,
 	"hinge":Vector3(.875,.69,-.823),"width":1.29,
 	"column":Vector3(-.379,.891,-.403),"eye":Vector3(-.379,1.156,.069),
-	"blade":Vector3(.31,.933,-1.016),"slope":.81,
+	"blade":Vector3(.31,.981,-.893),"slope":1.042,
 	"nose":Vector3(.66,.66,-2.10),"seat":Vector3(-.379,.228,.064),
 	"extent":Vector3(1.075,1.52,2.25),"mass":1580.,"drive":.28,"power":1.
 }
@@ -138,6 +138,15 @@ const MOUNTS := {
 	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],
 	"country":[Vector3(.43,.224,-.257),Vector3(.789,.892,-1.894),-.62,"6b533f","ffb782"]
 }
+# Cubic centre section and even lateral terms fitted to 13 blade
+# angles on the actual Panes mesh. Units are metres and radians.
+const GLASS := {
+	"pacific":[Vector4(-.89279,1.50695,.47217,-.98890),Vector4(.23801,-.15574,3.07016,-.04881)],
+	"saloon":[Vector4(-1.25035,1.30565,1.25133,-1.06234),Vector4(.41892,.59005,-1.23098,-.26906)],
+	"courier":[Vector4(-2.04905,.91706,.03031,.31613),Vector4(.16003,.06763,-.26095,.02254)],
+	"country":[Vector4(-.92738,1.08204,.19220,.30082),Vector4(.16936,.32272,-.04402,.06274)]
+}
+var wiping: Array[ShaderMaterial] = []
 var details: Array[MeshInstance3D] = []
 var fabric: ShaderMaterial
 var screen := ShaderMaterial.new()
@@ -196,8 +205,24 @@ func _instruments():
 		axis_node.add_child(blade)
 		car.blades.append(blade)
 		rods.rod([Vector3.ZERO,Vector3(-.175,.064,0)],.009,car.rubber,blade)
-		rods.rod([Vector3(-.428,.052,0),Vector3(.077,.072,0)],.011,car.rubber,blade)
+		var edge := []
+		for i in 6:
+			var x := lerpf(-.428,.05,i*.2)
+			edge.append(Vector3(x,.069+.04*x,0))
+		rods.rod(edge,.007,car.rubber,blade)
 		rods.batch_materials(blade,[])
+		var w := ShaderMaterial.new()
+		w.shader = preload("res://assets/transport/road/fittings/blade.gdshader")
+		w.set_shader_parameter("profile",GLASS[spec.key][0])
+		w.set_shader_parameter("curve",GLASS[spec.key][1])
+		w.set_shader_parameter("pivot",axis_node.position)
+		w.set_shader_parameter("rise",tan(spec.slope))
+		w.set_shader_parameter("joint",axis_node.basis)
+		wiping.append(w)
+		var strip := blade.get_child(0) as MeshInstance3D
+		strip.material_override = w
+		strip.extra_cull_margin = .23
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sync(0.)
 
 func click():
@@ -223,6 +248,9 @@ func sync(dt: float):
 		film = move_toward(film,1. if car.damp and not covered else 0.,dt*(1.4 if car.damp and not covered else .48))
 		screen.set_shader_parameter("wet",film)
 		screen.set_shader_parameter("phase",car.sweep)
+		for i in wiping.size():
+			var blade: Node3D = car.blades[i]
+			wiping[i].set_shader_parameter("joint",blade.get_parent().basis*blade.basis)
 	_sound(dt)
 
 var rain: AudioStreamPlayer3D

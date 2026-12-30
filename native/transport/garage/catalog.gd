@@ -7,7 +7,7 @@ const Fleet=[GT,{
 	"track":.7974,"front":-1.472,"rear":1.385,"radius":.3558,
 	"hinge":Vector3(.855,.69,-.922),"width":1.11,
 	"column":Vector3(-.373,.913,-.558),"eye":Vector3(-.373,1.196,-.09),
-	"blade":Vector3(.327,.965,-1.169),"slope":.76,
+	"blade":Vector3(.327,.996,-1.25),"slope":.96,
 	"nose":Vector3(.647,.675,-2.342),"seat":Vector3(-.373,.251,-.09),
 	"extent":Vector3(1.13,1.53,2.46),"mass":1770.,"drive":.72,"power":.82
 },{
@@ -15,7 +15,7 @@ const Fleet=[GT,{
 	"track":.839,"front":-1.9321,"rear":1.724,"radius":.3646,
 	"hinge":Vector3(.928,1.03,-1.665),"width":1.076,
 	"column":Vector3(-.531,1.409,-1.364),"eye":Vector3(-.531,1.735,-.878),
-	"blade":Vector3(.393,1.385,-2.023),"slope":1.,
+	"blade":Vector3(.393,1.409,-2.049),"slope":.77,
 	"nose":Vector3(.72,.878,-2.768),"seat":Vector3(-.531,.785,-.878),
 	"extent":Vector3(1.17,2.59,2.98),"mass":2790.,"drive":.08,"power":.63
 },{
@@ -23,7 +23,7 @@ const Fleet=[GT,{
 	"track":.898,"front":-1.37,"rear":1.64,"radius":.3642,
 	"hinge":Vector3(.935,.764,-.714),"width":1.49,
 	"column":Vector3(-.407,1.012,-.327),"eye":Vector3(-.407,1.319,.127),
-	"blade":Vector3(.325,1.137,-.922),"slope":.95,
+	"blade":Vector3(.325,1.142,-.927),"slope":.88,
 	"nose":Vector3(.801,.892,-2.071),"seat":Vector3(-.407,.367,.127),
 	"extent":Vector3(1.11,1.79,2.32),"mass":1655.,"drive":.54,"power":.87
 }]

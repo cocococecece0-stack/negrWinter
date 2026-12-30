@@ -9,7 +9,7 @@ void vertex() {
 	point=VERTEX;
 }
 // Age of the last crossing on either stroke of the physical blades.
-// Blade runs from (-.428,.052) to (.077,.072) in its own XY plane.
+// Blade runs from (-.428,.052) to (.05,.071) in its own XY plane.
 float swept(vec2 p) {
 	float r=length(p);
 	float offset=asin(clamp(.069/max(.07,r),.0,1.))-.04;
@@ -25,7 +25,7 @@ void fragment() {
 	ROUGHNESS=.108;
 	ALPHA=.14;
 	vec3 rel=point-vec3(.132,hinge.y,hinge.z);
-	float h=dot(rel.yz,vec2(cos(slope),sin(slope)));
+	float h=rel.y/cos(slope);
 	float plane=dot(rel.yz,vec2(-sin(slope),cos(slope)));
 	if(wet>.001 && h>-.015 && h<.92 && abs(plane)<.19 && abs(point.x)<.87) {
 		vec2 uv=vec2(rel.x,h);
