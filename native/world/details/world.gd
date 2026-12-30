@@ -10,6 +10,7 @@ var elapsed := 0.
 var countdown := 0.
 var last_district := -1
 var tick_us := 0
+var lid_fitted:=false
 var wet := false
 var dark := false
 var life:=preload("res://native/systems/ambient_life/pool.gd").new()
@@ -21,6 +22,10 @@ func _ready():
 	get_parent().ready.connect(_attach,CONNECT_ONE_SHOT)
 
 func _attach():
+	var game=get_parent()
+	var prints:=preload("contact.gd").new()
+	prints.player=game.player
+	game.get_node("Climate").contact.prints=prints
 	get_parent().world.history_step.connect(life.on_history)
 
 func _process(dt: float):
@@ -57,6 +62,8 @@ func _process(dt: float):
 			if r.size()>4: preload("wayside.gd").dress(sector,r)
 			site_entered.emit(id,sector)
 		loaded[id].position = offset
+	preload("edges.gd").fit(game.player.interior_world)
+	lid_fitted=loaded.has("north") and preload("edges.gd").lid(city)
 	var sky: int = game.get_node("Weather").mode
 	var next_wet: bool = sky==2
 	var next_dark: bool = sky==1
@@ -73,4 +80,4 @@ func _process(dt: float):
 	tick_us = Time.get_ticks_usec()-t
 
 func metrics() -> Dictionary:
-	return {"cells":loaded.keys(),"detail_us":tick_us,"pool_us":life.last_us,"walkers":life.visitors.size(),"delivery":int(life.van!=null)}
+	return {"cells":loaded.keys(),"lid":lid_fitted,"detail_us":tick_us,"pool_us":life.last_us,"walkers":life.visitors.size(),"delivery":int(life.van!=null)}

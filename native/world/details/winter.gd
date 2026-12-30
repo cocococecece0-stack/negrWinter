@@ -2,7 +2,7 @@ extends RefCounted
 const K = preload("kit.gd")
 
 static func dress(k: K, id: String, city):
-	k.configure(id,0,["winter"])
+	k.configure(id,0,["winter","contact"])
 	if id=="north":
 		# Rear board of M10, facing the crossing. Stay off the entry and
 		# the 1.52 m travel of each room's sliding leaf.
@@ -28,4 +28,5 @@ static func dress(k: K, id: String, city):
 				k.put("Boiler",K.pose(Vector3(2014.56,-.091,z+(j-1.5)*4.),PI*.5),163.,27.)
 		k.put("Waiting",K.pose(Vector3(2011.82,-.091,113.08),PI),81.)
 		k.plaque(2,K.pose(Vector3(2011.82,1.593,112.907),PI),2.15,.532)
+	preload("edges.gd").course(k,id)
 	k.flush()

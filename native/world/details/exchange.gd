@@ -2,7 +2,7 @@ extends RefCounted
 const K=preload("kit.gd")
 const Plan=preload("res://native/horizon/parcel.gd")
 static func dress(k: K, id: String):
-	k.configure(id,1,["exchange"])
+	k.configure(id,1,["exchange","contact"])
 	if id=="pier":
 		# West quay. Breaks at the two street mouths leave the existing
 		# crossing and drop to the shore open.
@@ -26,4 +26,5 @@ static func dress(k: K, id: String):
 		for x in [8329.,8429.]:
 			k.put("Rack",K.pose(Vector3(x,-.091,12.74)),89.)
 		k.put("Capstan",K.pose(Vector3(8350.,-.091,12.5)),66.)
+	preload("edges.gd").course(k,id)
 	k.flush()
