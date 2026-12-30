@@ -101,6 +101,7 @@ func _run():
 		world.save_slot = "encounters_%d"%i
 		await winter()
 		await coast()
+		await canal_walk()
 	print("ENCOUNTERS ",results," actions ",actions," checks ",checks," failures ",issues.size())
 	quit(int(not issues.is_empty()))
 func coast():
@@ -120,3 +121,23 @@ func coast():
 	while director.active.age<(2.29 if not branch else 3.4) and director.active.step==1: await ticks(4)
 	await input_at("box")
 	result(["answer","listen"][branch])
+
+func canal_walk():
+	check(city.travel(9),"canal")
+	await arrive_at("17",Vector3(12003.37,0,7.42))
+	var contacts = p.life.climate.contact.wakes
+	var before: int = contacts.hits
+	await input_at("image")
+	await ticks(40)
+	check(director.active.raised and director.active.gate.position.y>.62,"raised")
+	await input_at("image",true)
+	await ticks(40)
+	check(not director.active.raised and director.active.seen and contacts.hits>before,"reflected again")
+	await go(Vector3(12003.,0,11.66))
+	await go(Vector3(12008.,0,11.66))
+	await input_at("west" if not branch else "east")
+	result(["passage","still"][branch])
+	await arrive_at("19",Vector3(12032.,0,-18.89))
+	await input_at("reel")
+	await input_at("radio" if branch else "archive")
+	result(["archive","broadcast"][branch])
