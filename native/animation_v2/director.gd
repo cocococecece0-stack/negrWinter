@@ -45,6 +45,7 @@ func _ready():
 		game.world.history_step.connect(_history)
 	else:
 		flight.bind(game.hero)
+		motion.feet.edges.bind_city(game.city)
 
 func _history(action:StringName,_record:Dictionary):
 	if action in [&"object",&"sector",&"restore"]: interrupt()
@@ -119,6 +120,7 @@ func capture() -> Dictionary:
 	return frame
 
 func _physics_process(dt:float):
+	if get_tree().paused: return
 	if not north and (not game.ready_to_play or game.ui.menu!="" or game.smoke): return
 	var tick:=Time.get_ticks_usec()
 	if north:

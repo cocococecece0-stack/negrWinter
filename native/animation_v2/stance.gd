@@ -72,7 +72,7 @@ func solve(p:Array,root:Transform3D,space:PhysicsDirectSpaceState3D,ground:bool,
 			continue
 		ray.from=Vector3(at.x,root.origin.y+.48,at.z)
 		ray.to=ray.from-Vector3.UP*1.03
-		var hit:=space.intersect_ray(ray)
+		var hit:=edges.manual(at,root.origin.y) if edges.pacific else space.intersect_ray(ray)
 		if hit: edges.raise_contact(hit,Vector3(at.x,root.origin.y,at.z))
 		if hit.is_empty() or hit.normal.y<.59 or absf(hit.position.y-root.origin.y)>.42:
 			pins[i]=Vector3.INF

@@ -84,7 +84,14 @@ func apply(car,p:Array,comfort:float,dt:float):
 		var grip:=clampf(angle,-.57,.57)
 		var swap:=smoothstep(.47 if side*angle>0. else .79,1.21 if side*angle>0. else 1.54,absf(angle))
 		grip=lerpf(grip,-signf(angle)*.23,swap)
-		var target:Vector3=spec.column+Basis(Vector3.BACK,grip)*Vector3(side*radius,.028,.017+.016*sin(PI*swap))
+		# Vector's fixed cowl crosses the steering axis. Use the exposed
+		# lower arc on both sides and slide each hand before the vent lip.
+		var grip_height:=.028
+		if compact:
+			grip=-side*1.01+grip*.38
+			grip_height=0.
+		var palm_depth:=.072 if compact else .017
+		var target:Vector3=spec.column+Basis(Vector3.BACK,grip)*Vector3(side*radius,grip_height,palm_depth+.016*sin(PI*swap))
 		var rest:=rig.get_bone_rest(fore).origin
 		var elbow:=Legs.bend(shoulder,target,Vector3(.32*side,-1.,.21),rest.length(),.29)
 		var upper:=Basis(Quaternion(rest.normalized(),(elbow-shoulder).normalized()))

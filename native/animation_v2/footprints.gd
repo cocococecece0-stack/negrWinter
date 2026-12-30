@@ -52,3 +52,31 @@ func raise_contact(hit:Dictionary,at:Vector3):
 		hit.normal=up*signf(up.y)
 		hit.surface=&"snow" if data[5]=="CurbSnow" else &"ice" if data[5]=="CurbIce" else &"stone"
 		hit.visual=data[5]
+
+# Pacific does not have a physics floor. Sample the same visible boxes and
+# roof AABBs as the game's manual solver. Cache the standing slabs once.
+var pacific:Node3D
+var slabs:=[]
+func bind_city(city:Node3D):
+	pacific=city
+	for node in city.get_children():
+		if not node is MeshInstance3D or not node.mesh is BoxMesh: continue
+		var box:AABB=node.global_transform*node.get_aabb()
+		if box.size.z<290. or absf(box.end.y)>.14: continue
+		var surface:=&"stone" if node.material_override==city.pavement else &"asphalt" if box.size.x>300. else &"concrete"
+		slabs.append([box,node,surface])
+
+func manual(point:Vector3,height:float) -> Dictionary:
+	if not is_instance_valid(pacific): return {}
+	var best:={}
+	var top:=-INF
+	var list:Array=slabs if height<.43 else pacific.solids
+	for row in list:
+		var box:AABB=row[0]
+		if box.end.y<=top or absf(box.end.y-height)>.42: continue
+		if point.x<box.position.x or point.x>box.end.x or point.z<box.position.z or point.z>box.end.z: continue
+		if not is_instance_valid(row[1]) or not row[1].visible: continue
+		top=box.end.y
+		best={"position":Vector3(point.x,top,point.z),"normal":Vector3.UP,"collider":row[1],
+			"surface":row[2] if row.size()>2 else &"unknown"}
+	return best

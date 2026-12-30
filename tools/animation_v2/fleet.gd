@@ -29,6 +29,7 @@ func run():
 	await ticks(hz*3)
 	print("FLIGHT ",phases," grounded=",game.grounded)
 	assert(not game.flying and game.grounded and not game.hero.frames[0].visible)
+	assert(v2.motion.feet.pins[0].is_finite() and v2.motion.feet.contacts[0].surface==&"stone")
 	var start:Vector3=car.position
 	var heading:float=car.heading
 	var measured:=0
@@ -50,6 +51,12 @@ func run():
 		if not car.cockpit: game.command(KEY_C)
 		await ticks(4)
 		assert(car.cockpit)
+		var probes:={}
+		if car.spec.key in ["porter","vector"]:
+			for key in ["Trim","Panes","Reveal_"+car.spec.key]:
+				if car.coach.parts.has(key):
+					probes[key]=car.coach.parts[key].generate_triangle_mesh()
+		var contacts:={}
 		var maximum:=0.
 		var gap:=0.
 		for angle in [-2.1,-1.1,-.41,0.,.42,1.08,2.1]:
@@ -63,12 +70,36 @@ func run():
 				var rig:Skeleton3D=car.coach.driver
 				var wrist:=rig.get_bone_global_pose(rig.find_bone("Forearm"+tag))*(Vector3.DOWN*.29)
 				gap=maxf(gap,wrist.distance_to(v2.driver.grips[i]))
+				var pose:=rig.get_bone_global_pose(rig.find_bone("Forearm"+tag))
+				for key in probes:
+					for offset in [Vector3.ZERO,Vector3.LEFT*.024,Vector3.RIGHT*.024,Vector3.FORWARD*.024,Vector3.BACK*.024]:
+						var first:Vector3=pose*offset
+						var last:Vector3=pose*(offset+Vector3.DOWN*.354)
+						var hit:Dictionary=probes[key].intersect_segment(first,last)
+						if hit: contacts[key]=[angle,tag,hit.position]
+		if probes: print("CABIN ",car.spec.key," parts=",probes.keys()," contacts=",contacts)
+		assert(contacts.is_empty())
 		print("SEAT ",car.spec.key," side=",sign_x," style=",v2.driver.style," hand_error_m=",maximum," skin_gap_m=",gap)
 		assert(maximum<.025 and gap<.025)
 		game.command(KEY_E)
 		await ticks(hz*2)
 		assert(not car.occupied and not car.swinging and game.hero.visible and v2.driver.stage=="outside")
 		measured+=1
+	game.stage=3
+	game.hero.position=game.boss.position+Vector3.BACK*24.
+	game.enemy_time=1.32
+	var warning:=0.
+	for tick in int(1.5*hz):
+		await physics_frame
+		if v2.guardian.phase=="warning": warning+=1./hz
+	checkpoint_guard(game,v2,warning)
+	await ticks(2)
+	assert(v2.guardian.phase=="impact")
+	game.hit(game.boss,game.boss.position,800)
+	await ticks(3)
+	assert(v2.guardian.phase=="fracture" and not v2.guardian.echoes.is_empty())
+	await ticks(hz)
+	assert(v2.guardian.echoes.is_empty())
 	print("FLEET measurements ",measured," hz=",hz)
 	game.music.stop()
 	for node in game.find_children("*","AudioStreamPlayer3D",true,false): node.stop()
@@ -79,3 +110,8 @@ func run():
 		await process_frame
 	print("FLEET_PASS")
 	quit()
+
+func checkpoint_guard(scene,director,warning:float):
+	print("GUARD telegraph_s=",warning," hp=",scene.boss_hp)
+	assert(warning>=.8 and warning<=1.2 and director.guardian.progress==0.)
+	scene.hit(scene.boss,scene.boss.position,100)
