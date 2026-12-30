@@ -42,7 +42,7 @@ func display():
 		slide = clampf(over.x,-.232,.232)
 	side = int(signf(slide)) if absf(slide)>.166 else 0
 	spindle.position.x = slide
-	spindle.rotation.y = -slide*10. if step else now*2.
+	spindle.rotation.y = -slide*10. if step or outcome!="" else now*2.
 	cover.visible = outcome=="archive"
 	counter.visible = outcome=="broadcast" or (outcome=="" and fposmod(now,2.)<.45)
 	tape.position = Vector3((slide-.32)*.5,.127,.072)

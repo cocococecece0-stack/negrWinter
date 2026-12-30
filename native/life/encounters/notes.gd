@@ -11,6 +11,15 @@ func attach(owner):
 	journal = owner.climate.journal
 	world = owner.scene.world
 	journal.bind_scenario(MEMORY, snapshot, restore)
+	world.history_step.connect(_legacy)
+
+# PR105 checkpoints can contain other scenarios but predate this adapter.
+# Their baseline has no encounter knowledge. Do not carry future clues back.
+func _legacy(action: StringName, record: Dictionary):
+	if action!=&"restore": return
+	var snap = record.get(journal.SNAP)
+	if snap is Dictionary and snap.get("scenarios") is Dictionary and snap.scenarios.get(MEMORY) is Dictionary: return
+	world.progress.erase(MEMORY)
 
 func snapshot() -> Dictionary:
 	var data = world.progress.get(MEMORY)

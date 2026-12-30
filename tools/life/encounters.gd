@@ -156,7 +156,10 @@ func coast():
 	city.chapter.visit(1)
 	await arrive_at("15",Vector3(8374.,0,29.45))
 	await input_at("box")
-	while director.active.age<(2.29 if not branch else 3.4) and director.active.step==1: await ticks(4)
+	for i in 70:
+		if director.active.age>=(2.29 if not branch else 3.4): break
+		await ticks(4)
+	check(director.active.step==1 and director.active.in_gap==(not bool(branch)),"silent beat")
 	await input_at("box")
 	result(["answer","listen"][branch])
 
@@ -257,8 +260,11 @@ func revisit():
 func cross_slots():
 	world.save_slot = "encounters_0"
 	check(world.load_world(),"load A")
+	# Arrive at a fresh stop with its scheduled commuter waiting under
+	# the shelter. Don't spawn inside a moving pedestrian's detour.
+	check(city.travel(2),"steelworks stop")
 	await ticks(18)
-	var id := "north/1/1"
+	var id := "north/2/0"
 	var contact := "meeting_v1/"+id
 	var c = p.life.citizens
 	check(c.live.has(id),"local resident")
@@ -268,6 +274,7 @@ func cross_slots():
 	await ticks(10)
 	aim_at(w.global_position+Vector3.UP*1.34)
 	await ticks(10)
+	check(c.focus==id and not p.life.prompt.is_empty(),"resident in reach")
 	tap("USE")
 	await ticks(10)
 	check(world.states.has(contact) and c.describe(id).intent==&"answer","A resident answer")
@@ -283,6 +290,7 @@ func cross_slots():
 	check(director.notes.read("02")==prior and director.notes.result("19")=="broadcast","foreign object and own choice")
 	world.save_slot = "encounter_origin"
 	check(world.load_world() and not world.progress.has("decisions_v1"),"unversioned progress")
+	world.save_slot = "with_registry"
 	check(city.travel(0),"checkpoint")
 	await arrive_at("03",Vector3(0,0,-4.4))
 	world.create_checkpoint()
@@ -300,3 +308,17 @@ func cross_slots():
 	for i in 4:
 		check(is_equal_approx(baseline[i].film,p.life.climate.state.records[i].film),"front restored "+str(i))
 	check(not p.life.climate.journal.commit_decision(director.notes.DECISION+"03","escort"),"cannot overwrite")
+	# Restore a checkpoint written by PR105 with no registered encounters.
+	world.save_slot = "encounter_origin"
+	check(world.load_world() and not world.progress.has("decisions_v1"),"reload legacy origin")
+	world.save_slot = "before_registry"
+	world.create_checkpoint()
+	world.progress.life_checkpoint_v1.scenarios.erase(director.notes.MEMORY)
+	check(world.save_world() and world.load_world(),"pre-registry checkpoint")
+	await ticks(14)
+	await arrive_at("03",Vector3(0,0,-4.4))
+	await input_at("bell")
+	await input_at("bell",true)
+	check(director.notes.evidence("03")==1,"legacy witness")
+	world.restore_checkpoint()
+	check(director.notes.evidence("03")==0 and director.notes.result("03")=="","no future clue")
