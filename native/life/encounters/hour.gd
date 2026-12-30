@@ -10,6 +10,7 @@ var latch
 var visitor := 0
 var reaction := ""
 var watched := false
+var start := -1.
 
 func build():
 	answers = ["deliver","shelter"]
@@ -57,7 +58,10 @@ func display():
 		return
 	if step and age<1.:
 		gesture(ACTOR,&"wait",1.)
-		if eye.length()<2.85 and focus()!="": watched = true
+		if eye.length()<2.85 and focus()!="":
+			if start<0.: start = now
+			if now-start>=.6: watched = true
+		else: start = -1.
 	if red.visible: chime(FACE,286.,"[Лишний удар. Конверт соскальзывает]",int(now/3.))
 
 func hint(part: String) -> String:
@@ -72,6 +76,8 @@ func use(part: String):
 		say("Покупатель зовёт адресата. Письмо на виду." if outcome=="deliver" else "Мастер укрывает письмо под зажимом, пока не придёт хозяин.")
 	elif not seen or part=="seal" or step:
 		watched = false
+		start = -1.
+		replay = -100.
 		move(1,"Смотрите на конверт целую секунду. Откат вернёт его к краю часов.")
 	elif part=="clock": decide(0,"Письмо перекрыло циферблат. Покупатель заметил имя и зовёт хозяина.")
 	else: decide(1,"Прохожий поправляет зажим. Теперь ветер не унесёт конверт.")

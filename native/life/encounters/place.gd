@@ -107,7 +107,7 @@ func say(text: String, duration := 3.8):
 	life.notify(text,duration)
 
 func chime(at: Vector3, hz: float, caption: String, beat: int):
-	if beat==last_sound or eye.distance_squared_to(at)>36.: return
+	if beat==last_sound or eye.distance_squared_to(at)>36. or life.scene.transit.opened: return
 	last_sound = beat
 	if life.message.is_empty(): say(caption,1.35)
 	if DisplayServer.get_name()!="headless":

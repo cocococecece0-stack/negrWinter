@@ -65,13 +65,13 @@ func display():
 	reflection.scale.x = (.32 if not match_ray else 1.)+.13*sin(now*3.)*(1.+wet)
 	stamp.visible = reflection.visible and (angle or seen!=0)
 	raised = outcome=="passage" or (step==1 and outcome=="")
-	var fraction := smoothstep(0.,.6,age) if step else 1.
+	var fraction := smoothstep(0.,.6,age) if step else smoothstep(0.,.6,now-response)
 	if not raised: fraction = 1.-smoothstep(0.,.65,now-replay)
 	if outcome=="still": fraction = 0.
 	gate.position.y = -.16+fraction*.86
 	light.light_energy = .48+fraction
 	boat.visible = outcome=="passage"
-	var lap := fposmod(now-response,11.)
+	var lap := fposmod(maxf(0.,now-response-.6),11.)
 	boat.position = Vector3(8.+.3*sin(lap),-.605+.017*sin(now*2.),9.26-lap*.73)
 	boat.scale = Vector3.ONE*minf(1.,(11.-lap)*2.)
 	if boat.visible and int(lap)!=wave_tick:
@@ -96,8 +96,8 @@ func use(part: String):
 	elif part=="image" or not seen:
 		say("Восточные перила моста, ближе к югу. Прижмитесь к ним и поймайте блик в воде.")
 	elif part=="west":
-		response = now
 		decide(0,"Левая рукоять открыла малый ход. Первая лодка уже на воде.")
+		if outcome=="passage": response = now
 	else: decide(1,"Правая рукоять заперта. На воде остаётся целый огонь.")
 
 func witness(_old: int) -> int: return 1

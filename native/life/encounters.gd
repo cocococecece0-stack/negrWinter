@@ -61,6 +61,10 @@ func allowed() -> bool:
 	return false
 
 func tick():
+	if life.scene.transit.opened:
+		cancel()
+		if active: active.watch = ""
+		return
 	if not allowed():
 		if active: clear()
 		return
