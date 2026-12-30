@@ -38,11 +38,12 @@ func _process(dt: float):
 			continue
 		var offset := Sites.shift(r,city)
 		if not loaded.has(id):
-			var sector := Node3D.new()
+			var sector := preload("kit.gd").new()
 			sector.name = id
 			add_child(sector)
 			loaded[id] = sector
 			sector.position = offset
+			if id in ["north","mill"]: preload("winter.gd").dress(sector,id,city)
 			site_entered.emit(id,sector)
 		loaded[id].position = offset
 	var sky: int = game.get_node("Weather").mode
