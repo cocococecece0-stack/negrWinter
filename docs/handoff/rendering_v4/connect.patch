@@ -1,0 +1,81 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -81,6 +81,12 @@
+ 	setup()
+ 	apply_quality()
+ 	atmosphere()
++	# Optional, isolated visual observer. The base works without its resources.
++	var rv4_path := "res://native/rendering/v4/director.gd"
++	if ResourceLoader.exists(rv4_path):
++		var visual = load(rv4_path).new()
++		visual.name = "RenderV4"
++		add_child(visual)
+ 	if args.has("--photo-day"):
+ 		day=true
+ 		weather=1
+@@ -959,6 +965,9 @@
+ 
+ 
+ func burst(p, material):
++	var visual = get_node_or_null("RenderV4")
++	if visual and visual.cue("impact" if material == city.flame else "echo", p, p):
++		return
+ 	for k in 3:
+ 		var ring = city.hoop(p, .82, material, city, .056)
+ 		ring.rotation = Vector3(k * .74, 0, k)
+@@ -968,6 +977,9 @@
+ 
+ 
+ func arc(a, b, material, noise = 0.):
++	var visual = get_node_or_null("RenderV4")
++	if visual and visual.cue("lightning" if noise > 0. else "impact", a, b):
++		return
+ 	var last = a
+ 	var count = 11 if noise > 0 else 1
+ 	for k in count:
+@@ -1008,7 +1020,9 @@
+ 		city.restore()
+ 		target_hp.clear()
+ 		city.clock.rewind = true
+-		burst(origin, city.aqua)
++		var visual = get_node_or_null("RenderV4")
++		if not visual or not visual.cue("macro", origin, hero.position):
++			burst(origin, city.aqua)
+ 		return
+ 	var aim = -cam.global_basis.z
+ 	var tip = cam.position + aim * 245
+@@ -1057,6 +1071,9 @@
+ 	if weapon == 3:
+ 		var meteor = city.piece(SphereMesh.new(), city.flame, tip + Vector3(14, 69, 3))
+ 		meteor.scale = Vector3.ONE * 3.4
++		var visual = get_node_or_null("RenderV4")
++		if visual and visual.cue("meteor", meteor.global_position, tip):
++			meteor.hide()
+ 		var tween = create_tween()
+ 		tween.tween_property(meteor, "position", tip, .77).set_trans(Tween.TRANS_QUAD).set_ease(
+ 			Tween.EASE_IN
+@@ -1169,6 +1186,9 @@
+ 	for k in city.gates.size():
+ 		if p.distance_to(city.gates[k] + Vector3.UP * 2.5) < 4.5 and k not in seals:
+ 			seals.append(k)
++			var visual = get_node_or_null("RenderV4")
++			if visual:
++				visual.cue("close", p, city.gates[k] + Vector3.UP * 3.5)
+ 			xp += 50
+ 			next_gate = (k + 1) % 6
+ 			for offset in range(1, 7):
+--- a/native/morozov_destructible_demo.gd
++++ b/native/morozov_destructible_demo.gd
+@@ -112,6 +112,12 @@
+ 	var wind := preload("res://native/vegetation/wind.gd").new()
+ 	wind.name = "VegetationWind"
+ 	add_child(wind)
++	# Optional, isolated visual observer. The base works without its resources.
++	var rv4_path := "res://native/rendering/v4/director.gd"
++	if ResourceLoader.exists(rv4_path):
++		var visual = load(rv4_path).new()
++		visual.name = "RenderV4"
++		add_child(visual)
+ 	hud.configure(player, mission, structure, interiors)
+ 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
+ 	_refresh_status()

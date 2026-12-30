@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://native/rendering/v4/profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+cascades = 2
+shadow_metres = 128.0
+occlusion = false
+detail_water = false
+ribbon_slots = 12
+drops = 48
+flash_scale = 0.52
+day_seconds = 2880.0
+horizon_metres = 670.0
+response = 2.45
+wind_gain = 0.78
