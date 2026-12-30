@@ -110,6 +110,7 @@ func sync():
 	queue_redraw()
 
 func _process(dt):
+	if atlas: atlas.pad_tick(self,dt)
 	if O.values.calm and scene.player and scene.player.viewmodel and sheet=="":
 		scene.player.viewmodel.sway*=.2
 		scene.player.viewmodel.landing*=.4
@@ -326,6 +327,9 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
+	if atlas and atlas.gamepad(self,event):
+		get_viewport().set_input_as_handled()
+		return
 	if atlas and event is InputEventKey:
 		if atlas.keyboard(self,event):
 			get_viewport().set_input_as_handled()
@@ -402,3 +406,5 @@ func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		if atlas: atlas.dismiss()
 		active_touch=-1
+		held_map=-1
+		selected=""

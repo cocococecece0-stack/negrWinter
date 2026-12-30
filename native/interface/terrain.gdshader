@@ -1,15 +1,18 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled;
 uniform sampler2D survey : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool base_only = false;
 uniform vec4 bounds;
 uniform vec4 inset;
 uniform float metres;
 varying vec2 plan;
+varying float height;
 varying float lane;
 varying float canal;
 
 void vertex() {
 	plan = VERTEX.xz;
+	height = VERTEX.y;
 	UV = (plan - bounds.xy) / bounds.zw;
 	// Authored road / canal faces in relief.res (linear vertex colours).
 	lane = 1.0-step(.012,distance(COLOR.rgb,vec3(.0802,.1095,.1170)));
@@ -20,12 +23,20 @@ void fragment() {
 	if (plan.x>inset.x && plan.y>inset.y && plan.x<inset.z && plan.y<inset.w) {
 		discard;
 	}
-	vec3 base = texture(survey, UV).rgb;
+	vec3 base = base_only ? COLOR.rgb : texture(survey, UV).rgb;
 	// Resolve surveyed roads once they are several screen pixels wide.
 	float near_ink = 1.-smoothstep(1.6,6.,metres);
 	base = mix(base,vec3(.023,.046,.072),near_ink*lane);
 	base = mix(base,vec3(.013,.071,.113),near_ink*canal);
 	vec2 margin = min(UV,1.-UV);
-	float edge = smoothstep(0.,.027,min(margin.x,margin.y));
-	ALBEDO = mix(vec3(.0044,.016,.031),base,mix(1.,edge,smoothstep(4.,16.,metres)));
+	// Let the surveyed upland ridges and shore, rather than a rectangular
+	// edge, define the last visible contour of the far miniature.
+	float dist = min(margin.x,margin.y);
+	float upland = smoothstep(52.,235.,height);
+	float edge = smoothstep(.009,.049+upland*.035,dist);
+	float slope = length(vec2(dFdx(height),dFdy(height))) / max(.01,metres);
+	float rim = smoothstep(.29,1.4,slope)*(1.-smoothstep(.0,.062,dist));
+	edge *= 1.-.81*rim;
+	base *= 1.0-.21*upland*rim;
+	ALBEDO = mix(vec3(.0044,.016,.031),base,mix(1.,edge,smoothstep(.9,7.,metres)));
 }

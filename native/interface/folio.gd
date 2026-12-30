@@ -65,7 +65,7 @@ static func tab(h,a,i:int,loc:Vector2):
 	a.query_hits.append([tag,key])
 	a.used.append(tag.grow(5))
 
-static func keyline(h,r:Rect2,ppm:float):
+static func keyline(h,r:Rect2,ppm:float,chart:=-1):
 	var y:=r.end.y+22.
 	var units:=pow(10.,floorf(log(125./ppm)/log(10.)))
 	if units*ppm<23.: units*=5.
@@ -75,14 +75,19 @@ static func keyline(h,r:Rect2,ppm:float):
 	h.draw_line(p,end,Glass.PEARL,2.)
 	for at in [p,end]: h.draw_line(at-Vector2(0,6),at+Vector2(0,1),Glass.PEARL,2.)
 	Glass.text(h,end+Vector2(8,0),("%d км"%(units/1000.)) if units>=1000 else "%d м"%units,82,17,DIM)
+	var names:=["Шоссе","Мост","Рельсы","Маршрут"]
+	if chart==3: names=["Мостки","Лифт","Закрыто","Маршрут"]
+	elif chart in [0,1,2]: names=["Улица","Мост","Рельсы","Маршрут"]
 	var step:=(r.size.x-218.)/4
 	if step<90: return
 	for i in 4:
 		var q:=Vector2(r.position.x+218+i*step,y)
 		var tone:Color=[Glass.GOLD,Color("ff9961"),Glass.PEARL,AQUA][i]
-		if i==2: h.draw_dashed_line(q,q+Vector2(27,0),tone,3.,5.)
+		if chart==3 and i in [1,2]:
+			Glass.icon(h,"close" if i==2 else "expand",q+Vector2(13,0),24,Color("ff9777") if i==2 else Glass.GOLD)
+		elif i==2: h.draw_dashed_line(q,q+Vector2(27,0),tone,3.,5.)
 		else: h.draw_line(q,q+Vector2(26,0),tone,4.)
-		if i==1:
+		if i==1 and chart!=3:
 			for dx in [3,23]: h.draw_line(q+Vector2(dx,-5),q+Vector2(dx,5),tone,2.)
 		if i==3: h.draw_polyline(PackedVector2Array([q+Vector2(20,-5),q+Vector2(26,0),q+Vector2(20,5)]),tone,2.)
-		Glass.text(h,q+Vector2(36,0),["Шоссе","Мост","Рельсы","Маршрут"][i],step-38,17,DIM)
+		Glass.text(h,q+Vector2(36,0),names[i],step-38,17,DIM)
