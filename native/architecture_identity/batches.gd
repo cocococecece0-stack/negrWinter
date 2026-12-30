@@ -36,6 +36,7 @@ static func attach(body: Node3D, city: String):
 	if not renderer.owners.has(id):
 		renderer.owners[id] = []
 		body.tree_exiting.connect(renderer._retire.bind(id),CONNECT_ONE_SHOT)
+		preload("res://native/urban_art/streetworks.gd").kerbs(renderer,body)
 	return renderer
 
 static func bind_plates(target: ShaderMaterial, city_id: String):
@@ -142,7 +143,7 @@ func _process(_delta):
 				reverse = pose.basis.z.dot(eye-pose.origin)<-1.1
 			if not reverse and dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
-				var cutoff := 19. if next.begins_with("Street") else 47.
+				var cutoff := 19. if next.begins_with("Street") or next=="Setts" else 47.
 				if dist>(cutoff+(.17*cutoff if rec[5]==next else 0.))*scale_lod: next += "Far"
 			if next!=rec[5]:
 				dirty[rec[5]] = true

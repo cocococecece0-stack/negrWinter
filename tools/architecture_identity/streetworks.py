@@ -186,3 +186,29 @@ def NoCusp(p):
     if not p.far:
         p.drum(0,1.1,.16,.171,.024,.64,BRASS,6)
         p.arch(0,-.49,.21,.271,.389,.093,.16,BRASS,9)
+
+
+@model
+def Setts(p):
+    # 14.4 metre run. Both 1.2 m end stones descend to a dropped crossing.
+    # Sidewalk is local +Z. A perforated iron cover sits 6 mm above grade.
+    n = 3 if p.far else 12
+    ends = [-7.2,-6.,6.,7.2] if p.far else [-7.2+1.2*i for i in range(13)]
+    def edge(x,h,chip):
+        return [(x,-.031,-.099),(x,h-.028,-.099),(x,h,-.074+chip),
+                (x,h,.078),(x,h-.021,.099),(x,-.031,.099)]
+    for i in range(n):
+        x,y = ends[i]+.006,ends[i+1]-.006
+        chip = .047 if i in [2,9] else .0
+        p.solid(edge(x,.032 if i==0 else .153,chip),edge(y,.032 if i==n-1 else .153,0),
+                CEMENT,0 if i in [0,n-1] else .01,.94)
+    if p.far:
+        return
+    x,z = -3.57,.92
+    p.drum(x,-.024,z,.372,.372,.029,IRON,20)
+    p.drum(x,.003,z,.325,.325,.005,SLATE,20)
+    for i in range(-4,5):
+        a = (1-(i/5)**2)**.5
+        p.beam(x,.010,z+i*.062,.565*a,.008,.021,IRON)
+    for s in [-1,1]:
+        p.drum(x+.342*s,.004,z,.017,.017,.009,BRASS,6)

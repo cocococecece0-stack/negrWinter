@@ -6,7 +6,8 @@ const PREFIX := {"morozov":"Mz","aurelia":"At","xinhai":"Xi","noctis":"No"}
 static func load_orders(kit):
 	var root: Node = preload("res://assets/architecture_identity/streetworks.glb").instantiate()
 	for node: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
-		if String(node.name).begins_with(PREFIX[kit.library]):
+		var stone: bool = String(node.name).begins_with("Setts") and kit.library in ["morozov","xinhai"]
+		if stone or String(node.name).begins_with(PREFIX[kit.library]):
 			kit.meshes[String(node.name)] = node.mesh
 	root.free()
 
@@ -79,5 +80,24 @@ static func workshop(kit, body: Node3D, court: int, base: Transform3D):
 	for side in [-1.,1.]:
 		for k in 3:
 			if court==2 and k==int(side>0.): continue
-			var bay := base.translated_local(Vector3(side*(4.36+k*3.),-2.14,.142))
+			var bay := base.translated_local(Vector3(side*(4.36+k*3.),-2.14,.041))
 			kit.place(body,"NoCusp",bay,91.)
+
+# On the horizontal Morozov street the original elevated edge is absent.
+# Match the 5.0–5.2 m stone already in the canal shader. Two dropped runs
+# per half block leave 6 m in the middle for service access.
+static func kerbs(kit, body: Node3D):
+	if kit.library not in ["morozov","xinhai"] or body.has_meta("cut_stone"): return
+	body.set_meta("cut_stone",true)
+	var river: bool = kit.library=="xinhai"
+	if river and is_zero_approx(body.position.z): return
+	if not river and body.position in [Vector3.ZERO,Vector3(0,0,100)]: return
+	for axis in (2 if river else 1):
+		if river and axis==1 and is_equal_approx(body.position.x,12000.): continue
+		for s in [-1.,1.]:
+			var yaw := PI*.5*axis+(PI if s<0. else 0.)
+			var frame := Basis(Vector3.UP,yaw)
+			for side in [-1.,1.]:
+				for station in [19.86,41.34]:
+					var p := frame*Vector3(station*side,-.09 if river else -.091,5.10 if river else 7.117)
+					kit.place(body,"Setts",Transform3D(frame,p),98.)
