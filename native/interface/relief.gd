@@ -2,15 +2,15 @@ extends SubViewport
 ## Independent miniature. The drawing surface and instance buffers live only
 ## as long as the sheet. No gameplay nodes or resources enter this World3D.
 const G = preload("geography.gd")
-const ROAD = Color("52606b")
-const WALK = Color("9ba6a4")
+const ROAD = Color("263b4b")
+const WALK = Color("869598")
 const LINE = Color("e2b571")
 const BLUE = Color("193e59")
-const LAND = Color("788688")
+const LAND = Color("4a686a")
 const GREEN = Color("528675")
-const STONE = Color("c5c8c2")
+const STONE = Color("b2aea1")
 const SLATE = Color("8896a3")
-const CONTACT = Color("4a555b")
+const CONTACT = Color("253641")
 var cam := Camera3D.new()
 var city := -1
 var level := -1
@@ -34,25 +34,68 @@ var roof_open:=false
 var zoom := 100.
 var basin:MeshInstance3D
 
-func whole():
+static func surface(at:Vector2) -> float:
+	var chart:=Geo.inside(at)
+	return Geo.SHIFT[chart].y if chart>=0 else maxf(Geo.SEA,Geo.surface(at))
+
+static func datum(at:Vector2,r:float) -> float:
+	# Keep all city charts co-planar with their own street datum across
+	# both LOD thresholds. Sea-level flattening is a distant fit only.
+	return surface(at)*(1.-smoothstep(420.,1600.,r))
+
+const Geo=preload("../country/geo.gd")
+var strips:MeshInstance3D
+var plate:Texture2D
+
+func landscape(offset:Vector3,inset:=Rect2()):
 	if not basin:
+		Geo.prepare()
 		basin=MeshInstance3D.new()
 		basin.mesh=load("res://native/country/relief.res")
-		var ink:=StandardMaterial3D.new()
-		ink.vertex_color_use_as_albedo=true
-		ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		ink.cull_mode=BaseMaterial3D.CULL_DISABLED
+		plate=load("res://native/interface/survey.res")
+		var ink:=ShaderMaterial.new()
+		ink.shader=preload("terrain.gdshader")
+		ink.set_shader_parameter("survey",plate)
+		var rect:=Geo.WORLD
+		ink.set_shader_parameter("bounds",Vector4(rect.position.x,rect.position.y,rect.size.x,rect.size.y))
 		basin.material_override=ink
 		add_child(basin)
-	basin.visible=true
+		strips=MeshInstance3D.new()
+		strips.mesh=preload("corridors.gd").mesh()
+		var roads:=ShaderMaterial.new()
+		roads.shader=preload("ink.gdshader")
+		strips.material_override=roads
+		add_child(strips)
+	for obj in [basin,strips]:
+		obj.visible=true
+		obj.position=-offset
+	basin.material_override.set_shader_parameter("inset",Vector4(inset.position.x,inset.position.y,inset.end.x,inset.end.y))
+
+func whole(locks:Array):
+	var offset:Vector3=Vector3.ZERO if city==5 else Geo.SHIFT[city]
+	var region:=Rect2(window.position+Geo.xz(offset),window.size)
+	landscape(offset)
+	for obj in batches: obj.position=-offset
 	var towns:Dictionary=basin.mesh.get_meta("towns")
+	var dominants:Dictionary=plate.get_meta("dominants")
 	for k:Vector3i in towns:
-		if not window.intersects(Rect2(k.y*400,k.z*400,400,400).grow(58)): continue
+		if not region.intersects(Rect2(k.y*400,k.z*400,400,400).grow(68)): continue
 		for i in 3:
 			var source:PackedFloat32Array=towns[k][i]
-			buffers[i].append_array(source)
-			count+=source.size()/16
-
+			if k.x==3 and i==0 and locks:
+				for n in range(0,source.size(),16):
+					var p:=Vector2(source[n+3],source[n+11])-Geo.xz(Geo.SHIFT[3])
+					if p.y==-12. and locks.has(p+Vector2(0,4)) or p.y==70. and locks.has(p): continue
+					buffers[i].append_array(source.slice(n,n+16))
+					count+=1
+			elif lod==3 and dominants.has(k):
+				for n in dominants[k][i]:
+					if n+16<=source.size():
+						buffers[i].append_array(source.slice(n,n+16))
+						count+=1
+			else:
+				buffers[i].append_array(source)
+				count+=source.size()/16
 
 func _init():
 	world_3d = World3D.new()
@@ -62,7 +105,7 @@ func _ready():
 	render_target_update_mode = UPDATE_DISABLED
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("25323d")
+	env.background_color = Color("0e2231")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("deebff")
 	env.ambient_light_energy = .93
@@ -108,8 +151,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	if size!=pixels: size=pixels
 	focus_y = maxf(0,deck)
 	if c==5:
-		var geo=preload("../country/geo.gd")
-		focus_y=geo.height(center)*clampf(1.-r/1200.,0.,1.)
+		focus_y=datum(center,r)
 	var aspect := area.size.x/area.size.y
 	cam.fov = minf(31.,rad_to_deg(2.*atan(r/200.)))
 	var distance := maxf(570. if c==5 else 0.,r/tan(deg_to_rad(cam.fov)*.5))
@@ -118,22 +160,35 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	var point := Vector3(center.x,focus_y,center.y)
 	cam.near = maxf(.3,distance*.002)
 	cam.far = distance*5.+400.
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat or c==5 else Camera3D.PROJECTION_PERSPECTIVE
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if flat or c!=4 else Camera3D.PROJECTION_PERSPECTIVE
 	cam.size = r*2.
 	cam.position = point+az*Vector3(0,sin(tilt),cos(tilt))*distance
 	cam.look_at(point,az*Vector3.FORWARD)
-	var detail := 0 if r<143. else (1 if r<693. else 2)
+	var detail := 0 if r<143. else (1 if r<225. else (2 if r<1200. else 3))
 	var rev := str(locks)
+	var changed:=city!=c
+	city=c
 	var visible_box := Rect2(center,Vector2.ZERO)
 	for edge in [area.position,area.end,Vector2(area.end.x,area.position.y),Vector2(area.position.x,area.end.y)]:
 		visible_box=visible_box.expand(ground(edge))
-	if city!=c or lod!=detail or deck!=level or revision!=rev or not window.encloses(visible_box) or window.size.length()>r*(11.+aspect*6.):
+	if changed or lod!=detail or deck!=level or revision!=rev or not window.encloses(visible_box) or window.size.length()>r*(11.+aspect*6.):
 		window=visible_box.grow(maxf(65.,r*.44))
 		lod=detail
-		city=c
 		level=deck
 		revision=rev
 		rebuild(locks)
+	var metres:=2.*r/size.y
+	var material:ShaderMaterial=batches[0].material_override
+	material.set_shader_parameter("metres",metres)
+	# Graphical foreshortening of high-rise parcels only. Never scale a
+	# navigable floor, terrain elevation, route or positional datum.
+	var factor:=1.
+	if not flat and c in [1,2] and lod<2:
+		factor=lerpf(.49,1.,maxf(smoothstep(43.,77.,pitch),smoothstep(105.,200.,r)))
+	material.set_shader_parameter("profile",factor)
+	if strips and strips.visible:
+		strips.material_override.set_shader_parameter("metres",metres)
+		basin.material_override.set_shader_parameter("metres",metres)
 	render_target_update_mode=UPDATE_ONCE
 	build_us=Time.get_ticks_usec()-begin
 
@@ -143,22 +198,24 @@ func ground(p: Vector2) -> Vector2:
 	var b := cam.project_ray_normal(uv)
 	var pos:=G.xz(a+b*((focus_y-a.y)/b.y))
 	if city==5:
-		var geo=preload("../country/geo.gd")
-		for i in 4:
-			var y:=maxf(geo.SEA,geo.height(pos))
+		for i in 5:
+			var y:=surface(pos)
 			pos=G.xz(a+b*((y-a.y)/b.y))
 	return pos
 
 func screen(p: Vector2,y:=0.) -> Vector2:
 	var v := Vector3(p.x,y,p.y)
-	if cam.is_position_behind(v): return Vector2.INF
+	if cam.projection==Camera3D.PROJECTION_PERSPECTIVE and cam.is_position_behind(v): return Vector2.INF
 	return frame.position+cam.unproject_position(v)*frame.size/Vector2(size)
 
 func rebuild(locks: Array):
 	count=0
 	for data in buffers: data.clear()
-	if basin: basin.visible=false
-	if city==5: whole()
+	if basin:
+		basin.visible=false
+		strips.visible=false
+	for obj in batches: obj.position=Vector3.ZERO
+	if city==5 or city<3 and lod>=2: whole(locks)
 	elif city==4:
 		block(0,0,2160,2160,1,-1.38,LAND)
 		for a in pacific:
@@ -171,6 +228,11 @@ func rebuild(locks: Array):
 		noctis(locks)
 	else:
 		var area: Rect2 = G.LIMIT[city]
+		if not area.encloses(window):
+			# Same watershed under the street inset on edge cells. Draw
+			# the street plan in chart space without occluding country roads.
+			var offset:Vector3=Geo.SHIFT[city]
+			landscape(offset,Rect2(area.position+Geo.xz(offset),area.size))
 		var center := area.get_center()
 		block(center.x,center.y,area.size.x,area.size.y,1,-1.42,LAND)
 		var keys := G.cover(window,city)
@@ -184,7 +246,10 @@ func rebuild(locks: Array):
 				if lod<2: north()
 			elif city==2 and k.y==0:
 				block(p.x,0,100,20,.2,-.28,BLUE)
-				block(p.x,0,8,20,1,-.7,WALK)
+				block(p.x,0,8,20,1,-.7,ROAD)
+				for edge in [-1,1]:
+					block(p.x+edge*3.85,0,.45,20.,1.2,.3,LINE)
+					block(p.x,edge*10.3,100.,.6,.6,-.38,CONTACT)
 				for side in [-1,1]:
 					block(p.x,side*17,100,13,.22,-.34,WALK)
 					block(p.x,side*30,9,40,.15,-.31,ROAD)
@@ -195,14 +260,7 @@ func rebuild(locks: Array):
 				if lod<2:
 					block(p.x,p.y,width+6,100,.09,-.35,WALK)
 					block(p.x,p.y,100,width+6,.1,-.35,WALK)
-			if lod==2:
-				var s := G.summary(k)
-				if s.w>0: block(s.x,s.y,62.,16.*s.w,s.z,0,SLATE.lightened(s.w*.066))
-			else: parcels(k)
-		for a in 2:
-			for split in G.region_lines(city)[a]:
-				if a==0: block(split,center.y,1.3,area.size.y,.1,-.08,LINE)
-				else: block(center.x,split,area.size.x,1.3,.1,-.08,LINE)
+			parcels(k)
 		if city==1:
 			rail(7990,0,460,9.61)
 			block(8000,-94,7,7,49,0,LINE)
@@ -221,7 +279,8 @@ func rebuild(locks: Array):
 		buffers[i]=PackedFloat32Array()
 
 func rail(x: float,z: float,d: float,y: float):
-	block(x,z,4,d,.9,y,LINE)
+	block(x,z,4,d,.9,y,CONTACT)
+	for edge in [-1,1]: block(x+edge*1.14,z,.42,d,.32,y+.89,LINE)
 	for j in range(-int(d/2),int(d/2),25): block(x,z+j,1.5,1.6,y,0,CONTACT)
 
 func parcels(k: Vector2i):
@@ -236,11 +295,19 @@ func parcels(k: Vector2i):
 		var style := int(row[i+6])
 		var use := int(row[i+7])
 		var rise := row[i+9]
-		var tone := STONE.lerp(SLATE,.12*(style%6))
+		var tint:=Color("908296")
+		match city:
+			0: tint=Color(G.P.COLORS[district])
+			1: tint=G.P.Business.TONES[G.P.zone(k)]
+			2: tint=G.P.Canal.TONES[style]
+		var tone := STONE.lerp(SLATE,.12*(style%6)).lerp(tint,.63)
 		if use>=G.P.Use.CARGO:
 			block(x,z,w,d,.26,-.34,GREEN if use==G.P.Use.PERGOLA else CONTACT)
 			continue
-		if lod==0: block(x+.5,z+.7,w+2,d+2,.22,-.28,CONTACT)
+		if lod==0:
+			var run:=minf(h*.22,5.)
+			block(x+run*.5,z+run*.5,w+run+1.,d+run+1.,.23,-.28,CONTACT)
+			if h>6.: block(x,z,w+.8,d+.8,.6,h-.55,tone.lightened(.12))
 		var gap := 6. if use==G.P.Use.FERRY else (5. if use in [1,2,3] else 0.)
 		if gap>0 and lod==0:
 			for a in [-1,1]:
@@ -249,7 +316,15 @@ func parcels(k: Vector2i):
 		block(x,z,w,d,h-gap,gap,tone)
 		if city==2:
 			for plan in G.P.Canal.PLANS[style]:
-				block(x+plan[0],z,plan[1],plan[2],3.15*plan[4],h+3.15*plan[3],SLATE)
+				var cap:float=h+3.15*(plan[3]+plan[4])
+				block(x+plan[0],z,plan[1],plan[2],3.15*plan[4],h+3.15*plan[3],tone.darkened(.18))
+				if lod==0:
+					block(x+plan[0],z,plan[1]+.95,plan[2]+.95,.52,cap-.5,tint.lightened(.28))
+			if lod==0:
+				for edge in [-1,1]:
+					for end in [-1,1]:
+						block(x+edge*(w*.5-.32),z+end*(d*.5-.32),1.1,1.1,h-gap,gap,tint.darkened(.25))
+				if use==G.P.Use.FERRY: block(x,z-signf(z)*10.,w,3.,.8,5.6,LINE)
 		elif city==1:
 			for j in style+1:
 				var f := maxf(.26,.82-.145*j)
@@ -306,7 +381,7 @@ func noctis(locks: Array):
 		block(16128,21.5,18,5,1,-1,LINE)
 		block(16150,21.5,26,26,3,-3,WALK)
 	block(16146,21.5,5,5,32,0,LINE)
-	if level in [-1,32]:
+	if level in [-1,32] or level==64 and not roof_open:
 		for side in [-1,1]:
 			block(16150+7.5*side,21.5,11,26,1,31,STONE)
 			block(16150,21.5+side*7.5,4,11,1,31,STONE)
@@ -316,6 +391,10 @@ func noctis(locks: Array):
 					block(16150+side*7.75,21.5+edge*12.5,10.5,1,44,0,SLATE)
 		for side in [-1,1]:
 			block(16150,21.5+side*32.5,5,37,1,31,LINE)
+			for edge in [-1,1]:
+				block(16150+edge*2.32,21.5+side*32.5,.3,37,1.6,32,STONE)
+				for j in 3:
+					block(16150+edge*2.32,21.5+side*(17+j*14),.7,.7,2.5,32,SLATE,2)
 			block(16150,21.5+side*64,28,28,2,30,STONE)
 			arch(16150,21.5+side*74,32)
 			for edge in [-1,1]:
@@ -324,8 +403,8 @@ func noctis(locks: Array):
 					var h:=26.+k*6.
 					block(16150+edge*(19+k*2),21.5+side*64+k*7-14,6,6,h,38-h,CONTACT)
 	if level in [-1,64]:
-		block(16150,21.5,26,26,1.8,62.2,SLATE)
 		if roof_open:
+			block(16150,21.5,26,26,1.8,62.2,SLATE)
 			for i in 24:
 				var pos:=Vector2(16150,21.5)+Vector2.from_angle(PI*.5-TAU*i/24.)*(44.+(i%3)*8.)
 				var h:=6.+(7*i)%11

@@ -83,14 +83,28 @@ func connection(c,manager,b:Vector2) -> Vector2:
 	if city==3:
 		var n=manager.night_city
 		var high:=64 if c.altitude>55 else (32 if c.altitude>22 else 0)
-		if floor_y==high: return b
-		if not n or not n.tower:
-			why="Башня закрыта"
+		if not n:
+			why="Двор закрыт"
 			return Vector2.INF
-		var base:=G.xz(n.tower.global_position)
-		if floor_y==64 and not n.tower.roof_open():
+		var court:=1 if floor_y>0 or b.x>16119. and b.x<16168. and b.y<48. else clampi(roundi((b.x-16000.)/100.),0,2)
+		if n.progress<court or floor_y==0 and b.y<0 and n.progress<=court:
+			why="Врата закрыты"
+			return Vector2.INF
+		if floor_y==64 and (n.progress!=4 or (int(manager.scene.world.progress.get(G.Tower.KEY,0))&7)!=7):
 			why="Венец закрыт"
 			return Vector2.INF
+		if high==0 and n.court!=court:
+			# Prefer the continuous workshop crossing when both ends exist.
+			for i in range(mini(n.court,court),maxi(n.court,court)):
+				if n.streets.bridges[i].collision_layer and maxf(c.eye.y,b.y)>45.: continue
+				var forward:bool=n.court<court
+				advice="Врата · "+G.N.TITLES[n.court+(1 if forward else -1)]
+				return G.xz(G.N.HUB+(G.N.EXIT if forward else G.N.BACK))+Vector2(n.court*100,0)
+		if floor_y==high: return b
+		if not n.tower:
+			why="Сначала войдите в Звонницу"
+			return Vector2.INF
+		var base:=G.xz(n.tower.global_position)
 		if high==64:
 			advice="Спуск с венца"
 			return base+Vector2(0,9)
@@ -132,7 +146,8 @@ static func stop(z:float) -> int:
 func update(c,manager):
 	var b:Vector2=c.target
 	var city:=G.family(c.region)
-	var key:=[city,c.serial,c.pin_key,c.aboard,b,version]
+	var key:=[city,c.serial,c.pin_key,c.aboard,b,version,method,floor_y]
+	if city==3 and manager.night_city: key.append(manager.night_city.court)
 	if city==1 and manager.chapter: key.append(manager.chapter.stage)
 	if city==3 and manager.night_city and manager.night_city.tower: key.append(manager.night_city.tower.bits)
 	if key==signature and c.eye.distance_to(saved_source)<1.5 and c.source.is_finite(): return
@@ -160,6 +175,12 @@ func update(c,manager):
 		local(c,b)
 	else:
 		intercity(c,city,b,closures)
+	if not c.route.is_empty():
+		for box:Rect2 in closures:
+			if box.has_point(b):
+				c.route.clear()
+				why="Проход закрыт"
+				break
 	if c.route.size()>0:
 		itinerary.append(["walk",c.route[0],c.route[-1]])
 		if transfer.size()>1:
@@ -182,12 +203,10 @@ func update(c,manager):
 			else:
 				itinerary.append(["walk",exit,c.target])
 		elif advice!="": itinerary.append([advice,b])
-		for i in range(1,c.route.size()):
-			metres+=c.route[i-1].distance_to(c.route[i])
-			if i+1>=c.route.size() or cue!="" or metres<3.: continue
-			var turn:float=(c.route[i]-c.route[i-1]).angle_to(c.route[i+1]-c.route[i])
-			if absf(turn)>.69: cue=("↱ " if turn>0 else "↰ ")+"%d м"%roundi(metres)
-		if cue=="": cue=advice if advice else "↑"
+		var info:=directions(c.route)
+		metres=info[0]
+		cue=info[1]
+		if cue=="↑" and advice: cue=advice
 		if final_walk.size():
 			for line in [transfer,final_walk]:
 				for j in range(1,line.size()): metres+=line[j-1].distance_to(line[j])
@@ -233,3 +252,20 @@ static func intercity(c,city:int,b:Vector2,barriers:=[]):
 	for j in range(index+1,chain.size()): c.route.append(chain[j])
 	c.route.append_array(tail)
 	c.last_goal=b
+
+# Keep manoeuvre text and distance independent of the display polyline LOD.
+static func directions(path:PackedVector2Array) -> Array:
+	var distance:=0.
+	var hint:=""
+	var incoming:=Vector2.ZERO
+	for i in range(1,path.size()):
+		var segment:=path[i]-path[i-1]
+		if segment.length_squared()<.0025: continue
+		if incoming!=Vector2.ZERO and hint=="" and distance>=2.:
+			var turn:=incoming.angle_to(segment)
+			if absf(turn)>.69:
+				hint=("↱ " if turn>0 else "↰ ")+"%d м"%roundi(distance)
+		distance+=segment.length()
+		incoming=segment
+	if hint=="": hint="На месте" if distance<3. else "↑"
+	return [distance,hint]
