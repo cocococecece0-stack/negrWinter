@@ -42,6 +42,10 @@ func _run():
 		assert(touch.handle_touch(hold))
 		assert(touch.stick_index==-1 and p.touch_move==Vector2.ZERO)
 		if district==0: tap(screen*touch.ACTIONS["SKY"])
-	demo.free()
+	demo.queue_free()
+	# Fixed simulation steps finish before the audio mixer consumes stop.
+	await process_frame
+	OS.delay_msec(125)
+	for i in 4: await process_frame
 	print("PASS: first stick survives two district changes and releases at both relays")
 	quit()

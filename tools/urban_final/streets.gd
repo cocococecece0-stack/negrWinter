@@ -105,6 +105,10 @@ func _run():
 		await _select(0)
 		await _walk(0,31)
 	assert(sections>=2)
-	demo.free()
+	demo.queue_free()
+	# Fixed simulation steps finish before the audio mixer consumes stop.
+	await process_frame
+	OS.delay_msec(125)
+	for i in 4: await process_frame
 	print("STREETS_PASS sections=",sections," metres=",walked)
 	quit()

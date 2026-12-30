@@ -403,7 +403,8 @@ func travel(i: int, arrival:=Vector3.INF) -> bool:
 	# Consume the region change before accepting a new walking gesture.
 	# Otherwise the next 120 ms HUD poll cancels the first post-arrival stick.
 	var controls = scene.get_node_or_null("TouchControls")
-	if controls and controls.overlay and not country.crossing: controls.overlay.sync()
+	if controls and controls.enabled and controls.overlay and not country.crossing:
+		controls.overlay.sync()
 	return true
 
 func _process(_delta: float):
