@@ -459,7 +459,7 @@ func _canal():
 	await arrive(port.to_global(Vector3(0,.81,12.*port.bank)))
 	await act("USE")
 	assert(port.aboard)
-	if not other: await say("water")
+	if not other and not walk: await say("water")
 	await frames(ceili(port.DURATION*.38*rate))
 	assert(story.companion and story.companion.get_parent()==port)
 	await say("beacon")
@@ -531,7 +531,11 @@ func _bells():
 			await _stop(16000 if j==0 else 16089,12 if j==0 else 18)
 			await _stop(16000+100*j,-31)
 			assert(n.court==j+1)
-	if walk: await accompany(n.streets)
+	if walk:
+		assert(not save.flag("water") and not save.harmony())
+		await accompany(n.streets)
+		assert(save.flag("walk") and not save.flag("water") and save.harmony())
+		print("BRIDGE third frequency without the ferry witness")
 	for j in [2,1,0]:
 		await _stop(16000+100*j,87.5)
 		assert(n.streets.delivery==3-j)
