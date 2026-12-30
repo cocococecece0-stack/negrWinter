@@ -21,6 +21,7 @@ varying vec3 pos;
 varying vec3 slope;
 uniform sampler2D grain_n : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 varying vec2 deflect;
+varying vec3 fold;
 void vertex() {
 	pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz+shift;
 	slope = NORMAL;
@@ -28,6 +29,10 @@ void vertex() {
 	vec3 axis=abs(NORMAL.x)>.83 ? vec3(0.,0.,1.) : vec3(1.,0.,0.);
 	BINORMAL=normalize(cross(axis,NORMAL));
 	TANGENT=normalize(cross(NORMAL,BINORMAL));
+	// Bedrock follows a continuous fold through x, z and elevation.
+	// Its wavelength is much longer than the 5 m detail grid. Use the
+	// same function at shared vertices, with no cell-local phase.
+	fold=sin(mat3(vec3(.031,-.017,.013),vec3(.019,.026,.034),vec3(.012,.029,-.018))*pos);
 	deflect = vec2(COLOR.g-COLOR.b,COLOR.r-COLOR.a)*4.3;
 }
 #include "paths.gdshaderinc"
@@ -39,9 +44,9 @@ void fragment(){
 	vec2 moss=(mat2(vec2(.8,.6),vec2(-.6,.8))*q+deflect*.55)/15.;
 	// A single oblique projection collapsed on slopes parallel to
 	// its projection vector. Each vertical face now keeps metric scale.
-	vec2 slab=(q+deflect*.42)/50.;
-	vec2 wall_x=(vec2(pos.z,-pos.y)+deflect*.38)/50.;
-	vec2 wall_z=(vec2(pos.x,-pos.y)-deflect*.38)/50.;
+	vec2 slab=(q+deflect*.42+fold.xy*6.4)/50.;
+	vec2 wall_x=(vec2(pos.z,-pos.y)+deflect*.38+fold.yz*6.4)/50.;
+	vec2 wall_z=(vec2(pos.x,-pos.y)-deflect*.38+fold.xz*6.4)/50.;
 	vec3 weights=normal*normal;
 	weights*=weights;
 	weights/=dot(weights,vec3(1.));
@@ -51,13 +56,24 @@ void fragment(){
 	if(weights.y<.992){
 		bank=bank*weights.y+texture(talus,wall_x).rgb*weights.x+texture(talus,wall_z).rgb*weights.z;
 	}
-	vec3 snow=texture(powder,drift).rgb;
+	// Cross a second exposure of the same outcrop at a different bedding
+	// angle. Weight by the joint face, avoiding a hard axis split.
+	if(weights.y<.88){
+		mat2 bedding=mat2(vec2(.741,-.143),vec2(.143,.741));
+		vec3 ledge=texture(talus,bedding*wall_x+.31).rgb*weights.x;
+		ledge+=texture(talus,bedding*wall_z-.12).rgb*weights.z;
+		float seam=smoothstep(-.85,.94,fold.z+.73*fold.x+.51*COLOR.g-.31);
+		bank=mix(bank,ledge+weights.y*bank,seam*.74);
+		bank*=mix(vec3(.73,.78,.84),vec3(1.23,1.11,.97),seam);
+	}
+	vec3 snow=texture(powder,drift+fold.yz*.085).rgb;
 	float slope_rock=1.-smoothstep(.52,.947,normal.y);
 	float beach=1.-smoothstep(-32.55,-28.6,pos.y);
 	float east=smoothstep(4350.,5740.,pos.x);
 	float bed=smoothstep(.06,.48,bank.r+COLOR.a*.51+beach*.19+.29*east-.14*COLOR.b);
 	float rock=max(slope_rock,bed*.85);
-	float cavity=clamp(COLOR.a*.64+COLOR.b*.46,0.,1.);
+	float root_zone=UV.x*(1.-smoothstep(84.,156.,length(VERTEX)));
+	float cavity=clamp(COLOR.a*.64+COLOR.b*.46+.29*root_zone,0.,1.);
 	float silt=smoothstep(.46,.86,COLOR.g+beach*.27+.085*COLOR.b-grass.g*.6)*(1.-slope_rock);
 	// Worn margins follow the real walking graph, not the road centre.
 	float wear=0.;
@@ -67,8 +83,8 @@ void fragment(){
 		silt=max(silt,wear*.93);
 	}
 	float cold=COLOR.r+.13*(wetness-.28);
-	float pack=smoothstep(.31,1.04,cold+snow.r*.61-.35*rock-.23*COLOR.b-.21*COLOR.a);
-	pack*=smoothstep(.43,.95,normal.y)*(1.-wear*.87);
+	float pack=smoothstep(.31,1.04,cold+snow.r*.61+.11*fold.x+.082*fold.y+.125*normal.x-.35*rock-.23*COLOR.b-.21*COLOR.a);
+	pack*=(1.-root_zone*.48)*smoothstep(.43,.95,normal.y)*(1.-wear*.87);
 	vec3 mossy=grass*vec3(.63,.81,.61);
 	vec3 rock_tint=mix(vec3(.85,.92,1.01),vec3(.57,.64,.75),east);
 	vec3 base=mix(mossy,bank*rock_tint,rock);
@@ -112,16 +128,16 @@ void fragment(){
 			arm=mix(arm,texture(marsh_arm,t).rgb,mud);
 		}
 		if(pack>.01){
-			vec2 powder_xy=texture(powder_n,drift).rg-.5;
+			vec2 powder_xy=texture(powder_n,drift+fold.yz*.085).rg-.5;
 			vec2 grain=texture(grain_n,q*.5).xy-.5;
 			bump=mix(bump,vec2(.5)+vec2(dot(vec2(.6,-.8),powder_xy),dot(vec2(.8,.6),powder_xy))+.75*grain,pack);
-			arm=mix(arm,texture(powder_arm,drift).rgb,pack);
+			arm=mix(arm,texture(powder_arm,drift+fold.yz*.085).rgb,pack);
 		}
 	}
 	base=mix(base,ice,pack);
 	float wet=clamp(max(1.-smoothstep(-32.61,-31.82,pos.y),wetness*.64+.35*silt),0.,1.)*(1.-.87*pack);
 	ALBEDO=base*(1.-.32*wet)*(1.-.33*cavity);
-	AO=mix(1.,arm.r,near_weight)*(1.-COLOR.a*.42);
+	AO=mix(1.,arm.r,near_weight)*(1.-COLOR.a*.42)*(1.-.33*root_zone);
 	ROUGHNESS=mix(clamp(arm.g,.70,.91),clamp(arm.g,.86,.97),pack)*(1.-.43*wet);
 	METALLIC=0.;
 	NORMAL_MAP=vec3(bump,1.);

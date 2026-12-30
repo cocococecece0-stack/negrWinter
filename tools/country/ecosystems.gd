@@ -74,6 +74,9 @@ func go():
 		wood.update_visible(camera,.51)
 		var actual:=[]
 		for group in wood.near_batches: actual.append(group.multimesh.visible_instance_count)
+		assert(wood.alternates.size()==8)
+		for i in wood.alternates.size():
+			actual[(i/4)*3+i%2]+=wood.alternates[i].multimesh.visible_instance_count
 		assert(actual==expected,str([distance,actual,expected]))
 	for i in 8: assert(specimens.has(i))
 	assert(checked>1000)

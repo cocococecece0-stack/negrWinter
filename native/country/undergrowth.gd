@@ -126,7 +126,17 @@ static func colony(section,q:Vector2,y:float,slope:Vector2,env:Color,r:float,pad
 			var tilt:=atan(gradient)-PI*.25
 			deposit(section,CLIFF,q,az,.62+.69*s,env,.28+.21*s,tilt)
 		return
-	if section.step>10 or pad<6.: return
+	if section.step>10: return
+	# Deliberately break the hard shoulder of the raised causeway. Wet
+	# tussocks can reach the pilings but never grow through the deck.
+	if section.step==5 and shore>.36 and margin>1.75 and crag<.83:
+		for j in 9:
+			var spot:=q+Vector2.from_angle(angle+2.4*j)*(1.14+.39*j)
+			var h:float=section.soil(spot)
+			if h<G.SEA-.30 or h>G.SEA+1.46: continue
+			if G.shoulder(spot,h)<1.06 or G.pad(spot)<4.87 or G.inside(spot)>=0: continue
+			deposit(section,REED,spot,angle+j*1.71,3.6+1.8*fract(s*.44+.27*j),env,.026)
+	if pad<6.: return
 	var scree:=clampf(.048+shore*.28+crag*.38+alpine*.18+env.a*.16,0.,.8)
 	if margin>2.4 and r<scree:
 		var scale:=(.23+s*.69+shore*.32+alpine*.31)*minf(1.,margin*.23)
@@ -135,11 +145,18 @@ static func colony(section,q:Vector2,y:float,slope:Vector2,env:Color,r:float,pad
 			if r<scree*.51: deposit(section,SHARD,q+Vector2.from_angle(angle)*1.3,angle+.78,scale*.48,env,.34)
 	if section.step>5 or crag>.69 or margin<1.5 or y<G.SEA-.13: return
 	if r>.94 and env.b>.32 and margin>4.: deposit(section,STUMP,q,angle,.84+s,env,.084)
-	if y>G.SEA+.7 and env.b>.19 and r<.24 and margin>3.1:
-		deposit(section,BUSH,q,angle,.56+s*.86,env,.062)
+	var skirt:=smoothstep(7.,11.,pad)*(1.-smoothstep(14.,24.,pad))
+	var belt:=maxf(skirt,shore*.65)
+	if y>G.SEA+.59 and margin>3.1 and env.b+.31*belt>.19 and r<.19+.35*belt:
+		deposit(section,BUSH,q,angle,.63+s*1.05,env,.089)
+	# Coarse cliff talus breaks down into fans of smaller chips beneath.
+	if crag>.21 and margin>4.9 and r<.31 and pad>11.:
+		for j in 3:
+			var fan:=q-slope.normalized()*float(1+j)+Vector2.from_angle(angle+j*1.71)*.98
+			if G.inside(fan)<0: deposit(section,SHARD,fan,angle+j,.26+.27*fract(s+j*.732),env,.38)
 	var damp:=shore>.15 or env.g>.54
 	if (damp and r<.78) or r<.49+env.b*.22 or margin<6.:
-		var n:=7 if damp else 4
+		var n:=7 if damp else 5
 		for j in n:
 			var o:=Vector2.from_angle(angle+j*2.4)*(.43+j*.29)
 			var spot:=q+o
@@ -147,7 +164,7 @@ static func colony(section,q:Vector2,y:float,slope:Vector2,env:Color,r:float,pad
 			var f:=fract(s+j*.618)
 			if section.soil(spot)<G.SEA-.12: continue
 			if damp and (shore>.1 or f>.55):
-				deposit(section,REED,spot,angle+j,1.42+1.92*f,env,.024)
+				deposit(section,REED,spot,angle+j,1.87+2.41*f,env,.024)
 			elif env.b>.3 and f>.53 and env.r<.69:
-				deposit(section,FERN,spot,angle+j,.82+f,env,.027)
-			else: deposit(section,GRASS,spot,angle+j,2.06+2.7*f,env,.01)
+				deposit(section,FERN,spot,angle+j,.99+1.52*f,env,.027)
+			else: deposit(section,GRASS,spot,angle+j,3.32+3.6*f,env,.01)

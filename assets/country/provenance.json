@@ -556,5 +556,41 @@
       "origin": "negrWinter original",
       "sha256": "173c6c0f6b832fae41e218309434ce3a3c5d1d227fece62170d5ef85a8e12971"
     }
+  },
+  "canopy": {
+    "assets/country/silver_fir.png": {
+      "sha256": "2698949f966d31bdb160dc5b278b7475dba9808c447bd8c2eaa3685369388517",
+      "generator": "tools/country/canopy.py",
+      "origin": "Existing negrWinter trees, CC0 branch and bark photographs",
+      "registers": [
+        "assets/environment/SOURCES.json",
+        "assets/two_city_v5/SOURCES.md"
+      ],
+      "sources": {
+        "assets/environment/bark.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+        "assets/environment/silver_fir_0_far.glb": "c4eaf2b40198aa2f2d54f5c3b456bbd38e550f6a3a9eedd2a70e3bd5a921a411",
+        "assets/environment/silver_fir_0_near.glb": "46b06b3078d6904b9300862189b0b8ea62207634d08e7f3af13471d014622321",
+        "assets/environment/silver_fir_1_far.glb": "de5c74255c67c9c0d35a8f2a03e604d9873b121f51323f9b4e4a095adf63369b",
+        "assets/environment/silver_fir_1_near.glb": "0a32ec13a5b5c70bfde016c782ec3e3d00db710cbbca48e33835b9f10a5ce2f6",
+        "assets/two_city_v5/fir.png": "48e8a11cc3133680bad62c06147f362f1bf233dbf6bd876af418b03e3fdb4515"
+      }
+    },
+    "assets/country/broadleaf.png": {
+      "sha256": "b7567e0191932fa16e3267a15b0202ac750780c23f8ba172ebd00df4de2e2704",
+      "generator": "tools/country/canopy.py",
+      "origin": "Existing negrWinter trees, CC0 branch and bark photographs",
+      "registers": [
+        "assets/environment/SOURCES.json",
+        "assets/two_city_v5/SOURCES.md"
+      ],
+      "sources": {
+        "assets/environment/bark.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+        "assets/environment/broadleaf_0_far.glb": "39513901b6536d8eba4ab226688bac66d6be7e1d38b46979e8222e8eb9bd20ee",
+        "assets/environment/broadleaf_0_near.glb": "e87b0404dca933efb02df4daf5bf776271154e0cad33d3a3243fd5c89e6fdab9",
+        "assets/environment/broadleaf_1_far.glb": "fe8f013ee56c5107d9c7944b761de9a6a222246f88173df1b1ba9f8b90cf5c69",
+        "assets/environment/broadleaf_1_near.glb": "b6af44f0a65d9107f900d4d1a4cd7070634286b45664633a4e5aa1e89d35aaf4",
+        "assets/environment/broadleaf_foliage.png": "9bafb63851b7f886599ff047f95ab031001d2d75af9592f0b70cf99f306940b6"
+      }
+    }
   }
 }

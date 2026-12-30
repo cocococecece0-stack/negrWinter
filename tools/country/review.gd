@@ -45,7 +45,7 @@ func view(name:String,at:Vector3,eye:Vector3,look:Vector3):
 	cam.look_at(look-shift,Vector3.UP)
 	cam.make_current()
 	await shot(name)
-	print("LOCATION ",name," frame ",w.frame," cells ",w.cells.size()," origin ",w.current())
+	print("LOCATION ",name," weather ",demo.get_node("Weather").mode," pc=",w.pc," frame ",w.frame," cells ",w.cells.size()," origin ",w.current())
 	p.camera.make_current()
 func run():
 	assert("--disposable" in OS.get_cmdline_user_args())
@@ -67,6 +67,9 @@ func run():
 	city.signals=255
 	demo.world.progress.merge({"relays":255,"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7},true)
 	G.prepare()
+	match OS.get_environment("COUNTRY_SUN"):
+		"evening": demo.get_node("Weather").set_weather(1)
+		"blizzard": demo.get_node("Weather").set_weather(2)
 	if OS.get_environment("COUNTRY_FILTER")=="" or "01" in OS.get_environment("COUNTRY_FILTER").split(",") or "02" in OS.get_environment("COUNTRY_FILTER").split(","):
 		hud.open("ATLAS")
 		hud.atlas.fit(hud)
@@ -93,6 +96,12 @@ func run():
 	await view("09-pines",trees+Vector3.UP,trees+Vector3.UP*1.65,G.tracks[7][35]+Vector3.UP*1.6)
 	var ledge:=G.tracks[3][610]
 	await view("10-pass",ledge+Vector3.UP,ledge+Vector3(0,2,0),G.tracks[3][620]+Vector3.UP*2.)
+	await view("11-courtyard",Vector3(-1234,-5,6248),Vector3(-1234,-4.39,6248),Vector3(-1234,-4.1,6232))
+	await view("12-landing",Vector3(169,-30,7160),Vector3(169,-29.46,7160),Vector3(150,-30,7160))
+	await view("13-inlet",Vector3(1045,-22,8180),Vector3(1045,-21.4,8180),Vector3(1085,-20,8177))
+	var joint:=G.tracks[0][53]
+	await view("14-abutment",joint+Vector3.UP,joint+Vector3.UP*1.67,G.tracks[0][70]+Vector3.UP)
+	await view("15-watershed",Vector3(5746,8,2636),Vector3(5693,163,2455),Vector3(5802,51,3020))
 	demo.queue_free()
 	await frames()
 	quit()

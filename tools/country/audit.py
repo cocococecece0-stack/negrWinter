@@ -61,4 +61,18 @@ for path, record in data["meshes"].items():
                 assert "TANGENT" in attr, path
             else:
                 assert "COLOR_0" in attr, path
-print("COUNTRY PASS", textures, "maps,", len(data["meshes"]), "GLBs,", size, "bytes including existing kits")
+for name, record in data["canopy"].items():
+    size += len(verify(Path(name), record["sha256"]))
+    for path, digest in record["sources"].items():
+        verify(Path(path), digest)
+    assert Path(record["generator"]).is_file()
+    assert all(Path(reg).is_file() for reg in record["registers"])
+    config = Path(name+".import").read_text()
+    assert "mipmaps/generate=true" in config and "process/fix_alpha_border=true" in config
+    formats = re.findall(r'^path\.(astc|bptc)="res://(.+)"', config, re.M)
+    assert sorted(k for k, v in formats)==["astc","bptc"]
+    if "--cache" in sys.argv:
+        for _, cache in formats:
+            with open(cache,"rb") as f:
+                assert unpack_from("<4s4xII", f.read(16)) == (b"GST2",768,768)
+print("COUNTRY PASS", textures, "maps,", len(data["canopy"]), "canopy atlases,", len(data["meshes"]), "GLBs,", size, "bytes including existing kits")

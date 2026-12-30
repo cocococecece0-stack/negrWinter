@@ -13,6 +13,7 @@ var stems:=PackedVector4Array()
 var canopies:=[PackedFloat32Array(), PackedFloat32Array()]
 var flora:Dictionary={}
 var borders:Dictionary={}
+var blocks:Dictionary={}
 
 var points:=PackedVector3Array()
 
@@ -54,7 +55,27 @@ func _sample(u:int,v:int) -> int:
 	codes.append(G.habitat(u,v))
 	return vertices.size()-1
 
+# UV.x stores local litter and contact under the actual L0 canopies.
+# Tile borders reuse the same sample on either side of the 50 m block.
+func duff(q:Vector2,radius:float):
+	var cell:=(q*.2).floor()*5.
+	for j in 2:
+		for i in 2:
+			var point:=cell+Vector2(i*5.,j*5.)
+			var shade:=1.-smoothstep(0.,radius,q.distance_to(point))
+			if shade<=0.: continue
+			var p:=Vector2i(point)-Vector2i(base.x,base.z)
+			if p.x<=0 or p.y<=0 or p.x>=200 or p.y>=200: continue
+			for dz in (2 if p.y%50==0 else 1):
+				for dx in (2 if p.x%50==0 else 1):
+					var k:=Vector2i(p.x/50-dx,p.y/50-dz)
+					if not blocks.has(k): continue
+					var local:=p-k*50
+					var slot:int=blocks[k]+local.y/5*11+local.x/5
+					uv[slot]=Vector2(maxf(shade,uv[slot].x),0.)
+
 func terrain(x:int,z:int):
+	if step==5: blocks[Vector2i(x-base.x,z-base.z)/50]=vertices.size()
 	var start:=vertices.size()
 	var count:=50/step
 	var row:=count+1

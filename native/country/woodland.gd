@@ -1,12 +1,13 @@
 extends Node3D
-## Cells own the deterministic roots. The renderer owns at most two
-## three-tier sets and rebuilds the nearest stem cohort on an 8 m stride.
+## Cells own the deterministic roots. The renderer shares two crown atlases
+## across the mature, young and bare branch sets and rebuilds the nearest stem cohort on an 8 m stride.
 const G=preload("geo.gd")
 const Wood=preload("../vegetation/wood.gd")
 const Under=preload("undergrowth.gd")
 var floor_cover:=Under.new()
 var plots:={}
 var near_batches:=[]
+var alternates:=[]
 var last:=Vector2.INF
 var change:=false
 var cover:=0.
@@ -46,16 +47,6 @@ func _species(f:int):
 	else:
 		leaves.shader=preload("../aurelia_canopy.gdshader")
 		leaves.set_shader_parameter("foliage",load("res://assets/environment/broadleaf_foliage.png"))
-	var layers:=[]
-	var bark:=Wood.bark(f==0)
-	for lod in ["near","far"]:
-		var tree=load("res://assets/environment/"+name_part+"_0_"+lod+".glb").instantiate()
-		var part=tree if tree is MeshInstance3D else tree.find_children("*","MeshInstance3D",true,false)[0]
-		var mesh:Mesh=part.mesh.duplicate()
-		mesh.surface_set_material(0,bark)
-		mesh.surface_set_material(1,leaves)
-		layers.append(mesh)
-		tree.free()
 	var cut:=QuadMesh.new()
 	cut.size=Vector2.ONE*13.4
 	var sh:=ShaderMaterial.new()
@@ -64,12 +55,33 @@ func _species(f:int):
 	sh.set_shader_parameter("plate",load("res://assets/country/"+name_part+".png"))
 	cut.material=sh
 	cards.append(sh)
-	layers.append(cut)
-	materials.append(layers)
-	for level in 3:
-		var batch:=group(layers[level],[],0.,level==0)
-		near_batches.append(batch)
-		add_child(batch)
+	var bark:=Wood.bark(f==0)
+	for form in 3:
+		for level in 2:
+			var source:=1 if form==2 else form
+			var id:=name_part+"_"+str(source)+"_"+("near" if level==0 else "far")
+			var tree=load("res://assets/environment/"+id+".glb").instantiate()
+			var part=tree if tree is MeshInstance3D else tree.find_children("*","MeshInstance3D",true,false)[0]
+			var mesh:=ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,part.mesh.surface_get_arrays(0))
+			mesh.surface_set_material(0,bark)
+			if form!=2:
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,part.mesh.surface_get_arrays(1))
+				mesh.surface_set_material(1,leaves)
+				if level==1:
+					# Retain the projecting branch ends. Replace the missing
+					# secondary twigs with a narrow, two-triangle inner crown.
+					mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,cut.surface_get_arrays(0))
+					mesh.surface_set_material(2,sh)
+			tree.free()
+			var batch:=group(mesh,[],0.,level==0)
+			if form==0: near_batches.append(batch)
+			else: alternates.append(batch)
+			add_child(batch)
+	var far:=group(cut,[],0.)
+	near_batches.append(far)
+	add_child(far)
+	materials.append(cut)
 
 func plant(k:Vector2i,section):
 	if not section.flora.is_empty():
@@ -99,7 +111,8 @@ func update_visible(q:Vector2,storm:float):
 	# stems in cells straddling the two distance thresholds. No per-frame
 	# transforms or RenderingServer calls for thousands of remote trees.
 	var distant:=[PackedFloat32Array(),PackedFloat32Array()]
-	var close:=[[],[],[],[]]
+	var close:=[]
+	for i in 12: close.append([])
 	for k:Vector2i in plots:
 		var delta:=(G.origin(k)+Vector2(100.,100.)-q).abs()
 		var closest:=(delta-Vector2(100.,100.)).max(Vector2.ZERO).length_squared()
@@ -121,7 +134,11 @@ func update_visible(q:Vector2,storm:float):
 				if d2>1080.*1080.: continue
 				var tier:=0 if d2<27.*27. else 1
 				var pose:=Basis(Vector3.UP,at.x*.65+at.z*.273).scaled_local(Vector3(page[i],page[i+5],page[i+10]))
-				close[species*2+tier].append(Transform3D(pose,at))
+				var view:=roundi(page[i+12]*7.)/2
+				var form:=2 if view==3 else (view%2)
+				var bag:Array=close[species*6+form*2+tier]
+				bag.append(Transform3D(pose,at))
+				bag.append(Color(page[i+12],page[i+13],page[i+14],page[i+15]))
 			if begin<page.size(): remote.append_array(page.slice(begin))
 	trees=0
 	for species in 2:
@@ -134,16 +151,17 @@ func update_visible(q:Vector2,storm:float):
 			packed.resize(batch.instance_count*16)
 			batch.buffer=packed
 		batch.visible_instance_count=count
-		for level in 2:
-			var mm:MultiMesh=near_batches[species*3+level].multimesh
-			var list:Array=close[species*2+level]
-			trees+=list.size()
-			if list.size()>mm.instance_count: mm.instance_count=list.size()+16
-			mm.visible_instance_count=list.size()
-			for i in list.size():
-				mm.set_instance_transform(i,list[i])
-				var pt:Vector3=list[i].origin
-				mm.set_instance_custom_data(i,Color(posmod(int(pt.x/5),2),0,0))
+		for slot in 6:
+			var batch_node=near_batches[species*3+slot] if slot<2 else alternates[species*4+slot-2]
+			var mm:MultiMesh=batch_node.multimesh
+			var items:Array=close[species*6+slot]
+			var total:=items.size()/2
+			trees+=total
+			if total>mm.instance_count: mm.instance_count=total+8
+			mm.visible_instance_count=total
+			for i in total:
+				mm.set_instance_transform(i,items[2*i])
+				mm.set_instance_custom_data(i,items[2*i+1])
 
 static func sow(section,k:Vector2i):
 	var rng:=RandomNumberGenerator.new()
@@ -174,13 +192,26 @@ static func sow(section,k:Vector2i):
 		# have broadleaves. Forest patches thin into grazed clearings.
 		var alpine:=smoothstep(4840.,5760.,q.x)
 		var salt:=1.-smoothstep(-32.,-27.,y)
-		var density:=smoothstep(.16,.92,env.b)*.79+.033
+		# Shelter belts follow the lee side of gullies. Leave bare gaps
+		# on the exposed ridges and around the working compounds.
+		var lee:=clampf(.48+.41*slope.x+.23*slope.y+env.a*.73,0.,1.)
+		var density:=smoothstep(.16,.92,env.b)*(.58+.34*lee)+.026
+		var edge:=smoothstep(10.,21.,pad)*(1.-smoothstep(23.,39.,pad))
+		density+=edge*(.12+.11*lee)
+		if margin<18.: density*=.79+.35*lee
 		density=maxf(density,(1.-smoothstep(18.,47.,pad))*.27)
 		density*=1.-.52*salt
 		if germination>density: continue
 		var evergreen:=clampf(.16+env.r*.93+alpine*.64+.52*(1.-smoothstep(-1550.,400.,q.x))-.25*env.g,.08,.975)
 		var size:=(.47+vigor*1.04+.24*env.b)*(1.-.27*salt)
-		if pad<14. or margin<8.: size=minf(1.,size)
+		if pad<17. or margin<8.: size=minf(.91,size)
+		var gaps:=absf(sin(q.x*.074+q.y*.029)+cos(q.y*.112-.051*q.x))
+		var juvenile:=gaps<.37 and vigor<.55
+		if juvenile: size*=.62
+		var view:=int(chance*3.)
+		var drought:=clampf((1.-lee)*.11+.023*alpine+.041*salt,0.,.15)
+		if not juvenile and chance<drought: view=3
+		var variant:=float(view*2+posmod(int(q.x/5),2))/7.
 		var at:=Vector3(q.x,section.soil(q)-.16*size,q.y)
 		section.stems.append(Vector4(q.x,at.y,q.y,size if niche<evergreen else -size))
 		# Godot MultiMesh 3 × 4 row layout followed by custom RGBA.
@@ -189,8 +220,9 @@ static func sow(section,k:Vector2i):
 		page.append_array(PackedFloat32Array([
 			size*(.83+.31*absf(sin(q.x))),0.,0.,at.x,
 			0.,size,0.,at.y,0.,0.,size*(.86+.29*absf(cos(q.y))),at.z,
-			float(posmod(int(q.x/5),2)),env.r,env.g,vigor]))
+			variant,env.r,env.g,vigor]))
 		if section.step!=5: continue
+		section.duff(q,clampf(size*4.6,2.8,5.))
 		var radius:=.205*size
 		var local:Vector3=at-section.base
 		for j in 5:

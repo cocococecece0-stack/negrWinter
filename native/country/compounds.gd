@@ -11,8 +11,8 @@ const LOTS = [
 	["battered_wall",Vector3(1014,-24.69,8182),1.15,9.3],
 	["relay_gallery",Vector3(6003,219.8,4071),-.62,8.9],
 	["battered_wall",Vector3(5956,217.76,4107),2.41,9.3],
-	["fish_stage",Vector3(163,-31.09,7160),0.,10.2],
-	["fish_stage",Vector3(205.3,-31.07,7192),PI-.06,10.2],
+	["fish_stage",Vector3(164.25,-31.09,7160),0.,10.2],
+	["fish_stage",Vector3(204.5,-31.07,7192),PI-.06,10.2],
 	["cable_pit",Vector3(5767,7.13,2622),-1.12,6.3],
 	["battered_wall",Vector3(5722,7.22,2647),2.39,9.3],
 ]
