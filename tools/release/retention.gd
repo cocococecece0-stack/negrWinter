@@ -45,16 +45,18 @@ func _run():
 				released += 1
 			var far = city.horizon
 			print("PENDING lap=",lap+1," city=",target," nodes=",get_node_count()," queue=",far.pending.size()," batches=",far.batches.size())
-			var frames := 0
-			while not far.pending.is_empty() and frames<180:
+			# Elapsed simulation matters too. On different passes the last
+			# sector can arrive before or after two AudioStreamPlayer3D nodes.
+			var drained := 0 if far.pending.is_empty() else -1
+			for frame in 60:
 				await process_frame
-				frames+=1
-			if not far.pending.is_empty():
+				if drained<0 and far.pending.is_empty():
+					drained = frame+1
+			if drained<0 or not far.pending.is_empty():
 				push_error("Skyline queue did not drain at %s" % target)
 				quit(1)
 				return
-			await process_frame
-			print("SETTLED frames=",frames," batches=",far.batches.size())
+			print("SETTLED frames=",drained," sampled_at=62 batches=",far.batches.size())
 			var now := _sample()
 			print("RETENTION lap=",lap+1," city=",target," ",now)
 			if lap == 1:
