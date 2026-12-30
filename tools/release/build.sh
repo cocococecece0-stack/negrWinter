@@ -17,8 +17,7 @@ export_target() {
   local name=$1 dest=$2 log=build/qa/export-$1.log
   local archive="$out/packages/$name.zip"
   mkdir "$out/$name"
-  timeout -k 5 600 "$editor" --headless --export-release "$name" "$out/$name/$dest" >"$log" 2>&1
-  if grep -Ei '^(SCRIPT ERROR|ERROR|SHADER ERROR)|compile error|leaked|still in use' "$log"; then exit 1; fi
+  python3 tools/release/export.py "$name" "$out/$name/$dest" "$templates"
   local opts=()
   if [[ $name == iOS ]]; then opts+=(--ios); fi
   mapfile -d '' -t packs < <(find "$out/$name" -name '*.pck' -print0)
@@ -40,7 +39,18 @@ for mode in pc touch; do
   log="$PWD/build/qa/binary-$mode.log"
   home="$out/user-$mode"
   mkdir "$home"
-  (cd "$out/test/Linux" && HOME="$home" XDG_DATA_HOME="$home" XDG_CONFIG_HOME="$home" XDG_CACHE_HOME="$home" timeout -k 5 100 ./negrWinter.x86_64 --headless --max-fps 60 --quit-after 480 -- --"$mode" --smoke) >"$log" 2>&1
+  python3 - "$out/test/Linux" "$mode" "$home" "$log" <<'PYTHON'
+import json, os, sys
+from pathlib import Path
+sys.path.insert(0,'tools/release')
+from gate import isolated,run
+folder,mode,home,log=sys.argv[1:]
+os.chdir(folder)
+result=run(['./negrWinter.x86_64','--headless','--max-fps','60','--quit-after','480','--','--'+mode,'--smoke'],
+           Path(log),isolated(home),100,'WINTER PASS')
+Path(log).with_suffix('.json').write_text(json.dumps(result,indent=2)+'\n')
+sys.exit(result['status']!='pass')
+PYTHON
   grep -Fxq "WINTER PASS" "$log"
   if grep -Ei '^(SCRIPT ERROR|ERROR|SHADER ERROR)|leaked|still in use' "$log"; then exit 1; fi
 done
@@ -50,3 +60,4 @@ export_target iOS negrWinter.ipa
 (cd "$out/packages" && sha256sum ./*.zip ./*.txt REVISION >SHA256SUMS && sha256sum -c SHA256SUMS)
 [[ $(du -sb "$out/packages" | cut -f1) -le 4294967296 ]]
 mv "$out/packages/"* build/packages/
+echo "PASS four unsigned exports and Linux PC/touch smoke"

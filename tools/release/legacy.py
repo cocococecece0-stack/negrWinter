@@ -16,8 +16,10 @@ for label, rev in [('PR92','d41a5850714825d03b82502f1ef1884379f2a01f'),
         (project/'native').mkdir(parents=True)
         for name in ('project.godot','native/world_state.gd'):
             (project/name).write_bytes(sp.check_output(['git','show',rev+':'+name]))
-        env = isolated(temp)
-        for writer in (True,False):
+        homes = [Path(temp)/stage for stage in ('historical','current')]
+        for home,writer in zip(homes,(True,False)):
+            home.mkdir(exist_ok=True)
+            env = isolated(str(home))
             cmd=[os.getenv('GODOT','godot'),'--headless','--path',str(project if writer else ROOT),
                  '--fixed-fps','60','--script',str(ROOT/'tools/release/legacy.gd'),'--','--touch','--legacy-fixture']
             if writer: cmd.append('--write')
@@ -26,9 +28,13 @@ for label, rev in [('PR92','d41a5850714825d03b82502f1ef1884379f2a01f'),
             print(result, flush=True)
             if result['status']!='pass': raise SystemExit(1)
             if writer:
-                [slot] = Path(temp).glob('**/worlds/slot_01/*.json')
-                original = slot.read_bytes()
+                [source] = home.glob('**/worlds/slot_01/*.json')
+                original = source.read_bytes()
+                slot = homes[1]/source.relative_to(home)
+                slot.parent.mkdir(parents=True)
+                slot.write_bytes(original)
             elif slot.with_suffix('.json.original').read_bytes() != original:
                 raise SystemExit(f'{label}: migration changed the original sector')
             else:
                 print(label, 'verified original', len(original), 'bytes')
+print('PASS historical migrations PR92 PR99')
