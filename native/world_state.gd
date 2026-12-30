@@ -147,13 +147,17 @@ func _write_world() -> bool:
 	var payload := {"progress": progress, "version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
 	if incompatible_slot: return false
 	payload.merge(extra_fields)
+	var text := JSON.stringify(payload)
+	if _decode(text).is_empty(): return false
 	var previous := ""
 	if FileAccess.file_exists(path):
 		previous = FileAccess.get_file_as_string(path)
 		if _decode(previous).is_empty():
-			if incompatible_slot or _read_valid_save(path+".bak").is_empty(): return false
+			if incompatible_slot or not FileAccess.file_exists(path+".bak"): return false
+			var backup := FileAccess.get_file_as_string(path+".bak")
+			if _decode(backup).is_empty() or Atomic.preserve(path,backup)!=OK: return false
 			previous = ""
-	if Atomic.store(path, JSON.stringify(payload), previous)!=OK: return false
+	if Atomic.store(path, text, previous)!=OK: return false
 	recovered_backup = false
 	return true
 
@@ -194,7 +198,8 @@ func _decode(text: String) -> Dictionary:
 	for event in parsed.events:
 		if not event is Dictionary or not event.get("object_id") is String or not _valid_state(event.get("before")):
 			return {}
-		if event.has("after") and not _valid_state(event.after):
+		# Rollover must be able to advance the checkpoint (both historical writers supply after).
+		if not _valid_state(event.get("after")):
 			return {}
 	return parsed
 
@@ -232,4 +237,3 @@ func load_world() -> bool:
 	for object_id in objects:
 		_apply(object_id)
 	return true
-

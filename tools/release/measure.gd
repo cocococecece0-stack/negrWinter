@@ -1,5 +1,6 @@
 extends SceneTree
 ## Use a new XDG_DATA_HOME, fixed sixty ticks and the same viewport on both revisions.
+const Stats = preload("stats.gd")
 const POINTS = {
 	0:[Vector3(0,1,109),Vector3(-36,1,98)],
 	8:[Vector3(7986,1,39),Vector3(7991,7,20)],
@@ -48,6 +49,7 @@ func run():
 	p.camera.look_at(POINTS[zone][1])
 	var travel := Time.get_ticks_usec()-t
 	print("SETUP ",zone," ",root.size," ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name()," launch_us=",launch," travel_us=",travel," eye=",p.camera.global_position)
+	Stats.sample("setup")
 	var seam := args.has("--seam")
 	if seam:
 		# Deliberate sub-metre jitter across a half-cell boundary, followed by a real crossing.
@@ -69,8 +71,8 @@ func run():
 		if args.has("--require-stable"): assert(changed==0)
 	else:
 		root.disable_3d = false
-		for i in 7: await RenderingServer.frame_post_draw
-		for frame in 12:
+		assert(RenderingServer.get_current_rendering_method()==("mobile" if args.has("--touch") else "forward_plus"))
+		for frame in range(-7,12):
 			t = Time.get_ticks_usec()
 			await RenderingServer.frame_post_draw
 			var dt := Time.get_ticks_usec()-t
@@ -81,11 +83,13 @@ func run():
 				",",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED),
 				",",Performance.get_monitor(Performance.TIME_PROCESS)*1e6,
 				",",Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1e6,
-				",",OS.get_static_memory_usage(),",",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+				",",OS.get_static_memory_usage(),",",Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+				",",Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),",",Stats.rss_kib())
 	demo.queue_free()
 	var until := Time.get_ticks_msec()+180
 	while Time.get_ticks_msec()<until:
 		OS.delay_msec(5)
 		await process_frame
+	Stats.sample("unload")
 	print("MEASURE_DONE ",zone)
 	quit()

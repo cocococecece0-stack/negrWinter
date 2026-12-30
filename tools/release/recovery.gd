@@ -20,13 +20,22 @@ func run():
 		var previous := FileAccess.get_file_as_string(path)
 		var next: Dictionary = JSON.parse_string(previous)
 		next.progress.generation = 2
-		assert(Atomic.stage(path+".tmp",JSON.stringify(next))==OK)
-		if mode!="stage": assert(Atomic.rotate(path,previous)==OK)
-		if mode=="commit": assert(DirAccess.rename_absolute(path+".tmp",path)==OK)
-		print("CRASH_WINDOW ", mode)
-		# Parent kills the process here, without the engine's shutdown handlers.
-		while true: OS.delay_msec(100)
+		# Observe the production transaction, never reimplement its renames.
+		var observe := func(phase: String):
+			if phase!=mode: return
+			print("CRASH_WINDOW ",phase)
+			while true: OS.delay_msec(100)
+		var result := Atomic.store(path,JSON.stringify(next),previous,observe)
+		push_error("writer failed to stop at "+mode+": "+error_string(result))
+		quit(1)
+		return
 	if mode.begins_with("recover"):
+		var cut := OS.get_cmdline_user_args()[-2]
+		assert(FileAccess.file_exists(path+".tmp")==(cut!="commit"))
+		assert(FileAccess.file_exists(path+".bak")==(cut!="stage"))
+		if cut!="commit": assert(JSON.parse_string(FileAccess.get_file_as_string(path+".tmp")).progress.generation==2)
+		if cut!="stage": assert(JSON.parse_string(FileAccess.get_file_as_string(path+".bak")).progress.generation==1)
+		print("ON_DISK primary=",FileAccess.file_exists(path)," bak=",FileAccess.file_exists(path+".bak")," tmp=",FileAccess.file_exists(path+".tmp"))
 		assert(world.load_world())
 		assert(world.progress.generation==int(mode.right(1)))
 		print("PASS interrupted writer ",mode)

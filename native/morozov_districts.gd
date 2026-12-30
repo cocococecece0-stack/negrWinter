@@ -18,6 +18,7 @@ const COLORS := Plan.COLORS
 const HEIGHTS := Plan.HEIGHTS
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
+const SEAM_MARGIN := 2.0
 var tiles := {}
 var horizon := preload("res://native/horizon/stream.gd").new()
 var _last_eye := Vector3.INF
@@ -304,12 +305,12 @@ func _build(key: Vector2i):
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
 func stream(p: Vector3):
-	# Retain the loaded side of each seam for one extra metre. The 5×5
+	# Retain the loaded side of each seam through a short turn. The 5×5
 	# neighbourhood covers both sides. Warps still resolve in one pass.
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
 	if next!=center:
-		if absf(p.x-center.x*STEP)<STEP*.5+1.: next.x=center.x
-		if absf(p.z-center.y*STEP)<STEP*.5+1.: next.y=center.y
+		if absf(p.x-center.x*STEP)<STEP*.5+SEAM_MARGIN: next.x=center.x
+		if absf(p.z-center.y*STEP)<STEP*.5+SEAM_MARGIN: next.y=center.y
 	if next == center: return
 	# A jump of five tiles leaves no shared cell between the two 5 × 5 grids.
 	# Keep meshes shared on every walking seam, release them on long transfers.
