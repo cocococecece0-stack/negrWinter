@@ -40,7 +40,7 @@ ipa="$out/negrWinter-unsigned.ipa"
 (cd "$stage" && ditto -c -k --norsrc --keepParent Payload "$ipa")
 python3 tools/release/ipa.py "$ipa" "$project/negrWinter.pck" "$out" | tee build/qa/device.log
 grep -Fxq 'PASS unsigned iphoneos arm64' build/qa/device.log
-cp assets/CREDITS.txt docs/release/INSTALL.md "$out/"
+cp assets/CREDITS.txt docs/release/{INSTALL,CANDIDATE}.md "$out/"
 mkdir "$out/licenses"
 cp assets/transport/{README.md,pacific/NOTICE.md,mobility/SOUND.md} assets/environment_sfx/credits.json assets/animations/LICENSE.txt "$out/licenses/"
-(cd "$out" && shasum -a 256 negrWinter-unsigned.ipa REVISION device.json contents.txt iOS.pck.txt CREDITS.txt INSTALL.md licenses/* >SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+(cd "$out" && shasum -a 256 negrWinter-unsigned.ipa REVISION device.json contents.txt iOS.pck.txt CREDITS.txt INSTALL.md CANDIDATE.md licenses/* >SHA256SUMS && shasum -a 256 -c SHA256SUMS)

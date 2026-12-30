@@ -23,7 +23,7 @@ export_target() {
   mapfile -d '' -t packs < <(find "$out/$name" -name '*.pck' -print0)
   [[ ${#packs[@]} == 1 ]]
   python3 tools/release/package.py "${packs[0]}" "${opts[@]}" --inventory "$out/packages/$name.pck.txt" 2>&1 | tee -a "$log"
-  cp assets/CREDITS.txt docs/release/INSTALL.md "$out/$name/"
+  cp assets/CREDITS.txt docs/release/{INSTALL,CANDIDATE}.md "$out/$name/"
   cp "$out/packages/REVISION" "$out/$name/"
   mkdir "$out/$name/licenses"
   (cd assets && cp --parents transport/{README.md,pacific/NOTICE.md,mobility/SOUND.md} environment_sfx/credits.json animations/LICENSE.txt "$out/$name/licenses/")
