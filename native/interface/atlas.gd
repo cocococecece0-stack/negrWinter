@@ -173,6 +173,9 @@ func world_marks(h,area:Rect2,c):
 			h.draw_circle(pos,16,Glass.INK)
 			arrow(h,pos,Vector2.UP.rotated(board.yaw+c.bearing),13,MINT)
 			used.append(Rect2(pos-Vector2.ONE*17.,Vector2.ONE*34.))
+	for box:Rect2 in preload("guidance.gd").exclusions(feed.closures):
+		var at:=box.get_center()
+		if board.window.has_point(at): mark(h,at,"close",Color("ff9777"),ink_height(at))
 	if world_pick.is_finite():
 		mark(h,world_pick,"pin",Glass.GOLD,ink_height(world_pick))
 	for i in 4:
@@ -225,7 +228,7 @@ func start(h,preview:=false):
 	path=preload("address.gd").file(S.slot(S.active) if preview else h.scene.save_slot)
 	history.load(path)
 	search=LineEdit.new()
-	search.placeholder_text=Glass.Words.ui("Места и районы")
+	search.placeholder_text=Glass.Words.ui("Место или X Z")
 	search.visible=false
 	search.add_theme_font_size_override("font_size",21)
 	h.add_child(search)
@@ -408,7 +411,9 @@ func draw(h):
 		return
 	var title:String="Четыре города" if wide else G.TITLES[city]
 	if c and c.goal_name and (wide or active): title=c.goal_name
-	if selected: title=selected[0]
+	if selected:
+		title=selected[0]
+		if chosen_city==3 and selected[2]=="pin": title+=" · "+deck_name(selected[3])
 	elif not wide and city==3 and deck>=0: title=G.TITLES[3]+"  ·  "+deck_name(deck)
 	Glass.text(h,rail.position+Vector2(4,18),title,side-8,21,Glass.GOLD)
 	var message: String="Выберите город на карте" if wide else "Коснитесь места"
@@ -416,7 +421,7 @@ func draw(h):
 		message=c.gps.why if c.route.is_empty() else "%d м  ·  "%roundi(c.gps.metres)+(c.gps.advice if c.gps.advice else c.gps.cue)
 	if city==3 and not wide and not selected and (not active or not c.pin.is_finite()):
 		message="Мосты  %d / 5   ·   "%(5-locks.size())+("Венец открыт" if board.roof_open else "Венец закрыт")
-	if notice: message=notice
+	if notice and (not c or selected and blocked(h,chosen_city,selected)!="" or not c.route): message=notice
 	Glass.text(h,rail.position+Vector2(4,48),message,side-8,18,Folio.AQUA)
 	var rows: Array = [[["FIT","Весь мир"],["HOME","К себе"] if c else ["CENTER","Центр"]]]
 	rows.append([["TOP","3D" if board.flat else "Сверху"],["ROT","↻ 30°"],["TILT","Угол"]])
@@ -521,6 +526,7 @@ func blocked(h,f:int,row:Array) -> String:
 	if f<4 and not d.country.allowed(f): return "Въезд закрыт"
 	if f==3:
 		if row[3]==64 and not board.roof_open: return "Венец закрыт"
+		if (row[2]=="lift" or row[3]==32) and locks.has(Vector2(16000,-8)): return "Подъёмник закрыт"
 		if row[1].x>=16050 and locks.has(Vector2(16000,-8)): return "Нужна первая печать"
 		if row[1].x>=16190 and locks.has(Vector2(16100,-8)): return "Нужна вторая печать"
 		for spot in locks:
@@ -538,7 +544,11 @@ func results(h,r:Rect2):
 	var rows:=maxi(1,int((r.size.y-174)/64))
 	visible_rows=[]
 	scopes.clear()
-	var terms:=clean(search.text).split(" ",false)
+	var terms:=clean(search.text).replace("‑","-").split(" ",false)
+	var coords:=preload("address.gd").coordinates(search.text)
+	if coords and (tab==0 or tab==3 and coords[0]==5):
+		visible_rows.append(coords[1])
+		scopes.append(coords[0])
 	var order:=[0,1,2,3,5]
 	order.erase(city)
 	order.push_front(city)
@@ -548,7 +558,7 @@ func results(h,r:Rect2):
 		elif f==5:
 			for i in Basin.tracks.size():
 				var pt:=landmark(i)
-				array.append([Basin.LANDMARKS[i],Basin.xz(pt),"train" if i>=11 else "road",0])
+				array.append([Basin.data.get_meta("network")[i][0],Basin.xz(pt),"train" if i>=11 else "road",0])
 		elif tab!=3:
 			array=places(f)
 		for item in array:
@@ -556,6 +566,9 @@ func results(h,r:Rect2):
 			if tab==1 and item[2] not in ["train","ferry","lift"]: continue
 			if tab==2 and item[2]!="district": continue
 			var title:=clean(item[0]+" "+("Межгород" if f==5 else G.TITLES[f]))
+			if f==5 and tab<4:
+				# Keep the colloquial names alongside the road authority names.
+				title+=" "+clean(Basin.LANDMARKS[array.find(item)])
 			var found:=true
 			for word in terms:
 				if not word in title:
@@ -688,7 +701,9 @@ func navigate(h):
 	var d=h.scene.districts
 	notice=blocked(h,chosen_city,selected)
 	if notice: return
-	if chosen_city!=current or d.country.outside or chosen_city==5:
+	if chosen_city!=current or d.country.outside or chosen_city==5 or (method==4 and selected[3]==0 and chosen_city!=3):
+		# A GT diversion can leave and re-enter the same city. Persist its
+		# world endpoint through the existing country pin, not a chart offset.
 		if not d.active:
 			notice="Сначала откройте экспедицию"
 			return
