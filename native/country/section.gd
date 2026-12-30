@@ -94,6 +94,57 @@ func post(p:Vector3,side:Vector3,h:float,w:float,code:int):
 		v=-tmp
 	quad(p-u-v+up,p+u-v+up,p-u+v+up,p+u+v+up,code)
 
+# The shoulder profile starts flush with the surveyed deck. Crossfall is
+# shallow at the tyre line, then daylight it into the same collidable soil.
+func _toe(p:Vector3,out:Vector3,id:int) -> Vector3:
+	var width:float=(1.76 if id<5 else 1.12) + .23*sin(p.x*.42+p.z*.27)+.13*cos(p.z*.79)
+	var q:=p+out*width
+	q.y=clampf(G.floor_at(G.xz(q))-.045,p.y-.64,p.y-.12)
+	return q
+
+func _verge(p:Vector3,q:Vector3,u:Vector3,v:Vector3,id:int,i:int):
+	var a:=p+u*.49-Vector3.UP*.045
+	var b:=q+v*.49-Vector3.UP*.045
+	var c:=_toe(p,u,id)
+	var d:=_toe(q,v,id)
+	# Reverse the strip on the opposite shoulder so normals still face up.
+	if (q-p).cross(u).y>0.:
+		quad(p,a,q,b,6,true,i*5.)
+		quad(a,c,b,d,6,true,i*5.)
+	else:
+		quad(a,p,b,q,6,true,i*5.)
+		quad(c,a,d,b,6,true,i*5.)
+	if id>4: return
+	# Never close a side road with a continuous crash barrier.
+	for line in range(11):
+		if line==id: continue
+		if p.distance_to(G.tracks[line][0])<23. or p.distance_to(G.tracks[line][-1])<23.: return
+	var fall:=p.y-G.height(G.xz(p+u*8.))
+	var marker:=a+u*.32-Vector3.UP*.11
+	var end:=b+v*.32-Vector3.UP*.11
+	if fall>1.65 or id==3 and p.y>78. and u.x>.01:
+		quad(marker+Vector3.UP*.58,marker+Vector3.UP*.89,end+Vector3.UP*.58,end+Vector3.UP*.89,5)
+		if step==5:
+			post(marker,u,.94,.1,5)
+			quad(marker+Vector3.UP*.73-u*.046,marker+Vector3.UP*.73-u*.087,end+Vector3.UP*.73-v*.046,end+Vector3.UP*.73-v*.087,5)
+			for pt in [marker,end,end+Vector3.UP*.78,marker,end+Vector3.UP*.78,marker+Vector3.UP*.78]:
+				points.append(pt-base)
+	elif i%7==3 and step==5 and i>6 and i<G.tracks[id].size()-6:
+		post(marker,u,.73,.118,4)
+		post(marker+Vector3.UP*.73,u,.18,.119,7)
+
+func _girder(p:Vector3,q:Vector3,u:Vector3,v:Vector3):
+	var a:=p-u*.42-Vector3.UP*.82
+	var b:=q-v*.42-Vector3.UP*.82
+	var h:=Vector3.DOWN*1.03
+	quad(a,a+h,b,b+h,5)
+	quad(a+h-u*.19,a+h+u*.19,b+h-v*.19,b+h+v*.19,5)
+	if step==5:
+		quad(a,a+u*.17,a+h,a+h+u*.17,5)
+		quad(a+h,a+h*.84,b+h*.16,b,5)
+		quad(a,a+h*.16,b+h*.84,b+h,5)
+		quad(p+Vector3.UP*.43,p+Vector3.UP*.51,q+Vector3.UP*.43,q+Vector3.UP*.51,5)
+
 func section(id:int,i:int):
 	var path:=G.tracks[id]
 	var a:=path[i]
@@ -113,13 +164,17 @@ func section(id:int,i:int):
 	for direction in [-1.,1.]:
 		var p:Vector3=a+u*w*direction
 		var q:Vector3=b+v*w*direction
-		quad(p,p+apron,q,q+apron,4)
-		if bridge:
+		if not bridge:
+			_verge(p,q,u*direction,v*direction,id,i)
+		else:
+			quad(p,p+apron,q,q+apron,4)
+			_girder(p,q,u*direction,v*direction)
 			var edge:=Vector3.UP*.8
 			quad(p+edge,p+edge+Vector3.UP*.19,q+edge,q+edge+Vector3.UP*.19,5)
 			if step==5:
 				# Solid parapet, visually open between posts.
 				post(p,u,1.,.14,5)
+				if i%3==0: post(p+Vector3.UP,u,.12,.147,7)
 				var wall:=PackedVector3Array([p,q,q+edge,p,q+edge,p+edge])
 				for pt in wall: points.append(pt-base)
 		if rail:
@@ -132,8 +187,21 @@ func section(id:int,i:int):
 		if i%7==0 and not (id==11 and absf(a.x+2000.)<13.):
 			var foot:=G.height(G.xz(a))-2.
 			if a.y-foot>1.5:
+				var across:=u*(w-.2)
+				var along:=u.cross(Vector3.UP)*1.07
+				var slab:=a-Vector3.UP*1.83
+				var down:=Vector3.DOWN*1.36
+				for sign_value:float in [-1.,1.]:
+					var edge:=slab+along*sign_value
+					quad(edge-across,edge+across,edge-across+down,edge+across+down,4)
+					var corner:=slab+across*sign_value
+					quad(corner-along,corner+along,corner-along+down,corner+along+down,4)
+				quad(slab-across-along+down,slab+across-along+down,slab-across+along+down,slab+across+along+down,4)
 				for hand in [-.54,.54]:
-					post(Vector3(a.x,foot,a.z)+u*w*float(hand),u,a.y-foot-.6,1.38,4)
+					var toe:=Vector3(a.x,foot,a.z)+u*w*float(hand)
+					post(toe,u,a.y-foot-1.83,1.64,4)
+					if a.y>G.SEA+3. and foot<G.SEA:
+						post(Vector3(toe.x,G.SEA-.55,toe.z),u,1.24,2.32,4)
 
 func build(k:Vector2i,lod:int):
 	var p:=G.origin(k)

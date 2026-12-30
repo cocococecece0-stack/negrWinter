@@ -168,3 +168,7 @@ grove=np.clip(grove,0,1)*smooth(1.02,.32,slope)*smooth(-32.5,-30.3,h)*smooth(299
 occ=np.clip(.09+.32*hollow+.14*slope,0,1)
 out=np.stack((frost,wet,grove,occ),axis=-1)
 (np.rint(out*63)*4).astype('u1').tofile(D/'ecology.tmp')
+
+# Tide is -32.68. Retain a 2.32 m dry buffer to interpolate shoals.
+bed=np.fromfile(D/'height.tmp','<u2').astype(np.float32)*.025-256.
+np.clip(np.rint((-30.-bed)*12.),0,255).astype('u1').tofile(D/'seabed.tmp')

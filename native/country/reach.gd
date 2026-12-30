@@ -20,6 +20,7 @@ var rail:=preload("service.gd").new()
 var sites:=preload("places.gd").new()
 var formation:ShaderMaterial
 var land:ShaderMaterial
+var wakes:MultiMeshInstance3D
 var water:MeshInstance3D
 var uploads:=0
 var peak:=0
@@ -73,10 +74,31 @@ func _materials():
 	var sea:=ShaderMaterial.new()
 	sea.shader=load("res://native/country/sea.gdshader")
 	sea.set_shader_parameter("relief",land.get_shader_parameter("basalt_n"))
+	var depths:=Image.create_from_data(2401,2401,false,Image.FORMAT_R8,G.data.get_meta("depth"))
+	sea.set_shader_parameter("bed",ImageTexture.create_from_image(depths))
 	water.material_override=sea
 	water.position=Vector3(G.WORLD.get_center().x,G.SEA,G.WORLD.get_center().y)
 	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
+	var wake:=ShaderMaterial.new()
+	wake.shader=preload("wake.gdshader")
+	wake.set_shader_parameter("detail",land.get_shader_parameter("basalt_n"))
+	var decal:=PlaneMesh.new()
+	decal.size=Vector2.ONE*11.5
+	decal.material=wake
+	var poses:=[]
+	for id in G.tracks.size():
+		var line:=G.tracks[id]
+		for j in range(0,line.size()-1,7):
+			if not G.bridges[id][j] or line[j].y<G.SEA+3.: continue
+			if G.height(G.xz(line[j]))-2.>=G.SEA: continue
+			var right:=(line[j+1]-line[maxi(0,j-1)]).cross(Vector3.UP).normalized()
+			for side:float in [-.27,.27]:
+				var at:Vector3=line[j]+right*side*G.widths[id]
+				at.y=G.SEA+.034
+				poses.append(Transform3D(Basis(Vector3.UP,atan2(-right.z,right.x)),at))
+	wakes=flora.group(decal,poses,0.)
+	add_child(wakes)
 
 func _put(k:Vector2i,s:Section):
 	var start:=Time.get_ticks_usec()
@@ -121,7 +143,9 @@ func _recenter(k:Vector2i,heading:Vector2):
 	var focus:=Vector2(k)+heading.limit_length(.85)
 	queue.sort_custom(func(a,b): return Vector2(a).distance_squared_to(focus)>Vector2(b).distance_squared_to(focus))
 	if not land and not desired.is_empty(): _materials()
-	if water: water.visible=not desired.is_empty()
+	if water:
+		water.visible=not desired.is_empty()
+		wakes.visible=water.visible
 
 func _pump():
 	for k:Vector2i in jobs.keys():
@@ -163,6 +187,7 @@ func load_around(p:Vector3,velocity:Vector3):
 		wet=w
 		land.set_shader_parameter("wetness",wet)
 		formation.set_shader_parameter("wetness",wet)
+		water.material_override.set_shader_parameter("rain",wet)
 
 func chart(index:int):
 	frame=G.chart(index)
