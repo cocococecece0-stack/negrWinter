@@ -70,9 +70,12 @@ static func winter(m: M, area: int, near: bool, pitch := 3.84):
 				m.beam(p+Vector3.RIGHT*i*.64,p+Vector3(i*.64,height,0),.081,.115,TIN)
 			m.beam(p+Vector3(-1.53,height,0),p+Vector3(1.53,height,0),.105,.22,ICE,M.SNOW)
 		1:
+			# The original battens sat inside the monitor. Dress the visible
+			# top sheet at its real pitch, without six hidden faces per rib.
 			for j in 7:
-				var v := Vector3(1.14,pitch-.07,j*1.34-6.57)
-				m.beam(v,v+Vector3.LEFT*2.91,.075,.12,TIN)
+				var z := j*1.34-6.57
+				var y := pitch*(1.08+.025*(1.73-z)/8.86)+.012
+				m.strip(Vector3(-1.75,y,z),Vector3(1.11,y,z),.098,Vector3.UP,TIN)
 		2,3,6,7:
 			for i in 4:
 				var z := -4.73+i*.39
