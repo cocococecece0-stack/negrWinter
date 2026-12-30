@@ -1,6 +1,7 @@
 extends "res://native/tests/test_aurelia.gd"
 ## One initial placement per origin, then only walk controls, USE and Atlas.
 ## The opposite platform is reached by the carrier, including on the F5 run.
+var delays := 0
 var completed := 0
 var restored := 0
 var path_metres := 0.
@@ -55,6 +56,7 @@ func board(route: String, dest: int, reboot: bool):
 	else: tap("USE")
 	for i in 3: await physics_frame
 	assert(not p.is_physics_processing() and city.journey.ticket.route==route)
+	var block: StaticBody3D
 	var inside := false
 	var distance := 0.
 	var previous: Vector3 = p.camera.global_position
@@ -74,6 +76,22 @@ func board(route: String, dest: int, reboot: bool):
 			assert(step<2.2)
 			distance += step
 		previous = at
+		if route!="exchange" and "--obstacles" in OS.get_cmdline_user_args():
+			if not block and t>trip._docking()-.45:
+				block = StaticBody3D.new()
+				var collision := CollisionShape3D.new()
+				collision.shape = BoxShape3D.new()
+				collision.shape.size = Vector3(.43,1.41,.47)
+				block.add_child(collision)
+				demo.add_child(block)
+				block.global_position = trip.landing()
+			if trip.exit_blocked and is_instance_valid(block) and block.is_inside_tree():
+				var before: float = trip.ticket.t
+				for tick in 12: await physics_frame
+				assert(absf(before-trip.ticket.t)<.0001 and not p.is_physics_processing())
+				demo.remove_child(block)
+				delays += 1
+				print("HOLD ",route," ",before," ",block.position)
 		if t<threshold or inside: continue
 		inside = true
 		var carrier: Node3D = trip.cabin.get_parent()
@@ -85,6 +103,7 @@ func board(route: String, dest: int, reboot: bool):
 			await ticket_reload(route)
 			previous = p.camera.global_position
 	for i in 10: await physics_frame
+	if block: block.free()
 	assert(inside and distance>5. and p.is_physics_processing() and p.is_on_floor())
 	assert(p.viewmodel.visible and not demo.world.progress.has(city.journey.KEY) and city.journey.cabin==null)
 	print("ARRIVAL ",route," ",p.global_position," camera m ",distance)
@@ -131,6 +150,7 @@ func _run():
 	assert(city.travel(1))
 	await pair("relay_bus",city.bus.curb(1),city.bus.curb(2),step,step,again)
 	assert(completed>=6 and (not again or restored*2==completed))
+	if "--obstacles" in OS.get_cmdline_user_args(): assert(delays==completed-(2 if completed==10 else 0))
 	print("PASS ",completed," legs ",restored," resumed, walked ",path_metres," m")
 	clear_slot()
 	demo.queue_free()

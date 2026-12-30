@@ -22,6 +22,9 @@ var restore_hands := false
 
 func _release_cabin():
 	repeater = null
+	landing_test = null
+	exit_blocked = false
+	landing_timer = 0.
 	if is_instance_valid(cabin):
 		cabin.queue_free()
 	cabin = null
@@ -97,11 +100,59 @@ func rewind() -> bool:
 	works.reverse_time=1.5
 	return true
 
+# Test the passenger capsule on the real landing at docking time. Stop at
+# the end of vehicle motion, before the door, ramp or cage starts unloading.
+# The hold is derived again on load, never written as a second ticket.
+var exit_blocked := false
+var landing_timer := 0.
+var landing_test: PhysicsShapeQueryParameters3D
+
+func landing() -> Vector3:
+	match ticket.route:
+		"express": return subject.to_global(Vector3(4.6,.92,subject.STOPS[ticket.b]))
+		"ferry": return subject.to_global(Vector3(0.,.9,-12.*ticket.b))
+		"tower": return subject.to_global(Vector3(-4.,.804+subject.UP*(1-ticket.a),0.))
+		"relay_bus": return subject.curb(ticket.b)
+	return Vector3.INF
+
+func _docking() -> float:
+	match ticket.route:
+		"express": return subject.TIME-subject.Passage.LOCK
+		"ferry": return subject.DURATION-subject.Passage.CAST_OFF
+		"tower": return subject.TRIP-subject.gates.HOLD
+		"relay_bus": return subject.TOTAL-subject.LOCK
+	return INF
+
+func _obstructed() -> bool:
+	var player: CharacterBody3D = get_parent().scene.player
+	if not landing_test:
+		landing_test = PhysicsShapeQueryParameters3D.new()
+		landing_test.exclude = [player.get_rid()]
+		landing_test.collision_mask = player.collision_mask
+		for node in player.get_children():
+			if node is CollisionShape3D and node.shape is CapsuleShape3D:
+				landing_test.shape = node.shape
+				break
+	if not landing_test.shape: return false
+	landing_test.transform = Transform3D(Basis.IDENTITY,landing()+Vector3.UP*.067)
+	return not player.get_world_3d().direct_space_state.intersect_shape(landing_test,1).is_empty()
+
 func delta_for(vehicle: Node,dt: float) -> float:
-	if reverse_time<=0. or vehicle!=subject or dt<=0.: return dt
-	var portion:=minf(reverse_time,dt)
-	reverse_time-=portion
-	return dt-2.*portion
+	if vehicle!=subject or dt<=0. or ticket.is_empty(): return dt
+	if reverse_time>0.:
+		exit_blocked = false
+		landing_timer = 0.
+		var portion := minf(reverse_time,dt)
+		reverse_time -= portion
+		return dt-2.*portion
+	var until := _docking()-float(vehicle.get("elapsed"))
+	if until>dt or until<-.0001: return dt
+	landing_timer -= dt
+	if landing_timer<=0.:
+		exit_blocked = _obstructed()
+		landing_timer = .12 if exit_blocked else 0.
+	if exit_blocked: return maxf(0.,until)
+	return dt
 
 
 func _ready():
@@ -141,7 +192,7 @@ func _physics_process(_dt: float):
 				active = subject.get("riding")
 				ticket.t = subject.get("elapsed")
 	if active:
-		if repeater: repeater.update(ticket,subject)
+		if repeater: repeater.update(ticket,subject,exit_blocked)
 		ticket.yaw = city.scene.player.rotation.y
 		ticket.pitch = city.scene.player.camera.rotation.x
 		return

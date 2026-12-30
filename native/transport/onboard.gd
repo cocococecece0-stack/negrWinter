@@ -60,7 +60,7 @@ func mount(parent: MeshInstance3D, mobile: bool, ticket: Dictionary, subject, ci
 		lettering.text = caption
 		housing.add_child(lettering)
 
-func update(ticket: Dictionary, subject):
+func update(ticket: Dictionary, subject, blocked: bool):
 	var t: float = ticket.t
 	var x := 0.
 	var door := false
@@ -84,7 +84,7 @@ func update(ticket: Dictionary, subject):
 			x = clampf((t-ticket.arrival)/subject.exchange.CYCLE,0.,1.)
 			door = subject.exchange.aperture(t)>.45
 	indicator.position = Vector3(lerpf(-.4,.4,x),-.031,.013)
-	var phase := int(door)
+	var phase := 2 if blocked else int(door)
 	if phase!=last_phase:
 		last_phase = phase
-		lettering.text = "←   ВЫХОД" if door else caption
+		lettering.text = "ВЫХОД ЗАНЯТ" if blocked else ("←   ВЫХОД" if door else caption)
