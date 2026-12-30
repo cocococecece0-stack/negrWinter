@@ -1,0 +1,16 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -94,4 +94,5 @@
+ 	if args.has("--show-map"):
+ 		ui.toggle("map")
++	add_child(preload("res://native/cinematics_v2/cutscene_director.gd").new())
+ 	if args.has("--motion-demo"):
+ 		await capture_motion_demo()
+--- a/native/morozov_destructible_demo.gd
++++ b/native/morozov_destructible_demo.gd
+@@ -122,4 +122,5 @@
+ 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
+ 	_refresh_status()
++	add_child(preload("res://native/cinematics_v2/cutscene_director.gd").new())
+ 
+ func _make_environment() -> void:

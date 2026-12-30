@@ -1,0 +1,27 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -291,10 +291,6 @@
+ 			stage = 0
+ 	add_child(music)
+-	music.stream = load("res://assets/second-sky.mp3")
+-	music.stream.loop = true
++	# No licensed score assigned. Leave the player available to Music.
+ 	music.volume_db = -10.
+-	if not smoke and not args.has("--mesh-inventory"):
+-		music.play()
+-		music.stream_paused = profile.get_value("audio", "paused", false) == true
+ 	light = OmniLight3D.new()
+ 	add_child(light)
+--- a/native/retreat.gd
++++ b/native/retreat.gd
+@@ -134,9 +134,5 @@
+ 	steam.emitting=false
+ 	add_child(sound)
+-	if ResourceLoader.exists("res://assets/sauna-loop.mp3"):
+-		sound.stream=load("res://assets/sauna-loop.mp3")
+-		if sound.stream is AudioStreamMP3:
+-			sound.stream.loop=true
+-		audio_available=sound.stream!=null
++	audio_available=false
+ 	sound.volume_db=-55.
+ 	# Genuine reflected scene, not a painted sky. The reflected camera
