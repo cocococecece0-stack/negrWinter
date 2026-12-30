@@ -11,6 +11,7 @@ var pin_key := ""
 var borders: Array[Vector2] = []
 var chapter := ""
 var goal_name := ""
+var cover: String
 var door: String
 var can_rewind := false
 var can_break := false
@@ -21,8 +22,10 @@ var dirty := true
 var bounded := false
 var tick := 0
 var serial := ""
+const Address=preload("../interface/address.gd")
 var pin_origin:=""
-var overland:=preload("../country/path.gd").new()
+var world_route:=false
+var overland:=preload("../interface/guidance.gd").new()
 var gps := preload("../interface/navigation.gd").new()
 # One waypoint per district and level, stored beside existing journey data.
 func place_pin(scene,value: Vector2):
@@ -35,7 +38,8 @@ func place_pin(scene,value: Vector2):
 		scene.world.progress[pin_key]=[pin.x,pin.y]
 	elif not scene.world.progress.erase(pin_origin if pin_origin else pin_key):
 		return
-	scene.world.save_world()
+	if scene.world.save_world():
+		Address.remember(scene.save_slot,pin_origin,pin,gps.floor_y,gps.method)
 
 func read_pin(scene):
 	pin_origin=pin_key
@@ -47,8 +51,35 @@ func read_pin(scene):
 		pin=Vector2(coords[0],coords[1])
 
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
+	# The base radar paints its own colour and an off-screen target even
+	# when locked. Give it just the visible legs, then overlay one chevron.
+	var full:=route
+	var goal:=target
+	if full.size()>44: route=full.slice(0,44)
+	if not route.is_empty() and gps.advice!="" and gps.floor_y!=roundi(altitude) and bounded:
+		target=full[-1]
 	super.draw(c,p,r,center,range_m)
+	route=full
+	target=goal
 	if heading_up: c.draw_set_transform(p-p.rotated(-bearing),-bearing)
+	var k:=r/range_m
+	var accent:=preload("../interface/options.gd").accent()
+	var shown:=false
+	for i in range(1,mini(route.size(),44)):
+		var a:Vector2=(route[i-1]-center)*k
+		var b:Vector2=(route[i]-center)*k
+		var dir:=(b-a).normalized()
+		if a.length()<14.: a+=dir*minf(14.,a.distance_to(b))
+		segment(c,p,r-4.,a,b,accent,2.3)
+		var at:=(a+b)*.5
+		if not shown and at.length()>25. and at.length()<r-17. and a.distance_to(b)>14.:
+			var edge:=dir.orthogonal()*5.
+			c.draw_polyline(PackedVector2Array([p+at+edge-dir*4.,p+at+dir*3.,p+at-edge-dir*4.]),accent,2.4,true)
+			shown=true
+	if route.is_empty() and target.is_finite() and gps.why and not aboard:
+		var blocked:=p+((target-center)*k).limit_length(r-13)
+		c.draw_circle(blocked,12.,Glass.INK,true,-1,true)
+		Glass.icon(c,"close",blocked,20,Color("ff9777"))
 	for i in range(0,borders.size(),2):
 		segment(c,p,r-2.,(borders[i]-center)*r/range_m,(borders[i+1]-center)*r/range_m,Color("dfc58598"),1.5)
 	for point in locks:
@@ -76,7 +107,8 @@ func sync(scene,book):
 		pin_key = slot
 		if not carry:
 			read_pin(scene)
-			gps.select(pin,roundi(altitude),0)
+			var hint:=Address.restore(scene.save_slot,pin_key,pin,altitude)
+			gps.select(pin,hint.x,hint.y)
 		dirty = true
 	var night = city.night_city
 	var key := str([city.center,deck,night.progress if night else -1,night.streets.bits if night else -1,scene.world.next_event_id])
@@ -136,19 +168,27 @@ func sync(scene,book):
 			goal_name = "Запись Лики"
 	if book!=null and book.has_method("track"): book.track(self)
 	target = pin if pin.is_finite() else flat(goal3)
-	if pin.is_finite(): goal_name = "Моя отметка"
+	if pin.is_finite() and goal_name.is_empty(): goal_name = "Моя отметка"
 	if city.country.rail.riding:
 		aboard=true
 		var train=city.country.rail
 		chapter=train.G.LANDMARKS[train.index]
 		status="Поезд\n"+("Морозов" if train.reverse else "Синьхай")+" · %d с · "%ceili((train.duration-train.elapsed)/(3. if train.fast else 1.))+train.nameplate()
 	span = 98. if aboard else (52. if night else 74.)
-	if not city.country.outside: gps.update(self,city)
+	overland.read_destination(city)
+	var guide:bool=city.active and not aboard and (overland.destination.is_finite() or pin.is_finite() and (gps.method==4 or city.country.driving()))
+	if world_route!=guide:
+		world_route=guide
+		gps.signature.clear()
+		source=Vector2.INF
+	if not city.country.outside and not guide:
+		gps.update(self,city)
 	overland.guide(self,city)
 	update_actions(scene)
 	tick+=1
 
 func update_actions(scene):
+	cover=""
 	var p = scene.player
 	var city = scene.districts
 	door = ""
@@ -169,6 +209,10 @@ func update_actions(scene):
 	if aboard:
 		if city.aurelia and city.chapter.direction==city.chapter.exchange.RIDING and city.chapter.clock<city.chapter.exchange.arrival and city.chapter.clock-city.chapter.exchange.began>1.8 and city.chapter.exchange.release<0.:
 			door = "Отменить поездку"
+		return
+	if p.life and p.life.grip.held:
+		door = "Вернуть на место"
+		can_rewind = true
 		return
 	var inside = p.interior_world
 	if inside and inside.active and inside.inside:
@@ -194,8 +238,13 @@ func update_actions(scene):
 		match info.kind:
 			"door": door = "Закрыть дверь" if active else "Открыть дверь"
 			"light": door = "Погасить свет" if active else "Включить свет"
-			_: door = "Отключить щит" if active else "Подать питание"
+			_:
+				door = "Выключить питание" if active else "Включить питание"
+				cover = "Закрыть щит" if scene.interiors.cover_open else "Открыть щит"
 	can_rewind = _history(scene.world,p.rewind_target())
+	if id.is_empty() and not can_rewind and p.life:
+		door = p.life.prompt
+		can_rewind = p.life.reversible
 
 static func _history(world,id: String) -> bool:
 	if id.is_empty(): return false

@@ -16,7 +16,7 @@ func candidate(world, p: Vector3) -> Dictionary:
 	var best := 1.48
 	var found: Dictionary = {}
 	for entry in world.solids:
-		if not is_instance_valid(entry[1]) or not entry[1].visible:
+		if not is_instance_valid(entry[1]) or not entry[1].visible or entry[1].has_meta("relief"):
 			continue
 		var b: AABB = entry[0]
 		if b.size.y < 5.0 or p.y < b.position.y-.25 or p.y > b.end.y+.2:

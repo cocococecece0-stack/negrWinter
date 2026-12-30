@@ -70,8 +70,20 @@ func build(body: Node3D, p: Vector3, size: Vector3, mobile: bool):
 	# belong to the static block, never to a destructible or an active entry.
 	var city = body.get_parent()
 	city._solid(body,position+transform.basis*Vector3(0,1.34,.15),Vector3(.30,2.68,size.z))
+	# Match the closed double leaf, rails and landing in north_block.py.
+	# A ramp replaces the three 13 cm risers for the walking capsule.
 	for x in [-1.12,1.12]:
-		city._solid(body,position+transform.basis*Vector3(x,1.34,.54),Vector3(.58,2.68,.23))
+		city._solid(body,position+transform.basis*Vector3(x,1.34,.50),Vector3(.88,2.68,.28))
+		city._solid(body,position+transform.basis*Vector3(x, .77,1.33),Vector3(.99,1.12,.09))
+	city._solid(body,position+transform.basis*Vector3(0,1.43,.315),Vector3(.17,2.15,1.77))
+	city._solid(body,position+transform.basis*Vector3(0,.19,.83),Vector3(1.,.38,2.4))
+	city._solid(body,position+transform.basis*Vector3(0,2.74,.95),Vector3(1.91,.24,2.85))
+	var ramp:=CollisionShape3D.new()
+	var slab:=BoxShape3D.new()
+	slab.size=Vector3(2.37,.10,.87)
+	ramp.shape=slab
+	ramp.transform=transform*Transform3D(Basis(Vector3.RIGHT,.46),Vector3(0,.162,1.69))
+	body.add_child(ramp)
 	finishes.append(_finish(style=="Brick",false))
 	if first: finishes.append(_finish(false,true))
 	for profile in ["mobile" if mobile else "pc","mobile_far"]:

@@ -3,6 +3,10 @@ extends Node3D
 ## Both LODs have identical anchors. Only changed batches upload new transforms.
 
 const ROOT := "res://assets/architecture_identity/"
+# Keep the paired shell until the original reach. Millimetre hardware
+# can fold into the shell sooner than the full-storey orders.
+const HARDWARE := {"CourtCut":22.,"ColdPorch":30.,"ServicePipe":32.,"Fanlight":39.,"ArcadeShoe":26.,
+		"LaneHood":37.,"WharfLeader":27.,"PierCabinet":35.,"BookButtress":31.}
 var owners := {}
 var bounds_by_tile := {}
 var active_tiles := {}
@@ -36,9 +40,12 @@ static func attach(body: Node3D, city: String):
 	if not renderer.owners.has(id):
 		renderer.owners[id] = []
 		body.tree_exiting.connect(renderer._retire.bind(id),CONNECT_ONE_SHOT)
+		preload("res://native/urban_art/streetworks.gd").kerbs(renderer,body)
 	return renderer
 
 static func bind_plates(target: ShaderMaterial, city_id: String):
+	if target.shader==preload("res://native/urban_art/skin.gdshader"):
+		target.set_shader_parameter("return_rooms",load("res://assets/xinhai_facades/windows.png"))
 	target.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
 	target.set_shader_parameter("normal_plate",load(ROOT+"orders_nor_gl.jpg"))
 	target.set_shader_parameter("orm_plate",load(ROOT+"orders_arm.jpg"))
@@ -60,6 +67,8 @@ func _load_kit():
 			showroom.set_shader_parameter(key,material.get_shader_parameter(key))
 		_append("horizon")
 	_append(library)
+	_append("street_"+library)
+	preload("res://native/urban_art/streetworks.gd").load_orders(self)
 	process_priority = 90
 
 func _append(label: String):
@@ -78,7 +87,8 @@ func place(body: Node3D, style: String, local: Transform3D, reach := 185.):
 	var id := body.get_instance_id()
 	var box: AABB = bounds_by_tile.get(id,bounds)
 	bounds_by_tile[id] = box.merge(bounds)
-	owners[id].append([style,pose,bounds.get_center(),radius,reach,""])
+	var detail := 19. if style.begins_with("Street") or style=="Setts" else float(HARDWARE.get(style,47.))
+	owners[id].append([style,pose,bounds.get_center(),radius,reach,"",detail])
 	changed = true
 
 func _retire(id: int):
@@ -139,7 +149,7 @@ func _process(_delta):
 				reverse = pose.basis.z.dot(eye-pose.origin)<-1.1
 			if not reverse and dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
-				var cutoff := 19. if next.begins_with("Street") else 47.
+				var cutoff: float = rec[6]
 				if dist>(cutoff+(.17*cutoff if rec[5]==next else 0.))*scale_lod: next += "Far"
 			if next!=rec[5]:
 				dirty[rec[5]] = true
@@ -176,7 +186,7 @@ func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
 		instance.material_override = furniture
 	elif key.begins_with("CustomsFan") or key.begins_with("GuildScreen"):
 		instance.material_override = showroom
-	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent"):
+	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent") or key.begins_with("XiMain") or key.begins_with("WharfLeader"):
 		instance.material_override = freight
 	else: instance.material_override = material
 	instance.multimesh = MultiMesh.new()

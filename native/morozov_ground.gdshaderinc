@@ -140,9 +140,13 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	// open lane the slush is translucent and the underlying scan still shows.
 	float track = clamp(.45*wheels.x+.7*wheels.y,0.,1.);
 	float shoulder = smoothstep(.72,.94,edge);
+	// Crushed snow reveals the dark substrate at the wheel contact.
+	// Adjacent windrows trap grit according to the actual salt scan.
+	float compression = wheels.x*direction*(1.-.73*storm)*smoothstep(.18,.69,.46+.68*broken);
+	float tailings = shoulder*(1.-storm*.74)*smoothstep(.29,.84,.35*basin+.83*salt_ch.a);
 	float cover = max(ridges*.97,smoothstep(.16,.88,packed+relief))*(1.-clear);
 	cover *= mix(.33+.21*slop,1.,max(shoulder,storm));
-	cover = max(cover,shoulder*(.72+.25*salt_ch.a));
+	cover = max(cover*(1.-.37*compression),shoulder*(.72+.25*salt_ch.a));
 	vec2 swath = traffic*vec2(.31,.051);
 	vec4 sweep = texture(aggregate_scan,swath);
 	if (road.x>=road.y) sweep.xy = sweep.yx;
@@ -192,6 +196,8 @@ void road_frost(vec2 pos, vec2 uv_m, float detail, float grain, float damp,
 	ao *= 1.-.22*ridges*(1.-arm.r);
 	colour *= 1.-vec3(.14,.21,.26)*pile*zone.w;
 	colour *= mix(vec3(1.),vec3(.85,.57,.39),mud);
+	colour *= vec3(1.)-tailings*vec3(.23,.28,.33)-.12*compression;
+	ao *= 1.-.21*tailings;
 	colour = mix(colour,crust*vec3(.49,.425,.353),thaw*.31);
 	colour *= 1.-.24*cracks*(1.-cover);
 	colour += salt*max(.0,grain-.6)*vec3(.17,.153,.12);

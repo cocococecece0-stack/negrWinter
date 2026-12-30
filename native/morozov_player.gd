@@ -12,12 +12,35 @@ var world: Node
 var touch_move := Vector2.ZERO
 var touch_sprint := false
 var touch_jump := false
+var crouched:=false
+var body_shape:CollisionShape3D
+const Options=preload("interface/options.gd")
+
+func posture(low:bool)->bool:
+	if low==crouched: return true
+	if low and (driver or passenger or not is_on_floor()): return false
+	if not low:
+		var probe:=PhysicsShapeQueryParameters3D.new()
+		var top:=CapsuleShape3D.new()
+		top.radius=.38
+		top.height=1.76
+		probe.shape=top
+		probe.transform=global_transform
+		probe.transform.origin.y+=.02
+		probe.collision_mask=1
+		if not get_world_3d().direct_space_state.intersect_shape(probe,1).is_empty(): return false
+	crouched=low
+	# Preserve the existing transform datum for steps, triggers and saves.
+	body_shape.shape.height=1.22 if low else 1.80
+	body_shape.position.y=-.29 if low else 0.
+	return true
 var last_breach := ""
 var viewmodel: Node3D
 var driver
 var passenger
 var shoulder: Node3D
 var interior_world: Node
+var life: Node
 
 func toggle_view():
 	if passenger: return
@@ -41,6 +64,7 @@ func _ready() -> void:
 	capsule.height = 1.8
 	var collider := CollisionShape3D.new()
 	collider.shape = capsule
+	body_shape=collider
 	add_child(collider)
 	camera = Camera3D.new()
 	camera.position.y = 0.65
@@ -77,6 +101,7 @@ func apply_look(relative: Vector2) -> void:
 	camera.rotation.x = clampf(camera.rotation.x, -1.48, 1.48)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode==KEY_R and not event.pressed and life: life.cancel_hold()
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		apply_look(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -84,6 +109,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 			KEY_X: toggle_view()
+			KEY_C: posture(not crouched)
+			KEY_U: toggle_panel()
 			KEY_K:
 				var district=get_parent().get_node_or_null("Districts")
 				if district: district.country.call_car()
@@ -96,9 +123,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if driver or passenger: return
+	camera.position.y=lerpf(camera.position.y,.115 if crouched else .65,1.-exp(-delta*13.))
+	if crouched and (touch_jump or Input.is_key_pressed(KEY_SPACE)):
+		posture(false)
+		touch_jump=false
 	if not is_on_floor():
 		velocity.y -= 18.0 * delta
-	elif Input.is_key_pressed(KEY_SPACE) or touch_jump:
+	elif not crouched and (Input.is_key_pressed(KEY_SPACE) or touch_jump):
 		velocity.y = 5.0
 	# One edge per tap, including presses released between physics ticks.
 	touch_jump = false
@@ -113,11 +144,24 @@ func _physics_process(delta: float) -> void:
 		movement.x += 1
 	movement += touch_move
 	var direction := global_transform.basis * Vector3(movement.limit_length(1.0).x, 0, movement.limit_length(1.0).y)
-	var sprinting := Input.is_key_pressed(KEY_SHIFT) or touch_sprint
-	var current_speed := sprint_speed if sprinting else speed
+	var sprinting:bool=not crouched and (Input.is_key_pressed(KEY_SHIFT) or touch_sprint or (Options.values.autosprint and touch_move.length()>.85))
+	var current_speed := 2.15 if crouched else (sprint_speed if sprinting else speed)
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
+	# Yield at shoulder distance. A tangential step stays free even
+	# when a walking resident has just stopped to speak.
+	for walker in get_tree().get_nodes_in_group("walking_resident"):
+		if not walker.is_visible_in_tree(): continue
+		var gap:Vector3=global_position-walker.global_position
+		if absf(gap.y-.9)>1.25: continue
+		gap.y=0.
+		if gap.length_squared()>1.: continue
+		var away:=gap.normalized() if gap.length_squared()>.0001 else global_basis.z
+		var approach:=velocity.dot(away)
+		var limit:=clampf((.66-gap.length())/maxf(.001,delta),-current_speed,1.65)
+		if approach<limit: velocity+=away*(limit-approach)
 	move_and_slide()
+	viewmodel.clearance=camera.global_position.distance_to(ray.get_collision_point()) if ray.is_colliding() else 4.5
 	viewmodel.update_pose(delta, get_real_velocity(), is_on_floor(), sprinting)
 
 func aimed_id() -> String:
@@ -137,8 +181,10 @@ func aimed_id() -> String:
 	return ""
 
 func _city_action(rewind: bool) -> bool:
-	if interior_world and interior_world.try_use(rewind): return true
 	var city = get_parent().get_node_or_null("Districts")
+	if city and rewind and city.journey.rewind(): return true
+	if city and city.bus.riding: return true
+	if interior_world and interior_world.try_use(rewind): return true
 	if city != null and city.night_city and not rewind: return city.night_city.use(self)
 	if city != null and city.xinhai and not rewind:
 		if city.line and city.line.use(self): return true
@@ -151,6 +197,12 @@ func _city_action(rewind: bool) -> bool:
 		return true
 	return false
 
+func toggle_panel() -> bool:
+	if driver or passenger or aimed_id()!=interiors.POWER: return false
+	if not interiors.toggle_cover(): return false
+	viewmodel.play_action("interact")
+	return true
+
 func interact_aimed() -> bool:
 	if driver: return driver.leave()
 	var yards=get_parent().get_node_or_null("Districts")
@@ -161,6 +213,7 @@ func interact_aimed() -> bool:
 		return true
 	if _city_action(false): return true
 	var id := aimed_id()
+	if id.is_empty() and life: return life.try_use(false)
 	if interiors.devices.has(id):
 		var changed: bool = interiors.interact(id)
 		if changed:
@@ -194,7 +247,7 @@ func rewind_aimed() -> bool:
 			return true
 		return false
 	if id.is_empty():
-		return false
+		return life.try_use(true) if life else false
 	var changed: bool = world.rewind_object(id)
 	if changed:
 		viewmodel.play_action("rewind")

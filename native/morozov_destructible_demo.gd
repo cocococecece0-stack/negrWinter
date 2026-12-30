@@ -27,7 +27,10 @@ func _ready() -> void:
 		replay = true
 		get_tree().remove_meta("morozov_replay")
 	world.transient = replay or sandbox_run
+	if not world.transient and save_slot=="slot_01":
+		save_slot = preload("res://native/campaign/slots.gd").current()
 	world.save_slot = save_slot
+	preload("res://native/campaign/slots.gd").protect(world)
 	world.name = "WorldState"
 	add_child(world)
 	_make_environment()
@@ -112,9 +115,23 @@ func _ready() -> void:
 	var wind := preload("res://native/vegetation/wind.gd").new()
 	wind.name = "VegetationWind"
 	add_child(wind)
+	var campaign := preload("res://native/campaign/director.gd").new()
+	campaign.name = "Campaign"
+	add_child(campaign)
 	hud.configure(player, mission, structure, interiors)
 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
 	_refresh_status()
+
+func _notification(what: int) -> void:
+	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
+	if not is_node_ready() or leaving or sandbox_run or replay: return
+	var pad = get_node_or_null("TouchControls")
+	if not pad or not pad.enabled: return
+	pad.reset_touches()
+	# Preserve map, dialogue and end-of-mission ownership across suspend.
+	if not pad.finished and not transit.opened and pad.overlay.sheet=="":
+		pad.overlay.open("PAUSE")
+	if what==NOTIFICATION_APPLICATION_PAUSED: world.save_world()
 
 func _make_environment() -> void:
 	var ground := StaticBody3D.new()

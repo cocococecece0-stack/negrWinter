@@ -151,8 +151,13 @@ func play_action(kind: String) -> void:
 		action = kind
 		action_time = 0.0
 
+var clearance:=4.5
+var stow:=0.
 func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: bool) -> void:
 	var dt := clampf(delta, 0.0, .1)
+	# Reach shortens before the glove would cross a door or instrument.
+	var near:=1.-smoothstep(.43,.97,clearance)
+	stow=maxf(near,move_toward(stow,near,dt*4.8))
 	clock += dt
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var ease := 1.0 - exp(-10.0 * dt)
@@ -182,7 +187,7 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 		# 7/s follows the fastest authored arc (PI / .48) without snapping.
 		var target := reach if i == 1 or action == "rewind" else 0.0
 		gestures[i] = move_toward(gestures[i], target, 7. * dt)
-		var gesture := gestures[i]
+		var gesture := gestures[i]*(1.-stow*.94)
 		var arm := arms[i]
 		var hand := .27+.39*sprint_blend+.1*motion_blend-.134*air_blend
 		var finger := hand
@@ -210,4 +215,6 @@ func update_pose(delta: float, velocity: Vector3, grounded: bool, sprinting: boo
 			side * .16 + sway.x + side * gesture * .12,
 			side * (.06 + .09 * sprint_blend) + sway.x * .4)
 		response.brace(arm,i,gesture)
+		arm.position.y-=.091*(1.-gesture)+.145*stow
+		arm.position.z+=.255*stow
 	indicator.emission_energy_multiplier = .45 + (2.2 * reach if action == "rewind" else 0.0)

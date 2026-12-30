@@ -24,7 +24,7 @@ varying vec2 metres;
 varying flat float seed;
 #include "res://native/vegetation/cloth.gdshaderinc"
 void vertex(){
-	finish = UV.x>=12. ? 12. : UV.x;
+	finish = UV.x>=14. ? 14. : (UV.x>=12. ? 12. : UV.x);
 	if(panel){
 		float code = round(INSTANCE_CUSTOM.r*4.);
 		finish = code==4. ? 0. : (code==3. ? 1. : 5.);
@@ -99,14 +99,16 @@ void fragment(){
 		base *= .47;
 		rough = .134;
 		metal = .28;
-	} else if(finish==2.) {
+	} else if(finish==2. || finish==14.) {
 		vec2 v = vec2(dot(TANGENT,VIEW),dot(BINORMAL,VIEW));
 		float f = clamp(dot(NORMAL,VIEW),.01,1.);
 		vec2 grid = metres/vec2(4.9,3.65)+vec2(.5,-.078);
-		vec2 p = fract(grid);
-		float room = lot_hash(floor(grid)+seed);
+		vec2 p = finish==14. ? UV-vec2(14.,0.) : fract(grid);
+		// A pane is one room even across a 4.9 m construction grid seam.
+		vec2 cell = finish==14. ? vec2(floor(COLOR.a*16.),step(.5,abs((INV_VIEW_MATRIX*vec4(NORMAL,0.)).x))) : floor(grid);
+		float room = lot_hash(cell+seed);
 		vec2 ray = vec2(-.52,.76)*v/max(.14,f);
-		float layer = floor(room*8.)+8.*step(1.,grid.y);
+		float layer = floor(room*8.)+8.*step(1.,cell.y);
 		float mip = clamp(log2(max(1.,length(VERTEX)*.17)),0.,5.);
 		vec3 inside = suite_volume(suites,vec2(p.x,1.-p.y),ray,layer,mip);
 		float blind = smoothstep(.66,.72,p.y+room*.27)*step(.66,room);

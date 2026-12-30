@@ -17,15 +17,15 @@ func _new_material() -> ShaderMaterial:
 	m.shader=Shade
 	return m
 
-func _load():
+func _load(pc:bool):
 	dome=MeshInstance3D.new()
 	var survey:Mesh=load("res://native/country/relief.res")
 	towns=survey.get_meta("towns")
-	dome.mesh=load("res://native/country/ridges.res")
+	var ridges=load("res://native/country/ridges.res")
+	dome.mesh=ridges.get_meta("desktop" if pc else "mobile")
 	dome.material_override=ground
-	ground.shader=Shade
-	ground.set_shader_parameter("terrain",true)
-	ground.set_shader_parameter("inner",875.)
+	ground.shader=preload("uplands.gdshader")
+	ground.set_shader_parameter("topography",ImageTexture.create_from_image(ridges.get_meta("land")))
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dome)
 	var prism:=PrismMesh.new()
@@ -53,7 +53,13 @@ func update_range(q:Vector2,reach,depth:float):
 	if depth< -535.:
 		visible=false
 		return
-	if not dome: _load()
+	if not dome: _load(reach.pc)
+	# Snap to survey stations, only once outside the hysteresis margin.
+	var centre:=G.xz(dome.position)
+	if absf(q.x-centre.x)>112. or absf(q.y-centre.y)>112. or previous<0:
+		centre=q.snapped(Vector2(200.,200.))
+		dome.position=Vector3(centre.x,0.,centre.y)
+		ground.set_shader_parameter("centre",centre)
 	visible=true
 	radius=3380. if reach.pc else 2240.
 	reach.city.scene.player.camera.far=radius

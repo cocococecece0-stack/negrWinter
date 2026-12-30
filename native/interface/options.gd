@@ -2,11 +2,11 @@ extends RefCounted
 const QUALITY=preload("../quality.gd")
 const FILE="user://interface.cfg"
 const INPUT="user://touch_controls.cfg"
-const DEFAULT={"language":0,"fps":0,"render":0,"quality":-1,"audio":4,"haptic":1,"subtitle":1,"contrast":0,"calm":0,"accent":0,"x":2,"y":2,"invert":0,"heading":0,"layout":0,"analog":0}
+const DEFAULT={"language":0,"fps":0,"render":0,"quality":-1,"audio":4,"haptic":1,"subtitle":1,"contrast":0,"calm":0,"assist":2,"autosprint":1,"aim_sense":45,"camera_sense":65,"opacity":75,"button_scale":100,"accent":0,"x":2,"y":2,"invert":0,"heading":0,"layout":0,"analog":0}
 const AXES=[.55,.78,1.,1.22,1.48]
 const RATE=[0,30,60,120]
 const RES=[1.,.9,.8,.7]
-const ACCENTS=[Color("67ffda"),Color("ffc665"),Color("a7c7ff")]
+const ACCENTS=[Color("d8b46c"),Color("ffc665"),Color("a7c7ff")]
 static var values:=DEFAULT.duplicate()
 static var loaded:=false
 static var serial:=0
@@ -22,6 +22,9 @@ static func load_once():
 
 static func maximum(k:String) -> int:
 	match k:
+		"assist": return 3
+		"aim_sense","camera_sense","opacity": return 101
+		"button_scale": return 111
 		"audio","x","y": return 5
 		"subtitle","quality","accent","layout": return 3
 		"fps","render": return 4
@@ -35,7 +38,7 @@ static func persist() -> bool:
 	return DirAccess.rename_absolute(FILE+".new",FILE)==OK
 
 static func axis() -> Vector2:
-	return Vector2(AXES[values.x],AXES[values.y]*(-1 if values.invert else 1))
+	return Vector2(AXES[values.x],AXES[values.y]*(-1 if values.invert else 1))*maxf(.1,float(values.camera_sense)/65.)
 
 static func feedback():
 	if values.haptic and OS.has_feature("mobile"): Input.vibrate_handheld(14)

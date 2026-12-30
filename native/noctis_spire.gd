@@ -1,4 +1,5 @@
 extends RefCounted
+const Bellworks = preload("res://native/urban_art/bellworks.gd")
 const M = preload("res://native/noctis_masonry.gd")
 const Crossing = preload("res://native/noctis_precinct.gd")
 const Arcade = preload("res://native/noctis_architecture.gd")
@@ -111,6 +112,7 @@ static func hall(body: Node3D, side: int):
 		m.rose(Vector3(7.84*s,6.,-2.88),4.52,glass)
 	m.pose = Transform3D(Basis(Vector3.UP,PI if side>0 else 0.),Vector3(0,0,-side*14))
 	Arcade._rib(m,Vector3(0,5.12,0),2.98,5.67,.67,1.74,M.BONE,M.STONE)
+	if archive: Bellworks.register(body,m)
 	for s: int in [-1,1]:
 		for x: int in [5,9,12]:
 			m.lancet(Vector3(s*x,.8,.1),2.51,10.,glass)
@@ -119,6 +121,7 @@ static func hall(body: Node3D, side: int):
 	var truss := M.new()
 	truss.pose.origin = Vector3(0,0,-side*32.5)
 	Crossing.span(truss,37.,2.48,1.66,false)
+	Bellworks.coping(truss,archive)
 	var fires: Array[Transform3D] = []
 	for s: int in [-1,1]:
 		for k in 5:

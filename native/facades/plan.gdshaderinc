@@ -47,6 +47,15 @@ void vertex() {
 	vec2 lot_id = floor(origin.xz / 50.);
 	lot = family_hash(vec3(lot_id,plan+2.));
 	facing_id = 19.*lot + 2.4*n.z - 4.2*n.x;
+	// Canal shophouses, garden screens and shipyard glazing have
+	// separate aspect ratios on the same storey grid at every distance.
+	if (origin.z>=150.) {
+		opening = vec2(plan==2. ? .421 : .379,.192+.071*step(.48,lot));
+	} else if (origin.z<=-150.) {
+		opening *= vec2(.79+.138*step(.47,lot),.96);
+	} else if (abs(n.x)>.5 && plan!=1.) {
+		opening.x *= .81;
+	}
 	if(size.x<2.) opening = vec2(0.);
 }
 

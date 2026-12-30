@@ -36,7 +36,7 @@ func _audible(body: Node3D) -> bool:
 	var camera := viewport.get_camera_3d()
 	return camera!=null and camera.global_position.distance_squared_to(body.global_position)<44.*44.
 
-func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float):
+func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float, electric := false):
 	# Follow the actual node each tick, but update mixer parameters at
 	# 20 Hz. Brake onset bypasses the throttle to keep the transient.
 	cooldown = maxf(0.,cooldown-dt)
@@ -47,11 +47,14 @@ func road(body: Node3D, speed: float, brake: bool, wet: bool, dt: float):
 		silence()
 		return
 	active = true
-	if not motor: motor = _voice(body,"motor")
 	var load_factor := clampf(absf(speed)/24.,0.,1.)
-	motor.pitch_scale = .69+load_factor*.95
-	motor.volume_db = -22.+load_factor*6.
-	if not motor.playing: motor.play()
+	if electric:
+		if motor and motor.playing: motor.stop()
+	else:
+		if not motor: motor = _voice(body,"motor")
+		motor.pitch_scale = .69+load_factor*.95
+		motor.volume_db = -22.+load_factor*6.
+		if not motor.playing: motor.play()
 	if absf(speed)>1.:
 		if not contact: contact = _voice(body,"tyre")
 		contact.volume_db = -30.+load_factor*13.+(4. if wet else 0.)

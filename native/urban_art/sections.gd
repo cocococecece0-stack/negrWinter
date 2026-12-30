@@ -92,7 +92,7 @@ static func winter(area: int, second: bool) -> ArrayMesh:
 					m.jamb(Vector3(x,5.,10.46),Vector3(.235,10.,1.14),IRON if second else STONE,K.METAL)
 				if mirror:
 					m.jamb(Vector3(0,9.71,10.46),Vector3(19.8,.39,1.07),TILE,K.PAINT)
-	return m.bake()
+	return preload("res://native/urban_art/returns.gd").finish(m,area,2+int(second))
 
 static func truss_colour(area: int) -> Color:
 	return STONE if area in [3,7] else IRON

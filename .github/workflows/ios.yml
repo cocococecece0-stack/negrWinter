@@ -66,7 +66,7 @@ jobs:
           mkdir -p build/ios
           touch build/.gdignore
           Godot --headless --export-release iOS build/ios/negrWinter.ipa
-          sed -i '' '/Team = XXXXXXXXXX;/d; /DEVELOPMENT_TEAM = XXXXXXXXXX;/d' build/ios/negrWinter.xcodeproj/project.pbxproj
+          python3 tools/release/package.py build/ios/negrWinter.pck --ios
           cp assets/CREDITS.txt build/ios/
           ditto -c -k --keepParent build/ios negrWinter-Xcode.zip
       - uses: actions/upload-artifact@v4

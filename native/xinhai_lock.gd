@@ -129,6 +129,14 @@ func _rail(count: int):
 		var p := Vector3(i*2.-count,0,0)
 		taper(p,1.066,.067,.054,IRON,METAL,8)
 		taper(p,.167,.13,.084,BRONZE,METAL,8)
+		if count==10 and i%5==0:
+			# Splice shoes and riveted bearing below the stone bridge edge.
+			box(p+Vector3.DOWN*.178,Vector3(.47,.326,.436),IRON,METAL)
+			taper(p+Vector3.UP*.142,.109,.097,.078,BRONZE,METAL,8)
+			fine_detail = true
+			for s in [-1.,1.]:
+				box(p+Vector3(.14*s,-.134,0),Vector3(.037,.315,.47),BRONZE,METAL)
+			fine_detail = false
 		if i==count: continue
 		box(p+Vector3(1,-.046,0),Vector3(1.988,.168,.422),STONE_GREY)
 		# A pierced diamond between paired pickets. Fine stiles drop first.

@@ -21,7 +21,10 @@ void sky(){
  vec3 d=normalize(EYEDIR);
  vec2 uv=SKY_COORDS;
  uv.x=fract(uv.x+.26);
- vec3 hdr=texture(pano,uv).rgb;
+ // Only sample sky above the photographed Venetian roofline. Keep the
+ // broad colour of the capture without projecting its architecture.
+ uv.y=min(uv.y,.31);
+ vec3 hdr=textureLod(pano,uv,4.).rgb;
  hdr=hdr/(1.+hdr*.24);
  float lum=dot(hdr,vec3(.2126,.7152,.0722));
  float elev=max(d.y,0.);
@@ -48,10 +51,10 @@ void sky(){
  // Preserve the central story eclipse at a more plausible apparent radius.
  // The dark disc and soft corona are occluded naturally by thick cloud.
  float r=length(d-axis);
- float disk=1.-smoothstep(.0565,.058,r);
- float edge=abs(r-.0575);
- vec3 glow=vec3(1.,.62,.36)*(1.7*exp(-edge*380.)+.065*exp(-edge*28.));
+ float disk=1.-smoothstep(.019,.026,r);
+ float edge=abs(r-.024);
+ vec3 glow=vec3(1.,.62,.36)*(.26*exp(-edge*135.)+.065*exp(-edge*28.));
  float mask=(1.-dawn)*(1.-deck*.87);
- base=mix(base,vec3(.008,.011,.019),disk*mask)+glow*mask;
+ base=mix(base,base*.52,disk*mask)+glow*mask;
  COLOR=max(base,vec3(.001));
 }

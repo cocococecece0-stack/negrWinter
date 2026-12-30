@@ -1,0 +1,108 @@
+name: Release readiness
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'PR quick' }} · ${{ inputs.sha || github.event.pull_request.head.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Exact 40-character HEAD of the selected branch
+        required: true
+        type: string
+      iphone:
+        description: Also build the unsigned iphoneos IPA
+        type: boolean
+        default: true
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ['tools/release/**', 'native/**', 'project.godot', 'assets/**', 'export_presets.cfg', '.github/workflows/release-readiness.yml', '.github/workflows/unsigned-ipa.yml']
+permissions:
+  contents: read
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    if: github.event.repository.private == false
+    outputs:
+      suite: ${{ steps.select.outputs.suite }}
+      sha: ${{ steps.select.outputs.sha }}
+    steps:
+      - id: select
+        env:
+          EXPECT: ${{ inputs.sha || github.event.pull_request.head.sha }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SUITE: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'quick' }}
+        run: |
+          [[ $EXPECT =~ ^[0-9a-f]{40}$ && $EXPECT == "$EVENT_SHA" ]]
+          echo "sha=$EXPECT" >> "$GITHUB_OUTPUT"
+          echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
+          echo "### $SUITE · $EXPECT · run $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+  verify:
+    needs: select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 260
+    name: Linux · ${{ needs.select.outputs.suite }}
+    env:
+      EXPECT: ${{ needs.select.outputs.sha }}
+      SUITE: ${{ needs.select.outputs.suite }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ needs.select.outputs.sha }}
+          persist-credentials: false
+      - name: Fetch two historical serializers
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECT"
+          git fetch --depth=1 --no-tags --filter=blob:none origin \
+            d41a5850714825d03b82502f1ef1884379f2a01f 587f600568607740597d1d82ce37dadb12378cb4
+          # No private credentials in the checkout or game processes.
+          for rev in d41a5850714825d03b82502f1ef1884379f2a01f 587f600568607740597d1d82ce37dadb12378cb4; do
+            git show "$rev:project.godot" "$rev:native/world_state.gd" >/dev/null
+          done
+      - name: Install verified 4.7.2
+        run: bash tools/release/install.sh "$SUITE"
+      - uses: actions/cache@v4
+        if: env.SUITE == 'quick'
+        with:
+          path: .godot/imported
+          key: godot-4.7.2-linux-${{ hashFiles('project.godot','assets/**','native/**') }}
+          restore-keys: godot-4.7.2-linux-
+      - name: Serial gates and full-only desktop exports
+        id: gates
+        run: bash tools/release/check.sh "$SUITE" "$EXPECT"
+      - name: Collect limited logs and summarise actual gates
+        if: always() && hashFiles('tools/release/diagnostics.py') != ''
+        run: |
+          {
+            echo "### $SUITE · $EXPECT · run $GITHUB_RUN_ID"
+            if [[ $SUITE == quick ]]; then echo 'PR quick only. Cold/warm pair, routes, full, soak, seams, packages and iPhone skipped.'; fi
+            echo '```'
+            if test -f build/qa/steps.tsv; then cat build/qa/steps.tsv; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/release/diagnostics.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-${{ env.SUITE }}-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/diagnostics/
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        id: packages
+        if: success() && env.SUITE == 'full' && steps.gates.outcome == 'success'
+        with:
+          name: unsigned-exports-${{ env.EXPECT }}-${{ github.run_attempt }}
+          path: build/packages/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - if: success() && env.SUITE == 'full'
+        env:
+          URL: ${{ steps.packages.outputs.artifact-url }}
+        run: echo "[Download desktop packages and Xcode source]($URL)" >> "$GITHUB_STEP_SUMMARY"
+  iphone:
+    needs: select
+    if: needs.select.outputs.suite == 'full' && inputs.iphone
+    uses: ./.github/workflows/unsigned-ipa.yml
+    with:
+      sha: ${{ needs.select.outputs.sha }}

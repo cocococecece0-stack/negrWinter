@@ -73,7 +73,7 @@ static func elevation(zone: int, pair: bool) -> ArrayMesh:
 					for j in 3:
 						var p := Vector3(8. if j%2 else -8.,j*3.3,11.52)
 						m.beam(p,p+Vector3(-2.*p.x,3.3,0.),.18,.21,ALLOY)
-	return m.bake()
+	return preload("res://native/urban_art/returns.gd").finish(m,8+zone,2+int(pair))
 
 # Perimeter of the actual last terrace. The centre remains clear for the
 # existing rooftop plant. A low poly profile stays in the same HLOD batch.
@@ -88,6 +88,15 @@ static func crest(zone: int) -> ArrayMesh:
 					var h := 5.24-1.62*absi(i)
 					m.jamb(Vector3(i*3.52,h*.5,9.76),Vector3(3.57,h,.62),S.STONE)
 					m.jamb(Vector3(i*3.52,h*.5,10.1),Vector3(.79,h+.16,.18),BRONZE,K.METAL)
+					# Folded coping and a projecting copper fin. The same
+					# crest runs in the near and distant terrace batches.
+					var foot := Vector3(i*3.52,h,9.76)
+					var a := foot+Vector3(-1.805,.08,.465)
+					var b := a+Vector3.RIGHT*3.61
+					m.face(a,b,b+Vector3.FORWARD*.93,a+Vector3.FORWARD*.93,VERDE,K.METAL)
+					m.face(a+Vector3.DOWN*.16,b+Vector3.DOWN*.16,b,a,VERDE,K.METAL)
+					if face%2==1 and abs(i)<2:
+						m.taper(foot,.82+.26*(2-absi(i)),.37,.123,BRONZE,K.METAL,4)
 			1:
 				m.jamb(Vector3(0,.39,9.65),Vector3(20.,.91,.71),BRICK,S.BRICKWORK)
 				m.jamb(Vector3(0,.94,9.65),Vector3(20.24,.22,1.14),BONE,S.ASHLAR)
@@ -111,6 +120,7 @@ static func crest(zone: int) -> ArrayMesh:
 				m.face(d,c,b,a,IRON,K.METAL)
 				m.beam(d,c,.32,.47,ALLOY)
 				m.beam(a,d,.29,.54,ALLOY)
+	preload("res://native/urban_art/roofscape.gd").terrace(m,zone)
 	return m.bake()
 
 # Distinct bases to the street columns and falsework above open arcades.

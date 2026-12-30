@@ -90,4 +90,4 @@ static func order(zone: int) -> ArrayMesh:
 				else:
 					for i in 4:
 						m.jamb(Vector3(0,2.38+i*2.47,10.35),Vector3(19.5,.145,1.01),stone,finish)
-	return m.bake()
+	return preload("res://native/urban_art/returns.gd").finish(m,zone,1)

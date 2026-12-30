@@ -1,12 +1,20 @@
 extends Node
 ## Persistent sector state and reversible event history for Morozov.
 ## Add this node as a child of a test scene, then call register_object().
+signal before_rewind(kind: StringName, ids: Array)
+signal after_rewind(kind: StringName, ids: Array)
+signal slot_loaded
+var in_scope: Callable
+var clearance: Callable
 signal state_changed(object_id: String, state: Dictionary)
 
 # Synchronous observers may attach optional v1-compatible metadata. Never
 # synthesize history events for visual effects or call save from the observer.
 signal history_step(action: StringName, record: Dictionary)
 
+const Atomic = preload("res://native/release/atomic.gd")
+var extra_fields := {}
+var incompatible_slot := false
 const FORMAT_VERSION := 1
 @export var save_slot := "slot_01"
 @export var sector_id := "morozov_north_004"
@@ -89,45 +97,76 @@ func create_checkpoint() -> void:
 	save_world()
 
 func restore_checkpoint() -> void:
+	if clearance.is_valid() and not clearance.call(baseline): return
+	before_rewind.emit(&"restore",states.keys())
 	_history_step(&"restore",progress)
 	states = baseline.duplicate(true)
 	events.clear()
 	for object_id in states:
 		_apply(object_id)
+	after_rewind.emit(&"restore",states.keys())
 	save_world()
 
 func _record(object_id: String, before: Dictionary, after: Dictionary) -> void:
 	events.append({"id": next_event_id, "object_id": object_id, "before": before, "after": after})
 	_history_step(&"record",events.back())
 	next_event_id += 1
-	if events.size() > history_limit:
-		var oldest: Dictionary = events.pop_front()
-		baseline[oldest["object_id"]] = oldest["after"].duplicate(true)
+	_trim_history()
 	states[object_id] = after.duplicate(true)
 	_apply(object_id)
 	save_world()
+
+func _trim_history():
+	var drop := events.size()-history_limit
+	if drop<=0: return
+	for i in drop:
+		var oldest: Dictionary = events[i]
+		baseline[oldest.object_id] = oldest.get("after",states.get(oldest.object_id,oldest.before)).duplicate(true)
+	if drop==1: events.pop_front()
+	else: events = events.slice(drop)
 
 func rewind_object(object_id: String) -> bool:
 	for i in range(events.size() - 1, -1, -1):
 		var event: Dictionary = events[i]
 		if event["object_id"] == object_id:
+			if in_scope.is_valid() and not in_scope.call(event): return false
+			if clearance.is_valid() and not clearance.call({object_id:event.before}): return false
+			before_rewind.emit(&"object",[object_id])
 			states[object_id] = event["before"].duplicate(true)
 			_history_step(&"object",event)
 			events.remove_at(i)
 			_apply(object_id)
+			after_rewind.emit(&"object",[object_id])
 			save_world()
 			return true
 	return false
 
-func rewind_sector() -> void:
-	_history_step(&"sector",{})
-	for i in range(events.size() - 1, -1, -1):
+func rewind_sector() -> bool:
+	# Only a contiguous suffix per object is reversible. Never cross a later
+	# update by another sector even when both refer to the same mechanism.
+	var blocked := {}
+	var delta := {}
+	var keep: Array[Dictionary] = []
+	var first := {}
+	for i in range(events.size()-1,-1,-1):
 		var event: Dictionary = events[i]
-		states[event["object_id"]] = event["before"].duplicate(true)
-	events.clear()
-	for object_id in states:
-		_apply(object_id)
+		var id: String = event.object_id
+		if blocked.has(id) or (in_scope.is_valid() and not in_scope.call(event)):
+			blocked[id] = true
+			keep.append(event)
+		else:
+			delta[id] = event.before
+			first = event
+	if clearance.is_valid() and not clearance.call(delta): return false
+	before_rewind.emit(&"sector",delta.keys())
+	_history_step(&"sector",first)
+	keep.reverse()
+	events = keep
+	for id in delta: states[id] = delta[id].duplicate(true)
+	for id in delta: _apply(id)
+	after_rewind.emit(&"sector",delta.keys())
 	save_world()
+	return true
 
 func save_world() -> bool:
 	if transient or batch_depth > 0:
@@ -144,44 +183,46 @@ func _write_world() -> bool:
 		push_error("Cannot create world save directory: %s" % err)
 		return false
 	var payload := {"progress": progress, "version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
-	var tmp := path + ".tmp"
-	var file := FileAccess.open(tmp, FileAccess.WRITE)
-	if file == null:
-		push_error("Cannot open temporary world save: %s" % FileAccess.get_open_error())
-		return false
-	file.store_string(JSON.stringify(payload))
-	file.flush()
-	var write_error := file.get_error()
-	file.close()
-	if write_error != OK:
-		return false
-	# Preserve last complete save before replacing it.
-	if not recovered_backup and FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path + ".bak")
-		var backup_error := DirAccess.copy_absolute(path, path + ".bak")
-		if backup_error != OK:
-			push_error("Cannot back up world save: %s" % backup_error)
-			return false
-	var move_error := DirAccess.rename_absolute(tmp, path)
-	if move_error != OK:
-		push_error("Cannot replace world save: %s" % move_error)
-		return false
+	if incompatible_slot: return false
+	payload.merge(extra_fields)
+	var text := JSON.stringify(payload)
+	if _decode(text).is_empty(): return false
+	# A valid primary does not authorise replacing another build's generations.
+	for ext in [".bak",".tmp"]:
+		_read_valid_save(path+ext)
+		if incompatible_slot: return false
+	var previous := ""
+	if FileAccess.file_exists(path):
+		previous = FileAccess.get_file_as_string(path)
+		if _decode(previous).is_empty():
+			if incompatible_slot or not FileAccess.file_exists(path+".bak"): return false
+			var backup := FileAccess.get_file_as_string(path+".bak")
+			if _decode(backup).is_empty() or Atomic.preserve(path,backup)!=OK: return false
+			previous = ""
+	if Atomic.store(path, text, previous)!=OK: return false
 	recovered_backup = false
 	return true
 
 func _read_valid_save(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return {}
+	if not FileAccess.file_exists(path): return {}
+	return _decode(FileAccess.get_file_as_string(path))
+
+func _valid_state(value: Variant) -> bool:
+	if not value is Dictionary: return false
+	var health = value.get("health",100.)
+	return (health is int or health is float) and is_finite(health) and value.get("destroyed",false) is bool
+
+func _decode(text: String) -> Dictionary:
 	var parser := JSON.new()
-	if parser.parse(file.get_as_text()) != OK:
+	if parser.parse(text) != OK:
 		return {}
 	var parsed = parser.data
 	if not (parsed is Dictionary):
 		return {}
-	if parsed.get("version") != FORMAT_VERSION or parsed.get("sector", "") != sector_id:
+	if parsed.has("version") and parsed.version!=FORMAT_VERSION:
+		incompatible_slot = true
+		return {}
+	if not parsed.has("version") or parsed.get("sector", "") != sector_id:
 		return {}
 	if not (parsed.get("states", null) is Dictionary) or not (parsed.get("events", null) is Array):
 		return {}
@@ -194,12 +235,13 @@ func _read_valid_save(path: String) -> Dictionary:
 		return {}
 	for records in [parsed.states, parsed.get("baseline", {})]:
 		for state in records.values():
-			if not state is Dictionary:
+			if not _valid_state(state):
 				return {}
 	for event in parsed.events:
-		if not event is Dictionary or not event.get("object_id") is String or not event.get("before") is Dictionary:
+		if not event is Dictionary or not event.get("object_id") is String or not _valid_state(event.get("before")):
 			return {}
-		if event.has("after") and not event.after is Dictionary:
+		# Rollover must be able to advance the checkpoint (both historical writers supply after).
+		if not _valid_state(event.get("after")):
 			return {}
 	return parsed
 
@@ -207,13 +249,21 @@ func load_world() -> bool:
 	if transient:
 		return false
 	var path := _save_path()
+	incompatible_slot = false
 	var parsed = _read_valid_save(path)
 	recovered_backup = false
-	if parsed.is_empty():
+	if parsed.is_empty() and not incompatible_slot:
 		parsed = _read_valid_save(path + ".bak")
 		recovered_backup = not parsed.is_empty()
-	if parsed.is_empty():
-		return false
+	if parsed.is_empty() and not incompatible_slot:
+		parsed = _read_valid_save(path+".tmp")
+		if not parsed.is_empty() and DirAccess.rename_absolute(path+".tmp",path)!=OK:
+			save_failed = true
+			return false
+	if parsed.is_empty(): return false
+	extra_fields = parsed.duplicate()
+	for key in ["progress","version","sector","states","baseline","events","next_event_id"]:
+		extra_fields.erase(key)
 	progress = parsed.get("progress", {})
 	states = parsed.states
 	baseline = parsed.get("baseline", {})
@@ -226,7 +276,16 @@ func load_world() -> bool:
 			baseline[object_id] = states[object_id].duplicate(true)
 	events.assign(parsed.events)
 	next_event_id = maxi(1, int(parsed.get("next_event_id", 1)))
+	# Earlier slots sometimes missed the counter or individual IDs.
+	var previous := 0
+	for event in events:
+		var value = event.get("id")
+		if not (value is float or value is int) or not is_finite(value) or int(value)<=previous:
+			event.id = previous+1
+		previous = int(event.id)
+	next_event_id = maxi(next_event_id,previous+1)
+	_trim_history()
 	for object_id in objects:
 		_apply(object_id)
+	slot_loaded.emit()
 	return true
-

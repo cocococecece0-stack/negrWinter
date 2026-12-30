@@ -20,6 +20,7 @@ const COLORS := Plan.COLORS
 const HEIGHTS := Plan.HEIGHTS
 const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,0,36),Vector3(-11,0,32),Vector3(11,0,22),Vector3(-11,0,36),Vector3(12,0,28),Vector3(-11,0,26),Vector3(0,0,18),Vector3(0,0,12)]
 const STEP := 100.0
+const SEAM_MARGIN := 2.0
 var tiles := {}
 var horizon := preload("res://native/horizon/stream.gd").new()
 var _last_eye := Vector3.INF
@@ -62,6 +63,7 @@ func canal_open() -> bool:
 
 const Journey = preload("res://native/transport/journey.gd")
 var journey: Journey
+var bus:=preload("res://native/transport/relay_bus.gd").new()
 var active := false
 var found_aurelia := false
 const Scan = preload("res://native/street_finish.gd")
@@ -70,7 +72,10 @@ func configure(owner_scene):
 	scene = owner_scene
 	journey = Journey.new()
 	add_child(journey)
-	add_child(preload("res://native/transport/service.gd").new())
+	var traffic:=preload("res://native/transport/service.gd").new()
+	add_child(traffic)
+	bus.install(self,traffic)
+	add_child(bus)
 	add_child(preload("res://native/living/residents.gd").new())
 	tower_material.shader = preload("res://native/morozov_blocks.gdshader")
 	masonry.shader = tower_material.shader
@@ -310,7 +315,12 @@ func _build(key: Vector2i):
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
 func stream(p: Vector3):
+	# Retain the loaded side of each seam through a short turn. The 5×5
+	# neighbourhood covers both sides. Warps still resolve in one pass.
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
+	if next!=center:
+		if absf(p.x-center.x*STEP)<STEP*.5+SEAM_MARGIN: next.x=center.x
+		if absf(p.z-center.y*STEP)<STEP*.5+SEAM_MARGIN: next.y=center.y
 	if next == center: return
 	# A jump of five tiles leaves no shared cell between the two 5 × 5 grids.
 	# Keep meshes shared on every walking seam, release them on long transfers.
@@ -331,11 +341,16 @@ func stream(p: Vector3):
 			var key := center+Vector2i(x,y)
 			if not tiles.has(key): _build(key)
 	if line:
+		# Two local hops before _process can restore the centre but replace
+		# edge cells. Rebind water strips to this exact set of live tiles.
+		line.get_node("Surfaces").grid._collect(self)
 		for yard in line.yards: yard.terminal.sync_cell()
 	horizon.move(center)
 
 func travel(i: int, arrival:=Vector3.INF) -> bool:
 	if (country.driving() or country.rail.riding) and not country.crossing: return false
+	if bus.riding and not bus.transfer: return false
+	if bus.waiting: bus.waiting=false
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
 	if is_instance_valid(chapter):
@@ -354,7 +369,12 @@ func travel(i: int, arrival:=Vector3.INF) -> bool:
 		remove_child(night_city)
 		night_city.queue_free()
 		night_city = null
-	if is_instance_valid(line):
+	# Re-selecting the canal in this visit only moves the player. Keep the
+	# express, its sky and station bindings unless a save/rewind changed power.
+	var data: Dictionary = scene.world.progress
+	var local_canal: bool = (i==9 and is_instance_valid(line)
+		and line.grid==data.get(Line.KEY,0) and line.machines==data.get(Line.Yard.KEY,0))
+	if is_instance_valid(line) and not local_canal:
 		remove_child(line)
 		line.queue_free()
 		line = null
@@ -365,8 +385,8 @@ func travel(i: int, arrival:=Vector3.INF) -> bool:
 	district = i
 	aurelia = i == 8
 	xinhai = i == 9
-	if xinhai:
-		canal.restore(scene.world)
+	if xinhai: canal.restore(scene.world)
+	if xinhai and not local_canal:
 		line = Line.new()
 		line.name = "CanalExpress"
 		add_child(line)
@@ -395,11 +415,16 @@ func travel(i: int, arrival:=Vector3.INF) -> bool:
 		night_city.setup(self,arrival.is_finite())
 	scene.get_node("Snowfall").visible = not aurelia and not xinhai and i!=10
 	scene.get_node("Snowfall").particles.restart()
-	scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
+	if not local_canal:
+		scene.get_node("Weather").set_weather(1 if night_city else 0 if aurelia or xinhai else int(scene.world.progress.get("weather",0)))
 	if xinhai: canal.update(self,p)
 	journey.resume.call_deferred(i)
 	if aurelia: chapter.lighting(scene.world.progress.get("aurelia_night",false)==true,false)
 	seconds = 0
+	# Settle the input context before accepting any post-arrival touches.
+	# A deferred HUD refresh would otherwise clear the first new gesture.
+	var pad = scene.get_node_or_null("TouchControls")
+	if pad and pad.overlay and not country.crossing: pad.overlay.sync(true)
 	return true
 
 func _process(_delta: float):
@@ -457,6 +482,9 @@ func _physics_process(dt: float):
 
 func status() -> String:
 	if country.outside: return country.blocked if country.blocked else "Межгород · Свободный путь"
+	if bus.riding: return "Автобус · "+NAMES[bus.destination]+" · "+str(ceili(bus.TOTAL-bus.elapsed))+" с"
+	if bus.waiting and bus.nearby(): return "Ждём автобус · "+NAMES[bus.destination]+" · M для отмены"
+	if bus.nearby() and seconds<=0.: return NAMES[district]+" · Остановка · M для выбора рейса"
 	if night_city: return night_city.status(scene.player)
 	if xinhai: return canal.status(scene.player,self)
 	var title := str(NAMES[district])

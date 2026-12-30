@@ -21,23 +21,25 @@ func reset():
 
 func surface(p: Vector3, climate) -> StringName:
 	var air = climate.state
+	var sheltered: bool = climate.canopy.covers_step(climate.scene,p)
 	match region:
 		0:
-			if climate.indoors: return &"wood"
+			if sheltered:
+				return &"wood" if climate.canopy.hall(p) else &"stone"
 			if p.y>.41: return &"stone"
 			if air.ice>.24 and air.snow_cover<.51: return &"ice"
 			if air.slush>.35: return &"wet"
 			return &"snow"
 		1:
-			if climate.canopy.blocked: return &"stone"
+			if sheltered: return &"stone"
 			return &"wet" if air.wetness>.38 else &"stone"
 		2:
 			var cell := Vector2(wrapf(p.x,-50.,50.),p.z)
 			if p.y<-.31 and absf(cell.y)<10.: return &"water"
 			if p.y>3.2 and absf(cell.x+26.)<10. and absf(absf(cell.y)-20.)<2.: return &"wood"
 			if absf(cell.x-32.)<7. and absf(absf(cell.y+300.)-7.)<1.72: return &"wood"
-			return &"wet" if not climate.canopy.blocked and air.wetness>.4 else &"stone"
-	return &"stone" if climate.canopy.blocked or air.wetness<.68 else &"wet"
+			return &"wet" if not sheltered and air.wetness>.4 else &"stone"
+	return &"stone" if sheltered or air.wetness<.68 else &"wet"
 
 # Query side of the vehicle adapter. Read-only even for a high-rate caller.
 # Components are loose cover, slush, ice and retained film.
@@ -94,7 +96,7 @@ func update(climate, dt: float):
 		left = not left
 		var type := surface(foot,climate)
 		var power := 1. if landing else clampf(.41+.067*speed,.42,1.)
-		if region==0 and not climate.canopy.blocked:
+		if region==0 and type in [&"snow",&"ice",&"wet"]:
 			var substrate := surface_profile(foot,player.get_floor_normal())
 			if substrate!=Vector4.ZERO:
 				var side := 1. if left else -1.

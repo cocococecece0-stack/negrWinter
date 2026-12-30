@@ -5,6 +5,7 @@ static func dress(body: Node3D, block: Transform3D, zone: int, variant: int, hei
 	var kit = preload("res://native/architecture_identity/batches.gd").attach(body,"aurelia")
 	if kit==null: return
 	kit.guard = weakref(guard)
+	preload("res://native/urban_art/streetworks.gd").avenue(kit,body,block,zone,variant,height)
 	preload("res://native/urban_art/curb.gd").avenue(kit,body,zone)
 	var side := (variant+1)%2
 	var bay := block*Transform3D(Basis(Vector3.UP,side*PI*.5),Vector3.ZERO)
@@ -22,9 +23,24 @@ static func dress(body: Node3D, block: Transform3D, zone: int, variant: int, hei
 			crest = "SkyGate"
 			roof.origin = bay*Vector3(0.,height,9.11)
 		kit.place(body,crest,roof.scaled_local(Vector3(1.,.79+variant*.115,1.)),290.)
+	# Pier position follows the outermost module division, not the
+	# carriageway. Keep the raised gallery floor entirely free.
+	var lot = body.get_meta("parcels")[2*int(block.origin.x>0.)+int(block.origin.z>0.)]
+	if not lot.entrance and lot.datum()==0. and zone==2:
+		var w := 2.
+		var pillar := bay.translated_local(Vector3(hand*(10.-w),0.,10.))
+		kit.place(body,"ArcadeShoe",pillar,76.)
 	match zone:
 		0:
-			kit.place(body,"Marquee",bay.translated_local(Vector3(0.,5.37,10.)),132.)
+			# Match CityFronts' rotated door grid. Its index differs from
+			# skyline.style by two because one uses the negative Z quadrant.
+			var centre := -3.75 if variant<2 else 1.25
+			var head := bay.translated_local(Vector3(centre,5.37,10.))
+			if variant%2 and not lot.entrance:
+				kit.place(body,"Fanlight",head,99.)
+			else:
+				var width := .71 if variant<2 else .94
+				kit.place(body,"Marquee",head.scaled_local(Vector3(width,.81,1.)),132.)
 			var low := 6.3
 			while low+9.45<=height+.01:
 				for s in [-1.,1.]:

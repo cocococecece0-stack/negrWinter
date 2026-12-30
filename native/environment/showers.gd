@@ -1,5 +1,7 @@
 extends RefCounted
 const Profile = preload("res://native/morozov_visual_profile.gd")
+var exposure := 1.
+var previous := Vector3.INF
 var night: GPUParticles3D
 var drizzle: GPUParticles3D
 
@@ -28,11 +30,16 @@ func _shower(parent) -> GPUParticles3D:
 	parent.add_child(rain)
 	return rain
 
-func apply(climate, eye: Vector3):
+func apply(climate, eye: Vector3, dt := 0.):
 	var scene = climate.scene
 	var city = scene.districts
 	var velocity: Vector2 = climate.wind_velocity
-	var exposed := 0. if climate.canopy.blocked else 1.
+	# Cut emission immediately under a real roof. Ease back in on exit.
+	if climate.canopy.blocked: exposure = 0.
+	elif previous.distance_squared_to(eye)>100.: exposure = 1.
+	else: exposure = move_toward(exposure,1.,dt*3.6)
+	previous = eye
+	var exposed := smoothstep(0.,1.,exposure)
 	var drops: GPUParticles3D
 	if drizzle and climate.state.region!=0 and drizzle.visible:
 		drizzle.hide()
