@@ -111,6 +111,7 @@ static func crest(zone: int) -> ArrayMesh:
 				m.face(d,c,b,a,IRON,K.METAL)
 				m.beam(d,c,.32,.47,ALLOY)
 				m.beam(a,d,.29,.54,ALLOY)
+	preload("res://native/urban_art/roofscape.gd").terrace(m,zone)
 	return m.bake()
 
 # Distinct bases to the street columns and falsework above open arcades.

@@ -134,22 +134,22 @@ static func clock_face(m: M, p: Vector3, far: bool):
 	m.beam(p+z*.168,p+Vector3(.84,1.45,.168),.217,.041,rim)
 	m.wheel(p+z*.23,.218,.21,alloy,M.METAL,12)
 
-# Arcades spring from the same 11 m bays. Stepped archivolts at the archive,
-# split voussoirs on the fault and shallow, continuous bands in the cloister.
-static func haunch(m: M, at: Vector3, court: int, j: int, rise: float):
+# Short fan capitals, backed by the full depth arch. Keep the tightest
+# court within 6400 triangles including its hanging bells and two gates.
+static func haunch(m: M, at: Vector3, court: int, j: int):
 	var saved := m.fine_detail
 	m.fine_detail = true
 	for side: float in [-1.,1.]:
-		var pad := at+Vector3(4.23*side,-.36,0)
-		m.taper(pad,.21,.69,.91,M.SLATE,M.STONE,8)
-		m.taper(pad+Vector3.UP*.21,.15,.91,.89,M.ASHLAR,M.STONE,8)
-		var skew := side*.51 if court==2 else 0.
-		var spring := at+Vector3(side*3.27,rise*.73+skew,.13)
-		var head := at+Vector3(side*4.92,rise+(.8 if court==1 else .21)+skew,.13)
-		m.beam(spring,head,.46,.94,M.SLATE,M.STONE)
-		m.beam(head,at+Vector3(side*4.91,-.13,.13),.48,.98,M.ASHLAR,M.STONE)
-		if court==1 or (court==2 and (side>0.)==(j%2==1)):
-			m.pinnacle(head,.85,2.95 if court==1 else 1.38)
-		elif court==0:
-			m.taper(head,.71,.48,.16,M.BRONZE,M.METAL,6)
+		var foot := at+Vector3(4.27*side,-.48,.98)
+		var width: float = [.64,.82,.73][court]
+		var angle := .2*side if court==2 and j%2==0 else 0.
+		var cap := foot+Vector3(angle,.45,0)
+		for i in 4:
+			var a := PI*.25*(i-2)
+			var b := a+PI*.25
+			var u := Vector3(sin(a),0,cos(a))
+			var v := Vector3(sin(b),0,cos(b))
+			m.face(foot+u*.36,foot+v*.36,cap+v*width,cap+u*width,M.ASHLAR,M.STONE)
+		m.face(cap+Vector3(-width,0,.45),cap+Vector3(width,0,.45),
+				cap+Vector3(width,.09,.45),cap+Vector3(-width,.09,.45),M.BRONZE,M.METAL)
 	m.fine_detail = saved

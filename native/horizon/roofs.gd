@@ -56,6 +56,7 @@ static func crown(area: int) -> ArrayMesh:
 				m.taper(Vector3(x,0,3.),h,1.72,1.24,BRICK,Kit.PAINT,6)
 				m.taper(Vector3(x,h,3.),h,1.24,.78,STONE,Kit.PAINT,6)
 				m.taper(Vector3(x,0,-4.),2.64,2.1,1.3,ZINC,Kit.METAL,5)
+	preload("res://native/urban_art/roofscape.gd").winter(m,area,false)
 	return m.bake()
 
 # A single trussed bay, oriel or structural return per street elevation.

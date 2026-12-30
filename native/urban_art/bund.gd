@@ -18,6 +18,7 @@ static func zone(z: int) -> int:
 static func cap(region: int, second: bool) -> ArrayMesh:
 	var m := K.new()
 	m.lod_error = .16
+	preload("res://native/urban_art/roofscape.gd").canal(m,region,second)
 	if region==2:
 		# Paired or continuous sawtooth service lights. Clerestories
 		# slope back into the building. The long side is rolled flashing.
