@@ -194,7 +194,11 @@ func _run():
 		for point in arg("point","north").split(","):
 			if point=="ride": await drive()
 			else: await sample(point)
+	if live: RenderingServer.force_sync()
 	game.queue_free()
 	await wait(6)
+	if live:
+		RenderingServer.force_draw(false)
+		RenderingServer.force_sync()
 	print("ROUTE_OK")
 	quit()

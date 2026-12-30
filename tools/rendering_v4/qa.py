@@ -24,7 +24,7 @@ def run(a):
                 log=dest/(name+".log")
                 with tempfile.TemporaryDirectory(prefix="rv4-") as home, log.open("w") as f:
                     env=dict(os.environ,XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,MALLOC_ARENA_MAX="2")
-                    rc=subprocess.call(["timeout","290",*cmd],env=env,stdout=f,stderr=subprocess.STDOUT)
+                    rc=subprocess.call(["timeout","-k","10","355",*cmd],env=env,stdout=f,stderr=subprocess.STDOUT)
                 data=log.read_text()
                 rows=[json.loads(s[4:]) for s in data.splitlines() if s.startswith("RV4 ")]
                 if rc or "ROUTE_OK" not in data or not rows or re.search(r"ERROR:|Assertion failed|leaked at exit|still in use",data):

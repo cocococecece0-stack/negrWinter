@@ -11,6 +11,7 @@ var quality
 var omit:=""
 var rewind:=0.
 var last_zone:=-1
+var gate:=-1
 var fx
 var muted:=false
 
@@ -22,6 +23,9 @@ func _ready():
 	quality=ULTRA if RenderingServer.get_current_rendering_method()=="forward_plus" else HIGH
 	light.quality=quality
 	library.quality=quality
+	fx=preload("effects.gd").new()
+	add_child(fx)
+	fx.build(quality)
 	if climate:
 		host.world.history_step.connect(_history)
 		climate.contact.footfall.connect(_step)
@@ -61,8 +65,9 @@ func _step(surface:StringName,at:Vector3,strength:float):
 		cue("dust" if surface==&"snow" else "splash",at,at+Vector3.UP*.32)
 
 func cue(kind:StringName,from:Vector3,to:Vector3) -> bool:
-	if not fx or omit=="effects": return false
+	if not fx or omit=="effects" or (omit=="particles" and kind in [&"splash",&"dust"]): return false
 	if kind in [&"echo",&"macro"]: rewind=1.
+	fx.gain=.17 if muted else quality.flash_scale
 	if not fx.start(kind,from,to): return false
 	audio_cue.emit(kind,to)
 	return true
@@ -83,12 +88,21 @@ func _process(dt:float):
 	if omit!="materials":
 		library.update(light,foot,rewind,climate.state.ice if climate else 0.)
 	else: library.queued.clear()
-	if fx: fx.advance(dt,self)
+	if not climate:
+		var near:=-1
+		for idx in host.city.gates.size():
+			var at:Vector3=host.city.gates[idx]+Vector3.UP*3.5
+			if idx not in host.seals and at.distance_squared_to(host.hero.position)<25.*25.:
+				near=idx
+				if near!=gate: cue("gate",at,at)
+				break
+		gate=near
+	if fx and omit!="effects": fx.advance(dt,self)
 
 func report()->Dictionary:
 	return {"bound":library.links.size(),"materials":library.entries.size(),"domains":str(library.counts),
 		"phase":light.mix_state.phase,"exposure":light.mix_state.exposure,"wet":light.mix_state.wet,
-		"rewind":rewind,"profile":quality.resource_path.get_file(),"effects":fx.active if fx else 0}
+		"rewind":rewind,"profile":quality.resource_path.get_file(),"drops":fx.visible_drops if fx else 0,"effects":fx.active if fx else 0}
 
 func _exit_tree():
 	var tree=get_tree()
