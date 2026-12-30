@@ -21,6 +21,7 @@ var cached := {}
 var opened := {}
 var confirm := -1
 var hint := ""
+var before_commit := 0.
 var witness
 var start_pose := Transform3D.IDENTITY
 var fov := 0.
@@ -499,7 +500,11 @@ func _noctis(id: String):
 				mark="Знак погас. Начни от "+("воска" if proof else "огня")
 			_goal("Звонница · след %d/3. %s. Встань у метки."%[beat+1,mark],point)
 			cues.show_at(point+Vector3.UP*.38,mark+"   /   "+str(beat+1))
-			if _near(point,1.8): _give("peal","Ответить звоном","peal" if proof else "front")
+			for local in 3:
+				if not _near(strike_point(tower,local),1.8): continue
+				_give("peal",["Отклик фонаря","Отклик часов","Отклик пресса"][local],"peal" if proof else "front")
+				cached.tile=local
+				break
 	elif id=="rift":
 		if night.court==1 and p.position.y>23.:
 			_goal("Спустись к печатям.",tower.to_global(tower.LAND+Vector3.UP*tower.UP))
@@ -612,7 +617,7 @@ func _process(dt: float):
 		if not witness.seated:
 			witness.transform = start_pose*Transform3D(Basis(Vector3.UP,yaw*.45*u),Vector3.ZERO)
 		witness._apply(minf(dt,.05))
-	if opened.event=="credits" or confirm>=0: game.get_node("TouchControls").overlay.queue_redraw()
+	if (opened.event=="credits" and pose_age<1.6) or (confirm>=0 and pose_age-before_commit<.5): game.get_node("TouchControls").overlay.queue_redraw()
 
 func cancel():
 	if opened.is_empty(): return
@@ -648,7 +653,9 @@ func _effect(id: String, choice: int):
 		"coach","late":
 			city.chapter.set_rain(id=="late" or choice==0)
 		"lantern": city.line.sky.select(3 if choice==0 else 1)
-		"crossing": city.line.sky.select(2 if choice==0 else 3)
+		"crossing":
+			city.line.sky.select(2 if choice==0 else 3)
+			if is_instance_valid(companion): companion.join(choice==0)
 		"express": city.line.sky.select(3 if choice==1 else 1)
 		"shift": city.line.sky.select(0 if choice==1 else 1)
 		"press": game.get_node("Climate").noctis_mode = 2 if choice==0 else 1
@@ -685,6 +692,14 @@ func answer(number: int, accept := false) -> bool:
 		if event!=cached.event:
 			hint = "Сцена изменилась. Вернись к свидетелю."
 			return false
+	if event=="peal":
+		# A right answer given at the wrong plate cannot ring it remotely.
+		var needed:=int(memory.data.sequence)
+		if memory.pick("press")==1: needed=2-needed
+		if number==needed and number!=cached.tile:
+			hint="Под ногами другой знак. Посмотри на оттиск у края."
+			gallery.miss()
+			return false
 	if event=="signal" and number!=memory.pick("lantern"):
 		hint = "Никто не вышел. Вспомни знак с воды. Он записан в билете."
 		return false
@@ -697,8 +712,11 @@ func answer(number: int, accept := false) -> bool:
 	if E.CHOICES[event].size()>1 and event!="peal":
 		if not accept or confirm!=number:
 			confirm = number
+			before_commit=pose_age
 			hint = consequence(event,number)
 			return false
+	if event in ["archive","rift","shift","passenger"] and pose_age-before_commit<.32:
+		return false
 	var line: String = opened.line
 	if event=="archive":
 		if not city.chapter.use(number==1) or city.chapter.stage!=3:

@@ -70,6 +70,9 @@ func perform(cmd: PackedStringArray) -> bool:
 	match cmd[0]:
 		"go": return await step_to(float(cmd[1]),float(cmd[2]),float(cmd[3]) if cmd.size()>3 else .23)
 		"look": await face(Vector3(float(cmd[1]),float(cmd[2]),float(cmd[3])))
+		"crew":
+			assert(story.companion.landed and story.companion.along>5.)
+			print("QUAY passenger ",story.companion.along," m from ramp")
 		"map": await map_button(int(cmd[1]))
 		"relay":
 			var goal: Vector3 = c.relay(c.district)

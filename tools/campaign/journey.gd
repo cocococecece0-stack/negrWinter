@@ -245,6 +245,8 @@ func say(event: String, choice:=0, cancel_first:=false):
 			await button("NO")
 			assert(story.confirm<0 and frozen==JSON.stringify(save.data))
 			await button("CH"+str(choice))
+		if event in ["archive","rift","shift","passenger"]:
+			await frames(ceili(.36*rate))
 		await button("KEEP")
 	assert(not paused and ui.sheet=="" and story.opened.is_empty() and pad.touches.is_empty())
 	if event!="visit" and save.id()!=before:

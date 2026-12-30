@@ -129,6 +129,9 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		if inspection.kind!="":
 			inspection.draw(self,ui,q,w,language=="en")
 			return
+		if ticket.opened.event=="credits":
+			_credits(ui,q,w,en,m)
+			return
 		var key: String = ticket.opened.line
 		var line: Array = L.LINES[key]
 		G.text(ui,q+Vector2(32,132),(EN.NAMES if en else E.PEOPLE)[line[0]]+"   /   "+_title(m.id()),w-60,23,G.GOLD)
@@ -141,6 +144,11 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		_say(ui,q,w,333,EN.line_hint(ticket,key) if en else hint,2)
 		var labels: Array = ticket.answers(language)
 		if ticket.confirm!=-1:
+			if ticket.opened.event in ["archive","rift","passenger","shift"] and ticket.pose_age-ticket.before_commit<.32:
+				var f: float=(ticket.pose_age-ticket.before_commit)/.32
+				ui.draw_rect(Rect2(q+Vector2(32,440),Vector2((w-64)*f,3)),G.GOLD)
+				_row(ui,q,w,463.,["NO"],["Change choice" if en else "Изменить выбор"])
+				return
 			_row(ui,q,w,420.,["KEEP","NO"],["Confirm · "+str(labels[ticket.confirm]),"Change choice"] if en else ["Закрепить · "+str(labels[ticket.confirm]),"Изменить выбор"])
 		else: _row(ui,q,w,420.,["CH0","CH1","CH2"].slice(0,labels.size()),labels)
 		return
@@ -177,3 +185,22 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		replay_index = clampi(replay_index,0,log.size()-1)
 		_row(ui,q,w,428.,["REWIND_LINE","PLAY_LINE","RELAX"],["‹ %d / %d"%[replay_index+1,log.size()],
 			_title(log[replay_index].scene),("No timer" if not m.data.relaxed else "Timed") if en else ("Без таймера" if not m.data.relaxed else "С таймером")])
+
+func _credits(ui,q,w,en: bool,m):
+	var end := int(m.pick("rift"))
+	var note: String=(["22:38   /   Lika on the platform","22:37   /   Tea for two","07   /   Six voices, one arrival"] if en else ["22:38   /   Лика на платформе","22:37   /   Чай на двоих","07   /   Шесть голосов, одно прибытие"])[end]
+	G.text(ui,q+Vector2(28,139),"RETURN TICKET" if en else "ОБРАТНЫЙ БИЛЕТ",w-56,32,G.GOLD,true)
+	G.text(ui,q+Vector2(28,185),note,w-56,22,G.PEARL,true)
+	var names:=["Semyon","Vera","Jun","Ruta"] if en else ["Семён","Вера","Цзюнь","Рута"]
+	var cities:=["Morozov","Aurelia","Xinhai","Noctis"] if en else E.ACTS
+	var spacing: float=(w-110.)/4.
+	for i in 4:
+		var at: Vector2=q+Vector2(55.+spacing*(.5+i),269.)
+		if i<3: ui.draw_line(at,at+Vector2.RIGHT*spacing,Color("8b846a"),2.)
+		var lit: bool=ticket.pose_age>=.38*i
+		ui.draw_circle(at,6.,G.GOLD if lit else Color("8b846a"))
+		G.text(ui,at-Vector2(spacing*.5,29.),cities[i],spacing,17,G.PEARL,true)
+		G.text(ui,at+Vector2(-spacing*.5,28.),names[i],spacing,21,G.GOLD if lit else G.PEARL,true)
+	G.text(ui,q+Vector2(28,350),"Lika    ·    Father    ·    Courier    /    Orra" if en else "Лика    ·    Отец    ·    Курьер    /    Орра",w-56,20,G.PEARL,true)
+	G.text(ui,q+Vector2(28,388),"negrWinter    /    Tide Hour" if en else "negrWinter    /    Час прилива",w-56,17,G.GOLD,true)
+	_row(ui,q,w,431.,["CH0"],["Free play" if en else "В свободный мир"])

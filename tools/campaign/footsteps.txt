@@ -108,6 +108,9 @@ wait 3.5
 talk signal 1
 talk crossing
 go 12026 -13
+go 12038 -13
+wait 3
+crew
 go 12100 -13
 go 12100 -18
 go 12100 13
@@ -207,6 +210,8 @@ go 16150 28
 go 16158 28
 go 16158 21.5
 use
+go 16155 17.5
+talk peal
 go 16155 25.5
 talk peal 2
 go 16158 21.5

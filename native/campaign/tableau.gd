@@ -12,6 +12,7 @@ const RED = Color("a74738")
 var d
 var beat := ""
 var elapsed := 0.
+var age := 0.
 var lamp := OmniLight3D.new()
 var model: MeshInstance3D
 var player: Node3D
@@ -88,7 +89,7 @@ func _prop(kind: String, at: Vector3):
 			"window":
 				# Fit the existing 1.91 m west opening. Two enamel cups on the sill.
 				for x in [-.47,.47]:
-					m.box(Vector3(x,0,-.15),Vector3(.92,1.37,.012),Color("a66735"),Kit.LIGHT)
+					m.box(Vector3(x,0,-1.92),Vector3(.92,1.37,.012),Color("a66735"),Kit.LIGHT)
 				for x in [-.94,0.,.94]:
 					m.box(Vector3(x,0,-.1),Vector3(.045,1.38,.1),INK,Kit.METAL)
 				m.box(Vector3(0,.34,-.08),Vector3(1.88,.035,.12),INK,Kit.METAL)
@@ -222,6 +223,9 @@ func miss():
 
 func _physics_process(dt):
 	if not is_instance_valid(player) or d.game.leaving: return
+	age+=dt
+	# Do not start an actor or its sound during a scene handoff.
+	if age<.09 or d.game.world.transient: return
 	_reaction(dt)
 	var next := _scene()
 	if next!=beat:
@@ -253,7 +257,7 @@ func _physics_process(dt):
 			var short: bool=d.memory.pick("lantern")==1
 			var on: bool=t>.26 and t<.78 and ((phase<.18 or (phase>.34 and phase<.52)) if short else phase<.75)
 			if on and flash==0.: d.cues.play("dot" if short else "long")
-			model.transparency=0. if on else .64
+			model.visible=on
 			flash=float(on)
 			_place(model.position+Vector3.UP*.19,2.7*flash)
 		"offer","left","away":
