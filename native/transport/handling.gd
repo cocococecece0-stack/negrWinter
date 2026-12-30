@@ -16,6 +16,17 @@ var braking := false
 var rear_lock := 0.
 var suspension := preload("suspension.gd").new()
 
+# Expedition vehicles can read the same contact classifier as the
+# pedestrian. The opening boulevard has no Climate node and its own rain.
+static func surface_at(climate, at: Vector3, wet: bool, fallback: Road) -> Road:
+	if is_instance_valid(climate):
+		match climate.contact.surface(at,climate):
+			&"ice": return Road.ICE
+			&"snow": return Road.SNOW
+			&"wet": return Road.RAIN
+			_: return Road.ASPHALT
+	return Road.RAIN if wet and fallback==Road.ASPHALT else fallback
+
 func reset():
 	pedal = 0.
 	slip = 0.

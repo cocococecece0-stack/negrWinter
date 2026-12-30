@@ -27,32 +27,60 @@ func _run():
 	assert(car.damp and absf(car.blades[0].rotation.z)<.002)
 	game.city.solids.pop_back()
 	var patch_count := 0
-	for hz in [30,60]:
-		for surface in [1,2,3,0]:
-			car.park()
-			car.position = Vector3(3.5,-.007,23.)
-			car.occupied = true
-			car.velocity = 13.
-			car.surface = surface
-			var expected: bool = surface in [1,2]
-			for i in hz*2: car.step(1./hz,Vector3.FORWARD,false,true,surface==1)
-			var wake = spring.wake
-			assert(wake.visible==expected)
-			if expected:
-				assert(wake.multimesh.visible_instance_count==64)
-				patch_count+=1
-				if DisplayServer.get_name()!="headless":
-					for j in 64:
-						var at: Vector3 = wake.multimesh.get_instance_transform(j).origin
-						assert(absf(at.y-spring.height(at)-.008)<.002)
-						var payload: Color = wake.multimesh.get_instance_custom_data(j)
-						assert(is_equal_approx(payload.g,float(surface==2)))
-			wake._process(3.01)
-			assert(not wake.visible and wake.multimesh.visible_instance_count==0)
+	for id in car.Catalog.Fleet.size():
+		car.Catalog.mount(car,id)
+		car.position = Vector3(3.5,-.007,23.)
+		car.occupied = true
+		game.city.solids.append([canopy,game])
+		for i in 75: game.drive(1./60.,Vector3.ZERO,true,false)
+		assert(car.coach.covered and car.coach.film==0.)
+		game.city.solids.pop_back()
+		for i in 75: game.drive(1./60.,Vector3.ZERO,true,false)
+		assert(not car.coach.covered and car.coach.film==1.)
+		for hz in [30,60]:
+			for surface in [1,2,3,0]:
+				car.park()
+				car.position = Vector3(3.5,-.007,23.)
+				car.occupied = true
+				car.velocity = 13.
+				car.surface = surface
+				var expected: bool = surface in [1,2]
+				for i in hz*2: car.step(1./hz,Vector3.FORWARD,false,true,surface==1)
+				var wake = spring.wake
+				assert(wake.visible==expected)
+				if expected:
+					assert(wake.multimesh.visible_instance_count==64)
+					patch_count+=1
+					if DisplayServer.get_name()!="headless":
+						for j in 64:
+							var at: Vector3 = wake.multimesh.get_instance_transform(j).origin
+							assert(absf(at.y-spring.height(at)-.008)<.002)
+							var payload: Color = wake.multimesh.get_instance_custom_data(j)
+							assert(is_equal_approx(payload.g,float(surface==2)))
+				wake._process(3.01)
+				assert(not wake.visible and wake.multimesh.visible_instance_count==0)
 	car.park()
-	assert(not car.coach.rain.playing and patch_count==4)
+	assert(not car.coach.rain.playing and patch_count==32)
+	# Exercise the expedition's actual contact classifier with independent
+	# air mass inputs. No expedition controller runs on the opening avenue.
+	var climate = preload("res://native/environment/climate.gd").new()
+	# These two nodes are normally parented by Climate._ready().
+	climate.add_child(climate.spray)
+	climate.add_child(climate.sound)
+	climate.contact.region = 0
+	car.climate = climate
+	car.occupied = true
+	for expected in [2,3,1,0]:
+		climate.state.snow_cover = 1. if expected==2 else .1
+		climate.state.ice = 1. if expected in [2,3] else 0.
+		climate.state.slush = .7 if expected==1 else 0.
+		if expected==0: climate.contact.region = 1
+		car.step(1./30.,Vector3.ZERO,true,false,false)
+		assert(car.road_contact==expected)
+	car.climate = null
+	climate.free()
 	game.free()
 	for i in 5: await process_frame
 	OS.delay_msec(150)
-	print("PASS cabin cover, water film, stopped rain voice, rear tyre ring and expiry on four surfaces at 30/60Hz")
+	print("PASS eight chassis, expedition contact profiles, cabin cover, water film, stopped rain voice, rear tyre ring and expiry on four surfaces at 30/60Hz")
 	quit()

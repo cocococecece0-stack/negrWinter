@@ -57,6 +57,17 @@ func _run():
 		for frame in 37: game.move(1./30.)
 		assert(game.hero.visible and not car.occupied and not car.swinging)
 	assert(speeds[1]<speeds[0] and speeds[0]<speeds[2] and speeds[2]<speeds[7])
+	# The small hatch fits. A pillar just past its nose must prevent the
+	# requested longer car from replacing it or moving the player.
+	car.park()
+	car.Catalog.mount(car,4)
+	var before: Vector3 = car.position
+	game.city.solids.append([AABB(before+Vector3(-.14,0,-2.22),Vector3(.28,2.,.06)),game])
+	assert(not car.Handling.blocked(car,before,Vector3.RIGHT,Vector3.BACK))
+	for id in [0,1,2,3,5,6,7]:
+		assert(not car.Catalog.try_model(car,id,before,0.))
+		assert(car.position==before and car.spec.key=="swiftlet")
+	game.city.solids.pop_back()
 	var legacy={"p":Vector3(3.5,0,23),"yaw":0.,"aboard":true,"view":false}
 	assert(car.restore(legacy) and car.spec.key=="pacific")
 	legacy.model="courier"

@@ -3,6 +3,7 @@ extends Node3D
 ## existing east-west street per district. The yard uses its own clear aisle.
 const Sound = preload("res://native/transport/audio.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
+const Handling = preload("handling.gd")
 const PERIOD := 212.
 const ALIGN := 3.15
 const LIMIT := 82.
@@ -278,9 +279,9 @@ func _physics_process(dt: float):
 	if not entering and absf(eye.z)>46. and (zone==0 or eye.distance_squared_to(Vector3(lane,0,cursor))>2116.) and timer<.10: return
 	var delta := minf(timer,.15)
 	timer = 0.
-	var surface: StringName = climate.contact.surface(position+Vector3(eye.x,0,0),climate) if climate else &"snow"
-	var grip := .55 if surface==&"ice" else (.88 if surface==&"wet" else .77)
-	var wet := surface==&"wet"
+	var surface := Handling.surface_at(climate,position+Vector3(eye.x,0,0),false,Handling.Road.SNOW)
+	var grip := .55 if surface==Handling.Road.ICE else (.88 if surface==Handling.Road.RAIN else .77)
+	var wet := surface==Handling.Road.RAIN
 	_shuttle(delta,eye,grip,wet)
 	for i in 2:
 		var s := 1. if i==0 else -1.

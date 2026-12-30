@@ -325,7 +325,7 @@ func _sound(dt: float):
 		car.audio.motor.volume_db = -22.+load*6.-cabin_mix*4.
 		car.audio.motor.attenuation_filter_cutoff_hz = cutoff
 	if car.audio.contact:
-		car.audio.contact.volume_db = -30.+load*13.+(4. if car.damp else 0.)-cabin_mix*6.
+		car.audio.contact.volume_db = -30.+load*13.+(4. if car.road_contact==car.Handling.Road.RAIN else 0.)-cabin_mix*6.
 		car.audio.contact.attenuation_filter_cutoff_hz = cutoff
 
 const FIT := "res://assets/transport/road/fittings/"

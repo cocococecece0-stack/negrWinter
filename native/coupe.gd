@@ -12,6 +12,8 @@ var coach: Coach=Coach.new()
 var spec: Dictionary=Coach.GT
 var handling := Handling.new()
 var surface := Handling.Road.ASPHALT
+var road_contact := Handling.Road.ASPHALT
+var climate: Node
 var audio := preload("res://native/transport/audio.gd").new()
 var convoy
 var city
@@ -192,7 +194,7 @@ func cycle(at: Vector3) -> bool:
 
 func status() -> Dictionary:
 	return {"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
-		"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"latched":not swinging and not coach.extended(),
+		"surface":road_contact,"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"latched":not swinging and not coach.extended(),
 		"case_strapped":strapped,"tray":coach.travel,"braking":handling.braking,"lamps":head[0].visible,
 		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
 		(not corridor(-1,position,false).is_empty() or not corridor(1,position,false).is_empty())}
@@ -250,6 +252,7 @@ func box_piece(p: Vector3, size: Vector3, mat: Material, parent: Node3D = self) 
 
 func configure(world):
 	city = world
+	if get_parent(): climate = get_parent().get_node_or_null("Climate")
 	position = Vector3(3.5,.03,23.0)
 	material(paint,Color("547479"),.245,.60)
 	paint.clearcoat_enabled=true
@@ -337,7 +340,8 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 		paint.roughness = .193 if wet else .245
 		paint.clearcoat_roughness = .116 if wet else .19
 		glass.roughness = .087 if wet else .115
-	var road := Handling.Road.RAIN if wet and surface==Handling.Road.ASPHALT else surface
+	road_contact = Handling.surface_at(climate,global_position,wet,surface)
+	var road := road_contact
 	var steps := maxi(1,ceili(dt*60.-.00001))
 	for i in steps:
 		var old := velocity
@@ -353,7 +357,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
-	if occupied: audio.road(self,velocity,handling.braking,wet,dt)
+	if occupied: audio.road(self,velocity,handling.braking,road==Handling.Road.RAIN,dt,spec.key=="vector")
 	coach.sync(dt)
 	for l in head:
 		l.visible = occupied
