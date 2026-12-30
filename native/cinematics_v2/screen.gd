@@ -144,7 +144,14 @@ func _draw():
 			["reduce","Меньше движения  ·  "+("да" if host.reduced else "нет")],
 			["mute","Звук  ·  "+("выкл." if host.audio.muted else "вкл.")],
 			["radio","Радио  ·  "+("выкл." if host.audio.station<0 else host.audio.WAVES[host.audio.station])],
-			["licenses","О движке и лицензиях"]]
+			["levels","Уровни звука и кадр"],["licenses","О движке и лицензиях"]]
+		if host.setting:
+			actions.clear()
+			for bus in host.audio.LEVELS:
+				var n:float=host.audio.profile.get_value("mix",bus,1.)
+				actions.append([bus,host.audio.LEVELS[bus]+"   ·   "+str(roundi(n*100.))+" %"])
+			actions.append(["bars","Кадр 21:9   ·   "+("да" if host.bars else "нет")])
+			actions.append(["levels","Готово"])
 		var dy:=minf((h-171*k)/actions.size(),73*k)
 		for j in actions.size():
 			button(actions[j][0],Rect2(x,y+150*k+dy*j,panel,dy-6*k),actions[j][1],j==0)

@@ -47,7 +47,7 @@ var releases:=0
 var previous_space:=[]
 var started:=0
 var old_zone:=-1
-var old_sky:=-1
+var headlight:=SpotLight3D.new()
 var foot_low:=[false,false]
 var flying:=false
 var serial:=0
@@ -55,13 +55,13 @@ var gate_count:=0
 var was_open:=false
 var ambience:=0.
 var licence:=ConfigFile.new()
-var saved_stage:=0
-var intro_view:=Transform3D.IDENTITY
 var bound_node:Node
 var bound:=false
 var motion_parts:=[]
 var credit_views:={}
-var was_sector:=-1
+var setting:=false
+var action_clock:=0.
+var start_fov:=60.
 var moving:={}
 var start_pos:=Vector3.INF
 var gain:=0.
@@ -83,6 +83,12 @@ func _ready():
 	lamp.light_color=Color("ffd698")
 	add_child(lamp)
 	lamp.hide()
+	headlight.shadow_enabled=false
+	headlight.spot_range=23.
+	headlight.spot_angle=23.
+	headlight.light_color=Color("ffdfa8")
+	headlight.hide()
+	add_child(headlight)
 	layer.layer=108
 	add_child(layer)
 	screen.host=self
@@ -96,10 +102,8 @@ func _ready():
 		memory.read(game.world.progress)
 		game.world.history_step.connect(_history)
 		story.line_started.connect(func(_id,_speaker,duration): audio.duck=duration)
-		game.get_node("Weather").weather_changed.connect(_weather)
 	else:
 		gate_count=game.seals.size()
-		saved_stage=game.stage
 	# BootShell can opt out of the existing scene-ready fallback before insertion.
 	if fallback: _ready_fallback.call_deferred(generation)
 
@@ -120,6 +124,8 @@ func _ready_fallback(token:int):
 		await get_tree().physics_frame
 		if valid(token): welcome()
 	else:
+		await get_tree().process_frame
+		if not valid(token): return
 		world_ready(selected,game.hero.global_position,token)
 		if not get_tree().has_meta("film_arrived"): first_frame_ready(token)
 
@@ -159,6 +165,10 @@ func play_requested(slot:String, token:int):
 	waiting=false
 	if mode=="" and not borrow("descent"): return
 	mode="descent"
+	audio.end_track()
+	lamp.hide()
+	audio.space(previous_space[0],previous_space[1])
+	start_fov=lens.camera.fov
 	t=0.
 	if story:
 		var view:=lens.previous.global_transform
@@ -183,10 +193,20 @@ func welcome():
 		start("arrival","arrival/"+selected,Vector3(-3.8,1.59,1.1),generation)
 
 func _menu_view():
-	var view:=lens.previous.global_transform
-	var shift:=0. if reduced else .21*sin(t*.35)
-	lens.camera.global_transform=view.translated(Vector3(shift,2.,1.4))
-	if not reduced: lens.camera.rotate_y(.012*sin(t*.32))
+	if story or not is_instance_valid(lens.previous): return
+	if not is_instance_valid(game.car) or not game.car.is_inside_tree():
+		lens.camera.global_transform=lens.previous.global_transform
+		return
+	# Pacific driver's eye from Tide's cockpit path. The car never changes state.
+	var tilt:=0. if reduced else sin(t*.34)*.045
+	lens.camera.global_position=game.car.to_global(Vector3(-.35,1.302,.065))
+	lens.camera.global_rotation=Vector3(-.095,game.car.heading+tilt-.07,0.)
+	lens.camera.fov=68.
+	lamp.global_position=game.car.to_global(Vector3(.27,1.41,-.26))
+	lamp.omni_range=1.32
+	lamp.light_energy=.24
+	lamp.show()
+	audio.space("cabin")
 
 func _reset():
 	if story:
@@ -257,6 +277,9 @@ func _restore(reason:String):
 	motion_parts.clear()
 	audio.end_track()
 	lamp.hide()
+	headlight.hide()
+	lamp.omni_range=6.
+	setting=false
 	screen.line=""
 	screen.signal_time=0.
 	screen.close_reader()
@@ -274,6 +297,7 @@ func _restore(reason:String):
 	held.clear()
 	Input.mouse_mode=mouse
 	if is_instance_valid(game) and game.is_inside_tree() and reason!="unload": _reset()
+	audio.silence(0.)
 	audio.space(previous_space[0],previous_space[1])
 	audio.duck=previous_space[2]
 	if prior=="credits" and is_instance_valid(story):
@@ -310,6 +334,8 @@ func start(id:String, event_id:String, point:Vector3, token:int, qualifier:="", 
 	actor=who
 	if is_instance_valid(actor) and actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
 	fired.clear()
+	if key=="arrival": audio.space("street")
+	if key=="answer": audio.silence(1.)
 	if not story and id in ["gate","guardian"]:
 		var parts:Array=game.hero.frames+game.hero.tips if id=="gate" else game.boss.get_children()
 		for part in parts:
@@ -352,7 +378,20 @@ func _render():
 				actor.gesture=1. if row[5]=="gesture" else .23
 				actor.speaking=row[5]=="gesture"
 	var motion:=0. if lens.reduced else t
+	if key=="arrival":
+		headlight.visible=t<8.
+		headlight.global_position=Vector3(1.26,1.08,18.7)
+		headlight.light_energy=(.75 if lens.reduced else 3.4)*(1.-smoothstep(5.,8.,t))
+		var focus:=Vector3(0,.96,12).lerp(anchor,smoothstep(0.,5.,motion))
+		headlight.look_at(focus)
+	if key=="signal" and t>5.55 and t<6.65:
+		headlight.visible=true
+		headlight.global_position=anchor+Vector3(-1.7,2.6,-3.1)
+		headlight.look_at(anchor)
+		headlight.light_energy=(.44 if lens.reduced else 3.1)*(1.-smoothstep(5.65,6.65,t))
+	elif key!="arrival": headlight.hide()
 	if key=="answer":
+		audio.silence(1.-smoothstep(2.4,4.6,t))
 		intensity+=.33*pow(.5+.5*cos(motion*3.),4.) if t>5. else 0.
 		audio.duck=1.
 	if is_instance_valid(actor) and actor is Walker and actor.is_inside_tree(): actor._apply(.016)
@@ -379,9 +418,6 @@ func _animate_props():
 				node.scale=rest.basis.get_scale().lerp(Vector3.ONE,spread)
 				node.rotation.z+=(-1. if i==0 else 1.)*.32*spread
 			else: node.rotation.z*=1.-spread*.92
-
-func _weather(index:int):
-	old_sky=index
 
 func _history(action:StringName,item:Dictionary):
 	if action in [&"object",&"restore",&"sector"]:
@@ -458,6 +494,7 @@ func _process(dt):
 			if t>=2.25: _menu()
 		"menu": _menu_view()
 		"descent":
+			lens.camera.fov=lerpf(start_fov,lens.previous.fov,smoothstep(0.,1.65,t))
 			lens.camera.global_transform=origin.interpolate_with(lens.previous.global_transform,smoothstep(0.,1.65,t))
 			if t>=1.65 or reduced:
 				stop("complete")
@@ -485,6 +522,12 @@ func _live(dt:float):
 			flying=game.flying
 			serial+=1
 			audio.wing_motion("open" if flying else "fold",.85,"wing/"+str(serial))
+		action_clock-=dt
+		if game.car.occupied and action_clock<=0.:
+			action_clock=1.42
+			serial+=1
+			if game.weather==2: audio.action_impact("wiper",game.car.to_global(Vector3(0,1,-.9)),.66,"wipe/"+str(serial))
+			if absf(game.car.velocity)>6.: audio.action_impact("tire",game.car.to_global(Vector3(-.7,.16,-1.)),.41,"tyre/"+str(serial))
 		if game.car.swinging!=0 and not was_open:
 			serial+=1
 			audio.action_impact("door",game.car.position,.64,"car/"+str(serial))
@@ -506,8 +549,9 @@ func _live(dt:float):
 	var cl=game.get_node("Climate")
 	if ambience<=0.:
 		ambience=.32
+		var dark:bool=c.chapter.night if c.aurelia else (c.line.sky.mode!=0 if c.xinhai else (true if c.night_city else game.get_node("Weather").mode==1))
 		audio.environment(3 if c.night_city else (2 if c.xinhai else (1 if c.aurelia else 0)),
-			game.get_node("Weather").mode==1,cl.rainfall,cl.gust,cl.wetness)
+			dark,cl.rainfall,cl.gust,cl.wetness)
 		audio.space("hall" if cl.indoors else ("cabin" if story.aisle.active else "street"))
 	if c.aurelia and story.aisle.active and story.aisle.sitting:
 		_mini("07",game.player.global_position,"rail","07   ·   Стекло дрожит")
@@ -530,7 +574,15 @@ func _menu():
 	screen.queue_redraw()
 
 func _button(id:String):
+	if id in audio.LEVELS:
+		var value:float=audio.profile.get_value("mix",id,1.)
+		audio.set_level(id,fposmod(value+.25,1.25))
 	match id:
+		"levels": setting=not setting
+		"bars":
+			bars=not bars
+			licence.set_value("cinema","bars",bars)
+			licence.save(OPTIONS)
 		"play": play_requested(selected,generation)
 		"continue":
 			if selected not in Slots.KEYS: cancelled(generation)
@@ -576,6 +628,7 @@ func _input(e):
 		return
 	if k==KEY_ESCAPE:
 		if screen.manual: screen.close_reader()
+		elif setting: setting=false
 		elif mode=="intro": _menu()
 		elif mode=="credits": stop("skip")
 		else: stop("cancel")

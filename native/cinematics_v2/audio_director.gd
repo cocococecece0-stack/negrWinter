@@ -30,6 +30,10 @@ var started := 0
 var rejected := 0
 var rng := RandomNumberGenerator.new()
 var music_db := 0.
+var hush:=0.
+var broadcast:=0.
+var bulletin:=-1
+const HISTORY:=["Хроника   /   У окна осталось место 07.","Биржа   /   Передача в 22:37.","Канал   /   Сигналы видны с воды."]
 var old_players := {}
 var climate
 var profile := ConfigFile.new()
@@ -125,6 +129,8 @@ func select_radio(n: int, persist:=true):
 	if n < -1 or n>2: return
 	if station!=n:
 		station=n
+		broadcast=0.
+		bulletin=-1
 		_layer("radio","radio"+str(n) if n>=0 else "",.30,"Radio")
 		caption.emit(WAVES[n] if n>=0 else "Радио выключено")
 	if persist: _save("wave",n)
@@ -234,7 +240,16 @@ func _fire(key: String, point: Vector3, intensity: float, priority: int, reach: 
 	pick.stream=load(ROOT+key+".ogg")
 	pick.play()
 
+func silence(amount:float):
+	hush=clampf(amount,0.,1.)
+
 func _process(dt):
+	if station==1:
+		broadcast+=dt
+		var page:=int(broadcast/6.)
+		if page!=bulletin:
+			bulletin=page
+			caption.emit(HISTORY[page%3])
 	for p in pool:
 		if not p.playing: p.stream=null
 	var cutoff:float={"street":18500.,"hall":4100.,"cabin":1160.,"tunnel":2850.}[snapshot]
@@ -246,7 +261,7 @@ func _process(dt):
 	if m>=0: AudioServer.set_bus_volume_db(m,move_toward(AudioServer.get_bus_volume_db(m),music_db-(8. if duck>0 else 0.),dt*26.))
 	for k in loops.keys():
 		var p=loops[k]
-		var gain:=move_toward(db_to_linear(p.volume_db),targets[k],dt*.23)
+		var gain:=move_toward(db_to_linear(p.volume_db),targets[k]*(1.-hush*.999),dt*.64)
 		if gain<=.0001 and targets[k]==0.: _drop(k)
 		else: p.volume_db=linear_to_db(maxf(gain,.0001))
 	detail-=dt
