@@ -14,15 +14,30 @@ static func dress(body: Node3D, district: int, block: Transform3D, floors: int, 
 	preload("res://native/urban_art/streetworks.gd").winter(kit,body,block,district,floors,seed,omit)
 	var p := block.origin
 	var axis := posmod(roundi(body.position.x*.01+body.position.z*.03)+int(p.x>0.)+2*int(p.z<0.)+face,4)
+	# Distinct service and street elevations share the primary door axes.
+	var second := 1-face
+	var series := posmod(axis+second-face,4)
+	if district==0 and second!=omit:
+		var side := block.rotated_local(Vector3.UP,second*PI*.5)
+		var x := (series%2-.5)*20./6.
+		kit.place(body,"ColdPorch",side.translated_local(Vector3(x,0.,10.)),66.)
+	elif district==1 and axis%2==1:
+		kit.place(body,"ColdPorch",front.translated_local(Vector3(20./12.,0.,10.)),66.)
+	elif district in [2,3,6,7]:
+		# Keep clear of the wall boxes, loading rack and both gate jambs.
+		var x := -7.41 if axis<2 else 7.41
+		var duct := front.translated_local(Vector3(x,0.,10.))
+		kit.place(body,"ServicePipe",duct.scaled_local(Vector3(1.,minf(height,6.3)/6.3,1.)),93.)
 	var lift := .84+.049*((seed>>5)%7)
+	var depth := [.84,1.12,1.,.91][style] as float
 	var shoulder := front.translated_local(Vector3(-6.87*hand,height,7.41)).scaled_local(Vector3(1.,lift,1.))
 	match district:
 		0: # Northern slabs. No overlay on the authored North Street elevation.
 			kit.place(body,"Piloti",front.translated_local(Vector3((axis%2-.5)*20./6.,0,10.)),69.)
 			for level in range(1,floors):
-				kit.place(body,"Loggia",front.translated_local(Vector3(8.333*hand,level*3.15,10.)),128.)
+				kit.place(body,"Loggia",front.translated_local(Vector3(8.333*hand,level*3.15,10.)).scaled_local(Vector3(1.,1.,depth)),128.)
 				if level>=4 and (seed&64):
-					kit.place(body,"Loggia",front.translated_local(Vector3(-5.*hand,level*3.15,10.)),128.)
+					kit.place(body,"Loggia",front.translated_local(Vector3(-5.*hand,level*3.15,10.)).scaled_local(Vector3(1.,1.,depth)),128.)
 			if style!=0: kit.place(body,"StairHead",shoulder,219.)
 		1: # Matching the station's existing balcony and centre oriel takes precedence.
 			for row in range(1,floors):

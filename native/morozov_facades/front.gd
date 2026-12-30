@@ -109,6 +109,13 @@ static func _drain(m: Kit, parts: Parts, mobile: bool, x: float, rows: int):
 	parts.stamp(m,mobile,"scupper",Vector3(x,0.,0.),ZINC)
 	m.taper(Vector3(x,.91,.19),3.15*rows-.91,.082,.082,ZINC,Kit.METAL,7 if mobile else 10)
 	m.fine_detail = true
+	# Flush storm box below the scupper mouth. One continuous walking
+	# surface, independent of the visible grate.
+	var grate := Vector3(x,.014,.76)
+	m.box(grate-Vector3.UP*.009,Vector3(.475,.018,.638),STEEL,Kit.METAL)
+	for j in 6:
+		var lip := grate+Vector3(0,.004,(j-2.5)*.091)
+		m.strip(lip-Vector3.RIGHT*.218,lip+Vector3.RIGHT*.218,.037,Vector3.UP,ZINC,Kit.METAL)
 	for i in range(0,rows,2):
 		var cuff := Vector3(x,1.29+i*3.15,.19)
 		m.taper(cuff,.087,.104,.101,STEEL,Kit.OXIDE,6)

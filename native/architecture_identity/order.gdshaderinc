@@ -8,9 +8,11 @@ uniform sampler2D orm_plate : filter_linear_mipmap_anisotropic,repeat_disable;
 varying flat int slot;
 varying vec2 metres;
 varying float cavity;
+varying float grade;
 
 void vertex(){
 	slot = int(UV2.x*8.);
+	grade = (MODEL_MATRIX*vec4(VERTEX,1.)).y;
 #ifdef TICKET_HALL
 	hall_coord.xy = (VERTEX.xy - vec2(-1.23,.715))/vec2(2.46,3.49);
 	hall_coord.z = mod(dot(round(MODEL_MATRIX[3].xz*4.),vec2(5.,7.)),16.);
@@ -71,6 +73,15 @@ void fragment(){
 		if(slot==5 || slot==7) metallic *= .17;
 		rough = mix(clamp(orm.g,.36,.84),max(.31,orm.g*.56),metallic);
 		relief = .62;
+	}
+	// Salt follows the photographed grain at the splash line. Restrict it
+	// to porous northern plinths, away from elevated and snow surfaces.
+	if (district==0 && (slot==0 || slot==1 || slot==3)) {
+		float salt = 1.-smoothstep(.06,.48,grade+.32*(orm.r+orm.g-1.57));
+		tint = mix(tint,vec3(1.15,1.11,1.04),salt);
+		diffuse = mix(diffuse,vec3(.32,.297,.253),salt*.39);
+		rough = mix(rough,.89,salt);
+		tint *= .73+.27*smoothstep(-.085,.115,grade);
 	}
 	ALBEDO = min(diffuse*tint,vec3(.85))*mix(.66,1.,cavity);
 	NORMAL_MAP = normal_tex;

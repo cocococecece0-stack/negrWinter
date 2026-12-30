@@ -33,6 +33,9 @@ static func winter(m: M, area: int, near: bool, pitch := 3.84):
 			# Step-free stair overrun and the duct to the lift house.
 			monitor(m,Vector3(4.83,-.11,2.88),1.52,2.21,2.47,.81,TIN,true)
 			monitor(m,Vector3(2.41,-.11,4.04),1.31,.72,1.04,.27,CARBON,true)
+			# Low hip of the stair enclosure runs over the steps. The same
+			# rake remains on the outer-sector crown.
+			monitor(m,Vector3(4.83,2.25,2.88),1.85,2.36,.37,1.57,CARBON,true)
 		1:
 			# Ventilating strip sits astride both pitches. The far version
 			# inherits the exact scale applied to the 3.84 m sector ridge.
@@ -41,6 +44,10 @@ static func winter(m: M, area: int, near: bool, pitch := 3.84):
 			# Extraction chambers occupy the valleys between north lights.
 			for x in [-3.47,3.42]:
 				monitor(m,Vector3(x+.73,.03,-2.48),1.21,3.37,2.61,.41,COPPER,true)
+			# Tapered collector straddles the sawtooth, not the ridge vent.
+			m.taper(Vector3(6.94,-.035,4.33),4.605,1.68,.86,COPPER,M.OXIDE,6)
+			m.taper(Vector3(6.94,4.57,4.33),2.57,.86,.71,TIN,M.METAL,6)
+			m.taper(Vector3(6.94,7.14,4.33),.31,.88,.86,CARBON,M.METAL,6)
 		3,7:
 			# Paired end lanterns on a freight shed. A continuous spine on
 			# a hangar terminates short of the transverse steel arch.

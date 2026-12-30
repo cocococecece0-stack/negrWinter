@@ -23,7 +23,9 @@ static func winter(kit, body: Node3D, block: Transform3D, district: int, floors:
 			var first := 1 if district==0 else (2 if district==4 else floors-3)
 			var end := floors-1 if seed&128 and district!=5 else floors
 			for level in range(first,end):
-				kit.place(body,"MzGallery",rear.translated_local(Vector3(x,3.15*level,10.)),103.)
+				var sill := rear.translated_local(Vector3(x,3.15*level,10.))
+				var depth := .77+.137*((seed>>9)%4)
+				kit.place(body,"MzGallery",sill.scaled_local(Vector3(1.,1.,depth)),103.)
 		1:
 			for x in [-5.,-1.667,1.667,5.]:
 				if x*hand<0. and absf(x)>4.: continue
