@@ -1,0 +1,286 @@
+{
+  "version": 3,
+  "spdx": "CC0-1.0",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "original_geometry": {
+    "author": "negrWinter project (Codex, original geometry)",
+    "revision": "b46df386c1c507f6547655c07b87aec906f5362b",
+    "url": "https://github.com/cocococecece0-stack/negrWinter/tree/b46df386c1c507f6547655c07b87aec906f5362b/tools/urban_final/forge",
+    "build": "Blender 5.3.1 / 6dba84d904e6, PR46 cloud.sh run, Godot 4.7.2",
+    "processing": "Metre sections, bevelled edges, corner normals, tangents, UV0, finish and cavity in UV2. Paired shells share anchors. No embedded textures.",
+    "scripts": [
+      {
+        "path": "tools/architecture_identity/build.py",
+        "sha256": "9db87052810f2d37d8e585bbe8531daca364d5d1f772498ad8fa7c42f5aa9c52"
+      },
+      {
+        "path": "tools/urban_final/build.sh",
+        "sha256": "f76726b0fb1994e4a2e380cd14f484fa8805a60a5e2804dd15bc38f841db23f0"
+      },
+      {
+        "path": "tools/urban_final/forge/aurelia.py",
+        "sha256": "505d6822bf04fcd14ca0d85bc32f4b59594ed7ecd21ac5c0fb2a096b6400752a"
+      },
+      {
+        "path": "tools/urban_final/forge/common.py",
+        "sha256": "071ebe7255edccf3b6cf78f0e43264905a1eff0f88d490b8e99d1ed31b41c750"
+      },
+      {
+        "path": "tools/urban_final/forge/morozov.py",
+        "sha256": "1384bcec80aef60d4f94d05c3f4806e3063b4c8643c0d9f04186b688f804b2de"
+      },
+      {
+        "path": "tools/urban_final/forge/noctis.py",
+        "sha256": "f61f887da417c9b2409d31cc4de979e4d95a58ea010775d10fdf06b0925594c2"
+      },
+      {
+        "path": "tools/urban_final/forge/xinhai.py",
+        "sha256": "1b156ae2dcbf9924c513ca20ba040db84c575b5b1d86f3bb2827600dfe041fb5"
+      }
+    ],
+    "glb": [
+      {
+        "path": "assets/architecture_identity/street_aurelia.glb",
+        "sha256": "f6dcbac960bd2531d39329fd619a460de5d4ba25ad38469b5d5ca723c9498896"
+      },
+      {
+        "path": "assets/architecture_identity/street_morozov.glb",
+        "sha256": "4469c45a6527bbd3a9bc0fa3c478dcf7a0ccc8b8bbb4fd136cef0026d0cf827c"
+      },
+      {
+        "path": "assets/architecture_identity/street_noctis.glb",
+        "sha256": "f03a9807c45f26c7a5148abf8a9c5109a41548c91c9bcb906dc2bb132aee8713"
+      },
+      {
+        "path": "assets/architecture_identity/street_xinhai.glb",
+        "sha256": "31311d2bd5e75af5b54afb56e3c8c2462582e625e0c6df440c6147fe025d4df1"
+      }
+    ]
+  },
+  "reused": {
+    "provider": "Poly Haven",
+    "terms": "https://polyhaven.com/license",
+    "processing": "Existing sheets unchanged. Source URL and SHA-256 by manifest group and ID (file prefix for files arrays). Room HDRIs in tools/facades/glazing.json.",
+    "source_manifests": [
+      {
+        "path": "assets/morozov/facades/SOURCES.json",
+        "sha256": "ecfffe44573446c090401848e9b6534864a27e811cc9eb9e13eb2c1e774b34c5"
+      },
+      {
+        "path": "assets/detail/SOURCES.json",
+        "sha256": "46f520c1594a06afd9978a16830e8af7e3e9dbca062ac5e2ace0da68ef61f05e"
+      },
+      {
+        "path": "assets/streets/SOURCES.json",
+        "sha256": "52f85fd5602fd0cd016fd53cff512f3a73594455c1b0fa91e32089a689eff2a5"
+      },
+      {
+        "path": "assets/xinhai_world/SOURCES.json",
+        "sha256": "174c09fdf6b0b25abea74faef0d3b31f557324da3c1616ca460118b881833cc6"
+      },
+      {
+        "path": "assets/architecture/SOURCES.json",
+        "sha256": "803014a2078d1dd45ca6200592fef3cea275946d9efef047b90e76493c3dc601"
+      },
+      {
+        "path": "assets/noctis/SOURCES.json",
+        "sha256": "ee803f0abbe7b0f26110e4b16dd90ea6a993711928b3dcfbbea1e8abe7400835"
+      },
+      {
+        "path": "tools/facades/glazing.json",
+        "sha256": "e08f1945d75a12ba3ebeac88620cb1948b8cdf4ffd140ce05e5f03cca607cbd4"
+      }
+    ],
+    "scans": [
+      {
+        "asset": "concrete_slab_wall_02",
+        "page": "https://polyhaven.com/a/concrete_slab_wall_02",
+        "authors": [
+          "Amal Kumar"
+        ],
+        "source_files_and_sha256": "assets/morozov/facades/SOURCES.json#sources/concrete_slab_wall_02"
+      },
+      {
+        "asset": "brick_wall_006",
+        "page": "https://polyhaven.com/a/brick_wall_006",
+        "authors": [
+          "Jan Burghardt"
+        ],
+        "source_files_and_sha256": "assets/morozov/facades/SOURCES.json#sources/brick_wall_006"
+      },
+      {
+        "asset": "rusty_metal_sheet",
+        "page": "https://polyhaven.com/a/rusty_metal_sheet",
+        "authors": [
+          "Amal Kumar"
+        ],
+        "source_files_and_sha256": "assets/morozov/facades/SOURCES.json#sources/rusty_metal_sheet"
+      },
+      {
+        "asset": "grey_roof_tiles",
+        "page": "https://polyhaven.com/a/grey_roof_tiles",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/morozov/facades/SOURCES.json#sources/grey_roof_tiles"
+      },
+      {
+        "asset": "brick_wall_12",
+        "page": "https://polyhaven.com/a/brick_wall_12",
+        "authors": [
+          "Dimitrios Savva"
+        ],
+        "source_files_and_sha256": "assets/morozov/facades/SOURCES.json#sources/brick_wall_12"
+      },
+      {
+        "asset": "box_profile_metal_sheet",
+        "page": "https://polyhaven.com/a/box_profile_metal_sheet",
+        "authors": [
+          "Amal Kumar"
+        ],
+        "source_files_and_sha256": "assets/morozov/facades/SOURCES.json#sources/box_profile_metal_sheet"
+      },
+      {
+        "asset": "white_sandstone_bricks",
+        "page": "https://polyhaven.com/a/white_sandstone_bricks",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/detail/SOURCES.json#files/white_sandstone_bricks"
+      },
+      {
+        "asset": "snow_01",
+        "page": "https://polyhaven.com/a/snow_01",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/streets/SOURCES.json#surfaces/snow_01"
+      },
+      {
+        "asset": "dark_wood",
+        "page": "https://polyhaven.com/a/dark_wood",
+        "authors": [
+          "Dario Barresi",
+          "Dimitrios Savva",
+          "Rico Cilliers"
+        ],
+        "source_files_and_sha256": "assets/streets/SOURCES.json#surfaces/dark_wood"
+      },
+      {
+        "asset": "blue_metal_plate",
+        "page": "https://polyhaven.com/a/blue_metal_plate",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/xinhai_world/SOURCES.json#assets/blue_metal_plate"
+      },
+      {
+        "asset": "blue_metal_plate",
+        "page": "https://polyhaven.com/a/blue_metal_plate",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/architecture/SOURCES.json#files/blue_metal_plate"
+      },
+      {
+        "asset": "roof_slates_03",
+        "page": "https://polyhaven.com/a/roof_slates_03",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/noctis/SOURCES.json#assets/roof_slates_03"
+      },
+      {
+        "asset": "metal_plate_02",
+        "page": "https://polyhaven.com/a/metal_plate_02",
+        "authors": [
+          "Rob Tuytel"
+        ],
+        "source_files_and_sha256": "assets/noctis/SOURCES.json#assets/metal_plate_02"
+      },
+      {
+        "asset": "rough_linen",
+        "page": "https://polyhaven.com/a/rough_linen",
+        "authors": [
+          "colormass",
+          "Rico Cilliers"
+        ],
+        "source_files_and_sha256": "assets/noctis/SOURCES.json#assets/rough_linen"
+      },
+      {
+        "asset": "mossy_stone_wall",
+        "page": "https://polyhaven.com/a/mossy_stone_wall",
+        "authors": [
+          "Amal Kumar"
+        ],
+        "source_files_and_sha256": "assets/noctis/SOURCES.json#assets/mossy_stone_wall"
+      }
+    ],
+    "resident_maps": [
+      {
+        "path": "assets/xinhai_facades/windows.png",
+        "sha256": "487aa02504222515e34ce4287a446102f4bd4d9dda5db682a2b2190542013f61"
+      },
+      {
+        "path": "assets/architecture_identity/orders_diff.jpg",
+        "sha256": "642238c2f8737f2b8d8c5badc73f688f9b7bc38347a94829c5c1a8f0da4288a3"
+      },
+      {
+        "path": "assets/streets/snow_01_diff_1k.jpg",
+        "sha256": "bf71d93b7e47fe29bfb6ae11626439535b647da041b979ba5303ce8b0a862d53"
+      },
+      {
+        "path": "assets/blue_metal_plate_diff_1k.jpg",
+        "sha256": "a0162bffce47d4a35613a12af22571b28c18412dc5805cbb69eac343554ef750"
+      },
+      {
+        "path": "assets/pbr_refinement/river_diff.jpg",
+        "sha256": "d2143715349b9b88d7b5717b22fa64ceafeeace91b235f414592622c2548401e"
+      },
+      {
+        "path": "assets/noctis/guild_diff.jpg",
+        "sha256": "4028cc18fb7aee480df5a6b2c511943ba3e9d9b8ce5ba42a9e42874771a66e22"
+      },
+      {
+        "path": "assets/architecture_identity/orders_nor_gl.jpg",
+        "sha256": "26676302e400a8995f10d602544dac6489bdc33d7a151000f62fc9c2d309ccd6"
+      },
+      {
+        "path": "assets/streets/snow_01_nor_gl_1k.jpg",
+        "sha256": "ce806bc45cae729a211b16c94239018d58570b9a796a8cc890cf8cbce2c8f050"
+      },
+      {
+        "path": "assets/blue_metal_plate_nor_gl_1k.jpg",
+        "sha256": "970f0273c9e2e3b4fc8338bfd58a28c413b70ac4d1734d9dc8a136724bde56e6"
+      },
+      {
+        "path": "assets/pbr_refinement/river_nor_gl.jpg",
+        "sha256": "dd44e5a63c4e058c638d9641974fa73320f697c74f52472d6d613854b5d7dda9"
+      },
+      {
+        "path": "assets/noctis/guild_nor_gl.jpg",
+        "sha256": "54cff4cdf23998e3c3203393f8bbced5717f93edd3821e3fe6f126727255bbb3"
+      },
+      {
+        "path": "assets/architecture_identity/orders_arm.jpg",
+        "sha256": "0171c0c6a9c33f085f3e4e6b161f7f42d5b3e8fa6bb1b318e292c7c0394d044e"
+      },
+      {
+        "path": "assets/streets/snow_01_arm_1k.jpg",
+        "sha256": "6e25d932538b97dbccf3c6f267588cc59cb749e6845dcde74441a9c58fd615ce"
+      },
+      {
+        "path": "assets/architecture/blue_metal_plate_arm_1k.jpg",
+        "sha256": "9321b539fe9cf0136ea04c3405b95ae82383f31c258b9c0e37ff8a1e577b637f"
+      },
+      {
+        "path": "assets/pbr_refinement/river_arm.jpg",
+        "sha256": "484c1342d89bf75979762151452a2c082328088e8ee18f66bc206c541194459f"
+      },
+      {
+        "path": "assets/noctis/guild_arm.jpg",
+        "sha256": "edd0e1a41d5e6a39df684aaf3038723819c4a7e37b8aa1477387620d253b5b02"
+      }
+    ]
+  }
+}
