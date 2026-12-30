@@ -14,6 +14,10 @@ const ROWS := {
 		["17",Vector3(12000,0,0),"Пагода под водой",preload("encounters/pagoda.gd")],
 		["19",Vector3(12032,.757,-20.3),"Кассета без конца",preload("encounters/tape.gd")]
 	],
+	10:[
+		["25",Vector3(16082.84,1.086,86.41),"Часовая стрелка против хода",preload("encounters/hour.gd")],
+		["29",Vector3(16217.2,1.086,93.41),"Картограф без лица",preload("encounters/imprint.gd")]
+	],
 }
 var notes := preload("encounters/notes.gd").new()
 var life

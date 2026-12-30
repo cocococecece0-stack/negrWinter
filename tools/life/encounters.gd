@@ -102,6 +102,7 @@ func _run():
 		await winter()
 		await coast()
 		await canal_walk()
+		await markets()
 	print("ENCOUNTERS ",results," actions ",actions," checks ",checks," failures ",issues.size())
 	quit(int(not issues.is_empty()))
 func coast():
@@ -141,3 +142,28 @@ func canal_walk():
 	await input_at("reel")
 	await input_at("radio" if branch else "archive")
 	result(["archive","broadcast"][branch])
+
+func markets():
+	check(city.travel(10),"market")
+	city.night_city.visit(1)
+	await arrive_at("25",Vector3(16084.98,0,86.76))
+	await ticks(20)
+	var r = director.active
+	for i in 2:
+		await input_at("clock" if i==0 else "seal")
+		await ticks(66)
+		check(r.letter.position.y<.03 and r.step==1,"fallen")
+		await input_at("clock" if i==0 else "seal",true)
+		await ticks(66)
+		check(r.letter.position.y>.32 and r.seen==1,"caught")
+	await input_at("post" if branch else "clock")
+	result(["deliver","shelter"][branch])
+	var actor = p.life.citizens.live.get("court/1")
+	check(actor and actor.life_pause and actor.life_action==(&"adjust" if branch else &"hail"),"patron reaction")
+	city.night_city.visit(2)
+	await arrive_at("29",Vector3(16215.41,0,92.56))
+	await input_at("sheet")
+	await input_at("sheet",true)
+	check(director.active.inked.visible,"raking light")
+	await input_at("wax" if branch else "sheet")
+	result(["publish","seal"][branch])
