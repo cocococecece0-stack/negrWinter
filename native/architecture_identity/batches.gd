@@ -62,6 +62,7 @@ func _load_kit():
 			showroom.set_shader_parameter(key,material.get_shader_parameter(key))
 		_append("horizon")
 	_append(library)
+	preload("res://native/urban_art/streetworks.gd").load_orders(self)
 	process_priority = 90
 
 func _append(label: String):
@@ -178,7 +179,7 @@ func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
 		instance.material_override = furniture
 	elif key.begins_with("CustomsFan") or key.begins_with("GuildScreen"):
 		instance.material_override = showroom
-	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent"):
+	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent") or key.begins_with("XiMain"):
 		instance.material_override = freight
 	else: instance.material_override = material
 	instance.multimesh = MultiMesh.new()

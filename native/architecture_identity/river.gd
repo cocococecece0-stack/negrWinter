@@ -18,6 +18,7 @@ static func dress(body: Node3D, towers: Array, guard):
 		var hand := 1. if centre.x*centre.z<0. else -1.
 		var yard := body.position.z>=300. and centre.z>0.
 		var garden := body.position.z<=-300. and centre.z<0.
+		preload("res://native/urban_art/streetworks.gd").canal(kit,body,quay,plan,top,yard)
 		if yard or (plan==2 and body.position.z>0.):
 			kit.place(body,"WharfBridge",quay.translated_local(Vector3(0,12.51,10.)),168.)
 		elif garden or plan in [0,4]:
