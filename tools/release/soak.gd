@@ -1,7 +1,7 @@
 extends SceneTree
 const Stats = preload("stats.gd")
 const MAIL := "interior_v1/morozov/entrance/0"
-## 36,000 actual physics steps with input, weather and 3 Atlas circuits.
+## 36,000 actual physics steps followed by the same 12,000-step circuit hot.
 ## Use --headless --fixed-fps 30. This measures object lifetime, not GPU time.
 func _initialize():
 	Engine.physics_ticks_per_second=30
@@ -19,8 +19,18 @@ func run():
 	game.travel(0)
 	var pad = game.ui.touch
 	pad.update_state()
-	pad.press(KEY_E)
-	for i in 80: await physics_frame
+	for occupied in [true,false,true,false,true]:
+		pad.update_state()
+		pad.press(KEY_E)
+		game.command(KEY_E)
+		assert(game.car.swinging and game.car.occupied==occupied)
+		for tick in 80: await physics_frame
+		assert(not game.car.swinging and pad.driving==occupied and pad.hands.is_empty())
+		pad.press(KEY_M)
+		assert(game.ui.menu=="map")
+		game.command(KEY_M)
+		pad.update_state()
+	print("DOOR 5 double presses, 5 atlas roundtrips")
 	assert(game.car.occupied and pad.driving)
 	pad.press(KEY_C)
 	assert(game.car.cockpit)
@@ -47,10 +57,22 @@ func run():
 	var begin := Engine.get_physics_frames()
 	var moved := 0.
 	var changes := 0
-	for lap in 3:
+	var released := 0
+	var peak_queue := 0
+	for lap in 4:
 		for zone in [0,1,2,3,4,5,6,7,8,9,10]:
-			assert(city.travel(zone))
-			if zone<8: demo.get_node("Weather").set_weather((lap+zone)%3)
+			var t0 := Time.get_ticks_usec()
+			demo.transit.toggle()
+			assert(demo.transit.opened)
+			demo.transit.choose(zone)
+			assert(not demo.transit.opened and city.district==zone and p.is_physics_processing())
+			print("ATLAS,",lap,",",zone,",",Time.get_ticks_usec()-t0,",",city.horizon.pending.size())
+			var resident: Dictionary = city.tiles.duplicate()
+			var retired: Array[WeakRef] = []
+			var evicted_at := -1
+			var samples := PackedStringArray()
+			var crossings := 0
+			if zone<8: demo.get_node("Weather").set_weather((lap%3+zone)%3)
 			if zone==8: city.chapter.set_rain(true,false)
 			if zone==9: city.line.set_sky(3)
 			var ticks := 1200 if zone<8 else 800
@@ -60,21 +82,47 @@ func run():
 			for tick in ticks:
 				p.touch_move = Vector2(0,1 if tick%240<120 else -1)
 				if tick%300==0: p.toggle_view()
+				var started := Time.get_ticks_usec()
 				await physics_frame
+				var dt := Time.get_ticks_usec()-started
+				samples.append(str(dt))
+				peak_queue = maxi(peak_queue,city.horizon.pending.size())
+				if evicted_at>=0 and tick-evicted_at>=2:
+					for ref in retired:
+						assert(ref.get_ref()==null,"tile survived two physics ticks")
+						released+=1
+					retired.clear()
+					evicted_at = -1
 				assert(p.position.is_finite() and p.position.y > -5. and city.tiles.size()==25)
 				moved += last.distance_to(p.position)
 				last=p.position
 				if prior!=city.center:
+					assert(retired.is_empty())
+					for cell in resident:
+						if not city.tiles.has(cell): retired.append(weakref(resident[cell]))
+					assert(retired.size()==5)
+					evicted_at = tick
+					resident = city.tiles.duplicate()
 					changes+=1
+					crossings+=1
 					prior=city.center
+					print("SECTOR,",lap,",",zone,",",tick,",",dt,",",prior.x,",",prior.y,",",city.horizon.pending.size())
 			p.touch_move=Vector2.ZERO
+			assert(retired.is_empty() and (zone==10 or crossings>0))
+			assert(city.horizon.pending.is_empty() and Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)==0)
+			print("TICKS,",lap,",",zone,",",",".join(samples))
+			print("DRAIN,",lap,",",zone,",",city.horizon.pending.size(),",",peak_queue,",",released)
 			assert(demo.world.save_world() and demo.world.events.size()<=demo.world.history_limit)
 			Stats.sample("lap%d-zone%d"%[lap,zone])
 			print("SOAK,",lap,",",zone,",",Engine.get_physics_frames()-begin,",",get_node_count(),",",
 				Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),",",
 				Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),",",OS.get_static_memory_usage(),",",
 				FileAccess.get_file_as_bytes(demo.world._save_path()).size(),",",moved,",",changes)
-	assert(Engine.get_physics_frames()-begin>=36000 and moved>1000. and changes>50)
+		if lap==2:
+			assert(Engine.get_physics_frames()-begin>=36000 and moved>1000. and changes>=200)
+			print("AT_1200S ",moved," ",changes," ",released)
+	assert(Engine.get_physics_frames()-begin>=48000 and changes>=300 and released==5*changes)
+	await links(demo)
 	await interior(demo)
 	var original := FileAccess.get_file_as_bytes(demo.world._save_path())
 	var slot: String = demo.save_slot
@@ -100,7 +148,8 @@ func run():
 	restored.queue_free()
 	for tick in 8: await process_frame
 	Stats.sample("unload2")
-	print("PASS 1200s of expedition physics, three city circuits, distance ",moved," transitions ",changes)
+	assert(get_node_count()==1 and Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)==0)
+	print("PASS 1200s plus 400s repeat, distance ",moved," transitions ",changes," released ",released)
 	quit()
 
 func reopen(slot: String):
@@ -137,3 +186,41 @@ func interior(demo):
 	ui.close()
 	assert(not paused and demo.world.save_world())
 	print("INTERIOR_SAVED ",p.position)
+
+# Position 3 m to one side of each common boundary, then use normal walking physics.
+# Noctis uses courts on two real bridges, not the expedition tile streamer.
+func links(demo):
+	var city = demo.districts
+	assert(city.travel(0))
+	for z in [0,4000]:
+		for x in [-1000,1000,3000]:
+			await cross_edge(demo,Vector3(x,1,z),Vector3.RIGHT,false)
+	for x in [-2000,0,2000,4000]:
+		await cross_edge(demo,Vector3(x,1,2000),Vector3.BACK,false)
+	assert(city.travel(10))
+	for x in [16050,16150]:
+		await cross_edge(demo,Vector3(x,1,70),Vector3.RIGHT,true)
+	print("EDGES 10 district and 2 bridge boundaries in both directions")
+
+func cross_edge(demo, midpoint: Vector3, axis: Vector3, bridge: bool):
+	var city = demo.districts
+	var p = demo.player
+	p.position = midpoint-axis*3.
+	p.rotation = Vector3.ZERO
+	p.velocity = Vector3.ZERO
+	if not bridge: city.stream(p.position)
+	for i in 16: await physics_frame
+	var start: int = city.night_city.court if bridge else city.district
+	for signum in [1,-1]:
+		p.touch_move = Vector2(axis.x,axis.z)*signum
+		var worst := 0
+		for frame in 40:
+			var t := Time.get_ticks_usec()
+			await physics_frame
+			worst = maxi(worst,Time.get_ticks_usec()-t)
+			assert(p.position.y>0.)
+		p.touch_move = Vector2.ZERO
+		var finish: int = city.night_city.court if bridge else city.district
+		print("EDGE,",midpoint.x,",",midpoint.z,",",signum,",",start,",",finish,",",worst,",",p.position)
+		assert((p.position-midpoint).dot(axis)*signum>2. and p.is_on_floor())
+		assert((finish!=start)==(signum>0))
