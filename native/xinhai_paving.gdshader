@@ -192,6 +192,9 @@ Ground xh_ground(vec2 p, vec2 dx, vec2 dy, float close_up) {
 		float spray = !road && !bridge ? (1.-smoothstep(10.,14.9,z))*(.24+.49*patch) : 0.;
 		if (world_film.y>.001 || spray>0.) {
 			vec2 wet = xh_wetness(p,site.z+.21*soak,site.w,joint,max(spray,world_film.y));
+			// Narrow trough on the carriageway side of the actual precast lip.
+			float gutter = (1.-smoothstep(.064,.49,abs(lane-4.84)))*smoothstep(12.7,15.3,max(b.x,b.y));
+			if(road) wet.y = max(wet.y,gutter*wet.x*smoothstep(.38,.76,patch+.18*joint));
 			xh_dampen(s,wet*close_up,road && lane<5. ? .82 : 1.);
 			// Match impact phases in the optional local reflection layer.
 			float drops = world_film.x*wet.y*close_up;

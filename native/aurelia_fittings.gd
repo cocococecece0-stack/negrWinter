@@ -74,7 +74,7 @@ func _curbs(id: int, fixtures, signals: bool) -> ArrayMesh:
 		m.pose = Transform3D(frame,Vector3.ZERO)
 		# Keep the zebra and dropped ends of the crossing unobstructed.
 		for x in [-1.,1.]:
-			m.box(Vector3(x*7.05,-.022,30.8),Vector3(.21,.13,38.4),MILK)
+			Kerb.course(m,x,id,i)
 			m.box(Vector3(x*8.04,-.062,11.07),Vector3(1.76,.047,.54),COPPER,Kit.PAINT)
 			m.box(Vector3(x*3.5,-.075,30.),Vector3(.097,.009,36.),MILK,Kit.PAINT)
 			m.box(Vector3(x*.117,-.074,30.),Vector3(.085,.01,36.),Color("d79b32"),Kit.PAINT)

@@ -11,6 +11,7 @@ static func dress(body: Node3D, district: int, block: Transform3D, floors: int, 
 	var hand := -1. if seed&16 else 1.
 	var height := floors*3.15
 	var style := (seed>>8)&3
+	preload("res://native/urban_art/streetworks.gd").winter(kit,body,block,district,floors,seed,omit)
 	var p := block.origin
 	var axis := posmod(roundi(body.position.x*.01+body.position.z*.03)+int(p.x>0.)+2*int(p.z<0.)+face,4)
 	var lift := .84+.049*((seed>>5)%7)

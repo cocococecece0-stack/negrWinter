@@ -73,7 +73,7 @@ static func elevation(zone: int, pair: bool) -> ArrayMesh:
 					for j in 3:
 						var p := Vector3(8. if j%2 else -8.,j*3.3,11.52)
 						m.beam(p,p+Vector3(-2.*p.x,3.3,0.),.18,.21,ALLOY)
-	return m.bake()
+	return preload("res://native/urban_art/returns.gd").finish(m,8+zone,2+int(pair))
 
 # Perimeter of the actual last terrace. The centre remains clear for the
 # existing rooftop plant. A low poly profile stays in the same HLOD batch.
@@ -111,6 +111,7 @@ static func crest(zone: int) -> ArrayMesh:
 				m.face(d,c,b,a,IRON,K.METAL)
 				m.beam(d,c,.32,.47,ALLOY)
 				m.beam(a,d,.29,.54,ALLOY)
+	preload("res://native/urban_art/roofscape.gd").terrace(m,zone)
 	return m.bake()
 
 # Distinct bases to the street columns and falsework above open arcades.

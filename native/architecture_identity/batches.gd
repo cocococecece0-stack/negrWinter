@@ -36,9 +36,12 @@ static func attach(body: Node3D, city: String):
 	if not renderer.owners.has(id):
 		renderer.owners[id] = []
 		body.tree_exiting.connect(renderer._retire.bind(id),CONNECT_ONE_SHOT)
+		preload("res://native/urban_art/streetworks.gd").kerbs(renderer,body)
 	return renderer
 
 static func bind_plates(target: ShaderMaterial, city_id: String):
+	if target.shader==preload("res://native/urban_art/skin.gdshader"):
+		target.set_shader_parameter("return_rooms",load("res://assets/xinhai_facades/windows.png"))
 	target.set_shader_parameter("colour_plate",load(ROOT+"orders_diff.jpg"))
 	target.set_shader_parameter("normal_plate",load(ROOT+"orders_nor_gl.jpg"))
 	target.set_shader_parameter("orm_plate",load(ROOT+"orders_arm.jpg"))
@@ -60,6 +63,7 @@ func _load_kit():
 			showroom.set_shader_parameter(key,material.get_shader_parameter(key))
 		_append("horizon")
 	_append(library)
+	preload("res://native/urban_art/streetworks.gd").load_orders(self)
 	process_priority = 90
 
 func _append(label: String):
@@ -139,7 +143,7 @@ func _process(_delta):
 				reverse = pose.basis.z.dot(eye-pose.origin)<-1.1
 			if not reverse and dist<rec[4]*(1.45 if pc else 1.) and _on_screen(frame*point,radius+1.5+.03*dist,planes):
 				next = rec[0]
-				var cutoff := 19. if next.begins_with("Street") else 47.
+				var cutoff := 19. if next.begins_with("Street") or next=="Setts" else 47.
 				if dist>(cutoff+(.17*cutoff if rec[5]==next else 0.))*scale_lod: next += "Far"
 			if next!=rec[5]:
 				dirty[rec[5]] = true
@@ -176,7 +180,7 @@ func _instance(key: String, section: Mesh, mode: int) -> MultiMesh:
 		instance.material_override = furniture
 	elif key.begins_with("CustomsFan") or key.begins_with("GuildScreen"):
 		instance.material_override = showroom
-	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent"):
+	elif key.begins_with("WharfBridge") or key.begins_with("GuideBent") or key.begins_with("XiMain"):
 		instance.material_override = freight
 	else: instance.material_override = material
 	instance.multimesh = MultiMesh.new()

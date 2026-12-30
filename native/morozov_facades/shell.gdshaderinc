@@ -1,3 +1,4 @@
+#include "res://native/urban_art/apertures.gdshaderinc"
 #include "atlas.gdshaderinc"
 #include "glazing.gdshaderinc"
 uniform sampler2D masonry_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -149,7 +150,9 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		balcony = column==(((face+yard)&1)==0 ? 4 : 1);
 	}
 	vec2 local = (uv-vec2(.5,.51))*bay_m;
-	vec2 opening = vec2(.33,.275)*bay_m;
+	vec2 opening_ratio = northern_opening(area,variant,row,column,!street);
+	if (balcony || entry || loading) opening_ratio = vec2(.33,.275);
+	vec2 opening = opening_ratio*bay_m;
 	vec2 delta = abs(local)-opening;
 	float border = max(delta.x,delta.y);
 	float w = max(footprint.x,footprint.y);
@@ -296,7 +299,7 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 	}
 	if (border<.02+w && visible>0. && !loading && !entry) {
 		vec2 direction = vec2(dot(cross(vec3(0.,1.,0.),facing),eye),eye.y)/max(.21,incidence);
-		vec2 point = local - direction*(.145*near);
+		vec2 point = local - direction*((area==1 ? .258 : (factory ? .194 : .216))*near);
 		vec2 inside = abs(point)-opening+vec2(.064);
 		float seal = max(inside.x,inside.y);
 		float pane = 1.-smoothstep(-.01-w*.5,.01+w*.5,seal);
@@ -331,7 +334,8 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		// different rhythm from the small flats of the northern blocks.
 		occupied += (area==5 ? .078 : area==7 ? -.11 : .0)*(floor_seed+.35);
 		if (balcony) occupied -= .052;
-		float lit = step((factory ? .627 : .536)+(1.-night)*.19,occupied);
+		float cutoff = factory ? .73 : (area==0 ? .707 : .644);
+		float lit = step(cutoff+(1.-night)*.175,occupied);
 		if (street && row==0 && !factory) lit = max(lit,area==1 ? 1. : step(.31,run_seed));
 		vec3 lamp = mix(vec3(1.,.53,.216),vec3(.65,.83,1.),step(.85,fract(7.13*room+floor_seed)));
 		if (factory) {
@@ -370,13 +374,13 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.ao *= 1.-.43*near*opening_mask*(1.-edge);
 	}
 	if (visible<1. && !entry && !loading && abs(facing.y)<.6) {
-		vec2 run = urban_bands(bay,px,factory,civic);
+		vec2 run = urban_bands(bay,px,opening_ratio);
 		float amount = (1.-visible)*run.x;
 		vec3 film = factory ? vec3(.083,.116,.127) : vec3(.065,.107,.144);
 		float tenants = lot_noise(vec3(floor(bay.x*.5),floor(bay.y),floor(plane)));
 		surface.colour = mix(surface.colour,film*(.78+.42*room),amount);
 		surface.emission += mix(vec3(.79,.54,.31),vec3(.48,.63,.78),step(.69,tenants))
-			*amount*night*step(factory ? .74 : .61,tenants)*.34;
+			*amount*night*step(factory ? .78 : .69,tenants)*.28;
 		surface.rough = mix(surface.rough,.29,amount);
 	}
 	// Continuous backing under the opaque door, sill and pier meshes.

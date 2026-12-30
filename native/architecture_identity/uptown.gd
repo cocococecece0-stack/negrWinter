@@ -5,6 +5,7 @@ static func dress(body: Node3D, block: Transform3D, zone: int, variant: int, hei
 	var kit = preload("res://native/architecture_identity/batches.gd").attach(body,"aurelia")
 	if kit==null: return
 	kit.guard = weakref(guard)
+	preload("res://native/urban_art/streetworks.gd").avenue(kit,body,block,zone,variant,height)
 	preload("res://native/urban_art/curb.gd").avenue(kit,body,zone)
 	var side := (variant+1)%2
 	var bay := block*Transform3D(Basis(Vector3.UP,side*PI*.5),Vector3.ZERO)

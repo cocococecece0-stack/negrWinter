@@ -5,7 +5,7 @@ const Kit = preload("res://native/noctis_masonry.gd")
 const INK = Color("322c47")
 const ROCK = Color("696385")
 const CHALK = Color("92879e")
-const GOLD = Color("d7a35c")
+const GOLD = Color("977548")
 const FIRE = Color("ffc677")
 
 # Continuous arch: four exposed faces per segment, no buried box ends.
@@ -97,11 +97,14 @@ static func court(body: Node3D, index: int):
 		shadow.pose = m.pose
 		for j in 3:
 			var at := Vector3((10.5+11.*j)*side,5.8,0)
-			_rib(m,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE)
-			_rib(shadow,at,4.31,6.8,.87,2.61,ROCK,Kit.STONE,3)
+			var rise: float = [6.42+.38*int(j==1),7.14+.63*int(j==1),6.28+.51*j][index]
+			var width: float = [.81,1.04,.94][index]
+			_rib(m,at,4.31,rise,width,2.61,ROCK,Kit.STONE,7)
+			Guilds.haunch(m,at,index,j)
+			_rib(shadow,at,4.31,rise,width,2.61,ROCK,Kit.STONE,3)
 			m.fine_detail = true
-			_rib(m,at+Vector3.BACK*1.29,4.3,6.85,.22,.32,GOLD,Kit.METAL)
-			_rib(m,at+Vector3.BACK*1.37,3.89,6.1,.11,.19,CHALK,Kit.STONE)
+			_rib(m,at+Vector3.BACK*1.29,4.3,rise+.05,.22,.32,GOLD,Kit.METAL)
+			_rib(m,at+Vector3.BACK*1.37,3.89,rise-.7,.11,.19,CHALK,Kit.STONE)
 			if index==0 and j!=1:
 				m.taper(at+Vector3.UP*4.87,1.6,.075,.53,GOLD,Kit.METAL)
 				m.taper(at+Vector3.UP*4.,.87,.01,.28,FIRE,Kit.LIGHT)
@@ -138,17 +141,29 @@ static func _skyline(body: Node3D, index: int):
 		m.taper(foot-Vector3.UP*18.,18.,.05,r,INK,Kit.STONE,6)
 		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
 		var crown := foot+Vector3.UP*(h+10.)
-		m.taper(crown,.83,r,r*1.12,GOLD,Kit.METAL,6)
-		var rise := r*(2.1+posmod(j+index,4))
-		var head := crown+Vector3.UP*.83
+		# Keep all 13 suspended foundations and window slits. Redistribute
+		# the same two roof courses into broad hips, bell drums or clefts.
+		var flare: float = [1.19,1.06,1.26][index]
+		var shoulder: float = [1.07,1.86,.67][index]
+		m.taper(crown,shoulder,r*.9,r*flare,Kit.BRONZE if index!=1 else ROCK,Kit.METAL if index!=1 else Kit.STONE,6)
+		var rise := r*(2.1+posmod(j+index,4))+.83-shoulder
+		var head := crown+Vector3.UP*shoulder
 		if index==2 and j%2:
 			for hand in [-1.,1.]:
 				m.taper(head+Vector3.RIGHT*r*.43*hand,rise*(.76+hand*.24),r*.64,.074,INK,Kit.ROOF,5)
 		else:
-			var skirt := rise*(.25 if index==0 else .62)
-			var neck := r*(.26 if index==0 else .69)
-			m.taper(head,skirt,r*1.13,neck,INK,Kit.ROOF,6)
-			m.taper(head+Vector3.UP*skirt,rise-skirt,neck,.081,ROCK if j%2 else INK,Kit.ROOF,6)
+			var skirt: float = rise*[.21,.51,.67][index]
+			var neck: float = r*[.37,.81,.49][index]
+			var offset := r*(.34 if j%2 else -.27) if index==2 else 0.
+			var apex := head+Vector3(offset,skirt,0.)
+			for k in 6:
+				var a := (k+.5)*PI/3.
+				var b := a+PI/3.
+				var u := Vector3(cos(a),0,sin(a))
+				var v := Vector3(cos(b),0,sin(b))
+				m.face(head+u*r*flare,apex+u*neck,apex+v*neck,head+v*r*flare,
+						ROCK if index==1 and k%2==0 else INK,Kit.STONE if index==1 else Kit.ROOF)
+			m.taper(apex,rise-skirt,neck,.081,ROCK if j%2 else INK,Kit.ROOF,6)
 		for k in [-1.,0.,1.]:
 			# Follow the sloped face even on the shortest towers.
 			var slope := r*.19*cos(PI/8.)/(h+10.)

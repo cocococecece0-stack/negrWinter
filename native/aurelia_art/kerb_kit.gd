@@ -79,3 +79,38 @@ static func inlet(m: K, z: float):
 	for i in 10:
 		var web := p+Vector3(0,.001,.128*i-.576)
 		m.strip(web-Vector3.RIGHT*.288,web+Vector3.RIGHT*.288,.041,Vector3.UP,STEEL)
+
+# Front arris, chipped corner, level crown and back. Integral crossing
+# ramps at the existing zebra, with 0.02 m chamfers and saw cuts.
+static func course(m: K, side: float, area: int, turn: int):
+	var saved := m.fine_detail
+	var paint := [Color("aaa89d"),Color("ac937e"),Color("979c8e"),Color("979fa3")][area] as Color
+	var points := [11.62,12.93,25.63,27.19,31.03,32.47,49.98]
+	var levels := [-.055,.069,.069,.021,.021,.069,.069]
+	for j in range(1,points.size()):
+		var a := _stone(side,points[j-1],levels[j-1])
+		var b := _stone(side,points[j],levels[j])
+		for k in 5:
+			var tint := paint if k>0 else paint.darkened(.22)
+			if side>0.: m.face(a[k],b[k],b[k+1],a[k+1],tint,K.STONE)
+			else: m.face(b[k],a[k],a[k+1],b[k+1],tint,K.STONE)
+		if j in [2,6]:
+			m.fine_detail = true
+			var n := roundi((points[j]-points[j-1])/1.6)
+			for t in range(1,n):
+				var z := lerpf(points[j-1],points[j],float(t)/n)
+				var chip := .064 if (turn+t+area)%5==0 else .012
+				var x := side*7.067
+				var p := Vector3(x,.071,z)
+				var u := Vector3.RIGHT*.137
+				var v := Vector3.BACK*.009
+				m.face(p-u-v,p-u+v,p+u+v,p+u-v,Color("514e47"),K.STONE)
+				if chip>.05:
+					var lip := Vector3(x-.103*side,.069,z)
+					m.beam(lip-v*6.,lip+v*3.,.027,.053,Color("76675b"),K.STONE)
+			m.fine_detail = saved
+
+static func _stone(s: float, z: float, top: float) -> PackedVector3Array:
+	return PackedVector3Array([Vector3(s*6.936,-.099,z),Vector3(s*6.936,top-.017,z),
+		Vector3(s*6.955,top,z),Vector3(s*7.222,top,z),
+		Vector3(s*7.241,top-.019,z),Vector3(s*7.241,-.099,z)])

@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://native/environment/conditions.gdshaderinc"
+#include "res://native/urban_art/apertures.gdshaderinc"
 #include "bays.gdshaderinc"
 #include "res://native/living/suite.gdshaderinc"
 uniform sampler2D parcels : filter_nearest, repeat_disable;
@@ -88,9 +89,7 @@ void fragment(){
 		metres.y = 4.95;
 	}
 	vec2 borders = min(q,1.-q)*metres;
-	vec2 width = masonry ? vec2(.255,.415) : vec2(.052,.145);
-	if (area==2) width = vec2(.159,.302);
-	if (area==3 && mod(cell.y+parcel.y,3.)==1.) width.y=.066;
+	vec2 width = tower_margin(parcel.x,parcel.y,cell,pitch,seed);
 	if (lobby) width = vec2(.083,.31);
 	vec2 edge = borders-width;
 	float recess = min(edge.x,edge.y);
@@ -123,7 +122,7 @@ void fragment(){
 		float facing = clamp(dot(eye,face),.013,1.);
 		vec2 slope = vec2(dot(eye,right),eye.y)/max(.28,facing);
 		vec2 uv = (q*metres-width)/(metres-2.*width);
-		vec2 inset = uv-slope*(masonry ? .175 : .082)/metres;
+		vec2 inset = uv-slope*(masonry ? .246 : (area==2 ? .199 : .106))/(metres-2.*width);
 		float depth = min(min(inset.x,1.-inset.x),min(inset.y,1.-inset.y));
 		pane *= mix(1.,smoothstep(-.022,.014,depth),lod);
 		float sash = 1.-smoothstep(.018,.036+px.x*.43,abs(uv.x-.5)*pitch);
@@ -135,7 +134,10 @@ void fragment(){
 			metal = .79;
 			rough = .335;
 		}
-		colour *= 1.-.48*edge_band*lod;
+		float head = (1.-smoothstep(.0,.16,abs(edge.y)))*step(.5,q.y);
+		float wash = (1.-smoothstep(.0,.13,abs(edge.x)))*step(.5,q.y)*smoothstep(.32,.84,orm.g);
+		colour *= 1.-lod*(.38*edge_band+.176*head+.153*wash);
+		orm.r *= 1.-.26*head*lod;
 		vec2 blinds = vec2(inset.x,inset.y-.095*slope.y);
 		float folded = .5+.5*cos(41.*blinds.x+27.*density);
 		float curtain = smoothstep(.31,.423,abs(blinds.x-.5)+.17*density);
@@ -171,7 +173,7 @@ void fragment(){
 		rough = mix(rough,rough*.62,runoff);
 		colour = mix(colour,glass,pane);
 		lit = (lamps*content*(.26+1.31*night)*(1.-.74*fresnel)+reflection)*pane;
-		rough = mix(rough,.106+.072*density+.025*moisture,pane);
+		rough = mix(rough,mix(.102+.063*density,.067+.03*density,moisture),pane);
 		metal = mix(metal,.052,pane);
 		normal = mix(normal,vec3(.5,.5,1.),pane);
 		orm.r = mix(orm.r,.57+.43*smoothstep(.0,.085,depth),pane);

@@ -272,12 +272,7 @@ static func _roof(m: M, i: int, far := false):
 			m.box(Vector3(0,14.4,-4),Vector3(7.,12.,7.),M.SLATE)
 			m.pinnacle(Vector3(0,20.4,-4),5.51,10.4)
 			var p := Vector3(0,16.37,-.39)
-			m.wheel(p,3.17,.34,M.BRASS)
-			for j in 12:
-				var a := m.radial(j*PI/6.)
-				m.strip(p+a*2.26,p+a*2.81,.18,Vector3.BACK,M.AMBER,M.LIGHT)
-			m.strip(p,p+Vector3(-1.81,.86,0),.2,Vector3.BACK,M.BRASS)
-			m.strip(p,p+Vector3(.84,1.45,0),.26,Vector3.BACK,M.BRASS)
+			preload("res://native/urban_art/guilds.gd").clock_face(m,p,far)
 		2:
 			for j in 3:
 				var p := Vector3(6.,10.,-4.-5.*j)

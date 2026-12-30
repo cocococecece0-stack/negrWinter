@@ -91,6 +91,7 @@ func _gable(variant: int) -> ArrayMesh:
 		m.fine_detail = false
 		m.box(Vector3(3.7,2.,-4.6),Vector3(.98,4.3,1.12),wall)
 		m.box(Vector3(3.7,4.21,-4.6),Vector3(1.19,.19,1.32),SNOW,Kit.SNOW)
+	preload("res://native/urban_art/roofscape.gd").winter(m,1,true,ridge)
 	Parts.tag(m,0,Parts.ROOF)
 	return winter.library.assembled(m)
 

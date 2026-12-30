@@ -6,12 +6,16 @@ shader_type spatial;
 uniform sampler2D colour_plate : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_plate : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D orm_plate : filter_linear_mipmap_anisotropic, repeat_disable;
+#include "res://native/living/suite.gdshaderinc"
+uniform sampler2DArray return_rooms : source_color, filter_linear_mipmap, repeat_disable;
+varying flat vec2 address;
 varying flat int finish;
 varying vec2 metres;
 varying float recess;
 
 void vertex() {
 	finish = int(round(UV.x));
+	address = floor(MODEL_MATRIX[3].xz * 2.);
 	vec3 axis = abs(NORMAL.y)>.93 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
 	TANGENT = normalize(cross(axis,NORMAL));
 	BINORMAL = cross(NORMAL,TANGENT);
@@ -44,8 +48,30 @@ void fragment(){
 		// Only the projecting panes. The original room shader fills the
 		// openings between blades, from the street to the district shell.
 		float grazing = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
-		tint *= .42+.31*grazing;
-		rough = .115;
+		vec2 bay = metres / vec2(district==1 ? 1.52 : 2.12,3.15);
+		vec2 footprint = max(fwidth(bay),vec2(.0001));
+		vec2 aperture = fract(bay);
+		vec2 rim = min(aperture,1.-aperture);
+		vec2 mask = smoothstep(vec2(.024,.084),vec2(.044,.11)+footprint*.48,rim);
+		float pane = mask.x*mask.y;
+		float seed = fract(dot(mod(address,vec2(97.,101.)),vec2(.311,.073))+
+				dot(floor(bay),vec2(.371,.793)));
+		float lit = step(district==0 ? .88 : .69,seed);
+		vec3 light = mix(vec3(1.,.69,.42),vec3(.57,.76,.94),step(.53,fract(seed*23.)));
+		vec3 room = vec3(.17,.15,.125);
+		if(close>0. && pane>.01){
+			vec2 slope = vec2(-dot(VIEW,TANGENT),dot(VIEW,BINORMAL))/max(.095,dot(NORMAL,VIEW));
+			vec2 entry = (aperture-vec2(.04,.1))/vec2(.92,.80);
+			float layer = floor(fract(seed*13.)*16.);
+			float mip = clamp(log2(max(footprint.x,footprint.y)*256.),0.,7.);
+			vec3 sample_rgb = suite_volume(return_rooms,vec2(entry.x,1.-entry.y),slope*vec2(.84,1.02),layer,mip);
+			room = mix(room,sample_rgb,close);
+		}
+		float inside = (1.-grazing)*pane;
+		tint = mix(tint*.29,tint*(.41+.36*grazing)+room*.21*inside,pane);
+		EMISSION = room*inside*light*mix(.035,.76,lit);
+		occlusion *= .75+.23*pane;
+		rough = mix(.47,.103,pane);
 		SPECULAR = .54;
 	} else if(close>0.){
 		int cell = brick ? 1 : (metal ? 2 : (finish==13 ? 3 : 0));

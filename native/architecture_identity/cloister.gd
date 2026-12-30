@@ -20,6 +20,7 @@ static func dress(body: Node3D, court: int):
 	# Flanking towers, a central belfry or an asymmetric broken ridge.
 	var base := Transform3D(Basis(Vector3.UP,PI),Vector3(0.,8.15,79.5))
 	kit.place(body,"Vestry",base,177.)
+	preload("res://native/urban_art/streetworks.gd").workshop(kit,body,court,base)
 	var towers: Array = [[-7.,7.],[0.],[-7.,0.]][court]
 	for x in towers:
 		var perch := base.translated_local(Vector3(x,10.32 if x==0. else 4.04,-1.86))

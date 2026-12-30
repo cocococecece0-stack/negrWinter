@@ -95,6 +95,8 @@ void fragment() {
 		base *= 1.-.25*course;
 		vec3 bronze = plan==4. || plan==3. ? vec3(.136,.061,.034) : vec3(.044,.063,.067);
 		vec3 rim = mix(bronze,vec3(.35,.29,.191),line*.63);
+		float aged = smoothstep(.18,.62,streak+drip+.41*(1.-ao))*(1.-step(150.,world.z));
+		rim = mix(rim,vec3(.057,.131,.112),aged*.58);
 		base = mix(base,rim,frame);
 		base = mix(base,mean*1.19,sill);
 		normal.xy += detail*.11*line*sign(d)*vec2(step(edge.y,edge.x),step(edge.x,edge.y));
@@ -105,7 +107,7 @@ void fragment() {
 			// grazing incidence and the mullions stay at a fixed depth.
 			vec2 pane = vec2(d.x,-d.y)/(2.*opening)+.5;
 			vec2 depth = offset/(2.*opening*span);
-			vec2 back = pane+depth*(plan==1. ? .076 : .19)*detail;
+			vec2 back = pane+depth*(plan==1. ? .118 : (world.z>150. ? .188 : .235))*detail;
 			vec2 inset = min(back,1.-back);
 			vec2 aa = pixel/(2.*opening);
 			vec2 inside = smoothstep(.019-aa,.021+aa,inset);
