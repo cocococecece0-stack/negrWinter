@@ -32,7 +32,11 @@ void fragment(){
 	snow*=.28;
 #else
 	// Lichen on the north-facing portion, dark basalt on the pass.
-	albedo*=mix(vec3(.89,.95,.92),vec3(.54,.61,.72),grade.a);
+	// Use the light-facing side of the cut. Keep mineral values in
+	// the same range as the surrounding basalt and granite plates.
+	vec3 stone=mix(vec3(1.04,1.09,1.06),vec3(.88,.94,1.06),grade.a);
+	albedo*=stone;
+	if(stem_height>6.) albedo*=vec3(1.38,1.43,1.49);
 	albedo=mix(albedo,albedo*vec3(.71,1.04,.54),grade.g*sunward*.68);
 #endif
 	if(snow>.01) albedo=mix(albedo,texture(frost,world.xz*.5).rgb*.84,snow*.84);

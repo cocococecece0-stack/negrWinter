@@ -5,19 +5,23 @@ var cam:Camera3D
 func shot(label:String):
 	print("STEP ",label)
 	if OS.get_environment("COUNTRY_FILTER") and not label.left(2) in OS.get_environment("COUNTRY_FILTER").split(","): return
-	var dt=[]
+	var samples:=3
+	if OS.get_environment("COUNTRY_SHOTS")!="": samples=clampi(int(OS.get_environment("COUNTRY_SHOTS")),1,9)
+	var dt:=[]
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	root.disable_3d=false
 	await process_frame
 	RenderingServer.force_draw(false)
 	RenderingServer.force_sync()
-	for i in 3:
+	for i in samples:
 		var tic:=Time.get_ticks_usec()
 		RenderingServer.force_draw(false)
 		RenderingServer.force_sync()
 		dt.append((Time.get_ticks_usec()-tic)*.001)
 	dt.sort()
 	var w=city.country
-	print("ART ",label," ",root.size," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," ",root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)," ",snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,.1)," ",snappedf(dt[1],.1)," ",snappedf(dt[-1],.1)," ",w.cells.size()," ",w.flora.trees," ",w.peak)
+	print("ART ",label," ",root.size," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)," ",root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)," ",snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,.1)," ",snappedf(dt[dt.size()/2],.1)," ",snappedf(dt[-1],.1)," ",w.cells.size()," ",w.flora.trees," ",w.peak)
+	print("PARTS ",label," CPU/GPU ms ",RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()),"/",RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())," static MiB ",snappedf(OS.get_static_memory_usage()/1048576.,.1)," draws ",samples)
 	if OS.get_environment("COUNTRY_REVIEW")!="":
 		root.get_texture().get_image().save_jpg(OS.get_environment("COUNTRY_REVIEW").path_join(label+".jpg"),.94)
 func view(name:String,at:Vector3,eye:Vector3,look:Vector3):

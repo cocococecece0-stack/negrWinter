@@ -90,9 +90,18 @@ func update(q:Vector2):
 			batch.set_instance_custom_data(j,groups[i][j*2+1])
 
 static func deposit(section,id:int,p:Vector2,yaw:float,size:float,env:Color,embed:float,lean:=0.):
-	var at:=Vector3(p.x,section.soil(p)-embed*size,p.y)
+	var at:=Vector3(p.x,section.soil(p),p.y)
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,lean)
-	basis=basis.scaled_local(Vector3.ONE*size)
+	if id==CLIFF:
+		# Survey +Z is the outward face and +Y is up. Match its original
+		# 45 degree bedding to the fall line. Seat the *centre of the face*
+		# against the rendered triangle, not the corner of the scan AABB.
+		var width:=.59+.35*fract(p.x*.017+p.y*.071)
+		basis=basis.scaled_local(Vector3(width,1.,1.)*size)
+		at-=basis*Vector3(0.,3.13,embed)
+	else:
+		basis=basis.scaled_local(Vector3.ONE*size)
+		at.y-=embed*size
 	if not section.flora.has(id): section.flora[id]=[]
 	section.flora[id].append(Transform3D(basis,at))
 	section.flora[id].append(Color(env.r,env.g,fract(p.x*.134+p.y*.27),smoothstep(4410.,5910.,p.x)))
@@ -107,8 +116,15 @@ static func colony(section,q:Vector2,y:float,slope:Vector2,env:Color,r:float,pad
 	var s:=fract(q.x*.121+q.y*.319)
 	# Jointed runs of crags. Follow contour, key the rear into the slope.
 	if margin>17. and pad>18. and crag>.49 and r<.036+alpine*.046:
-		var az:=atan2(slope.x,slope.y)
-		deposit(section,CLIFF,q,az,.55+.82*s,env,3.1,-.12)
+		var az:=atan2(-slope.x,-slope.y)
+		# Keep elevation and slope coherent on the 25 m terrain as well.
+		# Do not place an open overhang on the opposite side of a ridge.
+		var step_size:=minf(6.,section.step*.6)
+		var downhill:=slope.normalized()*step_size
+		var gradient:float=(section.soil(q+downhill)-section.soil(q-downhill))/(2.*step_size)
+		if gradient>.21:
+			var tilt:=atan(gradient)-PI*.25
+			deposit(section,CLIFF,q,az,.62+.69*s,env,.28+.21*s,tilt)
 		return
 	if section.step>10 or pad<6.: return
 	var scree:=clampf(.048+shore*.28+crag*.38+alpine*.18+env.a*.16,0.,.8)

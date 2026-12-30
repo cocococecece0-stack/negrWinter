@@ -1,6 +1,6 @@
 extends Node3D
 ## Cells own the deterministic roots. The renderer owns at most two
-## three-tier sets and rebuilds the nearest stem cohort on a 16 m stride.
+## three-tier sets and rebuilds the nearest stem cohort on an 8 m stride.
 const G=preload("geo.gd")
 const Wood=preload("../vegetation/wood.gd")
 const Under=preload("undergrowth.gd")
@@ -60,6 +60,7 @@ func _species(f:int):
 	cut.size=Vector2.ONE*13.4
 	var sh:=ShaderMaterial.new()
 	sh.shader=preload("crown.gdshader")
+	sh.set_shader_parameter("fir",f==0)
 	sh.set_shader_parameter("plate",load("res://assets/country/"+name_part+".png"))
 	cut.material=sh
 	cards.append(sh)
@@ -78,7 +79,7 @@ func plant(k:Vector2i,section):
 	if section.stems.is_empty(): return
 	if materials.is_empty():
 		for species in 2: _species(species)
-	plots[k]=section.stems
+	plots[k]=section.canopies
 	change=true
 
 func update_visible(q:Vector2,storm:float):
@@ -94,27 +95,55 @@ func update_visible(q:Vector2,storm:float):
 	change=false
 	floor_cover.update(q)
 	if near_batches.is_empty(): return
-	var sets:=[[],[],[],[],[],[]]
-	trees=0
+	# Append complete silhouette pages in native code. Only visit individual
+	# stems in cells straddling the two distance thresholds. No per-frame
+	# transforms or RenderingServer calls for thousands of remote trees.
+	var distant:=[PackedFloat32Array(),PackedFloat32Array()]
+	var close:=[[],[],[],[]]
 	for k:Vector2i in plots:
-		for root:Vector4 in plots[k]:
-			var at:=Vector3(root.x,root.y,root.z)
-			var d2:=q.distance_squared_to(G.xz(at))
-			if d2>1080.*1080.: continue
-			var tier:=0 if d2<27.*27. else (1 if d2<88.*88. else 2)
-			var size:=absf(root.w)
-			var pose:=Basis(Vector3.UP,root.x*.65+root.z*.273).scaled_local(Vector3(size*(.83+.31*absf(sin(root.x))),size,size*(.86+.29*absf(cos(root.z)))))
-			sets[tier+(3 if root.w<0. else 0)].append(Transform3D(pose,at))
-			trees+=1
-	for j in 6:
-		var mm:MultiMesh=near_batches[j].multimesh
-		var list:Array=sets[j]
-		if list.size()>mm.instance_count: mm.instance_count=list.size()+16
-		mm.visible_instance_count=list.size()
-		for i in list.size():
-			mm.set_instance_transform(i,list[i])
-			var pt:Vector3=list[i].origin
-			mm.set_instance_custom_data(i,Color(posmod(int(pt.x/5),2),0,0))
+		var delta:=(G.origin(k)+Vector2(100.,100.)-q).abs()
+		var closest:=(delta-Vector2(100.,100.)).max(Vector2.ZERO).length_squared()
+		if closest>1080.*1080.: continue
+		var all_far:=closest>=88.*88. and (delta+Vector2(100.,100.)).length_squared()<=1080.*1080.
+		for species in 2:
+			var page:PackedFloat32Array=plots[k][species]
+			var remote:PackedFloat32Array=distant[species]
+			if all_far:
+				remote.append_array(page)
+				continue
+			var begin:=0
+			for i in range(0,page.size(),16):
+				var at:=Vector3(page[i+3],page[i+7],page[i+11])
+				var d2:=q.distance_squared_to(G.xz(at))
+				if d2>=88.*88. and d2<=1080.*1080.: continue
+				if i>begin: remote.append_array(page.slice(begin,i))
+				begin=i+16
+				if d2>1080.*1080.: continue
+				var tier:=0 if d2<27.*27. else 1
+				var pose:=Basis(Vector3.UP,at.x*.65+at.z*.273).scaled_local(Vector3(page[i],page[i+5],page[i+10]))
+				close[species*2+tier].append(Transform3D(pose,at))
+			if begin<page.size(): remote.append_array(page.slice(begin))
+	trees=0
+	for species in 2:
+		var batch:MultiMesh=near_batches[species*3+2].multimesh
+		var packed:PackedFloat32Array=distant[species]
+		var count:=packed.size()/16
+		trees+=count
+		if batch.instance_count<count: batch.instance_count=count+128
+		if count:
+			packed.resize(batch.instance_count*16)
+			batch.buffer=packed
+		batch.visible_instance_count=count
+		for level in 2:
+			var mm:MultiMesh=near_batches[species*3+level].multimesh
+			var list:Array=close[species*2+level]
+			trees+=list.size()
+			if list.size()>mm.instance_count: mm.instance_count=list.size()+16
+			mm.visible_instance_count=list.size()
+			for i in list.size():
+				mm.set_instance_transform(i,list[i])
+				var pt:Vector3=list[i].origin
+				mm.set_instance_custom_data(i,Color(posmod(int(pt.x/5),2),0,0))
 
 static func sow(section,k:Vector2i):
 	var rng:=RandomNumberGenerator.new()
@@ -154,6 +183,13 @@ static func sow(section,k:Vector2i):
 		if pad<14. or margin<8.: size=minf(1.,size)
 		var at:=Vector3(q.x,section.soil(q)-.16*size,q.y)
 		section.stems.append(Vector4(q.x,at.y,q.y,size if niche<evergreen else -size))
+		# Godot MultiMesh 3 × 4 row layout followed by custom RGBA.
+		# Facing is resolved in the card shader, keep the actual Y scale.
+		var page:PackedFloat32Array=section.canopies[0 if niche<evergreen else 1]
+		page.append_array(PackedFloat32Array([
+			size*(.83+.31*absf(sin(q.x))),0.,0.,at.x,
+			0.,size,0.,at.y,0.,0.,size*(.86+.29*absf(cos(q.y))),at.z,
+			float(posmod(int(q.x/5),2)),env.r,env.g,vigor]))
 		if section.step!=5: continue
 		var radius:=.205*size
 		var local:Vector3=at-section.base

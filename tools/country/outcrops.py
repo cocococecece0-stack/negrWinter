@@ -17,8 +17,9 @@ for scan,targets in [
     ("tree_stump_01",[(0,"snag",444)]),
     ("grass_medium_01",[(11,"bent",70),(4,"rush",163)]),
     ("fern_02",[(2,"bracken",360)]),
-    ("namaqualand_cliff_02",[(0,"tor",1610),(0,"tor_far",230)]),
+    ("namaqualand_cliff_02",[(0,"tor",1090),(0,"tor_far",126)]),
 ]:
+    if "--tor" in sys.argv and scan!="namaqualand_cliff_02": continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     path=src/scan/(scan+".gltf")
     for part in (path,path.with_suffix(".bin")):
@@ -64,6 +65,26 @@ for scan,targets in [
             mod.use_collapse_triangulate=True
             bpy.ops.object.modifier_apply(modifier=mod.name)
         mesh=obj.data
+        if name in ("tor","tor_far"):
+            # This is an *open*, obliquely scanned face. Roll the outer
+            # rim behind the bedding plane instead of exposing cut edges.
+            # Use the same physical datum at both levels. Interior UVs stay
+            # in the scan's chart, even on disconnected texture islands.
+            bm=bmesh.new()
+            bm.from_mesh(mesh)
+            normal=Vector((0,-1,1)).normalized()
+            edge={v for e in bm.edges if e.is_boundary for v in e.verts}
+            for point in bm.verts:
+                depth=point.co.dot(normal)
+                tangent=point.co-normal*depth
+                if point in edge:
+                    depth=min(depth,.36)
+                else:
+                    depth=2.42+1.37*(depth-2.42)
+                point.co=tangent+normal*depth
+            bm.normal_update()
+            bm.to_mesh(mesh)
+            bm.free()
         if not leaf:
             mesh.shade_smooth()
             mesh.set_sharp_from_angle(angle=radians(42))

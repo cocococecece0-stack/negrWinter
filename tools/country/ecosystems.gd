@@ -40,6 +40,15 @@ func go():
 				assert(G.shoulder(q,G.floor_at(q))>=5.75 and G.pad(q)>=10.)
 				current.append(Vector3(s.x,s.w,s.z))
 				checked+=1
+			var cursors:=[0,0]
+			for tree in sec.stems:
+				var f:=int(tree.w<0.)
+				var j:int=cursors[f]
+				var page:PackedFloat32Array=sec.canopies[f]
+				assert(page[j+3]==tree.x and page[j+7]==tree.y and page[j+11]==tree.z)
+				assert(page[j+5]==absf(tree.w) and page[j+13]>=0. and page[j+13]<=1.)
+				cursors[f]+=16
+			for f in 2: assert(cursors[f]==sec.canopies[f].size())
 			if lod==5:
 				roots=current
 				seen=border
@@ -50,6 +59,22 @@ func go():
 			else:
 				assert(seen==border and seen.size()==160)
 				assert(roots==current and sec.points.is_empty())
+	# Exercise both a whole page and slices crossing all three rings.
+	for distance in [0.,27.,88.,420.,1000.,1080.,2400.]:
+		var camera:=Vector2(-1210.+distance,6250.)
+		var expected:=[0,0,0,0,0,0]
+		for pages in wood.plots.values():
+			for species in 2:
+				var roots:PackedFloat32Array=pages[species]
+				for i in range(0,roots.size(),16):
+					var v:=Vector2(roots[i+3],roots[i+11])-camera
+					if v.length_squared()>1080.*1080.: continue
+					expected[species*3+(0 if v.length_squared()<729. else (1 if v.length_squared()<7744. else 2))]+=1
+		wood.last=Vector2.INF
+		wood.update_visible(camera,.51)
+		var actual:=[]
+		for group in wood.near_batches: actual.append(group.multimesh.visible_instance_count)
+		assert(actual==expected,str([distance,actual,expected]))
 	for i in 8: assert(specimens.has(i))
 	assert(checked>1000)
 	for node in wood.floor_cover.views:

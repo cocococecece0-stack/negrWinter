@@ -459,12 +459,12 @@
     "assets/country/field/tor.glb": {
       "generator": "tools/country/outcrops.py",
       "origin": "namaqualand_cliff_02",
-      "sha256": "6365dbc308934512c3138b29926078e4a63aa72a9e9af131995f7ecbb1d6bf50"
+      "sha256": "b0762a04b80d146de0ce3f3b681fde8c5cfba25c12531be0d803c63c02e8566d"
     },
     "assets/country/field/tor_far.glb": {
       "generator": "tools/country/outcrops.py",
       "origin": "namaqualand_cliff_02",
-      "sha256": "474b150ef1ea2e1f4e4ac2cc0d159ce01a1b7128e38b322d663c4c2be70fbe1b"
+      "sha256": "bf6eb85cada5bb6dd740dd61ef01704b2d9c005d2ef49c067d304b57ca91b266"
     },
     "assets/country/fuel_shed.glb": {
       "generator": "tools/country/settlements.py",

@@ -10,6 +10,7 @@ var solid:=PackedInt32Array()
 var base:=Vector3.ZERO
 var step:=5
 var stems:=PackedVector4Array()
+var canopies:=[PackedFloat32Array(), PackedFloat32Array()]
 var flora:Dictionary={}
 var borders:Dictionary={}
 
