@@ -218,7 +218,9 @@ void fragment(){
 			float channel = 1.-aerial.a+.28*(1.-arm.r)+.074*foot+.066*border;
 			pond = smoothstep(.649,.77,channel+.162*level)*smoothstep(.07,.48,water);
 			ao = max(.58,arm.r);
-			rough = mix(clamp(arm.g,.71,.9),.292+.126*arm.g,water);
+			float edge_pool = border*water*(1.-smoothstep(.1,.87,abs(lane-7.36)));
+			pond = max(pond,edge_pool*smoothstep(.46,.81,channel));
+			rough = mix(clamp(arm.g,.71,.9),.406+.137*arm.g,water);
 		}
 		base *= shadow*(1.-.41*water-.135*pond);
 		ao *= shadow;

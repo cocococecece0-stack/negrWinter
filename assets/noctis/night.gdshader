@@ -151,7 +151,12 @@ void fragment() {
 		} else {
 			float oxide = smoothstep(.53,.89,orm.g)*(1.-polish);
 			base = mix(dye*dye*(.37+.85*base),vec3(.101,.076,.048),oxide*.49);
-			orm = vec3(orm.r,clamp(.28+orm.g*.36-.17*polish,.25,.69),.94-.28*oxide);
+			// Exterior clock case and spire ferrules retain verdigris in
+			// sheltered pits. The illuminated hour pins have a different ID.
+			float old_brass = smoothstep(.11,.33,dye.r-dye.b)*smoothstep(7.9,10.3,site.y);
+			float tarnish = old_brass*smoothstep(.36,.96,oxide+.39*(1.-orm.r));
+			base = mix(base,vec3(.034,.069,.057),.68*tarnish);
+			orm = vec3(orm.r,clamp(.28+orm.g*.36-.17*polish+.1*tarnish,.25,.74),.94-.28*oxide-.32*tarnish);
 		}
 	} else if (kind>=13. && n.y>.72) {
 		vec2 q = p/(kind==13. ? 2. : 1.8);

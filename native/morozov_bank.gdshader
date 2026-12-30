@@ -1,7 +1,7 @@
 shader_type spatial;
 #include "res://native/morozov_plate.gdshaderinc"
-uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D frozen_diffuse : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D frozen_nor_gl : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D frozen_arm : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -61,7 +61,8 @@ void fragment() {
 	ALBEDO = mix(slush,fresh,cover)*(1.-.33*thaw);
 	ALBEDO *= mix(vec3(1.),vec3(.58,.535,.51),ice);
 	float silt = smoothstep(.32,.67,1.-salt.a+.17*(1.-data.b))*splash*(1.-ice);
-	ALBEDO *= mix(vec3(1.),vec3(.615,.522,.411),silt);
+	float blade = (1.-smoothstep(.026,.167,packed_height+.047*(salt.a-.4)))*(1.-ice);
+	ALBEDO *= mix(vec3(1.),vec3(.48,.401,.333),max(silt,blade*(.57+.27*granular)*(1.-.72*storm)));
 	ALBEDO *= (.86+.14*crest)*(1.+vec3(.072,.12,.18)*cover);
 	AO = data.b*(.8+.2*crest);
 	NORMAL_MAP = mix(vec3(data.rg,1.),grain,cover);
