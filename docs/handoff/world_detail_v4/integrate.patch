@@ -1,0 +1,30 @@
+diff --git a/native/main.tscn b/native/main.tscn
+index 8505b0b..df33eab 100644
+--- a/native/main.tscn
++++ b/native/main.tscn
+@@ -1,5 +1,8 @@
+-[gd_scene load_steps=2 format=3]
++[gd_scene load_steps=3 format=3]
+
+ [ext_resource type="Script" path="res://native/main.gd" id="1"]
++[ext_resource type="PackedScene" path="res://native/world/details/forge.tscn" id="2_detail"]
+ [node name="Tide" type="Node3D"]
+ script = ExtResource("1")
++
++[node name="TitanSurround" parent="." instance=ExtResource("2_detail")]
+diff --git a/native/morozov_destructible_demo.tscn b/native/morozov_destructible_demo.tscn
+index d1fae52..292fd59 100644
+--- a/native/morozov_destructible_demo.tscn
++++ b/native/morozov_destructible_demo.tscn
+@@ -1,6 +1,10 @@
+-[gd_scene load_steps=2 format=3]
++[gd_scene load_steps=3 format=3]
+
+ [ext_resource type="Script" path="res://native/morozov_destructible_demo.gd" id="1_demo"]
+
++[ext_resource type="Script" path="res://native/world/details/world.gd" id="2_detail"]
+ [node name="MorozovDestructionDemo" type="Node3D"]
+ script = ExtResource("1_demo")
++
++[node name="WorldDetail" type="Node3D" parent="."]
++script = ExtResource("2_detail")
