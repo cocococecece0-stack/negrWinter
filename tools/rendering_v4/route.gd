@@ -139,7 +139,8 @@ func drive():
 	p.toggle_view()
 	var car=world.tour.car
 	assert(car.cockpit)
-	cam=p.camera
+	cam=world.tour.camera
+	assert(cam==root.get_camera_3d())
 	var touch=game.get_node("TouchControls")
 	var stick:=InputEventScreenTouch.new()
 	stick.index=4
