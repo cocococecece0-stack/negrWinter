@@ -1,5 +1,5 @@
 name: Release readiness
-run-name: ${{ github.event_name == 'workflow_dispatch' && 'full' || github.event.action == 'edited' && 'manual request' || 'PR quick' }} · ${{ inputs.sha || github.event.pull_request.head.sha }}
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'PR quick' }} · ${{ inputs.sha || github.event.pull_request.head.sha }}
 on:
   workflow_dispatch:
     inputs:
@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
     paths: ['tools/release/**', 'native/**', 'project.godot', 'assets/**', 'export_presets.cfg', '.github/workflows/release-readiness.yml', '.github/workflows/unsigned-ipa.yml']
 permissions:
   contents: read
@@ -20,16 +20,7 @@ jobs:
   select:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
-    # A new workflow may not yet be dispatchable on the default branch.
-    # Only an explicit owner title change in the same repo can request full.
-    if: >-
-      !github.event.repository.private &&
-      (github.event.action != 'edited' ||
-       (github.event.changes.title && github.actor == github.repository_owner &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.head.ref == 'work/mobile-stability-release-v3' &&
-        github.event.pull_request.base.ref == 'work/mobile-stability-release-v2' &&
-        github.event.pull_request.title == format('RC full {0}', github.event.pull_request.head.sha)))
+    if: github.event.repository.private == false
     outputs:
       suite: ${{ steps.select.outputs.suite }}
       sha: ${{ steps.select.outputs.sha }}
@@ -38,7 +29,7 @@ jobs:
         env:
           EXPECT: ${{ inputs.sha || github.event.pull_request.head.sha }}
           EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          SUITE: ${{ (github.event_name == 'workflow_dispatch' || github.event.action == 'edited') && 'full' || 'quick' }}
+          SUITE: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'quick' }}
         run: |
           [[ $EXPECT =~ ^[0-9a-f]{40}$ && $EXPECT == "$EVENT_SHA" ]]
           echo "sha=$EXPECT" >> "$GITHUB_OUTPUT"
@@ -111,7 +102,7 @@ jobs:
         run: echo "[Download desktop packages and Xcode source]($URL)" >> "$GITHUB_STEP_SUMMARY"
   iphone:
     needs: select
-    if: needs.select.outputs.suite == 'full' && (github.event_name == 'pull_request' || inputs.iphone)
+    if: needs.select.outputs.suite == 'full' && inputs.iphone
     uses: ./.github/workflows/unsigned-ipa.yml
     with:
       sha: ${{ needs.select.outputs.sha }}

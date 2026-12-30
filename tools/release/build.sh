@@ -59,5 +59,7 @@ export_target macOS negrWinter.app
 export_target iOS negrWinter.ipa
 (cd "$out/packages" && sha256sum ./*.zip ./*.txt REVISION >SHA256SUMS && sha256sum -c SHA256SUMS)
 [[ $(du -sb "$out/packages" | cut -f1) -le 4294967296 ]]
+cp "$out/packages/SHA256SUMS" build/qa/packages.sha256
+(cd "$out/packages" && stat -c '%n %s' ./*.zip) >build/qa/package-sizes.txt
 mv "$out/packages/"* build/packages/
 echo "PASS four unsigned exports and Linux PC/touch smoke"

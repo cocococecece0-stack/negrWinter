@@ -16,11 +16,7 @@ permissions:
   contents: read
 jobs:
   device:
-    if: >-
-      !github.event.repository.private &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.event.pull_request.head.repo.full_name == github.repository && github.actor == github.repository_owner))
+    if: github.event.repository.private == false && github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 165
     env:
