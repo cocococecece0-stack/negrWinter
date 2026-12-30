@@ -34,31 +34,52 @@ func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,code:int,collision:=false,s:=0
 	add(b,n,Vector2(w,s),code)
 	add(c,n,Vector2(0,l),code)
 	add(d,n,Vector2(w,l),code)
+	if code==3:
+		for j in range(i,i+4): codes[j].b=w/16.
 	join(i,i+1,i+2,i+3,collision)
+
+var ground_end:=0
+var ground_vertices:=0
+
+func _sample(u:int,v:int) -> int:
+	var h:=G.sample(u,v)
+	var n:=Vector3(G.sample(u-5,v)-G.sample(u+5,v),10,G.sample(u,v-5)-G.sample(u,v+5)).normalized()
+	vertices.append(Vector3(u,h,v)-base)
+	normals.append(n)
+	uv.append(Vector2.ZERO)
+	codes.append(G.habitat(u,v))
+	return vertices.size()-1
 
 func terrain(x:int,z:int):
 	var start:=vertices.size()
 	var count:=50/step
 	var row:=count+1
 	for j in row:
-		for i in row:
+		for i in row: _sample(x+i*step,z+j*step)
+	for j in count:
+		for i in count:
+			var at:=start+j*row+i
 			var u:=x+i*step
 			var v:=z+j*step
-			var h:=G.sample(u,v)
-			var normal:=Vector3(G.sample(u-5,v)-G.sample(u+5,v),10,G.sample(u,v-5)-G.sample(u,v+5)).normalized()
-			add(Vector3(u,h,v),normal,Vector2(u,v),0)
-
-			if i>0 and j>0:
-				var at:=vertices.size()-1
-				join(at-row-1,at-row,at-1,at,true)
-	# Drop a short rock skirt at each coarse border. No extra colliders.
-	if step>5:
-		for side in 4:
-			for r in count:
-				var i:int=start+[0,count,row*count,0][side]+r*(1 if side%2==0 else row)
-				var a:=vertices[i]+base
-				var b:=vertices[i+(1 if side%2==0 else row)]+base
-				quad(a,b,a-Vector3.UP*18,b-Vector3.UP*18,4)
+			if step==5 or (u>base.x and v>base.z and u+step<base.x+G.SIZE and v+step<base.z+G.SIZE):
+				join(at,at+1,at+row,at+row+1,true)
+			else:
+				# Split only the perimeter, into the exact 5 m edge vertices
+				# of L0. Every adjacent pair (5/10/25) now shares one profile.
+				var corners:=[at,at+1,at+row+1,at+row]
+				var border:=[v==base.z,u+step==base.x+G.SIZE,v+step==base.z+G.SIZE,u==base.x]
+				var mid:=_sample(u+step/10*5,v+step/10*5)
+				for side in 4:
+					var begin:int=corners[side]
+					var end:int=corners[(side+1)%4]
+					if border[side]:
+						var d:=(vertices[end]-vertices[begin])/step
+						var p:=vertices[begin]+base
+						for k in range(5,step,5):
+							var cut:=_sample(int(p.x+k*d.x),int(p.z+k*d.z))
+							indices.append_array(PackedInt32Array([mid,begin,cut]))
+							begin=cut
+					indices.append_array(PackedInt32Array([mid,begin,end]))
 
 func post(p:Vector3,side:Vector3,h:float,w:float,code:int):
 	var up:=Vector3.UP*h
@@ -122,27 +143,36 @@ func build(k:Vector2i,lod:int):
 			var mid:=origin+Vector2.ONE*25.
 			if not G.WORLD.has_point(mid) or G.inside(mid)>=0: continue
 			terrain(int(origin.x),int(origin.y))
+	ground_end=indices.size()
+	ground_vertices=vertices.size()
 	for e:Vector2i in G.bins.get(k,[]): section(e.x,e.y)
 	for index in solid: points.append(vertices[index])
 	preload("woodland.gd").sow(self,k)
 
 
-func create(material:Material) -> Node3D:
+func create(material:Material,formation:Material) -> Node3D:
 	var root:=StaticBody3D.new()
 	root.position=base
 	if not vertices.is_empty():
-		var arrays:=[]
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX]=vertices
-		arrays[Mesh.ARRAY_NORMAL]=normals
-		arrays[Mesh.ARRAY_COLOR]=codes
-		arrays[Mesh.ARRAY_TEX_UV]=uv
-		arrays[Mesh.ARRAY_INDEX]=indices
 		var mesh:=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		for road in 2:
+			var first:=ground_vertices if road else 0
+			var end:=vertices.size() if road else ground_vertices
+			if first==end: continue
+			var ids:=indices.slice(ground_end) if road else indices.slice(0,ground_end)
+			if first:
+				for i in ids.size(): ids[i]-=first
+			var arrays:=[]
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX]=vertices.slice(first,end)
+			arrays[Mesh.ARRAY_NORMAL]=normals.slice(first,end)
+			arrays[Mesh.ARRAY_COLOR]=codes.slice(first,end)
+			arrays[Mesh.ARRAY_TEX_UV]=uv.slice(first,end)
+			arrays[Mesh.ARRAY_INDEX]=ids
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			mesh.surface_set_material(mesh.get_surface_count()-1,formation if road else material)
 		var instance:=MeshInstance3D.new()
 		instance.mesh=mesh
-		instance.material_override=material
 		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(instance)
 	if not points.is_empty():

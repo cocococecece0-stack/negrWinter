@@ -1,88 +1,98 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D turf_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D turf_arm : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D cliff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D cliff_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D cliff_arm : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D litter : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D litter_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D litter_arm : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D snow : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D snow_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D snow_arm : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D street : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D street_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D street_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D heath : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D heath_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D heath_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D talus : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D talus_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D talus_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D basalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D basalt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D basalt_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D marsh : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D marsh_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D marsh_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D powder : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D powder_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D powder_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness;
 uniform vec3 shift;
 varying vec3 pos;
 varying vec3 slope;
-void vertex(){
-	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz+shift;
-	slope=NORMAL;
-	vec3 axis=abs(NORMAL.x)>.83?vec3(0.,0.,1.):vec3(1.,0.,0.);
+uniform sampler2D grain_n : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+varying vec2 deflect;
+void vertex() {
+	pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz+shift;
+	slope = NORMAL;
+	// Project the cliff material into the tangent plane of each outcrop.
+	vec3 axis=abs(NORMAL.x)>.83 ? vec3(0.,0.,1.) : vec3(1.,0.,0.);
 	BINORMAL=normalize(cross(axis,NORMAL));
 	TANGENT=normalize(cross(NORMAL,BINORMAL));
+	deflect = vec2(COLOR.g-COLOR.b,COLOR.r-COLOR.a)*4.3;
 }
 void fragment(){
-	float code=round(COLOR.r*10.);
-	vec2 tex=UV/3.;
-	vec3 ar,base;
-	vec2 n;
-	float pack=COLOR.g;
-	float metal=0.;
-	if(code==0.){
-		vec2 grass=pos.xz*.5;
-		vec2 dirt=vec2(-pos.z,pos.x)/3.15;
-		float macro=texture(litter,pos.xz/78.).g;
-		float dry=smoothstep(.035,.18,macro);
-		base=mix(texture(turf,grass).rgb,texture(litter,dirt).rgb,dry);
-		vec2 xy=texture(litter_n,dirt).rg;
-		n=mix(texture(turf_n,grass).rg,vec2(xy.y,1.-xy.x),dry);
-		ar=mix(texture(turf_arm,grass).rgb,texture(litter_arm,dirt).rgb,dry);
-		float rock=max(1.-smoothstep(.65,.96,slope.y),1.-smoothstep(-33.,-28.,pos.y+macro*4.));
-		vec2 plane=(abs(slope.x)>.63?pos.zy:abs(slope.z)>.63?pos.xy:pos.xz)/2.7;
-		base=mix(base,texture(cliff,plane).rgb,rock);
-		n=mix(n,texture(cliff_n,plane).rg,rock);
-		ar=mix(ar,texture(cliff_arm,plane).rgb,rock);
-		pack=smoothstep(.36,.87,pack+macro*1.45)*smoothstep(.54,.97,slope.y);
-		tex=pos.xz*.5;
-	}else{
-		base=texture(street,tex).rgb;
-		n=texture(street_n,tex).rg;
-		ar=texture(street_arm,tex).rgb;
-		if(code==1.){
-			float half_w=6.;
-			float line=1.-smoothstep(.04,.10+fwidth(UV.x),abs(UV.x-half_w));
-			float band=step(.45,fract(UV.y/7.))*line;
-			base=mix(base,vec3(.76,.63,.38),band*.81);
-			pack*=.16+.5*smoothstep(3.8,5.9,abs(UV.x-half_w));
-		}else if(code==2.){
-			float ties=step(.62,fract(UV.y/.625))*step(abs(UV.x-2.5),1.23);
-			base=mix(base*1.55,base*vec3(.62,.4,.23),ties);
-			pack*=.22;
-		}else if(code==3.){
-			base=texture(litter,UV/3.15).rgb;
-			n=texture(litter_n,UV/3.15).rg;
-			ar=texture(litter_arm,UV/3.15).rgb;
-			pack*=.45;
-		}else{
-			metal=step(4.5,code)*.84;
-			base*=mix(vec3(2.1,2.0,1.82),vec3(1.44,1.32,1.26),metal);
-			pack*=max(slope.y,0.)*.32;
+	// Deposited snow, drainage, tree cover & concavity are baked at 10 m.
+	// The two large scans have independent world orientations and offsets.
+	vec3 normal=normalize(slope);
+	vec2 q=pos.xz;
+	vec2 moss=(mat2(vec2(.8,.6),vec2(-.6,.8))*q+deflect*.55)/15.;
+	vec2 slab=(q+vec2(.45,-.64)*pos.y+deflect)/50.;
+	vec2 drift=(mat2(vec2(.6,-.8),vec2(.8,.6))*q+deflect*2.1)/80.;
+	vec3 grass=texture(heath,moss).rgb;
+	vec3 bank=texture(talus,slab).rgb;
+	vec3 snow=texture(powder,drift).rgb;
+	float slope_rock=1.-smoothstep(.52,.947,normal.y);
+	float beach=1.-smoothstep(-32.55,-28.6,pos.y);
+	float east=smoothstep(4350.,5740.,pos.x);
+	float bed=smoothstep(.06,.48,bank.r+COLOR.a*.51+beach*.19+.29*east-.14*COLOR.b);
+	float rock=max(slope_rock,bed*.85);
+	float cavity=clamp(COLOR.a*.64+COLOR.b*.46,0.,1.);
+	float silt=smoothstep(.46,.86,COLOR.g+beach*.27+.085*COLOR.b-grass.g*.6)*(1.-slope_rock);
+	float cold=COLOR.r+.13*(wetness-.28);
+	float pack=smoothstep(.31,1.04,cold+snow.r*.61-.35*rock-.23*COLOR.b-.21*COLOR.a);
+	pack*=smoothstep(.43,.95,normal.y);
+	vec3 mossy=grass*vec3(.63,.81,.61);
+	vec3 rock_tint=mix(vec3(.85,.92,1.01),vec3(.57,.64,.75),east);
+	vec3 base=mix(mossy,bank*rock_tint,rock);
+	vec3 ice=mix(snow*.85,vec3(.63,.68,.73),.29);
+	// Cross fade microrelief before the low-cost, three-scan far tier.
+	float near_weight=1.-smoothstep(44.,128.,length(VERTEX));
+	vec3 arm=vec3(.98,.82,0.);
+	vec2 bump=vec2(.5);
+	if(near_weight>.001){
+		vec2 n1=texture(heath_n,moss).rg-.5;
+		n1=vec2(.8*n1.x+.6*n1.y,-.6*n1.x+.8*n1.y)+.5;
+		bump=mix(n1,texture(talus_n,slab).rg,rock);
+		arm=mix(texture(heath_arm,moss).rgb,texture(talus_arm,slab).rgb,rock);
+		float seam=clamp(rock*(.39+.58*slope_rock)+.16*east,0.,1.);
+		if(seam>.025){
+			vec2 plane=(abs(normal.x)>.62?pos.zy:(abs(normal.z)>.62?pos.xy:q));
+			vec2 uv=(plane+deflect*.12)/2.;
+			vec3 basalt_scan=texture(basalt,uv).rgb;
+			base=mix(base,basalt_scan*vec3(1.23,1.32,1.48)+.17*bank,seam*near_weight);
+			bump=mix(bump,texture(basalt_n,uv).rg,seam);
+			arm=mix(arm,texture(basalt_arm,uv).rgb,seam);
+		}
+		if(silt>.01 || (pack<.96 && COLOR.b>.26)){
+			vec2 t=mat2(vec2(.96,.28),vec2(-.28,.96))*q/1.3;
+			float mud=max(silt,clamp(COLOR.b*.54,0.,.48)*(1.-rock));
+			base=mix(base,texture(marsh,t).rgb*1.24,mud*near_weight);
+			bump=mix(bump,texture(marsh_n,t).rg,mud);
+			arm=mix(arm,texture(marsh_arm,t).rgb,mud);
+		}
+		if(pack>.01){
+			vec2 powder_xy=texture(powder_n,drift).rg-.5;
+			vec2 grain=texture(grain_n,q*.5).xy-.5;
+			bump=mix(bump,vec2(.5)+vec2(dot(vec2(.6,-.8),powder_xy),dot(vec2(.8,.6),powder_xy))+.75*grain,pack);
+			arm=mix(arm,texture(powder_arm,drift).rgb,pack);
 		}
 	}
-	if(pack>.01){
-		base=mix(base,texture(snow,tex).rgb,pack);
-		ar=mix(ar,texture(snow_arm,tex).rgb,pack);
-		n=mix(n,texture(snow_n,tex).rg,pack);
-	}
-	float wet=max(wetness*(1.-pack),1.-smoothstep(-32.6,-31.8,pos.y));
-	ALBEDO=base*(1.-.31*wet);
-	NORMAL_MAP=vec3(n,1.);
-	AO=ar.r;
-	ROUGHNESS=mix(clamp(ar.g,.67,.94),.34,metal)*(1.-wet*.46);
-	METALLIC=metal;
+	base=mix(base,ice,pack);
+	float wet=clamp(max(1.-smoothstep(-32.61,-31.82,pos.y),wetness*.64+.35*silt),0.,1.)*(1.-.87*pack);
+	ALBEDO=base*(1.-.32*wet)*(1.-.33*cavity);
+	AO=mix(1.,arm.r,near_weight)*(1.-COLOR.a*.42);
+	ROUGHNESS=mix(clamp(arm.g,.70,.91),clamp(arm.g,.86,.97),pack)*(1.-.43*wet);
+	METALLIC=0.;
+	NORMAL_MAP=vec3(bump,1.);
+	NORMAL_MAP_DEPTH=near_weight*1.17;
 }

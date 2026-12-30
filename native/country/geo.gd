@@ -8,6 +8,7 @@ const SEA := -32.68
 const SIZE := 200
 const LANDMARKS := ["Солёный мост","Волчий Клык","Протока","Змеиный перевал","Восточная дамба","Врата","Маяк","Старый разъезд","РЛС","Затон","Тропа каменотёсов","Приморская","Верхняя"]
 static var data: Resource
+static var ecology: PackedByteArray
 static var heights: PackedByteArray
 static var tracks: Array[PackedVector3Array]=[]
 static var bridges: Array[PackedByteArray]=[]
@@ -32,6 +33,7 @@ static func prepare():
 	if data: return
 	data=load("res://native/country/basin.res")
 	heights=data.get_meta("heights")
+	ecology=data.get_meta("habitat")
 	for line in data.get_meta("network"):
 		var path:=PackedVector3Array()
 		var span:=PackedByteArray()
@@ -73,3 +75,30 @@ static func surface(p: Vector2) -> float:
 				if c.distance_to(p)<widths[e.x]*.5:
 					y=maxf(y,lerpf(u.y,v.y,a.distance_to(c)/maxf(.001,a.distance_to(b))))
 	return y
+
+
+# Powder retention, soil moisture, stand potential and concavity. The same
+# sample is used on either side of a stream seam, on the map and for roots.
+static func field(x:int,z:int) -> Color:
+	var k:=4*(clampi((x+4950)/10,0,1200)+1201*clampi((z+2650)/10,0,1200))
+	return Color(ecology[k]/252.,ecology[k+1]/252.,ecology[k+2]/252.,ecology[k+3]/252.)
+
+static func habitat(x:int,z:int) -> Color:
+	var a:=field(x,z)
+	if x%10: a=a.lerp(field(x+5,z),.5)
+	if z%10==0: return a
+	var b:=field(x,z+5)
+	if x%10: b=b.lerp(field(x+5,z+5),.5)
+	return a.lerp(b,.5)
+
+# Match join()'s anti-diagonal instead of bilinear interpolation. A stem
+# lands on the visible triangle even on a folded talus fan.
+static func floor_at(q:Vector2,lod:=5) -> float:
+	var a:=(q/float(lod)).floor()*lod
+	var s:=(q-a)/lod
+	var x:=int(a.x)
+	var z:=int(a.y)
+	var b:=sample(x+lod,z)
+	var c:=sample(x,z+lod)
+	if s.x+s.y<=1.: return sample(x,z)*(1.-s.x-s.y)+b*s.x+c*s.y
+	return sample(x+lod,z+lod)*(s.x+s.y-1.)+b*(1.-s.y)+c*(1.-s.x)

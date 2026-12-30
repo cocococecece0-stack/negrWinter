@@ -2,6 +2,7 @@
 python3 tools/country/watershed.py && godot --headless -s tools/country/pack.gd
 """
 import numpy as np
+from scipy.ndimage import map_coordinates, gaussian_filter
 from scipy.interpolate import CubicHermiteSpline
 from scipy.spatial import cKDTree
 import json
@@ -49,28 +50,68 @@ def smooth(a,b,x):
     t=np.clip((x-a)/(b-a),0,1)
     return t*t*(3-2*t)
 def gauss(x,z,a,b,w,d): return np.exp(-((x-a)/w)**2-((z-b)/d)**2)
+# Absolute field coordinates keep every 80-row slab and every LOD continuous.
+# Warp drainage first, then cut beds and foundations into the parent landform.
+grid=np.random.default_rng(31242).normal(size=(1024,1024))
+def field(x,z,scale,k):
+    return map_coordinates(grid,[z/scale+17.53*k,x/scale-71.18*k],
+                           mode='grid-wrap',order=1,prefilter=False)
 def basin(x,z):
     ridge=128*gauss(x,z,6020,2750,1310,3620)+181*gauss(x,z,5890,4300,870,840)+156*gauss(x,z,750,-2860,5030,670)
     g=gauss(x,z,0,7220,2620,1450)
     distance=np.minimum.reduce([x+4950,7050-x,z+2650,9350-z])
+    near_sea=smooth(6400,7900,z)
+    fault=smooth(4850,5810,x)*smooth(7510,5120,z)
+    u=x+field(x,z,251,1)*43+field(x,z,62,2)*11
+    v=z+field(x,z,178,3)*32
+    spur=field(u,v,103,9)
+    hill=field(u,v,211,10)
+    ledges=field(u*.93+v*.36,v*.77-u*.24,38,5)
+    loose=field(u,v,14,7)
     crags=(np.sin(x/98+np.sin(z/143))+np.cos(z/58-x/103))*.22+np.sin(x/244)*np.cos(z/280)
     y=9+ridge+(14+ridge*.17)*crags+np.cos(z/23+x/41)*1.7+np.sin(z/12-x/17)*.57
-    y+=smooth(550,0,distance)*159
+    # Long spurs fall into talus fans with groups of harder bedrock strata.
+    y+=(hill*6+spur*4.4+ledges*1.7+loose*.46)*(1.-near_sea*.73)
+    y+=fault*(13*hill + 17*(.41-abs(spur)) + 5.6*ledges + 1.1*loose)
+    y+=smooth(540,0,distance)*(142+17*hill+12*spur)
+    y+=smooth(990,180,distance)*(8.*ledges+4.*loose)
+    # Avoid the planar ring of mountains along the coast.
+    y-=smooth(8100,9160,z)*smooth(1100,400,distance)*135
     y-=42*g+smooth(7210,8770,z)*36
     # Shoreline, meandering outflow, a distributary and a submerged shelf.
-    coast=8190+210*np.sin(x/421)+100*np.cos(x/166)
+    coast=8190+28*spur+8*ledges+210*np.sin(x/421)+100*np.cos(x/166)
     y+=smooth(270,0,np.hypot(x-1040,z-8150))*18
     y-=smooth(-100,330,z-coast)*83
-    river=6560+90*np.sin(x/680)+32*np.cos(x/180)
-    delta=abs(x-240+115*np.sin(z/219))
-    gorge=abs(x-5810-24*np.cos(z/68))
+    river=6560+9*spur+5*ledges+90*np.sin(x/680)+32*np.cos(x/180)
+    delta=abs(x-240+13*spur+6*ledges+115*np.sin(z/219))
+    gorge=abs(x-5810+11*spur+3*ledges-24*np.cos(z/68))
     for d,w,power in [(abs(z-river),128,smooth(5180,3990,x)),(delta,98,smooth(6330,6650,z)),(abs(z-7550),14,smooth(2840,3230,x)*smooth(4310,3760,x)),(gorge,84,smooth(2070,2550,z)*smooth(3620,3150,z))]:
         y=np.minimum(y,y+(-48-y)*smooth(w*2.7,w*.53,d)*power)
+    # Melt channels and silt bars below the old crossing.
+    branches=abs(x-750+92*np.sin(z/197)+21*spur+8*ledges)
+    y-=np.maximum(y+39,0)*smooth(6330,6820,z)*smooth(8170,7720,z)*smooth(131,28,branches)
+    y+=near_sea*smooth(-52,-37,y)*smooth(-20,-31,y)*(1.1*ledges+.47*loose)
+    # Fractured scarps. The ravine does not follow a single smooth V profile.
+    lip=smooth(250,124,gorge)*smooth(44,84,gorge)*smooth(2000,2630,z)*smooth(3650,3100,z)
+    bedding=y+u*.079-v*.007+ledges*1.97
+    y+=lip*(13*ledges+11*spur+2.6*loose)
+    y+=fault*(smooth(.3,.71,np.mod(bedding,17.)/17.)-np.mod(bedding,17.)/17.)*9.
+    fade=np.ones_like(y)
     for a,b,c,d,h,r in [(-3050,-2050,5050,6050,0,505),(-3650,7050,-1550,9150,-32,315),(3250,7200,3750,7900,-32,305),(5950,2900,6300,3150,68,175)]:
         dist=np.hypot(np.maximum(0,np.maximum(a-x,x-c)),np.maximum(0,np.maximum(b-z,z-d)))
         y=h+(y-h)*smooth(0,r,dist)
+        fade=np.minimum(fade,smooth(4,48,dist))
     for a,b,h in [(-1210,6250,-6),(1040,8180,-23),(5970,4090,218),(180,7160,-31),(5730,2620,7),(-1630,6970,-21),(4260,7860,-22)]:
         y+=(h-y)*smooth(116,50,np.hypot(x-a,z-b))
+    # Keep landing pads level under the authored footprints, break up the
+    # old 100 m diameter clear-cut plateaus with drift banks and dry gullies.
+    earth=loose*.29+ledges*.72+spur*1.03
+    terrain_weight=fade
+    foundations=[(-1234,6232),(-1209,6228),(-1187,6244),(-1202,6274),(-1231,6270),
+                 (1059,8180),(1032,8197),(5990,4090),(5967,4075),(5746,2636)]
+    for fx,fz in foundations:
+        terrain_weight=np.minimum(terrain_weight,smooth(8,17,np.hypot(x-fx,z-fz)))
+    y+=earth*terrain_weight*(1+fault*.56)*smooth(-35,-20,y)
     # Drowned terrace. Keep the spur dry, with two submerged lanes and
     # a disused approach opposite the west bank.
     flood=np.hypot((x-176)*.82,z-7196)
@@ -81,7 +122,13 @@ def basin(x,z):
     ids=ix[near]
     t=beds[ids]; ramp=(1-t[:,3])*smooth(71,t[:,4]*.5+8,ds[near])
     deck=t[:,1]+(x.ravel()[near]-t[:,0])*t[:,5]+(z.ravel()[near]-t[:,2])*t[:,6]
-    y.flat[near]=y.ravel()[near]*(1-ramp)+(deck-.24)*ramp
+    # Irregular cuts outside a stable central formation. The first several
+    # metres beyond each shoulder drain into a shallow side swale.
+    distance=ds[near]-t[:,4]*.5
+    wash=np.exp(-((distance-5.8)/2.45)**2)*smooth(1.2,5.,distance)*.46
+    spoil=earth.ravel()[near]*smooth(4,21,distance)*(.38+.41*fault.ravel()[near])
+    verge=(spoil-wash)*terrain_weight.ravel()[near]
+    y.flat[near]=y.ravel()[near]*(1-ramp)+(deck-.24+verge)*ramp
     # Cut through ridge shoulders underneath the deck. The rail overpass
     # must not bring its formation or an abutment through the car lane.
     qs=np.c_[x.ravel()[near],z.ravel()[near]]
@@ -95,3 +142,29 @@ with (D/'height.tmp').open('wb') as f:
     for j in range(0,2401,80):
         x,z=np.meshgrid(np.arange(-4950,7051,5.),np.arange(-2650+j*5,min(9351,-2650+(j+80)*5),5.))
         f.write(np.round((basin(x,z)+256)*40).astype('<u2').tobytes())
+
+
+# Shared 10 m ecology channels sampled by terrain, planting and the map.
+# Snow transport, drainage and canopy permit use the SAME triangulated relief.
+h=np.fromfile(D/'height.tmp','<u2').reshape(2401,2401)[::2,::2].astype(float)*.025-256
+x,z=np.meshgrid(np.arange(-4950,7051,10.),np.arange(-2650,9351,10.))
+dz,dx=np.gradient(h,10.)
+slope=np.hypot(dx,dz)
+hollow=np.clip((gaussian_filter(h,2.4)-h)*.38,-1,1)
+broad=field(x,z,132,16)
+fine=field(x,z,39,17)
+patch=field(x,z,18,18)
+mist=smooth(6950,7640,z+125*broad)*smooth(-2100,1650,x)
+salt=smooth(-26,-32.58,h)
+alpine=smooth(4600,5880,x)
+wet=np.clip(.24+.37*mist+.46*salt+.15*broad+.13*fine+.17*hollow-.21*slope,0,1)
+frost=smooth(7390,6360,z-2*h+133*broad+47*fine)
+frost*=1-alpine*.34
+frost=np.clip(frost+.23*hollow+.18*dx+.16*fine+.09*patch-.16*salt,0,1)
+frost*=smooth(1.5,.4,slope)
+# Keep open grassland and occasional stands of pines on the west coast.
+grove=.46+.29*broad+.29*fine+.19*patch+.09*wet-.32*alpine-.18*mist
+grove=np.clip(grove,0,1)*smooth(1.02,.32,slope)*smooth(-32.5,-30.3,h)*smooth(299,226,h)
+occ=np.clip(.09+.32*hollow+.14*slope,0,1)
+out=np.stack((frost,wet,grove,occ),axis=-1)
+(np.rint(out*63)*4).astype('u1').tofile(D/'ecology.tmp')

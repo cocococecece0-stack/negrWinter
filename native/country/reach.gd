@@ -18,6 +18,7 @@ var flora:=preload("woodland.gd").new()
 var ridges:=preload("hinterland.gd").new()
 var rail:=preload("service.gd").new()
 var sites:=preload("places.gd").new()
+var formation:ShaderMaterial
 var land:ShaderMaterial
 var water:MeshInstance3D
 var uploads:=0
@@ -42,25 +43,36 @@ func _exit_tree():
 	for job in jobs.values(): WorkerThreadPool.wait_for_task_completion(job.task)
 	jobs.clear()
 
+func _scan(mat:ShaderMaterial,slot:String,id:String):
+	var suffixes:={"":"Diffuse","_n":"nor_gl","_arm":"arm"}
+	for ext in suffixes:
+		mat.set_shader_parameter(slot+ext,load("res://assets/country/biomes/"+id+"_"+suffixes[ext]+".jpg"))
+
 func _materials():
 	land=ShaderMaterial.new()
 	land.shader=load("res://native/country/land.gdshader")
-	for id in ["leafy_grass","rock_face_03","forest_ground_04"]:
-		var slot:String=["turf","cliff","litter"][["leafy_grass","rock_face_03","forest_ground_04"].find(id)]
-		for plate in {"":"Diffuse","_n":"nor_gl","_arm":"arm"}:
-			var name_part:String={"":"Diffuse","_n":"nor_gl","_arm":"arm"}[plate]
-			land.set_shader_parameter(slot+plate,load("res://assets/country/"+id+"_"+name_part+".jpg"))
+	_scan(land,"heath","aerial_grass_rock")
+	_scan(land,"talus","aerial_rocks_02")
+	_scan(land,"basalt","dark_rock_02")
+	_scan(land,"marsh","brown_mud_rocks_01")
+	_scan(land,"powder","snow_field_aerial")
+	land.set_shader_parameter("grain_n",load("res://assets/north/snow_02_nor_gl.jpg"))
+	formation=ShaderMaterial.new()
+	formation.shader=load("res://native/country/formation.gdshader")
+	_scan(formation,"gravel","gravel_ground_01")
+	_scan(formation,"mud","brown_mud_rocks_01")
+	city.Scan.bind(formation,"pier","concrete_slab_wall_02")
 	for plate in ["","_n","_arm"]:
-		land.set_shader_parameter("street"+plate,city.basic.get_shader_parameter("asphalt"+plate) if plate!="_arm" else load("res://assets/pbr_library/asphalt_02_arm_1k.jpg"))
-	city.Scan.bind(land,"snow","snow_05")
-	land.set_shader_parameter("shift",G.SHIFT[frame])
+		formation.set_shader_parameter("steel"+plate,city.basic.get_shader_parameter("metal"+plate))
+		formation.set_shader_parameter("street"+plate,city.basic.get_shader_parameter("asphalt"+plate) if plate!="_arm" else load("res://assets/pbr_library/asphalt_02_arm_1k.jpg"))
+	for mat in [land,formation]: mat.set_shader_parameter("shift",G.SHIFT[frame])
 	water=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
 	plane.size=G.WORLD.size
 	water.mesh=plane
 	var sea:=ShaderMaterial.new()
 	sea.shader=load("res://native/country/sea.gdshader")
-	sea.set_shader_parameter("relief",land.get_shader_parameter("cliff_n"))
+	sea.set_shader_parameter("relief",land.get_shader_parameter("basalt_n"))
 	water.material_override=sea
 	water.position=Vector3(G.WORLD.get_center().x,G.SEA,G.WORLD.get_center().y)
 	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -69,7 +81,7 @@ func _materials():
 func _put(k:Vector2i,s:Section):
 	var start:=Time.get_ticks_usec()
 	if cells.has(k): _drop(k)
-	var root:=s.create(land)
+	var root:=s.create(land,formation)
 	add_child(root)
 	flora.plant(k,s,root)
 	cells[k]={"node":root,"step":s.step}
@@ -149,11 +161,13 @@ func load_around(p:Vector3,velocity:Vector3):
 	if absf(w-wet)>.01:
 		wet=w
 		land.set_shader_parameter("wetness",wet)
+		formation.set_shader_parameter("wetness",wet)
 
 func chart(index:int):
 	frame=G.chart(index)
 	position=-G.SHIFT[frame]
-	if land: land.set_shader_parameter("shift",G.SHIFT[frame])
+	if land:
+		for mat in [land,formation]: mat.set_shader_parameter("shift",G.SHIFT[frame])
 	outside=false
 	last_ground=Vector3.INF
 

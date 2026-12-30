@@ -32,9 +32,10 @@ func bake():
 			var b:=z*50-2650
 			var h:=G.sample(a,b)
 			var n:=Vector3(G.sample(a-25,b)-G.sample(a+25,b),50,G.sample(a,b-25)-G.sample(a,b+25)).normalized()
-			var tone:=Color("527562").lerp(Color("b7ac83"),smoothstep(-28.,-33.,h))
-			tone=tone.lerp(Color("9ba6a2"),clampf((6700.-b)*.0018,0.,1.)*.74)
-			tone=tone.lerp(Color("a59679"),smoothstep(40.,178.,h)).lerp(Color("e2e8df"),smoothstep(169.,277.,h))
+			var soil:=G.field(a,b)
+			var tone:=Color("8b815f").lerp(Color("4f7258"),soil.g).lerp(Color("254d42"),soil.b)
+			tone=tone.lerp(Color("716b64"),smoothstep(.08,.48,1.-n.y))
+			tone=tone.lerp(Color("d9e0dd"),soil.r*(1.-.58*soil.b)).darkened(soil.a*.29)
 			var region:=G.inside(Vector2(a,b))
 			if region>=0: tone=[Color("879796"),Color("9c8779"),Color("537b79"),Color("736c7c")][region]
 			tone=tone.darkened(.52*(1.-maxf(0.,n.dot(Vector3(-.7,.55,.45).normalized()))))
