@@ -53,7 +53,7 @@ func _ready():
 # Intercept only the two original irreversible terminal actions, while
 # their matching story scene is live. Keep USE and REWIND elsewhere intact.
 func _input(event):
-	if not tracking or not opened.is_empty() or get_tree().paused or game.transit.opened: return
+	if not opened.is_empty() or get_tree().paused or game.transit.opened: return
 	var episode := memory.id()
 	if episode not in ["archive","rift"]: return
 	if episode=="archive" and (not city.aurelia or city.chapter.stage!=2 or not city.chapter.at(city.chapter.ARCHIVE)): return
@@ -71,6 +71,7 @@ func _input(event):
 	else: return
 	refresh()
 	if cached.event==episode:
+		tracking=true
 		ui.extra()
 		get_viewport().set_input_as_handled()
 
@@ -154,8 +155,13 @@ func refresh():
 	var here := clampi(city.district-7,0,3)
 	if id=="rift" and recover_witness(here): return
 	if id=="free":
+		var caption := Afterword.inscription(memory,here)
+		var mark: Vector3 = [Vector3(-13.44,1.14,27.216),Vector3(7971,1.74,30.4),
+			Vector3(12026,2.32,11.1),Vector3(16000,1.7,87.6)][here]
+		if _near(mark,17.): cues.show_at(mark,caption)
 		_goal("Свободный мир · навести свидетелей")
 		_talk(here,"visit","После рейса",Afterword.visit(memory,here))
+		cached.goal = caption.replace("\n"," · ")
 		return
 	if id=="answer":
 		Afterword.goal(self,here)
@@ -164,6 +170,12 @@ func refresh():
 		_give("credits","Титры")
 		_goal("Заверши экспедицию")
 		return
+	if city.aurelia and memory.pick("archive")>=0:
+		var archive: Vector3 = city.chapter.HUB+city.chapter.ARCHIVE
+		var sent := memory.pick("archive")==0
+		cues.show_at(archive+Vector3.UP,"В ЭФИРЕ · ВЕРА" if sent else "АРХИВ ЗАКРЫТ · ЛИЧНО")
+		if _near(archive,3.) and act!=here:
+			_give("source","Проверить подпись" if sent else "Осмотреть пломбу","sent" if sent else "sealed")
 	if act!=here or (not city.active and act!=0):
 		var reason: String = ["Сверь плёнку дома","В списке есть подпись Веры","Смена не слышит ответ","Рута сможет прочесть оттиск"][act]
 		_goal(reason+". Атлас → "+E.ACTS[act])
@@ -469,7 +481,7 @@ func snapshot(locale := "ru") -> Dictionary:
 
 func answers() -> Array:
 	var event: String = opened.get("event","")
-	if event=="visit" or event=="replay": return ["Закрыть"]
+	if event in ["visit","replay","source"]: return ["Закрыть"]
 	var options: Array = E.CHOICES.get(event,[]).duplicate()
 	if event=="rift" and not memory.harmony(): options.resize(2)
 	if event=="lantern" and memory.pick("archive")==1: options[0]="Передать стук"
@@ -582,7 +594,13 @@ func _effect(id: String, choice: int):
 func answer(number: int, accept := false) -> bool:
 	if opened.is_empty() or mode!=memory.id() or number<0 or number>=answers().size(): return false
 	var event: String = opened.event
-	if event in ["replay","visit"]:
+	if event=="source" and (not city.aurelia or not _near(city.chapter.HUB+city.chapter.ARCHIVE,3.)): return false
+	if event=="visit":
+		var key := "visit_"+str(clampi(city.district-7,0,3))
+		if not memory.flag(key) and not memory.stamp(key):
+			hint=memory.error
+			return false
+	if event in ["replay","visit","source"]:
 		cancel()
 		return true
 	if event!="spool":

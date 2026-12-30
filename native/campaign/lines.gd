@@ -2,6 +2,12 @@ extends RefCounted
 ## key -> voice, delivery, Russian subtitle, English subtitle.
 ## No recorded or synthetic dialogue tracks.
 const LINES := {
+	"knock_back":["lika","за стеклом","Только один? Тогда дверь не открою. Ты ведь помнишь второй?","Just one? Then I’m not opening the door. Remember the second one?"],
+	"again_north":["semyon","улыбка","Видишь маленькую ладонь? Так и оставлю стекло. На следующей смене сядет кто-нибудь пониже.","See the little handprint? I’ll leave it. Somebody short will want that seat next shift."],
+	"again_archive":["vera","между делом","Карандаш вернёшь? У меня ещё полвагона без фамилий.","Can I have my pencil back? Half a carriage still has no surname."],
+	"again_water":["jun","негромко","Не свисти. Теперь я различаю их по шагам на сходнях.","Don’t whistle. I know them by their steps on the ramp now."],
+	"again_bell":["ruta","смеётся","Ты всё ещё ждёшь четвёртого удара? Слышишь сапоги внизу? Это он.","Still waiting for the fourth stroke? Hear those boots below? There it is."],
+
 	"beacon":["jun","с воды","Смотри ниже вывески. Из павильона кажется, что горят оба огня. Отсюда видно, какой из них отвечает. На другом берегу повтори его.","Below the sign. From the pavilion both lights seem to be on. Only from here can you see which answers. Repeat it across the canal."],
 	"signal":["jun","с берега","Девочка на сходнях смотрит на тебя. Какой знак ты видел над водой?","The girl on the ramp is watching you. Which signal did you see over the water?"],
 	"ink":["ruta","на свет","Воск тоньше там, где прошла пружина. Закрой его ладонью. Видишь, как часы оказались между двумя другими следами?","The wax is thinner under the spring. Shield it with your hand. See the clock between the other two marks?"],
@@ -43,9 +49,9 @@ const LINES := {
 	"letter":["father","горько","Там на чеке две чашки. Моя — без сахара. Я тоже был в вагоне. Просто ты каждый раз смотрел в другую дверь.","Two cups on that receipt. Mine was black. I was on the train too. You always watched the other door."],
 	"peal":["ruta","мерно","Оттиск читают от конца. Три знака. Дай каждому отзвучать. Ошибёшься — начни с чистого листа.","Read the impression backwards. Three marks. Let each ring out. If you miss one, start with a clean sheet."],
 	"rift":["lika","спокойно","Я здесь. Дверь ещё держу. Если время пойдёт дальше, мы можем разминуться. Если останемся — у них снова будет этот вечер.","I’m here. Still holding the door. If time moves on we may miss each other. If we stay, it’s the same evening for all of them."],
-	"depart":["semyon","тепло","На табло 22:38. Передо мной пустое кресло. И тут в стекло — тук, тук. Ты слышал?","22:38 on the board. Empty seat in front of me. Then two taps on the glass. Did you hear?"],
-	"stay":["lika","смеясь","Ты до сих пор завариваешь слишком крепкий чай. У нас семь минут. На этот раз музыку выберу я.","You still make the tea too strong. We’ve got seven minutes. I get to pick the music this time."],
-	"chorus":["ruta","потрясённо","Шесть голосов, а тень одна. Смотри вверх. Она отпустила дверь. Орра уже несёт её над крышами.","Six voices and one shadow. Look up. She’s let go of the door. Orra’s carrying her over the rooftops."],
+	"depart":["semyon","тепло","22:38. Смена уехала. Я осталась у двери. Город теперь говорит твоим голосом. Постучи, если слышишь.","22:38 on the board. Empty seat in front of me. Then two taps on the glass. Did you hear?"],
+	"stay":["lika","смеясь","Папа опять обнулил часы. У нас семь минут. Я помню, как ты любишь чай. Они уже забыли, что садились.","You still make the tea too strong. We’ve got seven minutes. I get to pick the music this time."],
+	"chorus":["ruta","потрясённо","Лика в вагоне. Дверь закрылась. Все шестеро помнят. Орра, сбереги мой голос. Я отвечу им с высоты.","Six voices and one shadow. Look up. She’s let go of the door. Orra’s carrying her over the rooftops."],
 	"answer":["courier","негромко","Я раньше ждал, когда ты откроешь дверь. Теперь оставлю вторую кружку у окна. Кому-нибудь да пригодится.","I used to wait for you to open the door. I’ll leave the second cup by the window. Somebody will need it."],
 	"goodbye":["courier","с облегчением","Это я стучал. Высаживай на следующей, Семён. Доеду до дома пешком. И не держи для меня место.","That knock was me. Let me off at the next stop, Semyon. I’ll walk home. Don’t save me a seat."],
 	"again":["courier","шёпот","Успел. До свистка ещё шесть минут. На пятой я сам встану, помою кружки и опять забуду, что ты здесь.","I made it. Six minutes to the whistle. In five I’ll get up, wash our cups and forget you’re here again."],

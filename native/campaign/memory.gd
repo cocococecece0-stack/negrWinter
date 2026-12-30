@@ -9,7 +9,7 @@ var world
 var error := ""
 var locked := false
 const SIDE := {"breach":["under"],"passenger":["window"],"rooms":["flat","work","shop"],"coach":["late","listen"],"catalogue":["coffee","model","compare"],
-	"crossing":["water","beacon","signal"],"shift":["rescue","lost"],"press":["walk","ink"],"rift":["walk","water","amend","count"],"peal":["letter"],"answer":ENDINGS}
+	"crossing":["water","beacon","signal"],"shift":["rescue","lost"],"press":["walk","ink"],"rift":["walk","water","amend","count"],"peal":["letter"],"answer":["depart","stay","chorus","knock_back"]}
 
 static func integer(value, lo: int, hi: int) -> bool:
 	return (value is int or value is float) and is_finite(value) and value>=lo and value<=hi and floor(value)==value
@@ -122,7 +122,8 @@ func decide(event: String, choice: int, line: String) -> bool:
 	if event!=episode and event not in SIDE.get(episode,[]): return false
 	if event=="rift" and choice==2 and not harmony(): return false
 	if event in ENDINGS and event!=ending(): return false
-	if event=="answer" and not flag("epilogue"): return false
+	if event=="knock_back" and (ending()!="depart" or not flag("epilogue")): return false
+	if event=="answer" and (not flag("epilogue") or (ending()=="depart" and not flag("knock_back"))): return false
 	if event!="peal" and next.choices.has(event): return false
 	# Capture the state before a decision in the *same* world write.
 	if E.CHOICES[event].size()>1 and event!="peal":
@@ -236,6 +237,10 @@ func decide(event: String, choice: int, line: String) -> bool:
 		"depart","stay","chorus":
 			next.flags["epilogue"] = true
 			next.notice = {"depart":"Биржа · последний поезд.","stay":"Северный · зажги свет дома.","chorus":"Ответь с крыши Звонницы."}[event]
+			advance = false
+		"knock_back":
+			next.flags.knock_back = true
+			next.notice = "Один стук. Лика ждёт второго."
 			advance = false
 		"answer":
 			next.notice = "Ответ передан. Имена останутся в журнале."
