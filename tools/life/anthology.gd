@@ -25,8 +25,8 @@ func _run():
 		world.save_slot = slot if resume else "anthology_origin"
 		check(world.load_world(),"load")
 		world.save_slot = slot
-		for f in [north]:
-			await f.call()
+		for f in [north,lagoon]:
+			if not args.has("--city") or args.has(str(f.get_method())): await f.call()
 		if not resume: check(world.save_world(),"save")
 	print("ANTHOLOGY resume=",resume," actions=",actions," results=",results," checks=",checks," issues=",issues.size())
 	quit(int(not issues.is_empty()))
@@ -85,4 +85,35 @@ func north():
 	if not resume:
 		await input_at("ear")
 		await input_at("answer" if branch else "cord")
+	back()
+
+func lagoon():
+	await route(8,"10",Vector3(0,0,-7),Vector3(0,0,-2.21),3)
+	if not resume:
+		var first := "port" if not branch else "starboard"
+		await input_at(first)
+		await ticks(52)
+		check(absf(director.active.heel)>.17,"list")
+		await input_at(first)
+		check(director.active.step==branch+1,"cannot trim with taut line")
+		await input_at("starboard" if not branch else "port")
+		await ticks(53)
+		await input_at(first)
+	back()
+	await route(8,"13",Vector3(-1.97,0,-8),Vector3(-1.97,0,-2.52),0)
+	if not resume:
+		await input_at("left",false,64)
+		await stride_to(Vector3(1.97,0,-2.52))
+		await input_at("right",false,64)
+		await stride_to(Vector3(1.97 if branch else 0.,0,-1.56))
+		await input_at("light" if branch else "cellar")
+	back()
+	await route(8,"14",Vector3(1.73,0,-7),Vector3(1.73,0,-2.37),3)
+	if not resume:
+		for i in 160:
+			if fposmod(clock.seconds,10.)>4.24 and fposmod(clock.seconds,10.)<4.93: break
+			await ticks(5)
+		await input_at("ring",false,31)
+		if branch: await stride_to(Vector3(-2.19,0,-2.37))
+		await input_at("porter" if branch else "owner")
 	back()

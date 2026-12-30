@@ -16,6 +16,9 @@ const ROWS := {
 		["03",Vector3.ZERO,"Сигнал с Северной, 12",preload("encounters/signal.gd")]
 	],
 	8:[
+		["14",Vector3(8375,-.09,413),"Чайки и контрабандист",preload("encounters/gull.gd")],
+		["13",Vector3(8023,-.09,15),"Забытая вилла",preload("encounters/villa.gd")],
+		["10",Vector3(8422,-.09,413),"Регата из мусора",preload("encounters/regatta.gd")],
 		["09",Vector3(7972.074,1.057,431.5),"Столик у воды",preload("encounters/water_table.gd")],
 		["15",Vector3(8375.45,.659,29.45),"Последнее письмо с причала",preload("encounters/rest.gd")]
 	],
