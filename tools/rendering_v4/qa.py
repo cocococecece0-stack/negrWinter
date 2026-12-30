@@ -20,6 +20,7 @@ def run(a):
                 flags=["--headless"] if a.backend=="headless" else ["--disable-render-loop","--disable-vsync","--resolution",a.size]
                 method="mobile" if a.backend=="headless" else a.backend
                 cmd=["godot",*flags,"--audio-driver","Dummy","--rendering-method",method,"--fixed-fps","30","--script","tools/rendering_v4/route.gd","--","--pc" if method=="forward_plus" else "--touch","--variant="+mode,"--point="+case,"--states="+a.states,"--samples="+str(a.samples),"--debug="+a.debug,"--omit="+omit,"--inventory"]
+                if not a.simple: cmd.append("--layers")
                 if a.backend!="headless": cmd=["xvfb-run","-a",*cmd]
                 log=dest/(name+".log")
                 with tempfile.TemporaryDirectory(prefix="rv4-") as home, log.open("w") as f:
@@ -44,6 +45,7 @@ if __name__=="__main__":
     p.add_argument("--states",default="clear,rain,storm")
     p.add_argument("--samples",type=int,default=3)
     p.add_argument("--size",default="480x270")
+    p.add_argument("--simple",action="store_true",help="Skip frozen-pose comparisons after the last sample")
     p.add_argument("--omit",default="")
     p.add_argument("--debug",default="")
     p.add_argument("--out",default="build/rendering_v4")

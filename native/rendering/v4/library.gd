@@ -14,6 +14,7 @@ const KIT = preload("res://native/architecture_identity/order.gdshaderinc")
 const CANAL = preload("res://native/xinhai_surfaces/water.gdshaderinc")
 const GT = preload("res://native/coupe.gd")
 const DOMAINS := {
+	"urban_art/furniture":"furniture","morozov_props/surface":"furniture",
 	"architecture_identity/order":"facade","urban_art/skin":"facade",
 	"north/elevation":"facade","facades/elevation":"facade","aurelia_art/tower":"facade",
 	"morozov_blocks":"facade","assets/noctis/night":"bronze",
@@ -83,7 +84,25 @@ func derive(src:Shader, domain:String) -> Shader:
 			code=code.replace("step(district==0 ? .88 : .69,seed)","smoothstep(.02,.13,seed-mix(.98,district==0 ? .77 : .52,CityLightPhase))")
 			code=code.replace("step(after_dark ? .56 : .81,light)","smoothstep(-.04,.04,light-mix(.91,.64,CityLightPhase))")
 			code=code.replace("float active = night ? id.x*mix(.63,1.49,occupancy) : .046+id.x*.079;","float active = mix(.046+id.x*.079,id.x*mix(.63,1.36,occupancy),CityLightPhase);")
+			code=code.replace("room = mix(room,sample_rgb,close);","""
+				vec2 fabric = entry + slope*.051;
+				float hem = abs(fabric.x-.5) + .06*pow(clamp(fabric.y,0.,1.),2.);
+				float veil = smoothstep(.27+.19*fract(seed*17.),.303+.19*fract(seed*17.),hem);
+				float fold = .53+.24*sin(93.*fabric.x+seed*19.)*(1.-smoothstep(.009,.053,footprint.x));
+				sample_rgb = mix(sample_rgb,vec3(.35,.321,.28)*fold,.83*veil*(1.-smoothstep(2.,5.,mip)));
+				room = mix(room,sample_rgb,close);""")
+			code=code.replace("(hall_night ? .12+.55*warm : .11)","mix(.11,.12+.55*warm,CityLightPhase)")
 			tail+=FACADE.code
+		"furniture":
+			# Cycles/vertex contacts and donor atlas coordinates stay intact.
+			tail+="""
+				float rv_base=(1.-smoothstep(.02,.31,abs(rv_p.y-MODEL_MATRIX[3].y)))*(1.-smoothstep(9.,28.,length(VERTEX)));
+				float rv_deposit=rv_base*(1.-smoothstep(.48,.94,AO));
+				AO*=1.-.14*rv_deposit;
+				float rv_film=WorldWetness*smoothstep(.37,.73,ROUGHNESS)*(.43+.44*max(rv_n.y,0.));
+				ROUGHNESS=mix(ROUGHNESS,.43+.12*AO,rv_film);
+				ALBEDO*=1.-.086*rv_film-.057*rv_deposit;
+				EMISSION/=1.+.38*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
 		"road","snow":
 			head+=ROAD_INPUTS
 			if skip!="road": tail+=ROAD.code
@@ -103,7 +122,11 @@ func derive(src:Shader, domain:String) -> Shader:
 		"vehicle": tail+=VEHICLE.code
 		"cloth": tail+="ROUGHNESS=clamp(ROUGHNESS,.73,.93); SPECULAR=.265; METALLIC=0.;"
 		"bronze": tail+="EMISSION/=1.+.42*max(EMISSION.r,max(EMISSION.g,EMISSION.b)); SPECULAR=mix(.32,.47,METALLIC);"
-	if debug>0: tail+="\n"+DISPLAY.code
+	if debug>0:
+		var output:String=DISPLAY.code
+		if code.contains("NORMAL_MAP") and debug==2:
+			output=output.replace("rv_n*.5+.5","vec3(NORMAL_MAP.xy,sqrt(max(0.,1.-dot(NORMAL_MAP.xy*2.-1.,NORMAL_MAP.xy*2.-1.)))*.5+.5)")
+		tail+="\n"+output
 	# Insert before vertex() for variants that consume wind there.
 	var pos:=code.find("void vertex")
 	if pos<0: pos=code.find("void fragment")
@@ -116,7 +139,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	if not keys.has("WorldWetness"): return null
 	var params:=[]
 	for prop in src.get_shader_uniform_list():
-		if prop.name in ["press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice"]:
+		if prop.name in ["press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises"]:
 			params.append(prop.name)
 	cache_keys[src]=params
 	variants[src]=built
@@ -233,7 +256,8 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			for k in cache_keys[src.shader]:
 				if k in ["night","after_dark","winter_night","boulevard_night","hall_night"]:
 					var actual=src.get_shader_parameter(k)
-					if actual is bool: send(rec,k,data.phase>.48)
+					if rec.domain=="furniture": send(rec,k,actual)
+					elif actual is bool: send(rec,k,data.phase>.48)
 					elif actual is float or actual is int: send(rec,k,data.phase)
 				elif k=="horizon": send(rec,k,data.edge)
 				elif k=="zenith": send(rec,k,data.top)
