@@ -1,0 +1,62 @@
+name: Atlas v4 real gameplay preview
+on:
+  push:
+    branches: ['qa/atlas-v4-preview-20261230']
+    paths: ['.github/workflows/atlas-v4-preview-qa.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Godot 4.7.2
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/godot.zip' | sha256sum -c -
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers ffmpeg
+      - name: Actual atlas runtime frames and orbit
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
+          export XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
+          export QA_DIR="$PWD/docs/qa/atlas-v4-preview"
+          mkdir -p "$QA_DIR"
+          printf '%s\n' '4fad180b74a34444436afd458aa63c3f3f016819' > "$QA_DIR/source.txt"
+          set +e
+          timeout 2700 godot --headless --editor --path . --import >/tmp/preview-import.log 2>&1
+          imported=$?
+          set -e
+          tail -80 /tmp/preview-import.log
+          test "$imported" = 0
+          set +e
+          timeout 3300 xvfb-run -a godot --audio-driver Dummy --display-driver x11 --rendering-method mobile --resolution 1218x562 --path . --script res://tools/qa/atlas_v4_preview.gd -- --touch 2>&1 | tee "$QA_DIR/run.txt"
+          result=${PIPESTATUS[0]}
+          set -e
+          echo "$result" > "$QA_DIR/exit.txt"
+          if test "$(find "$QA_DIR" -name 'frame-*.jpg' | wc -l)" -ge 60; then
+            ffmpeg -y -loglevel error -framerate 15 -i "$QA_DIR/frame-%04d.jpg" -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart -an "$QA_DIR/atlas-orbit.mp4"
+            ffprobe -v error -show_entries format=duration,size -of json "$QA_DIR/atlas-orbit.mp4" > "$QA_DIR/video-info.json"
+          fi
+          rm -f "$QA_DIR"/frame-*.jpg
+          git config user.name 'negrWinter QA'
+          git config user.email 'qa@users.noreply.github.com'
+          git add docs/qa/atlas-v4-preview
+          git commit -m 'QA: original atlas runtime captures [skip ci]'
+          git push origin HEAD:refs/heads/qa/atlas-v4-preview-20261230
+          test "$result" = 0
+          test "$(find "$QA_DIR" -name '*.jpg' | wc -l)" -ge 6
+          test -f "$QA_DIR/atlas-orbit.mp4"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-v4-actual-previews
+          path: docs/qa/atlas-v4-preview
