@@ -1,0 +1,88 @@
+name: Unsigned iPhone device
+run-name: Unsigned iphoneos ${{ inputs.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Exact 40-character HEAD of the selected branch
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  device:
+    if: >-
+      !github.event.repository.private &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.action == 'edited' &&
+      github.event.pull_request.head.repo.full_name == github.repository && github.actor == github.repository_owner))
+    runs-on: macos-15
+    timeout-minutes: 165
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      EXPECT: ${{ inputs.sha }}
+      EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Require exact revision before checkout
+        run: '[[ $EXPECT =~ ^[0-9a-f]{40}$ && $EXPECT == "$EVENT_SHA" ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify official macOS editor and templates
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECT"
+          mkdir -p build/qa
+          touch build/.gdignore
+          bash tools/release/install.sh full
+      - name: Import, export Xcode project, compile and re-open unsigned IPA
+        id: device
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/iphone.sh "$EXPECT" 2>&1 | tee build/qa/device-steps.log
+      - name: Collect limited logs on success or failure
+        if: always() && hashFiles('tools/release/diagnostics.py') != ''
+        run: python3 tools/release/diagnostics.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/diagnostics/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Upload verified unsigned device build
+        uses: actions/upload-artifact@v4
+        id: ipa
+        with:
+          name: negrWinter-unsigned-iphoneos-${{ inputs.sha }}-${{ github.run_attempt }}
+          path: build/device/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Device summary
+        if: always()
+        env:
+          URL: ${{ steps.ipa.outputs.artifact-url }}
+          OUTCOME: ${{ steps.device.outcome }}
+        run: |
+          {
+            echo "### Unsigned device · $EXPECT · $OUTCOME"
+            if [[ -n "$URL" ]]; then
+              echo "[Download IPA and SHA256SUMS]($URL)"
+              echo '```'
+              cat build/device/device.json
+              echo '```'
+            else
+              echo 'No verified device artifact'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
