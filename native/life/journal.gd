@@ -49,9 +49,14 @@ func commit_decision(id: String, choice: String) -> bool:
 	if id.is_empty() or choice.is_empty(): return false
 	var fixed = world.progress.get(ANCHORS,{})
 	if not fixed is Dictionary or fixed.has(id): return false
-	fixed[id] = choice
-	world.progress[ANCHORS] = fixed
-	return world.save_world()
+	var updated: Dictionary = fixed.duplicate()
+	updated[id] = choice
+	var existed: bool = world.progress.has(ANCHORS)
+	world.progress[ANCHORS] = updated
+	if world.save_world(): return true
+	if existed: world.progress[ANCHORS] = fixed
+	else: world.progress.erase(ANCHORS)
+	return false
 
 func snapshot() -> Dictionary:
 	var result := {}

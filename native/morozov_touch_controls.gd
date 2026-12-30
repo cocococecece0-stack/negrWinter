@@ -70,12 +70,14 @@ func handle_touch(event: InputEvent) -> bool:
 			var key: String = touches.get(index, "")
 			var tap: bool = menu_presses.has(index) and not event.canceled and event.position.distance_to(menu_presses[index]) <= 20.
 			menu_presses.erase(index)
+			if player.life: player.life.encounters.drag(index,event.position)
 			_release(index, event.canceled)
 			if tap:
 				_menu_action(key)
 		elif not touches.has(index):
 			_press(index, event.position, screen)
 	elif event is InputEventScreenDrag and touches.has(event.index):
+		if player.life: player.life.encounters.drag(event.index,event.position)
 		var role: String = touches[event.index]
 		if menu_presses.has(event.index) and event.position.distance_to(menu_presses[event.index]) > 20.:
 			menu_presses.erase(event.index)
@@ -122,6 +124,9 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				if look_index!=-1: touches[index]="guard"
 				break
 			touches[index] = key
+			if player.life and key in ["USE","REWIND"] and player.life.encounters.pending.is_empty():
+				player.life.encounters.finger = index
+				player.life.encounters.down = pos
 			match key:
 				"CITY", "SKY", "VIEW", "BAG","LOG","PAUSE","ATLAS": menu_presses[index] = pos
 				"JUMP": player.touch_jump = player.is_physics_processing()
@@ -129,6 +134,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				"USE": player.interact_aimed()
 				"BREAK": player.damage_aimed()
 				"REWIND": player.rewind_aimed()
+			if player.life: player.life.encounters.finger = -1
 			return
 	if look_index == -1 and (pos.x < screen.x*.60 if overlay.mirror else pos.x > screen.x*.40):
 		look_index = index
@@ -155,6 +161,7 @@ func _release(index: int, canceled: bool) -> void:
 	var role: String = touches[index]
 	if role=="REWIND" and player.life: player.life.cancel_hold()
 	touches.erase(index)
+	if player.life: player.life.encounters.release(index,canceled)
 	match role:
 		"stick":
 			stick_index = -1
@@ -172,7 +179,9 @@ func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
 
 func reset_touches() -> void:
-	if is_instance_valid(player) and player.life: player.life.cancel_hold()
+	if is_instance_valid(player) and player.life:
+		player.life.cancel_hold()
+		player.life.encounters.cancel()
 	menu_presses.clear()
 	touches.clear()
 	stick_index = -1
