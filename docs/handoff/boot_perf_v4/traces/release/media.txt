@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+NOTICE components=102 licenses=19
+FONT (211.0, 27.0)
+OGG rain duration=25.6000003814697 load_us=1065 static_delta=215282 after_loop=0.36933332681656
+OGG wind duration=6.6352915763855 load_us=493 static_delta=59814 after_loop=0.27333334088326
+OGG roof duration=25.6000003814697 load_us=852 static_delta=164998 after_loop=0.36933332681656
+PASS font coverage and three soundscape loop boundaries
