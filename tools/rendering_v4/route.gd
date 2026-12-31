@@ -14,6 +14,7 @@ const VIEWS := {
 	"gardens":[9,Vector3(4.,1.7,-278.),Vector3(13.,6.,-300.)],
 	"yard":[9,Vector3(-4.,1.7,270.),Vector3(9.,6.,300.)],
 	"rift":[10,Vector3(204.,1.69,28.),Vector3(191.,6.,7.)],
+	"lamps":[0,Vector3(-2.,1.58,18.),Vector3(-8.,6.,-11.)],
 	"bow":[8,Vector3(48,66,-148),Vector3(148,86,-70)],
 	"skyline":[8,Vector3(48,126,-148),Vector3(117,21,-73)]
 }
@@ -65,7 +66,12 @@ func emit_row(point: String, frame: int, state: String, hour: float, speed:=0., 
 	if live: assert(count>0 and prim>0)
 	var data:=config.duplicate()
 	data.merge({"point":point,"frame":frame,"state":state,"hour":hour,"position":str(cam.global_position),"look":str(-cam.global_basis.z),"fov":cam.fov,"step_us":step,"interval_us":frame_us,"draw_us":us if live else null,"draws":count,"prim":prim,"shadows":shadows,"vram":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED),"rss":rss,"speed":speed,"sweep":sweep,"objects":Performance.get_monitor(Performance.OBJECT_COUNT)})
-	if director: data.merge(director.report())
+	if director:
+		data.merge(director.report())
+		data["pillars"]=director.fx.pillars.multimesh.visible_instance_count if director.fx.pillars.visible else 0
+		data["clock_sec"]=director.light.local_time
+		data["canonical"]=str(director.light.source.address)
+		data["sim_tick"]=Engine.get_physics_frames()
 	data["driver"]=RenderingServer.get_current_rendering_driver_name() if live else ""
 	data["scale"]=root.scaling_3d_scale
 	data["msaa"]=root.msaa_3d
@@ -143,9 +149,11 @@ func sample(point: String):
 			city.chapter.set_rain(phase>0,false)
 		elif v[0]==10: game.get_node("Climate").noctis_mode=mini(2,phase)
 		else: game.get_node("Weather").set_weather([0,2,1][mini(phase,2)])
-		if director: director.present(hour,weather,phase==0)
+		if director:
+			assert(director.light.catalog.table.has(weather))
+			director.present(hour,weather,phase==0)
 		await wait(22 if phase==0 else 1)
-		emit_row(point,-1,weather,hour)
+		if phase==0 or args.has("--layers") or not live or point=="north": emit_row(point,-1,weather,hour)
 		await wait(48)
 		if args.has("--inventory") and phase==0: audit()
 		for frame in int(arg("samples","3")):

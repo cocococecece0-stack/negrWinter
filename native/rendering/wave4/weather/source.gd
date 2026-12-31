@@ -13,6 +13,7 @@ var address:=Vector3.ZERO
 var pollution:=0.
 var front:=""
 var seed_id:=0
+var visual_tick:=-1.
 
 func bind(root:Node):
 	for item in root.get_tree().get_nodes_in_group("causal_v4"):
@@ -55,9 +56,17 @@ func read(host,climate,eye:Vector3,period:float)->float:
 		hour=12. if host.day else 18.46
 		address=eye
 		pollution=.1
+	# 01 publishes the shared tick on CausalWorld.db after installation.
+	# No clock writes. Atlas keeps its day/night anchor before installation.
+	visual_tick=-1.
+	if is_instance_valid(service):
+		var ledger=service.get("db")
+		if ledger and ledger.get("tick") is int:
+			visual_tick=float(ledger.tick)/60.
+			if not climate: hour=7.85+24.*visual_tick/period
 	var time=projection.get("hour")
 	if (time is float or time is int) and is_finite(time): hour=time
 	front=str(projection.get("front",""))
-	seed_id=int(projection.get("seed",seed_id))
-	revision=int(projection.get("revision",-1))
+	if projection.get("seed") is int: seed_id=projection.seed
+	revision=projection.revision if projection.get("revision") is int else -1
 	return fposmod(hour,24.)

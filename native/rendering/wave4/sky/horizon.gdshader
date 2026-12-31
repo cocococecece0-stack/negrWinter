@@ -9,6 +9,7 @@ uniform vec4 rare; // aurora, eclipse, lunar disc, streaks
 uniform vec2 optics; // halo, bow
 uniform vec2 drift;
 uniform float moment;
+uniform float chrono;
 uniform float high;
 varying vec3 direction;
 #include "res://native/rendering/wave4/sky/aurora.gdshaderinc"
@@ -61,6 +62,12 @@ void fragment(){
 	body+=vec3(.84,.44,.215)*exp(-radius*3.)*(1.-night)*(.29+high*.46);
 	sky=mix(sky,body,cloud*(.34+.64*weather.z));
 	sky+=.055*sky*high_air;
+	if(chrono>.002){
+		float vein=abs(low+.23*mid-.612+.04*sin(moment*.49));
+		float trace=(1.-smoothstep(.0,.007+fwidth(vein),vein));
+		float ember=.65+.35*sin(moment*1.87+4.*p.x);
+		sky+=vec3(.75,.396,.112)*chrono*cloud*trace*ember*smoothstep(.03,.32,alt);
+	}
 	float arc=acos(clamp(dot(-sun,d),-1.,1.));
 	sky+=optics.y*(bow(arc,.741,-1.)+.44*bow(arc,.884,1.))*smoothstep(.002,.095,alt);
 	ALBEDO=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));

@@ -57,7 +57,7 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	if next and passage and next!=passage and not reset and not d.photo.token and highlands:
 		d.cloud_layer_crossed.emit(next==1)
 	passage=next if highlands else 0
-	flow=(flow+l.wind*dt*.00054).posmod(1.)
+	flow=(flow+l.wind*dt*.00054).posmod(100.)
 	dome.global_position=eye
 	dome.visible=d.omit!="sky"
 	bank.visible=d.omit!="clouds" and highlands and m.deck>.004
@@ -66,6 +66,7 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	s.set_shader_parameter("rare",Vector4(m.aurora,m.eclipse,m.moon,m.comet))
 	s.set_shader_parameter("optics",Vector2(m.halo,m.rainbow))
 	s.set_shader_parameter("moment",l.seconds)
+	s.set_shader_parameter("chrono",m.gold*(.18 if d.muted else 1.))
 	s.set_shader_parameter("apex",m.top)
 	for node in [dome,bank]:
 		if node.visible:

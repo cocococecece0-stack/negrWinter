@@ -1,5 +1,5 @@
 extends Node3D
-## One bounded local particle batch. A spell rents a prebuilt strip and
+## One bounded local particle batch. A visual cue rents a prebuilt strip and
 ## releases it on expiry. All animation follows pausable game deltas.
 const STRAND=preload("ribbon.gdshader")
 const PUFF=preload("puffs.gdshader")
@@ -29,7 +29,8 @@ var hold:=false
 var release_time:=0.
 var origin:=Vector3.ZERO
 var drift_time:=0.
-var dash:=OmniLight3D.new()
+var dash:=SpotLight3D.new()
+var pillars=preload("../wave4/vfx/fixtures.gd").new()
 
 func _instrument_light(d,dt:float):
 	var car=d.library.car
@@ -40,14 +41,18 @@ func _instrument_light(d,dt:float):
 		return
 	# Follow the actual column, independent of the touring camera's hard point.
 	dash.global_position=car.to_global(car.spec.column+Vector3(.18,.202,.256))
-	dash.light_energy=move_toward(dash.light_energy,.075+.38*d.light.mix_state.phase,dt*1.85)
+	dash.global_basis=car.global_basis*Basis.looking_at(Vector3(-.27,-.9,-.76),Vector3.UP)
+	dash.light_energy=move_toward(dash.light_energy,.08+.31*d.light.mix_state.phase,dt*1.85)
 
 
 
 func build(quality):
 	dash.shadow_enabled=false
-	dash.omni_range=1.17
-	dash.omni_attenuation=1.17
+	dash.spot_range=1.26
+	dash.spot_attenuation=1.08
+	dash.spot_angle=73.
+	dash.spot_angle_attenuation=.67
+	add_child(pillars)
 	dash.light_color=Color("ffc384")
 	dash.light_energy=0.
 	dash.light_specular=.14
@@ -191,7 +196,8 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 	if d.climate:
 		rain=maxf(0.,rain-d.climate.rainfall)
 		snow=maxf(0.,snow-d.climate.snowfall)
-	else: rain=0.
+		if driving and car.cockpit and not car.coach.covered: snow=maxf(snow,m.air.z*.91)
+	else: rain*=1.-m.above
 	drift_time-=dt
 	if drift_time<0.:
 		if m.fireflies>.09:
@@ -216,9 +222,10 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		if seated:
 			p.y=eye.y+(.4+sin(counter*2.4)*1.38)
 			if snow>rain: v+=cam.global_basis.x*1.7
+			if d.light.chosen=="blizzard": snow=1.
 		if m.hail>.19 and counter%3:
 			spawn(p,v*1.57,8,.047,.73)
-		else: spawn(p,v,5 if rain>snow else 6,.171 if rain>snow else (.081 if seated else .048),.68 if seated else .51)
+		else: spawn(p,v,5 if rain>snow else 6,.171 if rain>snow else (.096 if seated else .048),.68 if seated else .51)
 
 func advance(dt:float,d):
 	_instrument_light(d,dt)
@@ -234,6 +241,7 @@ func advance(dt:float,d):
 			active+=1
 	var cam:=get_viewport().get_camera_3d()
 	if not cam: return
+	pillars.sync_lights(d,cam.global_position)
 	if d.omit!="particles": _weather(dt,d,cam,d.light.mix_state.air)
 	release_time=maxf(0.,release_time-dt)
 	var eye:=cam.global_position
