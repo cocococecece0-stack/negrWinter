@@ -8,6 +8,10 @@ var reach
 var clearance:=preload("../transport/vehicle_registry/clearance.gd").new()
 var panel:=CollisionShape3D.new()
 var entry_side:=-1
+const Catalog=preload("../transport/garage/catalog.gd")
+const Registry=preload("../transport/vehicle_registry/garage.gd")
+const BACKUP:="vehicle_checkpoint_v5"
+var requested:="pacific"
 var hull:=BoxShape3D.new()
 var orbit:=0.
 var pitch:=-.21
@@ -26,6 +30,10 @@ func setup(owner_world):
 	car=GT.new()
 	add_child(car)
 	car.configure({"solids":[]})
+	var world=reach.city.scene.world
+	requested=car.registry.load_book(world.progress.get(Registry.FIELD),"pacific")
+	world.history_step.connect(_history)
+	world.slot_loaded.connect(_reload_book)
 	car.climate=reach.city.scene.get_node_or_null("Climate")
 	# Door volumes travel inside the touring hull. Keep them off the road layer.
 	for leaf in car.find_children("*","CollisionObject3D",true,false): leaf.collision_layer=4
@@ -49,6 +57,55 @@ func setup(owner_world):
 	process_mode=PROCESS_MODE_INHERIT
 	collision_layer=0
 	hide()
+
+func _reload_book():
+	var book:Dictionary=reach.city.scene.world.progress
+	requested=car.registry.load_book(book.get(Registry.FIELD),"pacific")
+	if visible:
+		car.pick_up()
+		if riding: requested=car.spec.key
+		_store()
+
+func _store():
+	car.registry.mark(car,position)
+	var book:Dictionary=reach.city.scene.world.progress
+	var previous=book.get(Registry.FIELD)
+	if not previous is Dictionary or previous.get("active")!=car.registry.active or not is_same(previous.get("rows"),car.registry.rows):
+		book[Registry.FIELD]=car.registry.record()
+
+func _history(action:StringName,book:Dictionary):
+	if action==&"checkpoint":
+		if visible: _store()
+		book[BACKUP]=car.registry.record().duplicate(true)
+	elif action==&"restore":
+		# Never take the wheel away during a moving rewind. Restore service and
+		# cosmetic records but leave player, chart and active body authoritative.
+		requested=car.registry.load_book(book.get(BACKUP),car.spec.key)
+		if visible:
+			car.pick_up()
+			requested=car.spec.key
+			_store()
+		else: book[Registry.FIELD]=car.registry.record()
+
+func _mount(index:int):
+	Catalog.mount(car,index)
+	car.pick_up()
+	for leaf in car.find_children("*","CollisionObject3D",true,false): leaf.collision_layer=4
+
+func select_model(key:String)->bool:
+	if riding or not visible or car.swinging or car.coach.extended(): return false
+	var index:=Catalog.lookup(key)
+	var model:Dictionary=Catalog.Fleet[index]
+	if model.key!=key or key==car.spec.key: return false
+	var local:=to_local(reach.city.scene.player.global_position)
+	if local.length()>4.85 or (absf(local.x)<model.extent.x+.39 and absf(local.z)<model.extent.z+.39): return false
+	if not clearance.test(self,global_position,car.heading,model,global_position,false): return false
+	_store()
+	requested=key
+	_mount(index)
+	var ok:=park(position,car.heading)
+	if ok: reach.city.scene.world.save_world()
+	return ok
 
 func ray(a:Vector3,b:Vector3) -> Dictionary:
 	var query:=PhysicsRayQueryParameters3D.create(a,b,1,[get_rid()])
@@ -99,6 +156,12 @@ func park(at:Vector3,heading:float) -> bool:
 	if riding: return false
 	var before:=position
 	position=at
+	if requested!=car.spec.key:
+		var index:=Catalog.lookup(requested)
+		if not clearance.test(self,global_position,heading,Catalog.Fleet[index],global_position,false):
+			position=before
+			return false
+		_mount(index)
 	if not _advance(Vector3.ZERO,heading):
 		position=before
 		return false
@@ -107,6 +170,7 @@ func park(at:Vector3,heading:float) -> bool:
 	show()
 	collision_layer=1
 	_align()
+	_store()
 	return true
 
 func board() -> bool:
@@ -117,6 +181,20 @@ func board() -> bool:
 	var local:=global_basis.inverse()*delta_p
 	var resume:=Vector2(local.x,local.z).length()<.45
 	entry_side=-1 if local.x<0. else 1
+	if not resume and local.z>car.spec.extent.z and absf(local.x)<.96:
+		# The same use button at the rear exchanges a garaged chassis.
+		# Right and left rear corners are service and the optional cabin charm.
+		if absf(local.x)>.55:
+			if local.x>0.:
+				car.workshop("wash")
+				car.workshop("refill")
+			else: car.workshop("remove" if car.registry.current.charm else "hang")
+			_store()
+			reach.city.scene.world.save_world()
+			return true
+		for i in range(1,Catalog.Fleet.size()):
+			if select_model(Catalog.Fleet[(Catalog.lookup(car.spec.key)+i)%Catalog.Fleet.size()].key): return true
+		return false
 	if not resume:
 		if absf(local.x)<car.spec.extent.x or not clearance.door_clear(self,entry_side): return false
 		if not ray(global_position+Vector3.UP,player.global_position).is_empty(): return false
@@ -130,6 +208,7 @@ func board() -> bool:
 	player.velocity=Vector3.ZERO
 	rotation=Vector3.ZERO
 	car.occupied=true
+	car.cockpit=car.preferred_view
 	car.handling.pose(car)
 	riding=true
 	collision_layer=4
@@ -171,6 +250,7 @@ func leave() -> bool:
 		player.camera.rotation=Vector3.ZERO
 		if return_shoulder: player.toggle_view()
 		reach.city.scene.get_node("TouchControls").reset_touches()
+		_store()
 		reach.city.scene.world.save_world()
 		return true
 	return false
@@ -207,5 +287,6 @@ func drive(dt:float):
 	var stop:bool=Input.is_key_pressed(KEY_SPACE) or "JUMP" in pad.touches.values()
 	car.surface=car.Handling.Road.SNOW if position.z<6400 and reach.frame==0 else car.Handling.Road.ASPHALT
 	car.step(dt,Vector3(axes.x,0,axes.y),stop,p.touch_sprint or Input.is_key_pressed(KEY_SHIFT),reach.wet>.15)
+	car.registry.mark(car,position)
 	p.touch_jump=false
 	_pose()

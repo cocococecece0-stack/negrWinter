@@ -4,6 +4,8 @@ extends Node3D
 const Handling = preload("res://native/transport/handling.gd")
 const Coach = preload("res://native/transport/garage/coach.gd")
 const Catalog = preload("res://native/transport/garage/catalog.gd")
+var registry:=preload("transport/vehicle_registry/garage.gd").new()
+var interior:=preload("transport/vehicle_registry/interior.gd").new()
 signal telemetry(state: Dictionary)
 var strapped := false
 var preferred_view:=false
@@ -160,7 +162,8 @@ func hinges(dt: float):
 
 # Only committed poses go to disk. A moving vehicle resumes braked.
 func checkpoint() -> Dictionary:
-	return {"p":position,"yaw":heading,"aboard":occupied,"view":cockpit if occupied else preferred_view,"model":spec.key,"case_strapped":strapped}
+	registry.mark(self,position)
+	return {registry.FIELD:registry.record().duplicate(true),"p":position,"yaw":heading,"aboard":occupied,"view":cockpit if occupied else preferred_view,"model":spec.key,"case_strapped":strapped}
 
 func cargo_action(at: Vector3) -> String:
 	if spec.key!="courier" or occupied or swinging or absf(velocity)>.01: return ""
@@ -185,15 +188,28 @@ func cycle(at: Vector3) -> bool:
 		if not coach.operate(at): return false
 		telemetry.emit(status())
 		return true
+	registry.mark(self,position)
 	var start:=Catalog.lookup(spec.key)
 	for step_index in range(1,Catalog.Fleet.size()):
 		if Catalog.try_model(self,(start+step_index)%Catalog.Fleet.size(),position,heading):
+			pick_up()
 			telemetry.emit(status())
 			return true
 	return false
 
+func pick_up():
+	registry.choose(spec.key)
+	preferred_view=registry.current.view
+	strapped=registry.current.strapped
+	registry.finish(self)
+
+func workshop(request:String)->bool:
+	if not registry.service(self,request): return false
+	telemetry.emit(status())
+	return true
+
 func status() -> Dictionary:
-	return {"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
+	return {"vehicle_id":registry.active,"condition":registry.current.duplicate(),"cabin":coach.cabin.snapshot(coach),"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
 		"surface":road_contact,"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"latched":not swinging and not coach.extended(),
 		"case_strapped":strapped,"tray":coach.travel,"braking":handling.braking,"lamps":head[0].visible,
 		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
@@ -216,6 +232,8 @@ func restore(data: Variant) -> bool:
 				found=true
 				break
 		if not found: return false
+	registry.load_book(data.get(registry.FIELD),spec.key)
+	pick_up()
 	strapped = data.get("case_strapped",false)==true
 	park()
 	position = p
@@ -226,6 +244,7 @@ func restore(data: Variant) -> bool:
 	preferred_view = data.get("view")==true
 	cockpit = occupied and preferred_view
 	coach.pilot(occupied)
+	interior.sync(self,0.)
 	return occupied
 
 
@@ -273,6 +292,7 @@ func configure(world):
 	tail_material.emission_energy_multiplier=1.35
 	add_child(coach)
 	coach.build(self,spec)
+	pick_up()
 	handling.suspension.bind(self)
 	handling.suspension.update(self,0.)
 	handling.pose(self)
@@ -327,6 +347,8 @@ func park():
 	for lamp in head: lamp.visible = false
 	tail_material.emission_energy_multiplier = 1.4
 	coach.sync(0.)
+	if registry.active!=registry.id(spec.key): pick_up()
+	interior.sync(self,0.)
 
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	if dt<=0.: return
@@ -335,11 +357,13 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 		if key and not last_l: focus_lamps(not high_beam)
 		last_l = key
 	handbrake = occupied and (lever or Input.is_physical_key_pressed(KEY_X))
+	var start:=global_position
 	if wet!=damp:
 		damp = wet
 		paint.roughness = .193 if wet else .245
 		paint.clearcoat_roughness = .116 if wet else .19
 		glass.roughness = .087 if wet else .115
+		registry.finish(self)
 	road_contact = Handling.surface_at(climate,global_position,wet,surface)
 	var road := road_contact
 	var steps := maxi(1,ceili(dt*60.-.00001))
@@ -359,6 +383,8 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
 	if occupied: audio.road(self,velocity,handling.braking,road==Handling.Road.RAIN,dt,spec.key=="vector")
 	coach.sync(dt)
+	registry.advance(self,global_position.distance_to(start),dt)
+	interior.sync(self,dt)
 	for l in head:
 		l.visible = occupied
 	report_clock-=dt
