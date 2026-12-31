@@ -109,6 +109,31 @@ static func active(state:Dictionary,key:String)->bool:
 static func disabled(state:Dictionary,key:String)->bool:
 	return bool(state.get("disabled",{}).get(key,false))
 
+# Both native callers (Atlas and the touring field) pass the actual GT.
+# Keep gearbox and motor telemetry independent of the direction selector.
+# Fit the speed and its small units as one typographic line, preserving
+# the large main speed value without squeezing four rows into the gauge.
+static func speed_style(kmh:int,u:float,width:float)->Dictionary:
+	var font:=ThemeDB.fallback_font
+	var units:=maxi(10,roundi(14.*u))
+	var value:=maxi(10,roundi(43.*u))
+	var space:=3.*u
+	var unit_w:=font.get_string_size("км/ч",HORIZONTAL_ALIGNMENT_LEFT,-1,units).x
+	var digit_w:=font.get_string_size(str(kmh),HORIZONTAL_ALIGNMENT_LEFT,-1,value).x
+	while value>10 and unit_w+digit_w+space>width:
+		value-=1
+		digit_w=font.get_string_size(str(kmh),HORIZONTAL_ALIGNMENT_LEFT,-1,value).x
+	return {"value":value,"units":units,"digit_w":digit_w,"unit_w":unit_w,"space":space,"width":digit_w+unit_w+space}
+
+static func telemetry(car)->Dictionary:
+	var h=car.handling
+	var gear:=int(h.gear)
+	var gear_label:="R" if gear==-1 else "N" if gear==0 else str(gear) if gear in [1,2,3,4,5] else "—"
+	var electric:bool=car.spec.key=="vector"
+	if electric: gear_label="EV "+gear_label
+	if not h.motor_on: gear_label+=" · выкл."
+	return {"rpm":roundi(h.rpm),"gear_label":gear_label,"motor_on":h.motor_on}
+
 static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 	var u:float=layout_.u
 	var boxes:Dictionary=layout_.boxes
@@ -124,18 +149,23 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 	c.draw_circle(p,r,INK,true,-1,true)
 	c.draw_arc(p,r,0.,TAU,64,LINE,1.3*u,true)
 	var kmh:=absf(car.velocity)*3.6
-	# The current model provides velocity, not engine RPM or actual gearbox
-	# number. This arc is speed (0..100 km/h), direction selector is D/R.
+	# Arc remains calibrated for road speed (0..100 km/h). The text
+	# independently shows the live motor RPM and actual gear.
 	c.draw_arc(p,r*.88,start,start+sweep,64,Color("aeb7b953"),4.*u,true)
 	for i in 11:
 		var a:=start+sweep*float(i)/10.
 		var v:=Vector2.from_angle(a)
 		c.draw_line(p+v*r*.76,p+v*r*.84,LINE,1.35*u,true)
 	if kmh>.05: c.draw_arc(p,r*.88,start,start+sweep*clampf(kmh/100.,.001,1.),64,GOLD,4.*u,true)
-	caption(c,p+Vector2(0,-8)*u,str(roundi(kmh)),r*1.55,49.*u,GOLD)
-	caption(c,p+Vector2(0,24)*u,"км/ч",r*1.3,17.*u,TEXT)
-	caption(c,p+Vector2(0,47)*u,("R · Назад" if state.get("reverse",false) else "D · Вперёд"),r*1.9,15.*u)
-	# The outer line is a stable reference; no invented tach reading.
+	var instruments:=telemetry(car)
+	caption(c,p+Vector2(0,-47)*u,"%d об/мин"%instruments.rpm,r*1.55,15.*u,TEXT if instruments.motor_on else Color("aeb7b9"))
+	var speed:=speed_style(roundi(kmh),u,r*1.75)
+	var font:=ThemeDB.fallback_font
+	var left:float=p.x-speed.width*.5
+	var value_baseline:float=p.y+(font.get_ascent(speed.value)-font.get_descent(speed.value))*.5
+	c.draw_string(font,Vector2(left,value_baseline),str(roundi(kmh)),HORIZONTAL_ALIGNMENT_LEFT,-1,speed.value,GOLD)
+	c.draw_string(font,Vector2(left+speed.digit_w+speed.space,value_baseline),"км/ч",HORIZONTAL_ALIGNMENT_LEFT,-1,speed.units,TEXT)
+	caption(c,p+Vector2(0,45)*u,instruments.gear_label,r*1.55,15.*u,GOLD if instruments.motor_on else Color("aeb7b9"))
 	var strip:Rect2=layout_.strip
 	plate(c,strip.grow_individual(-1,-11,-1,-11),false,false,9)
 	var labels:={"VIEW":"Камера","RADIO":"Радио","EXIT":"Выход"}
