@@ -23,11 +23,15 @@ static func support(space:PhysicsDirectSpaceState3D,p:Vector3,skip:Array[RID]=[]
 
 func safe_sole(p:Vector2,d:Vector2)->bool:
 	var skip:Array[RID]=[player.get_rid()]
-	var floor_y:=player.global_position.y-.9
+	# A contact restored from a snapshot or laid by another actor has
+	# its own ground. Never project it from the courier's current floor.
+	var point:=player.global_position
+	var direct:=player.is_on_floor() and p.distance_squared_to(Vector2(point.x,point.z))<1.
+	var floor_y:=point.y-.9 if direct else 0.
 	var centre:=Vector3(p.x,floor_y,p.y)
 	var space:=player.get_world_3d().direct_space_state
 	var hit:=support(space,centre,skip)
-	if hit.is_empty() or absf(hit.position.y-floor_y)>.06: return false
+	if hit.is_empty() or absf(hit.position.y-floor_y)>(.06 if direct else .24): return false
 	for tip in [d*.157,-d*.157,d.orthogonal()*.078,-d.orthogonal()*.078]:
 		var side:=support(space,centre+Vector3(tip.x,0,tip.y),skip)
 		if side.is_empty() or absf((side.position-hit.position).dot(hit.normal))>.033: return false
