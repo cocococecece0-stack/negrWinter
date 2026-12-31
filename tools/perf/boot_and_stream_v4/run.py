@@ -4,13 +4,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-DOC = ROOT/'docs/handoff/boot_perf_v4'
 GODOT = shutil.which(os.getenv("GODOT", "godot"))
 MAIN = "res://native/main.tscn"
 SHELL = "res://native/core/boot/BootShell.tscn"
 
 
-def stage(src, dst, candidate, probe=True, runtime=False):
+def stage(src, dst, candidate, probe=True):
     assert (src/'.godot/imported').is_dir(), 'Import the base first'
     dst.mkdir()
     for path in ('native','platform'):
@@ -18,7 +17,13 @@ def stage(src, dst, candidate, probe=True, runtime=False):
             shutil.copytree(src/path,dst/path)
     for path in ('project.godot','export_presets.cfg'):
         shutil.copy(src/path,dst)
-    for path in ('assets','.godot/imported'):
+    if candidate:
+        (dst/'assets').mkdir()
+        for asset in (src/'assets').iterdir():
+            if asset.name!='cinematics_v2':
+                (dst/'assets'/asset.name).symlink_to(asset.resolve(),target_is_directory=asset.is_dir())
+        shutil.copytree(ROOT/'assets/cinematics_v2',dst/'assets/cinematics_v2')
+    for path in (('.godot/imported',) if candidate else ('assets','.godot/imported')):
         (dst/path).parent.mkdir(exist_ok=True)
         (dst/path).symlink_to((src/path).resolve(),target_is_directory=True)
     for name in ('global_script_class_cache.cfg','uid_cache.bin'):
@@ -29,14 +34,11 @@ def stage(src, dst, candidate, probe=True, runtime=False):
             shutil.copytree(ROOT/path,dst/path,dirs_exist_ok=True)
         for name in ('01-launch','02-live'):
             subprocess.run(['git','apply',str(ROOT/'docs/handoff/wave4/boot-audio'/(name+'.patch'))],cwd=dst,check=True)
-        if runtime: subprocess.run(["git","apply",str(DOC/"runtime.patch")],cwd=dst,check=True)
     if not probe:
         return
     shutil.copy(HERE/'probe.gd',dst)
     config = dst/'project.godot'
-    if candidate and runtime:
-        config.write_text(config.read_text().replace('[autoload]', '[autoload]\nBootProbe="*res://probe.gd"'))
-    else: config.write_text(config.read_text()+'\n[autoload]\nBootProbe="*res://probe.gd"\n')
+    config.write_text(config.read_text()+'\n[autoload]\nBootProbe="*res://probe.gd"\n')
     main = dst/'native/main.gd'
     text = main.read_text()
     for anchor, event in [('func _ready():','main_ready_enter'),('add_child(city)','city_built'),
@@ -117,7 +119,7 @@ def run():
     records=[]
     with tempfile.TemporaryDirectory(dir=args.out) as tmp:
         for arm in sorted(set(args.order)):
-            stage(args.source,Path(tmp)/arm,arm=='B',runtime=args.warmup)
+            stage(args.source,Path(tmp)/arm,arm=='B')
         for i,arm in enumerate(args.order):
             label=f'{i:02d}{arm}'
             records.append(trial(args,label,Path(tmp)/arm,args.out/(label+'.json')))

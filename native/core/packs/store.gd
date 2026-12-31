@@ -133,6 +133,22 @@ func publish_for_restart() -> bool:
 	state="ready"
 	return true
 
+# Abandon intent without deleting verified blobs or published snapshots.
+# Paused partial bytes are keyed by digest and revalidated on the next request.
+func cancel() -> bool:
+	if restoring or state not in ["queued","downloading","verify","paused","staged","failed"]: return false
+	transfer.pause()
+	transfer=Transfer.new()
+	pending={}
+	candidate={}
+	order=[]
+	cursor=0
+	done=0
+	total=0
+	error=""
+	state="unavailable" if active.is_empty() else "active"
+	return true
+
 func pause():
 	if state not in ["downloading","verify","queued"]: return
 	transfer.pause()

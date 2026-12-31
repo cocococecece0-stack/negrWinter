@@ -222,3 +222,6 @@ func _activate():
 
 func _exit_tree():
 	if phase != Phase.LIVE: _reset()
+	for path in pending:
+		preload("drain.gd").finish(get_tree(),path)
+	pending.clear()

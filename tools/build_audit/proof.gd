@@ -25,12 +25,13 @@ func run():
 		await scene_changed
 		await take("shell")
 		while not current_scene or not current_scene.has_node("CutsceneDirector"): await process_frame
-		await take("title")
+		await take("entry")
 	elif name=="seam":
 		assert(change_scene_to_file("res://native/main.tscn")==OK)
 		await scene_changed
 		var game=current_scene
 		assert(not game.music.stream and not game.retreat.sound.stream)
+		for i in 7: await process_frame
 		var film=game.get_node("CutsceneDirector")
 		var at:=Node3D.new()
 		game.add_child(at)
@@ -39,6 +40,7 @@ func run():
 		await take("seam-start")
 		for i in 51: await process_frame
 		await take("seam-end")
+		await process_frame
 		film.stop("skip")
 		assert(game.cam.current and game.is_physics_processing())
 	else:
@@ -51,6 +53,7 @@ func run():
 		assert(game.districts.travel(int(name)))
 		for i in 3: await process_frame
 		await take("region_"+name)
+	await process_frame
 	unload_current_scene()
 	OS.delay_msec(150)
 	await process_frame

@@ -47,5 +47,9 @@ PASS redirect denied
 PASS disk pressure mid-write
 PASS short body
 PASS no live endpoint
+PASS cancel paused intent
+PASS closed leaf schema
+PASS cold restore before cancel
+PASS cancel keeps active generation
 PASS future slot unchanged
-PACK_TESTS 48 failed=0
+PACK_TESTS 52 failed=0

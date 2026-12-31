@@ -175,6 +175,13 @@ func run():
 	transport.run()
 	transport._process(.01)
 	check(not transport.http and transport.store.state=="paused","no live endpoint")
+	check(transport.cancel() and transport.store.state=="unavailable" and not transport.http,"cancel paused intent")
+	var extra:=m.duplicate(true)
+	extra.packs[1]["script"]="unexpected"
+	check(not s.policy.inspect(signed(extra)),"closed leaf schema")
+	var pending=fresh()
+	check(pending.cold_open() and pump(pending,false) and pending.active==current,"cold restore before cancel")
+	check(pending.begin(signed(catalog(7)),"city_xinhai",false) and pending.cancel() and pending.active==current,"cancel keeps active generation")
 	transport.free()
 	check(FileAccess.get_sha256("user://tide.cfg")==before,"future slot unchanged")
 	print("PACK_TESTS ",checks," failed=",failures)

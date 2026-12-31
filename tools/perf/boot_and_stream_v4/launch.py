@@ -34,7 +34,7 @@ assert {n.get('firstAttribute') for n in doc.findall('.//constraint')} == {'top'
 bg = doc.find('.//color')
 assert bg.get('customColorSpace') == 'sRGB'
 assert [round(float(bg.get(k))*255) for k in ('red','green','blue','alpha')] == RGB+[255]
-patch = (ROOT/'docs/handoff/boot_perf_v4/launch.patch').read_text()
+patch = (ROOT/'docs/handoff/wave4/boot-audio/01-launch.patch').read_text()
 for factor, size in ((2,512),(3,768)):
     name = f'compass-{size}.png'
     png = (IOS/name).read_bytes()

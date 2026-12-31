@@ -15,13 +15,15 @@ var serial:=0
 
 func request(record:Dictionary, route_id:String, full:=false) -> Dictionary:
 	serial+=1
+	intent.clear()
 	var district:int=record.get("region",-1)
 	if district not in range(-1,11): return {"allowed":false,"reason":"region"}
 	var region:String=REGIONS[maxi(0,district-7)]
 	var needs:Array=["core_shared",region]
 	if full: needs=REGIONS+["core_shared","corridors","atlas","audio_extra"]
-	elif record.get("outside",false): needs.append("corridors")
-	elif record.get("atlas",false): needs.append("atlas")
+	else:
+		if record.get("outside",false): needs.append("corridors")
+		if record.get("atlas",false): needs.append("atlas")
 	var missing:=[]
 	if split:
 		for id in needs:

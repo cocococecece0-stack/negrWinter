@@ -17,7 +17,9 @@ func _ready():
 	set_process(false)
 
 func run():
-	if store.state=="paused" and not store.resume(): return
+	if store.state=="paused" and not store.resume():
+		_emit()
+		return
 	set_process(true)
 
 func _close():
@@ -26,6 +28,13 @@ func _close():
 	if held:
 		DisplayServer.screen_set_keep_on(keep)
 		held=false
+
+func cancel() -> bool:
+	if not store.cancel(): return false
+	_close()
+	_emit()
+	set_process(false)
+	return true
 
 func pause():
 	_close()

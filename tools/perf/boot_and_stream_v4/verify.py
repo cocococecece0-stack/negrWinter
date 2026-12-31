@@ -48,7 +48,7 @@ if __name__ == '__main__':
 
         if args.hint:
             hint=Path(tmp)/'hint'
-            stage(args.source,hint,True,False,True)
+            stage(args.source,hint,True,False)
             shutil.copy(HERE/'prefetch.gd',hint)
             for i,arm in enumerate('ABBA'):
                 flags=['--boot-warmup'] if arm=='B' else []

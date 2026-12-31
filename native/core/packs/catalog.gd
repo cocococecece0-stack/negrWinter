@@ -31,6 +31,7 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	var kid=envelope.get("key_id")
 	var payload=envelope.get("payload")
 	var sig=envelope.get("signature")
+	if envelope.size()!=3: return fail("envelope")
 	if not kid is String or not keys.has(kid): return fail("unknown_key")
 	if not payload is String or payload.length()>65536 or not sig is String or sig.length()>1024: return fail("envelope")
 	var key:=CryptoKey.new()
@@ -40,7 +41,7 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	var parsed:=JSON.new()
 	if parsed.parse(payload)!=OK or not parsed.data is Dictionary: return fail("json")
 	var m:Dictionary=parsed.data
-	if canonical(m)!=payload or m.get("key_id")!=kid or m.get("schema_version")!=1: return fail("schema")
+	if m.size()!=11 or canonical(m)!=payload or m.get("key_id")!=kid or m.get("schema_version")!=1: return fail("schema")
 	if m.get("game_version")!=ProjectSettings.get_setting("application/config/version") or m.get("engine")!=Engine.get_version_info().hash: return fail("build")
 	for n in ["min_build","max_build","generation"]:
 		if not integer(m.get(n)): return fail("version")
@@ -50,12 +51,14 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	if not packs is Array or packs.size()>IDS.size(): return fail("packs")
 	var rows:={}
 	for row in packs:
-		if not row is Dictionary or not row.get("id") in IDS or rows.has(row.id): return fail("duplicate")
+		if not row is Dictionary or row.size()!=11 or not row.get("id") in IDS or rows.has(row.id): return fail("duplicate")
 		if row.id=="pc_ultra" and mobile: return fail("profile")
 		if not integer(row.get("version")) or not integer(row.get("bytes")) or row.bytes>MAX_BYTES: return fail("size")
 		if row.get("policy")!="data_only" or not row.get("kind") in ["png","ogg"]: return fail("kind")
 		var hash=row.get("sha256")
-		if not hash is String or hash.length()!=64 or not hash.is_valid_hex_number(false) or hash!=hash.to_lower(): return fail("hash")
+		if not hash is String or hash.length()!=64: return fail("hash")
+		for ch in hash:
+			if ch not in "0123456789abcdef": return fail("hash")
 		var path:="packs/%s/%d/%s.%s"%[row.id,row.version,hash,row.kind]
 		if row.get("path")!=path or not hosts.has(row.get("host")) or row.get("url")!="https://"+row.host+"/"+path: return fail("origin")
 		for k in ["depends_on","required_for"]:

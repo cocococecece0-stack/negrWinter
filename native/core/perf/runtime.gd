@@ -1,14 +1,16 @@
 extends "memory_guard.gd"
-## Optional autoload. Observes the existing map, never initiates travel.
+## Scene-local hints. No global state and no route or content authority.
 const HINTS := [
 	"res://assets/streets/concrete_slab_wall_02_diff_1k.jpg",
 	"res://assets/streets/concrete_slab_wall_02_nor_gl_1k.jpg",
 	"res://assets/streets/concrete_slab_wall_02_arm_1k.jpg"
 ]
+const BANKS:={"MOROZOV":"north","AURELIA":"bay","XINHAI":"canal","NOCTIS":"gorge"}
+var neighbor:=""
+var stable_ticks:=0
 var warmup := false
 var in_flight := ""
 var issued := 0
-var open := false
 var suspended := false
 var watcher: Timer
 
@@ -26,25 +28,52 @@ func _notification(what):
 	if what == NOTIFICATION_APPLICATION_PAUSED: suspended = true
 	if what == NOTIFICATION_APPLICATION_RESUMED: suspended = false
 
+# Only the route owner can supply the next region and mounted capability.
+# Two quarter-second observations debounce rapidly changing destinations.
+func hint_region(region:String, night:bool, available:bool) -> bool:
+	var wanted:=""
+	if available and BANKS.has(region) and can_prefetch():
+		wanted="res://assets/audio/cinematics_v2/"+BANKS[region]+("_night.ogg" if night else "_day.ogg")
+	if neighbor==wanted: return not wanted.is_empty()
+	neighbor=wanted
+	stable_ticks=0
+	if watcher.is_stopped() and not wanted.is_empty(): watcher.start()
+	return not wanted.is_empty()
+
 func _sample():
-	var scene := get_tree().current_scene
-	var hinted: bool = not suspended and warmup and scene and scene.scene_file_path=="res://native/main.tscn" and scene.ready_to_play and scene.ui.menu=="map"
-	if not hinted:
-		issued = 0
-		open = false
+	var scene:=get_tree().current_scene
+	var live:=not suspended and scene==get_parent() and not scene.is_queued_for_deletion()
+	var hinted:bool=live and warmup and scene.scene_file_path=="res://native/main.tscn" and scene.ready_to_play and scene.ui.menu=="map"
+	if not hinted: issued=0
+	if not can_prefetch(): neighbor=""
 	if not in_flight.is_empty():
-		var status := ResourceLoader.load_threaded_get_status(in_flight)
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
-		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			var item := ResourceLoader.load_threaded_get(in_flight)
-			if item and hinted and open and can_prefetch():
-				# Conservative RGBA8 + mips, never assume ASTC residency.
-				store(in_flight,item,5592406)
-		in_flight = ""
+		var status:=ResourceLoader.load_threaded_get_status(in_flight)
+		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+		if status==ResourceLoader.THREAD_LOAD_LOADED:
+			var item:=ResourceLoader.load_threaded_get(in_flight)
+			var media:=in_flight==neighbor
+			if item and live and (media or (in_flight in HINTS and hinted)) and can_prefetch():
+				store(in_flight,item,262144 if media else 5592406)
+			if media: neighbor=""
+		in_flight=""
 		return
-	if not hinted or issued >= HINTS.size() or not can_prefetch(): return
-	open = true
-	var path: String = HINTS[issued]
-	issued += 1
-	if ResourceLoader.has_cached(path) or not ResourceLoader.exists(path): return
-	if ResourceLoader.load_threaded_request(path)==OK: in_flight = path
+	if not live: return
+	var path:=""
+	if neighbor!="":
+		stable_ticks+=1
+		if stable_ticks<2: return
+		path=neighbor
+	elif hinted and issued<HINTS.size():
+		path=HINTS[issued]
+		issued+=1
+	else:
+		if not warmup: watcher.stop()
+		return
+	if not ResourceLoader.has_cached(path) and ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path)==OK:
+		in_flight=path
+	elif path==neighbor: neighbor=""
+
+func _exit_tree():
+	if not in_flight.is_empty():
+		preload("../boot/drain.gd").finish(get_tree(),in_flight)
+		in_flight=""

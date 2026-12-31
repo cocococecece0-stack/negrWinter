@@ -22,6 +22,7 @@ func run():
 	assert(not gate.resume(request.token-1,"metro.4") and gate.resume(request.token,"metro.4"))
 	assert(not gate.resume(request.token,"metro.4"))
 	assert(not gate.request({"region":10,"atlas":true},"atlas.gate.0",true).allowed)
+	assert(not gate.request({"region":99},"unknown").allowed and gate.intent.is_empty())
 	assert(Session.select(3))
 	var cfg:=ConfigFile.new()
 	cfg.set_value("run","stage",3)
