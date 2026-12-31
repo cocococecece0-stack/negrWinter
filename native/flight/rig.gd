@@ -101,7 +101,7 @@ func animate(s:Dictionary,opening:float,clock:float,dt:float,crosswind:float,cri
 		var twist:=sin(4.6*clock+.28*side)*(.014+.028*buffet)*pressure
 		shoulders[i].rotation.y=-side*t*(.07+.39*sweep+twist)
 		shoulders[i].rotation.x=t*(.08*pressure+.105*lift+twist+.12*roll*side)
-		elbows[i].rotation.z+=side*t*(.19*brake+.14*lift-.27*sweep-.12*roll*side)
+		elbows[i].rotation.z+=side*t*(.19*brake+.14*maxf(lift-.12,0.)-.27*sweep-.12*roll*side)
 		# Reef around the sewn edge, not the centre of the elbow.
 		var edge:=Vector3(side*.52,-.239,.01)
 		var hinge:=Vector3(side,.17,0.).normalized()
