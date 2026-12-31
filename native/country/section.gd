@@ -216,6 +216,7 @@ func section(id:int,i:int):
 		# Carry depth and pier silhouettes past the L1 boundary.
 		if bridge:
 			var cellar:=Vector3.DOWN*1.76
+			quad(a+u*w+cellar,a-u*w+cellar,b+v*w+cellar,b-v*w+cellar,4)
 			quad(a+u*w,a+u*w+cellar,b+v*w,b+v*w+cellar,4)
 			quad(b-v*w,b-v*w+cellar,a-u*w,a-u*w+cellar,4)
 			if i%7==0 and not (id==11 and absf(a.x+2000.)<13.):
@@ -268,6 +269,17 @@ func section(id:int,i:int):
 				for hand in [-.54,.54]:
 					var toe:=Vector3(a.x,foot,a.z)+u*w*float(hand)
 					post(toe,u,a.y-foot-1.83,1.64,4)
+					if step==5 and a.y-foot>6.:
+						# Splayed concrete bearing at the crosshead, seated
+						# on this pier. No intrusion into the deck or fairway.
+						var joint:=slab+u*w*float(hand)+down
+						post(joint-Vector3.UP*1.29,u,.19,1.96,4)
+						var lower:=joint-Vector3.UP*1.13
+						for side:Vector3 in [u,along.normalized(),-u,-along.normalized()]:
+							var width:=side.cross(Vector3.UP)
+							var cap:=joint+side*1.055
+							var stem:=lower+side*.84
+							quad(cap-width*1.055,cap+width*1.055,stem-width*.84,stem+width*.84,4)
 					if a.y>G.SEA+3. and foot<G.SEA:
 						post(Vector3(toe.x,G.SEA-.55,toe.z),u,1.24,2.32,4)
 
