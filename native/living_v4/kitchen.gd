@@ -70,9 +70,22 @@ func setup(fixture):
 	art.name="FamilyDrawing"
 	art.mesh=quad
 	art.material_override=paper
-	art.rotation=Vector3(-PI*.5,0,-.12)
-	art.position=Vector3(.025,.002,-.123)
+	# A flat postcard at +2 mm disappeared inside the existing desk's raised
+	# blotter. Stand it as a real folded card; do not disable depth testing.
+	art.rotation=Vector3(-.32,.09,0)
+	art.position=Vector3(.113,.057,.083)
 	add_child(art)
+	var reverse:=MeshInstance3D.new()
+	reverse.name="Fold"
+	reverse.mesh=quad
+	var stock:=StandardMaterial3D.new()
+	stock.albedo_color=Color("ded0b4")
+	stock.roughness=.95
+	stock.cull_mode=BaseMaterial3D.CULL_DISABLED
+	reverse.material_override=stock
+	reverse.rotation.x=.64
+	reverse.position=Vector3(0,.05*(1.-cos(.64)),-.05*sin(.64))
+	art.add_child(reverse)
 	guest.hide()
 	art.hide()
 func aimed(ray:RayCast3D)->bool:

@@ -114,10 +114,45 @@ func _run():
 		await ticks(36)
 		check(manager.kitchen.art.visible,"table drawing")
 		await shot("family_drawing")
-		if images!="" and OS.get_environment("NW_LIVING_FRAMES")=="1":
-			for i in 36:
-				p.camera.look_at(manager.kitchen.global_position+Vector3(i*.0017,.055,0.))
-				await process_frame
-				await shot("motion_%03d"%i)
+		if images!="" and OS.get_environment("NW_LIVING_FRAMES")=="1": await detail_clip()
 	print("LIVING_SCENE checks=",checks," failures=",issues)
 	quit(1 if issues else 0)
+
+func detail_clip():
+	# Caption this separate clip as a staged detail view. Nothing from the
+	# game scene is moved or re-lit; the two earlier raw shots retain HUD.
+	for layer in demo.find_children("*","CanvasLayer",true,false):
+		if layer is CanvasLayer: layer.hide()
+	var closeup:=Camera3D.new()
+	demo.add_child(closeup)
+	closeup.fov=53.
+	closeup.near=.025
+	closeup.make_current()
+	var target:Vector3=manager.kitchen.to_global(Vector3(.066,.038,-.046))
+	for i in 36:
+		var k:=smoothstep(0.,1.,i/35.)
+		closeup.position=target+Vector3(.26-.12*k,.32+.02*k,.32+.09*k)
+		closeup.look_at(target,Vector3.UP)
+		await process_frame
+		await shot("motion_%03d"%i)
+		if i==18: await shot("home_table_detail")
+	var art=manager.kitchen.art
+	var center:=Vector2i(closeup.unproject_position(art.global_position))
+	RenderingServer.force_draw(false)
+	RenderingServer.force_sync()
+	var shown:=root.get_texture().get_image()
+	art.hide()
+	RenderingServer.force_draw(false)
+	RenderingServer.force_sync()
+	var hidden:=root.get_texture().get_image()
+	art.show()
+	var total:=0
+	var changed:=0
+	for x in range(maxi(0,center.x-35),mini(shown.get_width(),center.x+35),2):
+		for y in range(maxi(0,center.y-25),mini(shown.get_height(),center.y+25),2):
+			total+=1
+			var a:=shown.get_pixel(x,y)
+			var b:=hidden.get_pixel(x,y)
+			if absf(a.r-b.r)+absf(a.g-b.g)+absf(a.b-b.b)>.13: changed+=1
+	print("POSTCARD_PIXEL_PROBE changed=",changed,"/",total," screen=",center)
+	check(total>200 and changed>total/4,"postcard is on screen, depth tested and visibly different from the actual desk")
