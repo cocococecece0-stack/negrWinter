@@ -1,0 +1,33 @@
+extends SceneTree
+const O=preload("../../options.gd")
+const Tokens=preload("../../theme/graphite.gd")
+const Glass=preload("../../../mobile/skin.gd")
+func _initialize():
+	assert(OS.get_cmdline_user_args().has("--disposable"))
+	assert(not FileAccess.file_exists(O.FILE))
+	var old:=ConfigFile.new()
+	var prefs:=ConfigFile.new()
+	prefs.set_value("ui","x",3)
+	prefs.set_value("ui","y",1)
+	prefs.set_value("ui","owner_note","test")
+	assert(prefs.save(O.FILE)==OK)
+	for k in ["alpha","size","sensitivity"]: old.set_value("touch",k,0)
+	old.set_value("touch","stick_on_right",true)
+	assert(old.save(O.INPUT)==OK)
+	var checksum:=FileAccess.get_sha256(O.INPUT)
+	O.load_once()
+	assert(O.values.opacity==48 and O.values.button_scale==94 and O.values.left==1)
+	assert(O.values.camera_sense==44 and O.values.x==3 and O.values.y==1)
+	var migrated:=O.values.duplicate()
+	var serial:=O.serial
+	O.loaded=false
+	O.load_once()
+	assert(migrated==O.values and O.serial==serial and FileAccess.get_sha256(O.INPUT)==checksum)
+	assert(prefs.load(O.FILE)==OK and prefs.get_value("ui","owner_note")=="test")
+	assert(O.run_latch(.86,false) and O.run_latch(.81,true) and not O.run_latch(.72,true))
+	for left in [0,132]:
+		var area:=Glass.safe(Vector2(1218,562),Vector2i(2436,1125),Rect2i(left,0,2304,1062))
+		assert(area.position.x>=left*.5 and area.end.y<532)
+	assert(Tokens.make().get_stylebox("normal","Button")!=null)
+	print("PREFS_PASS migrate twice, keep legacy and other sections, hysteresis, mirrored 2436x1125")
+	quit()

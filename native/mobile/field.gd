@@ -42,11 +42,8 @@ var desktop := false
 func _ready():
 	scene = controller.get_parent()
 	book = preload("res://native/campaign/field_book.gd").new(scene)
-	DiskProfile.read(pref,PREFS)
-	mirror = bool(pref.get_value("touch","stick_on_right",false))
-	sense = clampi(int(pref.get_value("touch","sensitivity",1)),0,2)
-	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
-	alpha_id = clampi(int(pref.get_value("touch","alpha",2)),0,2)
+	O.load_once()
+	mirror=bool(O.values.left)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hub.host=self
@@ -85,7 +82,7 @@ func layout():
 	queue_redraw()
 
 func button_scale()->float:
-	return clampf(float(O.values.button_scale)*.01*SCALE[scale_id],.90,1.10)
+	return O.scale()
 
 func diameter(key: String) -> float:
 	if key=="ATLAS": return 200.
@@ -146,7 +143,7 @@ func _draw():
 		modulate.a = 1.
 		_draw_sheet()
 		return
-	modulate.a = clampf(float(O.values.opacity)*.01*FADE[alpha_id],.2,1.)
+	modulate.a = O.alpha()
 	case_box = Rect2()
 	if not scene.districts.country.driving() and not book.tip.is_empty():
 		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))

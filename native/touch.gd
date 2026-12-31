@@ -52,11 +52,8 @@ var pref := ConfigFile.new()
 func _ready():
 	ui = get_parent()
 	game = ui.get_parent()
-	if not game.smoke and DiskProfile.read(pref,INPUT_PREFS) == OK:
-		stick_on_right = bool(pref.get_value("touch","stick_on_right",false))
-		sensitivity = clampi(int(pref.get_value("touch","sensitivity",1)),0,SENSITIVITY.size()-1)
-	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
-	opacity_id = clampi(int(pref.get_value("touch","alpha",2)),0,2)
+	O.load_once()
+	stick_on_right=bool(O.values.left)
 	ui.info.get_parent().hide()
 	ui.status_frame.hide()
 	get_viewport().size_changed.connect(layout)
@@ -130,10 +127,10 @@ func car_action() -> String:
 
 
 func opacity()->float:
-	return clampf(float(O.values.opacity)*.01*ALPHA[opacity_id],.2,1.)
+	return O.alpha()
 
 func button_scale()->float:
-	return clampf(float(O.values.button_scale)*.01*SCALE[scale_id],.88,1.10)
+	return O.scale()
 
 func refresh():
 	var right = size.x - inset_right

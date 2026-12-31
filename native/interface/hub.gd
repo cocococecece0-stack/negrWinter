@@ -61,21 +61,9 @@ func _ready():
 	mouse_filter=MOUSE_FILTER_STOP
 	hide()
 	O.load_once()
-	theme=Theme.new()
-	theme.default_font=ThemeDB.fallback_font
-	theme.default_font_size=20
-	for key in ["normal","pressed","hover","focus","disabled"]:
-		var box:=StyleBoxFlat.new()
-		box.set_corner_radius_all(17)
-		box.content_margin_left=19
-		box.content_margin_right=19
-		box.set_border_width_all(2 if key in ["focus","pressed"] else 1)
-		box.bg_color=Color("263742f7") if key=="normal" else Color("375059ee")
-		box.border_color=Color("68808b84") if key=="normal" else Glass.GOLD
-		if key=="focus": box.draw_center=false
-		theme.set_stylebox(key,"Button",box)
+	theme=preload("theme/graphite.gd").make(O.values.contrast,O.values.text_scale)
 	background=ColorRect.new()
-	background.color=Color("0d1822f7")
+	background.color=Color("121417ee")
 	background.mouse_filter=MOUSE_FILTER_IGNORE
 	background.show_behind_parent=true
 	add_child(background)
@@ -188,8 +176,8 @@ func close():
 		if host.touch:
 			host.touch.reset()
 			host.touch.refresh()
-		get_tree().paused=before_map_pause
-		Input.mouse_mode=before_map_mouse if root_page=="pause" else (Input.MOUSE_MODE_VISIBLE if game.mobile else Input.MOUSE_MODE_CAPTURED)
+	get_tree().paused=before_map_pause
+	Input.mouse_mode=before_map_mouse if field or root_page!="title" else (Input.MOUSE_MODE_VISIBLE if game.mobile else Input.MOUSE_MODE_CAPTURED)
 	page=""
 	screen_changed.emit(page)
 
@@ -258,7 +246,7 @@ func go(next:String):
 	sub.text="NEGRWINTER     /     "+O.tr2("ЧАС ПРИЛИВА","TIDE HOUR")
 	title.text=O.tr2("Час прилива","Tide Hour")
 	sub.add_theme_color_override("font_color",O.accent())
-	background.color=Color("080e15") if O.values.contrast else Color("0d1822f2")
+	background.color=Color("080e15") if O.values.contrast else Color("121417eb")
 	foot.text=notice
 	match page:
 		"title","pause":
