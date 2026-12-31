@@ -111,7 +111,7 @@
     },
     "assets/skins/v4/citizens/far/gallery.glb": {
       "joints": 11,
-      "sha256": "631d46c1b589838b13f1da36ee36732790131b12f92217dcca9c355495d6ea87",
+      "sha256": "da3b71b842914172c5d29ab3507becf1d90728b57dcb5c9e9d493c3106626106",
       "source": "de0b7a283ea1b533b826a4a095c1a60e446a274f4a57c57ae54c342b0d988e30",
       "tris": [
         1699,
@@ -219,7 +219,7 @@
     },
     "assets/skins/v4/citizens/mobile/gallery.glb": {
       "joints": 13,
-      "sha256": "68e1eb263a338ccab2e7ec4df17ab95fa2a72bbdf2c96e0d59a00936d2ac4dc2",
+      "sha256": "cd45e9c0c06a48be6f6bf9f573e8828a2932bc3ea6e253a990c49e44dab2dc71",
       "source": "4db0894e262926bfcd69528b8962789dfd7de6ff1fdcdee0f19c71f17f5eef6a",
       "tris": [
         9632,
@@ -327,7 +327,7 @@
     },
     "assets/skins/v4/citizens/pc/gallery.glb": {
       "joints": 13,
-      "sha256": "c684b54c85e59d9ef0e36619a808fc9079de6136108a93adaa343d09a2501f0c",
+      "sha256": "87cde734d7256f5b761054dc1ad4452443148ab36f995ad7a33efa72616d8299",
       "source": "4cee67429ab9757e2568a7e4c2ba682909f871ad9f2588327e96a58f90aa2b49",
       "tris": [
         23642,

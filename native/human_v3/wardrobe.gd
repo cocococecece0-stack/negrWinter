@@ -77,7 +77,11 @@ static func material(id: int, profile: String, colour: Color, fitted := false) -
 				mat.set_shader_parameter("portrait",load("res://assets/characters/hero_v4/skin6/"+head+".jpg"))
 		_maps(mat,"details","details")
 		mat.set_shader_parameter("irises",load(PEOPLE+"irises.jpg"))
-		mat.set_shader_parameter("iris_cell",Vector2(EYES[id]%2,EYES[id]/2))
+		# The existing atlas cell 0 is a saturated red-brown; the fitted
+		# archivist is intended to have a neutral grey iris (iris_tone).
+		# Tinting red with blue cannot restore missing green/blue channels.
+		var eye:int=1 if fitted and id==14 else EYES[id]
+		mat.set_shader_parameter("iris_cell",Vector2(eye%2,eye/2))
 		mat.set_shader_parameter("weave",load("res://assets/human_v3/maps/trim.jpg"))
 		mat.set_shader_parameter("fibre_gl",load("res://assets/human_v3/maps/trim_gl.jpg"))
 		mat.set_shader_parameter("fibre_orm",load("res://assets/human_v3/maps/trim_orm.jpg"))

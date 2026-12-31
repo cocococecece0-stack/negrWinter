@@ -65,6 +65,15 @@ def transplant(d, a, t, name, tier):
     return combine(select(a,t,~face),select(v,idx,use))
 
 
+def round_gallery_crown(p):
+    """Soften the tall point of the fitted bob, keeping the frontal
+    hairline and side locks in their source position. Skin crown is 1.753 m;
+    retain fitted hair clearance above that, with the tip at ~1.769 m."""
+    peak = smooth(1.711,1.777,p[:,1].copy())
+    p[:,0] *= 1. + .18*peak
+    p[:,1] -= .010*peak
+
+
 def groom(a, name):
     p = a['POSITION']
     x,y,z = p.copy().T
@@ -87,6 +96,7 @@ def groom(a, name):
         p[:,2] = (z+.022)*1.05-.022
         p[:,1] += .018*smooth(1.64,1.73,y)
         p[:,2] += .029*smooth(1.666,1.54,y)*smooth(.018,.067,x)
+        round_gallery_crown(p)
     if name=='archive':
         p[:,1] += .019*smooth(-.055,-.113,z)*smooth(1.74,1.65,y)
         p[:,2] += .019*smooth(1.681,1.55,y)*smooth(-.035,-.106,z)
