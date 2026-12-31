@@ -391,8 +391,8 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	handling.suspension.marks(self,dt,road)
 	column.rotation.z = steering*2.13
 	if pedals.size()==2:
-		pedals[0].rotation.x = move_toward(pedals[0].rotation.x,-.27 if handling.braking else 0.,dt*3.)
-		pedals[1].rotation.x = -.21*absf(handling.pedal)
+		pedals[0].rotation.x = move_toward(pedals[0].rotation.x,.27 if handling.braking else 0.,dt*3.)
+		pedals[1].rotation.x = .21*absf(handling.pedal)
 	sweep = fposmod(sweep+dt*4.51,TAU) if coach.precipitation(dt,wet) else move_toward(sweep,TAU if sweep>PI else 0.,dt*6.)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.

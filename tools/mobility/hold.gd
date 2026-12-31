@@ -84,6 +84,10 @@ func _run():
 			for far in [true,false]:
 				car.coach.set_far(far)
 				if car.spec.has("trim_atlas"): assert(car.coach.lining==car.coach.fabric)
+				elif car.coach.cockpit_finish:
+					assert(car.coach.lining==car.coach.cockpit_finish)
+					for layer in ["liner_diff","liner_normal","liner_orm"]:
+						assert((car.coach.lining.get_shader_parameter(layer)==null)==far)
 				else: assert((car.coach.lining.normal_texture==null)==far)
 				for part in car.coach.details:
 					if far and part.name not in ["BrakeL","BrakeR"]: assert(part.mesh==null)

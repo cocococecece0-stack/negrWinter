@@ -231,6 +231,15 @@ func _maps(far: bool):
 	for plate in ["diff","nor_gl","arm"]:
 		fabric.set_shader_parameter(plate,null if far else Atlas.vram_plate("res://assets/interior_world/"+plate+".jpg",plate=="nor_gl"))
 
+# Pad drop from seated hips, projection forward of column, lateral knee pole.
+# Measured against each Trim, in metres except the dimensionless pole.
+const FOOTWELL:={
+	"pacific":Vector3(.108,.56,.58), "saloon":Vector3(.064,.46,.67),
+	"courier":Vector3(.306,.22,.58), "country":Vector3(.126,.50,.58),
+	"swiftlet":Vector3(.162,.10,.58), "livery":Vector3(.048,.26,1.),
+	"porter":Vector3(.064,.36,1.), "vector":Vector3(.048,.28,1.),
+}
+
 func _instruments():
 	var rods=preload("res://native/coupe_model.gd").new()
 	rods.car=car
@@ -250,7 +259,10 @@ func _instruments():
 		projector.visibility_range_end = 24.
 		var pedal := _detail("BrakePedal" if side<0 else "Throttle",live)
 		car.pedals.append(pedal)
-		pedal.position=axis+Vector3(side*.079,-.298,-.18)
+		# Pedal mesh origin is the suspended hinge, 13 cm above its pad.
+		# Place the pad in the footwell, not at the steering column height.
+		var footwell:Vector3=FOOTWELL[spec.key]
+		pedal.position=Vector3(axis.x+side*.096,spec.seat.y+.302-footwell.x+.13,axis.z-footwell.y)
 		var axis_node:=Node3D.new()
 		axis_node.position=spec.blade*Vector3(side,1.,1.)+Vector3.RIGHT*.132
 		axis_node.rotation.x=spec.slope
