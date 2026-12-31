@@ -8,8 +8,7 @@ const K=F.K
 const Tags=["Whole","Chip","Breach","Lost","Works","Patch"]
 const SIZES={"Cabinet":Vector3(2,1.93,.65),"Lantern":Vector3(.66,3.65,.66),
 	"Parapet":Vector3(1.98,1.35,.42),"Floe":Vector3(2.54,.08,2.54)}
-const HOUSES={"morozov/flat01":"panel","morozov/workshop":"depot","aurelia/1":"studio",
-	"aurelia/3":"bay","xinhai/tea":"canal","xinhai/0":"workshop","noctis/0":"cell","noctis/2":"attic"}
+const HOUSES=preload("res://native/interior_world/homes/addresses.gd").HOUSES
 
 static func location(id:String,region:String,kind:String,at:Transform3D,road:="",use_proxy:=false)->Dictionary:
 	return {"zone_id":id,"region_id":region,"family":kind,"anchor":at,"dimensions":SIZES[kind],

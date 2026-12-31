@@ -1,0 +1,9 @@
+diff --git a/native/core/boot/title_front.gd b/native/core/boot/title_front.gd
+index 9b31067752cee2ab80d1faa759989fd0cba64ead..2945c67ea97b94715b920bc556e32cb70efc01bf 100644
+--- a/native/core/boot/title_front.gd
++++ b/native/core/boot/title_front.gd
+@@ -228,0 +229,2 @@ func _input(event):
++        # Confirm and Continue may detach this title synchronously.
++        get_viewport().set_input_as_handled()
+@@ -238 +239,0 @@ func _input(event):
+-        get_viewport().set_input_as_handled()

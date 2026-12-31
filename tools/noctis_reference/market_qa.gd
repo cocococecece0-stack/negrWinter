@@ -148,6 +148,9 @@ func _run():
 	await go(Vector3(16203.9,0.,82.67))
 	await ticks(35)
 	check(stream.zone=="noctis/2" and stream.inside,"existing Printing Court interior")
+	if not baseline:
+		var step=preload("res://tools/interior_world/households.gd")
+		await step.enter(self,"noctis/2",false)
 	check(is_instance_valid(manager.kitchen),"actual furnished lease")
 	if is_instance_valid(manager.kitchen):
 		var corner=manager.kitchen.get_node_or_null("NoctisAtticMemoryCorner")
@@ -168,7 +171,8 @@ func _run():
 				check(found,"real identifier on physical card")
 				check(demo.causal.db.anchors.size()==initial.size()+1,"projection did not write extra state")
 		if render:
-			await frame("printing_attic",Vector3(16209.4,1.66,92.25),3.22)
+			if baseline: await frame("printing_attic",Vector3(16209.4,1.66,92.25),3.22)
+			else: await frame("upper_attic",stream.active.to_global(Vector3(4.9,1.72,2.56)),-PI*.5)
 	# Leaving the zone/district must remove the memory corner; do not leave
 	# a static hearth or labels in the next room.
 	check(city.travel(0),"return to Morozov")

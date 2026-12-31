@@ -47,6 +47,16 @@ func talk(w:String,offset:Vector3):
 		check(perform(w,"pair"),"consent")
 
 func arrive_room(zone:String,point:Vector3):
+	if zone!="morozov/flat01":
+		var approach=preload("res://tools/interior_world/households.gd")
+		if zone=="xinhai/tea":
+			await spawn(point)
+			await ticks(35)
+			check(stream.zone==zone and not manager.context().home,"tea court is public")
+			zone="xinhai/1"
+		if not await approach.enter(self,zone): return
+		zone=stream.zone
+		point=stream.active.to_global(Vector3(2.58,0,6.04))
 	await spawn(point)
 	await ticks(37)
 	check(stream.zone==zone and stream.inside and manager.context().home,"mounted "+zone)
@@ -159,6 +169,9 @@ func _run():
 	check(perform("house","cat"),"adopt")
 	await ticks(36)
 	check(is_instance_valid(manager.kitchen.kitten),"actual cat")
+	if is_instance_valid(manager.kitchen.kitten):
+		var at:Vector3=stream.active.to_local(manager.kitchen.kitten.global_position)
+		check(absf(at.y-1.005)<.02 and at.z<-.17,"adopted cat on actual sill")
 	await arrive_room("xinhai/0",Vector3(11928.4,0,-42.23))
 	check(city.travel(10),"Noctis")
 	await spawn(Vector3(16013.,0,78.))

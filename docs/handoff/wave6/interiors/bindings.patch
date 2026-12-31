@@ -1,0 +1,18 @@
+diff --git a/native/mobile/field_map.gd b/native/mobile/field_map.gd
+index fa368bf089bfda9cf2adc0e9c41ed18c37006694..34253316baf388f87fda4234c4fdce8241392fbb 100644
+--- a/native/mobile/field_map.gd
++++ b/native/mobile/field_map.gd
+@@ -218,0 +219,5 @@ func update_actions(scene):
++		var residence:Dictionary=inside.residence_action() if inside.has_method("residence_action") else {}
++		if not residence.is_empty():
++			door=residence.label
++			can_rewind=_history(scene.world,residence.history)
++			return
+diff --git a/native/world/wave4/anchors.gd b/native/world/wave4/anchors.gd
+index bca4b74bbe68f443245a11aee965a1c5928feae8..b207b39715a42357676ff0913aadf840f636fd7e 100644
+--- a/native/world/wave4/anchors.gd
++++ b/native/world/wave4/anchors.gd
+@@ -11,2 +11 @@ const SIZES={"Cabinet":Vector3(2,1.93,.65),"Lantern":Vector3(.66,3.65,.66),
+-const HOUSES={"morozov/flat01":"panel","morozov/workshop":"depot","aurelia/1":"studio",
+-	"aurelia/3":"bay","xinhai/tea":"canal","xinhai/0":"workshop","noctis/0":"cell","noctis/2":"attic"}
++const HOUSES=preload("res://native/interior_world/homes/addresses.gd").HOUSES

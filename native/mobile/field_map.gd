@@ -216,6 +216,11 @@ func update_actions(scene):
 		return
 	var inside = p.interior_world
 	if inside and inside.active and inside.inside:
+		var residence:Dictionary=inside.residence_action() if inside.has_method("residence_action") else {}
+		if not residence.is_empty():
+			door=residence.label
+			can_rewind=_history(scene.world,residence.history)
+			return
 		var i: int = inside.active.aim(p)
 		if i>=0:
 			door = inside.active.prompt(i)

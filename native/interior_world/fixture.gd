@@ -24,6 +24,7 @@ const TIMES := [.38,.21,.46,.41]
 const PROMPTS := [["Выдвинуть ящик","Задвинуть ящик"],["Включить лампу","Погасить лампу"]]
 const LIGHTS := [Color("ffcf94"),Color("ffe2be"),Color("ffbc74"),Color("ffac62")]
 const EXTENT := [Vector3(.6,.145,.125),Vector3(.176,.305,.18),Vector3(.26,.2,.225),Vector3(.204,.24,.152)]
+var fittings:=preload("homes/workrooms.gd").new()
 var stock := preload("stockroom.gd").new()
 var counter := false
 var seat
@@ -63,6 +64,7 @@ func build(data: Dictionary, persistence, distant: bool):
 		_joinery(data,distant)
 	add_child(stock)
 	stock.install(data,world,distant)
+	fittings.fit(self,data)
 	set_distance(distant)
 	for i in ACTIONS.size():
 		if counter and i!=2: continue
@@ -116,6 +118,7 @@ func _mesh(node: Node, title: String) -> MeshInstance3D:
 
 func set_distance(distant: bool):
 	far = distant
+	fittings.update(far,level)
 	if stock.far!=far: stock.rebuild(far)
 	var tier := "mobile_far" if far else ("mobile" if Visual.mobile() else "pc")
 	if not counter:
@@ -261,3 +264,4 @@ func animate(dt: float, supplied: bool, nearby: bool):
 	bulb.visible = level>0. and not far
 	bulb.light_energy = level*(.64 if area==3 else .93)
 	skin.set_shader_parameter("light_level",level*1.45)
+	fittings.update(far,level)
