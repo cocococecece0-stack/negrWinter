@@ -9,6 +9,7 @@ var pending: Array = []
 var worker := Air.new()
 var source
 var timeline
+var _phase_steps:=1
 
 func bind(progress: Dictionary, air):
 	source = air
@@ -57,7 +58,14 @@ func advance(air, active: int, night: bool, dt: float) -> bool:
 	if timeline:
 		# Bound clocks are projections, never a second producer of world time.
 		var now:=float(timeline.tick)/60.
+		var foreground:=clampf(dt,0.,.5)
 		dt=maxf(0.,now-seconds)
+		if dt>foreground+.1:
+			# Sleep and long Atlas stays use the same bounded catch-up as
+			# unloaded charts. State.step still owns this frame's interval.
+			pending[active]+=dt-foreground
+			_flush(air,active,night)
+			air.region=-1
 		seconds=now
 	else:
 		seconds+=dt
@@ -66,12 +74,18 @@ func advance(air, active: int, night: bool, dt: float) -> bool:
 		if i==active: continue
 		pending[i] += dt
 		if pending[i]>=.999999: _flush(air,i,night)
-	return floori((seconds+.000001)/240.)!=era
+	_phase_steps=floori((seconds+.000001)/240.)-era
+	return _phase_steps>0
 
 func cycle_coast(scene, active: int):
 	var progress: Dictionary = scene.world.progress
 	var night: bool = progress.get("aurelia_night")==true
 	var day: bool = progress.get("aurelia_day")==true
+	# Compose all skipped switches without replaying audio or city visits.
+	for i in posmod(_phase_steps-1,3):
+		var was_night:=night
+		night=not day and not night
+		day=was_night
 	var dark := not day and not night
 	progress.aurelia_day = night
 	progress.aurelia_night = dark
