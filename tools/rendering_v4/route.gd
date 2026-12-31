@@ -189,6 +189,56 @@ func drive(repeat_run:=false):
 	emit_row("hinterland",0,"storm",17.7,car.velocity,car.sweep)
 	cam.global_transform=pose
 
+func key(k:Key,down:bool):
+	var e:=InputEventKey.new()
+	e.keycode=k
+	e.physical_keycode=k
+	e.pressed=down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func flight():
+	game=load("res://native/main.tscn").instantiate()
+	root.add_child(game)
+	game.ui.toggle("")
+	game.music.stop()
+	game.music.stream=null
+	game.ui.hide()
+	game.day=false
+	game.weather=2
+	game.atmosphere()
+	game.hero.position=Vector3(25.,46.,102.)
+	game.yaw=.27
+	game.pitch=-.21
+	game.camera_ready=false
+	cam=game.cam
+	attach()
+	var crosses:=[]
+	if director:
+		director.present(17.7,"breakthrough",true)
+		director.cloud_layer_crossed.connect(func(up): crosses.append(up))
+	await wait(3)
+	key(KEY_V,true)
+	key(KEY_V,false)
+	key(KEY_SPACE,true)
+	await wait(2)
+	assert(game.flying)
+	var peak:=0.
+	for i in 72:
+		if i==32:
+			key(KEY_SPACE,false)
+			key(KEY_W,true)
+		if i==39:
+			key(KEY_W,false)
+			key(KEY_Z,true)
+		await wait(4)
+		peak=maxf(peak,cam.global_position.y)
+		if i%int(arg("stride","1"))==0: emit_row("flight",i,"breakthrough",17.7,game.vel.length())
+	key(KEY_Z,false)
+	print("FLIGHT ",peak," ",cam.global_position," ",crosses)
+	assert(peak>120. and cam.global_position.y<82.)
+	if director: assert(crosses==[true,false])
+
 func gates():
 	game=load("res://native/main.tscn").instantiate()
 	root.add_child(game)
@@ -218,6 +268,7 @@ func _run():
 	config={"variant":arg("variant"),"omit":arg("omit"),"debug":arg("debug"),"seed":SEED,"device":RenderingServer.get_video_adapter_name(),"method":RenderingServer.get_current_rendering_method() if live else "headless","size":str(root.size),"engine":Engine.get_version_info().string}
 	if not live: root.disable_3d=true
 	if arg("point")=="gate": await gates()
+	elif arg("point")=="flight": await flight()
 	else:
 		game=load("res://native/morozov_destructible_demo.tscn").instantiate()
 		game.sandbox_run=true

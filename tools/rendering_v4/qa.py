@@ -25,6 +25,7 @@ def run(a):
                     frames.mkdir(exist_ok=True)
                     cmd.append("--capture="+str(frames))
                 if a.hour is not None: cmd.append("--hour="+str(a.hour))
+                cmd.append("--stride="+str(a.stride))
                 if not a.simple: cmd.append("--layers")
                 if a.backend!="headless": cmd=["xvfb-run","-a",*cmd]
                 log=dest/(name+".log")
@@ -47,6 +48,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--points",default="north:exchange:canal:arches:ride:gate")
     p.add_argument("--mode",choices=["base","v4","base,v4"],default="base,v4")
+    p.add_argument("--stride",type=int,default=1)
     p.add_argument("--capture",action="store_true")
     p.add_argument("--hour",type=float)
     p.add_argument("--backend",choices=["headless","mobile","forward_plus","gl_compatibility"],default="mobile")

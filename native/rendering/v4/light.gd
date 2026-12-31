@@ -101,10 +101,12 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var aurora:float=event_weight*clear if event=="aurora" else 0.
 	var rainbow:float=event_weight*twilight*smoothstep(.05,.31,air.y) if event=="rainbow" else 0.
 	var gold:=Color("ffcd82")
-	result.key=result.key.lerp(gold,above*.76)
+	result.key=result.key.lerp(gold,above*.44)
+	if mountain:
+		result.sun=result.sun.lerp(Vector3(-.36,.184,-.92).normalized(),above).normalized()
 	result.edge=result.edge.lerp(Color("edab81"),above*.59)
 	result.top=result.top.lerp(Color("749fc9"),above*.67)
-	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.38,above)
+	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.07,above)
 	result.phase=dark*(1.-above)
 	result.exposure+=.042*roof-.082*above
 	result.fill+=.08*roof+.19*above
@@ -162,6 +164,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES if RenderingServer.get_current_rendering_method()=="gl_compatibility" else Environment.TONE_MAPPER_AGX
 	env.tonemap_agx_white=12.
 	env.tonemap_exposure=m.exposure
+	if not climate: env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=m.ambient
 	env.ambient_light_energy=m.fill+flash*.23
 	env.fog_enabled=true

@@ -32,8 +32,8 @@ void vertex() {
 		float width=.137;
 		if(motif==3 || motif==4) {
 			float t=motif==3 ? age : 1.-age;
-			radius=3.44*(.04+.96*smoothstep(.0,.8,t))+.038*sin(8.*a-3.*age);
-			width=.16+.084*pulse;
+			radius=1.43*(.16+.84*smoothstep(.0,.8,t))+.018*sin(8.*a-3.*age);
+			width=.021+.01*pulse;
 		}
 		if(motif==5 || motif==6) {
 			float span=motif==6 ? 12. : 4.1;
@@ -55,7 +55,7 @@ void fragment() {
 	if(motif==0) band*=smoothstep(.0,.14,UV.x)*(1.-smoothstep(.89,1.,UV.x));
 	if(motif>=3) {
 		float trail=.68+.29*cos(37.699*UV.x-age*4.);
-		pigment=mix(pigment,RV_GOLD,.39*trail);
+		pigment=mix(pigment,RV_GOLD,.83*trail);
 		band*=trail;
 	}
 	ALBEDO=pigment*gain*1.66;

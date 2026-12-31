@@ -12,6 +12,8 @@ void vertex() {
 	if(puff.y==5.) {
 		right*=.094;
 		up=normalize(vec3(.132,-1.,.01))*1.97;
+	} else if(puff.y==7. || puff.y==8.) {
+		up*=1.15;
 	} else if(puff.y==4.) {
 		up*=.36;
 		right*=1.5;
@@ -27,5 +29,12 @@ void fragment() {
 	float mist=clamp(1.-dot(uv,uv),0.,1.);
 	if(puff.y==3.) mist*=smoothstep(.42,.82,dot(uv,uv));
 	ALBEDO=puff.y==4. ? RV_GOLD : (puff.y==1. ? RV_MIST*.57 : RV_MIST);
+	if(puff.y==7.) {
+		float ring=smoothstep(.45,.82,length(uv))*(1.-smoothstep(.82,.994,length(uv)));
+		float sparkle=exp(-23.*dot(uv+vec2(.29,.41),uv+vec2(.29,.41)));
+		ALBEDO=mix(vec3(.2,.33,.39),vec3(1.,.807,.503),ring)+vec3(1.4)*sparkle;
+		mist=clamp(mist*.61+ring+sparkle,0.,1.);
+	}
+	if(puff.y==9.) ALBEDO=vec3(1.13,.83,.21);
 	ALPHA=mist*mist*puff.w*smoothstep(.0,.09,puff.x)*(1.-smoothstep(.18,1.,puff.x));
 }

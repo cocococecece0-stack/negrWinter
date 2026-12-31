@@ -12,8 +12,8 @@ if(rv_block.z>0. && rv_block.w>0. && all(greaterThanEqual(rv_zone,vec2(0.))) && 
 float rv_wet = WorldWetness*rv_top*(1.-.75*rv_mask.g);
 float rv_basin = 1.-smoothstep(.12,.64,ROUGHNESS+.24*rv_grit-.18*(1.-AO));
 float rv_pool = rv_mask.r*rv_basin*rv_wet*rv_open;
-float rv_stone = mix(.42,.61,rv_grit);
-ROUGHNESS = mix(ROUGHNESS,mix(rv_stone,.087+.026*rv_grit,rv_pool),rv_wet);
+float rv_stone = mix(.587,.805,rv_grit);
+ROUGHNESS = mix(ROUGHNESS,mix(rv_stone,.074+.033*rv_grit,rv_pool),rv_wet);
 ALBEDO *= 1.-.092*rv_wet*(1.-.65*rv_pool)-.09*rv_mask.b;
 EMISSION *= mix(1.,.58+.38*rv_pool,rv_wet);
 if(rv_road_contact && rv_near>0. && rv_top>.01) {

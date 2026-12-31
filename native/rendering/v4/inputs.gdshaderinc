@@ -17,3 +17,6 @@ float rv_seed(vec2 x) {
 	h += dot(h, h.yzx+33.33);
 	return fract((h.x+h.y)*h.z);
 }
+uniform float rv_aurora=0.;
+uniform float rv_seconds=0.;
+uniform float rv_under=0.;

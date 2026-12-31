@@ -24,8 +24,10 @@ var last_wind:=Vector3.INF
 var edge:=false
 var shelter:=-1.
 var coffee:Node3D
+var vent:Node3D
 var frozen:=0.
 var reset:=true
+var prior_id:=""
 var saved:Dictionary={}
 var last_cam:=0
 
@@ -95,7 +97,7 @@ func _ready():
 	var env:Environment=host.weather_environment.environment if climate else host.env
 	var sun:DirectionalLight3D=host.weather_sun if climate else host.sun
 	_capture(sun,"global_basis light_color light_energy light_specular shadow_bias shadow_normal_bias shadow_blur directional_shadow_mode directional_shadow_split_1 directional_shadow_split_2 directional_shadow_split_3 directional_shadow_blend_splits directional_shadow_max_distance")
-	_capture(env,"tonemap_mode tonemap_agx_white tonemap_exposure ambient_light_color ambient_light_energy fog_enabled fog_mode fog_depth_begin fog_depth_end fog_depth_curve fog_sky_affect fog_density fog_light_color fog_light_energy fog_sun_scatter glow_intensity glow_bloom ssao_radius ssao_intensity adjustment_enabled adjustment_saturation")
+	_capture(env,"tonemap_mode tonemap_agx_white tonemap_exposure ambient_light_source ambient_light_color ambient_light_energy fog_enabled fog_mode fog_depth_begin fog_depth_end fog_depth_curve fog_sky_affect fog_density fog_light_color fog_light_energy fog_sun_scatter glow_intensity glow_bloom ssao_radius ssao_intensity adjustment_enabled adjustment_saturation")
 	if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
 		_capture(env.sky.sky_material,"sky_top_color sky_horizon_color ground_horizon_color ground_bottom_color sun_angle_max sun_curve sky_cover_modulate")
 	add_child(sea)
@@ -169,6 +171,9 @@ func _process(dt:float):
 		frozen=0.
 		zone=light.source.region
 		jump=true
+	if light.chosen!=prior_id:
+		if light.chosen=="held_rain" and not photo.token: hold_rain(3.6)
+		prior_id=light.chosen
 	sea.draw(self,cam,dt,jump)
 	reset=false
 	if not photo.token and not get_tree().paused: _signals()

@@ -5,20 +5,10 @@ uniform float rv_blade = 0.;
 uniform float rv_speed = 0.;
 varying vec3 local;
 void vertex(){local=VERTEX;}
-float swept(vec2 uv, vec2 hinge) {
-	vec2 p = uv-hinge;
-	float r = length(p);
-	float arc = atan(p.y,-p.x);
-	float trail = smoothstep(.03,.17,arc)*(1.-smoothstep(1.2,1.31,arc));
-	float blade = 1.-smoothstep(.018,.124,abs(arc-rv_blade-.18));
-	return max(blade,.76*trail)*smoothstep(.057,.12,r)*(1.-smoothstep(.407,.448,r));
-}
-void fragment() {
-	vec2 plane=vec2(local.x,dot(local.yz-vec2(1.068,-.916),vec2(.721,.693)));
-	bool front=local.z<-.18;
-	if(!front) plane=local.zy;
+void fragment(){
+	vec2 plane=local.zy;
 	float facing=abs(dot(VIEW,NORMAL));
-	float cleared=front ? max(swept(plane,vec2(-.164,0.)),swept(plane,vec2(.47,0.))) : 0.;
+	float cleared=0.;
 	vec2 st=plane*vec2(61.,48.);
 	vec2 cell=floor(st);
 	float seed=rv_seed(cell);

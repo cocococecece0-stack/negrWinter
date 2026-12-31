@@ -1,6 +1,10 @@
 extends RefCounted
 ## Derive a local ShaderMaterial only on opted-in surfaces. The original
 ## Material, Mesh, Texture and shared ShaderInclude are never written.
+const COAT=preload("../wave4/shaders/coach.gdshader")
+const PLANE=preload("../wave4/shaders/windscreen.gdshaderinc")
+const AURORA=preload("../wave4/sky/aurora.gdshaderinc")
+const PAVING=preload("../wave4/shaders/paving.gdshaderinc")
 const COMMON = preload("inputs.gdshaderinc")
 const DISPLAY = preload("display.gdshaderinc")
 const GLASS = preload("glass.gdshader")
@@ -14,6 +18,11 @@ const KIT = preload("res://native/architecture_identity/order.gdshaderinc")
 const CANAL = preload("res://native/xinhai_surfaces/water.gdshaderinc")
 const GT = preload("res://native/coupe.gd")
 const DOMAINS := {
+	"courier_surface":"sail",
+	"assets/transport/road/fittings/rain":"screen",
+	"assets/transport/road/fittings/finish":"cabin",
+	"transport/garage/street":"vehicle",
+	"country/field":"grass","country/rush":"grass",
 	"urban_art/furniture":"furniture","morozov_props/surface":"furniture",
 	"architecture_identity/order":"facade","urban_art/skin":"facade",
 	"north/elevation":"facade","facades/elevation":"facade","aurelia_art/tower":"facade",
@@ -86,6 +95,40 @@ func derive(src:Shader, domain:String) -> Shader:
 	var head:String=COMMON.code
 	var tail:=SPACE
 	match domain:
+		"sail":
+			# SAIL and scarf are existing packed pigments on Courier's one surface.
+			tail+="""
+				float facing=smoothstep(.02,.87,abs(dot(rv_n,rv_sun)));
+				float day=1.-CityLightPhase;
+				if(id<.09 && distance(COLOR.rgb,vec3(.345,.40,.408))<.054){
+					vec3 fabric=vec3(1.,.57,.218)*(.47+.53*facing)*day;
+					BACKLIGHT=fabric*.89;
+					EMISSION+=fabric*(.22+.17*(1.-abs(dot(NORMAL,VIEW))));
+					ALBEDO=mix(ALBEDO,vec3(.56,.365,.21),.56*day);
+				}
+				if(id>.95 || (id<.09 && COLOR.r>COLOR.g*1.7)){
+					ALBEDO=vec3(.6,.029,.016);
+					EMISSION+=vec3(.091,.006,.002)*(.37+.63*day);
+				}
+			"""
+		"screen":
+			head+="""
+				uniform vec4 rv_joints;
+				uniform float rv_frost;
+				uniform bool rv_inside;"""
+			code=code.replace("swept(uv+vec2(hinge.x,0)),swept(uv-vec2(hinge.x,0))","swept(uv-rv_joints.xy),swept(uv-rv_joints.zw)")
+			tail+=PLANE.code
+		"cabin":
+			tail+="""
+				if(!alloy && code!=4 && code!=5 && code!=6 && code<10) {
+					NORMAL_MAP_DEPTH=cloth ? .77 : .29;
+					ROUGHNESS=clamp(.68+.235*orm.g,.774,.926);
+					SPECULAR=.274;
+				}
+				if(code>=10) EMISSION*=vec3(.83,.57,.22);
+				EMISSION/=1.+.29*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
+		"grass":
+			tail+="ROUGHNESS=mix(ROUGHNESS,.59,WorldWetness*.64); ALBEDO=mix(ALBEDO,vec3(.68,.715,.78),SnowCover*.31);"
 		"facade":
 			# Keep the 16-layer suite sampler and original parallax rays.
 			code=code.replace("step(district==0 ? .88 : .69,seed)","smoothstep(.02,.13,seed-mix(.98,district==0 ? .77 : .52,CityLightPhase))")
@@ -111,10 +154,11 @@ func derive(src:Shader, domain:String) -> Shader:
 				ALBEDO*=1.-.086*rv_film-.057*rv_deposit;
 				EMISSION/=1.+.38*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
 		"road","snow":
-			head+=ROAD_INPUTS
+			head+=ROAD_INPUTS+"\n"+AURORA.code
 			if skip!="road": tail+=ROAD.code
 			else: tail+="float rv_top=smoothstep(.66,.94,rv_n.y); float rv_open=AO; float rv_near=1.-smoothstep(18.,52.,length(VERTEX)); float rv_grit=clamp(length(NORMAL_MAP.xy-.5)*4.,0.,1.);"
 			if domain=="snow" and skip!="snow": tail+="\n"+SNOW.code
+			tail+="\n"+PAVING.code
 		"bank":
 			tail+="""float rv_grain=clamp(3.*length(NORMAL_MAP.xy-.5),0.,1.);
 				ROUGHNESS=mix(mix(.73,.946,rv_grain),max(.092,ROUGHNESS),max(ice,thaw));
@@ -146,7 +190,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	if not keys.has("WorldWetness"): return null
 	var params:=[]
 	for prop in src.get_shader_uniform_list():
-		if prop.name in ["press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises"]:
+		if prop.name in ["press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
 			params.append(prop.name)
 	cache_keys[src]=params
 	variants[src]=built
@@ -158,6 +202,10 @@ func automotive(node:Node,source:StandardMaterial3D):
 		if not owner is Node3D: return
 		owner=owner.get_parent()
 	if not owner: return
+	if source==owner.paint and skip!="vehicle":
+		var body:=ShaderMaterial.new()
+		body.shader=COAT
+		return body
 	if source==owner.glass:
 		if skip=="glass": return
 		var pane:=ShaderMaterial.new()
@@ -165,13 +213,7 @@ func automotive(node:Node,source:StandardMaterial3D):
 		return pane
 	if skip=="vehicle" or source.emission_enabled: return
 	var out:StandardMaterial3D=source.duplicate()
-	if source==owner.paint:
-		out.metallic=.34
-		out.clearcoat=.22
-		out.clearcoat_roughness=.243
-		out.roughness=.252
-		out.metallic_specular=.41
-	elif source==owner.rubber:
+	if source==owner.rubber:
 		out.roughness=.855
 	elif source==owner.metal:
 		out.roughness=.36
@@ -192,6 +234,7 @@ func _make(n:Node,src:Material) -> Dictionary:
 	if src is ShaderMaterial and src.shader:
 		var name:String=src.shader.resource_path.trim_prefix("res://").trim_prefix("native/").trim_suffix(".gdshader")
 		domain=DOMAINS.get(name,"")
+		if (domain=="screen" and skip=="glass") or (domain=="grass" and skip=="foliage") or (domain=="cabin" and skip=="vehicle"): return {}
 		if domain.is_empty() or (skip==domain and domain!="snow") or (domain=="delta" and skip=="water") or (domain=="bank" and skip=="snow") or (domain=="cloth" and skip=="vehicle") or (domain=="bronze" and skip=="facade"): return {}
 		var custom:=derive(src.shader,domain)
 		if not custom: return {}
@@ -218,7 +261,8 @@ func _make(n:Node,src:Material) -> Dictionary:
 	elif src is StandardMaterial3D:
 		dst=automotive(n,src)
 		if not dst: return {}
-		domain="glass" if dst is ShaderMaterial else "trim"
+		domain=("coat" if dst.shader==COAT else "glass") if dst is ShaderMaterial else "trim"
+		if domain=="coat": dst.set_shader_parameter("rv_debug",debug)
 	else: return {}
 	counts[domain]=counts.get(domain,0)+1
 	return {"src":src,"mat":dst,"domain":domain,"refs":0,"old":{}}
@@ -273,6 +317,20 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 		axle=Vector4(p.x,p.y,p.z,car.global_rotation.y)
 	for rec in entries.values():
 		var src:Material=rec.src
+		if rec.domain=="coat": send(rec,"coat",src.albedo_color)
+		if rec.domain=="screen" and gt and car.blades.size()==2:
+			var a:Vector3=car.blades[0].get_parent().position
+			var b:Vector3=car.blades[1].get_parent().position
+			var centre:float=(a.x+b.x)*.5
+			send(rec,"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
+			send(rec,"rv_inside",car.cockpit)
+			send(rec,"rv_frost",(1.-smoothstep(-20.,.2,data.temp))*(.62 if car.occupied else 1.))
+		if rec.domain=="cabin":
+			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
+		if rec.domain in ["snow","road","coat"]:
+			send(rec,"rv_aurora",data.aurora)
+			send(rec,"rv_seconds",light.seconds)
+			send(rec,"rv_under",data.under)
 		if rec.domain=="trim":
 			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
 			continue

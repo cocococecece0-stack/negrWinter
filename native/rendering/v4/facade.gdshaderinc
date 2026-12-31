@@ -1,3 +1,4 @@
+if(ROUGHNESS>.56) SPECULAR=.31;
 // Keep the native room volume, geometry openings, gutters and plate UVs.
 // Modulate radiance *after* layer selection. Never light a solid wall.
 float rv_lum = dot(EMISSION,vec3(.24,.67,.09));
