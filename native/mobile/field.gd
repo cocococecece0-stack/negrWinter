@@ -1,6 +1,7 @@
 extends Control
 const Glass = preload("skin.gd")
 const ICON := {"LOW":"down","LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
+const Readout=preload("../interface/hud/readout.gd")
 const O=preload("../interface/options.gd")
 var hub=preload("../interface/hub.gd").new()
 var controller
@@ -58,22 +59,25 @@ func layout():
 	resized_for = screen
 	var x := safe.end.x
 	var y := safe.end.y
-	var d := 94.*button_scale()
-	stick_pos = Vector2(safe.position.x+121,y-122)
-	var at := {"LOW":Vector2(safe.position.x+311,y-182),"RUN":Vector2(safe.position.x+311,y-62),"VIEW":Vector2(x-1.95*d,y-1.99*d),
-		"JUMP":Vector2(x-.61*d,y-2.09*d),"BREAK":Vector2(x-3.18*d,y-.65*d),
-		"REWIND":Vector2(x-1.96*d,y-.65*d),"USE":Vector2(x-.71*d,y-.71*d)}
+	var u:=hud_unit()
+	var k:=u*button_scale()
+	stick_pos=Vector2(safe.position.x+115.*u,y-122.*u)
+	var at:={"LOW":Vector2(safe.position.x+248.*u,y-36.*k),"RUN":Vector2(safe.position.x+221.*u,y-194.*k),
+		"VIEW":Vector2(x-222.*k,y-204.*k),"JUMP":Vector2(x-46.*k,y-224.*k),
+		"BREAK":Vector2(x-141.*k,y-224.*k),"REWIND":Vector2(x-212.*k,y-47.*k),"USE":Vector2(x-77.*k,y-108.*k)}
+	at.LID=Vector2(x-237.*k,y-121.*k)
 	if O.values.layout:
-		for k in ["USE","BREAK","JUMP","VIEW","REWIND"]: at[k].x-=24.*O.values.layout
+		for key in ["USE","BREAK","JUMP","VIEW","REWIND","LID"]: at[key].y-=10.*O.values.layout
 	if mirror:
-		stick_pos.x = safe.end.x-121
-		for key in at: at[key].x = safe.position.x+x-at[key].x
-	var row := ["SKY","BAG","LOG","PAUSE"]
-	for i in 4: at[row[i]] = Vector2(x-45-(3-i)*93,safe.position.y+45)
-	phone_rect=Rect2(x-89.,safe.position.y+98.,86.,86.)
-	at.LID=Vector2(at.BREAK.x,at.VIEW.y)
-	at.CITY = Vector2(x-45,safe.position.y+140)
-	at.ATLAS = safe.position+Vector2(103,103)
+		stick_pos.x=safe.end.x-115.*u
+		for key in at: at[key].x=safe.position.x+x-at[key].x
+	# The pause-atlas entry and radar both open the map; the gear goes straight to settings.
+	var row:=["PAUSE","BAG","LOG","PREFS"]
+	for i in 4: at[row[i]]=Vector2(x-(29.+(3-i)*70.)*u,safe.position.y+30.*u)
+	phone_rect=Rect2(Vector2(x-53.*u,safe.position.y+75.*u),Vector2.ONE*48.*u)
+	at.SKY=Vector2(x-93.*u,safe.position.y+99.*u)
+	at.CITY=Vector2(x-155.*u,safe.position.y+99.*u)
+	at.ATLAS=safe.position+Vector2.ONE*(83.*u+5.)
 	for key in at: controller.ACTIONS[key] = at[key]/screen
 	controller.reset_touches()
 	queue_redraw()
@@ -81,10 +85,15 @@ func layout():
 func button_scale()->float:
 	return O.scale()
 
+func hud_unit()->float:
+	return clampf(minf(safe.size.y/660.,safe.size.x/1040.),.72,1.25)
+
 func diameter(key: String) -> float:
-	if key=="ATLAS": return 200.
-	if key in ["SKY","BAG","LOG","PAUSE","CITY"]: return 86.
-	return button_scale()*(129. if key=="USE" else 94.)
+	var u:=hud_unit()
+	if key=="ATLAS": return 166.*u
+	if key in ["PAUSE","BAG","LOG","PREFS"]: return 58.*u
+	if key in ["SKY","CITY"]: return 48.*u
+	return button_scale()*u*float({"USE":128.,"LOW":51.,"RUN":51.}.get(key,62.))
 
 func available(key: String) -> bool:
 	if scene.mission==null: return true
@@ -97,7 +106,7 @@ func available(key: String) -> bool:
 	if key=="BREAK": return chart.can_break
 	if key=="REWIND": return chart.can_rewind
 	if key=="CITY": return false # Pause sheet owns the exit command.
-	if chart.aboard: return key in ["LOG","BAG","PAUSE"]
+	if chart.aboard: return key in ["LOG","BAG","PAUSE","PREFS"]
 	return true
 
 func sync(arrival := false):
@@ -142,15 +151,15 @@ func _draw():
 		_draw_sheet()
 		return
 	self_modulate.a = O.alpha()
-	Glass.tile(self,phone_rect.get_center(),"phone","Телефон",not phone_taps.is_empty())
+	Glass.field_disc(self,phone_rect.get_center(),phone_rect.size.x,"phone","",not phone_taps.is_empty())
 	case_box = Rect2()
 	if not scene.districts.country.driving() and not book.tip.is_empty():
-		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))
+		case_box = Rect2(safe.end-Vector2(293,319)*hud_unit(),Vector2(286,51)*hud_unit())
 		if mirror: case_box.position.x=safe.position.x+4
-		Glass.panel(self,case_box,true)
-		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",case_box.position+Vector2(29,43),38)
-		Glass.text(self,case_box.position+Vector2(55,28),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),255,19)
-		Glass.text(self,case_box.position+Vector2(55,58),book.subtitle(),255,17,Glass.GOLD)
+		Glass.field_card(self,case_box,6,true)
+		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",Vector2(case_box.position.x+23,case_box.get_center().y),26)
+		Glass.text(self,case_box.position+Vector2(40,15),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),case_box.size.x-43,16)
+		Glass.text(self,case_box.position+Vector2(40,35),book.subtitle(),case_box.size.x-43,13,Glass.GOLD)
 	var wheel=scene.districts.country.tour if scene.districts.country.driving() else null
 	if wheel:
 		Glass.gauge(self,safe.position+Vector2(safe.size.x*.5,safe.size.y-86),wheel.car.velocity,wheel.car.velocity<0.)
@@ -162,11 +171,13 @@ func _draw():
 			Glass.text(self,box.position+Vector2(19,33),chart.gps.why if chart.route.is_empty() else "GPS    %d м     "%roundi(chart.gps.metres)+chart.gps.cue,310,19,O.accent())
 		return
 	var p := safe.position
-	var cp := p+Vector2(103,103)
-	chart.draw(self,cp,100.,chart.eye,chart.span)
-	var distance := "" if not chart.target.is_finite() else "   ·   %d м"%roundi(chart.eye.distance_to(chart.target))
+	var u:=hud_unit()
+	var rr:=83.*u
+	var cp:=p+Vector2.ONE*(rr+5.)
+	chart.draw(self,cp,rr,chart.eye,chart.span)
+	var distance := "" if not chart.target.is_finite() else "%d м"%roundi(chart.eye.distance_to(chart.target))
 	if chart.target.is_finite():
-		distance = "   ·   "+(chart.gps.why if chart.route.is_empty() else "%d м  "%roundi(chart.gps.metres)+chart.gps.cue)
+		distance = chart.gps.why if chart.route.is_empty() else "%d м"%roundi(chart.gps.metres)
 	var label := chart.chapter
 	var subtitle := chart.goal_name
 	var title := O.tr2("Курьер   ·   ","Courier   ·   ")+Glass.Words.ui(label)
@@ -190,38 +201,46 @@ func _draw():
 	else:
 		var mode:=O.tr2("Пешком","Walk")
 		if wheel or chart.gps.method==4 and chart.world_route: mode="GT"
-		Glass.player(self,p+Vector2(214,4),title,progress,subtitle,(mode+distance) if distance!="" else label)
-		Glass.stick(self,stick_pos,controller.stick_radius(size),controller.stick)
+		var stats:=Vector2(p.x+4.,cp.y+rr+10.*u)
+		var cardw:=clampf(safe.size.x*.305,270.,372.)
+		Glass.field_card(self,Rect2(stats,Vector2(cardw,49)),5,true)
+		Glass.text(self,stats+Vector2(12,16),title,cardw-24,19,Glass.PEARL)
+		var bar:=Rect2(stats+Vector2(12,31),Vector2(cardw-24,6))
+		draw_rect(bar,Color("465159"))
+		bar.size.x*=clampf(progress,0.,1.)
+		draw_rect(bar,Glass.GOLD)
+		Readout.field_goal(self,stats+Vector2(0,54),cardw,"Сюжет",subtitle,distance.strip_edges().trim_prefix("·").strip_edges() if distance!="" else "")
+		Glass.field_stick(self,stick_pos,controller.stick_radius(size),controller.stick,controller.player.touch_sprint)
 	for key in controller.ACTIONS:
-		if key=="ATLAS" or not available(key): continue
+		if key=="ATLAS": continue
+		var enabled:=available(key)
+		if not enabled:
+			# Stable silhouettes show context without activating an unavailable action.
+			if not wheel and not chart.aboard and key in ["USE","BREAK","REWIND"]:
+				Glass.field_disc(self,size*controller.ACTIONS[key],diameter(key),str(ICON.get(key,"use")),str({"USE":"Действие","BREAK":"Удар","REWIND":"Откат"}[key]),false,key=="USE",true)
+			continue
 		var pos: Vector2 = size*controller.ACTIONS[key]
-		var icon: String = ICON[key]
+		var icon:String=str(ICON.get(key,"settings"))
+		var touched:bool=controller.touches.values().has(key)
+		if key in ["PAUSE","BAG","LOG","PREFS"]:
+			Glass.field_disc(self,pos,diameter(key),"map" if key=="PAUSE" else icon,"",touched)
+			if key=="LOG" and book.unread: draw_circle(pos+Vector2(17,-18)*u,3.8*u,Glass.GOLD,true,-1,true)
+			continue
+		if key=="SKY":
+			Glass.field_disc(self,pos,diameter(key),"rail" if scene.districts.active else "sky","",touched)
+			continue
 		if wheel and key=="USE": icon="out"
 		if wheel and key in ["JUMP","RUN"]:
 			Glass.disc(self,pos,diameter(key)*.94,"glass",controller.touches.values().has(key),false)
 			Glass.text(self,pos-Vector2(48,0),"Тормоз" if key=="JUMP" else "Турбо",96,17,Glass.PEARL,true)
 			continue
-		if key in ["BAG","LOG","PAUSE"]:
-			Glass.tile(self,pos,icon,{"BAG":"Вещи","LOG":"Журнал","PAUSE":"Пауза"}[key],controller.touches.values().has(key))
-			continue
-		if key=="SKY" and not scene.districts.active: icon="sky"
-		if key=="LOW":
-			Glass.disc(self,pos,diameter(key)*.94,"",controller.player.crouched)
-			Glass.text(self,pos-Vector2(44,0),"Встать" if controller.player.crouched else "Присесть",88,16,Glass.PEARL,true)
-			continue
-		if key=="LID":
-			Glass.disc(self,pos,diameter(key),"glass",controller.touches.values().has(key),false)
-			Glass.text(self,pos-Vector2(44,0),chart.cover.get_slice(" ",0),88,16,Glass.GOLD,true)
-			continue
+		var caption:String=str({"LOW":"Встать" if controller.player.crouched else "Присесть","RUN":"Бег","VIEW":"Камера","JUMP":"Прыжок","BREAK":"Удар","REWIND":"Откат","USE":"Действие","LID":"Щиток"}.get(key,""))
+		if key=="LOW": icon="low"
+		if key=="LID": caption=chart.cover.get_slice(" ",0)
 		if key=="USE":
 			if "Поговорить" in chart.door: icon="talk"
-			var edge: float = size.x*controller.ACTIONS.VIEW.x
-			var rx := edge+67. if mirror else edge-335.
-			var box := Rect2(rx,pos.y-(236. if chart.cover!="" else 169.),268,65)
-			Glass.panel(self,box,true)
-			Glass.text(self,box.position+Vector2(8,32),chart.door,252,17,Glass.PEARL,true)
-		Glass.disc(self,pos,diameter(key)*.94,icon,controller.touches.values().has(key),key=="USE")
-		if key=="LOG" and book.unread: draw_circle(pos+Vector2(29,-29),7.,Glass.GOLD)
+			caption=chart.door.get_slice(" · ",0)
+		Glass.field_disc(self,pos,diameter(key),icon,caption,touched or key=="LOW" and controller.player.crouched,key=="USE")
 
 func extra():
 	sync()

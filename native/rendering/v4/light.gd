@@ -170,7 +170,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	sun.shadow_bias=.032
 	sun.shadow_normal_bias=.58
 	sun.shadow_blur=1.22
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality.cascades==2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality.cascades==2 or preload("res://native/interface/options.gd").values.shadow_grade<2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_split_1=.25 if quality.cascades==2 else .104
 	sun.directional_shadow_split_2=.32
 	sun.directional_shadow_split_3=.65
@@ -182,7 +182,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	if not climate: env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=m.ambient
 	env.ambient_light_energy=m.fill+flash*.23
-	env.fog_enabled=true
+	env.fog_enabled=bool(preload("res://native/interface/options.gd").values.haze)
 	env.fog_mode=Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin=lerpf(52.,28.,m.air.w)
 	env.fog_depth_end=quality.horizon_metres*lerpf(1.,.6,m.air.w)

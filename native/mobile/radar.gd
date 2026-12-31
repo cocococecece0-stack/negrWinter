@@ -1,8 +1,8 @@
 extends RefCounted
 ## North up or heading up. One metre is one world XZ unit, shared by both scenes and the local sheet.
 const Glass = preload("skin.gd")
-const ROAD = Color("c7cec9")
-const WALL = Color("646e72")
+const ROAD = Color("8e9ca3")
+const WALL = Color("202d38")
 var blocks: Array[Rect2] = []
 var lanes: Array[Vector2] = []
 var marks := {}
@@ -121,7 +121,7 @@ static func segment(c: CanvasItem,p: Vector2,r: float,a: Vector2,b: Vector2,col:
 func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	if heading_up: c.draw_set_transform(p-p.rotated(-bearing),-bearing)
 	var k := r/range_m
-	c.draw_circle(p,r,Color("32393eea"),true,-1,true)
+	c.draw_circle(p,r,Color("354653ea"),true,-1,true)
 	if channel:
 		for bank in range(-8,10,4): segment(c,p,r-3.,(Vector2(11751,bank)-center)*k,(Vector2(12249,bank)-center)*k,Color("405b71"),4.*k)
 	var near := Rect2(center-Vector2.ONE*range_m,Vector2.ONE*range_m*2)
@@ -155,8 +155,8 @@ func draw(c: CanvasItem,p: Vector2,r: float,center: Vector2,range_m: float):
 	for i in 4:
 		var compass:=Vector2.UP.rotated(i*PI*.5- (bearing if heading_up else 0.))
 		var at:=p+compass*(r-13.)
-		c.draw_circle(at,10.,Color("242323da"),true,-1,true)
-		Glass.text(c,at-Vector2(13,0),["N","E","S","W"][i],26,14,Glass.GOLD if i==0 else Glass.PEARL,true)
+		c.draw_line(p+compass*(r-4.),p+compass*(r+3.),Color("e2e9edbd"),1.5,true)
+		Glass.text(c,at-Vector2(13,0),["N","E","S","W"][i],26,18,Glass.PEARL,true)
 
 static func map_line(c:CanvasItem, box:Rect2, a:Vector2, b:Vector2, col:Color, width:float):
 	var d := b-a

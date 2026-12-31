@@ -3,7 +3,7 @@ const QUALITY=preload("../quality.gd")
 const FILE="user://interface.cfg"
 const INPUT="user://touch_controls.cfg"
 const Disk=preload("../release/profile.gd")
-const DEFAULT={"left":0,"sway":100,"range":100,"shadow":0,"atmosphere":1,"dnd":0,"music":100,"effects":100,"voices":100,"radio":100,"flashes":0,"hold":0,"text_scale":0,"language":0,"fps":0,"render":0,"quality":-1,"audio":4,"haptic":1,"subtitle":1,"contrast":0,"calm":0,"assist":2,"autosprint":1,"aim_sense":45,"camera_sense":65,"opacity":75,"button_scale":100,"accent":0,"x":2,"y":2,"invert":0,"heading":0,"layout":0,"analog":0}
+const DEFAULT={"left":0,"sway":100,"range":100,"shadow":0,"shadow_grade":1,"atmosphere":1,"haze":1,"dnd":0,"music":100,"effects":100,"voices":100,"radio":100,"flashes":0,"hold":0,"text_scale":0,"language":0,"fps":0,"render":0,"quality":-1,"audio":4,"haptic":1,"subtitle":1,"contrast":0,"calm":0,"assist":2,"autosprint":1,"aim_sense":45,"camera_sense":65,"opacity":75,"button_scale":100,"accent":0,"x":2,"y":2,"invert":0,"heading":0,"layout":0,"analog":0}
 const AXES=[.55,.78,1.,1.22,1.48]
 const RATE=[0,30,60,120]
 const RES=[1.,.9,.8,.7,.85]
@@ -49,7 +49,7 @@ static func run_latch(raw:float,was_running:bool) -> bool:
 
 static func maximum(k:String) -> int:
 	match k:
-		"assist","shadow","text_scale": return 3
+		"assist","shadow","shadow_grade","text_scale": return 3
 		"aim_sense","camera_sense","opacity","sway","range","music","effects","voices","radio": return 101
 		"button_scale": return 111
 		"audio","x","y": return 5
@@ -103,7 +103,30 @@ static func apply(scene,field:bool):
 	var sun:DirectionalLight3D=scene.get("weather_sun" if field else "sun")
 	if is_instance_valid(sun):
 		sun.shadow_enabled=spec.shadow if values.shadow==0 else values.shadow==2
-		sun.directional_shadow_max_distance=spec.shadow_distance*float(values.range)*.01
+		sun.directional_shadow_max_distance=spec.shadow_distance*[.62,1.,1.25][values.shadow_grade]*float(values.range)*.01
+		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch") or values.shadow_grade<2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	var environment:Environment
+	if field:
+		var world_env=scene.get("weather_environment")
+		if world_env is WorldEnvironment: environment=world_env.environment
+	else: environment=scene.env
+	if environment: environment.fog_enabled=bool(values.haze)
+	# Visibility range affects actual camera clipping as well as the distant
+	# sector streamer; default 100% retains the authored horizon.
+	var far_factor:float=float(values.range)*.01
+	var districts=scene.get("districts") if field else null
+	if field and districts is Node:
+		var horizon=districts.horizon
+		if scene.districts.country.outside:
+			scene.player.camera.far=(1460. if horizon.pc else 1080.)*far_factor
+		elif horizon.initialized:
+			horizon.move(horizon.center,true)
+		else:
+			var camera=scene.player.camera
+			if not camera.has_meta("gui_far"): camera.set_meta("gui_far",camera.far)
+			camera.far=float(camera.get_meta("gui_far"))*far_factor
+	elif not field:
+		scene.cam.far=4200.*far_factor
 	apply_mix(scene)
 
 # UI saves its percentages once. Reapply them when a fresh scene installs its

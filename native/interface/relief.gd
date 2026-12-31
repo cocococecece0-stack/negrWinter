@@ -41,7 +41,7 @@ var rebuilds:=0
 # Both map projections apply the same display-only vertical exaggeration.
 # The observation plane at street and floor scales stays exactly metric.
 static func exaggeration(radius:float) -> float:
-	return 1.+2.08*smoothstep(450.,2900.,radius)
+	return 1.+3.12*smoothstep(450.,2900.,radius)
 var basin:MeshInstance3D
 
 static func surface(at:Vector2) -> float:
@@ -75,6 +75,9 @@ func landscape(offset:Vector3,inset:=Rect2()):
 		if plate: ink.set_shader_parameter("survey",plate)
 		var rect:=Geo.WORLD
 		ink.set_shader_parameter("bounds",Vector4(rect.position.x,rect.position.y,rect.size.x,rect.size.y))
+		for j in 4:
+			var city_rect:Rect2=Geo.CITY[j]
+			ink.set_shader_parameter("city"+str(j),Vector4(city_rect.position.x,city_rect.position.y,city_rect.end.x,city_rect.end.y))
 		basin.material_override=ink
 		add_child(basin)
 		strips=MeshInstance3D.new()
@@ -129,7 +132,7 @@ func _ready():
 	render_target_update_mode = UPDATE_DISABLED
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("13191f")
+	env.background_color = Color("1c2933")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("deebff")
 	env.ambient_light_energy = .93
@@ -221,6 +224,13 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	var metres:=2.*r/size.y
 	var material:ShaderMaterial=batches[0].material_override
 	material.set_shader_parameter("metres",metres)
+	# Height is enhanced only on the full world overview; the source
+	# rectangles, linked routes and hit-tested ground remain untouched.
+	material.set_shader_parameter("world_relief",c==5 and not flat and r>=1100.)
+	material.set_shader_parameter("world_vertical",vertical)
+	for j in 4:
+		var box:Rect2=Geo.CITY[j]
+		material.set_shader_parameter("city"+str(j),Vector4(box.position.x,box.position.y,box.end.x,box.end.y))
 	# Graphical foreshortening of high-rise parcels only. Never scale a
 	# navigable floor, terrain elevation, route or positional datum.
 	var factor:=1.

@@ -239,14 +239,14 @@ func _valid(key: Vector2i) -> bool:
 		2: return absi(key.x-120)<=2 and absi(key.y)<=3
 	return false
 
-func move(next: Vector2i):
-	if next==center: return
+func move(next: Vector2i,force:=false):
+	if next==center and not force: return
 	var new_family := maxi(0,Plan.district(next)-7)
 	var jump := new_family!=family or next.distance_squared_to(center)>32
 	if new_family!=family: _unload()
 	family = new_family
 	center = next
-	radius = clip(family,pc)
+	radius = clip(family,pc)*float(preload("res://native/interface/options.gd").values.range)*.01
 	city.scene.player.camera.far = radius
 	dirty = true
 	if family==3: return # The connected court shells follow the story graph.

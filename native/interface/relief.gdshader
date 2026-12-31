@@ -6,6 +6,16 @@ varying vec3 half_size;
 varying vec3 face;
 uniform float metres;
 uniform float profile = 1.;
+uniform bool world_relief=false;
+uniform float world_vertical=1.;
+uniform vec4 city0;
+uniform vec4 city1;
+uniform vec4 city2;
+uniform vec4 city3;
+
+bool contains(vec2 p,vec4 b) {
+	return all(greaterThanEqual(p,b.xy)) && all(lessThanEqual(p,b.zw));
+}
 
 void vertex() {
 	vec3 dim = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
@@ -14,10 +24,27 @@ void vertex() {
 	if (profile<1. && dim.y>.3 && max(dim.x,dim.z)<40.) {
 		VERTEX.y -= (1.-profile)*max(0.,MODEL_MATRIX[3].y+at.y)/dim.y;
 	}
+	if (world_relief) {
+		// All primitive pieces of a parcel follow a shared datum and value.
+		// Only landmark heights are exaggerated; widths and XZ remain real.
+		vec2 plan = MODEL_MATRIX[3].xz;
+		float emphasis=1.;
+		float datum=0.;
+		if (contains(plan,city0)) emphasis=1.32;
+		else if (contains(plan,city1)) { emphasis=2.05; datum=-32.; }
+		else if (contains(plan,city2)) { emphasis=3.25; datum=-32.; }
+		else if (contains(plan,city3)) { emphasis=4.1; datum=68.; }
+		float height=max(0.,MODEL_MATRIX[3].y+at.y-datum*world_vertical);
+		VERTEX.y += height*(emphasis-1.)*smoothstep(4.,12.,metres)/max(.01,dim.y);
+	}
 	face = normalize(NORMAL / max(dim,vec3(.01)));
 	float sun = max(0., dot(face, normalize(vec3(-.56,.72,-.57))));
-	vec3 fill = vec3(.31,.40,.49) + max(0.,face.y)*.14;
-	pigment = pow(COLOR.rgb,vec3(2.2)) * (fill + sun * vec3(.83,.73,.61));
+	vec3 fill = vec3(.25,.32,.40) + max(0.,face.y)*.18;
+	// Immutable parcel topology, sunlit warm roofs and colder facades.
+	float block_hash = fract(sin(dot(floor(MODEL_MATRIX[3].xz),vec2(12.9898,78.233)))*43758.55);
+	vec3 ink = pow(COLOR.rgb,vec3(2.2))*(.93+.14*block_hash);
+	ink = mix(ink,pow(vec3(.85,.82,.75),vec3(2.2)), max(0.,face.y)*(.19+.16*float(world_relief)));
+	pigment = ink * (fill + sun * vec3(.97,.86,.73));
 }
 void fragment() {
 	vec3 rgb = pigment;

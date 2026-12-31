@@ -233,5 +233,11 @@ func release_camera(token:String):
 	interrupt()
 
 func _notification(what:int):
-	if what in [NOTIFICATION_PAUSED,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT] and is_node_ready():
+	if not is_node_ready(): return
+	# An in-game sheet must freeze the current visual camera and pose, not
+	# reset it to the eye while the third-person actor remains visible.
+	if what==NOTIFICATION_PAUSED or (what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT] and get_tree().paused):
+		cancel_touch()
+		driver.reset()
+	elif what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		interrupt()

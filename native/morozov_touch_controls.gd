@@ -42,7 +42,7 @@ func stick_center(screen: Vector2) -> Vector2:
 	return overlay.stick_pos if overlay else screen*Vector2(.15,.78)
 
 func stick_radius(screen: Vector2) -> float:
-	return 106.*overlay.button_scale() if overlay else .105*screen.y
+	return 96.*overlay.hud_unit()*overlay.button_scale() if overlay else .105*screen.y
 
 func button_radius(screen: Vector2) -> float:
 	return minf(screen.x, screen.y) * .058
@@ -130,7 +130,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 				player.life.encounters.finger = index
 				player.life.encounters.down = pos
 			match key:
-				"CITY", "SKY", "VIEW", "BAG","LOG","PAUSE","ATLAS": menu_presses[index] = pos
+				"CITY", "SKY", "VIEW", "BAG","LOG","PAUSE","ATLAS","PREFS": menu_presses[index] = pos
 				"JUMP": player.touch_jump = player.is_physics_processing()
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()
@@ -147,6 +147,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 func _menu_action(key: String) -> void:
 	var scene = get_parent()
 	if key=="CASE": overlay.extra()
+	elif key=="PREFS": overlay.hub.open("settings")
 	elif key in ["ATLAS","BAG","LOG","PAUSE"]:
 		overlay.open(key)
 	elif key == "VIEW":
