@@ -25,10 +25,11 @@ func setup(kitchen):
 	name="NoctisAtticMemoryCorner"
 	kitchen.add_child(self)
 	# Coordinates relative to the EXISTING room fixture (x=3.9, z=81.15)
-	# in noctis/2. Rear wall z=97.75; shelf counter ends z=95.50. Keep
-	# the 2.9 m side aisle and all workbench/door interactions unobstructed.
-	position=Vector3(4.87,1.95,16.39)-kitchen.position
-	rotation.y=PI
+	# in noctis/2. Use the solid side wall, not the genuine rear vitrail.
+	# The existing shelf counter ends z=95.50, and its east aisle remains
+	# clear at x<10.65. Nothing covers a glazed opening or entry trigger.
+	position=Vector3(7.43,1.95,13.80)-kitchen.position
+	rotation.y=-PI*.5
 	var m:=M.new()
 	m.box(Vector3.ZERO,Vector3(2.16,1.52,.11),Color("6b5647"),M.ASH)
 	for side in [-1.,1.]:
@@ -49,7 +50,7 @@ func setup(kitchen):
 	var hearth:=Node3D.new()
 	hearth.name="AtticHearth"
 	add_child(hearth)
-	hearth.position=Vector3(-1.88,-1.95,.10)
+	hearth.position=Vector3(2.00,-1.95,.05)
 	var k:=M.new()
 	k.box(Vector3(0,.07,.22),Vector3(1.20,.14,.64),M.BASALT)
 	k.box(Vector3(0,.54,0),Vector3(1.06,.99,.12),Color("3a322f"),M.STONE)
@@ -83,10 +84,10 @@ func setup(kitchen):
 	warm.position=Vector3(0,.48,.56)
 	hearth.add_child(warm)
 	var rug:=M.new()
-	rug.box(Vector3(-1.47,-1.935,1.23),Vector3(1.38,.012,1.30),Color("80543d"),M.CLOTH)
+	rug.box(Vector3(1.48,-1.935,1.23),Vector3(1.38,.012,1.30),Color("80543d"),M.CLOTH)
 	for sign in [-1.,1.]:
-		rug.box(Vector3(-1.47+sign*.595,-1.926,1.23),Vector3(.06,.008,1.21),Color("bfa889"),M.CLOTH)
-		rug.box(Vector3(-1.47,-1.926,1.23+sign*.57),Vector3(1.22,.008,.06),Color("bfa889"),M.CLOTH)
+		rug.box(Vector3(1.48+sign*.595,-1.926,1.23),Vector3(.06,.008,1.21),Color("bfa889"),M.CLOTH)
+		rug.box(Vector3(1.48,-1.926,1.23+sign*.57),Vector3(1.22,.008,.06),Color("bfa889"),M.CLOTH)
 	M.place(self,rug.bake(),"WovenRug",18.)
 
 func update_anchors(life):
@@ -104,7 +105,7 @@ func update_anchors(life):
 			actual_ids.append(id)
 			# Exact identifier remains accessible in metadata; show the
 			# short identifier without impersonating a handwritten photo.
-			label.text="%02d · ЯКОРЬ\n%s"%(i+1,id.left(15)+("…" if id.length()>15 else ""))
+			label.text="%02d · ЯКОРЬ\n%s"%[i+1,id.left(15)+("…" if id.length()>15 else "")]
 			label.set_meta("anchor_id",id)
 		else:
 			label.text="%02d\nСвободно"%(i+1)

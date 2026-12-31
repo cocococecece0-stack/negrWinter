@@ -7,6 +7,49 @@ var render:=false
 var director
 var slot=""
 
+func eventually(test:Callable,ms:=45000)->bool:
+	var until:=Time.get_ticks_msec()+ms
+	while Time.get_ticks_msec()<until:
+		if test.call(): return true
+		OS.delay_msec(1)
+		await process_frame
+	return false
+
+func launch_actual()->bool:
+	# Normal scenic title is intentionally forced for script-based tests.
+	# Its graphic startup waits for frame_post_draw, so unlike movement
+	# capture this portion must allow the regular render loop.
+	root.disable_3d=true
+	if change_scene_to_file("res://native/core/boot/BootShell.tscn")!=OK: return false
+	if not await eventually(func():return current_scene and current_scene.name=="BootShell" and current_scene.phase==current_scene.Phase.MENU):return false
+	var shell=current_scene
+	var front=shell.front
+	if not front or front.active_record.state!="empty": return false
+	front.choose("new")
+	front.choose("confirm")
+	if not await eventually(func():return current_scene and current_scene.scene_file_path=="res://native/main.tscn" and current_scene.get("ready_to_play")==true and current_scene.ui.menu==""):return false
+	var game=current_scene
+	game.music.stop()
+	print("NOCTIS_TITLE_ENTRY ",game.name)
+	game.command(KEY_M)
+	if game.ui.menu!="map":return false
+	game.command(KEY_8)
+	if not await eventually(func():return current_scene and current_scene.has_node("Mission") and is_instance_valid(current_scene.player) and is_instance_valid(current_scene.districts)):return false
+	demo=current_scene
+	demo.world.transient=true
+	demo.mission._set_stage(3)
+	demo.mission._process(.016)
+	demo.get_node("MissionHUD").explore()
+	p=demo.player
+	city=demo.districts
+	stream=p.interior_world
+	touch=demo.get_node("TouchControls")
+	city.signals=255
+	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,
+		"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
+	print("NOCTIS_FIELD_ENTRY ",demo.name)
+	return true
+
 func frame(label:String,at:Vector3,yaw:float):
 	p.set_physics_process(false)
 	p.rotation=Vector3(0,yaw,0)
@@ -59,15 +102,25 @@ func _run():
 	baseline=OS.get_cmdline_user_args().has("--baseline")
 	images=OS.get_environment("NW_LIVING_MEDIA")
 	render=DisplayServer.get_name()!="headless" and not images.is_empty()
+	if not await launch_actual():
+		print("FAIL actual title / expedition entry")
+		quit(1)
+		return
 	if render: RenderingServer.render_loop_enabled=false
-	await launch()
 	manager=demo.causal.get_node_or_null("Neighborhood")
 	director=demo.get_node("RenderV4")
 	check(manager!=null,"production neighborhood")
+	if not manager:
+		quit(1)
+		return
 	if not demo.transit.opened: demo.transit.toggle()
 	demo.transit.choose(0)
 	await ticks(6)
-	check(city.travel(10),"Noctis travel")
+	var arrived:bool=city.travel(10)
+	check(arrived,"Noctis travel")
+	if not arrived or not city.night_city:
+		quit(1)
+		return
 	await ticks(20)
 	if render: root.disable_3d=false
 	p.viewmodel.hide()
@@ -76,8 +129,8 @@ func _run():
 	city.night_city.visit(1)
 	await ticks(12)
 	if render:
-		await frame("market_lane",Vector3(16115.1,1.66,66.55),2.92)
-		await frame("clock_market",Vector3(16103.55,1.66,64.55),3.04)
+		await frame("market_lane",Vector3(16115.1,1.66,63.60),2.92)
+		await frame("clock_market",Vector3(16109.0,1.66,44.50),2.90)
 	# Same six market lanes retain the local city geometry and existing
 	# stalls; this is normal player movement, not just teleport probes.
 	if not OS.get_cmdline_user_args().has("--pictures-only"):

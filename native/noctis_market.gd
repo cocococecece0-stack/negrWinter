@@ -286,6 +286,13 @@ static func _roof(m: M, i: int, far := false):
 			m.pinnacle(Vector3(0,20.4,-4),5.51,10.4)
 			var p := Vector3(0,16.37,-.39)
 			preload("res://native/urban_art/guilds.gd").clock_face(m,p,far)
+			# Keep the existing real clock/metal hands. A subdued illuminated
+			# rim and twelve small index inlays read from the approach.
+			var face:=p+Vector3.BACK*.232
+			m.wheel(face,3.10,.044,Color("cba36a"),M.LIGHT,32)
+			for j in 12:
+				var ray:=m.radial(TAU*j/12.)
+				m.strip(face+ray*2.28,face+ray*2.67,.072,Vector3.BACK,Color("d1ae79"),M.LIGHT)
 		2:
 			for j in 3:
 				var p := Vector3(6.,10.,-4.-5.*j)
