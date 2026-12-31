@@ -43,6 +43,11 @@ var previous_mouse:=Input.MOUSE_MODE_VISIBLE
 var selected_source:={}
 var is_touch:=false
 var speech:=""
+var borrowed_lens:Camera3D
+var saved_lens:=Transform3D.IDENTITY
+var saved_fov:=0.
+var subscribed_core
+var rewinding:=false
 
 func attach(owner):
 	life=owner
@@ -66,11 +71,45 @@ func _available()->bool:
 	if not t or t.finished or not t.overlay or not life.scene.transit: return false
 	if get_tree().paused or t.overlay.hub.visible or t.overlay.sheet!="" or life.scene.transit.opened: return false
 	if p.driver or p.passenger or p.flight.enabled or p.crouched or not p.is_physics_processing() or not p.is_on_floor(): return false
-	if not opened:
-		var motion=life.scene.get_node_or_null("MotionV2")
-		var view:=get_viewport().get_camera_3d()
-		if view!=p.camera and not (motion and view==motion.safety.proxy and motion.safety.original==p.camera):return false
-	return true
+	return _player_lens_owned()
+
+func _player_lens_owned()->bool:
+	var p=life.player
+	var motion=life.scene.get_node_or_null("MotionV2")
+	var view:=get_viewport().get_camera_3d()
+	return view==p.camera or (motion!=null and view==motion.safety.proxy and motion.safety.original==p.camera)
+
+func _frame_actor():
+	# Keep the production eye and its collision-safe optical proxy. The
+	# dialogue may frame the lens, but never takes ownership or teleports it.
+	if not opened or not _player_lens_owned() or is_instance_valid(borrowed_lens):return
+	var w=life.citizens.live.get(site)
+	if not is_instance_valid(w):return
+	var cam:Camera3D=life.player.camera
+	var target:Vector3=w.global_position+Vector3.UP*1.10
+	var dist:=cam.global_position.distance_to(target)
+	if dist<.65 or dist>3.65:return
+	borrowed_lens=cam
+	saved_lens=cam.transform
+	saved_fov=cam.fov
+	# The NPC stays slightly left of center, with room for the ring on the
+	# right. Move only the lens angle, leaving its collision-safe origin.
+	target+=cam.global_basis.x*.13
+	cam.look_at(target,Vector3.UP)
+	cam.fov=minf(saved_fov,clampf(rad_to_deg(2.*atan(.66/dist)),39.,57.))
+	cam.force_update_transform()
+
+func _restore_camera():
+	if is_instance_valid(borrowed_lens):
+		borrowed_lens.transform=saved_lens
+		borrowed_lens.fov=saved_fov
+		borrowed_lens.force_update_transform()
+	borrowed_lens=null
+
+func _core_rewound(_id:String):
+	_restore_camera()
+	if not rewinding:close()
+
 
 func _focus()->String:
 	if not _available() or not life.free_hands(): return ""
@@ -164,13 +203,20 @@ func open_dialogue()->bool:
 	if mission and mission is CanvasLayer:previous_mission=mission.visible; mission.hide()
 	previous_mouse=Input.mouse_mode
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	subscribed_core=m.core
+	subscribed_core.rewind_started.connect(_core_rewound)
 	_refresh()
+	_frame_actor()
 	return true
 
 func close():
 	if not opened and pointer==-1:return
 	var was_open:=opened
 	opened=false
+	_restore_camera()
+	if is_instance_valid(subscribed_core) and subscribed_core.rewind_started.is_connected(_core_rewound):
+		subscribed_core.rewind_started.disconnect(_core_rewound)
+	subscribed_core=null
 	if is_instance_valid(life) and life.citizens and site!="":life.citizens.release(site,LEASE)
 	var t=pad() if is_instance_valid(life) else null
 	if was_open and t:
@@ -245,8 +291,11 @@ func _choice(i:int):
 
 func rewind_phrase()->bool:
 	if not _rewind_available():return false
+	rewinding=true
 	var result:Dictionary=manager().core.restore_id(last_event,true)
+	rewinding=false
 	if not result.ok:return false
+	_restore_camera()
 	last_event=""
 	last_line=""
 	speech="Фраза отмотана"

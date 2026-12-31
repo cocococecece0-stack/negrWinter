@@ -78,9 +78,12 @@ func _run():
 		print("FOCUS ",wheel.candidate," live ",p.life.citizens.live.keys()," p ",p.position," floor ",p.is_on_floor()," eye ",root.get_camera_3d()," actual ",p.camera)
 		quit(1);return
 	var before:int=demo.causal.db.seq
+	var baseline_lens:Transform3D=p.camera.transform
+	var baseline_fov:float=p.camera.fov
 	await hit(wheel.prompt_rect.get_center())
 	verify(wheel.opened and not paused and wheel.actor=="alina","touch opens live wheel without pausing world")
 	verify(demo.causal.db.seq==before and manager.life.event("alina","meet").is_empty(),"opening is read-only")
+	verify(p.camera.fov<=baseline_fov and wheel.borrowed_lens==p.camera and p.camera.position.is_equal_approx(baseline_lens.origin),"framing uses physical eye, no camera displacement")
 	verify(wheel.offers.ride.is_empty() and wheel.offers.flirt.is_empty(),"unsupported and unavailable sectors disabled")
 	await capture("01-first-conversation")
 	verify(wheel.safe.encloses(wheel.panel_rect) and wheel.safe.has_point(wheel.ring+Vector2.RIGHT*wheel.radius),"safe area")
@@ -120,10 +123,13 @@ func _run():
 	await capture("02-rewind-available")
 	await hit(wheel.button_rects.rewind.get_center())
 	verify(manager.life.event("alina","meet").is_empty() and wheel.last_event.is_empty(),"actual short rewind reprojects acquaintance")
+	verify(p.camera.transform.is_equal_approx(baseline_lens) and is_equal_approx(p.camera.fov,baseline_fov),"rewind restores exact camera")
 	key(KEY_ESCAPE)
 	await ticks(3)
 	verify(not wheel.opened and not paused and touch.overlay.visible and touch.touches.is_empty(),"Escape restores controls and world")
 	await approach()
+	baseline_lens=p.camera.transform
+	baseline_fov=p.camera.fov
 	key(KEY_G)
 	await ticks(2)
 	verify(wheel.opened and wheel.chosen==0,"desktop keyboard opens conversation")
@@ -133,6 +139,15 @@ func _run():
 	wheel.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await ticks(2)
 	verify(not wheel.opened and wheel.pointer==-1 and touch.touches.is_empty(),"focus loss releases modal")
+	verify(p.camera.transform.is_equal_approx(baseline_lens) and is_equal_approx(p.camera.fov,baseline_fov),"focus loss restores exact camera")
+	await approach()
+	baseline_fov=p.camera.fov
+	key(KEY_G)
+	await ticks(2)
+	verify(wheel.opened,"open before actual district transition")
+	verify(city.travel(1),"travel district with open conversation")
+	await ticks(4)
+	verify(not wheel.opened and wheel.borrowed_lens==null and is_equal_approx(p.camera.fov,baseline_fov),"district transition restores lens and releases modal")
 	verify(demo.world.save_world(),"existing save owner")
 	print("DIALOGUE_WHEEL checks=",total," failures=",issues," logical=",root.get_visible_rect().size," physical=",root.size)
 	demo.queue_free()
