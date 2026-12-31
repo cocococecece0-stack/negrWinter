@@ -7,9 +7,7 @@ func _initialize():
 	for name in lib.DOMAINS:
 		var prefix:="res://" if name.begins_with("assets/") else "res://native/"
 		var file:String=prefix+name+".gdshader"
-		if not ResourceLoader.exists(file):
-			print("UNSHIPPED ",file)
-			continue
+		assert(ResourceLoader.exists(file),file)
 		var shader:Shader=load(file)
 		var before:=shader.code
 		var domain:String=lib.DOMAINS[name]
@@ -22,6 +20,7 @@ func _initialize():
 		for prop in shader.get_shader_uniform_list():assert(prop.name in names)
 		assert("WorldWetness" in names)
 		count+=1
+	assert(count==lib.DOMAINS.size() and count>=35)
 	lib.release()
 	print("VARIANTS_PASS ",count)
 	quit()
