@@ -367,9 +367,12 @@ func world_marks(h,area:Rect2,c):
 			for row in places(i):
 				if row[2]=="gate":
 					mark(h,row[1]+Basin.xz(Basin.SHIFT[i]),"gate",PORTAL,row[3]+Basin.SHIFT[i].y)
-		if layer==0 and h.map_range<3500. and Basin.CITY[i].intersects(board.window):
+		if layer==0 and (h.map_range<3500. or (i==0 and h.map_range<4950.)) and Basin.CITY[i].intersects(board.window):
 			for item in G.poi(i):
-				if item[2]=="district": label(h,item[0],item[1]+Basin.xz(Basin.SHIFT[i]),item[3]+Basin.SHIFT[i].y,false,i,item)
+				var annotated:bool=item[2]=="district"
+				if h.map_range>=3500.:
+					annotated=item[0]=="Северная 12" or (item[2]=="district" and (item[1]==Vector2(G.P.CENTERS[3])*100. or item[1]==Vector2(G.P.CENTERS[4])*100.))
+				if annotated: label(h,item[0],item[1]+Basin.xz(Basin.SHIFT[i]),item[3]+Basin.SHIFT[i].y,false,i,item)
 	if layer!=2 and layer!=1:
 		for i in [8,6,7,5]:
 			var pt:=landmark(i)
@@ -496,8 +499,10 @@ func overview(h):
 	var box: Rect2=G.LIMIT[city]
 	h.map_center=box.get_center()
 	h.map_range=maxf(box.size.y,box.size.x*h.map_rect.size.y/maxf(1.,h.map_rect.size.x))*.59
-	board.yaw=0.
-	board.pitch=67.
+	# Present volumes, not a cadastral sheet. Flat/accessibility mode stays
+	# north-up; the invertible map camera still owns all touch picking.
+	board.yaw=0. if board.flat else [.16,.28,-.19,-.28][city]
+	board.pitch=67. if board.flat else [52.,53.,52.,48.][city]
 	base_radius=h.map_range
 
 func limit(h):
@@ -793,6 +798,10 @@ func draw(h):
 	var radius:="Обзор мира" if wide else ("Радиус %d м"%roundi(h.map_range) if h.map_range<1000. else "Радиус %.1f км"%(h.map_range/1000.))
 	Glass.text(h,Vector2(label_x,q.y+head*.72),G.TITLES[city]+"  ·  "+radius+("   •   Рельеф усилен" if wide and not board.flat else ""),rect.size.x-210,17,DIM)
 	button(h,"CLOSE",Rect2(x-128,q.y+(head-42.)*.5,128,42),"Назад",false,"back")
+	# Keep the uncluttered first-open reference. Show the existing bookmark
+	# action only after a player leaves a non-default view, not on the title sheet.
+	if not bookmark.is_empty() and current>=0 and rect.size.x>=720.:
+		button(h,"LAST",Rect2(x-285,q.y+(head-42.)*.5,146,42),"Прошлый вид")
 
 	pane(h,rail,PANEL)
 	var stride:=clampf((rail.size.y-63.)*.187,35.,48.)

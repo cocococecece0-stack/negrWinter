@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled;
+#include "district_lod.gdshaderinc"
 uniform sampler2D survey : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool base_only = false;
 uniform vec4 bounds;
@@ -13,13 +14,15 @@ varying vec2 plan;
 varying float height;
 varying float lane;
 varying float canal;
+varying float side_street;
 
 void vertex() {
 	plan = VERTEX.xz;
 	height = VERTEX.y;
 	UV = (plan - bounds.xy) / bounds.zw;
 	// Authored road / canal faces in relief.res (linear vertex colours).
-	lane = 1.0-step(.012,distance(COLOR.rgb,vec3(.0802,.1095,.1170)));
+	lane = 1.0-step(.013,distance(COLOR.rgb,vec3(.0865,.1119,.1195)));
+	side_street = 1.0-step(.014,distance(COLOR.rgb,vec3(.1779,.2159,.2423)));
 	canal = 1.0-step(.011,distance(COLOR.rgb,vec3(.0097,.0782,.1248)));
 }
 
@@ -47,6 +50,11 @@ void fragment() {
 	float built2=extent_weight(plan,city2,35.);
 	float built3=extent_weight(plan,city3,28.);
 	float builtup=max(max(built0,built1),max(built2,built3));
+	// The relief plate is one texel per ~8 m; avoid magnifying green ink
+	// under the Gothic courts. Local mottling is render-only stone finish.
+	float fine=grain(plan/8.)*.55+grain(plan/2.3)*.30+grain(plan/.8)*.15;
+	vec3 slate=OUTPUT_IS_SRGB?vec3(.435,.447,.451):vec3(.158,.168,.172);
+	base=mix(base,slate*(.84+.29*fine),built3*(1.-smoothstep(2.,5.,metres))*.90);
 	// The original survey is dense street ink for near navigation. At overview
 	// use the already-authored natural land palette around the real parcels.
 	// This suppresses the broad flat stamp of the northern cadastral cells
@@ -55,7 +63,19 @@ void fragment() {
 	float near_ink = 1.-smoothstep(1.6,6.,metres);
 	base = mix(base,vec3(.023,.046,.072),near_ink*lane);
 	base = mix(base,vec3(.013,.071,.113),near_ink*canal);
-	vec3 here = vec3(plan.x,height,plan.y);
+	// Omit subpixel secondary streets on the overview only. The actual
+	// street geometry, centreline and all interaction remain on zoom.
+	float distant=smoothstep(3.5,12.,metres);
+	if (side_street>.99 && metres>6.) discard;
+	float importance=quarter(plan);
+	float broad=grain(plan/368.)*.65+grain(plan/102.)*.35;
+	// Low-frequency blue snow / stone replaces the rectangular high-
+	// frequency cadastral stamp in the north; snow patches cross its margin.
+	vec3 snowfield = OUTPUT_IS_SRGB ? vec3(.50,.585,.59) : vec3(.215,.300,.307);
+	snowfield*=.85+.22*broad;
+	base=mix(base,snowfield,built0*distant*(.50+.29*(1.-importance))*(1.-canal));
+	base=mix(base,base*.78,built0*distant*lane*(.28+.42*importance));
+	vec3 here = vec3(plan.x,height*mix(1.,2.3,distant),plan.y);
 	vec3 n = cross(dFdx(here),dFdy(here));
 	n /= max(.000001,length(n));
 	n *= sign(n.y);
