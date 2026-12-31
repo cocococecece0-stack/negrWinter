@@ -29,6 +29,17 @@ vec3 rv_bounce=mix(rv_horizon,rv_apex,clamp(dot(rv_n,mat3(INV_VIEW_MATRIX)*VIEW)
 RADIANCE=vec4(rv_bounce*(.37+.23*rv_open),rv_wet*(.71-.33*rv_pool));
 ALBEDO*=1.-rv_wet*(.106+.074*rv_sag+.115*rv_pool)-.09*rv_mask.b;
 NORMAL_MAP_DEPTH*=1.-.77*rv_pool;
+// Two long wavelengths in metres suggest repaving, different aggregate and
+// local abrasion. Never overwrite asphalt markings or snow/sand material IDs:
+// only vary the underlying diffuse response of dark, porous, horizontal road.
+float rv_porous=rv_top*rv_near*(1.-smoothstep(.15,.36,dot(ALBEDO,vec3(.2126,.7152,.0722))))*smoothstep(.24,.56,rv_scan);
+float rv_cell_width=rv_seed(rv_id+vec2(19.,53.));
+float rv_patch=smoothstep(.20,.76,rv_sag+.12*(rv_cell_width-.5));
+float rv_track=.50+.50*cos(rv_tile.x*2.7+rv_sag*1.3);
+float rv_irregular=mix(.90,1.12,rv_patch)*(1.-.105*rv_track);
+ALBEDO*=mix(1.,rv_irregular*(1.-.14*rv_wet*rv_patch),rv_porous);
+ROUGHNESS=mix(ROUGHNESS,clamp(ROUGHNESS+.16*(rv_track-.5),.09,.95),rv_porous*(1.-rv_pool));
+
 SPECULAR=mix(SPECULAR,.49,.72*rv_wet);
 EMISSION*=mix(1.,.89+.11*rv_pool,rv_wet);
 if(rv_road_contact && rv_near>0. && rv_top>.01) {
