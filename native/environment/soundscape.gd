@@ -141,6 +141,13 @@ func update(climate, eye: Vector3, dt: float):
 	var height := smoothstep(3.,38.,eye.y)*(1.-overhead)
 	var target := Vector3((.027+.12*breeze)*(1.+.37*height)*db_to_linear(-loss),
 		rain*.21*(1.-overhead),rain*.16*overhead*db_to_linear(-loss*.35))
+	# Ease the existing beds through the deck. Never start another player.
+	var director=climate.scene.get_node_or_null("RenderV4")
+	if director and not director.photo.token and not director.light.mix_state.is_empty():
+		var mix_state:Dictionary=director.light.mix_state
+		var below:float=1.-.95*mix_state.above
+		target*=Vector3(1.-.67*mix_state.above,below,below)*(1.-.46*mix_state.cloud)
+		if director.fx.hold:target.y*=.12
 	strength = strength.lerp(target,blend)
 	_mix(0,strength.x,TIMBRE[region]+.057*breeze)
 	_mix(1,strength.y,1.02-.084*overhead)

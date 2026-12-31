@@ -65,7 +65,6 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	# Keep negative advection continuous across zero. Wrapping the common
 	# offset introduces a jump in the rotated, non-integer detail octaves.
 	if d.zone!=last_region:
-		flow=Vector2.ZERO
 		last_region=d.zone
 	if not d.photo.token and not get_tree().paused:
 		flow+=l.wind*dt*.00054
@@ -76,7 +75,11 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	s.set_shader_parameter("weather",Vector4(m.air.x,m.phase,m.density,m.pollution))
 	s.set_shader_parameter("rare",Vector4(m.aurora,m.eclipse,m.moon,m.comet))
 	s.set_shader_parameter("optics",Vector2(m.halo,m.rainbow))
-	s.set_shader_parameter("moment",l.seconds)
+	var phase_time:float=l.source.visual_tick if l.source.visual_tick>=0. else l.seconds
+	s.set_shader_parameter("moment",phase_time)
+	var pulse:float=m.pulse*(.10 if d.muted else 1.)
+	s.set_shader_parameter("front",Vector3(m.shelf,pulse,float(d.fx.hold)))
+	s.set_shader_parameter("bearing",l.wind.normalized() if l.wind.length_squared()>.002 else Vector2.RIGHT)
 	s.set_shader_parameter("cirrus",.23+.77*m.air.x)
 	s.set_shader_parameter("star_gain",m.stars)
 	s.set_shader_parameter("air_origin",Vector2(l.source.address.x,l.source.address.z)*.00021)
@@ -98,6 +101,7 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 		var local:=cam_xz
 		bank.global_position=Vector3(local.x,l.camera_height,local.y)
 		bank.material_override.set_shader_parameter("origin_xz",anchor)
+		bank.material_override.set_shader_parameter("underside",Vector4(m.phase,m.shelf,pulse,m.air.y))
 		bank.material_override.set_shader_parameter("deck",m.deck)
 		bank.material_override.set_shader_parameter("visibility",minf(1200.,cam.far))
 	if mist:

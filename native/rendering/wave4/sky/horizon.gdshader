@@ -11,6 +11,8 @@ uniform vec2 drift;
 uniform float moment;
 uniform float chrono;
 uniform float high;
+uniform vec3 front;
+uniform vec2 bearing;
 uniform vec2 air_origin;
 uniform float cirrus;
 uniform float star_gain;
@@ -56,7 +58,17 @@ void fragment(){
 	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-sun+vec3(.002,0.,0.))));
 	sky+=rare.y*vec3(.89,.68,.46)*exp(-abs(radius-.019)*216.)*.77;
 	sky+=(vec3(1.,.715,.363)*((1.-night)*(.38*exp(-radius*9.)+2.5*disk*disc_factor)+halo*.38));
-	sky+=vec3(.77,.88,1.)*night*mix(.32,1.08,rare.z)*(1.-smoothstep(.016+.038*rare.z,.023+.039*rare.z,radius));
+	float lunar_disc=1.-smoothstep(.016+.038*rare.z,.023+.039*rare.z,radius);
+	if (night>.001 && lunar_disc>0.) {
+		vec2 craters=(d.xy-sun.xy)/(.038+.076*rare.z);
+		float maria=textureLod(detail,craters*.51,1.).r;
+		float limb=1.-smoothstep(.08,1.,radius/(.021+.039*rare.z));
+		sky+=vec3(.77,.88,1.)*night*mix(.32,1.08,rare.z)*lunar_disc*(.43+.52*maria+.49*limb);
+	}
+	sky+=vec3(.49,.605,.8)*night*rare.z*exp(-radius*13.)*.23;
+	// The occulting disc must also shade the surrounding bright sky.
+	sky=mix(sky,vec3(.008,.013,.024),(1.-disc_factor)*.96);
+	sky+=rare.y*vec3(1.28,.54,.16)*exp(-abs(radius-.018)*516.);
 	// Intersect two curved strata. Varying optical path and derivative
 	// filtering prevent a row of repeated high-frequency horizon bands.
 	vec2 p=d.xz/(sqrt(alt*alt+.087)+alt);
@@ -81,6 +93,15 @@ void fragment(){
 	body=mix(body,mix(apex,rim,.52),.33*night);
 	sky=mix(sky,body,cloud*(.28+.71*weather.z)*(1.-.58*high));
 	sky=mix(sky,rim,(1.-smoothstep(.0,.132,alt))*(.37+.32*weather.x));
+	float bank_edge=dot(d.xz,bearing)*.14+.25+.18*(low-.5);
+	float roll=front.x*(1.-smoothstep(.009,.123,abs(alt-bank_edge)));
+	sky=mix(sky,mix(apex*.32,rim*.66,smoothstep(.21,.88,mid)),roll*(1.-high));
+	sky+=vec3(.53,.702,.92)*front.y*cloud*(.12+.45*high_air);
+	if(front.z>.001){
+		// Brief suspended seam near the head of the canal, in world space.
+		float fold=abs(d.y-.13-.08*d.x-.06*(high_air-.5));
+		sky+=vec3(.184,.293,.315)*(1.-smoothstep(.001,.008+fwidth(fold),fold))*front.z;
+	}
 	if(chrono>.002){
 		float vein=abs(low+.23*mid-.612+.04*sin(moment*.49));
 		float trace=(1.-smoothstep(.0,.007+fwidth(vein),vein));

@@ -44,7 +44,10 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 	var day := smoothstep(-.115,.36,elevation)
 	var dusk := (1.-smoothstep(.03,.42,absf(elevation)))*(1.-air.x*.63)
 	var night := 1.-smoothstep(-.19,.22,elevation)
-	var y := lerpf(.62,.21+float([.19,.83,.74,.47][area])*maxf(elevation,0.),day)
+	# Both discs graze the horizon at the civil terminator. Avoid a
+	# sudden 180 degree light swap when the moon becomes the key.
+	var arc:=sqrt(elevation*elevation+.0016)-.04
+	var y := .074+arc*lerpf(.61,float([.48,1.04,1.19,.73][area]),day)
 	var az := theta+float([.23,.77,1.04,-.43][area])
 	var toward := Vector3(cos(az),y,sin(az)).normalized()
 	var blue:Color=LOW[area].lerp(SKY[area],day)
@@ -164,11 +167,31 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var cloud_height:=deck_level()
 	var mountain:bool=source.region!=""
 	var deck:=smoothstep(cloud_height-49.,cloud_height-12.,eye.y) if mountain else 0.
+	var low_lid:=.86*smoothstep(.68,.965,air.x)*(1.-smoothstep(0.,.85,air.z))
+	var shelf:=0.
+	var pulse:=0.
+	if not custom and photo.is_empty():
+		if climate and climate.automatic_id!="" and climate.forecast.serial>=0:
+			var row:Dictionary=climate.forecast.cells[climate.state.local_band]
+			if row.roll%5==0 and id in ["storm","surge","chrono_storm"]:shelf=1.
+			pulse=a.lightning
+		elif not climate and atlas_owned and atlas_override!=atlas_air.serial and host.stage!=7:
+			pulse=atlas_air.cells[5].flash
+			if atlas_air.cells[5].roll%5==0 and id=="storm":shelf=1.
+	elif id in ["chrono_storm","surge"]:shelf=1.
+	deck=maxf(deck,low_lid)
 	var above:=smoothstep(cloud_height-9.,cloud_height+16.,eye.y) if mountain else 0.
 	camera_height=cloud_height
 	var near_cloud:float=deck*(1.-smoothstep(0.,15.,absf(eye.y-cloud_height)))
 	air=air.lerp(Vector4(.18,0.,0.,.086),above)
 	var result:=solar(star_hour,region,air,wet,snow)
+	# Complementary local colour at the two solar shoulders. It evolves
+	# even through a front whose nominal state is unchanged.
+	var dusk_amount:=1.-smoothstep(.015,.36,absf(sin((star_hour-6.)*TAU/24.)))
+	var cobalt:=smoothstep(.08,.77,result.phase)*(1.-smoothstep(.79,1.,result.phase))
+	result.top=result.top.lerp(Color("30466e"),.48*cobalt)
+	result.edge=result.edge.lerp(Color("e99667") if star_hour>12. else Color("e6b2a3"),dusk_amount*.33*(1.-.67*air.x))
+	result.ambient=result.ambient.lerp(Color("7593b6"),cobalt*.28)
 	var breaks:float=smoothstep(.16,.94,above)
 	var uplight:=0.
 	match id:
@@ -237,7 +260,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.exposure+=.042*roof-.082*above
 	result.fill+=.08*roof+.19*above
 	result.lamp=result.lamp.lerp(Color("ffcf85"),warm*.32)*lerpf(.86,1.09,record.lamp)
-	result.merge({"wind":breeze,"gust":gust,"ice":frozen,"temp":temp,"deck":deck,"above":above,
+	result.merge({"shelf":shelf,"pulse":pulse,"wind":breeze,"gust":gust,"ice":frozen,"temp":temp,"deck":deck,"above":above,
 		"cloud":near_cloud,"hail":record.hail,"pollution":source.pollution,"density":record.density,
 		"aurora":aurora,"rainbow":rainbow,"halo":event_weight if event=="halo" else 0.,
 		"eclipse":event_weight if event=="eclipse" else 0.,"moon":event_weight if event=="moon" else 0.,
@@ -269,10 +292,10 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		for k in data:
 			# The envelope is already a smooth function of distance in metres.
 			# A second weather tween makes a fast crossing trail the camera.
-			if k in ["deck","above","cloud"]:
+			if k in ["deck","above","cloud","pulse"]:
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=(civil and k in ["sun","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
+			var rapid:bool=(civil and k in ["sun","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
@@ -281,9 +304,11 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	var sun:DirectionalLight3D=host.weather_sun if climate else host.sun
 	var env:Environment=host.weather_environment.environment if climate else host.env
 	var m:=mix_state
-	var flash:float=0. if not climate or climate.indoors else climate.state.lightning*quality.flash_scale*(.044 if quiet else .21)
+	var flash:float=0.
+	if photo.is_empty() and not (climate and climate.indoors):
+		flash=(climate.state.lightning if climate else m.pulse)*quality.flash_scale*(.052 if quiet else .48)*(1.-.85*m.above)
 	if m.sun.length_squared()>.001: sun.global_basis=Basis.looking_at(-m.sun.normalized(),Vector3.UP)
-	sun.light_color=m.key
+	sun.light_color=m.key.lerp(Color("dde9ff"),minf(1.,flash*2.))
 	sun.light_energy=m.energy+flash
 	sun.light_specular=.69+.15*m.wet
 	sun.shadow_bias=.032

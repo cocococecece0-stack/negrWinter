@@ -9,7 +9,10 @@ void vertex() {
 	vec3 up=INV_VIEW_MATRIX[1].xyz;
 	float t=puff.x;
 	float extent=puff.z;
-	if(puff.y==5.) {
+	if(puff.y==10.) {
+		right*=1.66+.79*t;
+		up*=.294+.551*t;
+	} else if(puff.y==5.) {
 		right*=.094;
 		up=normalize(vec3(.132,-1.,.01))*1.97;
 	} else if(puff.y==7. || puff.y==8.) {
@@ -35,6 +38,10 @@ void fragment() {
 		float sparkle=exp(-23.*dot(uv+vec2(.29,.41),uv+vec2(.29,.41)));
 		ALBEDO=mix(vec3(.2,.33,.39),vec3(1.,.807,.503),ring)+vec3(1.4)*sparkle;
 		mist=clamp(mist*.61+ring+sparkle,0.,1.);
+	}
+	if(puff.y==10.) {
+		mist*=.81+.17*sin(9.*uv.x+3.*uv.y+4.*puff.x);
+		ALBEDO=vec3(.359,.465,.517);
 	}
 	if(puff.y==9.) ALBEDO=vec3(1.13,.83,.21);
 	ALPHA=mist*mist*puff.w*smoothstep(.0,.09,puff.x)*(1.-smoothstep(.18,1.,puff.x));
