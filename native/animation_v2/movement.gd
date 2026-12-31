@@ -101,6 +101,8 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 		if opening<.15: desired="takeoff"
 		elif opening<.94: desired="deploy"
 		elif dash: desired="burst"
+		elif s.has("flight_phase"):
+			desired={"flare":"landing","recover":"brake","boost":"burst"}.get(s.flight_phase,s.flight_phase)
 		elif v.y< -6.: desired="dive"
 		elif v.y>5.: desired="climb"
 		elif absf(rotation/dt)>.72: desired="bank"
@@ -109,7 +111,7 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 	elif opening>.01:
 		desired="landing" if ground and opening>.52 else "fold"
 	wing=desired
-	opening=move_toward(opening,float(flying),dt*(3.4 if flying else 2.5))
+	opening=move_toward(opening,float(flying),dt*(1.85 if flying else 2.5))
 	if riding: choose(s.get("transfer","steer"))
 	elif climbing: choose("climb")
 	elif flying: choose("dash" if dash else "float")
@@ -146,9 +148,9 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 	if state=="start":
 		next=Bank.mix_pose(next,bank.travel(gait,direction,cycles),smoothstep(.02,.13,since))
 	if flying:
-		next[1]=Quaternion(Vector3.RIGHT,-.26+clampf(v.y*.013,-.35,.21))*next[1]
-		next[0]=Quaternion(Vector3.BACK,clampf(-turn*.69,-.48,.48))*next[0]
+		flight_pose(next,s)
 	var look:=Vector2(clampf(turn*.65,-.46,.46),clampf(s.get("pitch",0.),-.63,.59))
+	if flying: look.y=clampf(look.y,-.12,.22)
 	for key in overlays.keys():
 		var order:Dictionary=overlays[key]
 		order.elapsed+=dt
@@ -175,3 +177,28 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 		var step:=Bank.sample("step",fposmod(cycles,.5))
 		result[1]=result[1].slerp(step[1],.38)
 	return result
+
+
+# Clip-local rotations. Bank the pelvis instead of rotating the collider.
+func flight_pose(pose:Array,s:Dictionary):
+	var spread:=smoothstep(.03,.89,opening)
+	var angle:float=s.get("bank_angle",0.)
+	var pitch:float=s.get("flight_grade",0.)
+	var flare:=float(wing in ["brake","landing"])
+	var tuck:=float(wing in ["dive","burst"])
+	var lean:float=clampf(.90-pitch*.67+.16*tuck-.74*flare,.09,1.10)
+	var roll:=Quaternion(Vector3.BACK,angle*.89)
+	pose[0]=pose[0].slerp(roll*Quaternion(Vector3.RIGHT,-lean),spread)
+	pose[1]=pose[1].slerp(Quaternion(Vector3.RIGHT,-.09+.08*flare),spread)
+	pose[2]=pose[2].slerp(Quaternion(Vector3.RIGHT,lean*.64)*Quaternion(Vector3.BACK,-angle*.39),spread)
+	for i in 2:
+		var sign_side:=1. if i else -1.
+		var flex:=.045*sin(clock*2.1+float(i)*PI)+angle*.13*sign_side
+		var leg:=3+i*3
+		var arm:=9+i*2
+		pose[leg]=pose[leg].slerp(Quaternion(Vector3.RIGHT,.13+flex+.17*flare),spread)
+		pose[leg+1]=pose[leg+1].slerp(Quaternion(Vector3.RIGHT,-.37+.12*tuck-.19*flare+flex),spread)
+		pose[leg+2]=pose[leg+2].slerp(Quaternion(Vector3.RIGHT,-.36+.31*flare),spread)
+		var reach:=sign_side*(.83+.2*flare-.45*tuck)+angle*.16
+		pose[arm]=pose[arm].slerp(Quaternion(Vector3.BACK,reach)*Quaternion(Vector3.RIGHT,.22+flex),spread)
+		pose[arm+1]=pose[arm+1].slerp(Quaternion(Vector3.RIGHT,.42+.21*flare-.17*tuck),spread)
