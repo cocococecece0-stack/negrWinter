@@ -25,6 +25,18 @@ func _same():
 	assert(city.basic.get_shader_parameter("rain_wetness")==float(mode==3))
 	checks += 1
 
+func _sample(dt:float):
+	# A bound Climate observes TimeDirector's ledger. Rendering the same
+	# tick many times must not fill the reservoir while the world is paused.
+	var previous:float=climate.clock.seconds
+	if climate.clock.timeline:
+		var tick:int=climate.clock.timeline.tick
+		climate.clock.timeline.advance(dt)
+		assert(climate.clock.timeline.tick-tick==roundi(dt*60.))
+	climate._process(dt)
+	assert(climate.clock.seconds>previous)
+	_same()
+
 func _run():
 	root.disable_3d = true
 	demo = load("res://native/morozov_destructible_demo.tscn").instantiate()
@@ -43,9 +55,15 @@ func _run():
 		for j in 7:
 			await process_frame
 			_same()
-	for j in 72:
+	if climate.clock.timeline:
+		var stationary:float=climate.state.age
 		climate._process(.5)
-		_same()
+		var aligned:float=climate.state.age
+		assert(aligned>=stationary)
+		climate._process(.5)
+		assert(climate.state.age==aligned)
+	for j in 72:
+		_sample(.5)
 	assert(climate.state.rain_mm_h>26. and climate.wetness>.8)
 	var age: float = climate.state.age
 	assert(city.travel(8))
@@ -58,8 +76,7 @@ func _run():
 	city.line.sky.select(2)
 	_same()
 	for j in 44:
-		climate._process(.25)
-		_same()
+		_sample(.25)
 	assert(climate.rainfall<.01 and climate.wetness>.5)
 	demo.world.rewind_sector()
 	for j in 2: await process_frame

@@ -31,6 +31,8 @@ var release_time:=0.
 var origin:=Vector3.ZERO
 var drift_time:=0.
 var dash:=SpotLight3D.new()
+var mist_clock:=0.
+var diverted:=0
 var pillars=preload("../wave4/vfx/fixtures.gd").new()
 
 func _instrument_light(d,dt:float):
@@ -112,6 +114,8 @@ func stop_all():
 	stream=0
 	hold=false
 	release_time=0.
+	mist_clock=0.
+	diverted=0
 	visible_drops=0
 
 func spawn(p:Vector3,v:Vector3,kind:int,size:float,opacity:float):
@@ -205,17 +209,22 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		hold=true
 		release_time=0.
 		# Retain individual positions AND slot IDs. Native GPU rain is paused
-		# on the same tick. Only fill unused slots when no near layer exists
-		# yet (e.g. a paused photo entered straight from a dry sky).
+		# on the same tick. Top up *free* slots once if a new front has
+		# only just started. Keep eight slots free for other effects.
 		caught=0
+		diverted=0
 		for j in limit:
 			if particles[j].y==5. and particles[j].w>0.:
 				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
 				momentum[j]=Vector3.ZERO
 				caught+=1
-		if caught==0:
-			for j in mini(limit-8,32):
+		var goal:=mini(limit-8,roundi(lerpf(16.,32.,air.y)))
+		var extra:=maxi(0,goal-caught)
+		if extra>0:
+			for j in limit-8:
+				if extra==0:break
 				if particles[j].w>0.:continue
+				extra-=1
 				var z:=1.3+fposmod(.618034*j,1.)*5.9
 				positions[j]=eye+cam.global_basis*Vector3((fposmod(.754877*j+.35,1.)-.5)*z*1.93,(fposmod(.537378*j+.14,1.)-.5)*z*.98,-z)
 				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
@@ -248,6 +257,14 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		if outdoor and d.light.chosen=="blizzard" and m.air.z>.07:
 			spawn(eye-cam.global_basis.z*4.-Vector3.UP*1.16,Vector3(d.light.wind.x*.21,.04,d.light.wind.y*.21),1,1.34,.139)
 		drift_time=.18
+	# A wind-carried curtain at street distance. Lease the same local
+	# particles and never put spray inside a cabin or behind a closed door.
+	mist_clock-=dt
+	if outdoor and not driving and mist_clock<0. and air.y>.72 and eye.y<16.:
+		mist_clock=.164
+		var veil:Vector3=eye-cam.global_basis.z*(6.+3.*sin(counter*1.754))+cam.global_basis.x*(4.7*sin(counter*.754))
+		veil.y=eye.y-1.18+.17*sin(counter*1.42)
+		spawn(veil,Vector3(d.light.wind.x*.37,.48,d.light.wind.y*.37),10,1.95,.132*air.y)
 	front+=maxf(maxf(rain,snow),m.hail)*dt*float(limit)*.81
 	while front>1.:
 		front-=1.
@@ -300,6 +317,13 @@ func advance(dt:float,d):
 			if hold:
 				q.x=minf(.26,q.x+dt*1.5)
 				momentum[i]=Vector3.ZERO
+				# Preserve world positions until the player actually approaches.
+				# Pull a narrow dry arc around the camera, without a camera tether.
+				var near:Vector3=positions[i]-eye
+				if near.length_squared()<.94 and dt>0. and not d.photo.token:
+					var outward:=near.normalized() if near.length_squared()>.0001 else cam.global_basis.x
+					positions[i]=positions[i].move_toward(eye+outward*1.08,4.5*dt)
+					diverted+=1
 			else:
 				# Lift, hang briefly, then arc back down in world space.
 				var rise:=smoothstep(.38,.9,release_time)

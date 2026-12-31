@@ -7,7 +7,7 @@ extends Resource
 @export var ribbon_slots := 12
 @export var drops := 48
 @export var flash_scale := .52
-@export var day_seconds := 2880.
+@export var day_seconds := 720.
 @export var horizon_metres := 670.
 @export var response := 2.45
 @export var wind_gain := .78

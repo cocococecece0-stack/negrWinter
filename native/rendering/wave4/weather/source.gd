@@ -45,7 +45,7 @@ func read(host,climate,eye:Vector3,period:float)->float:
 		region=Regions.region(index,c.country.outside)
 		offset=Geo.SHIFT[zone]
 		address=Geo.address(eye,index)
-		hour=7.85+24.*climate.clock.seconds/period
+		hour=12.+24.*climate.clock.seconds/period
 		seed_id=climate.state.sequence
 		var distance_m:=INF
 		var point:=Geo.xz(address)
@@ -63,7 +63,9 @@ func read(host,climate,eye:Vector3,period:float)->float:
 		var ledger=service.get("db")
 		if ledger and ledger.get("tick") is int:
 			visual_tick=float(ledger.tick)/60.
-			if not climate: hour=7.85+24.*visual_tick/period
+			if not climate:
+				hour=12.+24.*visual_tick/period
+				seed_id=int(service.world.progress.get("front_seed",service.world.save_slot.hash() & 65535))
 	var time=projection.get("hour")
 	if (time is float or time is int) and is_finite(time): hour=time
 	front=str(projection.get("front",""))

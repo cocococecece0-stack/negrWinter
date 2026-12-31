@@ -12,6 +12,7 @@ uniform vec3 rim:source_color;
 uniform float deck;
 uniform float high;
 uniform float visibility;
+uniform vec4 underside; // night, bank of storm cloud, intra-cloud flash, rain
 varying vec2 field;
 varying float distance_xz;
 // Relief data is periodic. Two non-aligned wavelengths avoid a tiled line of
@@ -56,6 +57,23 @@ void fragment(){
     float lining=forward*warmth*(.28*thin+.14*smoothstep(.30,.84,ndl));
     cloud+=vec3(.78,.51,.26)*lining;
     cloud*=1.+near_air*((fine-.5)*.12+(tuft.r-.5)*.12);
+    // A second optical height through openings in the first sheet. Project
+    // by the view ray so mountain towers and gaps shift against the base.
+    vec2 offset=view_dir.xz*min(156.,37./max(.15,abs(view_dir.y)));
+    vec3 stratus=texture(loft,TURN*(field+offset)*.00113-drift*.47+vec2(.12,.39)).rgb;
+    float base=smoothstep(.376,.641,stratus.r+.052*(fine-.5));
+    float lower=(1.-high)*base;
+    float crease=smoothstep(.08,.36,length(stratus.gb-.5));
+    vec3 shadow=mix(rim*.52,rim*.224,underside.x);
+    vec3 belly=mix(shadow,rim*.699,clamp(.24+.46*base+.22*ndl,0.,1.));
+    float arc=height+.38*stratus.r;
+    float shelf=underside.y*(1.-smoothstep(.025,.105,abs(arc-.69)));
+    belly*=1.-.14*crease-.27*shelf-.17*underside.w;
+    float back_light=smoothstep(.24,.83,stratus.r)*underside.z;
+    cloud=mix(belly,cloud,smoothstep(.08,.89,high));
+    cloud+=vec3(.72,.8,.96)*back_light*.43;
+    cloud+=vec3(.29,.187,.075)*warmth*thin*max(.0,ndl+.15);
+    density+=.61*(1.-density)*mix(lower,base*.84,high);
     float edge=1.-smoothstep(visibility*.57,visibility*.95,distance_xz);
     float separation=1.;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
