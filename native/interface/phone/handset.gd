@@ -10,6 +10,10 @@ const EMPTY:={"messages":"Здесь появятся полученные со�
 var ports:=P.new()
 var album
 var lens:=preload("lens.gd").new()
+const PhotoPanel=preload("photo_panel.gd")
+var journal:=preload("journal_panel.gd").new()
+var photo_clock:Label
+var photo_horizon:Label
 var page_index:=0
 var pending:=""
 var pending_action:=""
@@ -63,12 +67,17 @@ func phone_button(id:String,title:String,r:Rect2,chosen:=false,icon_id:="",icon_
 func build():
 	scroll_body=null
 	scroll_pointer=-1
+	photo_clock=null
+	photo_horizon=null
 	h.background.color=Color.TRANSPARENT if active=="lens" or physical else Color("0c141c94")
 	if physical:
 		portrait()
 		return
 	if active=="lens":
-		photo_bar()
+		PhotoPanel.build(self)
+		return
+	if group=="people":
+		journal.build(self)
 		return
 	var w:=minf(1180.,area.size.x*.94)
 	var ht:=minf(685.,area.size.y)
@@ -387,29 +396,41 @@ func gallery():
 	if not tags.get("pinned",false): actions.delete="Удалить"
 	action_strip(actions if pending=="" else {"cancel":"Отмена","confirm":"Удалить кадр"})
 
-func photo_bar():
-	var x:=area.position.x
-	var y:=area.end.y-60
-	phone_button("back","Назад",Rect2(x,y,118,56))
-	phone_button("shoot","Снять",Rect2(area.end.x-150,y,150,56),true)
-	var span:=minf(134.,(area.size.x-300.)/6.)
-	for i in 6: phone_button("step"+str(i),["Влево","Вперёд","Вправо","Назад ↓","Выше","Ниже"][i],Rect2(x+132+span*i,y,span-5,56))
-	text("Свободная камера   ·   Проведите для поворота",Rect2(area.position,Vector2(530,53)),18,T.PAPER)
-	phone_button("framing","Кадр 16:9",Rect2(area.end.x-294,area.position.y,146,54),lens.guides)
-	phone_button("zoom","Зум  ·  "+lens.zoom_label(),Rect2(area.end.x-140,area.position.y,140,54))
-	queue_redraw()
-
 func _draw():
-	if active!="lens" or not lens.guides: return
+	if active!="lens" or lens.controls_hidden or not is_instance_valid(lens.view): return
 	var dims:=size
 	var width:=minf(dims.x,dims.y*16./9.)
 	var frame:=Rect2((dims-Vector2(width,width*9./16.))*.5,Vector2(width,width*9./16.))
-	draw_rect(frame,Color("d8b46c92"),false,1.)
-	for i in [1,2]:
-		var t:=float(i)/3.
-		var at:=frame.position+frame.size*t
-		draw_line(Vector2(at.x,frame.position.y),Vector2(at.x,frame.end.y),Color("ffffff42"),1.)
-		draw_line(Vector2(frame.position.x,at.y),Vector2(frame.end.x,at.y),Color("ffffff42"),1.)
+	if lens.guides:
+		draw_rect(frame,Color("d8b46c92"),false,1.)
+		for i in [1,2]:
+			var t:=float(i)/3.
+			var at:=frame.position+frame.size*t
+			draw_line(Vector2(at.x,frame.position.y),Vector2(at.x,frame.end.y),Color("ffffff42"),1.)
+			draw_line(Vector2(frame.position.x,at.y),Vector2(frame.end.x,at.y),Color("ffffff42"),1.)
+	# Real borrowed-camera pitch and roll, not a permanent combat crosshair.
+	var p:=lens.view.rotation.x
+	var fy:=deg_to_rad(lens.view.fov)*.5
+	if lens.view.keep_aspect==Camera3D.KEEP_WIDTH:fy=atan(tan(fy)*dims.y/maxf(1.,dims.x))
+	var at_y:=dims.y*.5+tan(p)/maxf(.01,tan(fy))*dims.y*.5
+	if at_y>area.position.y+80. and at_y<area.end.y-90.:
+		var c:=Vector2(dims.x*.5,at_y)
+		var axis:=Vector2.from_angle(-lens.view.rotation.z)*47.
+		draw_line(c-axis,c+axis,Color("d8b46caa"),1.4,true)
+		draw_line(c-Vector2.UP*5,c+Vector2.UP*5,Color("d8b46caa"),1.4,true)
+
+func slide(id:String,value:float):
+	if active!="lens": return
+	var ok:=false
+	match id:
+		"photo/hour":ok=lens.set_hour(value)
+		"photo/ev":ok=lens.set_exposure(value)
+		"photo/dof":ok=lens.set_dof(value)
+	if ok:
+		PhotoPanel.update(self)
+		queue_redraw()
+	else:
+		rebuild.call_deferred()
 
 func shoot():
 	if busy or not lens.view or DisplayServer.get_name()=="headless": return
@@ -422,8 +443,8 @@ func shoot():
 	busy=false
 	if get_viewport().get_camera_3d()!=lens.view or not ports.current_scope(): return
 	var data:=ports.model.duplicate()
-	data.zoom=lens.magnification()
 	if not h.field: data.weather=["Дождь","Ясно","Гроза"][h.game.weather]
+	lens.capture_tags(data)
 	var ok:bool=album.add(get_viewport().get_texture().get_image(),ports.scope,data,true)
 	back()
 	note="Снимок в галерее" if ok else "Не удалось записать снимок"
@@ -445,9 +466,14 @@ func handle(e:InputEvent)->bool:
 			return true
 	if active=="lens":
 		if e is InputEventScreenTouch and e.pressed:
+			for bar in rails.values():
+				if bar.get_global_rect().has_point(e.position): return super(e)
 			for b in items.values():
 				if b.get_global_rect().has_point(e.position): return super(e)
-		if (not (e is InputEventScreenTouch or e is InputEventScreenDrag) or not fingers.has(e.index)) and lens.input(e): return true
+		if (not (e is InputEventScreenTouch or e is InputEventScreenDrag) or not fingers.has(e.index)) and lens.input(e):
+			PhotoPanel.update(self)
+			queue_redraw()
+			return true
 	return super(e)
 
 func choose(id:String):
@@ -458,15 +484,27 @@ func choose(id:String):
 		h.phone_fallback(false)
 		return
 	if id=="back": back(); return
+	if group=="people" and id.begins_with("journal/"):
+		journal.choose(self,id)
+		return
+	if active=="lens" and id.begins_with("photo/"):
+		if id=="photo/hide": lens.controls_hidden=not lens.controls_hidden
+		elif id.begins_with("photo/weather/"): lens.set_weather(id.get_slice("/",2))
+		elif id.begins_with("photo/focal/") and id.get_slice("/",2).is_valid_int(): lens.select_focal(int(id.get_slice("/",2)))
+		rebuild()
+		return
 	if id.begins_with("app/"):
 		if active=="phone": stack.append("phone")
 		page_index=0
 		pending=""
 		pending_action=""
 		active=id.substr(4)
+		if group=="people": journal.reset_tab()
 		ports.refresh(h)
 	elif id.begins_with("step"):
 		lens.shift([Vector3.LEFT,Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.UP,Vector3.DOWN][int(id.substr(4))])
+		PhotoPanel.update(self)
+		queue_redraw()
 		return
 	elif id.begins_with("do/"):
 		var op:=id.substr(3)
