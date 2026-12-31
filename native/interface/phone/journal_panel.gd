@@ -162,7 +162,9 @@ func center_panel(s,r:Rect2):
 	var w:=r.size.x-22.
 	var title:String={"contacts":"КОНТАКТ · ЛИЧНАЯ ЗАПИСЬ","events":"ХРОНОЛОГИЯ · ЦЕПОЧКА СОБЫТИЙ","seams":"ОТКЛИКИ ЭХО · ТЕКУЩИЙ РАЙОН","archive":"АРХИВ · СОХРАНЁННЫЕ ВОСПОМИНАНИЯ"}.get(s.active,"ХРОНОЛОГИЯ")
 	s.text(title,Rect2(x,y,w,35),17,T.GOLD)
-	displayed.clear()
+	# Array assignment aliases in GDScript; never clear the source
+	# of a previous view during a rebuild/selection.
+	displayed=[]
 	selected={}
 	if s.active=="contacts":
 		var row:Dictionary={}
@@ -184,7 +186,7 @@ func center_panel(s,r:Rect2):
 		s.scroll_body=body
 		return
 	var entries:Array=chronology if s.active=="events" else archive if s.active=="archive" else seam_options
-	displayed=entries
+	displayed=entries.duplicate()
 	if entries.is_empty():
 		var note:String="Нет доступных откликов в текущем районе." if s.active=="seams" else "Архив пока пуст." if s.active=="archive" else "Записанных публичных или личных событий пока нет."
 		s.text(note,Rect2(x,y+45,w,90),18,T.MUTED,true)
