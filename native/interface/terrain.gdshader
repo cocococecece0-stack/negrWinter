@@ -37,6 +37,20 @@ void fragment() {
 	float slope = length(vec2(dFdx(height),dFdy(height))) / max(.01,metres);
 	float rim = smoothstep(.29,1.4,slope)*(1.-smoothstep(.0,.062,dist));
 	edge *= 1.-.81*rim;
+	// Reconstruct the local gradient of relief.res in metres. Stable world
+	// lighting through map rotation, with contours below one-pixel density.
+	vec3 here = vec3(plan.x,height,plan.y);
+	vec3 n = cross(dFdx(here),dFdy(here));
+	n /= max(.000001,length(n));
+	n *= sign(n.y);
+	float light = dot(n,vec3(-.65,.57,-.5));
+	float open_land = (1.-lane)*(1.-canal)*smoothstep(6.,54.,height);
+	float broad = smoothstep(2.,13.,metres);
+	float contour = abs(fract(height/60.+.5)-.5);
+	float fw = max(.012,fwidth(height)*.017);
+	float line = (1.-smoothstep(.0,fw,contour))*(1.-smoothstep(.12,.46,fw));
+	base = mix(base,vec3(.42,.51,.58),open_land*smoothstep(155.,335.,height)*.58);
+	base *= mix(1.,clamp(.38+light*1.2,.36,1.76)-.17*line,open_land*broad);
 	base *= 1.0-.21*upland*rim;
-	ALBEDO = mix(vec3(.0044,.016,.031),base,mix(1.,edge,smoothstep(.9,7.,metres)));
+	ALBEDO = mix(vec3(.0065,.0097,.0137),base,mix(1.,edge,smoothstep(.9,7.,metres)));
 }
