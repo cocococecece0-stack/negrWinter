@@ -9,6 +9,7 @@ var ray: RayCast3D
 var structure: Node3D
 var interiors: Node3D
 var world: Node
+var flight:=preload("flight/expedition.gd").new()
 var touch_move := Vector2.ZERO
 var touch_sprint := false
 var touch_jump := false
@@ -43,6 +44,7 @@ var interior_world: Node
 var life: Node
 
 func toggle_view():
+	if flight.enabled: return
 	if passenger: return
 	if driver:
 		driver.car.cockpit=not driver.car.cockpit
@@ -98,6 +100,9 @@ func apply_look(relative: Vector2) -> void:
 	if driver:
 		driver.look(relative)
 		return
+	if flight.enabled:
+		flight.scan(-relative*mouse_sensitivity)
+		return
 	viewmodel.look_impulse(relative)
 	rotate_y(-relative.x * mouse_sensitivity)
 	camera.rotate_x(-relative.y * mouse_sensitivity)
@@ -108,6 +113,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		apply_look(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if not get_tree().paused and is_physics_processing() and not driver and not passenger:
+			if event.keycode==KEY_V and not get_parent().debug_panel.visible:
+				flight.toggle(self)
+				get_viewport().set_input_as_handled()
+				return
+			if flight.enabled and event.keycode==KEY_Q:
+				flight.pulse()
+				get_viewport().set_input_as_handled()
+				return
 		match event.keycode:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
@@ -125,7 +139,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				rewind_aimed()
 
 func _physics_process(delta: float) -> void:
-	if driver or passenger: return
+	if driver or passenger:
+		if flight.enabled: flight.stop(self,false)
+		return
+	if flight.physics(self,delta): return
 	camera.position.y=lerpf(camera.position.y,.115 if crouched else .65,1.-exp(-delta*13.))
 	if crouched and (touch_jump or Input.is_key_pressed(KEY_SPACE)):
 		posture(false)
@@ -235,6 +252,7 @@ func zone_action(id:String,kind:String)->bool:
 	return false
 
 func interact_aimed() -> bool:
+	if flight.enabled: return false
 	if driver: return driver.leave()
 	if zone_action(aimed_id(),"inspect"): return true
 	var yards=get_parent().get_node_or_null("Districts")

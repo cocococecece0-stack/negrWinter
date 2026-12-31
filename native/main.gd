@@ -241,6 +241,8 @@ var surge = 0.
 var vel = Vector3.ZERO
 var yaw = 0.
 var pitch = .12
+const FlightBounds=preload("flight/atlas.gd")
+var flight:=preload("flight/controller.gd").new()
 var flying = false
 var grounded = true
 var anchor = null
@@ -392,6 +394,11 @@ func setup():
 	var render_observer=preload("res://native/rendering/v4/director.gd").new()
 	render_observer.name="RenderV4"
 	add_child(render_observer)
+	# Script-only controller probes do not instantiate main.tscn children.
+	if smoke and not has_node("TitanSurround"):
+		var surround=load("res://native/world/details/forge.tscn").instantiate()
+		surround.name="TitanSurround"
+		add_child(surround)
 	causal.bind_visuals($TitanSurround.facings,render_observer)
 	ready_to_play = true
 	if smoke and not args.has("--motion-demo"):
@@ -446,6 +453,7 @@ func travel(n):
 	cam.basis=Basis.from_euler(Vector3(pitch,yaw,0))
 	cam.position=p+Vector3.UP*1.24+cam.basis*Vector3(.85,.91,4.45)
 	flying = false
+	flight.fold(true)
 	auto_glide = false
 	chase.reset()
 	wallwalk.reset()
@@ -548,7 +556,9 @@ func _input(e):
 		ui.touch.handle(e)
 		return
 	if e is InputEventMouseMotion and ui.menu == "":
-		if not flying and anchor != null and Vector2(vel.x, vel.z).length_squared() > 9.:
+		if flying:
+			chase.nudge(Vector2(-e.relative.x,-e.relative.y)*.0026)
+		elif anchor != null and Vector2(vel.x, vel.z).length_squared() > 9.:
 			chase.nudge(Vector2(-e.relative.x, -e.relative.y) * .0026)
 		else:
 			yaw -= e.relative.x * .0026
@@ -593,7 +603,7 @@ func command(key):
 	if key == KEY_G and ui.menu == "":
 		use_wall()
 		return
-	if key == KEY_F5 and ui.menu == "" and car.occupied and not car.swinging:
+	if key == KEY_F5 and ui.menu == "" and (car.occupied or flying) and not car.swinging:
 		save_game()
 		return
 	if key == KEY_C and ui.menu == "" and car.occupied:
@@ -643,19 +653,24 @@ func command(key):
 			if not car.occupied:
 				fire()
 		KEY_V:
+			if car.occupied or car.swinging: return
+			wallwalk.reset()
 			flying = not flying
 			auto_glide = false
 			anchor = null
 			if flying:
-				vel.y = 7.
+				flight.deploy(yaw,vel,grounded)
+				grounded=false
 			else:
+				flight.fold()
 				chase.cancel_auto()
 		KEY_SPACE:
-			if grounded:
+			if grounded and not flying:
 				vel.y = 8.
 		KEY_Q:
 			if surge <= 0:
-				vel = -cam.global_basis.z * 73
+				if flying: flight.dash()
+				else: vel = -cam.global_basis.z * 73
 				surge = 1.4
 				burst(hero.position, city.aqua)
 		KEY_P:
@@ -846,8 +861,8 @@ func move(dt):
 		dir += Vector3(ui.touch.pad.x, 0, ui.touch.pad.y)
 		dir = dir.clamp(Vector3(-1,0,-1),Vector3(1,0,1)) if car.occupied else dir.limit_length()
 	var boost = Input.is_key_pressed(KEY_SHIFT) or (mobile and (absf(ui.touch.pad.y)>.96 if car.occupied else (InterfaceOptions.values.autosprint and ui.touch.pad.length()>.85)))
-	var dive:bool=mobile and flying and ui.touch.held(KEY_SPACE)
-	var landing:bool=mobile and flying and ui.touch.held(KEY_Z)
+	var dive:bool=flying and (Input.is_key_pressed(KEY_CTRL) or (mobile and ui.touch.held(KEY_SPACE)))
+	var landing:bool=flying and (Input.is_key_pressed(KEY_Z) or (mobile and ui.touch.held(KEY_Z)))
 	var leap = Input.is_key_pressed(KEY_SPACE) or (mobile and not flying and ui.touch.held(KEY_SPACE))
 	if car.occupied:
 		drive(dt, dir, leap, boost)
@@ -880,46 +895,25 @@ func move(dt):
 			)
 		)
 		vel = vel.limit_length(54.)
+	elif flying:
+		if not flight.enabled: flight.deploy(yaw,vel,grounded)
+		flight.agl=FlightBounds.height(self)
+		flight.sample_air(self)
+		var rise:=1. if leap else .58*smoothstep(.78,1.,-ui.touch.pad.y) if mobile else 0.
+		if rise>0. or boost: auto_glide=false
+		flight.unpowered=auto_glide
+		vel=flight.step(dt,vel,Vector2(dir.x,dir.z),rise,boost,dive,landing,225.-p.y)
+		yaw=flight.heading
+		pitch=flight.grade
 	elif surge < 1.19:
-		if flying and auto_glide and not leap:
-			# A fall deploys a descending wingsuit, not an automatic hover.
-			var direction = dir.rotated(Vector3.UP, yaw)
-			if direction.length_squared() < .025:
-				direction = -Basis.from_euler(Vector3(0, yaw, 0)).z * .7
-			var goal = direction * (27. if boost else 19.)
-			goal.y = -5.8
-			vel = vel.lerp(goal, 1.0 - exp(-2.15 * dt))
-		elif flying:
-			auto_glide = false
-			var goal_vel = (
-				(
-					(
-						forward * dir
-						+ (
-							Vector3.UP
-							* (
-								int(leap)
-								- int(
-									Input.is_key_pressed(KEY_Z) or (mobile and ui.touch.held(KEY_Z))
-								)
-							)
-						)
-					)
-					. limit_length()
-				)
-				* (64 if boost else 26)
-			)
-			if dive: goal_vel=Vector3(-sin(yaw)*19.,-26.,-cos(yaw)*19.)
-			elif landing: goal_vel=Vector3(0,-minf(13.,4.+p.y*.55),0)
-			vel = vel.lerp(goal_vel, 1. - exp(-6 * dt))
-		else:
-			var wanted = dir.rotated(Vector3.UP, yaw) * (12 if boost else 5.4)
-			vel.y -= dt * 22
-			vel = vel.lerp(
-				Vector3(wanted.x, vel.y, wanted.z), 1. - exp(-(11 if grounded else 1.05) * dt)
-			)
+		var wanted = dir.rotated(Vector3.UP, yaw) * (12 if boost else 5.4)
+		vel.y -= dt * 22
+		vel = vel.lerp(
+			Vector3(wanted.x, vel.y, wanted.z), 1. - exp(-(11 if grounded else 1.05) * dt)
+		)
 	grounded = false
 	var dest = p + vel * dt
+	if flying or anchor or surge>1.19: dest=FlightBounds.sweep(self,p,dest)
 	for entry in city.solids:
 		var b: AABB = entry[0]
 		if dest.x < b.position.x-.34 or dest.x > b.end.x+.34 or not entry[1].visible or entry[1].has_meta("relief"):
@@ -949,7 +943,7 @@ func move(dt):
 	dest = city.rim.move(self,p,dest)
 	hero.position = Vector3(dest.x,minf(dest.y,225.),dest.z)
 	if dest.y>225.: vel.y=minf(vel.y,0.)
-	if grounded and (auto_glide or landing or dive):
+	if grounded and flying and vel.y<=0.:
 		auto_glide = false
 		flying = false
 	# Only compute roof clearance when a real high fall is underway.
@@ -964,6 +958,11 @@ func move(dt):
 	if chase.should_unfold(dt, grounded, flying, anchor != null, vel.y, clearance):
 		flying = true
 		auto_glide = true
+	if flying:
+		if not flight.enabled: flight.deploy(yaw,vel,false)
+		flight.measured=(hero.position-p)/dt
+		flight.agl=FlightBounds.height(self)
+	elif flight.enabled: flight.fold(grounded)
 	var tracking := (flying or anchor != null) and Vector2(vel.x, vel.z).length_squared() > 9.0
 	var angles: Vector2 = chase.follow(yaw, pitch, vel, dt) if tracking and not flying and not is_instance_valid(focus.locked) else Vector2(yaw, pitch)
 	yaw = angles.x
@@ -977,19 +976,23 @@ func move(dt):
 		line(cord, hero.position + Vector3.UP * 1.45, anchor[0], .041)
 	cam.basis = forward
 	var base = hero.position + Vector3.UP * 1.24
-	var offset = forward * Vector3(.85, .91, 5.35 if flying else 4.45)
+	if flying:
+		forward=flight.camera_basis(dt,InterfaceOptions.values.calm,chase.look_offset)
+		cam.basis=forward
+	var size:Vector2=get_viewport().get_visible_rect().size
+	var offset = forward * (Vector3(.13,.32,flight.arm(dt,size.aspect())) if flying else Vector3(.85,.91,4.45))
 	var end = base + offset
 	end.y = maxf(end.y, .34)
 	for entry in city.solids:
 		var b: AABB = entry[0]
 		if not entry[1].visible or entry[1].has_meta("relief") or abs(b.get_center().x - base.x) > b.size.x*.5+7.:
 			continue
-		var hit = b.intersects_segment(base, end)
+		var hit = b.grow(.21 if flying else 0.).intersects_segment(base, end)
 		if hit != null:
 			end = hit + (base - hit).normalized() * .27
 	# Smooth movement without passing the camera through a facade. A sudden
 	# travel, or a turn that would put the camera ahead of the hero, recentres.
-	if camera_ready and cam.position.distance_to(base) < 14.0:
+	if not flying and camera_ready and cam.position.distance_to(base) < 14.0:
 		var candidate = cam.position.lerp(end, 1.0 - exp(-12.0 * dt))
 		if not tracking or (candidate - base).dot(Vector3(vel.x, 0, vel.z)) <= 0.0:
 			for entry in city.solids:
@@ -1001,7 +1004,7 @@ func move(dt):
 			end = candidate
 	cam.position = city.rim.camera(base,end)
 	camera_ready = true
-	cam.fov = lerpf(cam.fov, 59. + minf(vel.length() * .28, 16), dt * 4)
+	cam.fov = lerpf(cam.fov, flight.fov() if flying else 59. + minf(vel.length() * .28, 16), 1.-exp(-4.*dt))
 	light.position = hero.position + Vector3(1, 4, 1)
 	rain.position = hero.position + Vector3.UP * 14 + vel * .45
 

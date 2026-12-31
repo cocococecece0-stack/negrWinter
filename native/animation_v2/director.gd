@@ -111,6 +111,7 @@ func capture() -> Dictionary:
 		var p=game.player
 		frame.merge({"position":p.global_position-Vector3.UP*.9,"velocity":p.get_real_velocity(),
 			"grounded":p.is_on_floor(),"yaw":p.global_rotation.y,"pitch":p.camera.rotation.x,"jump":in_jump})
+		if p.flight.enabled: p.flight.capture(frame)
 		in_jump=false
 	else:
 		var car=game.car
@@ -118,6 +119,7 @@ func capture() -> Dictionary:
 			"grounded":game.grounded,"flying":game.flying,"climbing":game.wallwalk.active,"pitch":game.pitch,
 			"dash":game.surge>0.,"riding":car.occupied or car.swinging!=0,
 			"transfer":("enter" if car.occupied else "exit") if car.swinging else "steer"})
+		if game.flying and game.flight.enabled: game.flight.capture(frame)
 	return frame
 
 func _physics_process(dt:float):
@@ -136,10 +138,12 @@ func _physics_process(dt:float):
 
 		var next_zone:=str(d.district)+"."+str(d.country.outside)
 		if next_zone!=zone:
-			interrupt()
+			if not game.player.flight.enabled: interrupt()
 			zone=next_zone
 	var s:=capture()
-	if motion.previous.is_finite() and motion.previous.distance_squared_to(s.position)>16.: interrupt()
+	if motion.previous.is_finite() and motion.previous.distance_squared_to(s.position)>16.:
+		if north and s.get("flying",false): motion.previous=s.position-s.velocity*dt
+		else: interrupt()
 	s["tick"]=Engine.get_physics_frames()
 	s["camera_owner"]=borrowed
 	last_capture=s
@@ -153,7 +157,7 @@ func _physics_process(dt:float):
 	if wind_source.is_valid():
 		var wind=wind_source.call(s.position,region)
 		if wind is Vector3 and wind.is_finite():s["wind"]=wind
-	elif north:
+	elif north and not s.get("flying",false):
 		var climate=game.get_node_or_null("Climate")
 		if climate:
 			var air:Vector2=climate.wind_velocity
@@ -165,7 +169,10 @@ func _physics_process(dt:float):
 	if north:
 		var p=game.player
 		at=Transform3D(p.global_basis,s.position)
-		if not s.riding:
+		if s.get("flying",false) and not s.riding:
+			hands.stop()
+			if not borrowed: mode=safety.airborne(p,space,dt)
+		elif not s.riding:
 			if not borrowed:safety.expedition(p,space,dt)
 			var first:bool=not p.shoulder.enabled or not p.shoulder.visible
 			mode=int(first)
@@ -177,8 +184,8 @@ func _physics_process(dt:float):
 	else:
 		at=game.hero.global_transform
 		guardian.update(game,dt)
-		if wing!=motion.wing:
-			wing_motion.emit(motion.wing,clampf(.25+s.velocity.length()/72.,.25,1.),event_id())
+	if wing!=motion.wing:
+		wing_motion.emit(motion.wing,clampf(.25+s.velocity.length()/72.,.25,1.),event_id())
 	if car:
 		driver.apply(car,out,sway,dt)
 		if north or not game.hero.visible:

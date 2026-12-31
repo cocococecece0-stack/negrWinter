@@ -40,6 +40,7 @@ func toggle():
 		previous_eye = Vector3.INF
 
 func _physics_process(dt: float):
+	if player.flight.enabled: return
 	var eye: Camera3D = player.camera
 	var city = player.get_parent().get_node_or_null("Districts")
 	var outfit := "Winter"

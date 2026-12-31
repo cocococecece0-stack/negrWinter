@@ -1,5 +1,6 @@
 extends Control
 const Glass = preload("skin.gd")
+const Instruments=preload("../flight/instruments.gd")
 const ICON := {"LOW":"down","LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const Readout=preload("../interface/hud/readout.gd")
 const O=preload("../interface/options.gd")
@@ -65,6 +66,7 @@ func layout():
 	var at:={"LOW":Vector2(safe.position.x+248.*u,y-36.*k),"RUN":Vector2(safe.position.x+221.*u,y-194.*k),
 		"VIEW":Vector2(x-222.*k,y-204.*k),"JUMP":Vector2(x-46.*k,y-224.*k),
 		"BREAK":Vector2(x-141.*k,y-224.*k),"REWIND":Vector2(x-212.*k,y-47.*k),"USE":Vector2(x-77.*k,y-108.*k)}
+	at.WING=Vector2(x-236.*k,y-122.*k)
 	at.LID=Vector2(x-237.*k,y-121.*k)
 	if O.values.layout:
 		for key in ["USE","BREAK","JUMP","VIEW","REWIND","LID"]: at[key].y-=10.*O.values.layout
@@ -100,6 +102,9 @@ func available(key: String) -> bool:
 	if scene.districts.country.driving():
 		if key=="USE": return absf(scene.districts.country.tour.car.velocity)<.35
 		return key in ["VIEW","RUN","JUMP","PAUSE","ATLAS"]
+	if key=="WING":
+		return not chart.aboard and not controller.player.passenger and controller.player.is_physics_processing() and (chart.cover.is_empty() or controller.player.flight.enabled)
+	if controller.player.flight.enabled: return key in Instruments.AIR or key in ["PAUSE","ATLAS","BAG","LOG","PREFS"]
 	if key=="LOW": return not chart.aboard and not controller.player.passenger and controller.player.is_physics_processing()
 	if key=="LID": return not chart.cover.is_empty() and not chart.aboard
 	if key=="USE": return not chart.door.is_empty()
@@ -124,7 +129,7 @@ func sync(arrival := false):
 		# Walking between Morozov districts changes the map label, not the finger owners.
 		var walking: bool = (not arrival and not last_ride and not chart.aboard
 			and session>=0 and session<8 and chart.region>=0 and chart.region<8)
-		if session!=-2 and not walking and not scene.districts.country.driving(): controller.reset_touches()
+		if session!=-2 and not walking and not scene.districts.country.driving() and not controller.player.flight.enabled: controller.reset_touches()
 		session = chart.region
 		preload("../interface/session.gd").remember(scene,session)
 		last_ride = chart.aboard
@@ -163,6 +168,8 @@ func _draw():
 	var wheel=scene.districts.country.tour if scene.districts.country.driving() else null
 	if wheel:
 		Glass.gauge(self,safe.position+Vector2(safe.size.x*.5,safe.size.y-86),wheel.car.velocity,wheel.car.velocity<0.)
+	var air=controller.player.flight
+	if air.enabled: Instruments.draw(self,air,Vector2(safe.get_center().x,safe.position.y+153.*hud_unit()),hud_unit())
 	if desktop:
 		if wheel: Glass.text(self,safe.position+Vector2(16,45),"GT  ·  WASD   Shift   Space   X   E",420,19)
 		if chart.pin.is_finite() or chart.overland.destination.is_finite():
@@ -216,7 +223,7 @@ func _draw():
 		var enabled:=available(key)
 		if not enabled:
 			# Stable silhouettes show context without activating an unavailable action.
-			if not wheel and not chart.aboard and key in ["USE","BREAK","REWIND"]:
+			if not air.enabled and not wheel and not chart.aboard and key in ["USE","BREAK","REWIND"]:
 				Glass.field_disc(self,size*controller.ACTIONS[key],diameter(key),str(ICON.get(key,"use")),str({"USE":"Действие","BREAK":"Удар","REWIND":"Откат"}[key]),false,key=="USE",true)
 			continue
 		var pos: Vector2 = size*controller.ACTIONS[key]
@@ -225,6 +232,13 @@ func _draw():
 		if key in ["PAUSE","BAG","LOG","PREFS"]:
 			Glass.field_disc(self,pos,diameter(key),"map" if key=="PAUSE" else icon,"",touched)
 			if key=="LOG" and book.unread: draw_circle(pos+Vector2(17,-18)*u,3.8*u,Glass.GOLD,true,-1,true)
+			continue
+		if key=="WING":
+			Glass.field_disc(self,pos,diameter(key),"wing","Сложить" if air.enabled else "Крылья",touched)
+			continue
+		if air.enabled and key in Instruments.AIR:
+			var item:Array=Instruments.AIR[key]
+			Glass.field_disc(self,pos,diameter(key),item[1],item[2],controller.touches.values().has(item[0]),key=="USE")
 			continue
 		if key=="SKY":
 			Glass.field_disc(self,pos,diameter(key),"rail" if scene.districts.active else "sky","",touched)

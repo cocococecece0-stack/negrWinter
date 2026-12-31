@@ -99,7 +99,7 @@ func handle_touch(event: InputEvent) -> bool:
 
 func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 	var scene = get_parent()
-	if scene.mission != null and scene.mission.completed and not scene.districts.active:
+	if scene.mission != null and scene.mission.completed and not scene.districts.active and not player.flight.enabled:
 		var hud = scene.get_node("MissionHUD")
 		if hud.explore_label.get_global_rect().has_point(pos):
 			scene.transit.toggle()
@@ -125,12 +125,18 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 			if not overlay.available(key):
 				if look_index!=-1: touches[index]="guard"
 				break
+			if player.flight.enabled and key in overlay.Instruments.AIR:
+				var role:String=overlay.Instruments.AIR[key][0]
+				touches[index]=role
+				if role=="RUSH": player.flight.pulse()
+				return
 			touches[index] = key
 			if player.life and key in ["USE","REWIND"] and player.life.encounters.pending.is_empty():
 				player.life.encounters.finger = index
 				player.life.encounters.down = pos
 			match key:
 				"CITY", "SKY", "VIEW", "BAG","LOG","PAUSE","ATLAS","PREFS": menu_presses[index] = pos
+				"WING": player.flight.toggle(player)
 				"JUMP": player.touch_jump = player.is_physics_processing()
 				"RUN": player.touch_sprint = true
 				"USE": player.interact_aimed()

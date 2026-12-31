@@ -183,3 +183,22 @@ func pacific(game,space:PhysicsDirectSpaceState3D,dt:float,sway:Vector2):
 		at=at.interpolate_with(from_pose,smoothstep(0.,1.,blend))
 	last_output=at.origin
 	display(source,at,.036 if inside or blend>0. else source.near)
+
+func airborne(p,space:PhysicsDirectSpaceState3D,dt:float)->int:
+	var eye:Camera3D=p.camera
+	var active:=eye.get_viewport().get_camera_3d()
+	if active!=eye and active!=proxy and active!=p.shoulder.view: return 0
+	var flight=p.flight
+	var pivot:Vector3=p.global_position+Vector3.UP*.34
+	scan(p,pivot)
+	var angles:Basis=flight.camera_basis(dt,preload("../interface/options.gd").values.calm)
+	var size:=eye.get_viewport().get_visible_rect().size
+	var offset:Vector3=angles*Vector3(.12,.32,flight.arm(dt,size.aspect()))
+	var pos:=third(space,pivot,pivot+offset,dt)
+	if pos.distance_squared_to(pivot)<1.15:
+		# No safe boom under an awning. Hide the full rig and use the real eye.
+		display(eye,Transform3D(angles,first(space,eye.global_transform,dt)),.035)
+		return 1
+	display(eye,Transform3D(angles,pos),.06)
+	proxy.fov=flight.fov()
+	return 0

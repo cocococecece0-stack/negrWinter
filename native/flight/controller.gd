@@ -1,0 +1,185 @@
+extends RefCounted
+## Pilot state shared by Atlas and Expedition. Velocity is in world m/s.
+## Hosts retain their own collision solver and coordinate frame.
+const LABELS := {"takeoff":"Взлёт","deploy":"Раскрытие","climb":"Набор","boost":"Разгон",
+	"glide":"Планирование","bank":"Вираж","dive":"Пике","recover":"Выход","brake":"Торможение",
+	"landing":"Заход","flare":"Выравнивание","freefall":"Падение","tether":"Нить","folded":"Сложено"}
+var phase:="folded"
+var heading:=0.
+var bank:=0.
+var grade:=0.
+var turn_rate:=0.
+var elapsed:=0.
+var enabled:=false
+var takeoff:=false
+var unpowered:=false
+var recovering:=0.
+var boost_left:=0.
+var agl:=0.
+var measured:=Vector3.ZERO
+var wind:=Vector3.ZERO
+var gust:=0.
+var look:=Vector2.ZERO
+var hold:=0.
+var lens_pitch:=-.115
+var lens_roll:=0.
+var lens_yaw:=0.
+var distance:=3.65
+var normal:=Vector3.UP
+
+func deploy(yaw:float, velocity:Vector3, from_floor:bool):
+	enabled=true
+	takeoff=from_floor
+	elapsed=0.
+	heading=yaw
+	phase="takeoff" if takeoff else "deploy"
+	measured=velocity
+	lens_yaw=yaw
+	lens_pitch=-.115
+	lens_roll=0.
+	bank=0.
+	turn_rate=0.
+	grade=0.
+	recovering=0.
+	look=Vector2.ZERO
+	hold=0.
+	normal=Vector3.UP
+
+func fold(landed:=false):
+	phase="folded" if landed else "freefall"
+	enabled=false
+	look=Vector2.ZERO
+	hold=0.
+	boost_left=0.
+	turn_rate=0.
+	bank=0.
+
+func dash():
+	if enabled: boost_left=.62
+
+func scan(delta:Vector2):
+	look=(look+delta).clamp(Vector2(-1.85,-.88),Vector2(1.85,.86))
+	hold=.68
+
+func sample_air(scene:Node):
+	var render=scene.get_node_or_null("RenderV4")
+	var air:=Vector3.ZERO
+	if render and render.last_wind.is_finite():
+		air=render.last_wind
+		gust=clampf(render.light.mix_state.get("gust",0.),0.,1.)
+	else:
+		var climate=scene.get_node_or_null("Climate")
+		if climate: air=Vector3(climate.wind_velocity.x,0.,climate.wind_velocity.y)
+		gust=0.
+	wind=air.limit_length(20.)
+
+func step(dt:float, v:Vector3, stick:Vector2, lift:float, boost:bool, dive:bool, landing:bool, ceiling:float)->Vector3:
+	# Keep input and atmosphere constant inside the physics tick.
+	var n:=clampi(ceili(dt*60.-.0001),1,6)
+	for i in n:
+		v=_advance(dt/n,v,stick,lift,boost,dive,landing,ceiling)
+	return v
+
+func _advance(dt:float,v:Vector3,stick:Vector2,lift:float,boost:bool,dive:bool,landing:bool,ceiling:float)->Vector3:
+	elapsed+=dt
+	boost_left=maxf(0.,boost_left-dt)
+	recovering=maxf(0.,recovering-dt)
+	var throttle:=clampf(-stick.y,0.,1.)
+	var brake:=clampf(stick.y,0.,1.)
+	var steer:=signf(stick.x)*smoothstep(.075,1.,absf(stick.x))
+	var speed:=Vector2(v.x,v.z).length()
+	var rate:=lerpf(1.8,.85,smoothstep(18.,65.,speed))
+	turn_rate=lerpf(turn_rate,-steer*rate,1.-exp(-6.*dt))
+	heading=wrapf(heading+turn_rate*dt,-PI,PI)
+	var forward:=Vector3(-sin(heading),0.,-cos(heading))
+	var right:=forward.cross(Vector3.UP)
+	var air:=wind*(.85+gust*.15*sin(2.6*elapsed))*smoothstep(0.,7.,agl)
+	var crosswind:=air.dot(right)
+	var relative:=v-air
+	var longitudinal:=relative.dot(forward)
+	var aim:=22.+throttle*12.+(13. if boost else 0.)
+	var sink:=(-4.7 if unpowered else -1.85)-maxf(0.,19.-longitudinal)*.13-absf(bank)*1.2
+	var response:=1.8
+	var thrust:=17.
+	if phase=="dive" and (not dive or agl<8.): recovering=.85
+	if landing:
+		phase="flare" if agl<5. else "landing"
+		aim=lerpf(.55,11.,smoothstep(.5,26.,agl))
+		sink=-minf(31.,1.5+agl*.75)
+		response=6.
+		thrust=42.
+		air*=smoothstep(1.,25.,agl)
+	elif dive and agl>8. and recovering<=0.:
+		phase="dive"
+		aim=46.
+		sink=-37.
+		response=3.
+	elif recovering>0. or (dive and agl<=8.):
+		phase="recover"
+		sink=clampf(8.+lift*12.,8.,20.)
+		response=6.
+		aim=maxf(aim,longitudinal*.93)
+	elif lift>.05 and ceiling>1.:
+		phase="climb"
+		sink=lerpf(2.,27.,lift)
+		aim=16.+throttle*11.
+		response=3.8
+	elif takeoff and elapsed<.95:
+		phase="takeoff"
+		aim*=smoothstep(0.,.95,elapsed)
+		sink=11.
+		response=6.
+	elif brake>.12:
+		phase="brake"
+		aim=lerpf(aim,5.,brake)
+		thrust=31.
+		sink=-3.3
+	elif boost_left>0. or boost:
+		phase="boost"
+		sink=-.35
+	elif elapsed<.32: phase="deploy"
+	elif absf(turn_rate)>.42: phase="bank"
+	else: phase="glide"
+	if boost_left>0. and not landing:
+		aim=65.
+		thrust=85.
+	# Pitch trades height for forward speed. Air-relative drag bleeds surplus
+	# gradually so release after a dive or tow never snaps to cruise speed.
+	if not landing:
+		aim+=clampf(-v.y*.31,-6.,11.)
+		if aim<longitudinal and brake<.12: thrust=7.
+	sink=minf(sink,maxf(0.,ceiling)*1.75)
+	v.y=lerpf(v.y,sink,1.-exp(-response*dt))
+	var along:=move_toward(longitudinal,aim,thrust*dt)
+	var slip:=relative.dot(right)*exp(-dt*(6. if landing else 3.9))
+	v=forward*along+right*slip+air+Vector3.UP*v.y
+	bank=lerpf(bank,clampf(turn_rate*.49-crosswind*.008,-.78,.78),1.-exp(-5.6*dt))
+	grade=lerpf(grade,atan2(v.y,maxf(8.,speed)),1.-exp(-5.*dt))
+	return v.limit_length(78.)
+
+func camera_basis(dt:float,calm:bool,orbit:=Vector2.ZERO) -> Basis:
+	hold=maxf(0.,hold-dt)
+	if hold<=0.: look=look.lerp(Vector2.ZERO,1.-exp(-3.4*dt))
+	var f:=1.-exp(-8.*dt)
+	lens_yaw=lerp_angle(lens_yaw,heading+look.x+orbit.x,f)
+	lens_pitch=lerpf(lens_pitch,clampf(-.115+grade*.48+look.y+orbit.y,-1.19,.96),f)
+	lens_roll=lerpf(lens_roll,0. if calm else bank*.16,1.-exp(-4.*dt))
+	return Basis.from_euler(Vector3(lens_pitch,lens_yaw,lens_roll))
+
+func arm(dt:float,aspect:float)->float:
+	var ideal:=3.42+smoothstep(18.,62.,measured.length())*.54
+	distance=lerpf(distance,ideal*clampf(1.52/aspect,1.,1.84),1.-exp(-6.*dt))
+	return distance
+
+func fov()->float:
+	return 58.+smoothstep(17.,65.,measured.length())*12.
+
+func capture(frame:Dictionary):
+	frame["flying"]=true
+	frame["flight_phase"]=phase
+	frame["bank_angle"]=bank
+	frame["flight_grade"]=grade
+	frame["agl"]=agl
+	frame["wind"]=wind
+	frame["velocity"]=measured
+	frame["dash"]=boost_left>0.
