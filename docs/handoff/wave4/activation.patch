@@ -1,0 +1,172 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -2,7 +2,7 @@
+ const Profiles=preload("interface/session.gd")
+ const InterfaceOptions=preload("interface/options.gd")
+ var city = preload("res://native/city.gd").new()
+-var hero = preload("res://native/courier.gd").new()
++var hero = preload("res://native/actors/traveller.gd").new()
+ var car = preload("res://native/coupe.gd").new()
+ var retreat = preload("res://native/retreat.gd").new()
+ var whale = preload("res://native/leviathan.gd").new()
+@@ -80,6 +80,7 @@
+ 	cam.look_at(Vector3(0, 12, -60))
+ 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
+ 	setup()
++	preload("res://native/animation_v2/director.gd").mount(self,false)
+ 	apply_quality()
+ 	atmosphere()
+ 	if args.has("--photo-day"):
+@@ -354,14 +355,6 @@
+ 	boss = Node3D.new()
+ 	add_child(boss)
+ 	boss.position = city.sites[1] + Vector3.UP * 15
+-	var sphere = SphereMesh.new()
+-	sphere.radius = 3.
+-	sphere.height = 6.
+-	city.piece(sphere, city.mat("ae1c29", .42, 2.), Vector3.ZERO, boss)
+-	for k in 12:
+-		var a = TAU * k / 12
+-		city.box(Vector3(sin(a), cos(a), 0) * 4.7, Vector3(1, 3.8, 1.2), city.relic, boss).rotation.z = -a
+-	city.hoop(Vector3.ZERO, 6.8, city.flame, boss)
+ 	spawn_drones()
+ 	add_child(ui)
+ 	for k in 6:
+@@ -1162,7 +1155,6 @@
+ 	var p = hero.position
+ 	enemy_time -= dt
+ 	boss.visible = stage == 3
+-	boss.rotation.z = seconds * .72
+ 	for bot in drones:
+ 		var b = bot.get_meta("base")
+ 		bot.position = (
+--- a/native/morozov_destructible_demo.gd
++++ b/native/morozov_destructible_demo.gd
+@@ -119,6 +119,7 @@
+ 	campaign.name = "Campaign"
+ 	add_child(campaign)
+ 	hud.configure(player, mission, structure, interiors)
++	preload("res://native/animation_v2/director.gd").mount(self,true)
+ 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
+ 	_refresh_status()
+ 
+--- a/native/aurelia_walker.gd
++++ b/native/aurelia_walker.gd
+@@ -7,6 +7,7 @@
+ const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
+ var worn: Wardrobe
+ var person_id := -1
++var response_v2=preload("res://native/animation_v2/cast.gd").new()
+ var dormant := true
+ var tone: Color
+ static var clips := {}
+@@ -83,13 +84,16 @@
+ 		set_process(is_player)
+ 
+ func _wake():
++	if has_meta("driven_v4"):return
+ 	feet.reset()
+ 	tick = .19
+ 	previous = INF
+ 	set_process(true)
+ 
+ func _sleep():
++	if has_meta("driven_v4"):return
+ 	if not is_player: set_process(false)
++	if has_meta("cast_v4"):return
+ 	if current_lod!="mobile_far" and not dormant:
+ 		garment.material_override = Wardrobe.material(person_id,"mobile_far",tone)
+ 		dormant = true
+@@ -112,6 +116,7 @@
+ func _lod(profile: String, sleeping := false):
+ 	if profile==current_lod and dormant==sleeping: return
+ 	dormant = sleeping
++	if not is_player and preload("res://native/actors/looks.gd").citizen(self,profile,sleeping):return
+ 	person_id = Wardrobe.look(outfit,acting.index,is_player)
+ 	worn = Wardrobe.acquire(profile,person_id)
+ 	_bind(Wardrobe.rest[profile])
+@@ -143,6 +148,7 @@
+ 	var camera := get_viewport().get_camera_3d()
+ 	if not camera: return
+ 	var dist := camera.global_position.distance_to(global_position)
++	response_v2.proximity(self,dist)
+ 	# Visibility notifiers are driven by rendering. Headless physics tests
+ 	# still have a camera and can reject actors entirely behind its eye.
+ 	if not is_player and camera.is_position_behind(global_position+Vector3.UP) and dist>2.: return
+@@ -229,6 +235,7 @@
+ 			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
+ 	acting.arms(self,sample,sit,dt)
+ 	sample[2] = Quaternion(Vector3.UP,.79*looking-.27*lag)*sample[2]
++	if not is_player:response_v2.overlay(self,sample,dt)
+ 	var inverse := basis_to_clip.inverse()
+ 	for i in 13:
+ 		if joints[i]<0: continue
+--- a/native/morozov_player.gd
++++ b/native/morozov_player.gd
+@@ -51,6 +51,9 @@
+ 	if not shoulder:
+ 		shoulder = preload("res://native/living/shoulder.gd").new()
+ 		add_child(shoulder)
++	if presentation():
++		presentation().cancel_touch()
++		get_parent().get_node("TouchControls").reset_touches()
+ 	shoulder.toggle()
+ 
+ 
+@@ -131,6 +134,7 @@
+ 		velocity.y -= 18.0 * delta
+ 	elif not crouched and (Input.is_key_pressed(KEY_SPACE) or touch_jump):
+ 		velocity.y = 5.0
++		if presentation():presentation().in_jump=true
+ 	# One edge per tap, including presses released between physics ticks.
+ 	touch_jump = false
+ 	var movement := Vector2.ZERO
+@@ -197,8 +201,12 @@
+ 		return true
+ 	return false
+ 
++func presentation():
++	return get_parent().get_node_or_null("MotionV2")
++
+ func toggle_panel() -> bool:
+ 	if driver or passenger or aimed_id()!=interiors.POWER: return false
++	if presentation():presentation().attempt()
+ 	if not interiors.toggle_cover(): return false
+ 	viewmodel.play_action("interact")
+ 	return true
+@@ -211,6 +219,7 @@
+ 	if manager and manager.country.near_car():
+ 		manager.country.tour.board()
+ 		return true
++	if presentation():presentation().attempt()
+ 	if _city_action(false): return true
+ 	var id := aimed_id()
+ 	if id.is_empty() and life: return life.try_use(false)
+@@ -239,6 +248,7 @@
+ 	return aimed_id()
+ 
+ func rewind_aimed() -> bool:
++	if presentation():presentation().cancel_touch()
+ 	if _city_action(true): return true
+ 	var id := rewind_target()
+ 	if structure.nodes.has(id) and world.states[id].get("destroyed", false):
+--- a/native/morozov_touch_controls.gd
++++ b/native/morozov_touch_controls.gd
+@@ -71,6 +71,8 @@
+ 			var tap: bool = menu_presses.has(index) and not event.canceled and event.position.distance_to(menu_presses[index]) <= 20.
+ 			menu_presses.erase(index)
+ 			if player.life: player.life.encounters.drag(index,event.position)
++			if event.canceled and get_parent().has_node("MotionV2"):
++				get_parent().get_node("MotionV2").cancel_touch()
+ 			_release(index, event.canceled)
+ 			if tap:
+ 				_menu_action(key)
+@@ -181,6 +183,8 @@
+ 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
+ 
+ func reset_touches() -> void:
++	if is_inside_tree() and get_parent().has_node("MotionV2"):
++		get_parent().get_node("MotionV2").cancel_touch()
+ 	if is_instance_valid(player) and player.life:
+ 		player.life.cancel_hold()
+ 		player.life.encounters.cancel()
