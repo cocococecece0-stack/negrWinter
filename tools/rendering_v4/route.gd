@@ -183,8 +183,13 @@ func drive(repeat_run:=false):
 	assert(p.interact_aimed() and world.driving())
 	print("CAR ",world.tour.car.spec.key," ",world.tour.car.spec.blade)
 	var start:float=world.tour.metres
-	p.toggle_view()
 	var car=world.tour.car
+	# The integrated garage remembers the last view across re-entry.
+	# Verify its inverse too before putting both runs in the same seat.
+	if car.cockpit:
+		p.toggle_view()
+		assert(not car.cockpit)
+	p.toggle_view()
 	assert(car.cockpit)
 	cam=world.tour.camera
 	assert(cam==root.get_camera_3d())

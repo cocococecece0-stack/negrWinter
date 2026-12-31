@@ -51,6 +51,9 @@ func _step(action: StringName, record: Dictionary):
 	if action in [&"record",&"checkpoint"]:
 		if action==&"checkpoint": marks.clear()
 		record[KEY] = air.cursor()
+		var plan:Dictionary=air.records[region]
+		if plan.has("manual_slot"):record["weather_manual_v6"]=plan.manual_slot
+		else:record.erase("weather_manual_v6")
 		_mark(int(record.get("id",0)))
 		return
 	if action==&"object":
@@ -64,6 +67,10 @@ func _step(action: StringName, record: Dictionary):
 			if climate.journal.includes(later): return
 	_local(int(record.get("id",-1 if action==&"sector" else 0)))
 	if not air.resume(record.get(KEY)): return
+	var parcel:Dictionary=air.records[region]
+	parcel.erase("manual_slot")
+	if record.get("weather_manual_v6",-1)==climate.forecast.serial and climate.forecast.serial>=0:
+		parcel.manual_slot=climate.forecast.serial
 	# Apply the existing switches before the parent writes its one save.
 	# WorldState coalesces saves requested by weather listeners.
 	match region:
@@ -80,5 +87,7 @@ func _step(action: StringName, record: Dictionary):
 		2: city.line.sky.select(air.mode)
 		3: climate.noctis_mode = air.mode
 	climate.daylight.district = -1
+	climate.restoring_front=true
 	climate._process(0.)
+	climate.restoring_front=false
 	climate.daylight.thunder_left = -1.

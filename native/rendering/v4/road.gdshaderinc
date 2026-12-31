@@ -20,14 +20,17 @@ float rv_sag=mix(mix(rv_seed(rv_id),rv_seed(rv_id+vec2(1.,0.)),rv_fr.x),
 float rv_scan=ROUGHNESS;
 float rv_flood=1.-smoothstep(.111,.267,rv_scan);
 float rv_basin=smoothstep(.61,.92,rv_sag*.8+(1.-AO)*.41+.18*rv_wet-.16*rv_grit);
+// Water wicks into shallow joints before flooding the open crowns.
+float rv_joint = smoothstep(.026,.21,1.-AO)*(1.-smoothstep(.31,.65,1.-AO))*(1.-rv_grit*.64);
 float rv_pool=rv_mask.r*max(rv_basin,rv_flood)*rv_wet*rv_open;
+rv_pool=max(rv_pool,rv_joint*rv_wet*rv_mask.r*.57);
 float rv_stone=clamp(rv_scan*.76+.114*rv_grit,.402,.632);
 ROUGHNESS=mix(mix(rv_scan,rv_stone,rv_wet),.079+.059*rv_grit,rv_pool);
 // A sky return at the horizon is not an unoccluded white hemisphere.
 // Restrict this replacement to wet surfaces, preserving the donor BRDF.
 vec3 rv_bounce=mix(rv_horizon,rv_apex,clamp(dot(rv_n,mat3(INV_VIEW_MATRIX)*VIEW),0.,1.));
 RADIANCE=vec4(rv_bounce*(.37+.23*rv_open),rv_wet*(.71-.33*rv_pool));
-ALBEDO*=1.-rv_wet*(.106+.074*rv_sag+.115*rv_pool)-.09*rv_mask.b;
+ALBEDO*=1.-rv_wet*(.106+.074*rv_sag+.115*rv_pool+.034*rv_joint)-.09*rv_mask.b;
 NORMAL_MAP_DEPTH*=1.-.77*rv_pool;
 // Two long wavelengths in metres suggest repaving, different aggregate and
 // local abrasion. Never overwrite asphalt markings or snow/sand material IDs:
