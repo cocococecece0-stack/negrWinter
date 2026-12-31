@@ -43,6 +43,7 @@ func run():
 	camera.add_child(phone)
 	check(not phone.visible,"initially hidden")
 	check(phone.get_screen_mesh()!=null and phone.get_screen_mesh().mesh.get_aabb().size.z<.0001,"real planar screen")
+	check_grasp()
 	vp.size=Vector2i(384,816)
 	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	vp.transparent_bg=false
@@ -136,3 +137,55 @@ func capture(tag:String):
 	var img:=root.get_texture().get_image()
 	check(img and not img.is_empty(),"real frame "+tag)
 	if img and not img.is_empty():img.save_png(image_dir+"/"+tag+".png")
+
+# CPU mirror of the fitted presentation shader for the imported right glove;
+# checks actual source triangles (not the original flat bind-pose AABB).
+# Nothing here is installed in the game or supplies another animation path.
+func grasp_vertex(v:Vector3,uv:Vector2)->Vector3:
+	var reach:float=-v.z
+	var extra:float=v.x
+	var thumb:=1.-uv.x
+	for j in 3:
+		var hinge:float=.202-.034*j-.24*maxf(extra,0.)
+		var angle:float=-.53*(.66+.15*j)*smoothstep(hinge-.009,hinge+.009,reach)*thumb
+		var a:=Vector2(v.y+.004,v.z+hinge).rotated(angle)
+		v.y=a.x-.004
+		v.z=a.y-hinge
+	var twist:=Vector2(v.x,v.y).rotated(uv.x*.39)
+	v.x=twist.x
+	v.y=twist.y
+	v+=Vector3(-.008,-.015,.048)*uv.x
+	var arch:=smoothstep(.045,.09,reach)*(1.-smoothstep(.135,.18,reach))*(1.-.82*uv.x)
+	v.y-=.045*arch
+	return v
+
+func above_display(v:Vector3)->bool:
+	return v.z>.0004 and absf(v.x)<Phone.DISPLAY_WIDTH*.5 and absf(v.y)<Phone.DISPLAY_HEIGHT*.5
+
+func check_grasp():
+	var hand:Node3D=phone.get_node("RightHand")
+	var surface:MeshInstance3D=hand.get_node("Glove")
+	var posed:=PackedVector3Array()
+	var vertices:PackedVector3Array=surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var weights:PackedVector2Array=surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var indices:PackedInt32Array=surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var contact:=0
+	var obstructions:=0
+	for i in vertices.size():
+		var v:Vector3=hand.transform*grasp_vertex(vertices[i],weights[i])
+		posed.append(v)
+		if above_display(v):obstructions+=1
+		if absf(v.x)<.040 and absf(v.y)<.082 and v.z>-.022 and v.z<-.015:contact+=1
+	# In addition to vertices, sample triangle interiors, so a large edge
+	# cannot traverse the display and evade a vertex-only clearance check.
+	for i in range(0,indices.size(),3):
+		var a:Vector3=posed[indices[i]]
+		var b:Vector3=posed[indices[i+1]]
+		var c:Vector3=posed[indices[i+2]]
+		for u in 4:
+			for v in range(0,4-u):
+				var pt:=a+(b-a)*(float(u)/3.)+(c-a)*(float(v)/3.)
+				if above_display(pt):obstructions+=1
+	print("GRASP contacts=",contact," front_obstructions=",obstructions," source_vertices=",vertices.size())
+	check(contact>12,"glove actually meets the case back")
+	check(obstructions==0,"posed glove never overlays the screen")

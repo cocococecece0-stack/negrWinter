@@ -7,7 +7,6 @@ const DISPLAY_RADIUS:=.0068
 const CASE_WIDTH:=.088
 const CASE_HEIGHT:=.174
 const HANDS=preload("res://assets/characters/hero_v4/mobile/hands.glb")
-const SLEEVES=preload("res://assets/skins/v4/mobile/frost_fp.glb")
 const WEAVE=preload("res://assets/human_v3/maps/trim.jpg")
 const FIBRES=preload("res://assets/human_v3/maps/trim_gl.jpg")
 const ORM=preload("res://assets/human_v3/maps/trim_orm.jpg")
@@ -25,6 +24,8 @@ var _glove_mat:ShaderMaterial
 var _flake_mesh:MeshInstance3D
 var _snow:=.30
 var _built:=false
+var _fit_key:=[]
+var _cached_fit:=1.
 
 func _ready():
 	name="PhysicalHandset"
@@ -126,18 +127,23 @@ func _apply_pose():
 	# Perspective and the protective bevel expand the projected rectangle.
 	# Fit the actual case envelope once per current camera pose; the hand
 	# and sleeve may naturally extend beyond the bottom/right, never the phone.
-	var safe:=cam.get_viewport().get_visible_rect().grow(-size.y*.017)
-	var up_basis:=Basis.from_euler(Vector3(-.07,-.065,-.085))
-	for iteration in 7:
-		var all_inside:=true
-		for x in [-.045,.045]:
-			for y in [-.087,.087]:
-				for z in [-.019,.003]:
-					var point:Vector3=centre+up_basis*(Vector3(x,y,z)*scale_to_fit)
-					if not safe.has_point(cam.unproject_position(cam.to_global(point))):all_inside=false
-		if all_inside:break
-		scale_to_fit*=.96
-	scale=Vector3.ONE*scale_to_fit
+	# Re-use the fit whenever the camera lens and presentation are stable.
+	var fit_key:=[size,cam.projection,cam.keep_aspect,cam.fov,cam.near,height,aspect,blend,depth]
+	if fit_key!=_fit_key:
+		var safe:=cam.get_viewport().get_visible_rect().grow(-size.y*.017)
+		var up_basis:=Basis.from_euler(Vector3(-.07,-.065,-.085))
+		for iteration in 7:
+			var all_inside:=true
+			for x in [-.045,.045]:
+				for y in [-.087,.087]:
+					for z in [-.019,.003]:
+						var point:Vector3=centre+up_basis*(Vector3(x,y,z)*scale_to_fit)
+						if not safe.has_point(cam.unproject_position(cam.to_global(point))):all_inside=false
+			if all_inside:break
+			scale_to_fit*=.96
+		_fit_key=fit_key
+		_cached_fit=scale_to_fit
+	scale=Vector3.ONE*_cached_fit
 	position=centre+Vector3(.16,-.73,-.17)*height*(1.-shown)
 	rotation=Vector3(lerpf(-.07,-.23,1.-shown),lerpf(-.065,-.33,1.-shown),lerpf(-.085,-.36,1.-shown))
 
@@ -220,8 +226,8 @@ func _build():
 	if _built:return
 	_built=true
 	var rubber:=_material(Color("21282e"),.88,0.,.18)
-	var side:=_material(Color("3a4249"),.66,0.,.29)
-	var chamfer:=_material(Color("49545a"),.49,.28,.31)
+	var side:=_material(Color("434c53"),.66,0.,.29)
+	var chamfer:=_material(Color("55616a"),.49,.28,.31)
 	var face:=_material(Color("101619"),.80,0.,.21)
 	var trim:=_material(Color("151c22"),.67,0.,.23)
 	var button:=_material(Color("343f46"),.67,0.,.29)
@@ -266,8 +272,8 @@ func _build_hand():
 	# remains to its right, and the hand's wrist runs down into the sleeve.
 	# This fitted pose uses the project's existing licensed Courier geometry.
 	var axes:=Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)
-	wrist.basis=(Basis(Vector3.BACK,-.55)*axes).scaled(Vector3.ONE*1.10)
-	wrist.position=Vector3(.15,-.07,-.05)
+	wrist.basis=(Basis(Vector3.BACK,-.30)*axes).scaled(Vector3.ONE*.91)
+	wrist.position=Vector3(.12,-.052,-.078)
 	var gloves:=HANDS.instantiate()
 	var original=gloves.find_child("Right",true,false)
 	_glove_mat=ShaderMaterial.new()
@@ -277,24 +283,76 @@ func _build_hand():
 	_glove_mat.set_shader_parameter("orm",ORM)
 	_piece("Glove",original.mesh,_glove_mat,Vector3.ZERO,wrist)
 	gloves.free()
-	var donor:=SLEEVES.instantiate()
-	var coat:=_material(Color("929da3"),.94,0.,.23)
-	coat.albedo_texture=preload("res://assets/human_v3/maps/look0.jpg")
+	# Sleeve made directly on this pose's wrist rather than using a loose
+	# action sleeve built for a different first-person animation. It shares
+	# the project's licensed textile maps and has a sealed knit overlap.
+	var coat:=_material(Color("74736a"),.94,0.,.23)
+	coat.albedo_texture=WEAVE
 	coat.normal_enabled=true
-	coat.normal_texture=preload("res://assets/human_v3/maps/look0_gl.jpg")
+	coat.normal_texture=FIBRES
+	coat.normal_scale=.68
 	coat.ao_enabled=true
-	coat.ao_texture=preload("res://assets/human_v3/maps/look0_orm.jpg")
-	coat.roughness_texture=coat.ao_texture
+	coat.ao_texture=ORM
+	coat.roughness_texture=ORM
 	coat.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	coat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_piece("Sleeve",donor.find_child("SleeveRight",true,false).mesh,coat,Vector3.ZERO,wrist)
-	var cuff:=_material(Color("222a32"),.94,0.,.18)
-	cuff.albedo_texture=WEAVE
-	cuff.normal_enabled=true
-	cuff.normal_texture=FIBRES
-	cuff.normal_scale=.35
-	_piece("Cuff",donor.find_child("WeltSleeveRight",true,false).mesh,cuff,Vector3.ZERO,wrist)
-	donor.free()
+	_piece("ParkaSleeve",_sleeve_mesh([
+		Vector3(.015,.036,.028),Vector3(.028,.041,.033),Vector3(.048,.043,.034),
+		Vector3(.058,.047,.037),Vector3(.069,.044,.035),Vector3(.087,.050,.040),
+		Vector3(.105,.048,.038),Vector3(.130,.055,.044),Vector3(.168,.059,.048),
+		Vector3(.226,.065,.054),Vector3(.280,.069,.056)],true),coat,Vector3.ZERO,wrist)
+	var black:=_material(Color("484b4b"),.98,0.,.14)
+	black.albedo_texture=WEAVE
+	black.normal_enabled=true
+	black.normal_texture=FIBRES
+	black.normal_scale=.45
+	black.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var cuff_mesh:=_sleeve_mesh([Vector3(-.039,.033,.025),Vector3(-.025,.036,.028),
+		Vector3(-.012,.038,.029),Vector3(.005,.039,.031),Vector3(.024,.041,.033),Vector3(.032,.041,.033)],false)
+	_piece("KnitCuff",cuff_mesh,black,Vector3.ZERO,wrist)
+
+# Rounded parka sleeve follows the physical forearm and seals the cuff around
+# the existing glove. Cross-sections are (z, radius_x, radius_y), gently
+# changing to suggest the compression creases of a thick fabric.
+func _sleeve_mesh(profile:Array,folds:bool)->ArrayMesh:
+	var tool:=SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(0)
+	var rings:=[]
+	const SEG:=28
+	for n in profile.size():
+		var p:Vector3=profile[n]
+		var ring:=PackedVector3Array()
+		for j in SEG+1:
+			var a:=TAU*float(j)/float(SEG)
+			var rumple:=.0025*sin(a*3.+float(n)*.92)*sin(a*.5) if folds and n>1 else 0.
+			ring.append(Vector3((p.y+rumple)*cos(a),-.010+(p.z+rumple)*sin(a),p.x))
+		rings.append(ring)
+	var length:float=profile.back().x-profile[0].x
+	for k in range(rings.size()-1):
+		for j in SEG:
+			var u:=float(j)/float(SEG)
+			var v0:float=(profile[k].x-profile[0].x)/length
+			var v1:float=(profile[k+1].x-profile[0].x)/length
+			var u1:=float(j+1)/float(SEG)
+			var a:Vector3=rings[k][j]
+			var b:Vector3=rings[k][j+1]
+			var c:Vector3=rings[k+1][j]
+			var d:Vector3=rings[k+1][j+1]
+			for vertex in [[a,Vector2(u,v0)],[d,Vector2(u1,v1)],[b,Vector2(u1,v0)],
+				[a,Vector2(u,v0)],[c,Vector2(u,v1)],[d,Vector2(u1,v1)]]:
+				tool.set_uv(vertex[1])
+				tool.add_vertex(vertex[0])
+	# Both ends close behind the connected wrist/jacket, which prevents
+	# seeing a black hole or the inside of the cloth at the oblique view.
+	tool.set_smooth_group(-1)
+	for j in SEG:
+		_tri(tool,Vector3(0,-.010,profile[0].x),rings[0][j],rings[0][j+1],.14,.12)
+		_tri(tool,Vector3(0,-.010,profile.back().x),rings.back()[j+1],rings.back()[j],.14,.12)
+	tool.generate_normals()
+	tool.generate_tangents()
+	tool.index()
+	return tool.commit()
 
 func _build_snow():
 	# Local geometrical flecks on the rim only, never inside the display.
