@@ -54,7 +54,11 @@ func toggle_view():
 		add_child(shoulder)
 	if presentation():
 		presentation().cancel_touch()
-		get_parent().get_node("TouchControls").reset_touches()
+		# View changes preserve the independent movement and jump fingers.
+		# Modal, vehicle and scene changes still cancel the complete gesture.
+		var controls=get_parent().get_node("TouchControls")
+		controls.menu_presses.clear()
+		if controls.overlay: controls.overlay.phone_taps.clear()
 	shoulder.toggle()
 
 
