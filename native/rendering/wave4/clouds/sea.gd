@@ -1,6 +1,7 @@
 extends Node3D
 const SkyShader=preload("../sky/horizon.gdshader")
 const Bank=preload("bank.gdshader")
+const RELIEF: Texture2D = preload("relief.png")
 var dome:MeshInstance3D
 var bank:MeshInstance3D
 var mist:FogVolume
@@ -34,9 +35,12 @@ func build(ultra:bool):
 	dome=_piece(sphere,SkyShader)
 	var sheet:=PlaneMesh.new()
 	sheet.size=Vector2.ONE*2400.
-	sheet.subdivide_width=64 if ultra else 32
+	sheet.subdivide_width=96 if ultra else 56
 	sheet.subdivide_depth=sheet.subdivide_width
 	bank=_piece(sheet,Bank)
+	bank.material_override.set_shader_parameter("loft", RELIEF)
+	# The plane has no native Y thickness: keep displaced crests in the frustum.
+	bank.custom_aabb=AABB(Vector3(-1200,-100,-1200),Vector3(2400,195,2400))
 	bank.hide()
 	if ultra:
 		mist=FogVolume.new()

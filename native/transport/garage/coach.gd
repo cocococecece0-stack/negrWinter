@@ -19,6 +19,7 @@ var spec: Dictionary
 var parts: Dictionary
 var lining: Material = ORMMaterial3D.new()
 var instances: Array[MeshInstance3D]=[]
+var body_finish:=ShaderMaterial.new()
 var distant:=false
 var clock:=0.
 var live: Node3D
@@ -92,7 +93,12 @@ func build(vehicle,model: Dictionary):
 		_detail(reveal,live)
 		if not spec.has("trim_atlas"): lining.cull_mode = BaseMaterial3D.CULL_DISABLED
 	car.paint.cull_mode = BaseMaterial3D.CULL_DISABLED if parts.has(reveal) else BaseMaterial3D.CULL_BACK
-	_part("Coach",car.paint,live)
+	# Preserve authored back-face visibility. All body panels share this one
+	# native PBR pass so damage splits and open doors keep the same finish.
+	body_finish.shader=preload("sheetmetal_double.gdshader") if parts.has(reveal) else preload("sheetmetal.gdshader")
+	body_finish.set_shader_parameter("enamel",car.paint.albedo_color)
+	body_finish.set_shader_parameter("axles",Vector2(spec.front,spec.rear))
+	_part("Coach",body_finish,live)
 	_part("Trim",lining,live)
 	var tag := StandardMaterial3D.new()
 	tag.albedo_texture = load("res://assets/vehicles/hero_v4/M481.png")
@@ -117,7 +123,7 @@ func build(vehicle,model: Dictionary):
 		var group:=Node3D.new()
 		hinge.add_child(group)
 		group.position=-hinge.position
-		_part("Leaf"+s,car.paint,group)
+		_part("Leaf"+s,body_finish,group)
 		_part("Inner"+s,lining,group)
 		_part("Light"+s,car.glass,group)
 		var volume:=Motion._body(hinge,"DoorVolume")
@@ -378,7 +384,7 @@ func _hold():
 		live.add_child(pivot)
 		gates.append(pivot)
 		for key: String in ["Coach","Trim","Panes"]:
-			var mat: Material = car.paint if key=="Coach" else (lining if key=="Trim" else car.glass)
+			var mat: Material = body_finish if key=="Coach" else (lining if key=="Trim" else car.glass)
 			var section := _detail("Gate"+key+("L" if side<0 else "R"),pivot,mat)
 			section.position = -pivot.position
 	_detail("Hold",live)

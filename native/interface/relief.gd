@@ -62,6 +62,15 @@ var strips:MeshInstance3D
 var plate:Texture2D
 const Survey=preload("qa/survey_contract.gd")
 var fallback:=false
+var groves:MultiMeshInstance3D
+var noctis_shell:MeshInstance3D
+
+# Canonical survey-cell centres used by the game itself, not hand-placed
+# pins or a second geography. Only the symbol contrast varies with distance.
+static func north_centres() -> PackedVector2Array:
+	var centres:=PackedVector2Array()
+	for j in 8: centres.append(Vector2(G.P.CENTERS[j])*100.)
+	return centres
 
 func landscape(offset:Vector3,inset:=Rect2()):
 	if not basin:
@@ -75,6 +84,7 @@ func landscape(offset:Vector3,inset:=Rect2()):
 		var ink:=ShaderMaterial.new()
 		ink.shader=preload("terrain.gdshader")
 		ink.set_shader_parameter("base_only",fallback)
+		ink.set_shader_parameter("north_centres",north_centres())
 		if plate: ink.set_shader_parameter("survey",plate)
 		var rect:=Geo.WORLD
 		ink.set_shader_parameter("bounds",Vector4(rect.position.x,rect.position.y,rect.size.x,rect.size.y))
@@ -83,6 +93,15 @@ func landscape(offset:Vector3,inset:=Rect2()):
 			ink.set_shader_parameter("city"+str(j),Vector4(city_rect.position.x,city_rect.position.y,city_rect.end.x,city_rect.end.y))
 		basin.material_override=ink
 		add_child(basin)
+		groves=preload("map_groves.gd").make(plate)
+		if groves: add_child(groves)
+		noctis_shell=MeshInstance3D.new()
+		noctis_shell.mesh=preload("noctis_miniature.res")
+		var photo:=ShaderMaterial.new()
+		photo.shader=preload("map_stone.gdshader")
+		noctis_shell.material_override=photo
+		noctis_shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(noctis_shell)
 		strips=MeshInstance3D.new()
 		strips.mesh=preload("corridors.gd").mesh()
 		var roads:=ShaderMaterial.new()
@@ -117,6 +136,11 @@ func whole(locks:Array):
 				for n in range(0,source.size(),64):
 					buffers[i].append_array(source.slice(n,n+16))
 					count+=1
+			elif lod==3 and k.x==0 and not fallback and anchor_page(k):
+				# Show actual multi-part lots and their crowns around the eight
+				# surveyed district centres, rather than one tooth per grid cell.
+				buffers[i].append_array(source)
+				count+=source.size()/16
 			elif lod==3 and dominants.has(k):
 				for n in dominants[k][i]:
 					if n+16<=source.size():
@@ -125,6 +149,14 @@ func whole(locks:Array):
 			else:
 				buffers[i].append_array(source)
 				count+=source.size()/16
+
+static func anchor_page(k:Vector3i) -> bool:
+	# At most 8 x 2 x 2 pages (400 m each). Test on integer cell bounds,
+	# not on a camera-dependent random selection: no popping while panning.
+	for j in 8:
+		var v:Vector2i=G.P.CENTERS[j]*100
+		if absi(k.y*400+200-v.x)<=200 and absi(k.z*400+200-v.y)<=200: return true
+	return false
 
 func _init():
 	world_3d = World3D.new()
@@ -145,6 +177,7 @@ func _ready():
 	cam.current = true
 	var mat := ShaderMaterial.new()
 	mat.shader=preload("relief.gdshader")
+	mat.set_shader_parameter("north_centres",north_centres())
 	var crown := CylinderMesh.new()
 	crown.radial_segments = 8
 	crown.rings = 0
@@ -226,6 +259,21 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 		for obj in [basin,strips]:
 			obj.scale.y=vertical
 			obj.position.y=-offset_y*vertical
+	if noctis_shell:
+		# The articulated floor diagram still wins on every explicit deck.
+		# For the street and fit, place the actual courts on the real hill.
+		noctis_shell.visible=basin.visible and not flat and (c!=3 or deck<0)
+		if noctis_shell.visible:
+			var shift_city:Vector3=Vector3.ZERO if c==5 else Geo.SHIFT[c]
+			var local_origin:Vector3=G.N.HUB+Geo.SHIFT[3]-shift_city
+			var relief_y:=vertical*lerpf(1.,4.1,smoothstep(4.,12.,density)) if c==5 and r>=1100. else vertical
+			noctis_shell.scale=Vector3(1,relief_y,1)
+			noctis_shell.position=Vector3(local_origin.x,local_origin.y*vertical,local_origin.z)
+	if groves:
+		groves.visible=basin.visible and not flat and c in [0,1,2,5] and r>=700.
+		if groves.visible:
+			groves.scale.y=vertical
+			groves.position=basin.position
 	var metres:=2.*r/size.y
 	var material:ShaderMaterial=batches[0].material_override
 	material.set_shader_parameter("metres",metres)
@@ -233,6 +281,7 @@ func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Arra
 	# rectangles, linked routes and hit-tested ground remain untouched.
 	material.set_shader_parameter("world_relief",c==5 and not flat and r>=1100.)
 	material.set_shader_parameter("world_vertical",vertical)
+	material.set_shader_parameter("north_sheet",c in [0,5] and lod==3 and not flat)
 	for j in 4:
 		var box:Rect2=Geo.CITY[j]
 		material.set_shader_parameter("city"+str(j),Vector4(box.position.x,box.position.y,box.end.x,box.end.y))
@@ -306,6 +355,7 @@ func rebuild(locks: Array):
 		for a in network:
 			block(a.position.x,a.position.y,a.size.x,a.size.y,.18,-.22,ROAD)
 	elif city==3:
+		if level<0: landscape(Geo.SHIFT[3])
 		noctis(locks)
 	else:
 		var area: Rect2 = G.LIMIT[city]
