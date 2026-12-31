@@ -165,11 +165,11 @@
     },
     "assets/skins/v4/citizens/mobile/archive.glb": {
       "joints": 13,
-      "sha256": "e4ec612cdf79c10ca2f461130aa258ee3fd698adcb48094e3ea6b5e23d9d6a61",
+      "sha256": "7b53e2b7473f408d88b52118d000d648dc48f2959bf7537be523d97e9a8675d2",
       "source": "e60e550d3405dd7d663605276e30f714a8cfb095f2a098f79256cc645c3ec1ee",
       "tris": [
         10819,
-        19945
+        20729
       ]
     },
     "assets/skins/v4/citizens/mobile/bakery.glb": {
@@ -201,11 +201,11 @@
     },
     "assets/skins/v4/citizens/mobile/dispatch.glb": {
       "joints": 13,
-      "sha256": "4f86d7188984ba4a925073c8f8caa8eb3c15399b22eb159a1936e180821a13b8",
+      "sha256": "4db5676c4ddebfe9a77e5e1641cb2542cd2e73daa1056169b87b14fc096b833e",
       "source": "feae087f8dd3781498f4dac46bdd177e1d00f004c02b9fe6b934c48801dad98d",
       "tris": [
         9675,
-        18198
+        18354
       ]
     },
     "assets/skins/v4/citizens/mobile/docks.glb": {
@@ -219,11 +219,11 @@
     },
     "assets/skins/v4/citizens/mobile/gallery.glb": {
       "joints": 13,
-      "sha256": "264e5776489ce080159467bdb47e25c2bfae8ac7f6548a1704c7fe0d4ea46d6c",
+      "sha256": "68e1eb263a338ccab2e7ec4df17ab95fa2a72bbdf2c96e0d59a00936d2ac4dc2",
       "source": "4db0894e262926bfcd69528b8962789dfd7de6ff1fdcdee0f19c71f17f5eef6a",
       "tris": [
         9632,
-        19319
+        20507
       ]
     },
     "assets/skins/v4/citizens/mobile/garden.glb": {
@@ -246,11 +246,11 @@
     },
     "assets/skins/v4/citizens/mobile/north12.glb": {
       "joints": 69,
-      "sha256": "2b6ee1266d0b924d4f9790f277f68d2f60addc2531492d72ed7192a38f2ba04f",
+      "sha256": "10a45aff7f5ecfac81857891c54b6c66e0d4189b45a82c7475775f33413dd60f",
       "source": "f1afe63a18322fd896386c1a729c129978253be76e5b1f2ca343886c696c89e9",
       "tris": [
         11035,
-        20798
+        21978
       ]
     },
     "assets/skins/v4/citizens/mobile/relay.glb": {
@@ -273,11 +273,11 @@
     },
     "assets/skins/v4/citizens/pc/archive.glb": {
       "joints": 13,
-      "sha256": "b84ade7105da66928ba40c371bdad4d8bcc73473fb383a11fecf2fc525a6e712",
+      "sha256": "b2ab7edcc503772284d508eb96cc9903948ffd72f8d281ee912abd776aaf6b7f",
       "source": "af051781877cfc40cf3e4b67baa9aea528fb6d4365182d2e11ea8ce702fdda0b",
       "tris": [
         25920,
-        30654
+        31894
       ]
     },
     "assets/skins/v4/citizens/pc/bakery.glb": {
@@ -309,11 +309,11 @@
     },
     "assets/skins/v4/citizens/pc/dispatch.glb": {
       "joints": 13,
-      "sha256": "83a76ce9f52345662f2968a21a55650bc9f64cd74de44021532110abdddf3c63",
+      "sha256": "378ee0c0486ad7cef144f9676d2ec4226e17a11828c969e85f77d57c29cedd8b",
       "source": "4d2246f6f2406439af6c0637a36be4f9e1bde3ba0e29ad00d5a53f384b6527bf",
       "tris": [
         24437,
-        27452
+        27704
       ]
     },
     "assets/skins/v4/citizens/pc/docks.glb": {
@@ -327,11 +327,11 @@
     },
     "assets/skins/v4/citizens/pc/gallery.glb": {
       "joints": 13,
-      "sha256": "2a0e34b8b4a7a8f82538906654e69050e724119013246e4b27fea598724bb73d",
+      "sha256": "c684b54c85e59d9ef0e36619a808fc9079de6136108a93adaa343d09a2501f0c",
       "source": "4cee67429ab9757e2568a7e4c2ba682909f871ad9f2588327e96a58f90aa2b49",
       "tris": [
         23642,
-        30003
+        32151
       ]
     },
     "assets/skins/v4/citizens/pc/garden.glb": {
@@ -354,11 +354,11 @@
     },
     "assets/skins/v4/citizens/pc/north12.glb": {
       "joints": 69,
-      "sha256": "c5982fa283ad8238a2aa5b5d13e6fc90d255c810db0d887b99f02845f1a32239",
+      "sha256": "5044ad7f19a70985071da721358ec66b9edc7cf8e5e6a8c142126b4e892d73d9",
       "source": "6dd0672c23a49f9dafba71fb339b15d8b44786a41d7362356b5442e0698f6d3a",
       "tris": [
         24432,
-        30290
+        32082
       ]
     },
     "assets/skins/v4/citizens/pc/relay.glb": {
@@ -426,92 +426,92 @@
     },
     "assets/skins/v4/mobile/aviator.glb": {
       "joints": 69,
-      "sha256": "c1d4d88dd34c26fcd2cca949a9b9fd783745e797e4e924a8dca0225b17675bb8",
+      "sha256": "78a4caf2a416dab67a4899596e037f0c53ba6871248ad238f47b87ddd4961c44",
       "source": "badfdf21bf316e64935c380338c92c0864a8b98d091890471a567139a988c43d",
       "tris": [
         3417,
-        6343
+        6727
       ]
     },
     "assets/skins/v4/mobile/frost.glb": {
       "joints": 69,
-      "sha256": "7b89cb1560f8ac1bedd91dcc56896233ae52a839bbc0a8985a9443359c45278d",
+      "sha256": "eff5609978165b3730b26a335ddfaad37b16918cbd154e1ead1e5f8669f197bc",
       "source": "23f74bd387dc274f3fc98b30f70672ac05d1fff4852d923c3a2ad8da44974b28",
       "tris": [
         2789,
-        5907
+        6639
       ]
     },
     "assets/skins/v4/mobile/harbor.glb": {
       "joints": 69,
-      "sha256": "71f8ae5d756b6be494786d7d499bdbe7b50f6ffa7ac1d0f6cf4ce298502b8186",
+      "sha256": "3a04f4c3e3fd2e244997dac900c996e642a18d6fbd6178bf7afe46deee224f45",
       "source": "694d16a896130556ded7e17e127a73d750d74d7ad79ab691f1407f225a04eecf",
       "tris": [
         3065,
-        5997
+        6825
       ]
     },
     "assets/skins/v4/mobile/monsoon.glb": {
       "joints": 69,
-      "sha256": "fdf9770b127bfa763e8bd108d3d4fb776b2b33af14da96de0fdd317eb7a5dd8f",
+      "sha256": "9d9029f3e8302fd2fddce79d7cefd989e005461c7e34fdbf06cfe5091e844daf",
       "source": "0c22bcf0e03de20d7bc361f63baf9433e76d171ce9b6624d4175c80fafcc7bba",
       "tris": [
         3121,
-        6143
+        6647
       ]
     },
     "assets/skins/v4/mobile/vesper.glb": {
       "joints": 69,
-      "sha256": "bbd539216c038092a49398959461ad3ecc37c59d4581ddf3b8bd2108b08092ad",
+      "sha256": "7d2e546acc9d5d6c8ca01cb563c82e7fcddb7533b5efc48dcf5260915f429a78",
       "source": "5005206b3ff5d41deefec002c09b9f1cec55d3429792f25a7933e02dd5f711ff",
       "tris": [
         3507,
-        6425
+        6761
       ]
     },
     "assets/skins/v4/pc/aviator.glb": {
       "joints": 69,
-      "sha256": "8a15cd337e2b110167a87c33797d1098293dee32d8d8ac0c0999b992faba4416",
+      "sha256": "de65f8661239ebd65d697177bca31d96846ea30e2170f0c93f55b3a1b759a6f0",
       "source": "ab29b74a33dc782e3ed9bc5b1002061835d5530ce6977c8bee95fc82f3d4db3c",
       "tris": [
         6066,
-        9314
+        9986
       ]
     },
     "assets/skins/v4/pc/frost.glb": {
       "joints": 69,
-      "sha256": "5ca7d78ab0e6c6100ee6c4cba6fe56ba0f895f1a8c10b268eab7fa61a5e2e261",
+      "sha256": "9e0a6ed0419370202906fef5999319ce8689138b134219773e19c44477cd1224",
       "source": "c584d448d24fd81629286567c0eac9ea5fa0cd2d1f17870cb7d81b88001d8c88",
       "tris": [
         5186,
-        8796
+        9948
       ]
     },
     "assets/skins/v4/pc/harbor.glb": {
       "joints": 69,
-      "sha256": "eeb73b404842ebd1c5860eae87f6481532f02db1dbb8739fb1156ee5034815ce",
+      "sha256": "8df33aec11a4943c70e98ca29f00ef5d4ab4b30ca230138204ad05cde53ee639",
       "source": "f6ff2b8cb2ff1318e49a841f1ca6aaa16632641908f1f869cef4f973f493b2cb",
       "tris": [
         5490,
-        8772
+        10260
       ]
     },
     "assets/skins/v4/pc/monsoon.glb": {
       "joints": 69,
-      "sha256": "dff3cdb4df54d2562f4b2454d3250cd53bbbc96e17470692ae431e3cedfbd16d",
+      "sha256": "8bcab7e4abc221df2b890588ae7025f24670ef1f998e9417f06dae53c325286e",
       "source": "2853fa70b0fb2b653b05a8eee706ed5261a6e0507f69ff9373fe0a99995d3bb5",
       "tris": [
         5658,
-        9006
+        9918
       ]
     },
     "assets/skins/v4/pc/vesper.glb": {
       "joints": 69,
-      "sha256": "d08b70d8a9126b245a7953261668e1e524dcdaf28e52f10fe0092d5adb5f8b0b",
+      "sha256": "26348bd5f54023c66ed0a2bdd73c380282660ec8f03399f75bb78097bb2bfd11",
       "source": "1def69773f17576f09103e2bddedac9612d8d8ff23f17ecd9ae86c817e87fbb5",
       "tris": [
         6296,
-        9590
+        10190
       ]
     }
   }

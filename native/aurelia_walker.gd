@@ -248,7 +248,15 @@ func _apply(dt: float):
 	for i in 13:
 		if joints[i]<0: continue
 		var q: Quaternion = sample[i]*basis_to_clip
-		rig.set_bone_pose_rotation(joints[i],q if i==0 else inverse*q)
+		var target := q if i==0 else inverse*q
+		# An authored gesture can end in the same frame the dialogue layer
+		# acquires the arms. Bound the actual angular step, not clip time.
+		# Reverse samples and the Courier's hand IK keep their exact pose.
+		if i>=9 and not is_player and not acting.reversing and dt>0. and pose_updates>1:
+			var source:=rig.get_bone_pose_rotation(joints[i])
+			var angle:=source.angle_to(target)
+			if angle>dt*12.:target=source.slerp(target,dt*12./angle)
+		rig.set_bone_pose_rotation(joints[i],target)
 	rig.set_bone_pose_position(joints[0],sample[13])
 	if settle>=1.:
 		rig.position.y = 0.

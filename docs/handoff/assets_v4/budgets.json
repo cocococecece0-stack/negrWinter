@@ -1524,16 +1524,16 @@
   "assets/skins/v4/citizens/mobile/archive.glb": {
    "flat": 0,
    "joints": 13,
-   "materials": 4,
+   "materials": 6,
    "meshes": 5,
-   "sha256": "e4ec612cdf79c10ca2f461130aa258ee3fd698adcb48094e3ea6b5e23d9d6a61",
+   "sha256": "7b53e2b7473f408d88b52118d000d648dc48f2959bf7537be523d97e9a8675d2",
    "source": "assets/people_v4/mobile/14.glb",
-   "surfaces": 5,
+   "surfaces": 7,
    "tier": "mobile",
-   "tris": 19945,
+   "tris": 20729,
    "uv_flat": 0,
-   "uv_reused": 335,
-   "verts": 11592
+   "uv_reused": 359,
+   "verts": 12063
   },
   "assets/skins/v4/citizens/mobile/bakery.glb": {
    "flat": 0,
@@ -1580,16 +1580,16 @@
   "assets/skins/v4/citizens/mobile/dispatch.glb": {
    "flat": 0,
    "joints": 13,
-   "materials": 3,
+   "materials": 5,
    "meshes": 2,
-   "sha256": "4f86d7188984ba4a925073c8f8caa8eb3c15399b22eb159a1936e180821a13b8",
+   "sha256": "4db5676c4ddebfe9a77e5e1641cb2542cd2e73daa1056169b87b14fc096b833e",
    "source": "assets/people_v4/mobile/10.glb",
-   "surfaces": 3,
+   "surfaces": 5,
    "tier": "mobile",
-   "tris": 18198,
+   "tris": 18354,
    "uv_flat": 0,
    "uv_reused": 282,
-   "verts": 10597
+   "verts": 10702
   },
   "assets/skins/v4/citizens/mobile/docks.glb": {
    "flat": 0,
@@ -1608,16 +1608,16 @@
   "assets/skins/v4/citizens/mobile/gallery.glb": {
    "flat": 0,
    "joints": 13,
-   "materials": 3,
+   "materials": 5,
    "meshes": 3,
-   "sha256": "264e5776489ce080159467bdb47e25c2bfae8ac7f6548a1704c7fe0d4ea46d6c",
+   "sha256": "68e1eb263a338ccab2e7ec4df17ab95fa2a72bbdf2c96e0d59a00936d2ac4dc2",
    "source": "assets/people_v4/mobile/06.glb",
-   "surfaces": 3,
+   "surfaces": 5,
    "tier": "mobile",
-   "tris": 19319,
+   "tris": 20507,
    "uv_flat": 0,
-   "uv_reused": 230,
-   "verts": 11079
+   "uv_reused": 706,
+   "verts": 11849
   },
   "assets/skins/v4/citizens/mobile/garden.glb": {
    "flat": 0,
@@ -1650,16 +1650,16 @@
   "assets/skins/v4/citizens/mobile/north12.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 7,
+   "materials": 10,
    "meshes": 6,
-   "sha256": "2b6ee1266d0b924d4f9790f277f68d2f60addc2531492d72ed7192a38f2ba04f",
+   "sha256": "10a45aff7f5ecfac81857891c54b6c66e0d4189b45a82c7475775f33413dd60f",
    "source": "assets/people_v4/mobile/00.glb",
-   "surfaces": 7,
+   "surfaces": 10,
    "tier": "mobile",
-   "tris": 20798,
+   "tris": 21978,
    "uv_flat": 0,
-   "uv_reused": 559,
-   "verts": 12216
+   "uv_reused": 707,
+   "verts": 12953
   },
   "assets/skins/v4/citizens/mobile/relay.glb": {
    "flat": 0,
@@ -1692,16 +1692,16 @@
   "assets/skins/v4/citizens/pc/archive.glb": {
    "flat": 0,
    "joints": 13,
-   "materials": 4,
+   "materials": 6,
    "meshes": 5,
-   "sha256": "b84ade7105da66928ba40c371bdad4d8bcc73473fb383a11fecf2fc525a6e712",
+   "sha256": "b2ab7edcc503772284d508eb96cc9903948ffd72f8d281ee912abd776aaf6b7f",
    "source": "assets/people_v4/pc/14.glb",
-   "surfaces": 5,
+   "surfaces": 7,
    "tier": "pc",
-   "tris": 30654,
+   "tris": 31894,
    "uv_flat": 0,
-   "uv_reused": 965,
-   "verts": 17934
+   "uv_reused": 1017,
+   "verts": 18667
   },
   "assets/skins/v4/citizens/pc/bakery.glb": {
    "flat": 0,
@@ -1748,16 +1748,16 @@
   "assets/skins/v4/citizens/pc/dispatch.glb": {
    "flat": 0,
    "joints": 13,
-   "materials": 3,
+   "materials": 5,
    "meshes": 2,
-   "sha256": "83a76ce9f52345662f2968a21a55650bc9f64cd74de44021532110abdddf3c63",
+   "sha256": "378ee0c0486ad7cef144f9676d2ec4226e17a11828c969e85f77d57c29cedd8b",
    "source": "assets/people_v4/pc/10.glb",
-   "surfaces": 3,
+   "surfaces": 5,
    "tier": "pc",
-   "tris": 27452,
+   "tris": 27704,
    "uv_flat": 0,
    "uv_reused": 768,
-   "verts": 16147
+   "verts": 16308
   },
   "assets/skins/v4/citizens/pc/docks.glb": {
    "flat": 0,
@@ -1776,16 +1776,16 @@
   "assets/skins/v4/citizens/pc/gallery.glb": {
    "flat": 0,
    "joints": 13,
-   "materials": 3,
+   "materials": 5,
    "meshes": 3,
-   "sha256": "2a0e34b8b4a7a8f82538906654e69050e724119013246e4b27fea598724bb73d",
+   "sha256": "c684b54c85e59d9ef0e36619a808fc9079de6136108a93adaa343d09a2501f0c",
    "source": "assets/people_v4/pc/06.glb",
-   "surfaces": 3,
+   "surfaces": 5,
    "tier": "pc",
-   "tris": 30003,
+   "tris": 32151,
    "uv_flat": 0,
-   "uv_reused": 869,
-   "verts": 17095
+   "uv_reused": 1515,
+   "verts": 18425
   },
   "assets/skins/v4/citizens/pc/garden.glb": {
    "flat": 0,
@@ -1818,16 +1818,16 @@
   "assets/skins/v4/citizens/pc/north12.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 7,
+   "materials": 10,
    "meshes": 6,
-   "sha256": "c5982fa283ad8238a2aa5b5d13e6fc90d255c810db0d887b99f02845f1a32239",
+   "sha256": "5044ad7f19a70985071da721358ec66b9edc7cf8e5e6a8c142126b4e892d73d9",
    "source": "assets/people_v4/pc/00.glb",
-   "surfaces": 7,
+   "surfaces": 10,
    "tier": "pc",
-   "tris": 30290,
+   "tris": 32082,
    "uv_flat": 0,
-   "uv_reused": 1086,
-   "verts": 17769
+   "uv_reused": 1294,
+   "verts": 18859
   },
   "assets/skins/v4/citizens/pc/relay.glb": {
    "flat": 0,
@@ -2042,16 +2042,16 @@
   "assets/skins/v4/mobile/aviator.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 5,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "c1d4d88dd34c26fcd2cca949a9b9fd783745e797e4e924a8dca0225b17675bb8",
+   "sha256": "78a4caf2a416dab67a4899596e037f0c53ba6871248ad238f47b87ddd4961c44",
    "source": "assets/people_v4/mobile/16.glb",
-   "surfaces": 7,
+   "surfaces": 8,
    "tier": "mobile",
-   "tris": 6343,
+   "tris": 6727,
    "uv_flat": 0,
-   "uv_reused": 805,
-   "verts": 4312
+   "uv_reused": 961,
+   "verts": 4550
   },
   "assets/skins/v4/mobile/aviator_fp.glb": {
    "flat": 0,
@@ -2070,16 +2070,16 @@
   "assets/skins/v4/mobile/frost.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "7b89cb1560f8ac1bedd91dcc56896233ae52a839bbc0a8985a9443359c45278d",
+   "sha256": "eff5609978165b3730b26a335ddfaad37b16918cbd154e1ead1e5f8669f197bc",
    "source": "assets/people_v4/mobile/16.glb",
-   "surfaces": 6,
+   "surfaces": 8,
    "tier": "mobile",
-   "tris": 5907,
+   "tris": 6639,
    "uv_flat": 0,
-   "uv_reused": 282,
-   "verts": 3584
+   "uv_reused": 412,
+   "verts": 4060
   },
   "assets/skins/v4/mobile/frost_fp.glb": {
    "flat": 0,
@@ -2126,16 +2126,16 @@
   "assets/skins/v4/mobile/harbor.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "71f8ae5d756b6be494786d7d499bdbe7b50f6ffa7ac1d0f6cf4ce298502b8186",
+   "sha256": "3a04f4c3e3fd2e244997dac900c996e642a18d6fbd6178bf7afe46deee224f45",
    "source": "assets/people_v4/mobile/16.glb",
-   "surfaces": 6,
+   "surfaces": 8,
    "tier": "mobile",
-   "tris": 5997,
+   "tris": 6825,
    "uv_flat": 0,
-   "uv_reused": 509,
-   "verts": 3859
+   "uv_reused": 779,
+   "verts": 4391
   },
   "assets/skins/v4/mobile/harbor_fp.glb": {
    "flat": 0,
@@ -2154,16 +2154,16 @@
   "assets/skins/v4/mobile/monsoon.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "fdf9770b127bfa763e8bd108d3d4fb776b2b33af14da96de0fdd317eb7a5dd8f",
+   "sha256": "9d9029f3e8302fd2fddce79d7cefd989e005461c7e34fdbf06cfe5091e844daf",
    "source": "assets/people_v4/mobile/16.glb",
-   "surfaces": 6,
+   "surfaces": 8,
    "tier": "mobile",
-   "tris": 6143,
+   "tris": 6647,
    "uv_flat": 0,
-   "uv_reused": 426,
-   "verts": 3872
+   "uv_reused": 656,
+   "verts": 4208
   },
   "assets/skins/v4/mobile/monsoon_fp.glb": {
    "flat": 0,
@@ -2238,16 +2238,16 @@
   "assets/skins/v4/mobile/vesper.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 5,
    "meshes": 3,
-   "sha256": "bbd539216c038092a49398959461ad3ecc37c59d4581ddf3b8bd2108b08092ad",
+   "sha256": "7d2e546acc9d5d6c8ca01cb563c82e7fcddb7533b5efc48dcf5260915f429a78",
    "source": "assets/people_v4/mobile/16.glb",
-   "surfaces": 6,
+   "surfaces": 7,
    "tier": "mobile",
-   "tris": 6425,
+   "tris": 6761,
    "uv_flat": 0,
-   "uv_reused": 593,
-   "verts": 4180
+   "uv_reused": 671,
+   "verts": 4390
   },
   "assets/skins/v4/mobile/vesper_fp.glb": {
    "flat": 0,
@@ -2294,16 +2294,16 @@
   "assets/skins/v4/pc/aviator.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 5,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "8a15cd337e2b110167a87c33797d1098293dee32d8d8ac0c0999b992faba4416",
+   "sha256": "de65f8661239ebd65d697177bca31d96846ea30e2170f0c93f55b3a1b759a6f0",
    "source": "assets/people_v4/pc/16.glb",
-   "surfaces": 7,
+   "surfaces": 8,
    "tier": "pc",
-   "tris": 9314,
+   "tris": 9986,
    "uv_flat": 0,
-   "uv_reused": 1071,
-   "verts": 6053
+   "uv_reused": 1335,
+   "verts": 6459
   },
   "assets/skins/v4/pc/aviator_fp.glb": {
    "flat": 0,
@@ -2322,16 +2322,16 @@
   "assets/skins/v4/pc/frost.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "5ca7d78ab0e6c6100ee6c4cba6fe56ba0f895f1a8c10b268eab7fa61a5e2e261",
+   "sha256": "9e0a6ed0419370202906fef5999319ce8689138b134219773e19c44477cd1224",
    "source": "assets/people_v4/pc/16.glb",
-   "surfaces": 6,
+   "surfaces": 8,
    "tier": "pc",
-   "tris": 8796,
+   "tris": 9948,
    "uv_flat": 0,
-   "uv_reused": 366,
-   "verts": 5158
+   "uv_reused": 552,
+   "verts": 5879
   },
   "assets/skins/v4/pc/frost_fp.glb": {
    "flat": 0,
@@ -2378,16 +2378,16 @@
   "assets/skins/v4/pc/harbor.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "eeb73b404842ebd1c5860eae87f6481532f02db1dbb8739fb1156ee5034815ce",
+   "sha256": "8df33aec11a4943c70e98ca29f00ef5d4ab4b30ca230138204ad05cde53ee639",
    "source": "assets/people_v4/pc/16.glb",
-   "surfaces": 6,
+   "surfaces": 8,
    "tier": "pc",
-   "tris": 8772,
+   "tris": 10260,
    "uv_flat": 0,
-   "uv_reused": 593,
-   "verts": 5390
+   "uv_reused": 879,
+   "verts": 6307
   },
   "assets/skins/v4/pc/harbor_fp.glb": {
    "flat": 0,
@@ -2406,16 +2406,16 @@
   "assets/skins/v4/pc/monsoon.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 6,
    "meshes": 3,
-   "sha256": "dff3cdb4df54d2562f4b2454d3250cd53bbbc96e17470692ae431e3cedfbd16d",
+   "sha256": "8bcab7e4abc221df2b890588ae7025f24670ef1f998e9417f06dae53c325286e",
    "source": "assets/people_v4/pc/16.glb",
-   "surfaces": 6,
+   "surfaces": 8,
    "tier": "pc",
-   "tris": 9006,
+   "tris": 9918,
    "uv_flat": 0,
-   "uv_reused": 510,
-   "verts": 5461
+   "uv_reused": 788,
+   "verts": 6035
   },
   "assets/skins/v4/pc/monsoon_fp.glb": {
    "flat": 0,
@@ -2490,16 +2490,16 @@
   "assets/skins/v4/pc/vesper.glb": {
    "flat": 0,
    "joints": 69,
-   "materials": 4,
+   "materials": 5,
    "meshes": 3,
-   "sha256": "d08b70d8a9126b245a7953261668e1e524dcdaf28e52f10fe0092d5adb5f8b0b",
+   "sha256": "26348bd5f54023c66ed0a2bdd73c380282660ec8f03399f75bb78097bb2bfd11",
    "source": "assets/people_v4/pc/16.glb",
-   "surfaces": 6,
+   "surfaces": 7,
    "tier": "pc",
-   "tris": 9590,
+   "tris": 10190,
    "uv_flat": 0,
-   "uv_reused": 747,
-   "verts": 5976
+   "uv_reused": 881,
+   "verts": 6340
   },
   "assets/skins/v4/pc/vesper_fp.glb": {
    "flat": 0,

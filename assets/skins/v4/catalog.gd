@@ -4,6 +4,7 @@ const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
 const SKINS = "res://assets/skins/v4/"
 const BODY = "res://assets/characters/hero_v4/"
 const MAPS = "res://assets/human_v3/maps/"
+const DRAPE = ["Binding6","Field","Oilskin","Utility","Braid","Fold","Wrap"]
 const TIERS = ["mobile","pc","far"]
 const SLOTS = ["visor","gloves","scarf","pack"]
 @export var outfits: Dictionary
@@ -25,7 +26,7 @@ func resolve(key: String, changes := {}) -> Dictionary:
 
 func _fabric(finish: StandardMaterial3D) -> Material:
 	var name: String=finish.resource_name
-	if name in ["Wool","KnitCap","KnitScarf","Webbing"]:
+	if name in DRAPE or name in ["Wool","KnitCap","KnitScarf","Webbing"]:
 		var textile:=ShaderMaterial.new()
 		textile.shader=preload("res://native/human_v3/accessory_fabric.gdshader")
 		for k in {"weave":"trim","fibres":"trim_gl","orm":"trim_orm"}:
@@ -35,7 +36,7 @@ func _fabric(finish: StandardMaterial3D) -> Material:
 			tone=Color("783538") if finish.albedo_color.r>finish.albedo_color.g*1.8 else Color("a88351")
 		textile.set_shader_parameter("tint",tone)
 		textile.set_shader_parameter("threads",Vector2(52,34) if name=="KnitCap" else Vector2(42,78) if name=="Webbing" else Vector2(36,38))
-		textile.set_shader_parameter("knit",.5 if name=="Webbing" else 1.)
+		textile.set_shader_parameter("knit",.18 if name in DRAPE and name not in ["Fold","Wrap"] else .5 if name=="Webbing" else 1.)
 		textile.set_shader_parameter("grain_scale",2.8)
 		return textile
 	var mat = finish.duplicate()
@@ -62,7 +63,7 @@ func _dress(piece: MeshInstance3D, atlas: ShaderMaterial, tier: String):
 		if not finish: continue
 		if finish.resource_name=="Wardrobe":
 			piece.set_surface_override_material(s,atlas)
-		elif tier!="far" and finish.resource_name in ["Canvas","Wool","Outer","Twill","Binding","Heather","KnitCap","KnitScarf","Webbing","RainShell","Welt"]:
+		elif tier!="far" and (finish.resource_name in DRAPE or finish.resource_name in ["Canvas","Wool","Outer","Twill","Binding","Heather","KnitCap","KnitScarf","Webbing","RainShell","Welt"]):
 			piece.set_surface_override_material(s,_fabric(finish))
 
 func _add_piece(skeleton: Skeleton3D, path: String, atlas: ShaderMaterial, tier: String):
