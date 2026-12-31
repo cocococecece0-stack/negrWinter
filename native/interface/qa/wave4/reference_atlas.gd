@@ -55,7 +55,12 @@ func run():
 	await tap(hub.regions.CLOSE.get_center())
 	await press("new")
 	await press("confirm")
-	await frames(7)
+	# Slot loading in the live build awaits frame_post_draw. Our bounded
+	# capture harness disables the continuous render loop on purpose.
+	for i in 40:
+		RenderingServer.force_draw(false)
+		await frames(2)
+		if current_scene and current_scene.ready_to_play and not paused and not current_scene.ui.hub.visible: break
 	game=current_scene
 	assert(game.ready_to_play and not paused and not game.ui.hub.visible)
 	game.command(KEY_M)
