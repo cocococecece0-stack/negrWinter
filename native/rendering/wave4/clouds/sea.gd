@@ -1,0 +1,85 @@
+extends Node3D
+const SkyShader=preload("../sky/horizon.gdshader")
+const Bank=preload("bank.gdshader")
+var dome:MeshInstance3D
+var bank:MeshInstance3D
+var mist:FogVolume
+var passage:=0
+var flow:=Vector2.ZERO
+var grain:Texture2D
+
+func _piece(mesh:Mesh,program:Shader)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	node.mesh=mesh
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat:=ShaderMaterial.new()
+	mat.shader=program
+	mat.set_shader_parameter("detail",grain)
+	node.material_override=mat
+	add_child(node)
+	return node
+
+func build(ultra:bool):
+	var noise:=FastNoiseLite.new()
+	noise.seed=38337
+	noise.frequency=.045
+	noise.fractal_octaves=5
+	var image:=noise.get_seamless_image(256,256)
+	image.generate_mipmaps()
+	grain=ImageTexture.create_from_image(image)
+	var sphere:=SphereMesh.new()
+	sphere.radial_segments=32
+	sphere.rings=16
+	dome=_piece(sphere,SkyShader)
+	var sheet:=PlaneMesh.new()
+	sheet.size=Vector2.ONE*2400.
+	sheet.subdivide_width=64 if ultra else 32
+	sheet.subdivide_depth=sheet.subdivide_width
+	bank=_piece(sheet,Bank)
+	bank.hide()
+	if ultra:
+		mist=FogVolume.new()
+		mist.material=FogMaterial.new()
+		mist.material.density=.022
+		mist.material.albedo=Color("ecd5ce")
+		mist.material.edge_fade=.29
+		mist.size=Vector3(118,16,118)
+		mist.hide()
+		add_child(mist)
+
+func draw(d,cam:Camera3D,dt:float,reset:bool):
+	var l=d.light
+	var m:Dictionary=l.mix_state
+	var eye:=cam.global_position
+	var altitude:float=eye.y-l.camera_height
+	var highlands:bool=l.source.region in ["ATLAS","NOCTIS"]
+	var next:=1 if altitude>7. else (-1 if altitude< -7. else passage)
+	if next and passage and next!=passage and not reset and not d.photo.token and highlands:
+		d.cloud_layer_crossed.emit(next==1)
+	passage=next if highlands else 0
+	flow=(flow+l.wind*dt*.00054).posmod(1.)
+	dome.global_position=eye
+	dome.visible=d.omit!="sky"
+	bank.visible=d.omit!="clouds" and highlands and m.deck>.004
+	var s:ShaderMaterial=dome.material_override
+	s.set_shader_parameter("weather",Vector4(m.air.x,m.phase,m.density,m.pollution))
+	s.set_shader_parameter("rare",Vector4(m.aurora,m.eclipse,m.moon,m.comet))
+	s.set_shader_parameter("optics",Vector2(m.halo,m.rainbow))
+	s.set_shader_parameter("moment",l.seconds)
+	s.set_shader_parameter("apex",m.top)
+	for node in [dome,bank]:
+		if node.visible:
+			var mat:ShaderMaterial=node.material_override
+			mat.set_shader_parameter("high",m.above)
+			mat.set_shader_parameter("rim",m.edge)
+			mat.set_shader_parameter("sun",m.sun.normalized())
+			mat.set_shader_parameter("drift",flow)
+	if bank.visible:
+		bank.global_position=Vector3(eye.x,l.camera_height,eye.z)
+		bank.material_override.set_shader_parameter("origin_xz",Vector2(l.source.address.x,l.source.address.z))
+		bank.material_override.set_shader_parameter("deck",m.deck)
+		bank.material_override.set_shader_parameter("visibility",minf(1200.,cam.far))
+	if mist:
+		var env:Environment=d.host.weather_environment.environment if d.climate else d.host.env
+		mist.visible=bank.visible and env.volumetric_fog_enabled and absf(altitude)<48.
+		mist.global_position=bank.global_position

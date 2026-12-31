@@ -1,0 +1,63 @@
+shader_type spatial;
+render_mode unshaded,cull_disabled,depth_draw_never,blend_add,shadows_disabled;
+#include "res://assets/rendering_v4/accents.gdshaderinc"
+uniform int motif=0;
+uniform vec3 end_point;
+uniform float age=0.;
+uniform float gain=.55;
+
+void vertex() {
+	float u=UV.x;
+	float side=UV.y*2.-1.;
+	float a=u*6.2831853;
+	float pulse=sin(age*3.14159);
+	vec3 eye=INV_VIEW_MATRIX[3].xyz-MODEL_MATRIX[3].xyz;
+	if(motif<=1){
+		vec3 d=normalize(end_point+vec3(.00001));
+		vec3 across=cross(d,normalize(eye+vec3(.001)));
+		across=normalize(across+vec3(.0001,.00012,0.));
+		vec3 up=cross(across,d);
+		float t=u;
+		if(motif==1) {
+			float head=age*age;
+			t=max(0.,head-(1.-u)*.21);
+			VERTEX=t*end_point+across*side*mix(.06,.82,u)+up*.09*sin(a*2.+age*5.);
+		} else {
+			float flex=min(1.,length(end_point)*.073)*sin(3.14159*u);
+			float knot=sin(17.*a+.5*age)*.111+sin(5.*a+age)*.245;
+			VERTEX=t*end_point+across*(side*.145*(1.-age*.6)+knot*flex)+up*(sin(7.*a+age)*.163*flex);
+		}
+	} else {
+		float radius=mix(.14,1.31,1.-pow(1.-age,3.));
+		float width=.137;
+		if(motif==3 || motif==4) {
+			float t=motif==3 ? age : 1.-age;
+			radius=3.44*(.04+.96*smoothstep(.0,.8,t))+.038*sin(8.*a-3.*age);
+			width=.16+.084*pulse;
+		}
+		if(motif==5 || motif==6) {
+			float span=motif==6 ? 12. : 4.1;
+			radius=.18+span*pow(1.-age,1.6);
+			vec2 ground=vec2(cos(a),sin(a))*(radius+.21*side);
+			VERTEX=vec3(ground.x,.09+.13*pulse+.044*sin(6.*a+age*6.),ground.y);
+		} else {
+			VERTEX=vec3(vec2(cos(a),sin(a))*(radius+side*width),.074*sin(5.*a+2.*age));
+		}
+	}
+}
+
+void fragment() {
+	float edge=1.-abs(2.*UV.y-1.);
+	float band=edge*edge*(.54+.46*smoothstep(.34,.91,edge));
+	float fade=smoothstep(.0,.09,age)*(1.-smoothstep(.55,1.,age));
+	vec3 pigment=(motif==1 || motif==2) ? RV_COPPER : RV_COLD;
+	if(motif==1) band*=UV.x*UV.x;
+	if(motif==0) band*=smoothstep(.0,.14,UV.x)*(1.-smoothstep(.89,1.,UV.x));
+	if(motif>=3) {
+		float trail=.68+.29*cos(37.699*UV.x-age*4.);
+		pigment=mix(pigment,RV_GOLD,.39*trail);
+		band*=trail;
+	}
+	ALBEDO=pigment*gain*1.66;
+	ALPHA=clamp(band*fade,.0,.87);
+}
