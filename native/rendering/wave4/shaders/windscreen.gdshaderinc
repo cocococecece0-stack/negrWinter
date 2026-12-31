@@ -2,8 +2,8 @@
 if(h>-.036 && h<.94 && abs(plane)<.19 && abs(point.x)<.94){
 	vec2 pane=vec2(rel.x,h);
 	float wipe=max(swept(pane-rv_joints.xy),swept(pane-rv_joints.zw));
-	float rim=max(smoothstep(.54,.86,abs(point.x)),max(1.-smoothstep(.0,.104,h),smoothstep(.68,.84,h)));
-	float film=wet*(1.-wipe);
+	float rim=max(smoothstep(.48,.807,abs(point.x)),max(1.-smoothstep(.025,.159,h),smoothstep(.436,.69,h)));
+	float film=max(wet,rv_air.y*.86)*(1.-wipe);
 	float inside=rv_inside ? 1. : .0;
 	float focus=1.-smoothstep(.009,.051,length(fwidth(pane)));
 	// Each rivulet slips at a different rate. Gravity is tangent to the glazing.
@@ -23,7 +23,7 @@ if(h>-.036 && h<.94 && abs(plane)<.19 && abs(point.x)<.94){
 	NORMAL=normalize(NORMAL+vec3(o.x,-o.y,0.)*bead*.86);
 	ROUGHNESS=mix(.101-.042*film,.61,clamp(frost+slush*.23,0.,1.));
 	ALBEDO=mix(vec3(.138,.209,.222),vec3(.49,.648,.727),frost)+vec3(.13,.115,.089)*slush;
-	EMISSION+=mix(rv_horizon,rv_tint,.44)*(.29*shine+.038*bead+.24*frost);
+	EMISSION+=mix(rv_horizon,rv_tint,.44)*(.29*shine+.038*bead+.454*frost);
 	ALPHA=clamp(.135-.052*inside+.029*film+.139*bead+.55*frost+.09*slush,.072,.63);
 	SPECULAR=mix(.43,.213,inside);
 }

@@ -31,7 +31,7 @@ const DOMAINS := {
 	"north/elevation":"facade","facades/elevation":"facade","aurelia_art/tower":"facade",
 	"morozov_blocks":"facade","assets/noctis/night":"bronze",
 	"aurelia_art/avenue":"road","morozov_paving":"snow","xinhai_paving":"road",
-	"xinhai_surfaces/water_mobile":"water","xinhai_canal":"water","country/sea":"delta",
+	"xinhai_surfaces/water_fast":"water","xinhai_surfaces/water_mobile":"water","xinhai_canal":"water","country/sea":"delta",
 	"aurelia_canopy":"foliage","morozov_bank":"bank","morozov_fir":"foliage","vegetation/myrtle":"foliage","country/crown":"foliage",
 	"aurelia_art/automotive":"vehicle","morozov_winter/parked":"vehicle","transport/cloth":"cloth"
 }
@@ -240,12 +240,19 @@ func derive(src:Shader, domain:String) -> Shader:
 				# remap. Preserve local hollows and the actual horizon gradient.
 				tail+="""
 				float xh_film=rv_wet*rv_near*rv_open;
-				float xh_sheet=xh_film*max(1.-smoothstep(.16,.46,rough),rv_basin*.79);
+				float xh_sheet=xh_film*max(1.-smoothstep(.118,.255,rough),rv_basin*.74);
+				// The quay walls occlude the bright sky at grazing angles.
+				float xh_slot=1.-smoothstep(10.,20.,abs(world.z));
+				float xh_reach=1.-smoothstep(.034,.32,abs(NORMAL_MAP.y-.5));
 				float xh_facing=clamp(dot(NORMAL,VIEW)+.31*(bump.x-.5),0.,1.);
 				float xh_edge=pow(1.-xh_facing,4.);
 				ROUGHNESS=mix(ROUGHNESS,.082+.041*rv_grit,xh_sheet);
-				ALBEDO*=1.-.24*xh_sheet;
-				EMISSION+=mix(horizon,zenith,xh_facing)*(.045+.57*xh_edge)*xh_sheet;
+				ALBEDO*=1.-.22*xh_sheet;
+				ALBEDO/=1.+.53*max(ALBEDO.r,max(ALBEDO.g,ALBEDO.b))*rv_top;
+				SPECULAR=mix(SPECULAR,.34,xh_film);
+				ROUGHNESS+=.067*(1.-xh_slot)*xh_film*(1.-xh_sheet);
+				EMISSION*=.73;
+				EMISSION+=mix(rv_horizon,rv_apex,xh_facing)*(.02+.118*xh_edge)*xh_sheet*xh_reach*(.33+.67*xh_slot);
 				NORMAL_MAP_DEPTH*=1.-.58*xh_sheet;
 				"""
 			if domain=="snow" and skip!="snow": tail+="\n"+SNOW.code
@@ -255,7 +262,13 @@ func derive(src:Shader, domain:String) -> Shader:
 				ROUGHNESS=mix(mix(.73,.946,rv_grain),max(.092,ROUGHNESS),max(ice,thaw));
 				ALBEDO*=mix(vec3(.89,.925,.965),vec3(.66,.61,.56),silt*.43);
 				NORMAL_MAP_DEPTH*=mix(.97,.42,smoothstep(16.,53.,length(VERTEX)));"""
-		"water": tail+=WATER.code
+		"water":
+			# MSAA-safe, fast and traced paths share the same wave phase.
+			# Keep vessel/contact motion on the simulation clock. Only the
+			# small circular rain impacts pause with the airborne droplets.
+			code=code.replace("world_film.x","rv_air.y").replace("TIME*1.38","rv_seconds*1.38")
+			code=code.replace("dot(world_wind,","dot(WindVector,").replace("length(world_wind)","length(WindVector)")
+			tail+=WATER.code
 		"delta": tail+="ROUGHNESS=mix(.158,.28,rv_air.y); ALBEDO=mix(ALBEDO,vec3(.27,.36,.4),rv_ice*.58); NORMAL_MAP_DEPTH*=1.-rv_ice*.79;"
 		"foliage":
 			tail+=LEAVES.code
@@ -321,7 +334,7 @@ func derive(src:Shader, domain:String) -> Shader:
 			output=output.replace("rv_n*.5+.5","vec3(NORMAL_MAP.xy,sqrt(max(0.,1.-dot(NORMAL_MAP.xy*2.-1.,NORMAL_MAP.xy*2.-1.)))*.5+.5)")
 		tail+="\n"+output
 	# Insert before vertex() for variants that consume wind there.
-	var pos:=code.find("void vertex")
+	var pos:=code.find("vec3 wind_swell") if domain=="water" else code.find("void vertex")
 	if pos<0: pos=code.find("void fragment")
 	code=code.insert(code.rfind("}"),"\n"+tail+"\n").insert(pos,head+"\n")
 	var built:=Shader.new()
@@ -470,7 +483,7 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			var centre:float=(a.x+b.x)*.5
 			send(rec,"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
 			send(rec,"rv_inside",car.cockpit)
-			send(rec,"rv_frost",(1.-smoothstep(-20.,.2,data.temp))*(.62 if car.occupied else 1.))
+			send(rec,"rv_frost",(1.-smoothstep(-18.,1.,data.temp))*(.81 if car.occupied else 1.))
 		if rec.domain=="cabin":
 			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
 		if rec.domain in ["snow","road","coat","water","bronze","causeway","plaza","screen"]:

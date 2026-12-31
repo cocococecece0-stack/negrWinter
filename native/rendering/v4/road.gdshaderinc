@@ -18,11 +18,15 @@ vec2 rv_fr=smoothstep(vec2(0.),vec2(1.),fract(rv_tile));
 float rv_sag=mix(mix(rv_seed(rv_id),rv_seed(rv_id+vec2(1.,0.)),rv_fr.x),
 	mix(rv_seed(rv_id+vec2(0.,1.)),rv_seed(rv_id+vec2(1.)),rv_fr.x),rv_fr.y);
 float rv_scan=ROUGHNESS;
-float rv_flood=1.-smoothstep(.13,.36,rv_scan);
+float rv_flood=1.-smoothstep(.111,.267,rv_scan);
 float rv_basin=smoothstep(.61,.92,rv_sag*.8+(1.-AO)*.41+.18*rv_wet-.16*rv_grit);
 float rv_pool=rv_mask.r*max(rv_basin,rv_flood)*rv_wet*rv_open;
-float rv_stone=clamp(rv_scan*.64+.083*rv_grit,.30,.61);
-ROUGHNESS=mix(mix(rv_scan,rv_stone,rv_wet),.071+.058*rv_grit,rv_pool);
+float rv_stone=clamp(rv_scan*.76+.114*rv_grit,.402,.632);
+ROUGHNESS=mix(mix(rv_scan,rv_stone,rv_wet),.079+.059*rv_grit,rv_pool);
+// A sky return at the horizon is not an unoccluded white hemisphere.
+// Restrict this replacement to wet surfaces, preserving the donor BRDF.
+vec3 rv_bounce=mix(rv_horizon,rv_apex,clamp(dot(rv_n,mat3(INV_VIEW_MATRIX)*VIEW),0.,1.));
+RADIANCE=vec4(rv_bounce*(.37+.23*rv_open),rv_wet*(.71-.33*rv_pool));
 ALBEDO*=1.-rv_wet*(.106+.074*rv_sag+.115*rv_pool)-.09*rv_mask.b;
 NORMAL_MAP_DEPTH*=1.-.77*rv_pool;
 SPECULAR=mix(SPECULAR,.49,.72*rv_wet);

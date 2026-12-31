@@ -172,7 +172,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.fill+=.132*result.phase
 	result.ambient=result.ambient.lerp(Color("b4bed0"),.22*result.phase)
 	result.exposure+=.044*result.phase
-	result.energy*=lerpf(1.07,.89,air.x)
+	result.energy*=lerpf(.935,.89,air.x)
 	result.key=result.key.lerp(Color("ffcc84"),uplight*(.24+.61*breaks))
 	var weights=source.projection.get("region_weights")
 	if weights is Dictionary:
@@ -238,7 +238,12 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		instant=false
 	else:
 		for k in data:
-			var rapid:bool=(k in ["wind","gust"] and not forecast and not source.front) or k in ["above","deck","cloud","under"] or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
+			# The envelope is already a smooth function of distance in metres.
+			# A second weather tween makes a fast crossing trail the camera.
+			if k in ["deck","above","cloud"]:
+				mix_state[k]=data[k]
+				continue
+			var rapid:bool=(k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice

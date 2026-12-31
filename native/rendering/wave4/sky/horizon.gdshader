@@ -60,25 +60,26 @@ void fragment(){
 	// Intersect two curved strata. Varying optical path and derivative
 	// filtering prevent a row of repeated high-frequency horizon bands.
 	vec2 p=d.xz/(sqrt(alt*alt+.087)+alt);
-	vec2 q=p*.53+air_origin-drift;
-	vec2 upper=p*.89+air_origin*.61-drift*.76;
+	vec2 q=p*.286+air_origin-drift;
+	vec2 upper=p*.57+air_origin*.61-drift*.76;
 	vec2 warp=vec2(texture(detail,q*.42).r,texture(detail,q.yx*.49+.38).r)-.5;
-	q+=.116*warp;
-	float low=texture(detail,q).r;
+	q+=.058*warp;
+	float low=texture(detail,q,1.15).r;
 	float mid=texture(detail,vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x)*2.71+.21*drift).r;
 	float high_air=texture(detail,upper+.093*warp).r;
-	float h=low*.66+mid*.24+high_air*.10;
-	float base=.716-.397*weather.x;
-	float cloud=smoothstep(base-.035,base+.145,h);
-	float sunlight=texture(detail,q+sun.xz*.031).r;
-	float shade=clamp(.48+(low-sunlight)*2.28+.56*(h-base),.0,1.);
+	float h=low*.77+mid*.155+high_air*.075;
+	float base=.696-.387*weather.x+.058*high;
+	float cloud=smoothstep(base-.065,base+.172,h);
+	float sunlight=texture(detail,q+sun.xz*.016,1.15).r;
+	float shade=clamp(.473+(low-sunlight)*1.14+.29*(h-base),.14,.93);
 	float back=(1.-night)*exp(-radius*3.4);
 	float silver=cloud*(1.-smoothstep(base+.033,base+.208,h));
 	vec3 body=mix(apex*.41+rim*.155,rim*1.13,shade);
 	body+=vec3(1.,.592,.285)*back*(.136+.31*shade+.59*silver);
 	float veil=smoothstep(.51,.768,high_air+warp.y*.104)*cirrus;
 	sky=mix(sky,mix(apex,rim,.76),.42*veil);
-	sky=mix(sky,body,cloud*(.28+.71*weather.z));
+	body=mix(body,mix(apex,rim,.52),.33*night);
+	sky=mix(sky,body,cloud*(.28+.71*weather.z)*(1.-.58*high));
 	sky=mix(sky,rim,(1.-smoothstep(.0,.132,alt))*(.37+.32*weather.x));
 	if(chrono>.002){
 		float vein=abs(low+.23*mid-.612+.04*sin(moment*.49));
