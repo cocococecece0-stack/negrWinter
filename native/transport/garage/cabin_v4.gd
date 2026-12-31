@@ -2,6 +2,7 @@ extends RefCounted
 ## Secondary views read actual hinge, mask and speed. No audio players or save state.
 signal cabin_event(kind:StringName,state:Dictionary)
 var cup:Node3D
+var cradle:MeshInstance3D
 var steam:CPUParticles3D
 var last:=[]
 var serial:=0
@@ -71,6 +72,7 @@ static func vessel()->ArrayMesh:
 
 func install(coach):
 	var g=coach.instrument
+	if coach.cockpit_finish:cradle=preload("cradle.gd").attach(coach)
 	cup=MeshInstance3D.new()
 	cup.name="TravelCup"
 	cup.mesh=vessel()
@@ -111,8 +113,9 @@ func snapshot(coach)->Dictionary:
 	return {"version":1,"vehicle_id":"garage."+str(c.spec.key),"physics_tick":Engine.get_physics_frames(),
 		"occupied":c.occupied,"cockpit":c.cockpit,"speed_mps":c.velocity,"steering":c.steering,
 		"door_side":int(c.swinging),"rear_travel_m":coach.travel,"case_strapped":c.strapped,
-		"shelter":coach.covered,"wet":c.damp,"film":coach.film,"wiper_rad":c.sweep,
-		"beam":c.high_beam,"brake":c.handling.braking,"surface":c.road_contact,
+		"shelter":coach.covered,"wet":c.damp,"film":coach.film,"frost":coach.frost,"wiper_rad":c.sweep,
+		"motor_on":c.handling.motor_on,"rpm":c.handling.rpm,"gear":c.handling.gear,
+		"slip_rad":c.handling.slip,"yielding":c.handling.yielding,"beam":c.high_beam,"brake":c.handling.braking,"surface":c.road_contact,
 		"seat_m":c.spec.seat,"eye_m":c.spec.eye,"wheel_m":c.spec.column,"hinge_m":c.spec.hinge}
 
 func sample(coach,dt:float):
@@ -120,6 +123,7 @@ func sample(coach,dt:float):
 	var allow:bool=c.occupied and not c.swinging and c.cockpit
 	lens(coach,allow)
 	if allow and not cup:install(coach)
+	if cradle:cradle.visible=allow and not coach.distant
 	if cup:
 		cup.visible=c.occupied and not coach.distant
 		steam.emitting=allow and c.damp
@@ -128,8 +132,8 @@ func sample(coach,dt:float):
 	if tick==last_tick:return
 	last_tick=tick
 	elapsed+=dt
-	var current:=[c.occupied,c.swinging,coach.covered,c.damp and not coach.covered,c.high_beam]
-	var labels:=[&"seat",&"door",&"cabin_shelter",&"wiper",&"beam"]
+	var current:=[c.occupied,c.swinging,coach.covered,c.damp and not coach.covered,c.high_beam,c.handling.motor_on]
+	var labels:=[&"seat",&"door",&"cabin_shelter",&"wiper",&"beam",&"ignition"]
 	for i in labels.size():
 		if last and last[i]!=current[i]:publish(coach,labels[i])
 	last=current

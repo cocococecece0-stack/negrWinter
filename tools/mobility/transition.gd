@@ -76,7 +76,10 @@ func _run():
 	game.music.stop()
 	car = game.car
 	assert(car.occupied and car.cockpit and car.spec.key=="courier" and car.velocity==0.)
-	assert(car.position.distance_to(at)<.003 and car.coach.driver.visible)
+	var motion=game.get_node("MotionV2")
+	motion._physics_process(1./30.)
+	assert(car.position.distance_to(at)<.003 and motion.body.actor.is_visible_in_tree())
+	assert(motion.driver.model==car.spec.key and motion.body.last_mode==2 and not car.coach.driver)
 	game.ui.toggle("")
 	game.command(KEY_E)
 	for i in 36: game.move(1./30.)

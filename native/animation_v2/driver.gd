@@ -11,6 +11,9 @@ var error:=0.
 var stage:="outside"
 var last_angle:=INF
 var last_heave:=0.
+var boot_error:=0.
+const TOE:=Vector3(0.,-.066,-.165)
+const PAD:=Vector3(0.,-.13,.074)
 
 func reset():
 	model=""
@@ -115,9 +118,30 @@ func _rim(angle:float,side:float,compact:bool,radius:float)->Vector3:
 		grip-=side*.115*(1.-swap)
 	return Basis(Vector3.BACK,grip)*Vector3(side*radius,height,depth+.016*sin(PI*swap))
 
+# In chassis space the existing sole and pedal share one contact point.
+# The pedal arcs toward the firewall, the ankle follows and the knee bends
+# outward on the same side as the hip. This leaves both hands on the rim.
+func _footwell(car,p:Array,i:int):
+	var leg:=3+i*3
+	var side:=-1. if i==0 else 1.
+	var lever:Node3D=car.pedals[i]
+	var pad:=lever.transform*PAD
+	var hip:Vector3=p[13]+Legs.Rig.ANCHORS[leg]-Legs.Rig.ANCHORS[0]
+	var boot:=Quaternion(Vector3.RIGHT,.27+lever.rotation.x*.63)
+	var reach:=(pad-boot*TOE-hip).limit_length(Legs.THIGH.length()+Legs.SHIN.length()-.001)
+	var ankle:=hip+reach
+	var pole:float=car.coach.FOOTWELL[car.spec.key].z
+	var knee:=Legs.bend(hip,ankle,Vector3(pole*side,1.,-.35),Legs.THIGH.length(),Legs.SHIN.length())
+	var upper:=Quaternion(Legs.THIGH.normalized(),(knee-hip).normalized())
+	var lower:=Quaternion(Legs.SHIN.normalized(),(ankle-knee).normalized())
+	p[leg]=upper
+	p[leg+1]=upper.inverse()*lower
+	p[leg+2]=lower.inverse()*boot
+	boot_error=maxf(boot_error,(Legs.ankle(p,leg)+boot*TOE).distance_to(pad))
+
 func seated(car,p:Array):
 	var spec:Dictionary=car.spec
-	var high:=style=="raised"
+	boot_error=0.
 	var compact:=style=="forward"
 	var tilt:=.018 if compact else clampf((spec.eye.z-spec.column.z-.465)*1.75-.084,-.15,.032)
 	p[13]=spec.seat+Vector3(0,.302,-.025)
@@ -128,11 +152,7 @@ func seated(car,p:Array):
 	var radius:float=car.coach.parts.Steer.get_aabb().size.x*.46
 	error=0.
 	for i in 2:
-		var leg:=3+i*3
-		var flex:=1.49 if high else 1.72 if compact else clampf(1.98-.62*spec.seat.y,1.58,1.87)
-		p[leg]=Quaternion(Vector3.RIGHT,flex)
-		p[leg+1]=Quaternion(Vector3.RIGHT,(.33 if high else .6)-flex)
-		p[leg+2]=Quaternion.IDENTITY
+		_footwell(car,p,i)
 		var side:=-1. if i==0 else 1.
 		var shoulder:Vector3=p[13]+Vector3.UP*.08+p[1]*Vector3(side*.247,.374,0)
 		var contact:=_rim(angle,side,compact,radius)

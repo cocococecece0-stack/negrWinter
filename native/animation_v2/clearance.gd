@@ -188,6 +188,9 @@ func pacific(game,space:PhysicsDirectSpaceState3D,dt:float,sway:Vector2):
 		at=at.interpolate_with(from_pose,smoothstep(0.,1.,blend))
 	last_output=at.origin
 	display(source,at,.036 if inside or blend>0. else source.near)
+	# MotionV2 hands rendering to the safety proxy during normal driving.
+	# Preserve the borrowed camera and apply the calibrated lens only here.
+	if inside and car.coach.cockpit_finish: proxy.fov=car.coach.cabin.fov_for(car.spec.key)
 
 func airborne(p,space:PhysicsDirectSpaceState3D,dt:float)->int:
 	var eye:Camera3D=p.camera

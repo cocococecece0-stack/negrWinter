@@ -1,4 +1,9 @@
 extends SceneTree
+# Canopy.covers_step needs both a real physics space and a room owner,
+# even for the independent, stationary contact-classifier probe below.
+class ContactHost extends Node3D:
+	var player:={"interior_world":null}
+
 ## Contact is derived from road state, rain on glass from overhead clearance.
 func _initialize(): call_deferred("_run")
 
@@ -67,6 +72,9 @@ func _run():
 	# These two nodes are normally parented by Climate._ready().
 	climate.add_child(climate.spray)
 	climate.add_child(climate.sound)
+	var exterior:=ContactHost.new()
+	root.add_child(exterior)
+	climate.scene=exterior
 	climate.contact.region = 0
 	car.climate = climate
 	car.occupied = true
@@ -79,6 +87,7 @@ func _run():
 		assert(car.road_contact==expected)
 	car.climate = null
 	climate.free()
+	exterior.free()
 	game.free()
 	for i in 5: await process_frame
 	OS.delay_msec(150)

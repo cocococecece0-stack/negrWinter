@@ -198,6 +198,7 @@ var fabric: ShaderMaterial
 var screen := ShaderMaterial.new()
 var last_speed := -1
 var film := 0.
+var frost:=0.
 var instrument: MeshInstance3D
 var shutter: AudioStreamPlayer3D
 
@@ -231,6 +232,15 @@ func _maps(far: bool):
 	for plate in ["diff","nor_gl","arm"]:
 		fabric.set_shader_parameter(plate,null if far else Atlas.vram_plate("res://assets/interior_world/"+plate+".jpg",plate=="nor_gl"))
 
+# Pad drop from seated hips, projection forward of column, lateral knee pole.
+# Measured against each Trim, in metres except the dimensionless pole.
+const FOOTWELL:={
+	"pacific":Vector3(.108,.56,.58), "saloon":Vector3(.064,.46,.67),
+	"courier":Vector3(.306,.22,.58), "country":Vector3(.126,.50,.58),
+	"swiftlet":Vector3(.162,.10,.58), "livery":Vector3(.048,.26,1.),
+	"porter":Vector3(.064,.36,1.), "vector":Vector3(.048,.28,1.),
+}
+
 func _instruments():
 	var rods=preload("res://native/coupe_model.gd").new()
 	rods.car=car
@@ -250,7 +260,10 @@ func _instruments():
 		projector.visibility_range_end = 24.
 		var pedal := _detail("BrakePedal" if side<0 else "Throttle",live)
 		car.pedals.append(pedal)
-		pedal.position=axis+Vector3(side*.079,-.298,-.18)
+		# Pedal mesh origin is the suspended hinge, 13 cm above its pad.
+		# Place the pad in the footwell, not at the steering column height.
+		var footwell:Vector3=FOOTWELL[spec.key]
+		pedal.position=Vector3(axis.x+side*.096,spec.seat.y+.302-footwell.x+.13,axis.z-footwell.y)
 		var axis_node:=Node3D.new()
 		axis_node.position=spec.blade*Vector3(side,1.,1.)+Vector3.RIGHT*.132
 		axis_node.rotation.x=spec.slope
@@ -304,6 +317,16 @@ func sync(dt: float):
 		if absf(fuel-cockpit_last_fuel)>.001:
 			cockpit_finish.set_shader_parameter("fuel",fuel)
 			cockpit_last_fuel=fuel
+	# A thin edge fringe survives a stroke while the visible centre clears.
+	# Only read existing climate and wheel state. No independent weather clock.
+	var freezing:bool=car.road_contact in [car.Handling.Road.SNOW,car.Handling.Road.ICE]
+	if is_instance_valid(car.climate):freezing=car.climate.state.temperature<-.5
+	if not distant and (freezing or frost>0.):
+		var cold:float=1. if freezing and car.damp and not covered else 0.
+		var level:=move_toward(frost,cold,dt*(.24 if cold>0. else .49))
+		if level!=frost:
+			frost=level
+			screen.set_shader_parameter("frost",level)
 	if car.damp or film>0.:
 		film = move_toward(film,1. if car.damp and not covered else 0.,dt*(1.4 if car.damp and not covered else .48))
 		screen.set_shader_parameter("wet",film)

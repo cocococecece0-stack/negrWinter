@@ -61,7 +61,10 @@ func _release_view():
 	motion.overlays.clear()
 	motion.feet.reset()
 	driver.reset()
-	safety.reset()
+	# Keep the swept proxy current until the resumed frame has a safe arm.
+	safety.arm=INF
+	safety.blend=0.
+	safety.last_output=Vector3.INF
 
 func configure(options:Dictionary):
 	sensitivity=clampf(options.get("sensitivity",sensitivity),.2,3.)

@@ -60,6 +60,7 @@ func test(body,p:Vector3,yaw:float,spec:Dictionary,from:Vector3,sweep:bool)->boo
 
 func door_clear(body,side:int)->bool:
 	if side not in [-1,1]: return false
+	body.car.walkers.scan(body.global_position,0.)
 	var spec:Dictionary=body.car.spec
 	var hinge:Vector3=spec.hinge*Vector3(side,1,1)
 	var base:=Transform3D(Basis(Vector3.UP,body.car.heading),body.global_position)
@@ -70,4 +71,6 @@ func door_clear(body,side:int)->bool:
 		var turn:=Basis(Vector3.UP,side*.98*n/7.)
 		handle.transform=base*Transform3D(turn,hinge+turn*Vector3(-.044*side,.13,spec.width*.5))
 		if not space.intersect_shape(handle,1).is_empty(): return reject("door")
+		for z in [-.4,0.,.4]:
+			if body.car.walkers.blocks(handle.transform*Vector3(0.,0.,spec.width*z),.19):return reject("walker")
 	return true
