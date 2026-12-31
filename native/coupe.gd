@@ -4,6 +4,7 @@ extends Node3D
 const Handling = preload("res://native/transport/handling.gd")
 const Coach = preload("res://native/transport/garage/coach.gd")
 const Catalog = preload("res://native/transport/garage/catalog.gd")
+var hold:=preload("transport/vehicle_registry/hold.gd").new()
 var registry:=preload("transport/vehicle_registry/garage.gd").new()
 var interior:=preload("transport/vehicle_registry/interior.gd").new()
 signal telemetry(state: Dictionary)
@@ -92,7 +93,7 @@ func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
 	return points
 
 func access(side: int, hero: Node3D, entering: bool) -> bool:
-	if swinging or coach.extended() or absf(velocity)>.12: return false
+	if hold.key or swinging or coach.extended() or absf(velocity)>.12: return false
 	coach.set_far(false)
 	var points := corridor(side,hero.position,entering)
 	if points.is_empty() and not entering:
@@ -182,7 +183,7 @@ func selector(at: Vector3) -> bool:
 	return absf(local.x)<.94 and absf(local.y)<.65 and local.z>3.45 and local.z<5.08
 
 func cycle(at: Vector3) -> bool:
-	if not selector(at): return false
+	if hold.key or not selector(at): return false
 	if cargo_action(at)!="":
 		coach.set_far(false)
 		if not coach.operate(at): return false
@@ -198,6 +199,7 @@ func cycle(at: Vector3) -> bool:
 	return false
 
 func pick_up():
+	hold.load_step(0.,0.,0.,true)
 	registry.choose(spec.key)
 	preferred_view=registry.current.view
 	strapped=registry.current.strapped
@@ -210,7 +212,7 @@ func workshop(request:String)->bool:
 
 func status() -> Dictionary:
 	return {"vehicle_id":registry.active,"condition":registry.current.duplicate(),"cabin":coach.cabin.snapshot(coach),"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
-		"surface":road_contact,"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"latched":not swinging and not coach.extended(),
+		"surface":road_contact,"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"boot_open":hold.amount,"latched":not swinging and not coach.extended() and hold.key.is_empty(),
 		"case_strapped":strapped,"tray":coach.travel,"braking":handling.braking,"lamps":head[0].visible,
 		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
 		(not corridor(-1,position,false).is_empty() or not corridor(1,position,false).is_empty())}
@@ -321,6 +323,7 @@ func focus_lamps(high: bool):
 		lamp.light_energy = 2.12 if high else 1.36
 
 func park():
+	if hold.key: hold.reset(self)
 	lever = false
 	handbrake = false
 	last_l = Input.is_physical_key_pressed(KEY_L)
@@ -371,6 +374,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 		var old := velocity
 		handling.integrate(self,dt/steps,direction,brake,boost,road)
 		if coach.tray: coach.load_step(dt/steps,(velocity-old)*steps/dt,handling.yaw_rate*velocity)
+		else: hold.load_step(dt/steps,(velocity-old)*steps/dt,handling.yaw_rate*velocity,strapped)
 	handling.pose(self)
 	handling.suspension.marks(self,dt,road)
 	column.rotation.z = steering*2.13

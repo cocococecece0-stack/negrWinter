@@ -74,6 +74,7 @@ func _store():
 		book[Registry.FIELD]=car.registry.record()
 
 func _history(action:StringName,book:Dictionary):
+	if action==&"restore" and car.hold.key: car.hold.reset(car)
 	if action==&"checkpoint":
 		if visible: _store()
 		book[BACKUP]=car.registry.record().duplicate(true)
@@ -93,7 +94,7 @@ func _mount(index:int):
 	for leaf in car.find_children("*","CollisionObject3D",true,false): leaf.collision_layer=4
 
 func select_model(key:String)->bool:
-	if riding or not visible or car.swinging or car.coach.extended(): return false
+	if riding or not visible or car.hold.key or car.swinging or car.coach.extended(): return false
 	var index:=Catalog.lookup(key)
 	var model:Dictionary=Catalog.Fleet[index]
 	if model.key!=key or key==car.spec.key: return false
@@ -150,7 +151,10 @@ func _physics_process(dt:float):
 	if not visible or absf(car.velocity)>.75:
 		car.elapsed=.94
 	car.hinges(dt)
-	if not car.swinging: set_physics_process(false)
+	if car.hold.key:
+		if not visible: car.hold.reset(car)
+		else: car.hold.advance(car,dt,reach.city.scene.player.global_position)
+	if not car.swinging and not car.hold.key: set_physics_process(false)
 
 func park(at:Vector3,heading:float) -> bool:
 	if riding: return false
@@ -181,8 +185,15 @@ func board() -> bool:
 	var local:=global_basis.inverse()*delta_p
 	var resume:=Vector2(local.x,local.z).length()<.45
 	entry_side=-1 if local.x<0. else 1
-	if not resume and local.z>car.spec.extent.z and absf(local.x)<.96:
-		# The same use button at the rear exchanges a garaged chassis.
+	if car.hold.key:
+		car.hold.requested=false
+		return true
+	if not resume and local.z>1.37 and local.x>car.spec.extent.x:
+		for i in range(1,Catalog.Fleet.size()):
+			if select_model(Catalog.Fleet[(Catalog.lookup(car.spec.key)+i)%Catalog.Fleet.size()].key): return true
+		return false
+	if not resume and local.z>car.spec.extent.z and absf(local.x)<1.04:
+		# Select the next chassis at the right rear wheel. Inspect the boot at centre.
 		# Right and left rear corners are service and the optional cabin charm.
 		if absf(local.x)>.55:
 			if local.x>0.:
@@ -192,9 +203,9 @@ func board() -> bool:
 			_store()
 			reach.city.scene.world.save_world()
 			return true
-		for i in range(1,Catalog.Fleet.size()):
-			if select_model(Catalog.Fleet[(Catalog.lookup(car.spec.key)+i)%Catalog.Fleet.size()].key): return true
-		return false
+		if not car.hold.open(car,player.global_position): return false
+		set_physics_process(true)
+		return true
 	if not resume:
 		if absf(local.x)<car.spec.extent.x or not clearance.door_clear(self,entry_side): return false
 		if not ray(global_position+Vector3.UP,player.global_position).is_empty(): return false
