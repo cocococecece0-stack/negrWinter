@@ -70,7 +70,11 @@ def trial(args, label, dst, out):
         env = dict(os.environ, BOOT_LEGACY='1' if args.legacy else '', XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,BOOT_SHOTS=shots,BOOT_SECONDS=str(args.seconds))
         t0=time.monotonic_ns()
         p = subprocess.Popen(cmd,cwd=dst,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
-        deadline = threading.Timer(args.timeout, p.kill)
+        expired = threading.Event()
+        def expire():
+            expired.set()
+            p.kill()
+        deadline = threading.Timer(args.timeout, expire)
         deadline.start()
         try:
             for line in p.stdout:
@@ -84,7 +88,7 @@ def trial(args, label, dst, out):
             deadline.cancel()
     text=out.with_suffix('.log').read_text()
     ok=status==0 and rows and rows[-1]['event']=='unload' and 'ERROR:' not in text and 'SCRIPT ERROR' not in text and 'instances were leaked' not in text
-    result=dict(label=label,cmd=cmd,exit=status,success=bool(ok),timeout=status==-9,events=rows)
+    result=dict(label=label,cmd=cmd,exit=status,success=bool(ok),timeout=expired.is_set(),events=rows)
     out.write_text(json.dumps(result,ensure_ascii=False)+'\n')
     print(label,status,bool(ok),{v['event']:v['external_us']//1000 for v in rows},flush=True)
     return result

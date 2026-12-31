@@ -1,0 +1,51 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS signed catalog
+PASS saved city closure
+PASS whole compatible offline set
+PASS untrusted key
+PASS modified signature
+PASS reject schema_version
+PASS reject engine
+PASS reject platform
+PASS reject texture
+PASS reject renderer
+PASS reject min_build
+PASS reject game_version
+PASS reject path
+PASS reject url
+PASS reject kind
+PASS reject bytes
+PASS reject depends_on
+PASS reject sha256
+PASS cycle
+PASS no PC on iOS
+PASS missing saved city
+PASS clean transaction
+PASS first 60 percent
+PASS late completion ignored and resumed
+PASS 206 append
+PASS staged transaction no remount
+PASS offline cold activation
+PASS live pin
+PASS new generation staged
+PASS interrupt before switch
+PASS interrupted update preserves old
+PASS old generation held
+PASS new complete generation
+PASS rollback defense
+PASS failed leaf falls back atomically
+PASS confirmed inactive recycle
+PASS bad range
+PASS changed ETag
+PASS 200 restart truncates
+PASS reserve
+PASS hash mismatch
+PASS oversize
+PASS 416 complete rehash
+PASS redirect denied
+PASS disk pressure mid-write
+PASS short body
+PASS no live endpoint
+PASS future slot unchanged
+PACK_TESTS 48 failed=0
