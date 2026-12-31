@@ -334,3 +334,8 @@ func refresh():
 		elif not state.is_empty() and not responders.has(id) and responders.size()<MAX_TEAMS:
 			responders[id]=fleet.create(row,state.team)
 			add_child(responders[id])
+
+func bind_visuals(layer,render):
+	assert(layer.bind(self))
+	inspection.connect(func(info:Dictionary):
+		if info.has("id") and live.has(info.id): render.echo_inspect(live[info.id].position))

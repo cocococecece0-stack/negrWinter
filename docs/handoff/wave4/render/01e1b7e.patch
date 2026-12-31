@@ -1,0 +1,24 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -83,4 +83,9 @@
+ 	apply_quality()
+ 	atmosphere()
++	var observer_path := "res://native/rendering/v4/director.gd"
++	if ResourceLoader.exists(observer_path) and not has_node("RenderV4"):
++		var render_observer = load(observer_path).new()
++		render_observer.name = "RenderV4"
++		add_child(render_observer)
+ 	if args.has("--photo-day"):
+ 		day=true
+--- a/native/morozov_destructible_demo.gd
++++ b/native/morozov_destructible_demo.gd
+@@ -116,4 +116,9 @@
+ 	wind.name = "VegetationWind"
+ 	add_child(wind)
++	var observer_path := "res://native/rendering/v4/director.gd"
++	if ResourceLoader.exists(observer_path) and not has_node("RenderV4"):
++		var render_observer = load(observer_path).new()
++		render_observer.name = "RenderV4"
++		add_child(render_observer)
+ 	var campaign := preload("res://native/campaign/director.gd").new()
+ 	campaign.name = "Campaign"

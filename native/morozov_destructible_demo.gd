@@ -121,7 +121,12 @@ func _ready() -> void:
 	add_child(campaign)
 	causal=preload("core/causal_v4/runtime.gd").new()
 	causal.install(self,false)
+	var render_observer=preload("res://native/rendering/v4/director.gd").new()
+	render_observer.name="RenderV4"
+	add_child(render_observer)
+	causal.bind_visuals($WorldDetail.facings,render_observer)
 	hud.configure(player, mission, structure, interiors)
+	preload("res://native/animation_v2/director.gd").mount(self,true)
 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
 	_refresh_status()
 

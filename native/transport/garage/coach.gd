@@ -25,11 +25,8 @@ var live: Node3D
 
 func _read(far: bool):
 	var tier: String="far" if far else ("mobile" if Visual.mobile() else "pc")
-	var donor: Node=load(spec.root+tier+".glb").instantiate()
+	var donor: Node=load("res://assets/vehicles/hero_v4/"+spec.key+"/"+tier+".glb").instantiate()
 	parts.clear()
-	if not far and spec.root.begins_with("res://assets/transport/road/v3/"):
-		var reveal: String = "Reveal_"+spec.key
-		parts[reveal] = Onboard.read(tier,reveal)[0]
 	var kit := fittings(tier)
 	for key: String in kit:
 		if key in ["Relay","Ferry","Exchange","Express","Belfry"]: continue
@@ -96,7 +93,16 @@ func build(vehicle,model: Dictionary):
 	car.paint.cull_mode = BaseMaterial3D.CULL_DISABLED if parts.has(reveal) else BaseMaterial3D.CULL_BACK
 	_part("Coach",car.paint,live)
 	_part("Trim",lining,live)
-	if parts.has("Plate"): _part("Plate",car.metal,live)
+	var tag := StandardMaterial3D.new()
+	tag.albedo_texture = load("res://assets/vehicles/hero_v4/M481.png")
+	tag.roughness = .49
+	tag.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_detail("Plate",live,tag)
+	_detail("PlateSurround",live,car.rubber)
+	if parts.has("Weatherseal"): _detail("Weatherseal",live,car.rubber)
+	car.paint.clearcoat = .12
+	car.paint.metallic = .32
+	car.paint.metallic_specular = .36
 	_part("Panes",screen,live).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_part("Beam",car.light_material,live)
 	_part("Tail",car.tail_material,live)
@@ -120,7 +126,8 @@ func build(vehicle,model: Dictionary):
 			support.position=Vector3(side*spec.track,car.Handling.HEIGHT,axle)
 			add_child(support)
 			car.wheels.append(support)
-			var rim: MeshInstance3D=_part("Rim"+s,lining,support)
+			var rim: MeshInstance3D=_part("Rim"+s,car.rubber,support)
+			_part("Hub"+s,car.metal,rim)
 			rim.position.y=spec.radius-car.Handling.RADIUS
 			var brake := _detail("Brake"+s,support)
 			brake.position.y = rim.position.y
@@ -137,7 +144,7 @@ func build(vehicle,model: Dictionary):
 	car.focus_lamps(false)
 	add_child(car.column)
 	car.column.position=spec.column
-	_part("Steer",lining,car.column)
+	_part("Steer",car.rubber,car.column)
 	_instruments()
 	if spec.key=="courier": _hold()
 
@@ -147,7 +154,7 @@ const MOUNTS := {
 	"swiftlet":[Vector3(.322,.127,-.163),Vector3(.555,.85,-1.508),-.38,"456561","a2ffee"],
 	"livery":[Vector3(.332,.12,-.159),Vector3(.565,.682,-2.534),-.37,"524643","ffc466"],
 	"porter":[Vector3(.315,.105,-.256),Vector3(.607,.88,-2.122),-.07,"435765","ffe797"],
-	"vector":[Vector3(.308,.154,-.116),Vector3(.706,.829,-2.071),-.57,"5e4755","98dcff"],
+	"vector":[Vector3(.339,.108,-.109),Vector3(.706,.829,-2.071),-.57,"5e4755","98dcff"],
 	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","9ce4fa"],
 	"saloon":[Vector3(.436,.088,-.363),Vector3(.659,.681,-2.196),-.7,"69534a","ffdb9c"],
 	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],

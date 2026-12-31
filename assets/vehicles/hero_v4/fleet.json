@@ -1,0 +1,554 @@
+{
+  "pacific": {
+    "contract": {
+      "track": 0.814,
+      "front": -1.475,
+      "rear": 1.227,
+      "radius": 0.328,
+      "hinge": [
+        0.875,
+        0.69,
+        -0.823
+      ],
+      "width": 1.29,
+      "column": [
+        -0.379,
+        0.891,
+        -0.403
+      ],
+      "eye": [
+        -0.379,
+        1.156,
+        0.069
+      ],
+      "blade": [
+        0.31,
+        0.981,
+        -0.893
+      ],
+      "slope": 1.042,
+      "nose": [
+        0.66,
+        0.66,
+        -2.1
+      ],
+      "seat": [
+        -0.379,
+        0.228,
+        0.064
+      ],
+      "extent": [
+        1.075,
+        1.52,
+        2.25
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/pacific/mobile.glb",
+        "sha256": "d3228eaae8f0076d513a8788539971ae233bac7f93164e648c584443b10b63d6",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/pacific/mobile.glb",
+        "sha256_v4": "fbd7b7e6fd9cfaa2f93b591f52218189d940db42e0bd8a0dc75103ac6cba0584"
+      },
+      "pc": {
+        "input": "assets/transport/pacific/pc.glb",
+        "sha256": "9e8bede1d7d73bda8e82c170b0bceeedd5d240f95b0d1f339a14fd1992ccf1e0",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/pacific/pc.glb",
+        "sha256_v4": "8f75c48973d30a22653522b034719904bdc765fee17052c62b62adc4232c24a3"
+      },
+      "far": {
+        "input": "assets/transport/pacific/far.glb",
+        "sha256": "4080912a6e43a5ec659eddba6daaaf5cabc35577ff2c301e35a0a50cf5b2b0e1",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/pacific/far.glb",
+        "sha256_v4": "e50fa1da59c00f5291811a8a53e3b2163316197d59c8b0ef914bf07ca7776cd5"
+      }
+    }
+  },
+  "saloon": {
+    "contract": {
+      "track": 0.7974,
+      "front": -1.472,
+      "rear": 1.385,
+      "radius": 0.3558,
+      "hinge": [
+        0.855,
+        0.69,
+        -0.922
+      ],
+      "width": 1.11,
+      "column": [
+        -0.373,
+        0.913,
+        -0.558
+      ],
+      "eye": [
+        -0.373,
+        1.196,
+        -0.09
+      ],
+      "blade": [
+        0.327,
+        0.996,
+        -1.25
+      ],
+      "slope": 0.96,
+      "nose": [
+        0.647,
+        0.675,
+        -2.342
+      ],
+      "seat": [
+        -0.373,
+        0.251,
+        -0.09
+      ],
+      "extent": [
+        1.13,
+        1.53,
+        2.46
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/saloon/mobile.glb",
+        "sha256": "e7b24e948e824061ac841cac775448c159f805d7c7ff1f3848da8433b04adff7",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/saloon/mobile.glb",
+        "sha256_v4": "fe27e398e578f702703bb9e6b4a7ca68ee5a5826ea8eeed3b20d0c9fb502e096"
+      },
+      "pc": {
+        "input": "assets/transport/road/saloon/pc.glb",
+        "sha256": "b887e5cb574406b3f99708b0a5f53913f1ae98c070e0af9e4c525c9a3a366bd2",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/saloon/pc.glb",
+        "sha256_v4": "d7704b1f2a04e1a428764d5e95a26e8830b737b3cb514dd5947d9d60367e4282"
+      },
+      "far": {
+        "input": "assets/transport/road/saloon/far.glb",
+        "sha256": "2898ba0a089f1676e02b16da5eac726716f1f9c35217c74c8cebf905c99ed9ea",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/saloon/far.glb",
+        "sha256_v4": "bb59e6f1e6b7a3a8f6c4af341f689b475b792eaf12f34eb1ade91f0bb777a169"
+      }
+    }
+  },
+  "courier": {
+    "contract": {
+      "track": 0.839,
+      "front": -1.9321,
+      "rear": 1.724,
+      "radius": 0.3646,
+      "hinge": [
+        0.928,
+        1.03,
+        -1.665
+      ],
+      "width": 1.076,
+      "column": [
+        -0.531,
+        1.409,
+        -1.364
+      ],
+      "eye": [
+        -0.531,
+        1.735,
+        -0.878
+      ],
+      "blade": [
+        0.393,
+        1.409,
+        -2.049
+      ],
+      "slope": 0.77,
+      "nose": [
+        0.72,
+        0.878,
+        -2.768
+      ],
+      "seat": [
+        -0.531,
+        0.785,
+        -0.878
+      ],
+      "extent": [
+        1.17,
+        2.59,
+        2.98
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/courier/mobile.glb",
+        "sha256": "d99e3db3f30e8214172e06ad78e7faa9b849cb4d14745420935b3a6faa664f13",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/courier/mobile.glb",
+        "sha256_v4": "eeeb65556ca2405dea8f3a38ac57a8b2b438e9f8c4d0f3d3c7f2c87b26dd7698"
+      },
+      "pc": {
+        "input": "assets/transport/road/courier/pc.glb",
+        "sha256": "35dc7f3490446fece731d1bdbd915e98482388b9956700fc450e685fb6b056f9",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/courier/pc.glb",
+        "sha256_v4": "c4bff32aa7d9392341f0830929fb3d17cdca5e08d6e9d0dfa38b668b3e36c984"
+      },
+      "far": {
+        "input": "assets/transport/road/courier/far.glb",
+        "sha256": "5145df64bb56ca8fc50cd11f94496d58680fd3d05ce9ab052df0a44d7e8c5f5e",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/courier/far.glb",
+        "sha256_v4": "97b9c840b5900c0b2bf9dcba66b0d08f51b9d7e7835112f1651611d750d13ab5"
+      }
+    }
+  },
+  "country": {
+    "contract": {
+      "track": 0.898,
+      "front": -1.37,
+      "rear": 1.64,
+      "radius": 0.3642,
+      "hinge": [
+        0.935,
+        0.764,
+        -0.714
+      ],
+      "width": 1.49,
+      "column": [
+        -0.407,
+        1.012,
+        -0.327
+      ],
+      "eye": [
+        -0.407,
+        1.319,
+        0.127
+      ],
+      "blade": [
+        0.325,
+        1.142,
+        -0.927
+      ],
+      "slope": 0.88,
+      "nose": [
+        0.801,
+        0.892,
+        -2.071
+      ],
+      "seat": [
+        -0.407,
+        0.367,
+        0.127
+      ],
+      "extent": [
+        1.11,
+        1.79,
+        2.32
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/country/mobile.glb",
+        "sha256": "dcf965e1088c2bcc876947c9b0e19f387aa283312cae1a51cbcf1e094eca35ab",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/country/mobile.glb",
+        "sha256_v4": "04d05505a2f8e710776e1a04f842a1182e7fd0916dab2f0a43f8da1a2c0a68e4"
+      },
+      "pc": {
+        "input": "assets/transport/road/country/pc.glb",
+        "sha256": "c8e3d941456e8325709898dfff2b18fb77be32ddb9b251776c038e6aaecc300e",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/country/pc.glb",
+        "sha256_v4": "57be8e551c79054b1c0cccac01afd7891cd978c59f4a5de95e60518050cbacc1"
+      },
+      "far": {
+        "input": "assets/transport/road/country/far.glb",
+        "sha256": "677afbd0c893621e3aba5ff710f88016efb0a52f51689c0a694a2121dab2c39b",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/country/far.glb",
+        "sha256_v4": "df4fa552a136569d2d89a6cac6743a43288d5d7cf56d05da66a867dfd1dada40"
+      }
+    }
+  },
+  "swiftlet": {
+    "contract": {
+      "track": 0.6993,
+      "front": -1.1732,
+      "rear": 1.317,
+      "radius": 0.3283,
+      "hinge": [
+        0.776,
+        0.7,
+        -0.7
+      ],
+      "width": 1.034,
+      "column": [
+        -0.3665,
+        1.0152,
+        -0.5678
+      ],
+      "eye": [
+        -0.3665,
+        1.268,
+        -0.096
+      ],
+      "blade": [
+        0.22,
+        1.089,
+        -0.821
+      ],
+      "slope": 1.14,
+      "nose": [
+        0.561,
+        0.84,
+        -1.65
+      ],
+      "seat": [
+        -0.3665,
+        0.327,
+        -0.096
+      ],
+      "extent": [
+        0.951,
+        1.54,
+        1.854
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/v3/swiftlet/mobile.glb",
+        "sha256": "8edaeded633391fbea5a6c1cc9ab0ebea5730a1460bb42db1c6fd14b7400e25f",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/swiftlet/mobile.glb",
+        "sha256_v4": "b06b1f3c229b9ce7c50fcee74b05fbfea2a0746c2d3b654ac1a4a88675fb08e0"
+      },
+      "pc": {
+        "input": "assets/transport/road/v3/swiftlet/pc.glb",
+        "sha256": "2ea85cf4193656cef57fd1b1706b265c37f14771ed6877b36f37632e09d414d3",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/swiftlet/pc.glb",
+        "sha256_v4": "96d7baaf3639f8efe3345080bb8a9bbebc323e84e18a29c808a1e72315970b6d"
+      },
+      "far": {
+        "input": "assets/transport/road/v3/swiftlet/far.glb",
+        "sha256": "5f0a2c70fa4b3fd90c7fb98d8b5095b2cfcdb59d7f38480ec79df12b668a7bc0",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/swiftlet/far.glb",
+        "sha256_v4": "6ff7839532cf513c0835afbb0b1572d353c1473fdef0d23ba64b1da56a127e25"
+      }
+    }
+  },
+  "livery": {
+    "contract": {
+      "track": 0.7849,
+      "front": -1.7736,
+      "rear": 1.143,
+      "radius": 0.349,
+      "hinge": [
+        0.86,
+        0.704,
+        -1.14
+      ],
+      "width": 1.225,
+      "column": [
+        -0.3816,
+        0.9152,
+        -0.7684
+      ],
+      "eye": [
+        -0.3816,
+        1.181,
+        -0.294
+      ],
+      "blade": [
+        0.31,
+        1.014,
+        -1.338
+      ],
+      "slope": 0.993,
+      "nose": [
+        0.571,
+        0.69,
+        -2.68
+      ],
+      "seat": [
+        -0.3816,
+        0.24,
+        -0.294
+      ],
+      "extent": [
+        1.0,
+        1.61,
+        2.885
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/v3/livery/mobile.glb",
+        "sha256": "2fba588a1cb9678103b9ce789a90ddd97f4367eb32cf681aa339e1c96199993a",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/livery/mobile.glb",
+        "sha256_v4": "bef2aa38934127415dac6393a682611fb361267a8cce7b9c5d01a55a889fbd18"
+      },
+      "pc": {
+        "input": "assets/transport/road/v3/livery/pc.glb",
+        "sha256": "fe291a252e10c1b25ef85b138ad060af07fef4ab50e54375f847482547d24329",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/livery/pc.glb",
+        "sha256_v4": "557e22e1b1e7dfde5d33931c12a3339859df5a2eeb88ff3177ff5f05b01fbe26"
+      },
+      "far": {
+        "input": "assets/transport/road/v3/livery/far.glb",
+        "sha256": "7fa559b1d0989ec4b246b707d4e082774dc5c0401384e348090583b2199f80e0",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/livery/far.glb",
+        "sha256_v4": "1574c871ca389ec628a1c9124ac37723fe510da6fb927d76420b8bc2e7c2f558"
+      }
+    }
+  },
+  "porter": {
+    "contract": {
+      "track": 0.7592,
+      "front": -1.1698,
+      "rear": 1.274,
+      "radius": 0.3525,
+      "hinge": [
+        0.85,
+        1.21,
+        -1.805
+      ],
+      "width": 0.994,
+      "column": [
+        -0.4517,
+        1.3416,
+        -1.417
+      ],
+      "eye": [
+        -0.4517,
+        1.596,
+        -0.975
+      ],
+      "blade": [
+        0.33,
+        1.409,
+        -1.969
+      ],
+      "slope": 0.57,
+      "nose": [
+        0.605,
+        0.876,
+        -2.24
+      ],
+      "seat": [
+        -0.4517,
+        0.662,
+        -0.975
+      ],
+      "extent": [
+        1.065,
+        2.08,
+        2.272
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/v3/porter/mobile.glb",
+        "sha256": "d1b2cd8be04b0e89c3f9ba4b3b1e25ce0617f603ba43e1926f28be19aa9c4e30",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/porter/mobile.glb",
+        "sha256_v4": "c72793535e96126dc568491b4a9fd66838fb3dbbb09aed986a23d733947034bc"
+      },
+      "pc": {
+        "input": "assets/transport/road/v3/porter/pc.glb",
+        "sha256": "543a0386c373fe563060f633133a1ad8014a6ef1af17816912436af7a5b68ad4",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/porter/pc.glb",
+        "sha256_v4": "64450d0ed3bfb9997c0fcff92abe150eba341e91f3628d8a1043b9e39f130a15"
+      },
+      "far": {
+        "input": "assets/transport/road/v3/porter/far.glb",
+        "sha256": "32584ae177977813fcc19959a159a1096e4a3e327117f29d790e3042d77403f8",
+        "changed_vertices": {},
+        "file": "res://assets/vehicles/hero_v4/porter/far.glb",
+        "sha256_v4": "7adfe9a252c9ac3677343eb60485dfd99e2b47d7f1ec51bad63e91124678cccf"
+      }
+    }
+  },
+  "vector": {
+    "contract": {
+      "track": 0.796,
+      "front": -1.5145,
+      "rear": 1.386,
+      "radius": 0.3834,
+      "hinge": [
+        0.905,
+        0.8,
+        -0.956
+      ],
+      "width": 1.138,
+      "column": [
+        -0.3954,
+        1.0177,
+        -0.984
+      ],
+      "eye": [
+        -0.3954,
+        1.325,
+        -0.474
+      ],
+      "blade": [
+        0.27,
+        1.205,
+        -1.085
+      ],
+      "slope": 1.18,
+      "nose": [
+        0.706,
+        0.833,
+        -2.263
+      ],
+      "seat": [
+        -0.3954,
+        0.384,
+        -0.474
+      ],
+      "extent": [
+        1.054,
+        1.69,
+        2.463
+      ]
+    },
+    "candidates": {
+      "mobile": {
+        "input": "assets/transport/road/v3/vector/mobile.glb",
+        "sha256": "a6a48401380df64147754037d420698caec84a12f290dc7c360a06aa9909ba12",
+        "changed_vertices": {
+          "Trim": 110,
+          "Reveal_vector": 736
+        },
+        "file": "res://assets/vehicles/hero_v4/vector/mobile.glb",
+        "sha256_v4": "943cbeaaa1d9cfab1cb8f0e25d4926fec571bfb1bdfd488fda48a5d5abed90fc"
+      },
+      "pc": {
+        "input": "assets/transport/road/v3/vector/pc.glb",
+        "sha256": "b7e771cb9853055bfbb7582ae12b5f33de77912d8ade0db4a9363f21b1173592",
+        "changed_vertices": {
+          "Trim": 110,
+          "Reveal_vector": 736
+        },
+        "file": "res://assets/vehicles/hero_v4/vector/pc.glb",
+        "sha256_v4": "50c5f2800f53c871bf21d74acebfe85fdf1f390caa6357a123d3c3ecc5da7ef8"
+      },
+      "far": {
+        "input": "assets/transport/road/v3/vector/far.glb",
+        "sha256": "a8df8e2ded9728ee785efaa6063f4f0e8859afc19202aaabc7b10a6a8c1f64fe",
+        "changed_vertices": {
+          "Trim": 33
+        },
+        "file": "res://assets/vehicles/hero_v4/vector/far.glb",
+        "sha256_v4": "3cbe920054510c7e9b15ee4e7178638e5dd4b5bf158d63b076b13ba90b387641"
+      }
+    }
+  }
+}

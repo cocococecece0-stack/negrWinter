@@ -1,0 +1,103 @@
+{
+  "assets": [
+    {
+      "asset_id": "cleaning_bucket_iron_a01",
+      "author": "NVIDIA",
+      "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+      "license": "CC BY 4.0",
+      "url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/cleaning_bucket_iron_a01/simready_usd/payloads/geometries.usd",
+      "license_url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/cleaning_bucket_iron_a01/.metadata/LICENSE.txt",
+      "license_sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "sha256": "a70407a7d910f43da72f0ede52e7b76fa5c3bdfe4b616bbc2a410ca3c064b473",
+      "units_url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/cleaning_bucket_iron_a01/simready_usd/payloads/base.usda",
+      "units_sha256": "4ffe727c3c4fde37b8df5b470b4c0f9b5bafd97be6c503f3757cb232d141c3cf",
+      "blender": "5.3.1",
+      "slot": 2,
+      "meshes": {
+        "Pail": {
+          "triangles": 1480,
+          "xyz_m": [
+            0.1581,
+            0.1319,
+            0.1579
+          ]
+        },
+        "PailFar": {
+          "triangles": 252,
+          "xyz_m": [
+            0.1558,
+            0.1305,
+            0.1574
+          ]
+        }
+      }
+    },
+    {
+      "asset_id": "crate_plywood_a04",
+      "author": "NVIDIA",
+      "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+      "license": "CC BY 4.0",
+      "url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/crate_plywood_a04/simready_usd/payloads/geometries.usd",
+      "license_url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/crate_plywood_a04/.metadata/LICENSE.txt",
+      "license_sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "sha256": "178742dad1c227c587b486f56e198dfc8fcba5b9dcdb6bf2a586a6a0e31928e7",
+      "units_url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/crate_plywood_a04/simready_usd/payloads/base.usda",
+      "units_sha256": "866988d0e6df510efbbdbd3035c8772c600b65c1a5768a2ae35ed76f94613ff6",
+      "blender": "5.3.1",
+      "slot": 5,
+      "meshes": {
+        "Plywood": {
+          "triangles": 1780,
+          "xyz_m": [
+            1.2151,
+            0.4723,
+            1.2188
+          ]
+        },
+        "PlywoodFar": {
+          "triangles": 338,
+          "xyz_m": [
+            1.2132,
+            0.4719,
+            1.217
+          ]
+        }
+      }
+    },
+    {
+      "asset_id": "container_bottle_clay_a01",
+      "author": "NVIDIA",
+      "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+      "license": "CC BY 4.0",
+      "url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/container_bottle_clay_a01/simready_usd/payloads/geometries.usd",
+      "license_url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/container_bottle_clay_a01/.metadata/LICENSE.txt",
+      "license_sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "sha256": "bfd5bc004170b7e2b27dfdb6ee37b6abcb92a06b5fa3d34d878db167faef1f41",
+      "units_url": "https://huggingface.co/datasets/nvidia/simready-assets/resolve/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/container_bottle_clay_a01/simready_usd/payloads/base.usda",
+      "units_sha256": "a5e48f2314bd1d1a6fd8325d3cadd086e8023878afd20644d51c014082dba05b",
+      "blender": "5.3.1",
+      "slot": 5,
+      "meshes": {
+        "Clay": {
+          "triangles": 924,
+          "xyz_m": [
+            0.1768,
+            0.2477,
+            0.1755
+          ]
+        },
+        "ClayFar": {
+          "triangles": 184,
+          "xyz_m": [
+            0.1805,
+            0.2481,
+            0.1775
+          ]
+        }
+      }
+    }
+  ],
+  "file": "assets/props/world_detail_v4/v4_supply.glb",
+  "output_sha256": "4a6bab43b406c29ed9e1a4e9eb0c91bca3fa223f0480df6a0cd8b46def5e3453",
+  "bytes": 455256
+}

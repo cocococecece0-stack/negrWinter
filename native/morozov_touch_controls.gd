@@ -71,6 +71,8 @@ func handle_touch(event: InputEvent) -> bool:
 			var tap: bool = menu_presses.has(index) and not event.canceled and event.position.distance_to(menu_presses[index]) <= 20.
 			menu_presses.erase(index)
 			if player.life: player.life.encounters.drag(index,event.position)
+			if event.canceled and get_parent().has_node("MotionV2"):
+				get_parent().get_node("MotionV2").cancel_touch()
 			_release(index, event.canceled)
 			if tap:
 				_menu_action(key)
@@ -181,6 +183,8 @@ func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
 
 func reset_touches() -> void:
+	if is_inside_tree() and get_parent().has_node("MotionV2"):
+		get_parent().get_node("MotionV2").cancel_touch()
 	if is_instance_valid(player) and player.life:
 		player.life.cancel_hold()
 		player.life.encounters.cancel()

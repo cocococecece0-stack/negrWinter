@@ -2,7 +2,7 @@ extends Node3D
 const Profiles=preload("interface/session.gd")
 const InterfaceOptions=preload("interface/options.gd")
 var city = preload("res://native/city.gd").new()
-var hero = preload("res://native/courier.gd").new()
+var hero = preload("res://native/actors/traveller.gd").new()
 var car = preload("res://native/coupe.gd").new()
 var retreat = preload("res://native/retreat.gd").new()
 var whale = preload("res://native/leviathan.gd").new()
@@ -81,6 +81,7 @@ func _ready():
 	cam.look_at(Vector3(0, 12, -60))
 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
 	setup()
+	preload("res://native/animation_v2/director.gd").mount(self,false)
 	apply_quality()
 	atmosphere()
 	if args.has("--photo-day"):
@@ -358,14 +359,6 @@ func setup():
 	boss = Node3D.new()
 	add_child(boss)
 	boss.position = city.sites[1] + Vector3.UP * 15
-	var sphere = SphereMesh.new()
-	sphere.radius = 3.
-	sphere.height = 6.
-	city.piece(sphere, city.mat("ae1c29", .42, 2.), Vector3.ZERO, boss)
-	for k in 12:
-		var a = TAU * k / 12
-		city.box(Vector3(sin(a), cos(a), 0) * 4.7, Vector3(1, 3.8, 1.2), city.relic, boss).rotation.z = -a
-	city.hoop(Vector3.ZERO, 6.8, city.flame, boss)
 	spawn_drones()
 	add_child(ui)
 	for k in 6:
@@ -388,6 +381,10 @@ func setup():
 		camera_ready = false
 	causal=preload("core/causal_v4/runtime.gd").new()
 	causal.install(self,true)
+	var render_observer=preload("res://native/rendering/v4/director.gd").new()
+	render_observer.name="RenderV4"
+	add_child(render_observer)
+	causal.bind_visuals($TitanSurround.facings,render_observer)
 	ready_to_play = true
 	if smoke and not args.has("--motion-demo"):
 		call_deferred("checks")
@@ -1173,7 +1170,6 @@ func encounter(dt):
 	var p = hero.position
 	enemy_time -= dt
 	boss.visible = stage == 3
-	boss.rotation.z = seconds * .72
 	for bot in drones:
 		var b = bot.get_meta("base")
 		bot.position = (

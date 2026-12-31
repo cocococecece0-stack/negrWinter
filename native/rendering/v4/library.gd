@@ -1,0 +1,379 @@
+extends RefCounted
+## Derive a local ShaderMaterial only on opted-in surfaces. The original
+## Material, Mesh, Texture and shared ShaderInclude are never written.
+const COAT=preload("../wave4/shaders/coach.gdshader")
+const PLANE=preload("../wave4/shaders/windscreen.gdshaderinc")
+const AURORA=preload("../wave4/sky/aurora.gdshaderinc")
+const PAVING=preload("../wave4/shaders/paving.gdshaderinc")
+const COMMON = preload("inputs.gdshaderinc")
+const DISPLAY = preload("display.gdshaderinc")
+const GLASS = preload("glass.gdshader")
+const ROAD = preload("road.gdshaderinc")
+const SNOW = preload("snow.gdshaderinc")
+const WATER = preload("water.gdshaderinc")
+const FACADE = preload("facade.gdshaderinc")
+const LEAVES = preload("foliage.gdshaderinc")
+const VEHICLE = preload("vehicle.gdshaderinc")
+const KIT = preload("res://native/architecture_identity/order.gdshaderinc")
+const CANAL = preload("res://native/xinhai_surfaces/water.gdshaderinc")
+const GT = preload("res://native/coupe.gd")
+const DOMAINS := {
+	"courier_surface":"sail",
+	"assets/transport/road/fittings/rain":"screen",
+	"assets/transport/road/fittings/finish":"cabin",
+	"transport/garage/street":"vehicle",
+	"country/field":"grass","country/rush":"grass",
+	"urban_art/furniture":"furniture","morozov_props/surface":"furniture",
+	"architecture_identity/order":"facade","urban_art/skin":"facade",
+	"north/elevation":"facade","facades/elevation":"facade","aurelia_art/tower":"facade",
+	"morozov_blocks":"facade","assets/noctis/night":"bronze",
+	"aurelia_art/avenue":"road","morozov_paving":"snow","xinhai_paving":"road",
+	"xinhai_surfaces/water_mobile":"water","xinhai_canal":"water","country/sea":"delta",
+	"aurelia_canopy":"foliage","morozov_bank":"bank","morozov_fir":"foliage","vegetation/myrtle":"foliage","country/crown":"foliage",
+	"aurelia_art/automotive":"vehicle","morozov_winter/parked":"vehicle","transport/cloth":"cloth"
+}
+const VIEWS := ["","albedo","normal","roughness","orm","emission"]
+const ROAD_INPUTS := """
+uniform sampler2D rv_road_map : filter_linear_mipmap_anisotropic,repeat_disable;
+uniform vec4 rv_block = vec4(0.);
+uniform bool rv_road_contact=true;
+"""
+const SPACE := """
+	vec3 rv_p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+	vec3 rv_n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+"""
+var variants:={}
+var entries:={}
+var links:={}
+var queued: Array[Node]=[]
+var quality
+var skip:=""
+var debug:=0
+var car
+var cabinets:Dictionary={}
+var road_map:Texture2D
+var road_bounds:=Vector4.ZERO
+var counts:={}
+var cache_keys:={}
+var scans:=0
+
+func observe(node:Node):
+	if node is MeshInstance3D or node is MultiMeshInstance3D:
+		queued.append(node)
+		if node is MeshInstance3D and (node.get_meta("street_asset","")=="power_box_01" or node.get_parent().get_meta("street_asset","")=="power_box_01"):
+			cabinets[node.get_instance_id()]=node
+	if node is GT: car=node
+
+func forget(node:Node):
+	if not (node is MeshInstance3D or node is MultiMeshInstance3D): return
+	var id:=node.get_instance_id()
+	cabinets.erase(id)
+	unbind(node,id)
+
+func unbind(node:Node,id:int):
+	if not links.has(id): return
+	for pair in links[id]:
+		var rec:Dictionary=entries[pair[0]]
+		# Streamed objects may be detached and put back in a pool.
+		if pair[1]<0 and node.material_override==rec.mat: node.material_override=pair[2]
+		elif pair[1]>=0 and node.mesh and pair[1]<node.mesh.get_surface_count() and node.get_surface_override_material(pair[1])==rec.mat: node.set_surface_override_material(pair[1],pair[2])
+		rec.refs-=1
+		if rec.refs==0: entries.erase(pair[0])
+	links.erase(id)
+
+func derive(src:Shader, domain:String) -> Shader:
+	if variants.has(src): return variants[src]
+	var code:String=src.code
+	var folder:=src.resource_path.get_base_dir()+"/"
+	# Relative includes need the donor's virtual path on an in-memory shader.
+	code=code.replace('#include "res://','#include "@').replace('#include "','#include "'+folder).replace(folder+'@',"res://")
+	code=code.replace('#include "res://native/architecture_identity/order.gdshaderinc"',KIT.code)
+	code=code.replace('#include "res://native/xinhai_surfaces/water.gdshaderinc"',CANAL.code)
+	var start:=code.find("void fragment")
+	var last:=code.rfind("}")
+	if start<0 or last<start or code.find("void light",start)!=-1: return null
+	var head:String=COMMON.code
+	var tail:=SPACE
+	match domain:
+		"sail":
+			# SAIL and scarf are existing packed pigments on Courier's one surface.
+			tail+="""
+				float facing=smoothstep(.02,.87,abs(dot(rv_n,rv_sun)));
+				float day=1.-CityLightPhase;
+				if(id<.09 && distance(COLOR.rgb,vec3(.345,.40,.408))<.054){
+					vec3 fabric=vec3(1.,.57,.218)*(.47+.53*facing)*day;
+					BACKLIGHT=fabric*.89;
+					EMISSION+=fabric*(.22+.17*(1.-abs(dot(NORMAL,VIEW))));
+					ALBEDO=mix(ALBEDO,vec3(.56,.365,.21),.56*day);
+				}
+				if(id>.95 || (id<.09 && COLOR.r>COLOR.g*1.7)){
+					ALBEDO=vec3(.6,.029,.016);
+					EMISSION+=vec3(.091,.006,.002)*(.37+.63*day);
+				}
+			"""
+		"screen":
+			head+="""
+				uniform vec4 rv_joints;
+				uniform float rv_frost;
+				uniform bool rv_inside;"""
+			code=code.replace("swept(uv+vec2(hinge.x,0)),swept(uv-vec2(hinge.x,0))","swept(uv-rv_joints.xy),swept(uv-rv_joints.zw)")
+			tail+=PLANE.code
+		"cabin":
+			tail+="""
+				if(!alloy && code!=4 && code!=5 && code!=6 && code<10) {
+					NORMAL_MAP_DEPTH=cloth ? .77 : .29;
+					ROUGHNESS=clamp(.68+.235*orm.g,.774,.926);
+					SPECULAR=.274;
+				}
+				if(code>=10) EMISSION*=vec3(.83,.57,.22);
+				EMISSION/=1.+.29*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
+		"grass":
+			tail+="ROUGHNESS=mix(ROUGHNESS,.59,WorldWetness*.64); ALBEDO=mix(ALBEDO,vec3(.68,.715,.78),SnowCover*.31);"
+		"facade":
+			# Keep the 16-layer suite sampler and original parallax rays.
+			code=code.replace("step(district==0 ? .88 : .69,seed)","smoothstep(.02,.13,seed-mix(.98,district==0 ? .77 : .52,CityLightPhase))")
+			code=code.replace("step(after_dark ? .56 : .81,light)","smoothstep(-.04,.04,light-mix(.91,.64,CityLightPhase))")
+			code=code.replace("float active = night ? id.x*mix(.63,1.49,occupancy) : .046+id.x*.079;","float active = mix(.046+id.x*.079,id.x*mix(.63,1.36,occupancy),CityLightPhase);")
+			code=code.replace("room = mix(room,sample_rgb,close);","""
+				vec2 fabric = entry + slope*.051;
+				float hem = abs(fabric.x-.5) + .06*pow(clamp(fabric.y,0.,1.),2.);
+				float veil = smoothstep(.27+.19*fract(seed*17.),.303+.19*fract(seed*17.),hem);
+				float fold = .53+.24*sin(93.*fabric.x+seed*19.)*(1.-smoothstep(.009,.053,footprint.x));
+				sample_rgb = mix(sample_rgb,vec3(.35,.321,.28)*fold,.83*veil*(1.-smoothstep(2.,5.,mip)));
+				room = mix(room,sample_rgb,close);""")
+			code=code.replace("(hall_night ? .12+.55*warm : .11)","mix(.11,.12+.55*warm,CityLightPhase)")
+			tail+=FACADE.code
+		"furniture":
+			# Cycles/vertex contacts and donor atlas coordinates stay intact.
+			tail+="""
+				float rv_base=(1.-smoothstep(.02,.31,abs(rv_p.y-MODEL_MATRIX[3].y)))*(1.-smoothstep(9.,28.,length(VERTEX)));
+				float rv_deposit=rv_base*(1.-smoothstep(.48,.94,AO));
+				AO*=1.-.14*rv_deposit;
+				float rv_film=WorldWetness*smoothstep(.37,.73,ROUGHNESS)*(.43+.44*max(rv_n.y,0.));
+				ROUGHNESS=mix(ROUGHNESS,.43+.12*AO,rv_film);
+				ALBEDO*=1.-.086*rv_film-.057*rv_deposit;
+				EMISSION/=1.+.38*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
+		"road","snow":
+			head+=ROAD_INPUTS+"\n"+AURORA.code
+			if skip!="road": tail+=ROAD.code
+			else: tail+="float rv_top=smoothstep(.66,.94,rv_n.y); float rv_open=AO; float rv_near=1.-smoothstep(18.,52.,length(VERTEX)); float rv_grit=clamp(length(NORMAL_MAP.xy-.5)*4.,0.,1.);"
+			if domain=="snow" and skip!="snow": tail+="\n"+SNOW.code
+			tail+="\n"+PAVING.code
+		"bank":
+			tail+="""float rv_grain=clamp(3.*length(NORMAL_MAP.xy-.5),0.,1.);
+				ROUGHNESS=mix(mix(.73,.946,rv_grain),max(.092,ROUGHNESS),max(ice,thaw));
+				ALBEDO*=mix(vec3(.89,.925,.965),vec3(.66,.61,.56),silt*.43);
+				NORMAL_MAP_DEPTH*=mix(.97,.42,smoothstep(16.,53.,length(VERTEX)));"""
+		"water": tail+=WATER.code
+		"delta": tail+="ROUGHNESS=mix(.158,.28,rv_air.y); ALBEDO=mix(ALBEDO,vec3(.27,.36,.4),rv_ice*.58); NORMAL_MAP_DEPTH*=1.-rv_ice*.79;"
+		"foliage":
+			tail+=LEAVES.code
+			# Native bending handles near plants. Only billboard crowns lack it.
+			code=code.replace("POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.);","point.xz+=clamp(WindVector,vec2(-14.),vec2(14.))*.004*(1.-UV.y)*sin(TIME*1.24+dot(point.xz,vec2(.075,.041))); POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.);")
+		"vehicle": tail+=VEHICLE.code
+		"cloth": tail+="ROUGHNESS=clamp(ROUGHNESS,.73,.93); SPECULAR=.265; METALLIC=0.;"
+		"bronze": tail+="EMISSION/=1.+.42*max(EMISSION.r,max(EMISSION.g,EMISSION.b)); SPECULAR=mix(.32,.47,METALLIC);"
+	if debug>0:
+		var output:String=DISPLAY.code
+		if code.contains("NORMAL_MAP") and debug==2:
+			output=output.replace("rv_n*.5+.5","vec3(NORMAL_MAP.xy,sqrt(max(0.,1.-dot(NORMAL_MAP.xy*2.-1.,NORMAL_MAP.xy*2.-1.)))*.5+.5)")
+		tail+="\n"+output
+	# Insert before vertex() for variants that consume wind there.
+	var pos:=code.find("void vertex")
+	if pos<0: pos=code.find("void fragment")
+	code=code.insert(code.rfind("}"),"\n"+tail+"\n").insert(pos,head+"\n")
+	var built:=Shader.new()
+	built.code=code
+	var keys:=[]
+	for prop in built.get_shader_uniform_list():
+		keys.append(prop.name)
+	if not keys.has("WorldWetness"): return null
+	var params:=[]
+	for prop in src.get_shader_uniform_list():
+		if prop.name in ["press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
+			params.append(prop.name)
+	cache_keys[src]=params
+	variants[src]=built
+	return built
+
+func automotive(node:Node,source:StandardMaterial3D):
+	var owner=node.get_parent()
+	while owner and not owner is GT:
+		if not owner is Node3D: return
+		owner=owner.get_parent()
+	if not owner: return
+	if source==owner.paint and skip!="vehicle":
+		var body:=ShaderMaterial.new()
+		body.shader=COAT
+		return body
+	if source==owner.glass:
+		if skip=="glass": return
+		var pane:=ShaderMaterial.new()
+		pane.shader=GLASS
+		return pane
+	if skip=="vehicle" or source.emission_enabled: return
+	var out:StandardMaterial3D=source.duplicate()
+	if source==owner.rubber:
+		out.roughness=.855
+	elif source==owner.metal:
+		out.roughness=.36
+	elif source.albedo_color.is_equal_approx(Color("352d26")):
+		out.roughness=.69
+		out.metallic=.012
+		out.metallic_specular=.26
+	elif source.albedo_color.is_equal_approx(Color("182126")):
+		out.roughness=.632
+		out.metallic=.04
+		out.metallic_specular=.28
+	else: return
+	return out
+
+func _make(n:Node,src:Material) -> Dictionary:
+	var domain:=""
+	var dst:Material
+	if src is ShaderMaterial and src.shader:
+		var name:String=src.shader.resource_path.trim_prefix("res://").trim_prefix("native/").trim_suffix(".gdshader")
+		domain=DOMAINS.get(name,"")
+		if (domain=="screen" and skip=="glass") or (domain=="grass" and skip=="foliage") or (domain=="cabin" and skip=="vehicle"): return {}
+		if domain.is_empty() or (skip==domain and domain!="snow") or (domain=="delta" and skip=="water") or (domain=="bank" and skip=="snow") or (domain=="cloth" and skip=="vehicle") or (domain=="bronze" and skip=="facade"): return {}
+		var custom:=derive(src.shader,domain)
+		if not custom: return {}
+		dst=ShaderMaterial.new()
+		dst.shader=custom
+		dst.render_priority=src.render_priority
+		for prop in src.shader.get_shader_uniform_list():
+			var value=src.get_shader_parameter(prop.name)
+			if value!=null: dst.set_shader_parameter(prop.name,value)
+		if domain in ["road","snow"]:
+			dst.set_shader_parameter("rv_road_contact",skip!="contact")
+			dst.set_shader_parameter("rv_road_map",road_map)
+			dst.set_shader_parameter("rv_block",road_bounds)
+		dst.set_shader_parameter("rv_debug",debug)
+	elif src is ORMMaterial3D and cabinets.has(n.get_instance_id()) and skip!="furniture":
+		if not (src.albedo_texture and src.normal_texture and src.orm_texture): return {}
+		dst=ShaderMaterial.new()
+		dst.shader=preload("enamel.gdshader")
+		dst.set_shader_parameter("paint",src.albedo_texture)
+		dst.set_shader_parameter("relief",src.normal_texture)
+		dst.set_shader_parameter("patina",src.orm_texture)
+		dst.set_shader_parameter("rv_debug",debug)
+		domain="enamel"
+	elif src is StandardMaterial3D:
+		dst=automotive(n,src)
+		if not dst: return {}
+		domain=("coat" if dst.shader==COAT else "glass") if dst is ShaderMaterial else "trim"
+		if domain=="coat": dst.set_shader_parameter("rv_debug",debug)
+	else: return {}
+	counts[domain]=counts.get(domain,0)+1
+	return {"src":src,"mat":dst,"domain":domain,"refs":0,"old":{}}
+
+func bind(n:GeometryInstance3D,i:int,src:Material):
+	if not src or src.next_pass: return
+	var id:=src.get_instance_id()
+	if not entries.has(id):
+		var rec:=_make(n,src)
+		if rec.is_empty(): return
+		entries[id]=rec
+	var item:Dictionary=entries[id]
+	var prior:Material=n.material_override if i<0 else n.get_surface_override_material(i)
+	if i<0: n.material_override=item.mat
+	else: n.set_surface_override_material(i,item.mat)
+	var nid:=n.get_instance_id()
+	if not links.has(nid): links[nid]=[]
+	links[nid].append([id,i,prior])
+	item.refs+=1
+
+func flush():
+	# The cabinet owner replaces the entire material at its 82/112 m
+	# streaming boundary. Release the old textures in the same frame.
+	for id in cabinets:
+		var panel:MeshInstance3D=cabinets[id]
+		if links.has(id) and panel.material_override!=entries[links[id][0][0]].mat:
+			unbind(panel,id)
+		if not links.has(id) and panel.material_override and skip!="furniture":
+			bind(panel,-1,panel.material_override)
+	for n in queued:
+		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion() or links.has(n.get_instance_id()): continue
+		scans+=1
+		if n.material_override: bind(n,-1,n.material_override)
+		elif n is MeshInstance3D and n.mesh:
+			for i in n.mesh.get_surface_count(): bind(n,i,n.get_active_material(i))
+		elif n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh and n.multimesh.mesh.get_surface_count()==1:
+			bind(n,-1,n.multimesh.mesh.surface_get_material(0))
+	queued.clear()
+
+func send(rec:Dictionary,key:StringName,value):
+	if rec.old.get(key)==value: return
+	rec.mat.set_shader_parameter(key,value)
+	rec.old[key]=value
+
+func update(light,foot:Vector4,rewind:float,ice:float):
+	flush()
+	var data:Dictionary=light.mix_state
+	var gt:bool=is_instance_valid(car) and car.is_inside_tree()
+	var axle:=Vector4(0,-999.,0,0)
+	if gt:
+		var p:Vector3=car.global_position
+		axle=Vector4(p.x,p.y,p.z,car.global_rotation.y)
+	for rec in entries.values():
+		var src:Material=rec.src
+		if rec.domain=="coat": send(rec,"coat",src.albedo_color)
+		if rec.domain=="screen" and gt and car.blades.size()==2:
+			var a:Vector3=car.blades[0].get_parent().position
+			var b:Vector3=car.blades[1].get_parent().position
+			var centre:float=(a.x+b.x)*.5
+			send(rec,"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
+			send(rec,"rv_inside",car.cockpit)
+			send(rec,"rv_frost",(1.-smoothstep(-20.,.2,data.temp))*(.62 if car.occupied else 1.))
+		if rec.domain=="cabin":
+			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
+		if rec.domain in ["snow","road","coat"]:
+			send(rec,"rv_aurora",data.aurora)
+			send(rec,"rv_seconds",light.seconds)
+			send(rec,"rv_under",data.under)
+		if rec.domain=="trim":
+			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
+			continue
+		if src is ShaderMaterial:
+			for k in cache_keys[src.shader]:
+				if k in ["night","after_dark","winter_night","boulevard_night","hall_night"]:
+					var actual=src.get_shader_parameter(k)
+					if rec.domain=="furniture": send(rec,k,actual)
+					elif actual is bool: send(rec,k,data.phase>.48)
+					elif actual is float or actual is int: send(rec,k,data.phase)
+				elif k=="horizon": send(rec,k,data.edge)
+				elif k=="zenith": send(rec,k,data.top)
+				elif k=="full_detail": send(rec,k,quality.detail_water)
+				else:
+					var value=src.get_shader_parameter(k)
+					if value!=null: send(rec,k,value)
+		elif gt and rec.domain=="glass":
+			send(rec,"rv_blade",.557*(1.-cos(car.sweep)))
+			send(rec,"rv_speed",car.velocity)
+		send(rec,"WorldWetness",data.wet)
+		send(rec,"CityLightPhase",data.phase)
+		send(rec,"SnowCover",data.snow)
+		send(rec,"WindVector",light.wind*quality.wind_gain)
+		send(rec,"rv_air",data.air)
+		send(rec,"rv_sun",data.sun)
+		send(rec,"rv_tint",data.lamp)
+		send(rec,"rv_city",light.region)
+		send(rec,"rv_ice",ice)
+		send(rec,"RewindPhase",rewind)
+		if rec.domain in ["road","snow"]:
+			send(rec,"rv_foot",foot)
+			send(rec,"rv_vehicle",axle)
+
+func release():
+	for id in links:
+		var node=instance_from_id(id)
+		if not is_instance_valid(node): continue
+		for pair in links[id]:
+			var rec:Dictionary=entries[pair[0]]
+			if pair[1]<0 and node.material_override==rec.mat: node.material_override=pair[2]
+			elif pair[1]>=0 and node.get_surface_override_material(pair[1])==rec.mat: node.set_surface_override_material(pair[1],pair[2])
+	links.clear()
+	cabinets.clear()
+	entries.clear()
+	queued.clear()
+	car=null
