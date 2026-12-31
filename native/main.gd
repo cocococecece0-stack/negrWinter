@@ -192,20 +192,22 @@ var chapters = [
 	"ЭПИЛОГ"
 ]
 var letters = [
-	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Включи старый привод часов. Башня не выдержит ещё одного удара. Город пуст. Все люди сейчас между двумя ударами часов.",
+	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Осмотри спуск часов на площади. Башня не выдержит ещё одного удара. Город пуст. Все люди сейчас между двумя ударами часов.",
 	"За обломками видна наша кухня. Ты всё ещё завариваешь две кружки? Верни башню Откатом. В щели между секундами я успею передать координаты.",
 	"Я шла за Оррой. Этот кит пробил пять окон во льду. Пролети через них по порядку, за их краями ещё осталось немного настоящего времени.",
-	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. Встань напротив Стража и поочерёдно отключи его фиксаторы. Берегись выбросов пара.",
+	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. С площади видны восемь стопоров. Отпускай их по одному.",
 	"Я забыла, как мы смеялись. Собери три голоса в саду. Если на последней записи услышишь папу, спроси, сколько раз он уже меня хоронил.",
 	"Это папа. Две тысячи пятьсот пятьдесят семь раз я просил часы вернуть её. Останься внутри Ока на двенадцать секунд и услышь её сам.",
-	"Братик, мне страшно. Привод разобьёт часы и вернёт городу завтра. Откат оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
+	"Братик, мне страшно. Рассвет разобьёт часы и вернёт городу завтра. Вечер оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
 ]
 var endings = [
 	"22:38. Стрелка сдвинулась. В пустой квартире остывают две чашки. В дверь стучат.",
 	"Ты открываешь дверь. Лика заваривает чай. «Семь минут, — говорит она. — Давай на этот раз потанцуем».",
 	"Шесть голосов сливаются в один. Орра несёт Лику над крышами. На ладони у тебя билет на завтра."
 ]
-var names = ["Осмотр", "След", "Привод", "Откат", "Фиксатор"]
+var kit=preload("res://native/arsenal/kit.gd").new()
+var names:Array:
+	get:return kit.labels(self)
 var locations = [
 	"Часовая площадь", "Ледяной собор", "Кузня титанов", "Сад левиафана", "Око рассвета"
 ]
@@ -226,7 +228,10 @@ var xp = 0
 var seals = []
 var hp = 100.
 var ending = 0
-var weapon = 3
+# Shortcut compatibility only. Ownership comes from the causal inventory.
+var weapon:int:
+	get:return kit.slot
+	set(value):kit.select(self,value)
 var cool = 0.
 var surge = 0.
 var vel = Vector3.ZERO
@@ -303,8 +308,8 @@ func setup():
 		var saved_weather = profile.get_value("run", "weather", weather)
 		if saved_weather is int and saved_weather in [0,1,2]:
 			weather = saved_weather
-		if stage == 1:
-			stage = 0
+		for legacy in ["weapon","weapon_id"]:
+			if profile.has_section_key("run",legacy):profile.erase_section_key("run",legacy)
 	add_child(music)
 	# Local development may provide the optional track. Distribution requires clearance.
 	if ResourceLoader.exists("res://assets/second-sky.mp3"):
@@ -360,6 +365,7 @@ func setup():
 	add_child(boss)
 	boss.position = city.sites[1] + Vector3.UP * 15
 	spawn_drones()
+	if stage==1:city.shatter(city.clock)
 	add_child(ui)
 	for k in 6:
 		if k not in seals:
@@ -369,8 +375,7 @@ func setup():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if stage in [2, 3, 4, 5]:
 		travel(stage - 1)
-	if stage == 3:
-		weapon = 5
+	kit.clear()
 	if stage == 7:
 		final_sky()
 	if not smoke and not args.has("--mesh-inventory") and car.restore(profile.get_value("run","pacific",{})):
@@ -381,6 +386,7 @@ func setup():
 		camera_ready = false
 	causal=preload("core/causal_v4/runtime.gd").new()
 	causal.install(self,true)
+	kit.connect_scene(self)
 	var render_observer=preload("res://native/rendering/v4/director.gd").new()
 	render_observer.name="RenderV4"
 	add_child(render_observer)
@@ -391,21 +397,22 @@ func setup():
 
 
 func objective():
+	if kit.locker:return "Ловец   ·   Взять из багажника" if kit.locker=="take" else "Ловец   ·   Вернуть на хранение"
 	match stage:
 		0:
-			return "F   ·   Включи привод башни"
+			return "F   ·   Осмотри часы у башни"
 		1:
 			return "4  →  F   ·   Восстанови башню"
 		2:
 			return "M → Собор    •    Кольца %d/5   %.1f с" % [step, route_time]
 		3:
-			return "M → Кузня    •    Фиксаторы Стража   %d / 8" % boss_hp
+			return "M → Кузня    •    Стопоры Стража   %d / 8" % boss_hp
 		4:
 			return "M → Сад    •    Голоса  %d / 3" % step
 		5:
 			return "M → Око    •    Удерживай  %.1f с" % (12. - hold)
 		6:
-			return "На площади выбери 3, 4 или 5 и F"
+			return "3 Рассвет   4 Вечер   5 Частота   → F"
 	return ["Первый рассвет", "Вечер на двоих", "Третья частота"][ending]
 
 
@@ -425,6 +432,7 @@ func goal():
 
 
 func travel(n):
+	kit.clear()
 	focus.clear()
 	car.park()
 	hero.show()
@@ -453,8 +461,7 @@ func advance():
 	step = 0
 	hold = 0.
 	xp += 85
-	if stage == 3:
-		weapon = 5
+	kit.clear()
 	if stage == 6:
 		weapon = 3
 		city.restore()
@@ -578,7 +585,7 @@ func command(key):
 		if mobile: ui.touch.reset()
 		enter_morozov.call_deferred()
 		return
-	if key==KEY_L and not car.occupied and ui.menu=="":
+	if key==KEY_L and kit.can_lock(self):
 		focus.cycle(self)
 		return
 	if key == KEY_G and ui.menu == "":
@@ -620,11 +627,13 @@ func command(key):
 				city.clock.show()
 			city.restore()
 			atmosphere()
-			weapon = 3
+			kit.clear()
 			travel(0)
 			save_game()
 			ui.toggle("")
 		return
+	if key==KEY_Y and stage!=6 and not flying:
+		weapon=weapon%5+1
 	if key >= KEY_1 and key <= KEY_5:
 		weapon = key - KEY_0
 	match key:
@@ -999,93 +1008,20 @@ func burst(p, material):
 
 
 func fire():
-	if cool > 0 or ui.menu != "":
-		return
-	var p = hero.position
-	var origin = p + Vector3.UP * 1.25
-	var near_clock = p.distance_to(clockpoint) < 110
-	cool = [1.1, .115, 1.75, 1.35, .69][weapon - 1]
-	if stage == 6 and near_clock and weapon >= 3:
-		if weapon == 5 and seals.size() < 6:
-			ui.toggle("log")
+	if not kit.allowed(self) or cool>0.:return
+	# The clock and pacifist story path take precedence over nearby service points.
+	var story:bool=(stage in [0,1] and hero.position.distance_to(clockpoint)<110.) or (stage==3 and weapon==1 and hero.position.distance_to(boss.position)<91.)
+	if stage!=6 and not story and not kit.locker and weapon in [1,4,5]:
+		var zone:String=causal.atlas_target()
+		if zone:
+			cool=kit.DURATIONS[weapon-1]
+			match weapon:
+				1: causal.inspect(zone)
+				4: causal.restore_id(causal.last_hit(zone))
+				5:
+					if kit.available():causal.strike(zone)
 			return
-		ending = weapon - 3
-		burst(clockpoint,city.aqua)
-		if ending == 0:
-			city.shatter(city.clock)
-		advance()
-		ui.toggle("log")
-		return
-	# Slots 3/4/5 retain the original three narrative choices. Only one
-	# visible, addressed object can receive a contact from an action.
-	if weapon==2:
-		causal.replay_path()
-		return
-	var zone:String=causal.atlas_target()
-	if zone:
-		match weapon:
-			1: causal.inspect(zone)
-			4: causal.restore_id(causal.last_hit(zone))
-			_: causal.strike(zone)
-		return
-	if weapon==1:
-		focus.cycle(self)
-		return
-	if weapon == 4:
-		for event in city.ruins:
-			var area: AABB = event[0].get_meta("bounds")
-			if area.grow(1.).has_point(hero.position):
-				travel(0)
-		city.restore()
-		target_hp.clear()
-		city.clock.rewind = true
-		burst(origin, city.aqua)
-		return
-	var aim = -cam.global_basis.z
-	var assisted=focus.target(self)
-	var fixed:bool=is_instance_valid(focus.locked)
-	if is_instance_valid(assisted) and (fixed or InterfaceOptions.values.assist==2):
-		aim=cam.position.direction_to(assisted.position)
-	var tip = cam.position + aim * 245
-	var chosen = null
-	for entry in city.solids:
-		if not entry[1].visible:
-			continue
-		var b: AABB = entry[0]
-		var pt = b.intersects_segment(cam.position, tip)
-		if pt != null:
-			chosen = entry[1]
-			tip = pt
-	if (
-		stage == 0
-		and weapon == 3
-		and near_clock
-		and (clockpoint - origin).normalized().dot(aim) > .88
-	):
-		chosen = city.clock
-		tip = clockpoint
-	if (
-		stage == 3
-		and p.distance_to(boss.position) < 91
-		and aim.dot((boss.position - origin).normalized()) > .91
-		and focus.clear_path(self,origin,boss.position) and focus.clear_path(self,cam.position,boss.position)
-	):
-		tip = boss.position
-		chosen = boss
-	for bot in drones.duplicate():
-		if not focus.clear_path(self,origin,bot.position) or not focus.clear_path(self,cam.position,bot.position): continue
-		var delta = bot.position - origin
-		if (
-			delta.length() < origin.distance_to(tip)
-			and aim.dot(cam.position.direction_to(bot.position)) > .996
-			and chosen != boss
-			and chosen != city.clock
-		):
-			chosen = bot
-			tip = bot.position
-	if is_instance_valid(chosen):
-		var strength:=250. if chosen==city.clock else (105. if weapon==5 else 79.)
-		hit(chosen,tip,strength)
+	kit.use(self)
 
 
 func hit(obj, point, damage):
@@ -1125,6 +1061,7 @@ func spawn_drones():
 	for k in range(mini(2 + wave, 8)):
 		var drone = Node3D.new()
 		add_child(drone)
+		drone.set_meta("contact_id","atlas.drone.%s.%s"%[wave,k])
 		drone.set_meta("hp", 80 + wave * 4)
 		var base = Vector3((k % 2 * 2 - 1) * 8, 9 + k * 2, 50 + k * 4)
 		drone.set_meta("base", base)
@@ -1159,7 +1096,7 @@ func encounter(dt):
 		bot.position = (
 			b + Vector3(sin(seconds + b.y) * 5, cos(seconds * 2 + b.y), sin(seconds * .62) * 4)
 		)
-	if enemy_time <= 0:
+	if enemy_time <= 0 and kit.slot in [2,5] and not kit.locker and stage!=6:
 		if stage == 3 and p.distance_to(boss.position) < 94 and focus.clear_path(self,boss.position,p+Vector3.UP):
 			shoot(boss.position)
 		elif stage > 1 or stage == 0:
@@ -1178,7 +1115,7 @@ func encounter(dt):
 			shot[0].set_meta("puff",shot[2]-.10)
 		shot[2] -= dt
 		if shot[2]>0 and shot[0].position.distance_to(p + Vector3.UP) < 1.65:
-			hp -= 22
+			if kit.guarded<=0.:hp -= 22
 			time_since_hit = 0
 			shot[2] = 0.
 			burst(p, city.flame)
@@ -1255,7 +1192,8 @@ func _physics_process(dt):
 	seconds += dt
 	cool = maxf(0, cool - dt)
 	surge = maxf(0, surge - dt)
-	focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
+	kit.tick(self,dt)
+	if kit.can_lock(self):focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
 	move(dt)
 	retreat.tick(dt,hero.position,cam,music.stream_paused,smoke)
 	music.volume_db=move_toward(music.volume_db,-33. if retreat.inside and retreat.audio_available else -10.,dt*30.)
@@ -1306,7 +1244,7 @@ func checks():
 		hero.position = pos
 		tasks(.1)
 	travel(2)
-	weapon = 5
+	weapon = 1
 	for k in 8:
 		cool = 0
 		fire()

@@ -111,16 +111,15 @@ var interrupted:=false
 # Story stages are owned by main.command. No UI write to weapon, save or story.
 func story_action(stage:int,outcome:=-1):
 	if game.stage!=stage or menu!="" or game.car.occupied or game.flying or game.cool>0: return
-	if stage==3 and not is_instance_valid(game.focus.target(game)): return
 	if stage==6 and (outcome not in [0,1,2] or outcome==2 and game.seals.size()<6 or game.hero.position.distance_to(game.clockpoint)>=110.): return
 	if stage not in [0,1,3,6]: return
-	game.command([KEY_3,KEY_4,0,KEY_5,0,0,KEY_3+outcome][stage])
+	game.command([KEY_1,KEY_4,0,KEY_1,0,0,KEY_3+outcome][stage])
 	game.command(KEY_F)
 
 func toggle(which):
 	interrupted=false
 	if hub.visible:
-		if which=="": hub.close()
+		if which=="" or hub.page=={"bag":"items","log":"people","phone":"phone","settings":"settings","pause":"pause"}.get(which,"-"): hub.close()
 		return
 	if menu=="" and which in ["bag","log","phone","settings","pause"]:
 		game.focus.clear()

@@ -1,0 +1,38 @@
+{
+  "mobile/child.glb": {
+    "source": "assets/skins/v4/citizens/mobile/relay.glb",
+    "source_sha256": "da7945376ff0016121e18f9d7347cf1227be004f80747a36f7a0b938f8cca81b",
+    "sha256": "e52b0d28fe9696c06a166961392bde72fb59fac674e43fe36d2bdb1f866b38d4",
+    "triangles": 10311
+  },
+  "mobile/teen.glb": {
+    "source": "assets/skins/v4/citizens/mobile/garden.glb",
+    "source_sha256": "248bf2a7bfc5a02e43bc4e2ee6cff0f7e6e99112ad4ad8fced838a023b9b671c",
+    "sha256": "57053e608f247e5260495d638b66e73216ee4efb899e4a365beaba513872dec7",
+    "triangles": 9778
+  },
+  "mobile/infant.glb": {
+    "source": "original household.py",
+    "source_sha256": "ea4524b78f70fae6132272a09f528c867c9f7a4ccda383cb467ca3fe79fb0552",
+    "sha256": "8407ede23e88aae8e24feead8005b46fe450c919fe2b4b03029329d8fd14c1af",
+    "triangles": 1678
+  },
+  "far/child.glb": {
+    "source": "assets/skins/v4/citizens/far/relay.glb",
+    "source_sha256": "6bbd37fbf864b79206de0dea6f4195850f36e8d5515cd791a449bb159e191212",
+    "sha256": "ef0d68faa77dc762b918f635a3d055b071c8b2f4a0538a84a147a742b8656629",
+    "triangles": 1992
+  },
+  "far/teen.glb": {
+    "source": "assets/skins/v4/citizens/far/garden.glb",
+    "source_sha256": "97e1a010214172f81ec4029d6cc69e6a81add702916b415da500fe046d55085b",
+    "sha256": "c5b56afe9503759958cee4bd676ecca157dee11b3aa2cffffc37457efeb36f82",
+    "triangles": 1786
+  },
+  "far/infant.glb": {
+    "source": "original household.py",
+    "source_sha256": "ea4524b78f70fae6132272a09f528c867c9f7a4ccda383cb467ca3fe79fb0552",
+    "sha256": "1d06c3317362bee8d6945538a2b4918a96123ab48a32f804a7e507ee9c49e50e",
+    "triangles": 338
+  }
+}

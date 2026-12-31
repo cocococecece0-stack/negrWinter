@@ -8,7 +8,7 @@ func _run():
 	var failures := 0
 	for spec in Fleet.Fleet:
 		for tier in ["mobile","pc"]:
-			var donor: Node = load(spec.root+tier+".glb").instantiate()
+			var donor: Node = load("res://assets/vehicles/hero_v4/"+spec.key+"/"+tier+".glb").instantiate()
 			var pane := donor.find_child("Panes",true,false) as MeshInstance3D
 			var faces := pane.mesh.get_faces()
 			var gaps := []

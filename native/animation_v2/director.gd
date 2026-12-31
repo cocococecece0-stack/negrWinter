@@ -78,7 +78,7 @@ func interrupt():
 	in_jump=false
 	hands.stop()
 	safety.reset()
-	if north and game.player.is_physics_processing() and game.player.camera.is_inside_tree() and game.player.shoulder.view.current:
+	if not borrowed and north and game.player.is_physics_processing() and game.player.camera.is_inside_tree() and game.player.shoulder.view.current:
 		game.player.camera.make_current()
 
 func cancel_touch():
@@ -134,12 +134,14 @@ func _physics_process(dt:float):
 		paused_actor=false
 		var d=game.districts
 
-		var next_zone:=str(d.district)
+		var next_zone:=str(d.district)+"."+str(d.country.outside)
 		if next_zone!=zone:
 			interrupt()
 			zone=next_zone
 	var s:=capture()
 	if motion.previous.is_finite() and motion.previous.distance_squared_to(s.position)>16.: interrupt()
+	s["tick"]=Engine.get_physics_frames()
+	s["camera_owner"]=borrowed
 	last_capture=s
 	var space:=get_world_3d().direct_space_state
 	var wing:String=motion.wing
@@ -151,6 +153,11 @@ func _physics_process(dt:float):
 	if wind_source.is_valid():
 		var wind=wind_source.call(s.position,region)
 		if wind is Vector3 and wind.is_finite():s["wind"]=wind
+	elif north:
+		var climate=game.get_node_or_null("Climate")
+		if climate:
+			var air:Vector2=climate.wind_velocity
+			s["wind"]=Vector3(air.x,0.,air.y)
 	body.select(region,s.get("flying",false) or motion.opening>.04)
 	var out:=motion.advance(s,dt,bank,space)
 	var at:Transform3D
@@ -180,12 +187,22 @@ func _physics_process(dt:float):
 			mode=2 if car.cockpit else 3
 		if not north and not borrowed:safety.pacific(game,space,dt,driver.offset*sway)
 	elif driver.model!="":driver.reset()
+	s["view"]=mode
+	s["outfit"]=body.outfit
+	if not borrowed:
+		s["camera_owner"]="vehicle" if car and car.occupied else "passenger" if s.riding else "flight" if s.get("flying",false) else "climb" if s.get("climbing",false) else "walk"
 	body.dress(at,mode,out)
 	body.secondary(s,motion,dt)
 	if not s.riding:_contact(s)
 	usec=Time.get_ticks_usec()-tick
 
 var wind_source:Callable
+
+func snapshot()->Dictionary:
+	var copy=last_capture.duplicate(true)
+	copy.make_read_only()
+	return copy
+
 var borrowed:=""
 func region_id()->String:
 	if not north:return "ATLAS"

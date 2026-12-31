@@ -166,11 +166,15 @@ func refresh():
 			add(KEY_Q,"",right-2.58*d,bottom-1.20*d,d,d)
 			add(KEY_V,"",right-3.73*d,bottom-1.12*d,d,d)
 			if not game.flying:
-				if game.stage in [0,1,6]:
+				if game.stage not in [1,6]:
+					add(KEY_Y,"Сменить",right-3.65*d,bottom-2.57*d,d,d)
+				if game.stage in [1,6] or game.stage==0 and game.weapon==1:
 					add(ENDING if game.stage==6 else STORY,["Башня","Откат","Выбор"][mini(2,game.stage)],right-2.39*d,bottom-2.57*d,d,d)
-				if is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked):
+				else:
+					var title:String="Стопор" if game.stage==3 and game.weapon==1 else game.names[game.weapon-1]
+					add(KEY_F,title,right-2.39*d,bottom-2.57*d,d,d)
+				if game.kit.can_lock(game) and (is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked)):
 					add(LOCK,"",right-1.30*d,bottom-3.74*d,d,d)
-					if game.stage==3: add(KEY_F,"Удар",right-2.39*d,bottom-2.57*d,d,d)
 			if game.flying: add(KEY_Z,"",l+264,bottom-d,d,d)
 			elif game.wall_near(): add(KEY_G,"",right-4.91*d,bottom-2.35*d,d,d)
 			if not car_action().is_empty():
@@ -256,7 +260,13 @@ func handle(e):
 				gestures.erase(e.index)
 				if not e.canceled and ui.menu=="":
 					var travel:Vector2=e.position-start_data[0]
-					if hands.get(e.index)==LOCK:
+					if hands.get(e.index)==KEY_Y and not game.flying and not game.car.occupied and game.stage not in [1,6] and absf(travel.y)<42.:
+						if travel.x < -42.:
+							var prev:int=game.weapon-1
+							if prev==0:prev=5 if game.kit.available() or game.kit.at_locker(game) else 4
+							game.command(KEY_0+prev)
+						else:game.command(KEY_Y)
+					elif hands.get(e.index)==LOCK:
 						if Time.get_ticks_msec()-start_data[1]>430: game.focus.clear()
 						elif travel.length()<30.: game.focus.cycle(game)
 				update_state()
@@ -306,13 +316,13 @@ func handle(e):
 				if absf(game.car.velocity)<=.12 and not held(GAS):
 					drive.reverse = not drive.reverse
 					refresh()
-			elif action==LOCK:
+			elif action in [LOCK,KEY_Y]:
 				gestures[e.index]=[e.position,Time.get_ticks_msec()]
 			elif action in [KEY_P, KEY_T, KEY_K, KEY_B]:
 				ui.toggle("")
 				game.command(action)
 			elif action==KEY_F:
-				ui.story_action(3)
+				game.command(KEY_F)
 			elif action != KEY_R and action != KEY_Z:
 				game.command(action)
 			update_state()
@@ -428,7 +438,7 @@ func _draw():
 			Glass.text(self,p-Vector2(38,0),"(P)",76,27,Glass.GOLD if parking else Glass.PEARL,true)
 		elif driving and key in [KEY_SPACE,GAS]:
 			Glass.pedal(self,rect,key==GAS,down)
-		elif key in [-1,KEY_E,GEAR,KEY_X,KEY_L]:
+		elif key in [KEY_Y,-1,KEY_E,GEAR,KEY_X,KEY_L]:
 			Glass.panel(self,rect.grow(-4),key==KEY_E or down,19)
 			if key==KEY_E: Glass.icon(self,"out" if driving else "car",p-Vector2(rect.size.x*.36,0),38)
 			Glass.text(self,rect.position+Vector2(35 if key==KEY_E else 0,rect.size.y*.5),b[2],rect.size.x-(38 if key==KEY_E else 0),20,Glass.PEARL,true)
@@ -466,7 +476,8 @@ func simulate(id, position, down):
 # Scripted driver, not handle(). Translate the existing smoke action to
 # real buttons. The final choice and confirmation are separate button events.
 func press(key):
-	if key==KEY_F and game.stage in [0,1,6]:
+	update_state()
+	if key==KEY_F and (game.stage in [1,6] or game.stage==0 and game.weapon==1):
 		update_state()
 		if game.stage!=6:
 			press(STORY)
