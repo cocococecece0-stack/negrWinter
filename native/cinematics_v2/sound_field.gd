@@ -87,4 +87,6 @@ func _route(player:AudioStreamPlayer3D):
 	if not is_instance_valid(player) or player.has_meta("wave5_release"): return
 	if AudioServer.get_bus_index(&"SFX")>=0: player.bus=&"SFX"
 	player.set_meta("wave5_release",true)
-	player.tree_exiting.connect(preload("voice_lifetime.gd").release.bind(player),CONNECT_ONE_SHOT)
+	var release_hook := preload("voice_lifetime.gd").release.bind(player)
+	if not player.tree_exiting.is_connected(release_hook):
+		player.tree_exiting.connect(release_hook, CONNECT_ONE_SHOT)

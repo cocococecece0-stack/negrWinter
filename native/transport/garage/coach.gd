@@ -4,6 +4,7 @@ extends Node3D
 const Root="res://assets/transport/pacific/"
 const Motion=preload("res://native/transport/carriage.gd")
 const Visual=preload("res://native/morozov_visual_profile.gd")
+const Lifetime=preload("res://native/cinematics_v2/voice_lifetime.gd")
 const GT={
 	"key":"pacific","name":"Pacific GT","root":Root,
 	"track":.814,"front":-1.475,"rear":1.227,"radius":.328,
@@ -299,7 +300,8 @@ func click():
 		shutter.volume_db = -17.
 		shutter.max_distance = 14.
 		shutter.unit_size = 3.
-		shutter.tree_exiting.connect(shutter.stop)
+		Lifetime.track(get_tree())
+		shutter.tree_exiting.connect(Lifetime.release.bind(shutter), CONNECT_ONE_SHOT)
 		add_child(shutter)
 	shutter.position = car.leaves[car.swinging].position if car.swinging else Vector3(0,1,2.84)
 	shutter.pitch_scale = .87 if spec.key=="courier" else 1.12
