@@ -38,6 +38,7 @@ var last_breach := ""
 var viewmodel: Node3D
 var driver
 var passenger
+var seat_owner:StaticBody3D
 var shoulder: Node3D
 var interior_world: Node
 var life: Node
@@ -126,7 +127,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if driver or passenger: return
-	camera.position.y=lerpf(camera.position.y,.115 if crouched else .65,1.-exp(-delta*13.))
+	# The seat drives eye height during both approach and departure.
+	if not is_instance_valid(seat_owner):
+		camera.position.y=lerpf(camera.position.y,.115 if crouched else .65,1.-exp(-delta*13.))
 	if crouched and (touch_jump or Input.is_key_pressed(KEY_SPACE)):
 		posture(false)
 		touch_jump=false

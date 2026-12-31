@@ -149,7 +149,12 @@ func expedition(p,space:PhysicsDirectSpaceState3D,dt:float):
 		var source:Camera3D=shoulder.view
 		var out:=source.global_transform
 		out.origin=third(space,at.origin,out.origin,dt)
-		display(source,out,.048)
+		# Shoulder recomputes its requested pose from the eye each step.
+		# Correct that output in place. Alternating view -> proxy -> view
+		# every frame discards camera ownership and interpolation history.
+		source.global_transform=out
+		source.near=.048
+		if not source.current: source.make_current()
 	else:
 		arm=INF
 		if pull>.001 or near_plane<.069: display(eye,at,near_plane)

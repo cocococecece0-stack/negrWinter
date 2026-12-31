@@ -65,9 +65,19 @@ func trip(i:int):
 	assert(issues.is_empty())
 	p.camera.rotation=Vector3.ZERO
 	p.rotation=Vector3(0,PI,0)
+	# A phone down before a camera change cannot complete afterwards.
+	finger(9,overlay.phone_rect.get_center(),true)
 	tap("VIEW")
+	finger(9,overlay.phone_rect.get_center(),false)
+	assert(not overlay.hub.visible and overlay.phone_taps.is_empty())
 	await ticks(10)
 	assert(p.shoulder.enabled and looking_through(p.shoulder.view),str([p.position,p.shoulder.reach,p.shoulder.enabled,root.get_camera_3d(),p.camera.rotation]))
+	# Between the early shoulder pass and MotionV2, no optical hand-off
+	# is allowed if the camera already belongs to that same shoulder.
+	var current:=root.get_camera_3d()
+	assert(current==p.shoulder.view)
+	p.shoulder._physics_process(0.)
+	assert(root.get_camera_3d()==current)
 	if not city.country.near_car(): key(KEY_K)
 	await ticks(3)
 	assert(city.country.near_car(),str([p.position,city.country.tour]))
@@ -135,11 +145,19 @@ func _run():
 	assert(game.causal.world.save_slot=="slot_01" and Ticket.current()=="ticket_02")
 	if "--interactive" in args:
 		assert(paused and game.ui.hub.page=="title")
-		game.ui.hub.choose("continue")
-		await scene_changed
-		await idle(3)
+		for label in ["new","confirm"]:
+			await idle(3)
+			assert(game.ui.hub.buttons.has(label))
+			var point:Vector2=game.ui.hub.buttons[label].get_global_rect().get_center()
+			for down in [true,false]:
+				var tap_event:=InputEventScreenTouch.new()
+				tap_event.index=3
+				tap_event.position=point
+				tap_event.pressed=down
+				root.push_input(tap_event,true)
+		await idle(10)
 		game=current_scene
-	assert(not paused)
+	assert(not paused and Session.active==0 and game.ui.menu=="")
 	await ticks(hz)
 	var stamp:int=game.causal.db.tick
 	assert(stamp>=60 and game.save_game() and not Session.inspect(0).world)

@@ -125,12 +125,21 @@ func _run():
 		assert(city.travel(idx))
 		await ticks(12)
 		verify_scope(R.IDS[G.chart(idx)])
-	var road:Vector3=G.tracks[0][106]
+	var road:Vector3=G.tracks[0][26]
 	p.position=road+Vector3.UP*.95
 	p.rotation.y=PI
 	p.velocity=Vector3.ZERO
 	await ticks(16)
 	verify_scope("CORRIDORS")
+	# Deliberate fault injection high above sea level. A sea-only tripwire
+	# leaves the player falling under the terrain before the next correction.
+	var surface:float=G.floor_at(G.xz(road))
+	var good:Vector3=city.country.current()
+	assert(good.y>G.SEA+10. and city.country.last_ground.is_finite())
+	p.position.y=surface-G.SHIFT[city.country.frame].y-6.
+	await ticks(2)
+	print("FALL_CHECK terrain=",surface," after=",city.country.current().y)
+	assert(city.country.current().distance_to(good)<.6)
 	assert(city.country.call_car() and p.interact_aimed())
 	p.toggle_view()
 	await ticks(3)

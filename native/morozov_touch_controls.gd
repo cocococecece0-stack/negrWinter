@@ -57,12 +57,12 @@ func _input(event: InputEvent) -> void:
 func handle_touch(event: InputEvent) -> bool:
 	if not enabled or not is_instance_valid(player):
 		return false
-	if overlay.handle(event): return true
 	var transit = get_parent().transit
 	if transit != null and transit.opened:
 		if event is InputEventScreenTouch and event.pressed and not event.canceled:
 			transit.handle(event.position)
 		return true
+	if overlay.handle(event): return true
 	var screen := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		var index: int = event.index
@@ -184,6 +184,9 @@ func _move_stick(pos: Vector2, screen: Vector2) -> void:
 	player.touch_move = stick.normalized() * clampf((magnitude - .12) / .88, 0.0, 1.0)
 
 func reset_touches() -> void:
+	# Cancel deferred HUD releases together with their gameplay finger IDs.
+	# Otherwise a contact begun before a camera/vehicle switch opens PhoneOS.
+	if is_instance_valid(overlay): overlay.phone_taps.clear()
 	if is_inside_tree() and get_parent().has_node("MotionV2"):
 		get_parent().get_node("MotionV2").cancel_touch()
 	if is_instance_valid(player) and player.life:
