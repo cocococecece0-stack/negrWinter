@@ -142,7 +142,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	var last:=code.rfind("}")
 	if start<0 or last<start or code.find("void light",start)!=-1: return null
 	var head:String=COMMON.code
-	if domain in ["water","snow"]:head+="\n"+REFLECT.code+"\n"
+	if domain in ["water","snow","delta"]:head+="\n"+REFLECT.code+"\n"
 	var tail:=SPACE
 	match domain:
 		"sail":
@@ -277,7 +277,30 @@ func derive(src:Shader, domain:String) -> Shader:
 			code=code.replace("aperture * mix(horizon,zenith,smoothstep(.015,.71,ray.y))",
 				"aperture * mix(mix(horizon,zenith,smoothstep(.015,.71,ray.y)),rv_cloud_return(vec3(p.x,0.,p.y),ray,.16),.59)")
 			tail+=WATER.code
-		"delta": tail+="ROUGHNESS=mix(.158,.28,rv_air.y); ALBEDO=mix(ALBEDO,vec3(.27,.36,.4),rv_ice*.58); NORMAL_MAP_DEPTH*=1.-rv_ice*.79;"
+		"delta":
+			# Retain surveyed depth, shoals and the actor's original buoyancy.
+			# Project the wind on two travelling waves. The surface clock is
+			# frozen during photo mode, unlike the renderer's TIME.
+			code=code.replace("TIME*","rv_seconds*")
+			tail+="""
+				float rv_fetch=smoothstep(2.2,10.8,length(WindVector));
+				float rv_break=rv_fetch*smoothstep(.12,1.7,depth)*(1.-rv_ice);
+				vec2 rv_heading=WindVector/max(1.,length(WindVector));
+				vec2 rv_cross=vec2(-rv_heading.y,rv_heading.x);
+				// Fixed wave vectors avoid rotating a kilometre-wide phase
+				// field as the wind turns.
+				float rv_roll=sin(dot(q,vec2(.41,.27))-1.73*rv_seconds+fetch.x);
+				float rv_swell=cos(dot(q,vec2(-.19,.82))-2.16*rv_seconds+fetch.y*2.);
+				float rv_whitecap=smoothstep(.81,1.45,rv_roll+.56*rv_swell+side.x)*rv_break;
+				NORMAL_MAP.xy+=rv_break*(rv_heading*rv_roll*.069+rv_cross*rv_swell*.035);
+				float rv_fringe=rv_whitecap*(.41+.37*shoal)*(1.-smoothstep(86.,251.,length(VERTEX)));
+				ALBEDO=mix(ALBEDO,vec3(.55,.63,.65),rv_fringe);
+				ROUGHNESS=clamp(ROUGHNESS+.041*rv_air.y+.26*rv_fringe,.118,.83);
+				ALBEDO=mix(ALBEDO,vec3(.27,.36,.4),rv_ice*.58);
+				NORMAL_MAP_DEPTH*=1.-rv_ice*.79;
+				vec3 rv_slope=normalize(vec3(NORMAL_MAP.x-.5,1.,NORMAL_MAP.y-.5));
+				vec3 rv_ray=reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),rv_slope);
+				RADIANCE=vec4(rv_cloud_return(rv_p,rv_ray,ROUGHNESS),.38*(1.-rv_fringe));"""
 		"foliage":
 			tail+=LEAVES.code
 			# Native bending handles near plants. Only billboard crowns lack it.
@@ -427,7 +450,7 @@ func _make(n:Node,src:Material) -> Dictionary:
 		domain=("coat" if dst.shader==COAT else "glass") if dst is ShaderMaterial else "trim"
 		if domain=="coat": dst.set_shader_parameter("rv_debug",debug)
 	else: return {}
-	if domain in ["water","snow","coat"]:dst.set_shader_parameter("rv_loft",LOFT)
+	if domain in ["water","snow","coat","delta"]:dst.set_shader_parameter("rv_loft",LOFT)
 	counts[domain]=counts.get(domain,0)+1
 	return {"src":src,"mat":dst,"domain":domain,"refs":0,"old":{}}
 
@@ -485,7 +508,7 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			support=Vector4(car.spec.track,car.spec.front,car.spec.rear,car.spec.extent.z)
 	for rec in entries.values():
 		var src:Material=rec.src
-		if rec.domain in ["water","snow","coat"]:send(rec,"rv_sheet",sheet)
+		if rec.domain in ["water","snow","coat","delta"]:send(rec,"rv_sheet",sheet)
 		if rec.domain=="coat": send(rec,"coat",src.albedo_color)
 		if rec.domain=="screen" and gt and car.blades.size()==2:
 			var a:Vector3=car.blades[0].get_parent().position
@@ -496,12 +519,12 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			send(rec,"rv_frost",(1.-smoothstep(-18.,1.,data.temp))*(.81 if car.occupied else 1.))
 		if rec.domain=="cabin":
 			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
-		if rec.domain in ["snow","road","coat","water","bronze","causeway","plaza","screen"]:
+		if rec.domain in ["snow","road","coat","water","delta","bronze","causeway","plaza","screen"]:
 			send(rec,"rv_lamps",sockets)
 			send(rec,"rv_colors",spectra)
 			send(rec,"rv_horizon",data.edge)
 			send(rec,"rv_apex",data.top)
-		if rec.domain in ["snow","road","coat","screen","plaza","water","causeway"]:
+		if rec.domain in ["snow","road","coat","screen","plaza","water","delta","causeway"]:
 			send(rec,"rv_aurora",data.aurora)
 			send(rec,"rv_seconds",surface_clock)
 			send(rec,"rv_under",data.under)

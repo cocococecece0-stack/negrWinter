@@ -209,8 +209,8 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		hold=true
 		release_time=0.
 		# Retain individual positions AND slot IDs. Native GPU rain is paused
-		# on the same tick. Only fill unused slots when no near layer exists
-		# yet (e.g. a paused photo entered straight from a dry sky).
+		# on the same tick. Top up *free* slots once if a new front has
+		# only just started. Keep eight slots free for other effects.
 		caught=0
 		diverted=0
 		for j in limit:
@@ -218,9 +218,13 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
 				momentum[j]=Vector3.ZERO
 				caught+=1
-		if caught==0:
-			for j in mini(limit-8,32):
+		var goal:=mini(limit-8,roundi(lerpf(16.,32.,air.y)))
+		var extra:=maxi(0,goal-caught)
+		if extra>0:
+			for j in limit-8:
+				if extra==0:break
 				if particles[j].w>0.:continue
+				extra-=1
 				var z:=1.3+fposmod(.618034*j,1.)*5.9
 				positions[j]=eye+cam.global_basis*Vector3((fposmod(.754877*j+.35,1.)-.5)*z*1.93,(fposmod(.537378*j+.14,1.)-.5)*z*.98,-z)
 				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
