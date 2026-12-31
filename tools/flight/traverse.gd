@@ -94,4 +94,6 @@ func run():
 	if physics_us.size()>10:
 		print("HEADLESS wall_us p50=",physics_us[physics_us.size()/2]," p95=",physics_us[int(.95*physics_us.size())]," p99=",physics_us[int(.99*physics_us.size())]," peak_static=",ram_peak," chart=",frame_order," wall_s=",(Time.get_ticks_usec()-start_time)/1e6)
 	if air():await land()
+	print("DIVERT ",f.diversions)
+	check(max_step<79./hz+.08,"no position reset through flare")
 	await finish()

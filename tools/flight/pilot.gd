@@ -82,7 +82,7 @@ func point(key_id:String) -> Vector2:
 	return pad.ACTIONS[key_id]*root.get_visible_rect().size
 
 func prepare():
-	root.disable_3d=true
+	root.disable_3d=not "--watch" in OS.get_cmdline_user_args()
 	hz=arg("hz",60)
 	Engine.physics_ticks_per_second=hz
 	scene_id=arg("district",-1)

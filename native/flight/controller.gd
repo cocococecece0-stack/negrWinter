@@ -3,7 +3,7 @@ extends RefCounted
 ## Hosts retain their own collision solver and coordinate frame.
 const LABELS := {"takeoff":"Взлёт","deploy":"Раскрытие","climb":"Набор","boost":"Разгон",
 	"glide":"Планирование","bank":"Вираж","dive":"Пике","recover":"Выход","brake":"Торможение",
-	"landing":"Заход","flare":"Выравнивание","freefall":"Падение","tether":"Нить","folded":"Сложено"}
+	"approach":"К площадке","landing":"Заход","flare":"Выравнивание","freefall":"Падение","tether":"Нить","folded":"Сложено"}
 var phase:="folded"
 var heading:=0.
 var bank:=0.
@@ -93,7 +93,7 @@ func _advance(dt:float,v:Vector3,stick:Vector2,lift:float,boost:bool,dive:bool,l
 	heading=wrapf(heading+turn_rate*dt,-PI,PI)
 	var forward:=Vector3(-sin(heading),0.,-cos(heading))
 	var right:=forward.cross(Vector3.UP)
-	var air:=wind*(.85+gust*.15*sin(2.6*elapsed))*smoothstep(0.,7.,agl)
+	var air:=wind*(1.+gust*.15*sin(2.6*elapsed))*smoothstep(0.,7.,agl)
 	if landing: air*=smoothstep(1.,25.,agl)
 	var crosswind:=air.dot(right)
 	var relative:=v-air

@@ -889,6 +889,7 @@ func move(dt):
 	elif not anchor or not anchor[1].visible or (anchor[0] - p).dot(-forward.z) < -3:
 		tether()
 	if anchor:
+		if flying and flight.enabled: flight.phase="tether"
 		if auto_glide:
 			auto_glide = false
 			flying = false

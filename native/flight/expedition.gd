@@ -7,7 +7,10 @@ var altitude_ray:=PhysicsRayQueryParameters3D.new()
 var last_address:=Vector3.INF
 var dash_wait:=0.
 var air_time:=0.
-var suspended_view:=false
+var support:=false
+var approach:=Vector3.INF
+var scan_wait:=0.
+var diversions:=0
 var obstacle:=0.
 var last_pitch:=0.
 const AirSlot=preload("continuation.gd")
@@ -22,8 +25,10 @@ func height(p:CharacterBody3D) -> float:
 	altitude_ray.from=p.global_position
 	altitude_ray.to=p.global_position-Vector3.UP*1300.
 	var floor_hit:=p.get_world_3d().direct_space_state.intersect_ray(altitude_ray)
-	if floor_hit:
+	support=not floor_hit.is_empty()
+	if support:
 		normal=floor_hit.normal
+		support=normal.y>=cos(p.floor_max_angle) and _above_void(p,floor_hit.position)
 		return maxf(0.,p.global_position.y-floor_hit.position.y-.9)
 	normal=Vector3.UP
 	var c=p.get_parent().districts.country
@@ -36,7 +41,7 @@ func toggle(p):
 		return
 	var scene=p.get_parent()
 	var d=scene.districts
-	if not p.is_physics_processing() or p.driver or p.passenger or d.bus.riding or d.country.rail.riding or scene.transit.opened: return
+	if not p.world or not p.is_physics_processing() or p.driver or p.passenger or d.bus.riding or d.country.rail.riding or scene.transit.opened: return
 	if p.crouched and not p.posture(false): return
 	if p.is_on_floor() and p.test_move(p.global_transform,Vector3.UP*1.15): return
 	agl=height(p)
@@ -45,6 +50,8 @@ func toggle(p):
 func begin(p,yaw:float,v:Vector3,on_ground:bool):
 	deploy(yaw,v,on_ground)
 	air_time=0.
+	approach=Vector3.INF
+	scan_wait=0.
 	obstacle=0.
 	last_address=p.get_parent().districts.country.current()
 	last_pitch=p.camera.rotation.x
@@ -75,7 +82,7 @@ func held(p,role:String)->bool:
 func physics(p,dt:float)->bool:
 	dash_wait=maxf(0.,dash_wait-dt)
 	var scene=p.get_parent()
-	if not scene.districts: return false
+	if not p.world or not scene.districts: return false
 	var country=scene.districts.country
 	if first_tick:
 		first_tick=false
@@ -101,11 +108,7 @@ func physics(p,dt:float)->bool:
 	agl=height(p)
 	sample_air(scene)
 	var v:=step(dt,p.velocity,stick.limit_length(),float(climb),power,dive,down,540.-address.y)
-	# The current districts own the road, bridges, unlocked approaches and colliders.
-	# Keep lift over deep water until actual support comes into range.
-	var water:bool=country.outside and address.y<Geo.SEA+4. and absf(agl-(address.y-.9-Geo.SEA))<.2
-	if water or (scene.districts.xinhai and p.position.y<1.6 and agl<.025 and not p.is_on_floor()):
-		v.y=maxf(2.8,v.y)
+	v=_approach(p,v,dt,down)
 	if obstacle>0.:
 		obstacle-=dt
 		v.y=maxf(4.,v.y)
@@ -129,3 +132,54 @@ func physics(p,dt:float)->bool:
 			AirSlot.write(slot,last_address,p.velocity,heading,country.frame)
 			p.world.progress[AirSlot.KEY]=slot
 	return true
+
+
+# A missing ray in a court/canal is not a runway at y=0. Respect the
+# host's recovery floor, and use a small bounded search only during flare.
+func _above_void(p,point:Vector3)->bool:
+	var c=p.get_parent().districts.country
+	if c.outside:return point.y+Geo.SHIFT[c.frame].y>Geo.SEA+.03
+	return point.y> -1.5
+
+func _ledge(p,space:PhysicsDirectSpaceState3D)->Vector3:
+	var ray:=PhysicsRayQueryParameters3D.new()
+	ray.collision_mask=1
+	var probe:=PhysicsShapeQueryParameters3D.new()
+	probe.shape=p.body_shape.shape
+	probe.collision_mask=p.collision_mask
+	for radius:float in [3.,7.,13.,22.,35.,54.]:
+		for i in 10:
+			var offset:=Vector3.FORWARD.rotated(Vector3.UP,heading+TAU*i/10.)*radius
+			ray.from=p.global_position+offset
+			ray.to=ray.from-Vector3.UP*42.
+			var hit:=space.intersect_ray(ray)
+			if not hit or hit.normal.y<.87 or not _above_void(p,hit.position):continue
+			probe.transform=Transform3D(Basis.IDENTITY,hit.position+Vector3.UP*1.06)
+			if not space.intersect_shape(probe,1).is_empty():continue
+			return hit.position
+	return Vector3.INF
+
+func _approach(p,v:Vector3,dt:float,landing:bool)->Vector3:
+	scan_wait=maxf(0.,scan_wait-dt)
+	var c=p.get_parent().districts.country
+	var level:float=c.current().y-Geo.SEA if c.outside else p.position.y
+	if not landing or level>26.:
+		approach=Vector3.INF
+	if not support and level<26. and landing and scan_wait<=0. and not approach.is_finite():
+		approach=_ledge(p,p.get_world_3d().direct_space_state)
+		scan_wait=.45
+		if approach.is_finite():diversions+=1
+	if approach.is_finite():
+		var gap:Vector3=approach-p.global_position
+		gap.y=0.
+		if gap.length()>.65:
+			phase="approach"
+			var target:=gap.limit_length(6.)*1.4
+			var course:Vector3=p.velocity.slide(Vector3.UP).move_toward(target,dt*26.)
+			v.x=course.x
+			v.z=course.z
+		else:approach=Vector3.INF
+	if not support and level<11.:
+		phase="approach"
+		v.y=maxf(v.y,clampf((6.-level)*2.,-6.,8.))
+	return v

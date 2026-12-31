@@ -135,7 +135,11 @@ func secondary(s:Dictionary,motion,dt:float):
 		sails.bind(wings,actor.mobile)
 	if not wings:return
 	wings.visible=last_mode!=1 and outfit=="aviator" and not s.get("riding",false)
-	if not wings.visible:return
+	if not wings.visible:
+		if sails.tail.visible:
+			sails.tail.hide()
+			for panel in sails.vanes: panel.hide()
+		return
 	var joint:int=actor.joints[1]
 	var chest:Transform3D=actor.rig.get_bone_global_pose(joint)*actor.rig.get_bone_global_rest(joint).affine_inverse()
 	var bank:float=s.get("bank_angle",0.)*.07*motion.opening
