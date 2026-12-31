@@ -162,7 +162,7 @@ func camera_basis(dt:float,calm:bool,orbit:=Vector2.ZERO) -> Basis:
 	if hold<=0.: look=look.lerp(Vector2.ZERO,1.-exp(-3.4*dt))
 	var f:=1.-exp(-8.*dt)
 	lens_yaw=lerp_angle(lens_yaw,heading+look.x+orbit.x,f)
-	lens_pitch=lerpf(lens_pitch,clampf(-.115+grade*.48+look.y+orbit.y,-1.19,.96),f)
+	lens_pitch=lerpf(lens_pitch,clampf(-.171+grade*.36+look.y+orbit.y,-1.19,.96),f)
 	lens_roll=lerpf(lens_roll,0. if calm else bank*.16,1.-exp(-4.*dt))
 	return Basis.from_euler(Vector3(lens_pitch,lens_yaw,lens_roll))
 

@@ -7,6 +7,7 @@ var actor
 var mapped:PackedInt32Array
 var lower:MeshInstance3D
 var wings:Node3D
+var sails:=preload("../flight/rig.gd").new()
 var profile:=""
 var chosen:=""
 var outfit:=""
@@ -131,15 +132,17 @@ func secondary(s:Dictionary,motion,dt:float):
 	if outfit=="aviator" and not wings and ResourceLoader.exists(Art.BASE+tier+"/wings.glb"):
 		wings=Art.spawn("wings",tier)
 		actor.add_child(wings)
+		sails.bind(wings,actor.mobile)
 	if not wings:return
-	wings.visible=outfit=="aviator" and not s.get("riding",false)
+	wings.visible=last_mode!=1 and outfit=="aviator" and not s.get("riding",false)
 	if not wings.visible:return
 	var joint:int=actor.joints[1]
 	var chest:Transform3D=actor.rig.get_bone_global_pose(joint)*actor.rig.get_bone_global_rest(joint).affine_inverse()
-	var bank:float=clampf(motion.turn*.63,-.46,.46)*motion.opening
-	var pitch:float={"dive":-.32,"brake":.42,"landing":.29,"takeoff":.2}.get(motion.wing,0.)
+	var bank:float=s.get("bank_angle",0.)*.07*motion.opening
+	var pitch:float={"dive":.12,"brake":.14,"landing":.09,"takeoff":.09}.get(motion.wing,0.)
 	var centre:=Vector3(0,1.299,.277)
 	var frame:=Basis(Vector3.BACK,bank)*Basis(Vector3.RIGHT,pitch*motion.opening)
 	wings.transform=chest*Transform3D(frame,centre-frame*centre)
 	if motion.opening<.5:Art.pose(wings,"wings","folded","neutral",motion.opening*2.)
 	else:Art.pose(wings,"wings","neutral","open",motion.opening*2.-1.)
+	sails.animate(s,motion.opening,clock,dt,crosswind,slots.get("scarf","scarf0")=="scarf0")

@@ -193,7 +193,7 @@ func airborne(p,space:PhysicsDirectSpaceState3D,dt:float)->int:
 	scan(p,pivot)
 	var angles:Basis=flight.camera_basis(dt,preload("../interface/options.gd").values.calm)
 	var size:=eye.get_viewport().get_visible_rect().size
-	var offset:Vector3=angles*Vector3(.12,.32,flight.arm(dt,size.aspect()))
+	var offset:Vector3=angles*Vector3(.09,.12,flight.arm(dt,size.aspect()))
 	var pos:=third(space,pivot,pivot+offset,dt)
 	if pos.distance_squared_to(pivot)<1.15:
 		# No safe boom under an awning. Hide the full rig and use the real eye.
