@@ -1,0 +1,591 @@
+{
+  "blender": "5.3.1",
+  "clips": {
+    "brake": {
+      "frames": 13,
+      "length": 0.39,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "breathe": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Loop"
+    },
+    "call": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": false,
+      "pack": "ual2",
+      "seconds": 2.5,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "Idle_Rail_Call"
+    },
+    "cast": {
+      "frames": 16,
+      "length": 0.5,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 0.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Spell_Simple_Shoot"
+    },
+    "chat": {
+      "frames": 89,
+      "length": 2.933333396911621,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.933333396911621,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sitting_Talking_Loop"
+    },
+    "climb": {
+      "frames": 21,
+      "length": 0.6666666865348816,
+      "loop": false,
+      "pack": "ual2",
+      "seconds": 0.6666666865348816,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "ClimbUp_1m"
+    },
+    "cold": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": true,
+      "pack": "ual2",
+      "seconds": 2.5,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "Idle_FoldArms_Loop"
+    },
+    "dash": {
+      "frames": 34,
+      "length": 1.100000023841858,
+      "loop": false,
+      "pack": "ual2",
+      "seconds": 1.100000023841858,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "Shield_Dash"
+    },
+    "enter": {
+      "frames": 40,
+      "length": 1.2999999523162842,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.2999999523162842,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sitting_Enter"
+    },
+    "exit": {
+      "frames": 32,
+      "length": 1.0333333015441895,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.0333333015441895,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sitting_Exit"
+    },
+    "explain": {
+      "frames": 89,
+      "length": 2.933333396911621,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.933333396911621,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Talking_Loop"
+    },
+    "flinch": {
+      "frames": 11,
+      "length": 0.3333333432674408,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 0.3333333432674408,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Hit_Chest"
+    },
+    "float": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jump_Loop"
+    },
+    "formal": {
+      "frames": 41,
+      "length": 1.3333333730697632,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Formal_Loop"
+    },
+    "heavy": {
+      "frames": 39,
+      "length": 1.2666666507720947,
+      "loop": false,
+      "pack": "ual2",
+      "seconds": 1.2666666507720947,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "NinjaJump_Land"
+    },
+    "land": {
+      "frames": 39,
+      "length": 1.2666666507720947,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.2666666507720947,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jump_Land"
+    },
+    "low": {
+      "frames": 89,
+      "length": 2.933333396911621,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.933333396911621,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Idle_Loop"
+    },
+    "nod": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": false,
+      "pack": "ual2",
+      "seconds": 2.5,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "Yes"
+    },
+    "pivot180_l": {
+      "frames": 19,
+      "length": 0.59,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Loop"
+    },
+    "pivot180_r": {
+      "frames": 19,
+      "length": 0.59,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Loop"
+    },
+    "pivot90_l": {
+      "frames": 12,
+      "length": 0.38,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Loop"
+    },
+    "pivot90_r": {
+      "frames": 12,
+      "length": 0.38,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Loop"
+    },
+    "pockets": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.5,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Idle_Loop"
+    },
+    "quiet_b": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_bl": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_br": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_f": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_fl": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_fr": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_l": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "quiet_r": {
+      "frames": 61,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Crouch_Fwd_Loop"
+    },
+    "reach": {
+      "frames": 61,
+      "length": 2.0,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 2.0,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Interact"
+    },
+    "retreat": {
+      "frames": 26,
+      "length": 0.8333333134651184,
+      "loop": false,
+      "pack": "ual2",
+      "seconds": 0.8333333134651184,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "Hit_Knockback"
+    },
+    "roll": {
+      "frames": 45,
+      "length": 1.4666666984558105,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.4666666984558105,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Roll"
+    },
+    "run_b": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_bl": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_br": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_f": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_fl": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_fr": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_l": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "run_r": {
+      "frames": 29,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "scan": {
+      "frames": 76,
+      "length": 2.5,
+      "loop": true,
+      "pack": "ual2",
+      "seconds": 2.5,
+      "sha": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "source": "Idle_No_Loop"
+    },
+    "sit": {
+      "frames": 51,
+      "length": 1.6666666269302368,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.6666666269302368,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sitting_Idle_Loop"
+    },
+    "spring": {
+      "frames": 41,
+      "length": 1.3333333730697632,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jump_Start"
+    },
+    "sprint_b": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_bl": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_br": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_f": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_fl": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_fr": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_l": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "sprint_r": {
+      "frames": 21,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 0.6666666865348816,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Sprint_Loop"
+    },
+    "start": {
+      "frames": 11,
+      "length": 0.32,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 0.9333333373069763,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Jog_Fwd_Loop"
+    },
+    "steer": {
+      "frames": 51,
+      "length": 1.6666666269302368,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.6666666269302368,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Driving_Loop"
+    },
+    "step": {
+      "frames": 17,
+      "length": 0.52,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "take": {
+      "frames": 26,
+      "length": 0.8333333134651184,
+      "loop": false,
+      "pack": "ual1",
+      "seconds": 0.8333333134651184,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "PickUp_Table"
+    },
+    "walk_b": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_bl": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_br": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_f": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_fl": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_fr": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_l": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    },
+    "walk_r": {
+      "frames": 41,
+      "length": 1.0,
+      "loop": true,
+      "pack": "ual1",
+      "seconds": 1.3333333730697632,
+      "sha": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "source": "Walk_Loop"
+    }
+  },
+  "sha256": "e4d5e1a57aab4969a8a53cd457fe0d8631a66f05692509364410ec88a10266b1"
+}
