@@ -14,6 +14,7 @@ const PhotoPanel=preload("photo_panel.gd")
 var journal:=preload("journal_panel.gd").new()
 var photo_clock:Label
 var photo_horizon:Label
+var journal_hidden:Node
 var page_index:=0
 var pending:=""
 var pending_action:=""
@@ -38,6 +39,11 @@ func mount(hub,initial:String):
 	if initial=="items": initial="pocket"
 	if initial=="people": initial="contacts"
 	ports.refresh(hub)
+	if group=="people" and hub.field:
+		var mission=hub.game.get_node_or_null("MissionHUD")
+		if is_instance_valid(mission) and mission.visible:
+			journal_hidden=mission
+			mission.hide()
 	if ports.ledger and ports.ledger.has_signal("rewind_started"): ports.ledger.connect("rewind_started",on_rewind)
 	super(hub,initial)
 
@@ -616,11 +622,17 @@ func suspend():
 	show()
 	if active=="lens": back()
 
+func _restore_journal_hud():
+	if is_instance_valid(journal_hidden): journal_hidden.show()
+	journal_hidden=null
+
 func dispose():
+	_restore_journal_hud()
 	epoch+=1
 	lens.stop()
 	super()
 
 func _exit_tree():
+	_restore_journal_hud()
 	epoch+=1
 	lens.stop()

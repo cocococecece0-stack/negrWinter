@@ -153,9 +153,6 @@ func run():
 	if live:
 		root.disable_3d=false
 		RenderingServer.render_loop_enabled=false
-	var fixture:=seed_events()
-	check(not fixture.is_empty(),"real QA causal commands")
-	if fixture.is_empty():quit(1);return
 	await frames(5)
 	# Open actual PhoneOS and camera on the production scene. Physical phone
 	# uses its own surface; choose existing buttons before the lens transfers it.
@@ -188,6 +185,10 @@ func run():
 		check(original.global_transform==original_transform,"original camera unchanged")
 		await click("photo/focal/50")
 		check(is_equal_approx(phone.lens.view.fov,rad_to_deg(2.*atan(12./50.))),"real focal FOV")
+		await click("photo/weather/clear")
+		check(director.light.forecast=="clear","actual visual clear")
+		await click("photo/weather/blizzard")
+		check(director.light.forecast=="blizzard","actual visual blizzard")
 		await click("photo/weather/rain")
 		check(director.light.forecast=="rain","actual visual rain")
 		var rail:HSlider=phone.rails.get("photo/hour")
@@ -198,6 +199,12 @@ func run():
 			touch(9,pos+Vector2(rail.size.x*.24,0),false)
 			await frames(3)
 			check(is_equal_approx(director.light.hour,rail.value),"actual visual-hour touch drag")
+			var kept:=rail.value
+			touch(8,pos,true)
+			drag(8,pos-Vector2(rail.size.x*.2,0),Vector2(-rail.size.x*.2,0))
+			touch(8,pos-Vector2(rail.size.x*.2,0),false,true)
+			await frames(2)
+			check(is_equal_approx(rail.value,kept) and is_equal_approx(director.light.hour,kept),"canceled slider restores actual visual value")
 		check(causal_snapshot()==stable and game.get_node("Climate").clock.seconds==clock_before,"photo edits no ledger/world clock writes")
 		await click("photo/hide")
 		check(phone.lens.controls_hidden and not phone.rails.has("photo/hour"),"HUD hide leaves exit")
@@ -226,14 +233,26 @@ func run():
 	hub.close()
 	await frames(5)
 	check(not paused,"phone closed releases pause")
-	# Real journal route. Record snapshot only after opening so ordinary live
-	# game clock ticks are not confused with a UI mutation.
+	# Real journal route. Create explicit QA-only fixture just before the
+	# journal so its echoed restore does not contaminate the actual photo.
+	var fixture:=seed_events()
+	check(not fixture.is_empty(),"real QA causal commands")
+	if fixture.is_empty():quit(1);return
+	await frames(4)
+	var hud=game.get_node("MissionHUD")
+	var before_hud:bool=hud.visible
 	hub.open("people")
 	await frames(3)
 	phone=hub.surface
 	var before:=causal_snapshot()
 	check(paused,"journal pause")
+	if not baseline:check(not hud.visible,"journal exclusively owns visible modal")
 	await click("app/events")
+	if not baseline:
+		for i in phone.journal.displayed.size():
+			if phone.journal.displayed[i].get("event_id")==fixture.child and phone.items.has("journal/event/"+str(i)):
+				await click("journal/event/"+str(i))
+				break
 	await shot("journal_events")
 	layout("journal")
 	if not baseline:
@@ -241,7 +260,8 @@ func run():
 		check(not journal.contacts.is_empty() and journal.contacts.any(func(v):return v.title=="Алина"),"real encountered contact")
 		check(journal.chronology.any(func(v):return v.event_id==fixture.parent),"actual ledger event")
 		check(journal.chronology.any(func(v):return v.event_id==fixture.child and v.causes.has(fixture.parent)),"actual cause link")
-		check(journal.chronology.any(func(v):return v.event_id==fixture.undo and v.status=="undone"),"actual undone status")
+		check(journal.chronology.any(func(v):return v.event_id==fixture.undo and v.status in ["undone","archived"]),"actual undone or retained archive status")
+		print("JOURNAL_ACTUAL ledger=",causal.db.events.size()," visible=",journal.chronology.size()," archive=",journal.archive.size()," cause=",fixture.parent," child=",fixture.child)
 		await click("app/archive")
 		check(journal.archive.any(func(v):return v.event_id==fixture.undo),"actual echo archive")
 		await click("app/seams")
@@ -251,5 +271,6 @@ func run():
 		check(causal_snapshot()==before,"all journal tabs read-only ledger")
 	await click("back")
 	check(not paused and not hub.visible,"journal exit")
+	if not baseline:check(hud.visible==before_hud,"journal restores previous HUD presentation")
 	print("PHOTO_JOURNAL_QA window=",root.size," baseline=",baseline," checks=",checks," failures=",failures)
 	quit(1 if failures else 0)

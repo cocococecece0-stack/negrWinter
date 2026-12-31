@@ -53,14 +53,27 @@ func read(s):
 	var db=ledger.db
 	generation=str(db.generation)
 	echo_count=db.archive.size()
-	for row in ledger.query_events({},120):
+	# Scan the bounded authoritative ledger in reverse, filtering BEFORE
+	# applying the visible-row cap. A burst of private background events
+	# must not evict the player's public or personal history from the journal.
+	var known:Dictionary={}
+	for i in range(db.events.size()-1,-1,-1):
+		var row:Dictionary=db.events[i]
 		if not visible_event(row,s.ports.scope.region_id): continue
-		chronology.append(row)
+		chronology.append(row.duplicate(true))
+		known[row.event_id]=true
 		if db.effective.has(row.event_id): live[row.event_id]=true
+		if chronology.size()>=120:break
 	for i in range(db.archive.size()-1,-1,-1):
 		var memory:Dictionary=db.archive[i].duplicate(true)
 		memory.status="archived"
 		archive.append(memory)
+		# Compaction may retire the original event. Its harvested record
+		# stays real; label it as archived, not an invented active/undone row.
+		if not known.has(memory.event_id): chronology.append(memory.duplicate(true))
+	chronology.sort_custom(func(a,b):
+		if a.tick!=b.tick:return a.tick>b.tick
+		return int(a.get("seq",0))>int(b.get("seq",0)))
 	# No geographic time-seam registry currently exposed. These are the
 	# actual read-only echo options, not invented map coordinates or counts.
 	if ledger.has_method("echo_options"):
