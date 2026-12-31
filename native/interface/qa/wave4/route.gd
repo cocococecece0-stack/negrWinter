@@ -19,7 +19,15 @@ func phone():
 		await press("app/"+key)
 		check_buttons()
 		var desk=hub.surface
-		if key=="echo": assert(desk.stream.is_empty())
+		if key=="echo":
+			# This fixture has no harvested memories. Movement before opening
+			# PhoneOS can legitimately make the current trail playable.
+			var owner=hub.game.causal
+			assert(desk.ports.ledger==owner and desk.ports.records("echo").is_empty())
+			var count:=1 if owner.can_replay() else 0
+			assert(desk.stream.size()==count)
+			if count:
+				assert(desk.entry.id=="trace" and desk.entry.temporary and desk.items.has("chrono"))
 		if not hub.field and key=="messages": assert(desk.entry.id=="atlas.letter.0")
 		if key=="gallery":
 			await press("lens")

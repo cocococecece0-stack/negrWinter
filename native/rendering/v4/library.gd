@@ -161,6 +161,18 @@ func derive(src:Shader, domain:String) -> Shader:
 			head+=ROAD_INPUTS+"\n"+AURORA.code
 			if skip!="road": tail+=ROAD.code
 			else: tail+="float rv_top=smoothstep(.66,.94,rv_n.y); float rv_open=AO; float rv_near=1.-smoothstep(18.,52.,length(VERTEX)); float rv_grit=clamp(length(NORMAL_MAP.xy-.5)*4.,0.,1.);"
+			if skip!="road" and src.resource_path.ends_with("/xinhai_paving.gdshader"):
+				# Rain on the scanned stone was discarded by the generic road
+				# remap. Preserve local hollows and the actual horizon gradient.
+				tail+="""
+				float xh_film=rv_wet*rv_near*rv_open;
+				float xh_sheet=xh_film*max(1.-smoothstep(.16,.54,rough),smoothstep(.42,.85,arm.r-.29*rv_grit)*.73);
+				float xh_facing=clamp(dot(NORMAL,VIEW)+.31*(bump.x-.5),0.,1.);
+				float xh_edge=pow(1.-xh_facing,4.);
+				ROUGHNESS=mix(ROUGHNESS,.082+.041*rv_grit,xh_sheet);
+				ALBEDO*=1.-.24*xh_sheet;
+				EMISSION+=mix(horizon,zenith,xh_facing)*(.034+.46*xh_edge)*xh_sheet;
+				"""
 			if domain=="snow" and skip!="snow": tail+="\n"+SNOW.code
 			tail+="\n"+PAVING.code
 		"bank":
