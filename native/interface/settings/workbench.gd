@@ -75,13 +75,15 @@ func build():
 		var index:=0
 		for key in SECTIONS:
 			var entry:=skin_button(key,SECTIONS[key],Rect2(tabs_x+index*tab_width+3,y+6,tab_width-6,51),false,active==key)
-			entry.add_theme_font_size_override("font_size",clampi(roundi(tab_width*.16),18,23))
+			fit_caption(entry,23+O.values.text_scale,0)
 			index+=1
 		var resume:=skin_button("resume","Продолжить" if h.root_page!="title" else "В меню",Rect2(area.end.x-right_width,y+6,right_width,51),false,true)
 		mark(resume,"continue",21)
+		fit_caption(resume,21+O.values.text_scale,33)
 		# Return is explicit and separate from Continue, retaining existing pause semantics.
 		var back:=skin_button("back","Назад",Rect2(area.end.x-right_width,area.end.y-61,right_width,49))
 		mark(back,"back",19)
+		fit_caption(back,20+O.values.text_scale,31)
 		main=Rect2(x+5,y+111,w-10,height-204)
 	match active:
 		"controls": controls()
@@ -100,7 +102,8 @@ func build():
 			skin_button("reset","По умолчанию",Rect2(bx+169,area.end.y-61,186,49))
 			skin_button("undo","Вернуть",Rect2(bx+368,area.end.y-61,115,49))
 			var tag:="iPhone 11 Pro · Mobile" if OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch") else "PC · "+RenderingServer.get_current_rendering_method()
-			text(tag,Rect2(area.end.x-435,area.end.y-61,228,49),17,T.MUTED)
+			var platform:=text(tag,Rect2(area.end.x-clampf(w*.16,155.,204.)-267,area.end.y-61,250,49),17,T.MUTED)
+			platform.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	message=text(status,Rect2(main.position.x,main.end.y+5,main.size.x,29),16,T.GOLD)
 
 func glass_card(r:Rect2):
@@ -140,7 +143,9 @@ void fragment() {
 
 func skin_button(id:String,value:String,r:Rect2,gold:=false,selected:=false) -> Button:
 	var node:=btn(id,value,r,gold or selected)
-	node.add_theme_font_size_override("font_size",21)
+	node.custom_minimum_size.y=minf(T.TOUCH,r.size.y)
+	node.size=r.size
+	fit_caption(node,21+O.values.text_scale,0)
 	var normal:=T.box(Color("1f2a34cf"),Color("a8bbc64d"),10,1)
 	if gold:
 		normal=T.box(Color("d8b46c"),Color("fff0c0bb"),10,2)
@@ -159,6 +164,13 @@ func skin_button(id:String,value:String,r:Rect2,gold:=false,selected:=false) -> 
 	node.add_theme_color_override("font_focus_color",Color("251d15") if gold else T.PAPER)
 	return node
 
+func fit_caption(node:Button,wanted:int,reserve:float):
+	var width:=maxf(15.,node.size.x-30.-reserve)
+	var font:=node.get_theme_font("font")
+	var px:=wanted
+	while px>12 and font.get_string_size(node.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width: px-=1
+	node.add_theme_font_size_override("font_size",px)
+
 func segmented(r:Rect2,ids:Array,names:Array,chosen:int):
 	var outer:=Panel.new()
 	outer.mouse_filter=MOUSE_FILTER_IGNORE
@@ -173,7 +185,7 @@ func segmented(r:Rect2,ids:Array,names:Array,chosen:int):
 			for state in ["normal","pressed","hover","hover_pressed"]:
 				item.add_theme_stylebox_override(state,T.box(Color("28343b55"),Color.TRANSPARENT,8,0))
 				item.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",T.MUTED)
-		item.add_theme_font_size_override("font_size",clampi(roundi(cw*.17),17,24))
+		fit_caption(item,24+O.values.text_scale,0)
 
 func card_title(r:Rect2,caption:String):
 	glass_card(r)
@@ -210,9 +222,10 @@ func horizontal_rail(id:String,r:Rect2,value:float,low:float,high:float,step_val
 func toggle_art(id:String,caption:String,r:Rect2,on:bool):
 	var item:=skin_button(id,caption,r)
 	item.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	item.add_theme_font_size_override("font_size",19)
+	fit_caption(item,20+O.values.text_scale,66)
 	for state in ["normal","pressed","hover","hover_pressed"]:
 		item.add_theme_stylebox_override(state,T.box(Color.TRANSPARENT,Color.TRANSPARENT,1,0))
+	item.accessibility_name=caption+(" — включено" if on else " — выключено")
 	var sw:=Panel.new()
 	sw.mouse_filter=MOUSE_FILTER_IGNORE
 	sw.add_theme_stylebox_override("panel",T.box(Color("d8b46c") if on else Color("465565"),Color("e7d1a0"),18,1))
@@ -267,7 +280,7 @@ func graphics():
 	var titles:=["Пресет качества","Дальность прорисовки","Кадры в секунду","Качество теней","Масштаб рендера","Погода и дымка"]
 	for i in 6: card_title(cards[i],titles[i])
 	var first:Rect2=cards[0]
-	segmented(Rect2(first.position.x+18,first.end.y-65,first.size.x-36,53),["quality2","quality0","quality1"],["Низкие","Баланс","PC Ultra" if fwd else "Mobile High"],[2,0,1].find(q))
+	segmented(Rect2(first.position.x+18,first.end.y-69,first.size.x-36,60),["quality2","quality0","quality1"],["Низкие","Баланс","PC Ultra" if fwd else "Mobile High"],[2,0,1].find(q))
 	var distance:Rect2=cards[1]
 	horizontal_rail("range",Rect2(distance.position.x+22,distance.end.y-62,distance.size.x-158,49),draft.range,45,100,1,"Дальность прорисовки")
 	slider_labels.range=text(range_label(draft.range),Rect2(distance.end.x-127,distance.end.y-62,110,49),18,T.GOLD)
@@ -275,9 +288,9 @@ func graphics():
 	slider_labels.range.add_theme_font_size_override("font_size",21)
 	var fps:Rect2=cards[2]
 	var rate:int=Engine.max_fps if draft.fps==0 else O.RATE[draft.fps]
-	segmented(Rect2(fps.position.x+18,fps.end.y-65,fps.size.x-36,53),["fps1","fps2"],["30 FPS","60 FPS"],0 if rate==30 else 1)
+	segmented(Rect2(fps.position.x+18,fps.end.y-69,fps.size.x-36,60),["fps1","fps2"],["30 FPS","60 FPS"],0 if rate==30 else 1)
 	var shadow:Rect2=cards[3]
-	segmented(Rect2(shadow.position.x+18,shadow.end.y-65,shadow.size.x-36,53),["shadow0","shadow1","shadow2"],["Низкое","Среднее","Высокое"],draft.shadow_grade)
+	segmented(Rect2(shadow.position.x+18,shadow.end.y-69,shadow.size.x-36,60),["shadow0","shadow1","shadow2"],["Низкое","Среднее","Высокое"],draft.shadow_grade)
 	var render:Rect2=cards[4]
 	horizontal_rail("render_slider",Rect2(render.position.x+22,render.end.y-62,render.size.x-148,49),roundi(O.RES[draft.render]*100),70,100,5,"Масштаб рендера")
 	var percent:=skin_button("render","%d%%"%roundi(O.RES[draft.render]*100),Rect2(render.end.x-112,render.end.y-62,94,49))
@@ -311,10 +324,10 @@ func audio():
 
 func world_ops():
 	var copy:=["Сохранить точку","Вернуться к контрольной точке","Откатить сектор","Эхо   ·   Только просмотр","Макро-Откат   ·   Не подключён"]
-	var rh:=minf(78.,(main.size.y-42.)/5.)
+	var rh:=minf(78.,(main.size.y-64.)/5.)
 	for i in 5:
 		btn(["checkpoint","restore","sector","echo","macro"][i],copy[i],Rect2(main.position.x,main.position.y+i*rh,main.size.x,rh-9.),false,i==3 or (h.field and not h.host.chart.aboard and i<3))
-	text("Возврат и Откат требуют подтверждения. Просмотр Эха не меняет мир.",Rect2(main.position.x,main.end.y-62,main.size.x,34),16,T.MUTED)
+	text("Возврат и Откат требуют подтверждения. Просмотр Эха не меняет мир.",Rect2(main.position.x,main.end.y-50,main.size.x,38),16,T.MUTED,true)
 
 func _draw():
 	if not preview:
@@ -357,6 +370,8 @@ func _draw():
 func slide(key:String,value:float):
 	if key=="render_slider":
 		draft.render=render_index(value)
+		if rails.has(key):
+			rails[key].set_value_no_signal(roundi(O.RES[draft.render]*100))
 		get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
 		if slider_labels.has("render"): slider_labels.render.text="%d%%"%roundi(O.RES[draft.render]*100)
 	elif key=="range":
@@ -436,6 +451,8 @@ func choose(key:String):
 		"stay","keep": confirm=""
 		"reset":
 			for k in AREA[active]: draft[k]=O.DEFAULT[k]
+			if active=="picture":
+				get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
 			if active=="controls":
 				for k in ["x","y","invert","camera_sense"]: O.values[k]=draft[k]
 			status="Стандартные значения до применения"

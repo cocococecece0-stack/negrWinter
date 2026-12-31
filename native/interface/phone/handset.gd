@@ -12,6 +12,7 @@ var album
 var lens:=preload("lens.gd").new()
 var page_index:=0
 var pending:=""
+var pending_action:=""
 var note:=""
 var box:=Rect2()
 var entry:={}
@@ -20,6 +21,8 @@ var epoch:=0
 var series:={}
 var stream:=[]
 var group:=""
+var scroll_body:RichTextLabel
+var scroll_pointer:=-1
 const BADGE:={"pocket":"pocket","clues":"notes","trunk":"trunk","clothing":"clothing","events":"time","contacts":"people"}
 
 func mount(hub,initial:String):
@@ -35,44 +38,68 @@ func on_rewind(_transaction):
 	suspend()
 	if is_inside_tree(): h.close()
 
+# The content's typography is measured in canvas coordinates (not string
+# length): Cyrillic, wider glyphs and icons cannot consume each other's space.
+func phone_button(id:String,title:String,r:Rect2,chosen:=false,icon_id:="",icon_width:=24)->Button:
+	var b:=btn(id,title,r,chosen)
+	b.custom_minimum_size.y=minf(54.,r.size.y)
+	b.size=r.size
+	if icon_id!="": mark(b,icon_id,icon_width)
+	var font:=b.get_theme_font("font")
+	var px:int=21+2*O.values.text_scale
+	var available:=maxf(16.,r.size.x-32.-(icon_width+12 if icon_id!="" else 0))
+	while px>12 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>available: px-=1
+	b.add_theme_font_size_override("font_size",px)
+	var base:=Color("d8b46c22") if chosen else Color("222d36ef")
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var shade:=base.lightened(.10) if state=="hover" else base.darkened(.12) if state=="pressed" else base
+		b.add_theme_stylebox_override(state,T.box(shade,Color("d8b46cba") if chosen else Color("9bb1be43"),12,2 if chosen else 1))
+		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",T.GOLD if chosen else T.PAPER)
+	return b
+
 func build():
-	h.background.color=Color.TRANSPARENT if active=="lens" else Color("0c0e11a1")
+	scroll_body=null
+	scroll_pointer=-1
+	h.background.color=Color.TRANSPARENT if active=="lens" else Color("0c141c94")
 	if active=="lens":
 		photo_bar()
 		return
-	var w:=minf(1020.,area.size.x*.88)
+	var w:=minf(1180.,area.size.x*.94)
 	var ht:=minf(685.,area.size.y)
 	var body:=Rect2(area.get_center()-Vector2(w,ht)*.5,Vector2(w,ht))
-	rectangle(body,Color("141619fc"),26)
-	var x:=body.position.x+26.
+	rectangle(body,Color("182129ef"),22)
+	var x:=body.position.x+24.
 	var y:=body.position.y+12.
-	var width:=w-52.
+	var width:=w-48.
 	var nameplate:String={"items":"Вещи и улики","people":"Люди и хронология"}.get(group,"Телефон")
 	var region:String=P.LABELS[ports.scope.region_id]
-	text(nameplate,Rect2(x,y,width*.39,54),24,T.PAPER)
-	text(region+"   "+str(ports.model.get("clock","")),Rect2(x+width*.4,y,width*.34,54),18,T.GOLD)
-	btn("back","Назад" if stack or group=="echo" else "Закрыть",Rect2(x+width-130,y,130,54))
+	text(nameplate,Rect2(x,y,width*.39,54),27+O.values.text_scale,T.PAPER)
+	var place:=text(region+"   "+str(ports.model.get("clock","")),Rect2(x+width*.40,y,width*.38,54),19,T.GOLD)
+	place.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	phone_button("back","Назад" if stack or group=="echo" else "Закрыть",Rect2(x+width-148,y,148,54),false,"back",21)
+	rectangle(Rect2(x,y+58,width,2),Color("9bb1be43"),0)
 	if active=="phone":
 		launcher(x,y+70.,width,ht-103.)
 		return
 	var rail:=clampf(width*.26,205.,280.)
-	var row:=clampf((ht-84.)/series.size(),58.,74.)
+	var row:=minf(73.,(ht-94.)/series.size())
 	for i in series.size():
 		var key:String=series.keys()[i]
 		var suffix:="  ·  %d"%int(ports.model.unread) if key=="messages" and ports.model.get("unread",0)>0 else ""
-		var app:=btn("app/"+key,series[key]+suffix,Rect2(x,y+61+i*row,rail,row-4.),key==active)
+		var app:=phone_button("app/"+key,series[key]+suffix,Rect2(x,y+70+i*row,rail,row-6.),key==active,BADGE.get(key,key),24)
 		app.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		mark(app,BADGE.get(key,key),24)
-	box=Rect2(x+rail+24,y+62,width-rail-24,ht-94)
+	box=Rect2(x+rail+24,y+70,width-rail-24,ht-104)
 	if active=="nav": navigation()
 	elif active=="gallery": gallery()
 	else: reader()
-	if note!="": text(note,Rect2(box.position.x,box.end.y-98,box.size.x,35),16,T.GOLD)
+	if note!="":
+		var notice:=text(note,Rect2(box.position.x,box.end.y-111,box.size.x,48),17,T.GOLD,true)
+		notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
 func launcher(x:float,y:float,w:float,available:float):
 	var sidebar:=floorf(w*.36)
 	var left_box:=Rect2(x,y,sidebar,available)
-	rectangle(left_box,Color("1b1e23"))
+	rectangle(left_box,Color("202d37f5"),15)
 	var padding:=19.
 	text("В ПУТИ",Rect2(x+padding,y+10,sidebar-2*padding,40),16,T.GOLD)
 	var chapter:String=h.host.chart.chapter if h.field else P.sentence(h.game.chapters[h.game.stage])
@@ -81,8 +108,8 @@ func launcher(x:float,y:float,w:float,available:float):
 	text(goal,Rect2(x+padding,y+158,sidebar-2*padding,maxf(60.,available-322.)),19,T.MUTED,true)
 	for i in 2:
 		var id:String=["local","items"][i]
-		var quick:=btn(id,["Карта","Вещи и улики"][i],Rect2(x+12,left_box.end.y-131+60*i,sidebar-24,54))
-		mark(quick,["map","pocket"][i],23)
+		var quick:=phone_button(id,["Карта","Вещи и улики"][i],Rect2(x+12,left_box.end.y-131+60*i,sidebar-24,54),false,["map","pocket"][i],23)
+		quick.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	var deck_x:=left_box.end.x+17
 	var width:=(w-sidebar-29.)*.5
 	var row:=minf(115.,available*.25)
@@ -90,31 +117,43 @@ func launcher(x:float,y:float,w:float,available:float):
 		var key:String=APPS.keys()[i]
 		var label:String=APPS[key]
 		if key=="messages" and ports.model.get("unread",0)>0: label+="  ·  %d"%int(ports.model.unread)
-		var card:=btn("app/"+key,label,Rect2(deck_x+i%2*(width+12.),y+floori(i/2.)*row,width,row-9.))
+		var card:=phone_button("app/"+key,label,Rect2(deck_x+i%2*(width+12.),y+floori(i/2.)*row,width,row-10.),false,key,30)
 		card.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		mark(card,key,32)
-	var prefs:=btn("settings","Настройки",Rect2(deck_x+width+12.,y+3.*row,width,row-9.))
+	var prefs:=phone_button("settings","Настройки",Rect2(deck_x+width+12.,y+3.*row,width,row-10.),false,"settings",30)
 	prefs.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	mark(prefs,"settings",32)
 
 func headline(meta:String,title:String):
 	text(meta,Rect2(box.position,Vector2(box.size.x,32)),17,T.GOLD)
-	text(title,Rect2(box.position+Vector2(0,38),Vector2(box.size.x,78)),25,T.PAPER,true)
+	text(title,Rect2(box.position+Vector2(0,38),Vector2(box.size.x,78)),25+O.values.text_scale,T.PAPER,true)
 
 func paragraph(copy:String):
-	text(copy,Rect2(box.position+Vector2(0,116),box.size-Vector2(0,222)),19+O.values.text_scale,T.MUTED,true)
+	# Letter histories are unbounded; never silently ellipsize the body.
+	scroll_body=RichTextLabel.new()
+	scroll_body.bbcode_enabled=false
+	scroll_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	scroll_body.add_theme_font_size_override("normal_font_size",21+2*O.values.text_scale)
+	scroll_body.add_theme_color_override("default_color",T.MUTED)
+	scroll_body.mouse_filter=MOUSE_FILTER_STOP
+	scroll_body.selection_enabled=false
+	scroll_body.scroll_active=true
+	scroll_body.text=copy
+	scroll_body.accessibility_name="Полный текст записи"
+	add_child(scroll_body)
+	scroll_body.position=box.position+Vector2(0,117)
+	scroll_body.size=Vector2(box.size.x,maxf(50.,box.size.y-238.))
 
 func action_strip(actions:Dictionary):
 	var span:=box.size.x/maxi(1,actions.size())
 	for i in actions.size():
 		var id:String=actions.keys()[i]
-		btn(id,actions[id],Rect2(box.position.x+i*span,box.end.y-58,span-6,56),i==0)
+		phone_button(id,actions[id],Rect2(box.position.x+i*span,box.end.y-60,span-6,60),i==0)
 
 func reader():
 	stream=ports.library(h,active)
 	if stream.is_empty():
 		entry={}
-		headline(series[active],"В багажнике нет вещей." if active=="trunk" and ports.model.get("near_trunk",false) else EMPTY.get(active,"Записей пока нет."))
+		headline(series[active],"Пока нет записей")
+		paragraph("В багажнике нет вещей." if active=="trunk" and ports.model.get("near_trunk",false) else EMPTY.get(active,"Записей пока нет."))
 		if h.field and active in ["notes","events","clues","pocket","contacts"]: action_strip({"fieldbook":"Открыть полевой журнал"})
 		elif active in ["clues","notes"]: action_strip({"people":"К хронологии"})
 		return
@@ -192,13 +231,13 @@ func gallery():
 func photo_bar():
 	var x:=area.position.x
 	var y:=area.end.y-60
-	btn("back","Назад",Rect2(x,y,118,56))
-	btn("shoot","Снять",Rect2(area.end.x-150,y,150,56),true)
+	phone_button("back","Назад",Rect2(x,y,118,56))
+	phone_button("shoot","Снять",Rect2(area.end.x-150,y,150,56),true)
 	var span:=minf(134.,(area.size.x-300.)/6.)
-	for i in 6: btn("step"+str(i),["Влево","Вперёд","Вправо","Назад ↓","Выше","Ниже"][i],Rect2(x+132+span*i,y,span-5,56))
+	for i in 6: phone_button("step"+str(i),["Влево","Вперёд","Вправо","Назад ↓","Выше","Ниже"][i],Rect2(x+132+span*i,y,span-5,56))
 	text("Свободная камера   ·   Проведите для поворота",Rect2(area.position,Vector2(530,53)),18,T.PAPER)
-	btn("framing","Кадр 16:9",Rect2(area.end.x-294,area.position.y,146,54),lens.guides)
-	btn("zoom","Зум  ·  "+lens.zoom_label(),Rect2(area.end.x-140,area.position.y,140,54))
+	phone_button("framing","Кадр 16:9",Rect2(area.end.x-294,area.position.y,146,54),lens.guides)
+	phone_button("zoom","Зум  ·  "+lens.zoom_label(),Rect2(area.end.x-140,area.position.y,140,54))
 	queue_redraw()
 
 func _draw():
@@ -233,6 +272,18 @@ func shoot():
 
 func handle(e:InputEvent)->bool:
 	if busy: return true
+	if is_instance_valid(scroll_body):
+		if e is InputEventScreenTouch:
+			if e.pressed and not e.canceled and scroll_body.get_global_rect().has_point(e.position):
+				if scroll_pointer<0: scroll_pointer=e.index
+				return true
+			if e.index==scroll_pointer:
+				scroll_pointer=-1
+				return true
+		elif e is InputEventScreenDrag and e.index==scroll_pointer:
+			var bar:=scroll_body.get_v_scroll_bar()
+			bar.value-=e.relative.y
+			return true
 	if active=="lens":
 		if e is InputEventScreenTouch and e.pressed:
 			for b in items.values():
@@ -248,6 +299,7 @@ func choose(id:String):
 		if active=="phone": stack.append("phone")
 		page_index=0
 		pending=""
+		pending_action=""
 		active=id.substr(4)
 		ports.refresh(h)
 	elif id.begins_with("step"):
@@ -257,12 +309,14 @@ func choose(id:String):
 		var op:=id.substr(3)
 		if entry.get("confirm","")!="":
 			pending=entry.id
+			pending_action=op
 			note=entry.confirm
 		elif active=="radio" and op in ["play","stop"]:
 			ports.tune(entry.id)
 			ports.refresh(h)
 		elif op=="restore":
 			pending=entry.id
+			pending_action=op
 			note="Изменится выбранная зона. Продолжить?"
 		else:
 			if send(op,entry.id) and op=="answer":
@@ -317,16 +371,17 @@ func choose(id:String):
 						h.load_slot(vacant,true)
 						return
 					note="Свободный слот изменился"
-				elif pending==entry.id and entry.get("confirm","")!="":
-					var options:Array=ports.model.actions.get(pending,[])
-					if options.size()==1:
-						send(options[0],pending,true)
-						pending=""
+				elif pending==entry.id and not pending_action.is_empty():
+					var confirmed_action:=pending_action
+					var sent:=send(confirmed_action,pending,true)
+					if sent and confirmed_action=="answer":
 						h.close()
 						return
-				else: send("restore",pending,true)
 				pending=""
-			"cancel": pending=""
+				pending_action=""
+			"cancel":
+				pending=""
+				pending_action=""
 	rebuild()
 
 func send(kind:String,target:String,confirmed:=false)->bool:
@@ -339,6 +394,7 @@ func back():
 	note=""
 	if pending!="":
 		pending=""
+		pending_action=""
 		rebuild()
 		return
 	if active=="lens": lens.stop()
@@ -347,6 +403,7 @@ func back():
 
 func suspend():
 	super()
+	scroll_pointer=-1
 	epoch+=1
 	busy=false
 	show()
