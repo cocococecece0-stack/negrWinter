@@ -47,10 +47,14 @@ void fragment(){
 	area *= 1.-detail*(.37*pier+.19*floor_band);
 	vec3 tint = COLOR.rgb*(.32+.16*seed)*(vec3(.25,.31,.38)+.41*sky_color+sun_color*sun*.94);
 	vec3 trim = zone==1. ? vec3(1.21,.85,.65) : zone==3. ? vec3(.76,.96,1.15) : vec3(1.);
-	vec3 stone = tint*trim*(.86+.23*pier*office-.28*spandrel*detail-.27*lobby);
+	vec3 trim_mix=key==0. ? vec3(.88,.93,.96) :
+        key==1. ? vec3(1.01,.95,.82) : key==2. ? vec3(.67,.85,.87) : vec3(.94,.87,.79);
+    vec3 stone = tint*trim*mix(vec3(1.),trim_mix,1.-float(zone==1.))*(.86+.23*pier*office-.28*spandrel*detail-.27*lobby);
 	vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 	vec3 env = mix(vec3(.024,.045,.06),sky_color,smoothstep(-.33,.64,ray.y));
-	vec3 glass = mix(tint*.36,env*(.24+.23*sun),.46+office*.25);
+	float sky_visibility=.16+.14*smoothstep(-.2,.5,ray.y);
+    vec3 glass = mix(tint*.36,env*(.24+.23*sun),.46+office*.25);
+    glass += env*.48*sky_visibility*(1.-float(night))*.56;
 	float grouping = lot_hash(vec2(seed,floor(bays.y*.5)));
 	glass *= .84+.23*grouping;
 	vec3 lamp = tenancy(floor(bays),seed,float(night));

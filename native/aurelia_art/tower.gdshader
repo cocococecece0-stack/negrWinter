@@ -130,7 +130,7 @@ void fragment(){
 		pane *= 1.-lod*max(transom, (masonry || lobby) ? sash : 0.);
 		float edge_band = 1.-smoothstep(.019,.083+px.x*.21,abs(recess));
 		if(!masonry && area!=2) {
-			colour = mix(vec3(.15,.171,.18),vec3(.49,.28,.108),float(area==0)*(.36+.61*seed))*(.55+base*.96);
+			colour = mix(vec3(.15,.171,.18),vec3(.40,.27,.145),float(area==0)*(.36+.61*seed))*(.55+base*.96);
 			metal = .79;
 			rough = .335;
 		}
@@ -156,7 +156,23 @@ void fragment(){
 		vec3 sky = mix(horizon,zenith,smoothstep(-.08,.71,ray.y));
 		if(lod>.001 && pane>0.) sky = mix(sky,neighbour(ray,world,1.-lod),smoothstep(.0,.54,lod));
 		float fresnel = pow(1.-facing,4.);
-		vec3 glass = mix(vec3(.017,.046,.06),tint*.13,.38);
+		// Allow the cobalt sky to read through daylight's low-emission glass.
+        // A matte interior/copper facade still differs from a glazed tower.
+        float sky_visibility=.16+.14*smoothstep(-.2,.5,ray.y);
+        vec3 day_glass = mix(vec3(.034,.062,.079),sky*.48,sky_visibility);
+        vec3 glass = mix(day_glass,mix(vec3(.015,.031,.042),tint*.11,.32),night);
+        // Spandrel palette follows the lot and form. Keep the masonry scan
+        // and the actual aperture mask; not a new arbitrary facade texture.
+        float panel_style = parcel.y;
+        if (!masonry && !lobby) {
+            vec3 trim_mix = panel_style==0. ? vec3(.88,.93,.96) :
+                panel_style==1. ? vec3(1.01,.95,.82) : panel_style==2. ? vec3(.67,.85,.87) : vec3(.94,.87,.79);
+            colour*=trim_mix;
+            float header=floor(cell.y+floor(seed*5.));
+            float belt=1.-step(.4,mod(header,7.));
+            colour*=mix(1.,.77+.20*seed,belt);
+            rough=mix(rough,.48,belt*.45);
+        }
 		float coat = .108+.36*fresnel;
 		vec3 reflection = sky*coat;
 		vec3 lamps = tenancy(cell,seed,night);

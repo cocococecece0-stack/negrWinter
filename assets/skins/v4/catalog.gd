@@ -37,7 +37,10 @@ func _fabric(finish: StandardMaterial3D) -> Material:
 	mat.uv1_scale=Vector3(1.,1.,1.) if finish.resource_name=="Wool" else Vector3(.29,.95,1.)
 	if finish.resource_name=="Wool":
 		mat.albedo_color=Color("ed3539" if finish.albedo_color.r>finish.albedo_color.g*1.8 else "f5bd76")
-	mat.albedo_color=mat.albedo_color.lightened(.06)
+	# Don't wash the cloth out or treat tightly woven yarn as polished leather.
+	mat.roughness=.96
+	mat.metallic=0.
+	mat.metallic_specular=.24
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat
 

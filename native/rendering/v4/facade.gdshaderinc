@@ -7,20 +7,51 @@ float rv_low = 1.-smoothstep(.32,2.9,rv_p.y);
 float rv_salt = rv_low * rv_vertical * (1.-smoothstep(.7,.98,AO));
 ALBEDO *= mix(vec3(1.),vec3(.78,.74,.69),rv_salt*(.44+.47*WorldWetness));
 ROUGHNESS = mix(ROUGHNESS,clamp(ROUGHNESS*.81,.41,.62),rv_salt*WorldWetness*step(.55,ROUGHNESS));
+// Give every floor a coherent use instead of glowing all equally. Use
+// metric world addresses, so a streamed tile or merged mesh gets the same
+// aging and room lighting; no update loop and no extra texture.
+float rv_address = floor(rv_p.x * .031) + floor(rv_p.z * .031) * 113.;
+float rv_storey = floor((rv_p.y+.04)/3.15);
+float rv_front_axis = abs(rv_n.x)>abs(rv_n.z) ? rv_p.z : rv_p.x;
+float rv_front = abs(rv_n.x)>abs(rv_n.z) ? floor(rv_p.x*.4) : floor(rv_p.z*.4);
+float rv_interior = smoothstep(2.95,3.65,rv_p.y)*rv_vertical;
 if(rv_lum>.0003) {
-	// Vertical grouping is constant over a pane even at grazing angles.
-	float rv_storey = floor((rv_p.y+.04)/3.15);
-	float rv_house = floor(dot(MODEL_MATRIX[3].xz,vec2(2.,3.)));
-	float rv_tenant = rv_seed(vec2(rv_house,rv_storey));
-	float rv_live = mix(.13,.48,smoothstep(.17,.82,rv_tenant));
-	float rv_occupied = mix(.25,1.,smoothstep(.1,.56,rv_tenant+CityLightPhase*rv_live));
-	float rv_fade = smoothstep(2.95,3.65,rv_p.y)*rv_vertical;
-	vec3 rv_cool = vec3(.74,1.04,1.54);
-	vec3 rv_hue = mix(rv_cool,mix(vec3(1.),rv_tint,.15),smoothstep(.23,.62,rv_seed(vec2(rv_storey,rv_house+.32))));
-	float rv_room = mix(.34,.97,CityLightPhase)*rv_occupied;
-	if(rv_city==0) rv_room*=mix(.38,1.,smoothstep(.44,.71,rv_tenant));
-	EMISSION *= mix(vec3(.85),rv_hue*rv_room,rv_fade);
-	EMISSION /= 1.+.39*max(EMISSION.r,max(EMISSION.g,EMISSION.b));
+    float rv_floor = rv_seed(vec2(rv_address+rv_front*.61,rv_storey));
+    float rv_suite = rv_seed(vec2(floor(rv_front_axis/5.6),rv_storey+rv_address*.067));
+    float rv_tenant=rv_floor*.66+rv_suite*.34;
+    // The cool blue sky return is still readable in shuttered rooms.
+    // Lit floors largely share a color, with vacancies and dark sections.
+    float rv_use = smoothstep(.20,.73,rv_tenant);
+    float rv_room = mix(.28,.92,rv_use);
+    float rv_light = mix(.40,.98,CityLightPhase)*rv_room;
+    vec3 rv_hue = mix(vec3(.83,.95,1.22),vec3(1.06,.89,.70),smoothstep(.24,.68,rv_floor));
+    if(rv_city==0) rv_light*=mix(.69,1.,rv_use);
+    if(rv_city==3) rv_light*=.86;
+    EMISSION *= mix(vec3(.92),rv_hue*rv_light,rv_interior);
+    EMISSION /= 1.+.51*max(EMISSION.r,max(EMISSION.g,EMISSION.b));
+}
+// Repaint sections at building scale, while rain streaks run vertically on
+// each actual wall rather than across windows or architectural moldings.
+// Retain the original scan, mortar and UVs underneath this low-frequency patina.
+float rv_porosity=rv_vertical*(1.-smoothstep(.12,.40,METALLIC))*smoothstep(.48,.76,ROUGHNESS);
+if(rv_porosity>.002) {
+    float rv_age=rv_seed(vec2(rv_address,rv_front*.36+float(rv_city)*17.36));
+    float rv_gauge=(rv_front_axis+.42*rv_front)*1.41;
+    float rv_col=floor(rv_gauge);
+    float rv_side=rv_seed(vec2(rv_col,rv_front+float(rv_city)*17.));
+    float rv_streak=rv_seed(vec2(rv_col+1.,rv_front+float(rv_city)*17.));
+    float rv_lane=mix(rv_side,rv_streak,smoothstep(.0,1.,fract(rv_gauge)));
+    float rv_brush=smoothstep(.57,.85,rv_lane)*(.54+.46*rv_age);
+    float rv_band=.28+.72*(1.-smoothstep(.0,12.,rv_p.y));
+    float rv_weeping=rv_brush*rv_band*(.36+.64*(1.-AO));
+    float rv_distinct=.57+.43*rv_age;
+    vec3 rv_pigment=rv_city==0 ? vec3(.93,.96,.97) :
+        rv_city==1 ? vec3(1.03,.99,.94) : rv_city==2 ? vec3(1.015,.965,.935) : vec3(.96,.98,1.);
+    float rv_luma=dot(ALBEDO,vec3(.2126,.7152,.0722));
+    vec3 rv_mineral=mix(ALBEDO,vec3(rv_luma),.11+.14*rv_distinct);
+    ALBEDO=mix(ALBEDO,rv_mineral*rv_pigment*(.85+.18*rv_age)*(1.-.24*rv_weeping),rv_porosity);
+    ROUGHNESS=mix(ROUGHNESS,max(.73,ROUGHNESS),rv_porosity*.51);
+    AO*=1.-rv_porosity*rv_weeping*.13;
 }
 // Shelter at joints, rain on the windward face and powder on ledges.
 if(rv_lum<.001 && METALLIC<.28 && ROUGHNESS>.42) {

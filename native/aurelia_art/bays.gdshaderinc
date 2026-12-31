@@ -10,9 +10,13 @@ vec3 tenancy(vec2 cell, float seed, float dark) {
 	float occupant = lot_hash(cell+seed*87.);
 	// Entire office floors close at different hours. Keep a few desks lit.
 	float floor_use = lot_hash(vec2(seed,cell.y));
-	float active_room = step(.73-dark*.15,suite*.54+.21*occupant+.25*floor_use);
-	vec3 lamp = mix(vec3(1.,.508,.196),vec3(.586,.818,1.),step(.69,fract(31.*suite)));
-	return lamp*active_room*(.28+.65*fract(occupant*17.));
+	// Most offices close after dark. Floor activity and suite partition
+    // agree along near facade and reflected far shell. Fade as dusk falls.
+    float activity = suite*.36+occupant*.14+floor_use*.50;
+    float active_room = smoothstep(.57-.055*dark,.69-.055*dark,activity);
+    active_room *= mix(.57,1.,smoothstep(.23,.7,floor_use));
+	vec3 lamp = mix(vec3(1.,.68,.38),vec3(.65,.83,1.),step(.69,fract(31.*suite)));
+	return lamp*active_room*(.23+.64*fract(occupant*17.));
 }
 
 // Same office module on close envelopes, simplified shells and both planar
