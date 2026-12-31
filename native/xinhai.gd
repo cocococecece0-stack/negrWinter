@@ -191,7 +191,9 @@ func build(city, body, lots: Array):
 				room.position.x = 26.
 				room.setup(city,id)
 				roofs.hall(room,room.bank)
+				preload("res://native/world/streets/canal.gd").gate(body,id,room.position.x)
 			roofs.blocks.block(city,body,towers,street,center,height,hall,plan)
+			preload("res://native/world/streets/canal.gd").seat(body,lot)
 	_avenue(city,body,street)
 	if city.line:
 		city.line.view.store_cell(body,street+barriers if lock else street,towers)

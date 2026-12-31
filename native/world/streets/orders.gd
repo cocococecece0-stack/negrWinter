@@ -19,7 +19,8 @@ static func target(r:Plan.Lot) -> Array:
 	var region:=r.district
 	if not r.built() or r.entrance or key==Plan.CENTERS[region]: return []
 	if region==8: return Waterfront.fit(r,key)
-	if region>8: return []
+	if region==9: return preload("canal.gd").fit(r,key)
+	if region>9: return []
 	if region==0 and key.x==0 and key.y in [0,1]: return []
 	# Deliberate ensembles on a pair of blocks, never the same four
 	# corners. Do not advance the lot RNG or move an existing doorway.
@@ -139,7 +140,8 @@ static func mesh(slot:int) -> ArrayMesh:
 	var m:=K.new()
 	var kind:=slot/3
 	var lod:=slot%3
-	if kind>=9: Waterfront.mesh(m,kind-9,lod)
+	if kind>=13: preload("canal.gd").mesh(m,kind,lod)
+	elif kind>=9: Waterfront.mesh(m,kind-9,lod)
 	elif kind in [2,3,6,7]: mill(m,kind,lod)
 	else: winter(m,kind,lod)
 	return m.bake()
