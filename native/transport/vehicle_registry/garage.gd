@@ -74,7 +74,10 @@ func advance(car,metres:float,dt:float):
 
 func finish(car):
 	var paint:=Color(Catalog.Paint[Catalog.lookup(car.spec.key)])
-	car.paint.albedo_color=paint.lerp(Color("766555"),current.dirt*.32).lerp(Color("b9b3a5"),current.salt*.22)
+	car.paint.albedo_color=paint
+	car.coach.body_finish.set_shader_parameter("enamel",paint)
+	car.coach.body_finish.set_shader_parameter("residue",Vector2(current.dirt,current.salt))
+	car.coach.body_finish.set_shader_parameter("rain",1. if car.damp else 0.)
 	car.paint.clearcoat=lerpf(.12,.035,maxf(current.dirt,current.salt))
 	car.paint.roughness=(.193 if car.damp else .245)+.24*current.dirt+.09*current.salt
 
