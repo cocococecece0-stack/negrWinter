@@ -32,11 +32,12 @@ const DOMAINS := {
 	"aurelia_canopy":"foliage","morozov_bank":"bank","morozov_fir":"foliage","vegetation/myrtle":"foliage","country/crown":"foliage",
 	"aurelia_art/automotive":"vehicle","morozov_winter/parked":"vehicle","transport/cloth":"cloth"
 }
-const VIEWS := ["","albedo","normal","roughness","orm","emission"]
+const VIEWS := ["","albedo","normal","roughness","orm","emission","hue","wetness","exposure"]
 const ROAD_INPUTS := """
 uniform sampler2D rv_road_map : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 rv_block = vec4(0.);
 uniform bool rv_road_contact=true;
+uniform vec4 rv_chassis=vec4(.8,-1.4,1.4,2.38); // half track, axle Z front/rear, half body length
 """
 const SPACE := """
 	vec3 rv_p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -78,7 +79,10 @@ func unbind(node:Node,id:int):
 		if pair[1]<0 and node.material_override==rec.mat: node.material_override=pair[2]
 		elif pair[1]>=0 and node.mesh and pair[1]<node.mesh.get_surface_count() and node.get_surface_override_material(pair[1])==rec.mat: node.set_surface_override_material(pair[1],pair[2])
 		rec.refs-=1
-		if rec.refs==0: entries.erase(pair[0])
+		if rec.refs==0:
+			entries.erase(pair[0])
+			counts[rec.domain]-=1
+			if counts[rec.domain]==0: counts.erase(rec.domain)
 	links.erase(id)
 
 func derive(src:Shader, domain:String) -> Shader:
@@ -175,6 +179,7 @@ func derive(src:Shader, domain:String) -> Shader:
 		"bronze": tail+="EMISSION/=1.+.42*max(EMISSION.r,max(EMISSION.g,EMISSION.b)); SPECULAR=mix(.32,.47,METALLIC);"
 	if debug>0:
 		var output:String=DISPLAY.code
+		if domain in ["snow","road"] and skip!="road": output=output.replace("WorldWetness","rv_wet")
 		if code.contains("NORMAL_MAP") and debug==2:
 			output=output.replace("rv_n*.5+.5","vec3(NORMAL_MAP.xy,sqrt(max(0.,1.-dot(NORMAL_MAP.xy*2.-1.,NORMAL_MAP.xy*2.-1.)))*.5+.5)")
 		tail+="\n"+output
@@ -312,9 +317,12 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 	var data:Dictionary=light.mix_state
 	var gt:bool=is_instance_valid(car) and car.is_inside_tree()
 	var axle:=Vector4(0,-999.,0,0)
+	var support:=Vector4(.8,-1.4,1.4,2.38)
 	if gt:
 		var p:Vector3=car.global_position
 		axle=Vector4(p.x,p.y,p.z,car.global_rotation.y)
+		if car.spec.has("extent"):
+			support=Vector4(car.spec.track,car.spec.front,car.spec.rear,car.spec.extent.z)
 	for rec in entries.values():
 		var src:Material=rec.src
 		if rec.domain=="coat": send(rec,"coat",src.albedo_color)
@@ -358,11 +366,13 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 		send(rec,"rv_sun",data.sun)
 		send(rec,"rv_tint",data.lamp)
 		send(rec,"rv_city",light.region)
+		if debug==8: send(rec,"rv_exposure",data.exposure)
 		send(rec,"rv_ice",ice)
 		send(rec,"RewindPhase",rewind)
 		if rec.domain in ["road","snow"]:
 			send(rec,"rv_foot",foot)
 			send(rec,"rv_vehicle",axle)
+			send(rec,"rv_chassis",support)
 
 func release():
 	for id in links:
@@ -375,5 +385,8 @@ func release():
 	links.clear()
 	cabinets.clear()
 	entries.clear()
+	counts.clear()
+	variants.clear()
+	cache_keys.clear()
 	queued.clear()
 	car=null

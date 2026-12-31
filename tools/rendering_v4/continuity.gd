@@ -1,5 +1,5 @@
 extends SceneTree
-## Integration test run only against a throwaway project with connect.patch.
+## Integration test run only against a throwaway project with 01e1b7e.patch.
 ## Renderer-independent invariants. Does not measure the quality of an image.
 const SCENE="res://native/morozov_destructible_demo.tscn"
 const SOURCE="morozov/north/demo/floor_00/section_00"
