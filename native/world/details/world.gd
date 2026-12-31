@@ -13,6 +13,7 @@ var tick_us := 0
 var lid_fitted:=false
 var wet := false
 var dark := false
+var fronts:=preload("res://native/world/wave4/frontages.gd").new()
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -35,6 +36,7 @@ func _process(dt: float):
 	last_district = city.district
 	countdown = .16
 	var eye: Vector3 = game.player.global_position
+	fronts.sync(get_tree())
 	for r in Sites.ROWS:
 		var id: String = r[0]
 		var here := Sites.active(r,city,eye,306. if loaded.has(id) else 272.)
@@ -76,4 +78,4 @@ func _process(dt: float):
 	tick_us = Time.get_ticks_usec()-t
 
 func metrics() -> Dictionary:
-	return {"cells":loaded.keys(),"lid":lid_fitted,"detail_us":tick_us}
+	return {"cells":loaded.keys(),"lid":lid_fitted,"detail_us":tick_us,"orders_installed":fronts.installed}

@@ -1,4 +1,5 @@
 extends RefCounted
+const Fixture=preload("res://native/interior_world/fixture.gd")
 const K=preload("kit.gd")
 # Position of each first 3 m section, course count, local yaw and drops.
 # Keep the lowered sections on the original crossings and forecourts.
@@ -21,14 +22,19 @@ static func course(k:K,id:String):
 			if (j+2)%4==0: k.put("Thaw",here.translated_local(Vector3(.544,0,.84)),22.,17.)
 
 static func fit(interior):
-	if not interior or not interior.active or not BENCHES.has(interior.zone): return
+	if not interior or not interior.active: return
+	var desk=interior.active
+	if not desk is Fixture or desk.counter: return
 	if interior.active.has_node("Ledger"): return
 	var k:=K.new()
-	k.configure("Ledger",BENCHES[interior.zone],["contact"])
+	k.configure("Ledger",desk.area,["contact","supply"] if BENCHES.has(interior.zone) else ["supply"])
 	interior.active.add_child(k)
 	# The back of Fixture's existing 1.96 x .80 x .85 m bench. Keep
 	# the full positive Z stroke of the sliding drawer and exhibit.
-	k.put("Heater",K.pose(Vector3(0,0,.082)),18.,8.)
+	if BENCHES.has(interior.zone): k.put("Heater",K.pose(Vector3(0,0,.082)),18.,8.)
+	# The rear strip is behind the held item stroke, clear of the task lamp.
+	var service:bool=interior.zone in ["morozov/workshop","xinhai/0","xinhai/3","aurelia/3"]
+	k.put("Pail" if service else "Clay",K.pose(Vector3(.117,.852,-.232),-.32),14.,6.)
 	k.flush()
 
 static func lid(city) -> bool:
