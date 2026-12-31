@@ -8,6 +8,7 @@ var sandbox_run := false
 var leaving := false
 var save_slot := "slot_01"
 var world: Node
+var causal
 var structure: Node3D
 var interiors: Node3D
 var device_ids: Array[String] = []
@@ -22,12 +23,13 @@ var weather_environment: WorldEnvironment
 var weather_sun: DirectionalLight3D
 
 func _ready() -> void:
+	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
 	world = preload("res://native/world_state.gd").new()
 	if get_tree().has_meta("morozov_replay"):
 		replay = true
 		get_tree().remove_meta("morozov_replay")
 	world.transient = replay or sandbox_run
-	if not world.transient and save_slot=="slot_01":
+	if not world.transient and save_slot=="slot_01" and not has_meta("explicit_journey_slot"):
 		save_slot = preload("res://native/campaign/slots.gd").current()
 	world.save_slot = save_slot
 	preload("res://native/campaign/slots.gd").protect(world)
@@ -118,7 +120,14 @@ func _ready() -> void:
 	var campaign := preload("res://native/campaign/director.gd").new()
 	campaign.name = "Campaign"
 	add_child(campaign)
+	causal=preload("core/causal_v4/runtime.gd").new()
+	causal.install(self,false)
+	var render_observer=preload("res://native/rendering/v4/director.gd").new()
+	render_observer.name="RenderV4"
+	add_child(render_observer)
+	causal.bind_visuals($WorldDetail.facings,render_observer)
 	hud.configure(player, mission, structure, interiors)
+	preload("res://native/animation_v2/director.gd").mount(self,true)
 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
 	_refresh_status()
 
@@ -129,8 +138,8 @@ func _notification(what: int) -> void:
 	if not pad or not pad.enabled: return
 	pad.reset_touches()
 	# Preserve map, dialogue and end-of-mission ownership across suspend.
-	if not pad.finished and not transit.opened and pad.overlay.sheet=="":
-		pad.overlay.open("PAUSE")
+	if not pad.finished and not transit.opened and pad.overlay.sheet=="" and not pad.overlay.hub.visible:
+		pad.overlay.open("SYSTEM")
 	if what==NOTIFICATION_APPLICATION_PAUSED: world.save_world()
 
 func _make_environment() -> void:

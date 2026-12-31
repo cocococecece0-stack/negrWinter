@@ -168,8 +168,11 @@ func _pose():
 	player.rotation.y=car.heading
 	var view:=Basis(Vector3.UP,car.heading+orbit)*Basis(Vector3.RIGHT,pitch)
 	var focus:=global_position+Vector3.UP*1.22
+	# Same measured eye and neutral sight line as the Atlas vehicle. The
+	# country controller used to put the viewer high in the headliner.
+	camera.fov=59. if car.cockpit else 74.
 	if car.cockpit:
-		camera.global_transform=Transform3D(car.global_basis*Basis(Vector3.UP,clampf(orbit,-1.4,1.4))*Basis(Vector3.RIGHT,pitch+.18),car.to_global(Vector3(-.39,1.216,.17)))
+		camera.global_transform=Transform3D(car.global_basis*Basis(Vector3.UP,clampf(orbit,-1.4,1.4))*Basis(Vector3.RIGHT,pitch+.129),car.to_global(car.spec.eye))
 	else:
 		var end:=focus+view.z*6.75
 		var hit:=ray(focus,end)

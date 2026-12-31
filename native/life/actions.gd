@@ -100,6 +100,10 @@ func refresh():
 		prompt = "Качнуть" if target.kind in ["Pendant","ServiceLeaf"] else "Подвинуть"
 		reversible = pool.tape.available(target)
 		return
+	var neighborhood=scene.get_node_or_null("CausalWorld/Neighborhood")
+	if neighborhood:
+		prompt=neighborhood.tea_hint()
+		if prompt: return
 	prompt = encounters.select()
 	if not prompt.is_empty():
 		reversible = encounters.notes.can_undo(encounters.active.id)
@@ -130,6 +134,13 @@ func try_use(rewind: bool) -> bool:
 		else: notify("Движение уже завершилось" if rewind else "Предмет занят",1.)
 		refresh()
 		return true
+	var neighborhood=scene.get_node_or_null("CausalWorld/Neighborhood")
+	if neighborhood and not rewind:
+		var line:String=neighborhood.tea_use()
+		if line:
+			notify(line,3.)
+			player.viewmodel.play_action("interact")
+			return true
 	if encounters.use(rewind): return true
 	if rewind:
 		refresh()

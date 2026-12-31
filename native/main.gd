@@ -2,7 +2,7 @@ extends Node3D
 const Profiles=preload("interface/session.gd")
 const InterfaceOptions=preload("interface/options.gd")
 var city = preload("res://native/city.gd").new()
-var hero = preload("res://native/courier.gd").new()
+var hero = preload("res://native/actors/traveller.gd").new()
 var car = preload("res://native/coupe.gd").new()
 var retreat = preload("res://native/retreat.gd").new()
 var whale = preload("res://native/leviathan.gd").new()
@@ -21,12 +21,17 @@ var wallwalk = preload("res://native/wallwalk.gd").new()
 var focus:=preload("unified/focus.gd").new()
 var auto_glide = false
 var camera_ready = false
+var causal
 var quality: int = 0 if mobile else 1
 var music = AudioStreamPlayer.new()
+# With no cleared stream, AudioStreamPlayer.stream_paused always reads false.
+# Persist the user's choice independently of a playing voice.
+var music_paused:=false
 var start = Vector3(0, 0, 20)
 
 
 func _ready():
+	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var world = WorldEnvironment.new()
 	world.environment = env
@@ -80,6 +85,7 @@ func _ready():
 	cam.look_at(Vector3(0, 12, -60))
 	hero.animate(.016, Vector3.ZERO, false, false, 0.)
 	setup()
+	preload("res://native/animation_v2/director.gd").mount(self,false)
 	apply_quality()
 	atmosphere()
 	if args.has("--photo-day"):
@@ -190,20 +196,22 @@ var chapters = [
 	"ЭПИЛОГ"
 ]
 var letters = [
-	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Обрушь башню метеором. Город пуст. Все люди сейчас между двумя ударами часов.",
+	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Осмотри спуск часов на площади. Башня не выдержит ещё одного удара. Город пуст. Все люди сейчас между двумя ударами часов.",
 	"За обломками видна наша кухня. Ты всё ещё завариваешь две кружки? Верни башню Откатом. В щели между секундами я успею передать координаты.",
 	"Я шла за Оррой. Этот кит пробил пять окон во льду. Пролети через них по порядку, за их краями ещё осталось немного настоящего времени.",
-	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. Уклоняйся от красных сфер и бей его Молнией.",
+	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. С площади видны восемь стопоров. Отпускай их по одному.",
 	"Я забыла, как мы смеялись. Собери три голоса в саду. Если на последней записи услышишь папу, спроси, сколько раз он уже меня хоронил.",
 	"Это папа. Две тысячи пятьсот пятьдесят семь раз я просил часы вернуть её. Останься внутри Ока на двенадцать секунд и услышь её сам.",
-	"Братик, мне страшно. Метеор разобьёт часы и вернёт городу завтра. Откат оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
+	"Братик, мне страшно. Рассвет разобьёт часы и вернёт городу завтра. Вечер оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
 ]
 var endings = [
 	"22:38. Стрелка сдвинулась. В пустой квартире остывают две чашки. В дверь стучат.",
 	"Ты открываешь дверь. Лика заваривает чай. «Семь минут, — говорит она. — Давай на этот раз потанцуем».",
 	"Шесть голосов сливаются в один. Орра несёт Лику над крышами. На ладони у тебя билет на завтра."
 ]
-var names = ["РПГ", "Карабин", "Метеор", "Откат", "Молния"]
+var kit=preload("res://native/arsenal/kit.gd").new()
+var names:Array:
+	get:return kit.labels(self)
 var locations = [
 	"Часовая площадь", "Ледяной собор", "Кузня титанов", "Сад левиафана", "Око рассвета"
 ]
@@ -224,7 +232,10 @@ var xp = 0
 var seals = []
 var hp = 100.
 var ending = 0
-var weapon = 3
+# Shortcut compatibility only. Ownership comes from the causal inventory.
+var weapon:int:
+	get:return kit.slot
+	set(value):kit.select(self,value)
 var cool = 0.
 var surge = 0.
 var vel = Vector3.ZERO
@@ -273,7 +284,9 @@ func _notification(what):
 	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
 	if not ready_to_play or not mobile or smoke or entering_morozov: return
 	ui.touch.reset()
-	if ui.menu=="": ui.toggle("pause")
+	if ui.menu=="":
+		ui.toggle("pause")
+		ui.interrupted=true
 	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging: save_game()
 
 
@@ -286,6 +299,7 @@ func save_game():
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
 	Profiles.write(profile)
+	if causal: causal.flush()
 
 
 func setup():
@@ -298,17 +312,15 @@ func setup():
 		var saved_weather = profile.get_value("run", "weather", weather)
 		if saved_weather is int and saved_weather in [0,1,2]:
 			weather = saved_weather
-		if stage == 1:
-			stage = 0
+		for legacy in ["weapon","weapon_id"]:
+			if profile.has_section_key("run",legacy):profile.erase_section_key("run",legacy)
 	add_child(music)
-	# Local development may provide the optional track. Distribution requires clearance.
-	if ResourceLoader.exists("res://assets/second-sky.mp3"):
-		music.stream = load("res://assets/second-sky.mp3")
-		music.stream.loop = true
+	# No cleared music assigned for this mix.
 	music.volume_db = -10.
 	if music.stream and not smoke and not args.has("--mesh-inventory"):
 		music.play()
-		music.stream_paused = profile.get_value("audio", "paused", false) == true
+	music_paused = profile.get_value("audio", "paused", false) == true
+	music.stream_paused=music_paused
 	light = OmniLight3D.new()
 	add_child(light)
 	light.omni_range = 7.5
@@ -354,15 +366,8 @@ func setup():
 	boss = Node3D.new()
 	add_child(boss)
 	boss.position = city.sites[1] + Vector3.UP * 15
-	var sphere = SphereMesh.new()
-	sphere.radius = 3.
-	sphere.height = 6.
-	city.piece(sphere, city.mat("ae1c29", .42, 2.), Vector3.ZERO, boss)
-	for k in 12:
-		var a = TAU * k / 12
-		city.box(Vector3(sin(a), cos(a), 0) * 4.7, Vector3(1, 3.8, 1.2), city.relic, boss).rotation.z = -a
-	city.hoop(Vector3.ZERO, 6.8, city.flame, boss)
 	spawn_drones()
+	if stage==1:city.shatter(city.clock)
 	add_child(ui)
 	for k in 6:
 		if k not in seals:
@@ -372,8 +377,7 @@ func setup():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if stage in [2, 3, 4, 5]:
 		travel(stage - 1)
-	if stage == 3:
-		weapon = 5
+	kit.clear()
 	if stage == 7:
 		final_sky()
 	if not smoke and not args.has("--mesh-inventory") and car.restore(profile.get_value("run","pacific",{})):
@@ -382,27 +386,35 @@ func setup():
 		flying = false
 		yaw = car.heading
 		camera_ready = false
+	causal=preload("core/causal_v4/runtime.gd").new()
+	causal.install(self,true)
+	kit.connect_scene(self)
+	var render_observer=preload("res://native/rendering/v4/director.gd").new()
+	render_observer.name="RenderV4"
+	add_child(render_observer)
+	causal.bind_visuals($TitanSurround.facings,render_observer)
 	ready_to_play = true
 	if smoke and not args.has("--motion-demo"):
 		call_deferred("checks")
 
 
 func objective():
+	if kit.locker:return "Ловец   ·   Взять из багажника" if kit.locker=="take" else "Ловец   ·   Вернуть на хранение"
 	match stage:
 		0:
-			return "F   ·   Метеор в башню часов"
+			return "F   ·   Осмотри часы у башни"
 		1:
 			return "4  →  F   ·   Восстанови башню"
 		2:
 			return "M → Собор    •    Кольца %d/5   %.1f с" % [step, route_time]
 		3:
-			return "M → Кузня    •    Здоровье Стража   %d / 8" % boss_hp
+			return "M → Кузня    •    Стопоры Стража   %d / 8" % boss_hp
 		4:
 			return "M → Сад    •    Голоса  %d / 3" % step
 		5:
 			return "M → Око    •    Удерживай  %.1f с" % (12. - hold)
 		6:
-			return "На площади выбери 3, 4 или 5 и F"
+			return "3 Рассвет   4 Вечер   5 Частота   → F"
 	return ["Первый рассвет", "Вечер на двоих", "Третья частота"][ending]
 
 
@@ -422,6 +434,7 @@ func goal():
 
 
 func travel(n):
+	kit.clear()
 	focus.clear()
 	car.park()
 	hero.show()
@@ -450,8 +463,7 @@ func advance():
 	step = 0
 	hold = 0.
 	xp += 85
-	if stage == 3:
-		weapon = 5
+	kit.clear()
 	if stage == 6:
 		weapon = 3
 		city.restore()
@@ -564,13 +576,18 @@ func enter_morozov():
 
 func command(key):
 	if entering_morozov: return
+	# Direct pad commands can arrive after Hub has taken pause ownership.
+	# Let it release the scene tree before a second menu or city can open.
+	if ui.hub and ui.hub.visible and ui.hub.root_page=="pause" and key==KEY_ESCAPE:
+		ui.hub.close()
+		return
 	if ui.menu == "map" and key == KEY_8:
 		entering_morozov = true
 		# The outgoing controller no longer owns touches during the deferred handoff.
 		if mobile: ui.touch.reset()
 		enter_morozov.call_deferred()
 		return
-	if key==KEY_L and not car.occupied and ui.menu=="":
+	if key==KEY_L and kit.can_lock(self):
 		focus.cycle(self)
 		return
 	if key == KEY_G and ui.menu == "":
@@ -612,11 +629,13 @@ func command(key):
 				city.clock.show()
 			city.restore()
 			atmosphere()
-			weapon = 3
+			kit.clear()
 			travel(0)
 			save_game()
 			ui.toggle("")
 		return
+	if key==KEY_Y and stage!=6 and not flying:
+		weapon=weapon%5+1
 	if key >= KEY_1 and key <= KEY_5:
 		weapon = key - KEY_0
 	match key:
@@ -646,9 +665,11 @@ func command(key):
 			day = not day
 			atmosphere()
 		KEY_K:
-			music.stream_paused = not music.stream_paused
+			music_paused = not music_paused
+			music.stream_paused=music_paused
+			InterfaceOptions.apply_mix(self)
 			if not smoke:
-				profile.set_value("audio", "paused", music.stream_paused)
+				profile.set_value("audio", "paused", music_paused)
 				Profiles.write(profile)
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -986,119 +1007,25 @@ func move(dt):
 
 
 func burst(p, material):
-	for k in 3:
-		var ring = city.hoop(p, .82, material, city, .056)
-		ring.rotation = Vector3(k * .74, 0, k)
-		var tween = create_tween()
-		tween.tween_property(ring, "scale", Vector3.ONE * (4. + k), .37)
-		tween.tween_callback(ring.queue_free)
-
-
-func arc(a, b, material, noise = 0.):
-	var last = a
-	var count = 11 if noise > 0 else 1
-	for k in count:
-		var point = a.lerp(b, float(k + 1) / count)
-		if k < count - 1:
-			point += Vector3(randf() - .5, randf() - .5, randf() - .5) * noise
-		var strand = city.box(Vector3.ZERO, Vector3.ONE, material)
-		line(strand, last, point, .072)
-		var tween = create_tween()
-		tween.tween_interval(.13)
-		tween.tween_callback(strand.queue_free)
-		last = point
+	if has_node("RenderV4"):
+		$RenderV4.cue("dust" if material==city.flame else "echo",p,p)
 
 
 func fire():
-	if cool > 0 or ui.menu != "":
-		return
-	var p = hero.position
-	var origin = p + Vector3.UP * 1.25
-	var near_clock = p.distance_to(clockpoint) < 110
-	cool = [1.1, .115, 1.75, 1.35, .69][weapon - 1]
-	if stage == 6 and near_clock and weapon >= 3:
-		if weapon == 5 and seals.size() < 6:
-			ui.toggle("log")
+	if not kit.allowed(self) or cool>0.:return
+	# The clock and pacifist story path take precedence over nearby service points.
+	var story:bool=(stage in [0,1] and hero.position.distance_to(clockpoint)<110.) or (stage==3 and weapon==1 and hero.position.distance_to(boss.position)<91.)
+	if stage!=6 and not story and not kit.locker and weapon in [1,4,5]:
+		var zone:String=causal.atlas_target()
+		if zone:
+			cool=kit.DURATIONS[weapon-1]
+			match weapon:
+				1: causal.inspect(zone)
+				4: causal.restore_id(causal.last_hit(zone))
+				5:
+					if kit.available():causal.strike(zone)
 			return
-		ending = weapon - 3
-		arc(origin, clockpoint, city.aqua, 3.)
-		if ending == 0:
-			city.shatter(city.clock)
-		advance()
-		ui.toggle("log")
-		return
-	if weapon == 4:
-		for event in city.ruins:
-			var area: AABB = event[0].get_meta("bounds")
-			if area.grow(1.).has_point(hero.position):
-				travel(0)
-		city.restore()
-		target_hp.clear()
-		city.clock.rewind = true
-		burst(origin, city.aqua)
-		return
-	var aim = -cam.global_basis.z
-	var assisted=focus.target(self)
-	var fixed:bool=is_instance_valid(focus.locked)
-	if is_instance_valid(assisted) and (fixed or InterfaceOptions.values.assist==2):
-		aim=cam.position.direction_to(assisted.position)
-	var tip = cam.position + aim * 245
-	var chosen = null
-	for entry in city.solids:
-		if not entry[1].visible:
-			continue
-		var b: AABB = entry[0]
-		var pt = b.intersects_segment(cam.position, tip)
-		if pt != null:
-			chosen = entry[1]
-			tip = pt
-	if (
-		stage == 0
-		and weapon == 3
-		and near_clock
-		and (clockpoint - origin).normalized().dot(aim) > .88
-	):
-		chosen = city.clock
-		tip = clockpoint
-	if (
-		stage == 3
-		and p.distance_to(boss.position) < 91
-		and (weapon == 5 or aim.dot((boss.position - origin).normalized()) > .91)
-		and focus.clear_path(self,origin,boss.position) and focus.clear_path(self,cam.position,boss.position)
-	):
-		tip = boss.position
-		chosen = boss
-	for bot in drones.duplicate():
-		if not focus.clear_path(self,origin,bot.position) or not focus.clear_path(self,cam.position,bot.position): continue
-		var delta = bot.position - origin
-		if weapon == 5 and delta.length() < 77 and chosen != boss:
-			arc(origin, bot.position, city.aqua, 2.1)
-			hit(bot, bot.position, 120.)
-		elif (
-			delta.length() < origin.distance_to(tip)
-			and aim.dot(cam.position.direction_to(bot.position)) > .996
-			and chosen != boss
-			and chosen != city.clock
-		):
-			chosen = bot
-			tip = bot.position
-	var damage = (
-		[78, 18, 250, 0, 110][weapon - 1]
-		* (1. + .06 * level())
-		* (2 if seals.size() == 6 and weapon >= 3 else 1)
-	)
-	if weapon == 3:
-		var meteor = city.piece(SphereMesh.new(), city.flame, tip + Vector3(14, 69, 3))
-		meteor.scale = Vector3.ONE * 3.4
-		var tween = create_tween()
-		tween.tween_property(meteor, "position", tip, .77).set_trans(Tween.TRANS_QUAD).set_ease(
-			Tween.EASE_IN
-		)
-		tween.tween_callback(meteor.queue_free)
-		tween.tween_callback(hit.bind(chosen, tip, damage))
-	else:
-		arc(origin, tip, city.aqua if weapon == 5 else city.flame, 2.3 if weapon == 5 else 0.)
-		hit(chosen, tip, damage)
+	kit.use(self)
 
 
 func hit(obj, point, damage):
@@ -1126,7 +1053,10 @@ func hit(obj, point, damage):
 			city.shatter(obj)
 			if obj == city.clock and stage == 0:
 				advance()
-			xp += 65
+			var token:="tower_"+str(city.towers.find(obj))
+			if not profile.get_value("resolved",token,false):
+				profile.set_value("resolved",token,true)
+				xp += 65
 			save_game()
 
 
@@ -1135,6 +1065,7 @@ func spawn_drones():
 	for k in range(mini(2 + wave, 8)):
 		var drone = Node3D.new()
 		add_child(drone)
+		drone.set_meta("contact_id","atlas.drone.%s.%s"%[wave,k])
 		drone.set_meta("hp", 80 + wave * 4)
 		var base = Vector3((k % 2 * 2 - 1) * 8, 9 + k * 2, 50 + k * 4)
 		drone.set_meta("base", base)
@@ -1147,8 +1078,10 @@ func spawn_drones():
 
 
 func shoot(p):
-	var bullet = city.piece(SphereMesh.new(), city.mat("ff3724", .1, 4), p)
-	bullet.scale = Vector3.ONE * 1.2
+	var bullet=Node3D.new()
+	add_child(bullet)
+	bullet.position=p
+	$RenderV4.cue("release",p,p)
 	shots.append([bullet, (hero.position + Vector3.UP - p).normalized() * 21, 5.])
 
 
@@ -1162,13 +1095,12 @@ func encounter(dt):
 	var p = hero.position
 	enemy_time -= dt
 	boss.visible = stage == 3
-	boss.rotation.z = seconds * .72
 	for bot in drones:
 		var b = bot.get_meta("base")
 		bot.position = (
 			b + Vector3(sin(seconds + b.y) * 5, cos(seconds * 2 + b.y), sin(seconds * .62) * 4)
 		)
-	if enemy_time <= 0:
+	if enemy_time <= 0 and kit.slot in [2,5] and not kit.locker and stage!=6:
 		if stage == 3 and p.distance_to(boss.position) < 94 and focus.clear_path(self,boss.position,p+Vector3.UP):
 			shoot(boss.position)
 		elif stage > 1 or stage == 0:
@@ -1179,10 +1111,15 @@ func encounter(dt):
 			spawn_drones()
 		enemy_time = 2.4
 	for shot in shots.duplicate():
-		shot[0].position += shot[1] * dt
+		var next:Vector3=shot[0].position+shot[1]*dt
+		if not focus.clear_path(self,shot[0].position,next): shot[2]=0.
+		shot[0].position=next
+		if not shot[0].has_meta("puff") or shot[2]<=shot[0].get_meta("puff"):
+			$RenderV4.cue("dust",next,next)
+			shot[0].set_meta("puff",shot[2]-.10)
 		shot[2] -= dt
-		if shot[0].position.distance_to(p + Vector3.UP) < 1.65:
-			hp -= 22
+		if shot[2]>0 and shot[0].position.distance_to(p + Vector3.UP) < 1.65:
+			if kit.guarded<=0.:hp -= 22
 			time_since_hit = 0
 			shot[2] = 0.
 			burst(p, city.flame)
@@ -1259,9 +1196,10 @@ func _physics_process(dt):
 	seconds += dt
 	cool = maxf(0, cool - dt)
 	surge = maxf(0, surge - dt)
-	focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
+	kit.tick(self,dt)
+	if kit.can_lock(self):focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
 	move(dt)
-	retreat.tick(dt,hero.position,cam,music.stream_paused,smoke)
+	retreat.tick(dt,hero.position,cam,music_paused,smoke)
 	music.volume_db=move_toward(music.volume_db,-33. if retreat.inside and retreat.audio_available else -10.,dt*30.)
 	if not car.occupied and (
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -1295,7 +1233,7 @@ func checks():
 		fire()
 	await get_tree().create_timer(1.).timeout
 	if stage != 1 or city.clock.visible:
-		failures.append("meteor")
+		failures.append("clock drive")
 	weapon = 4
 	cool = 0
 	if mobile:
@@ -1310,7 +1248,7 @@ func checks():
 		hero.position = pos
 		tasks(.1)
 	travel(2)
-	weapon = 5
+	weapon = 1
 	for k in 8:
 		cool = 0
 		fire()

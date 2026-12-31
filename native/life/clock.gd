@@ -8,6 +8,7 @@ var data := {}
 var pending: Array = []
 var worker := Air.new()
 var source
+var timeline
 
 func bind(progress: Dictionary, air):
 	source = air
@@ -53,7 +54,11 @@ func _flush(air, zone: int, night: bool):
 func advance(air, active: int, night: bool, dt: float) -> bool:
 	var era := floori((seconds+.000001)/240.)
 	if air.region!=active: _flush(air,active,night)
-	seconds += dt
+	if timeline:
+		timeline.advance(dt)
+		seconds=float(timeline.tick)/60.
+	else:
+		seconds+=dt
 	data.seconds = seconds
 	for i in 4:
 		if i==active: continue

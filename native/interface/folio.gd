@@ -1,13 +1,13 @@
 extends RefCounted
 ## Native canvas layer for the atlas. Both hosts supply the same hit regions.
 const Glass=preload("../mobile/skin.gd")
-const BLUE=Color("0e2231")
-const INK=Color("091b29")
-const AQUA=Color("73ebcf")
-const DIM=Color("b6cdd6")
+const BLUE=Color("181c20")
+const INK=Color("101215")
+const AQUA=Color("d8b46c")
+const DIM=Color("c9c5bc")
 const ICONS={"SYSTEM":"settings","CLOSE":"back","FIT":"map","HOME":"look","TRAVEL":"rail","GT":"car","CLEAR":"close","STAR":"pin","GO":"walk","NORTH":"up","WAY":"pin"}
 static var styles:={}
-const TINT:=[Color("badefa"),Color("f8be83"),Color("7ceac8"),Color("dcb7ec")]
+const TINT:=[Color("badefa"),Color("f8be83"),Color("83d0c8"),Color("d8c5e1")]
 
 static func card(c,r:Rect2,color:Color,radius:=9):
 	var k:=[color,radius]
@@ -20,7 +20,7 @@ static func card(c,r:Rect2,color:Color,radius:=9):
 
 static func action(h,key:String,r:Rect2,text:String,active:=false):
 	h.regions[key]=r
-	card(h,r,AQUA if active else Color("1b3647"))
+	card(h,r,AQUA if active else Color("282c30"))
 	var col:=INK if active else Glass.PEARL
 	var p:=r.get_center()
 	var icon:bool=ICONS.has(key) and r.size.x>116.
@@ -57,7 +57,7 @@ static func tab(h,a,i:int,loc:Vector2):
 	h.draw_polyline(path,tint,1.3,true)
 	h.draw_circle(loc,5.,INK,true,-1.,true)
 	h.draw_circle(loc,3.,tint,true,-1.,true)
-	card(h,tag,Color("102738f2"))
+	card(h,tag,Color("191d22f5"))
 	h.draw_rect(Rect2(tag.position+Vector2(0,10),Vector2(3,38)),tint)
 	Glass.text(h,tag.position+Vector2(0,29),a.G.TITLES[i],sz.x,23,tint,true)
 	var key:="CITY"+str(i)

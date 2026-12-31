@@ -38,7 +38,10 @@ func curb(zone: int) -> Vector3:
 func nearby() -> bool:
 	if not city.active or city.district<0 or city.district>=8: return false
 	var delta: Vector3=city.scene.player.position-curb(city.district)
-	# The relay is 2.9 m behind the boarding edge. Its journey must stay express.
+	# The collection sphere overlaps the boarding strip at several stops.
+	# A fresh relay owns the map until the player steps onto the actual curb.
+	if city.seconds>0. and (city.signals & (1<<city.district))!=0 and Vector2(delta.x,delta.z).length()>.35:
+		if city.scene.player.position.distance_to(city.relay(city.district))<2.1: return false
 	return absf(delta.y)<1.2 and absf(delta.x)<1.55 and absf(delta.z)<3.25
 
 func request(zone: int) -> bool:

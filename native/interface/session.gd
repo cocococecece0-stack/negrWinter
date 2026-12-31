@@ -69,7 +69,7 @@ static func inspect(id:int) -> Dictionary:
 		if data.is_empty():
 			var reader:=JSON.new()
 			var parsed=reader.data if reader.parse(FileAccess.get_file_as_string(p))==OK else null
-			if parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION:
+			if world.incompatible_slot or (parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION):
 				record.state="incompatible"
 				break
 			if p==sector and FileAccess.file_exists(p+".bak"): continue
@@ -142,9 +142,13 @@ static func recover(record:Dictionary) -> int:
 static func expedition(tree:SceneTree) -> Error:
 	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
 	scene.save_slot=slot(active)
+	scene.set_meta("explicit_journey_slot",true)
 	arrival=inspect(active).region
+	var prior:=tree.paused
+	tree.paused=false
 	var result:=tree.change_scene_to_node(scene)
 	if result!=OK:
+		tree.paused=prior
 		arrival=-1
 		scene.free()
 	return result

@@ -1,0 +1,2 @@
+# Unified diff context uses a literal space prefix, also on blank lines.
+01e1b7e.patch -whitespace

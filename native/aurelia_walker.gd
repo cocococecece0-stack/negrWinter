@@ -7,6 +7,7 @@ const BONES = ["hips","chest","head","thigh_l","shin_l","boot_l","thigh_r","shin
 const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
 var worn: Wardrobe
 var person_id := -1
+var response_v2=preload("res://native/animation_v2/cast.gd").new()
 var dormant := true
 var tone: Color
 static var clips := {}
@@ -83,13 +84,16 @@ func setup(color: Color, index: int, role: String):
 		set_process(is_player)
 
 func _wake():
+	if has_meta("driven_v4"):return
 	feet.reset()
 	tick = .19
 	previous = INF
 	set_process(true)
 
 func _sleep():
+	if has_meta("driven_v4"):return
 	if not is_player: set_process(false)
+	if has_meta("cast_v4"):return
 	if current_lod!="mobile_far" and not dormant:
 		garment.material_override = Wardrobe.material(person_id,"mobile_far",tone)
 		dormant = true
@@ -112,6 +116,7 @@ func _bind(rest: Array):
 func _lod(profile: String, sleeping := false):
 	if profile==current_lod and dormant==sleeping: return
 	dormant = sleeping
+	if not is_player and preload("res://native/actors/looks.gd").citizen(self,profile,sleeping):return
 	person_id = Wardrobe.look(outfit,acting.index,is_player)
 	worn = Wardrobe.acquire(profile,person_id)
 	_bind(Wardrobe.rest[profile])
@@ -143,6 +148,7 @@ func _process(dt: float):
 	var camera := get_viewport().get_camera_3d()
 	if not camera: return
 	var dist := camera.global_position.distance_to(global_position)
+	response_v2.proximity(self,dist)
 	# Visibility notifiers are driven by rendering. Headless physics tests
 	# still have a camera and can reject actors entirely behind its eye.
 	if not is_player and camera.is_position_behind(global_position+Vector3.UP) and dist>2.: return
@@ -229,6 +235,7 @@ func _apply(dt: float):
 			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
 	acting.arms(self,sample,sit,dt)
 	sample[2] = Quaternion(Vector3.UP,.79*looking-.27*lag)*sample[2]
+	if not is_player:response_v2.overlay(self,sample,dt)
 	var inverse := basis_to_clip.inverse()
 	for i in 13:
 		if joints[i]<0: continue

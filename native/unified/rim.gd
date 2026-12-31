@@ -87,10 +87,14 @@ func camera(base:Vector3,end:Vector3) -> Vector3:
 func apron(city,material:Material):
 	# Shared vertices along the four straight simulation edges. Successive
 	# rings taper into a non-square coast, foothills and mountain ridges.
+	var relief:=FastNoiseLite.new()
+	relief.seed=38821
+	relief.frequency=.0037
+	relief.fractal_octaves=3
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const N=256
-	var radii:=[0.,8.,33.,90.,190.,365.,640.,970.,1460.,2190.,2980.]
+	const N=384
+	var radii:=[0.,8.,33.,90.,190.,365.,510.,660.,815.,985.,1160.,1350.,1560.,1790.,2050.,2310.,2590.,2980.]
 	for j in radii.size():
 		for i in N:
 			var a:=TAU*i/N
@@ -100,8 +104,20 @@ func apron(city,material:Material):
 			var bay:=sin(3.*a+.21)*.47+cos(7.*a-.8)*.34+sin(17.*a+1.3)*.19
 			var dist:float=lerpf(r,1290.,weight)+radii[j]*(1.+.17*bay)
 			var snow:=clampf(.45-.67*d.y,.12,1.)
-			var y:float=sin(13.*a+j*.72)*.27+sin(29.*a-j*.5)*.13+cos(41.*a+j)*.075
-			y=(.51+.38*bay+y)*radii[j]*snow*.47
+			# Continuous watersheds in world metres. A skyline harmonic per
+			# ring produced a row of equally spaced pyramids in flight.
+			var q:=d*dist
+			var apron:float=radii[j]
+			var divide:float=relief.get_noise_2dv(q*.123+Vector2(43.,-180.))
+			var shelf:float=relief.get_noise_2dv(q*.357)
+			var split:float=relief.get_noise_2dv(q*.63+Vector2(347.,206.))
+			var rock:float=relief.get_noise_2dv(q*1.55)
+			var ridge:float=1.-absf(shelf+.23*split)
+			var head:float=smoothstep(280.,1820.,apron)*(1.-smoothstep(2220.,2840.,apron))
+			var mass:float=maxf(.04,.47+.72*divide+.22*bay)
+			var y:float=snow*apron*.105
+			y+=head*(.24+.76*snow)*mass*(205.+483.*ridge*ridge)
+			y+=smoothstep(65.,1160.,apron)*(rock*59.+split*102.-absf(shelf)*75.)
 			if j==0: y=-.03
 			elif j==1: y=.12
 			elif j==radii.size()-1: y=-270.
@@ -113,6 +129,10 @@ func apron(city,material:Material):
 			for idx in [a0,a0+N,a1,a1,a0+N,a1+N]: st.add_index(idx)
 	st.generate_normals()
 	st.generate_tangents()
-	var rim=city.piece(st.commit(),material,Vector3.ZERO)
+	var face:=ShaderMaterial.new()
+	face.shader=preload("res://native/unified/alpine_apron.gdshader")
+	face.set_shader_parameter("bed",material.get_shader_parameter("rock"))
+	face.set_shader_parameter("grain",material.get_shader_parameter("normals"))
+	var rim=city.piece(st.commit(),face,Vector3.ZERO)
 	rim.name="SkylineApron"
 	rim.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

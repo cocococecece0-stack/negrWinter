@@ -9,7 +9,7 @@ static func protect(world):
 	var path: String = world._save_path()
 	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"): return
 	var payload: Dictionary = world._read_valid_save(path)
-	if payload.is_empty() and not FileAccess.file_exists(path):
+	if payload.is_empty() and not world.incompatible_slot:
 		payload = world._read_valid_save(path+".bak")
 	var progress: Dictionary = payload.get("progress",{})
 	const M = preload("memory.gd")

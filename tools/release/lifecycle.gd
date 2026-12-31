@@ -49,7 +49,7 @@ func run():
 	assert(pad.held(KEY_SPACE) and pad.held(pad.GAS))
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	game.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
-	assert(game.ui.menu=="pause" and pad.hands.is_empty() and pad.pad==Vector2.ZERO)
+	assert(paused and game.ui.menu=="hub" and game.ui.hub.visible and game.ui.hub.page=="pause" and pad.hands.is_empty() and pad.pad==Vector2.ZERO)
 	game.command(KEY_ESCAPE)
 	pad.update_state()
 	assert(not pad.held(KEY_SPACE) and not pad.held(pad.GAS))
@@ -64,14 +64,17 @@ func run():
 	assert(pad.pad.x<-.9 and pad.pad.y<-.9)
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	assert(game.ui.menu=="pause" and pad.hands.is_empty() and pad.pad==Vector2.ZERO)
+	assert(paused and game.ui.menu=="hub" and game.ui.hub.visible and game.ui.hub.page=="pause" and pad.hands.is_empty() and pad.pad==Vector2.ZERO)
 	var at: Vector3 = game.car.position
 	for id in [4,0,2,1,5,3]: pad.simulate(id,Vector2.ZERO,false)
 	for tick in 5: await physics_frame
 	assert(at==game.car.position and FileAccess.file_exists("user://tide.cfg"))
 	game.command(KEY_ESCAPE)
+	assert(not game.ui.hub.visible)
 	pad.simulate(0,point(pad,KEY_RIGHT),true)
 	assert(pad.pad.x>.99)
+	await physics_frame
+	assert(not paused and pad.pad.x>.99)
 	pad.simulate(0,Vector2.ZERO,false)
 	# A second press during a door animation cannot reverse ownership.
 	for occupied in [false,true]:
@@ -88,11 +91,15 @@ func run():
 	for i in 6: await process_frame
 	var demo = current_scene
 	var field = demo.get_node("TouchControls")
+	assert(not paused)
 	demo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	assert(paused and field.overlay.sheet=="PAUSE" and demo.world.save_failed==false)
 	field.overlay.open("BAG")
 	demo.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	assert(paused and field.overlay.sheet=="BAG")
+	assert(paused and field.overlay.hub.visible and field.overlay.hub.page=="items")
+	assert(field.overlay.hub.surface and field.overlay.atlas==null)
+	field.overlay.hub.close()
+	assert(paused and field.overlay.sheet=="PAUSE")
 	field.overlay.close()
 	assert(not paused and demo.player.touch_move.is_zero_approx())
 	demo.queue_free()

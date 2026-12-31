@@ -41,7 +41,7 @@ var rebuilds:=0
 # Both map projections apply the same display-only vertical exaggeration.
 # The observation plane at street and floor scales stays exactly metric.
 static func exaggeration(radius:float) -> float:
-	return 1.+1.55*smoothstep(450.,2900.,radius)
+	return 1.+2.08*smoothstep(450.,2900.,radius)
 var basin:MeshInstance3D
 
 static func surface(at:Vector2) -> float:
@@ -129,7 +129,7 @@ func _ready():
 	render_target_update_mode = UPDATE_DISABLED
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0e2231")
+	env.background_color = Color("13191f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("deebff")
 	env.ambient_light_energy = .93

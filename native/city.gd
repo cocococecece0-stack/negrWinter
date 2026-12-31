@@ -382,6 +382,7 @@ func _ready():
 			stamp(pos + UP * h * .5, Vector3(3, h, 3), stone, angle)
 			stamp(pos + UP * h, Vector3(3.2, .46, 3.2), aqua if j % 2 == 0 else flame, angle)
 			solids.append([AABB(pos - Vector3(1.5, 0, 1.5), Vector3(3, h, 3)), self])
+		if j==1: continue # The articulated sentinel and ribs occupy this clearance.
 		for k in 4:
 			var ring = hoop(p + UP * 20, 10 + k * 2, band if k % 2 else relic, self, .17)
 			ring.rotation.z = k * .73
@@ -391,7 +392,7 @@ func _ready():
 		rock.visibility_range_end = 0
 		box(p - UP * .45, Vector3(19, .9, 19), dark)
 		solids.append([AABB(p - Vector3(9.5, 4, 9.5), Vector3(19, 4, 19)), self])
-		portals.append(hoop(p + UP * 3.5, 3.44, aqua))
+		portals.append(box(p+Vector3(0,.037,2.1),Vector3(1.47,.065,.24),aqua))
 		for j in 8:
 			var a = j * PI / 4
 			stamp(p + Vector3(sin(a) * 8, 2, cos(a) * 8), Vector3(.5, 4, .5), relic, a)

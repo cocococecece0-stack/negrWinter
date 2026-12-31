@@ -15,7 +15,7 @@ var menu = ""
 var _next_paint := 0
 var status_frame: Panel
 var shield_meter: ProgressBar
-var gold = Color("d7c8aa")
+var gold = Color("d8b46c")
 var blue = Color("b7d0cf")
 
 
@@ -96,11 +96,35 @@ func _ready():
 
 func _input(event):
 	if game.smoke or hub.visible or not game.ready_to_play: return
+	if event is InputEventKey and event.pressed and not event.echo and menu=="" and event.keycode in [KEY_N,KEY_I,KEY_J,KEY_F2]:
+		hub.open({KEY_N:"phone",KEY_I:"items",KEY_J:"people",KEY_F2:"settings"}[event.keycode])
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_F1 or (event.keycode==KEY_ESCAPE and menu=="" and not game.mobile)):
 		hub.open("pause")
 		get_viewport().set_input_as_handled()
 
+# OS interruption owns a lightweight pause until explicit resume or menu entry.
+# Avoid a second automatic Hub capture while the finger owners are being reset.
+var interrupted:=false
+
+# Story stages are owned by main.command. No UI write to weapon, save or story.
+func story_action(stage:int,outcome:=-1):
+	if game.stage!=stage or menu!="" or game.car.occupied or game.flying or game.cool>0: return
+	if stage==6 and (outcome not in [0,1,2] or outcome==2 and game.seals.size()<6 or game.hero.position.distance_to(game.clockpoint)>=110.): return
+	if stage not in [0,1,3,6]: return
+	game.command([KEY_1,KEY_4,0,KEY_1,0,0,KEY_3+outcome][stage])
+	game.command(KEY_F)
+
 func toggle(which):
+	interrupted=false
+	if hub.visible:
+		if which=="" or hub.page=={"bag":"items","log":"people","phone":"phone","settings":"settings","pause":"pause"}.get(which,"-"): hub.close()
+		return
+	if menu=="" and which in ["bag","log","phone","settings","pause"]:
+		game.focus.clear()
+		hub.open({"bag":"items","log":"people","phone":"phone","settings":"settings","pause":"pause"}[which])
+		return
 	menu = which if menu == "" else ""
 	aim.hide()
 	pin.hide()
@@ -108,6 +132,7 @@ func toggle(which):
 	panel.visible = menu != ""
 	atlas.visible = menu=="map"
 	atlas.activate(atlas.visible)
+	if atlas.visible: atlas.board.pitch=51.
 	if not game.mobile:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
 	if not panel.visible and touch:
@@ -133,22 +158,6 @@ func toggle(which):
 			+ str(game.seals.size())
 			+ " / 6\n7     Баня Pacific Steam\n8     Морозов · зимняя миссия\n\nНажми цифру для перехода. Пройди сквозь каждые врата, чтобы открыть третий финал.\n\nM    Вернуться"
 		)
-	elif menu == "log":
-		body.text = (
-			(
-				"ПИСЬМО   %02d     /     ПРИЁМНИК                         22:37\n\n"
-				% min(7, game.stage + 1)
-			)
-			+ game.letter()
-			+ "\n\n"
-			+ game.objective()
-			+ "\n\nJ    Закрыть"
-		)
-	else:
-		body.text = "NEGRWINTER    /    ЧАС ПРИЛИВА\n\nWASD    Движение         Shift    Ускорение         Пробел    Прыжок / вверх\nV    Крылья        Z    Вниз        R    Держать нить        G    Стена        Q    Рывок\n1    РПГ        2    Карабин        3    Метеор        4    Откат        5    Молния\nЛКМ или F    Огонь          Колесо мыши    Смена оружия\nM    Атлас и переходы          J    Письмо        H    Скрыть интерфейс\nP    Погода           T    Время суток           K    Музыка\nB    Графика: %s           F11    Полный экран\n\nПрогресс сохраняется автоматически.\n\nEsc    Продолжить                      End    Выйти" % game.quality_name()
-		if game.stage == 7:
-			body.text += "\nEnter    Начать историю заново"
-
 	if touch:
 		touch.update_state()
 
@@ -160,18 +169,8 @@ func paint():
 	_next_paint = now + 65
 	aim.hide()
 	info.text = "ПИСЬМО  %02d / 07    •    " % min(7, game.stage + 1) + game.chapters[game.stage]
-	quest.text = game.objective()
-	bar.text = (
-		(
-			"Здоровье %d  ·  Ур. %d  ·  Опыт %d  ·  %d/6\n"
-			% [game.hp, game.level(), game.xp, game.seals.size()]
-		)
-		+ str(game.weapon)
-		+ "   "
-		+ game.names[game.weapon - 1]
-		+ ("   %.1f с" % game.cool if game.cool > 0 else "    ◆")
-		+ "     J"
-	)
+	quest.text = preload("interface/hud/readout.gd").objective(game)
+	bar.text="Здоровье %d   ·   Ур. %d     Опыт %d\nВрата %d/6   ·   N  Телефон"%[roundi(game.hp),game.level(),game.xp,game.seals.size()]
 	if touch:
 		touch.update_state()
 	elif game.has_method("car_near") and is_instance_valid(game.car) and (game.car.occupied or game.car_near()):

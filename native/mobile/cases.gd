@@ -65,6 +65,15 @@ func advance(next: int, choice: int):
 	message = ""
 	selected = index if stage!=4 else -1
 
+func contact_name(i:int)->String:
+	# North commuter 0 is also the quest giver. Other story roles may
+	# share a district without sharing an actor, especially at the docks.
+	if i==0 and scene:
+		var core=scene.get_node_or_null("CausalWorld")
+		if core and core.get_projection("choice","life.alina.meet").get("value",0)>0:
+			return preload("../living_v4/life.gd").Book.PEOPLE.alina[0]
+	return PEOPLE[i]
+
 func person(i: int):
 	var city = scene.districts
 	match i:
@@ -108,7 +117,7 @@ func track(chart):
 	focus=Vector3.INF
 	primary=chart.goal_name
 	progress_title=chart.chapter
-	objective = "Встреться · "+PEOPLE[index]
+	objective = "Встреться · "+contact_name(index)
 	if not city.active:
 		objective="Передай сигнал и открой районы"
 		return
@@ -117,7 +126,7 @@ func track(chart):
 		focus=actor.global_position+Vector3.UP*1.34
 		if accessible(focus,3.15,actor):
 			action="DIALOG"
-			tip="Поговорить · "+PEOPLE[index]
+			tip="Поговорить · "+contact_name(index)
 	else: focus=MEET[index]
 	if chart.aboard:
 		action=""
@@ -234,7 +243,7 @@ func choose(ui,key: String):
 func draw_page(ui,q: Vector2,w: float,sheet: String):
 	if sheet=="DIALOG":
 		if O.values.contrast: ui.draw_rect(Rect2(q+Vector2(18,113),Vector2(w-36,214)),Color("070b11"))
-		G.text(ui,q+Vector2(36,148),PEOPLE[index]+"   ·   "+TITLES[index],w-72,23,G.GOLD)
+		G.text(ui,q+Vector2(36,148),contact_name(index)+"   ·   "+TITLES[index],w-72,23,G.GOLD)
 		var line: String = INTRO[index] if stage==0 else ("Спасибо. "+objective if stage==4 else "Мы уже говорили. "+objective)
 		ui.draw_multiline_string(ThemeDB.fallback_font,q+Vector2(36,222),line,HORIZONTAL_ALIGNMENT_LEFT,w-80,[19,23,28][O.values.subtitle],3,Color.WHITE if O.values.contrast else G.PEARL)
 		if stage==0:
@@ -258,7 +267,7 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 				button="READ"
 				label="Изучить улику"
 		else:
-			lines=["В этом городе улик пока нет",WHERE[page],PEOPLE[page]+" подскажет, с чего начать."]
+			lines=["В этом городе улик пока нет",WHERE[page],contact_name(page)+" подскажет, с чего начать."]
 		if page==0 and scene.districts.signals:
 			var list := []
 			for i in 8:
@@ -267,7 +276,7 @@ func draw_page(ui,q: Vector2,w: float,sheet: String):
 		if page==3 and int(scene.world.progress.get("noctis_imprint",0)) in [1,2]: lines.append("Оттиск  ·  Из Печатного двора")
 	else:
 		var text: String = objective if page==index else ("Завершено" if phase==4 else ("Начать разговор" if phase==0 else WHERE[page]))
-		lines=[TITLES[page]+"    /    %d из 4"%phase, PEOPLE[page]+"   ·   "+WHERE[page], text]
+		lines=[TITLES[page]+"    /    %d из 4"%phase, contact_name(page)+"   ·   "+WHERE[page], text]
 		if page==index:
 			lines.append("Сюжет   ·   "+primary)
 			button="TRACK" if phase<4 else "STORY"

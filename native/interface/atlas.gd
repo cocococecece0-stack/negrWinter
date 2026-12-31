@@ -3,7 +3,8 @@ const G = preload("geography.gd")
 const Glass = preload("../mobile/skin.gd")
 const Folio=preload("folio.gd")
 const Board = preload("relief.gd")
-const MINT = Color("67ffda")
+const MINT = Glass.GOLD
+var layer:=0 # annotations only, never hide closures or change the route
 var board: Board
 var city := 0
 var deck := -1
@@ -263,8 +264,8 @@ func fit(h):
 	fit_pose.clear()
 	h.map_center=Basin.WORLD.get_center()
 	var aspect:float=(h.safe.size.x-clampf(h.safe.size.x*.25,255,340)-16.)/maxf(1.,h.safe.size.y-46.)
-	board.yaw=0. if board.flat or aspect<1.39 else .5
-	board.pitch=42.
+	board.yaw=0. if board.flat or aspect<1.39 else .32
+	board.pitch=39.
 	h.map_range=Basin.WORLD.size.y*.52/clampf(aspect,.66,1.)
 	chosen_city=-1
 	selected=[]
@@ -324,12 +325,13 @@ func world_marks(h,area:Rect2,c):
 			Folio.tab(h,self,i,board.screen(centre,Basin.SHIFT[i].y))
 		elif h.map_range>420.:
 			label(h,G.TITLES[i],centre,Basin.SHIFT[i].y,true,i)
-		if h.map_range<3500. and Basin.CITY[i].intersects(board.window):
+		if layer==0 and h.map_range<3500. and Basin.CITY[i].intersects(board.window):
 			for item in G.poi(i):
 				if item[2]=="district": label(h,item[0],item[1]+Basin.xz(Basin.SHIFT[i]),item[3]+Basin.SHIFT[i].y,false,i,item)
 	for i in Basin.tracks.size():
 		var pt:=landmark(i)
-		if h.map_range<3900. or i in [0,1,2,3]:
+		if layer==2: continue
+		if h.map_range<3900. or i in [0,1,2,3] or layer==1:
 			var title:String=Basin.data.get_meta("network")[i][0]
 			var caption:=title if h.map_range<3000. else title.get_slice(" · ",0)
 			label(h,caption,Basin.xz(pt),pt.y,false,5,[title,Basin.xz(pt),"train" if i>=11 else "road",0])
@@ -355,6 +357,30 @@ func change_scale(h,factor:float):
 		h.queue_redraw(),initial,initial*factor,.2)
 
 
+const COVER_KEY:=&"_nw_atlas_cover"
+var covered:WeakRef
+
+func cover(view:Viewport):
+	if covered!=null or not is_instance_valid(view): return
+	var state:Dictionary=view.get_meta(COVER_KEY,{})
+	if state.is_empty(): state={"users":0,"prior":view.disable_3d}
+	state.users+=1
+	view.set_meta(COVER_KEY,state)
+	view.disable_3d=true
+	covered=weakref(view)
+
+func uncover():
+	if covered==null: return
+	var view:Viewport=covered.get_ref()
+	covered=null
+	if not is_instance_valid(view) or not view.has_meta(COVER_KEY): return
+	var state:Dictionary=view.get_meta(COVER_KEY)
+	state.users-=1
+	if state.users<=0:
+		view.disable_3d=bool(state.prior)
+		view.remove_meta(COVER_KEY)
+	else: view.set_meta(COVER_KEY,state)
+
 func start(h,preview:=false):
 	feed=h.feed if preview else h.hub.feed
 	current=-1 if preview else G.family(h.chart.region)
@@ -362,6 +388,8 @@ func start(h,preview:=false):
 	if not preview: method=4 if h.scene.districts.country.driving() else h.chart.gps.method
 	board=Board.new()
 	h.add_child(board)
+	cover(h.get_viewport())
+	board.tree_exiting.connect(uncover,CONNECT_ONE_SHOT)
 	board.name="AtlasRelief"
 	board.flat=bool(preload("options.gd").values.calm)
 	var S=preload("session.gd")
@@ -369,6 +397,7 @@ func start(h,preview:=false):
 	history.load(path)
 	if not preview: read_view()
 	search=LineEdit.new()
+	search.theme=preload("theme/graphite.gd").make(Options.values.contrast,Options.values.text_scale)
 	search.placeholder_text=Glass.Words.ui("Место или X Z")
 	search.visible=false
 	search.add_theme_font_size_override("font_size",21)
@@ -408,6 +437,7 @@ func collect_locks(h):
 		if not open: locks.append(Vector2(16050+100*i,70))
 
 func dispose():
+	uncover()
 	save_view(board.get_parent())
 	dismiss()
 	board.queue_free()
@@ -480,7 +510,10 @@ func draw(h):
 	h.draw_circle(rose,30,Glass.INK)
 	var north:=direction(0.)
 	arrow(h,rose,north,14.,Glass.PEARL)
-	Glass.text(h,rose+24.*north-Vector2(8,0),"N",16,14,Glass.GOLD,true)
+	Glass.text(h,rose+24.*north-Vector2(8,0),"С",16,14,Glass.GOLD,true)
+	var layer_box:=Rect2(area.end-Vector2(190,63),Vector2(182,56))
+	Folio.action(h,"LAYER",layer_box,["Слои  ·  Все","Транспорт","Районы"][layer]+"  ›",layer!=0)
+	used.append(layer_box.grow(7))
 	var active: bool=not wide and city==current
 	var c=h.chart if current>=0 else null
 	if wide: world_marks(h,area,c)
@@ -537,10 +570,12 @@ func draw(h):
 		for item in places():
 			if item[2]=="gallery" and h.map_range>180: continue
 			if deck>=0 and item[3]!=deck: continue
+			if layer==2 and item[2]!="district": continue
+			if layer==1 and item[2] not in ["train","ferry","lift","road"]: continue
 			if city==3 and item[3]==64 and not board.roof_open: continue
-			if item[2]!="district" and h.map_range>550: continue
+			if layer!=1 and item[2]!="district" and h.map_range>550: continue
 			label(h,item[0],item[1],item[3],item[2]=="district",city,item)
-		if active and h.map_range<105:
+		if active and layer==0 and h.map_range<105:
 			for key in c.marks: label(h,key,c.marks[key],board.focus_y,false)
 		if active:
 			for box:Rect2 in feed.closures: mark(h,box.get_center(),"close",Color("ff9777"))
@@ -573,6 +608,9 @@ func draw(h):
 	var rows: Array = [[["FIT","Весь мир"],["HOME","К себе"] if c else ["CENTER","Центр"]]]
 	if bookmark: rows[0].append(["LAST","К виду"])
 	rows.append([["TOP","3D" if board.flat else "Сверху"],["ROT","↻ 30°"],["TILT","Угол"]])
+	if wide and not selected and current<0:
+		rows.append([["CITY0",G.TITLES[0]],["CITY1",G.TITLES[1]]])
+		rows.append([["CITY2",G.TITLES[2]],["CITY3",G.TITLES[3]]])
 	if city==3 and not wide:
 		rows.append([["DECK","Ярус  ·  "+deck_name(deck)+"    ›"]])
 	if c and (wide or active) and current!=3 and h.scene.districts.active and not h.scene.districts.country.driving():
@@ -668,6 +706,15 @@ func remember(kind:String):
 
 var scopes:=[]
 var first_row:=0
+const LATIN:=["a","b","v","g","d","e","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya"]
+const ALIAS:=["morozov","aurelia avreliya","xinhai sinhaj sinhai","noctis noktis","", "corridors koridory"]
+static func latin(value:String)->String:
+	var result:=""
+	for letter in clean(value):
+		var idx:int=letter.unicode_at(0)-1072
+		result+=LATIN[idx] if idx>=0 and idx<LATIN.size() else letter
+	return result
+
 static func clean(value:String) -> String:
 	return value.to_lower().replace("ё","е").strip_edges()
 
@@ -697,6 +744,10 @@ func results(h,r:Rect2):
 	visible_rows=[]
 	scopes.clear()
 	var terms:=clean(search.text).replace("‑","-").split(" ",false)
+	var roman:=false
+	for word in terms:
+		for ch in word:
+			if ch>="a" and ch<="z": roman=true
 	var coords:=preload("address.gd").coordinates(search.text)
 	if coords and (tab==0 or tab==3 and coords[0]==5):
 		visible_rows.append(coords[1])
@@ -721,6 +772,8 @@ func results(h,r:Rect2):
 			if f==5 and tab<4:
 				# Keep the colloquial names alongside the road authority names.
 				title+=" "+clean(Basin.LANDMARKS[array.find(item)])
+			if roman:
+				title+=" "+ALIAS[f]+" "+latin(title).replace("m‑","m-").replace("r‑","r-")
 			var found:=true
 			for word in terms:
 				if not word in title:
@@ -779,6 +832,7 @@ func choose(h,key:String):
 	else:
 		match key:
 			"FIT": fit(h)
+			"LAYER": layer=(layer+1)%3
 			"LAST": restore_view(h)
 			"NORTH": board.yaw=0.
 			"CENTER":

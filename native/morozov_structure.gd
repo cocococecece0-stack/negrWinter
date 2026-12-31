@@ -112,6 +112,13 @@ func _spawn_debris(id: String) -> void:
 			var oldest: RigidBody3D = bodies.pop_front()
 			if is_instance_valid(oldest):
 				oldest.queue_free()
+		# Older visible fragments settle when the active physics budget is full.
+		if bodies.size()>=24:
+			var settled:RigidBody3D=bodies[bodies.size()-24]
+			if is_instance_valid(settled):
+				settled.freeze=true
+				settled.collision_layer=0
+				settled.collision_mask=0
 		var body := RigidBody3D.new()
 		body.set_meta("section", id)
 		body.mass = 4.0

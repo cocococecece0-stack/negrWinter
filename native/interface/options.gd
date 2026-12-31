@@ -2,10 +2,11 @@ extends RefCounted
 const QUALITY=preload("../quality.gd")
 const FILE="user://interface.cfg"
 const INPUT="user://touch_controls.cfg"
-const DEFAULT={"language":0,"fps":0,"render":0,"quality":-1,"audio":4,"haptic":1,"subtitle":1,"contrast":0,"calm":0,"assist":2,"autosprint":1,"aim_sense":45,"camera_sense":65,"opacity":75,"button_scale":100,"accent":0,"x":2,"y":2,"invert":0,"heading":0,"layout":0,"analog":0}
+const Disk=preload("../release/profile.gd")
+const DEFAULT={"left":0,"sway":100,"range":100,"shadow":0,"atmosphere":1,"dnd":0,"music":100,"effects":100,"voices":100,"radio":100,"flashes":0,"hold":0,"text_scale":0,"language":0,"fps":0,"render":0,"quality":-1,"audio":4,"haptic":1,"subtitle":1,"contrast":0,"calm":0,"assist":2,"autosprint":1,"aim_sense":45,"camera_sense":65,"opacity":75,"button_scale":100,"accent":0,"x":2,"y":2,"invert":0,"heading":0,"layout":0,"analog":0}
 const AXES=[.55,.78,1.,1.22,1.48]
 const RATE=[0,30,60,120]
-const RES=[1.,.9,.8,.7]
+const RES=[1.,.9,.8,.7,.85]
 const ACCENTS=[Color("d8b46c"),Color("ffc665"),Color("a7c7ff")]
 static var values:=DEFAULT.duplicate()
 static var loaded:=false
@@ -13,29 +14,59 @@ static var serial:=0
 
 static func load_once():
 	if loaded: return
-	var cfg:=ConfigFile.new()
-	if cfg.load(FILE)==OK:
-		for k in DEFAULT:
-			var n=cfg.get_value("ui",k,DEFAULT[k])
-			if n is int and n>=0 and n<maximum(k): values[k]=n
 	loaded=true
+	var cfg:=ConfigFile.new()
+	var old:=ConfigFile.new()
+	var have:=cfg.load(FILE)==OK
+	var legacy:=Disk.read(old,INPUT)==OK
+	values=decode(cfg,old)
+	if (have or legacy) and cfg.get_value("ui","schema",0)!=2:
+		if not persist(): push_warning("Настройки доступны до закрытия игры")
+
+static func decode(cfg:ConfigFile,old:ConfigFile) -> Dictionary:
+	var v:=DEFAULT.duplicate()
+	for k in DEFAULT:
+		var n=cfg.get_value("ui",k,DEFAULT[k])
+		if n is int and n>=0 and n<maximum(k): v[k]=n
+	if cfg.get_value("ui","schema",0)!=2:
+		var sz:=clampi(int(old.get_value("touch","size",1)),0,2)
+		var a:=clampi(int(old.get_value("touch","alpha",2)),0,2)
+		var gain:=clampi(int(old.get_value("touch","sensitivity",1)),0,2)
+		v.left=int(bool(old.get_value("touch","stick_on_right",false)))
+		v.camera_sense=roundi(v.camera_sense*[.67,1.,1.42][gain])
+		v.opacity=roundi(v.opacity*[.64,.82,1.][a])
+		v.button_scale=roundi(v.button_scale*[.94,1.,1.1][sz])
+	v.opacity=clampi(v.opacity,20,100)
+	v.button_scale=clampi(v.button_scale,90,110)
+	v.camera_sense=clampi(v.camera_sense,0,100)
+	v.range=clampi(v.range,45,100)
+	return v
+
+static func scale() -> float: return clampf(values.button_scale*.01,.90,1.10)
+static func alpha() -> float: return clampf(values.opacity*.01,.20,1.)
+static func run_latch(raw:float,was_running:bool) -> bool:
+	return values.autosprint!=0 and raw>(.73 if was_running else .85)
 
 static func maximum(k:String) -> int:
 	match k:
-		"assist": return 3
-		"aim_sense","camera_sense","opacity": return 101
+		"assist","shadow","text_scale": return 3
+		"aim_sense","camera_sense","opacity","sway","range","music","effects","voices","radio": return 101
 		"button_scale": return 111
 		"audio","x","y": return 5
 		"subtitle","quality","accent","layout": return 3
-		"fps","render": return 4
+		"fps": return 4
+		"render": return RES.size()
 	return 2
 
 static func persist() -> bool:
 	var cfg:=ConfigFile.new()
+	cfg.load(FILE)
+	cfg.set_value("ui","schema",2)
 	for k in values: cfg.set_value("ui",k,values[k])
 	if cfg.save(FILE+".new")!=OK: return false
+	if DirAccess.rename_absolute(FILE+".new",FILE)!=OK: return false
 	serial+=1
-	return DirAccess.rename_absolute(FILE+".new",FILE)==OK
+	return true
 
 static func axis() -> Vector2:
 	return Vector2(AXES[values.x],AXES[values.y]*(-1 if values.invert else 1))*maxf(.1,float(values.camera_sense)/65.)
@@ -48,7 +79,7 @@ static func accent() -> Color: return ACCENTS[values.accent]
 
 static func apply(scene,field:bool):
 	load_once()
-	Engine.max_fps=RATE[values.fps]
+	Engine.max_fps=int(ProjectSettings.get_setting_with_override("application/run/max_fps")) if values.fps==0 else RATE[values.fps]
 	AudioServer.set_bus_mute(0,values.audio==0)
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,values.audio*.25)))
 	var viewport:Viewport=scene.get_viewport()
@@ -62,7 +93,26 @@ static func apply(scene,field:bool):
 		if scene.ui.touch: scene.ui.touch.radar.heading_up=bool(values.heading)
 	else:
 		viewport.msaa_3d=spec.msaa
-		if is_instance_valid(scene.weather_sun):
+		if is_instance_valid(scene.get("weather_sun")):
 			scene.weather_sun.shadow_enabled=spec.shadow
 			scene.weather_sun.directional_shadow_max_distance=spec.shadow_distance
 	viewport.scaling_3d_scale=float(spec.scale)*RES[values.render]
+
+	var flakes:Node3D=scene.get_node_or_null("Snowfall") if field else scene.rain
+	if is_instance_valid(flakes): flakes.visible=bool(values.atmosphere)
+	var sun:DirectionalLight3D=scene.get("weather_sun" if field else "sun")
+	if is_instance_valid(sun):
+		sun.shadow_enabled=spec.shadow if values.shadow==0 else values.shadow==2
+		sun.directional_shadow_max_distance=spec.shadow_distance*float(values.range)*.01
+	apply_mix(scene)
+
+# UI saves its percentages once. Reapply them when a fresh scene installs its
+# buses. Keep cinematic ducking relative to these levels, including after skip.
+static func apply_mix(scene):
+	var film=scene.get_node_or_null("CutsceneDirector")
+	if not film or not film.audio:return
+	var paused:bool=scene.get("music_paused")==true
+	var levels={"Music":"music","Radio":"radio","Voice":"voices","PhoneCall":"voices","SFX":"effects","Ambient":"effects"}
+	for bus in levels:
+		var value:float=values[levels[bus]]*.01
+		film.audio.set_level(bus,0. if bus=="Music" and paused else value,false)
