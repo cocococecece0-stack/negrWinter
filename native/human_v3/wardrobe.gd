@@ -52,21 +52,29 @@ static func _maps(mat: ShaderMaterial, parameter: String, stem: String):
 	mat.set_shader_parameter(parameter+"_gl",load(base+"_gl.jpg"))
 	mat.set_shader_parameter(parameter+"_orm",load(base+"_orm.jpg"))
 
-static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
-	var key := profile+str(id)+colour.to_html(false)
+static func material(id: int, profile: String, colour: Color, fitted := false) -> ShaderMaterial:
+	# The live wardrobe and the portrait booth must sample the exact same
+	# texture islands. Leave unconverted human_v3 donors on their own atlas.
+	var cut:int = {6:1,10:6}.get(id,CUT[id]) if fitted else CUT[id]
+	var skin:int = {0:1,6:4,14:1}.get(id,SKIN[id]) if fitted else SKIN[id]
+	var key := ("cast6/" if fitted else "")+profile+str(id)+colour.to_html(false)
 	if finishes.has(key):
 		var shared = finishes[key].get_ref()
 		if shared: return shared
 	var mat := ShaderMaterial.new()
 	var far := profile=="mobile_far"
 	mat.shader = preload("res://native/human_v3/wear.gdshader")
-	var suffix := "_pc" if profile=="pc" and CUT[id]!=0 else ""
+	var suffix := "_pc" if profile=="pc" and cut!=0 else ""
 	if far:
 		mat.set_shader_parameter("sheet",load(PATH+"maps/distance.png"))
-		mat.set_shader_parameter("cells",Vector2(CUT[id],9+SKIN[id]))
+		mat.set_shader_parameter("cells",Vector2(cut,9+skin))
 	else:
-		_maps(mat,"cloth","look"+str(CUT[id])+suffix)
-		_maps(mat,"portrait","skin"+str(SKIN[id]))
+		_maps(mat,"cloth","look"+str(cut)+suffix)
+		_maps(mat,"portrait","skin"+str(skin))
+		if fitted:
+			var head:String={0:"north12",6:"gallery",14:"archive"}.get(id,"")
+			if head!="":
+				mat.set_shader_parameter("portrait",load("res://assets/characters/hero_v4/skin6/"+head+".jpg"))
 		_maps(mat,"details","details")
 		mat.set_shader_parameter("irises",load(PEOPLE+"irises.jpg"))
 		mat.set_shader_parameter("iris_cell",Vector2(EYES[id]%2,EYES[id]/2))
@@ -81,6 +89,12 @@ static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
 	mat.set_shader_parameter("hair_tint",Color({0:"b6a096",6:"3c2d23",10:"d8c8b8",14:"99887f"}.get(id,"ffffff")))
 	mat.set_shader_parameter("cheek_flush",float({0:.19,6:.085,10:.065,14:.065}.get(id,0.)))
 	mat.set_shader_parameter("guild",id>=12 and id<16)
+	if fitted:
+		mat.set_shader_parameter("workshirt",id==10)
+		mat.set_shader_parameter("iris_tone",Color({0:"926349",6:"86725e",10:"674334",14:"7c8e91"}.get(id,"d7c7b0")))
+		if id in [0,6,10,14]:
+			mat.set_shader_parameter("grey",.006)
+			mat.set_shader_parameter("hair_tint",Color({0:"66534e",6:"412b21",10:"362f31",14:"554b49"}[id]))
 	mat.set_shader_parameter("distant",far)
 	finishes[key] = weakref(mat)
 	return mat

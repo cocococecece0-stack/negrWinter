@@ -101,7 +101,7 @@ func citizen(key: String, tier: String) -> Node3D:
 	if tier not in TIERS: tier="far"
 	var unit: Node3D=load(SKINS+"citizens/"+tier+"/"+key+".glb").instantiate()
 	var index: int=citizens[key]
-	var atlas = Wardrobe.material(index,"mobile_far" if tier=="far" else tier,Color(Wardrobe.DYE[index]))
+	var atlas = Wardrobe.material(index,"mobile_far" if tier=="far" else tier,Color(Wardrobe.DYE[index]),true)
 	for part in unit.find_children("*","MeshInstance3D"): _dress(part,atlas,tier)
 	return unit
 

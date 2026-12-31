@@ -111,7 +111,7 @@ static func citizen(actor,profile:String,sleeping:bool)->bool:
 	# face on the same atlas. A named character always keeps her own skin.
 	if id.is_empty() and key=="north12" and posmod(actor.acting.index,6)==3:
 		actor.person_id=3
-	var textile=Catalog.Wardrobe.material(actor.person_id,"mobile_far" if sleeping else profile,Color(Catalog.Wardrobe.DYE[actor.person_id]))
+	var textile=Catalog.Wardrobe.material(actor.person_id,"mobile_far" if sleeping else profile,Color(Catalog.Wardrobe.DYE[actor.person_id]),true)
 	for piece in actor.rig.get_children():
 		if not piece is MeshInstance3D:continue
 		Catalog._dress(piece,textile,tier)

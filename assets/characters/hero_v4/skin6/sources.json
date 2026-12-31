@@ -1,0 +1,33 @@
+{
+  "pack": {
+    "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "catalog": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "sha256": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
+    "author": "MakeHuman system artists, Data Collection AB, Joel Palmius, Jonas Hauquier",
+    "selection": "All indexed subdirectories except the two following patterns"
+  },
+  "license": "CC0-1.0",
+  "textures": {
+    "north12": {
+      "member": "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
+      "material": "skins/young_caucasian_female/young_caucasian_female.mhmat",
+      "source_sha256": "b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc",
+      "material_sha256": "0bdea7786201f0b1132a24088336a97496ccdc54e9984db65d253a6a6d66f24f",
+      "derived_sha256": "74645fc66fd9563bb12e3ec8a2ed25eacf0e5c5a22b6edc7775f89698bbc20e2"
+    },
+    "gallery": {
+      "member": "skins/young_african_female/young_darkskinned_female_diffuse.png",
+      "material": "skins/young_african_female/young_african_female.mhmat",
+      "source_sha256": "96aa4a96b247fc90d371587bb88e6ae3bfc77e83f5126f17e6bbb713aa200470",
+      "material_sha256": "f7e0726cb1c4f1f3dd23e5143f2d91a7c69ddd782a8b1de153a36e1549028b5c",
+      "derived_sha256": "d42e11ec48457ce8fec6bc49d81f75da5711638362730bf420482fc167604f8c"
+    },
+    "archive": {
+      "member": "skins/young_caucasian_female2/young_lightskinned_female_diffuse2.png",
+      "material": "skins/young_caucasian_female2/young_caucasian_female2.mhmat",
+      "source_sha256": "8d1fb3ceedf142fad32a3504eca1feb4539aecca6de66acde1514b9a61fc7ba0",
+      "material_sha256": "8934dd8d8f3beccc1b212c12116a88b3a88d6265e0a5c8fe42eb62e3fb281ab6",
+      "derived_sha256": "700d50ebc1ce7c52ced0041b656b63934fc046510f5b905eecff63ddb9d1b1f8"
+    }
+  }
+}
