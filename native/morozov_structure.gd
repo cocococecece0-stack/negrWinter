@@ -54,7 +54,7 @@ func build(state_manager: Node) -> void:
 	var saved = world.progress.get("cascades", {})
 	if saved is Dictionary:
 		for key in saved:
-			if not nodes.has(key) or not (saved[key] is Array):
+			if not effects.has(key) or not (saved[key] is Array):
 				continue
 			var chain := [key]
 			for member in saved[key]:
@@ -66,7 +66,9 @@ func build(state_manager: Node) -> void:
 		_on_state_changed(id, world.states[id])
 
 func damage_section(id: String, amount: float = 100.0) -> void:
-	if not world.states.has(id):
+	if not world.states.has(id): return
+	if nodes.has(id) and not effects.has(id):
+		if nodes[id].visible: world.damage(id,amount)
 		return
 	world.begin_batch()
 	var was_destroyed: bool = world.states[id].get("destroyed", false)
@@ -91,7 +93,7 @@ func _cascade_from(id: String) -> void:
 				queue.append(candidate)
 
 func _on_state_changed(id: String, state: Dictionary) -> void:
-	if not nodes.has(id):
+	if not effects.has(id):
 		return
 	var section: StaticBody3D = nodes[id]
 	var destroyed: bool = state.get("destroyed", false)
@@ -110,7 +112,7 @@ func _on_state_changed(id: String, state: Dictionary) -> void:
 		_clear_owned(id)
 
 func _spawn_debris(id: String) -> void:
-	var center: Vector3 = nodes[id].global_position
+	var center: Vector3 = nodes[id].position
 	for i in 6:
 		if bodies.size() >= max_active_debris:
 			var oldest: RigidBody3D = bodies.pop_front()
