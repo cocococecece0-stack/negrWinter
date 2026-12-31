@@ -81,8 +81,9 @@ func snapshot(ctx:Dictionary)->Dictionary:
 		var gossip:=rumor(w)
 		if gossip: row(m,"events",id+".news",p[0]+" · новость",gossip)
 		if w not in Book.PARTNERS or reply.is_empty(): continue
-		if pair.is_empty() and partner=="" and now-reply.tick>=Pop.DAY/4:
+		if pair.is_empty() and partner=="" and event(w,"friends").is_empty() and now-reply.tick>=Pop.DAY/4:
 			card(m,"spark",w,"pair","invite","Согласиться на свидание · "+p[0],"«Мне хочется видеть тебя не только как друга. Ты тоже этого хочешь?» Можно остаться друзьями.","pair",1,[reply],{"known":true,"adult":true,"consent":true,"romance_allowed":true})
+			card(m,"spark",w,"friends","decline","Остаться друзьями · "+p[0],"«Я дорожу нашими разговорами. Давай ничего не менять». Переписка и встречи остаются.","friends",1,[reply],{"known":true,"adult":true,"consent":true,"romance_allowed":true})
 		if pair.is_empty() or not ctx.home: continue
 		if dinner.is_empty():
 			card(m,"notes",w,"dinner","invite","Пригласить на чай · "+p[0],"«Давай посидим на кухне. Сегодня можно никуда не спешить».","dinner",1,[pair])

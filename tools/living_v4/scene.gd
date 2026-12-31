@@ -6,7 +6,8 @@ var images:=""
 var serial:=0
 func shot(tag:String):
 	if images=="": return
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)
+	RenderingServer.force_sync()
 	var img=root.get_texture().get_image()
 	if img and not img.is_empty(): img.save_png(images+"/"+tag+".png")
 func perform(who:String,op:String)->bool:

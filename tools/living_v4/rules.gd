@@ -94,6 +94,13 @@ func _initialize():
 	act("alina","reply")
 	check(get_req("alina","pair").is_empty(),"no automatic romance")
 	port.db.advance(181)
+	# Commit the platonic fork on a disposable real ledger. It must remove
+	# only romance invitations, not the contact/messages or original snapshot.
+	var initial:=Disk.encode(port.db)
+	act("alina","friends")
+	var friends:=life.snapshot(ctx)
+	check(get_req("alina","pair").is_empty() and not friends.contacts.is_empty() and not friends.messages.is_empty(),"friendship is an enduring valid choice")
+	port.db=Disk.decode(initial)
 	act("alina","pair")
 	check(get_req("alina","dinner").is_empty(),"home proximity")
 	ctx.home=true
