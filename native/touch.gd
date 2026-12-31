@@ -1,12 +1,13 @@
 extends Node2D
-const DiskProfile = preload("res://native/release/profile.gd")
+const Readout=preload("interface/hud/readout.gd")
 
 # Coordinates are in stretched canvas units. No simulated mouse events.
 const Glass = preload("mobile/skin.gd")
 const ICON = {KEY_M:"map",KEY_I:"bag",KEY_J:"book",KEY_ESCAPE:"settings",KEY_V:"wing",KEY_F:"fire",KEY_Q:"dash",KEY_R:"thread",KEY_C:"look",KEY_Z:"down",KEY_G:"wall",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_SPACE:"jump",KEY_H:"horn"}
 const O=preload("interface/options.gd")
 const LOCK:=-15
-const SLOT:=-1
+const STORY:=-17
+const ENDING:=-18
 var gestures:={}
 const PARK:=-11
 const STEER:=-12
@@ -16,10 +17,6 @@ var parking:=false
 var steering:=0.
 const GAS := -7
 const GEAR := -8
-const SCALE := [.94,1.,1.1]
-const ALPHA := [.64,.82,1.]
-var scale_id := 1
-var opacity_id := 2
 var driving := false
 var drive = preload("mobile/drive.gd").new()
 var radar = preload("mobile/radar.gd").new()
@@ -28,6 +25,8 @@ var ui
 var pad = Vector2.ZERO
 var center = Vector2.ZERO
 var hands = {}
+var sprint_latched:=false
+var taps:={}
 var atlas_presses := {}
 var buttons = []
 var size = Vector2.ZERO
@@ -41,38 +40,17 @@ var amber = Color("d8b46c")
 var ink = Color("071627d9")
 var last_state = []
 var box_origin = Vector2.ZERO
-const INPUT_PREFS = "user://touch_controls.cfg"
-const SENSITIVITY := [0.67,1.0,1.42]
-const SENS_NAMES := ["точный","обычный","быстрый"]
-var stick_on_right := false
-var sensitivity := 1
-var pref := ConfigFile.new()
-
+var stick_on_right:=false
 
 func _ready():
 	ui = get_parent()
 	game = ui.get_parent()
-	if not game.smoke and DiskProfile.read(pref,INPUT_PREFS) == OK:
-		stick_on_right = bool(pref.get_value("touch","stick_on_right",false))
-		sensitivity = clampi(int(pref.get_value("touch","sensitivity",1)),0,SENSITIVITY.size()-1)
-	scale_id = clampi(int(pref.get_value("touch","size",1)),0,2)
-	opacity_id = clampi(int(pref.get_value("touch","alpha",2)),0,2)
+	O.load_once()
+	stick_on_right=bool(O.values.left)
 	ui.info.get_parent().hide()
 	ui.status_frame.hide()
 	get_viewport().size_changed.connect(layout)
 	layout()
-
-
-func save_input_prefs() -> void:
-	if game.smoke:
-		return
-	pref.set_value("touch","stick_on_right",stick_on_right)
-	pref.set_value("touch","sensitivity",sensitivity)
-	pref.set_value("touch","size",scale_id)
-	pref.set_value("touch","alpha",opacity_id)
-	var error := DiskProfile.write(pref,INPUT_PREFS)
-	if error != OK:
-		push_warning("Could not save controller preferences: "+error_string(error))
 
 
 func layout():
@@ -93,6 +71,8 @@ func layout():
 
 
 func reset():
+	sprint_latched=false
+	taps.clear()
 	if driving and is_instance_valid(game.car): game.car.lever = false
 	pad = Vector2.ZERO
 	parking=false
@@ -130,10 +110,10 @@ func car_action() -> String:
 
 
 func opacity()->float:
-	return clampf(float(O.values.opacity)*.01*ALPHA[opacity_id],.2,1.)
+	return O.alpha()
 
 func button_scale()->float:
-	return clampf(float(O.values.button_scale)*.01*SCALE[scale_id],.88,1.10)
+	return O.scale()
 
 func refresh():
 	var right = size.x - inset_right
@@ -157,9 +137,12 @@ func refresh():
 			add(KEY_ESCAPE,"Пауза",l+312,y,86,86)
 			add(REAR,"",l+406,y,86,86)
 			add(KEY_L,"Дальний" if game.car.high_beam else "Ближний",l+500,y,123,86)
+			add(KEY_N,"Телефон",l+502,y+96,86,86)
 			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
 		else:
-			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_ESCAPE][i],"",right-(4-i)*91,y,86,86)
+			# Open the map directly on the minimap. Settings remain in pause and PhoneOS.
+			for i in 4:
+				add([KEY_I,KEY_J,KEY_N,KEY_ESCAPE][i],["Вещи","Журнал","Телефон","Пауза"][i],right-(4-i)*91,y,86,86)
 		add(KEY_M,"",l+3,y+3,200,200)
 		var first := buttons.size()
 		if driving:
@@ -178,15 +161,16 @@ func refresh():
 			if absf(game.car.velocity)<=.12: add(GEAR,"D" if drive.reverse else "R",l+272,bottom-d,d,d)
 		else:
 			center = Vector2(l+125,bottom-123)
-			var primary:=KEY_SPACE if game.flying else KEY_F
-			add(primary,"",right-1.43*d,bottom-1.43*d,1.41*d,1.41*d)
+			add(KEY_SPACE,"",right-1.43*d,bottom-1.43*d,1.41*d,1.41*d)
 			add(KEY_R,"",right-1.07*d,bottom-2.57*d,d,d)
-			add(KEY_F if game.flying else KEY_SPACE,"",right-2.39*d,bottom-2.57*d,d,d)
 			add(KEY_Q,"",right-2.58*d,bottom-1.20*d,d,d)
 			add(KEY_V,"",right-3.73*d,bottom-1.12*d,d,d)
-			add(SLOT,"",right-3.75*d,bottom-2.35*d,d,d)
-			if is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked):
-				add(LOCK,"",right-1.30*d,bottom-3.74*d,d,d)
+			if not game.flying:
+				if game.stage in [0,1,6]:
+					add(ENDING if game.stage==6 else STORY,["Башня","Откат","Выбор"][mini(2,game.stage)],right-2.39*d,bottom-2.57*d,d,d)
+				if is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked):
+					add(LOCK,"",right-1.30*d,bottom-3.74*d,d,d)
+					if game.stage==3: add(KEY_F,"Удар",right-2.39*d,bottom-2.57*d,d,d)
 			if game.flying: add(KEY_Z,"",l+264,bottom-d,d,d)
 			elif game.wall_near(): add(KEY_G,"",right-4.91*d,bottom-2.35*d,d,d)
 			if not car_action().is_empty():
@@ -224,48 +208,10 @@ func refresh():
 				)
 			add(KEY_7, "Баня Pacific", a.x + 476, a.y + 480, 162, 86, cyan)
 			add(KEY_8, "Морозов", a.x + 646, a.y + 480, 166, 86, amber)
-		elif ui.menu == "pause":
-			ui.body.text = "ЧАС ПРИЛИВА     /     Управление\nСвайп для обзора  ·  D / R после остановки  ·  Нить удерживай"
-			var labels := ["Погода","Время суток","Музыка","Графика: " + game.quality_name(),
-				"Стик: справа" if stick_on_right else "Стик: слева", "Обзор: " + SENS_NAMES[sensitivity]]
-			labels.append("Размер · %d%%"%roundi(SCALE[scale_id]*100))
-			labels.append("Видимость · %d%%"%roundi(ALPHA[opacity_id]*100))
-			for i in 8:
-				add([KEY_P,KEY_T,KEY_K,KEY_B,-4,-5,-9,-10][i],labels[i],
-					a.x+38+(i%2)*382,a.y+104+91*(i/2),368,86,cyan)
-			add(HUB,"Меню  ·  Слоты",a.x+38,a.y+474,368,86)
-			add(KEY_ESCAPE, "Продолжить", a.x + 420, a.y + 474, 368, 86, amber)
-		elif ui.menu == "bag":
-			ui.body.text = "СНАРЯЖЕНИЕ    /    Выбор способности"
-			for i in 5:
-				add(KEY_1+i,game.names[i],a.x+35+(i%2)*395,a.y+124+(i/2)*130,380,114,amber if game.weapon==i+1 else cyan)
-			add(KEY_ESCAPE,"Назад",a.x+430,a.y+384,380,114)
-		else:
-			ui.body.text = (
-				(
-					"ЭПИЛОГ"
-					if game.stage == 7
-					else "ПИСЬМО   %02d     /     22:37" % (game.stage + 1)
-				)
-				+ "\n\n"
-				+ game.letter()
-				+ "\n\n"
-				+ task()
-			)
-			add(KEY_ESCAPE, "Закрыть", a.x + 420, a.y + 455, 368, 86, amber)
 	queue_redraw()
 
-
 func task():
-	match game.stage:
-		0:
-			return "Привод  ·  Включить часы"
-		1:
-			return "Откат  ·  Вернуть башню"
-		6:
-			return "Выбери исход на площади"
-	return game.objective().replace("M →", "Атлас →")
-
+	return Readout.objective(game)
 
 func update_state():
 	var state = [not driving or absf(game.car.velocity)<=.12,ui.menu, game.weapon, game.flying, game.stage, is_instance_valid(game.car) and game.car.occupied, car_action(), game.wall_near(), game.wallwalk.active,is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked)]
@@ -286,8 +232,25 @@ func pedals():
 
 
 func handle(e):
+	if e is InputEventScreenDrag and taps.has(e.index):
+		if e.position.distance_to(taps[e.index][0])>18.: taps[e.index][1]=false
+		return
 	if e is InputEventScreenTouch:
 		if not e.pressed or e.canceled:
+			if taps.has(e.index):
+				var tap:Array=taps[e.index]
+				var key:int=hands.get(e.index,0)
+				taps.erase(e.index)
+				hands.erase(e.index)
+				if not e.canceled and tap[1] and e.position.distance_to(tap[0])<=18. and ui.menu=="":
+					if key in [STORY,ENDING]:
+						if not game.flying and not game.car.occupied and game.stage==tap[2]:
+							if key==ENDING: ui.hub.open("outcome")
+							else: ui.story_action(game.stage)
+						update_state()
+						return
+					ui.toggle({KEY_N:"phone",KEY_I:"bag",KEY_J:"log",KEY_F2:"settings"}[key])
+				return
 			if gestures.has(e.index):
 				var start_data:Array=gestures[e.index]
 				gestures.erase(e.index)
@@ -296,10 +259,9 @@ func handle(e):
 					if hands.get(e.index)==LOCK:
 						if Time.get_ticks_msec()-start_data[1]>430: game.focus.clear()
 						elif travel.length()<30.: game.focus.cycle(game)
-					elif hands.get(e.index)==SLOT and (travel.length()<26. or absf(travel.x)>=absf(travel.y)):
-						game.weapon=posmod(game.weapon-1+(-1 if travel.x< -26. else 1),5)+1
 				update_state()
 			if hands.get(e.index, 0) == -2:
+				sprint_latched=false
 				pad = Vector2.ZERO
 			hands.erase(e.index)
 			pedals()
@@ -319,17 +281,10 @@ func handle(e):
 			var action = b[1]
 			O.feedback()
 			hands[e.index] = action
-			if action == KEY_M:
+			if action in [KEY_N,KEY_I,KEY_J,KEY_F2,STORY,ENDING]:
+				taps[e.index]=[e.position,true,game.stage]
+			elif action == KEY_M:
 				atlas_presses[e.index] = e.position
-			elif action in [-9,-10]:
-				if action==-9: scale_id = (scale_id+1)%3
-				else: opacity_id = (opacity_id+1)%3
-				save_input_prefs()
-				layout()
-			elif ui.menu=="bag" and action in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
-				ui.toggle("")
-				game.command(action)
-			elif action==KEY_I: ui.toggle("bag")
 			elif action==REAR: pass # Sampled as a held input by the driving camera.
 			elif action==HUB:
 				ui.hub.open("pause")
@@ -351,19 +306,13 @@ func handle(e):
 				if absf(game.car.velocity)<=.12 and not held(GAS):
 					drive.reverse = not drive.reverse
 					refresh()
-			elif action == -4:
-				stick_on_right = not stick_on_right
-				save_input_prefs()
-				layout()
-			elif action == -5:
-				sensitivity = (sensitivity+1)%SENSITIVITY.size()
-				save_input_prefs()
-				refresh()
-			elif action in [SLOT,LOCK]:
+			elif action==LOCK:
 				gestures[e.index]=[e.position,Time.get_ticks_msec()]
 			elif action in [KEY_P, KEY_T, KEY_K, KEY_B]:
 				ui.toggle("")
 				game.command(action)
+			elif action==KEY_F:
+				ui.story_action(3)
 			elif action != KEY_R and action != KEY_Z:
 				game.command(action)
 			update_state()
@@ -389,7 +338,7 @@ func handle(e):
 		if mode == -2:
 			stick(e.position)
 		if (mode==-3 or mode==KEY_F or (mode==KEY_SPACE and game.flying)) and ui.menu=="":
-			var delta: Vector2 = -e.relative * O.axis() * (.0043*SENSITIVITY[sensitivity])
+			var delta: Vector2 = -e.relative * O.axis() * .0043
 			if mode==KEY_F: delta*=float(O.values.aim_sense)/maxf(1.,O.values.camera_sense)
 			if driving: drive.drag(delta)
 			elif not game.flying and game.anchor != null and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
@@ -402,6 +351,7 @@ func handle(e):
 func stick(point):
 	pad = ((point - center) / 93.).limit_length()
 	var magnitude: float = pad.length()
+	sprint_latched=O.run_latch(magnitude,sprint_latched)
 	pad = Vector2.ZERO if magnitude <= .11 else pad * ((magnitude - .11) / (.89 * magnitude))
 	queue_redraw()
 
@@ -441,34 +391,26 @@ func _draw():
 			Glass.text(self,Vector2(right-252,inset_top+36),"Дверь открыта" if game.car.swinging else ("Остановись для выхода" if absf(game.car.velocity)>.12 else "Нет места для выхода"),252,18,Glass.PEARL,true)
 	else:
 		Glass.stick(self,center,106.*button_scale(),pad)
-		var goal = game.goal()
-		var range_text := "Завершено" if goal==null else "%d м"%roundi(game.hero.position.distance_to(goal))
-		Glass.player(self,top+Vector2(214,4),"Курьер   ·   Ур. %d"%game.level(),game.hp/100.,task(),"Сюжет   ·   "+str(game.chapters[game.stage])+"   ·   "+range_text)
-		Glass.text(self,top+Vector2(412,29),"Опыт %d/%d"%[game.xp,game.level()*100] if game.level()<20 else "Опыт %d"%game.xp,112,15,Glass.GOLD,true)
-		Glass.text(self,top+Vector2(300,68),"Здоровье  %d"%roundi(game.hp),190,14)
-		if radar.pin.is_finite():
-			var note:="Нет пути" if radar.route.is_empty() else "GPS  ·  %d м"%roundi(preload("interface/atlas.gd").metres(radar.route))
-			Glass.panel(self,Rect2(top+Vector2(222,176),Vector2(194,39)))
-			Glass.text(self,top+Vector2(227,195),note,184,17,Glass.GOLD,true)
+		Readout.courier(self,top+Vector2(214,4),game,radar)
 		if game.flying: draw_flight(top)
-		game.focus.draw(self,game)
+		if not game.flying and game.stage==3: game.focus.draw(self,game)
 	for b in buttons:
 		var rect: Rect2 = b[0]
 		var key: int = b[1]
 		var p := rect.get_center()
 		if key==KEY_M and rect.size.x==200.: continue
 		var down: bool = held(key)
+		if key in [KEY_N,KEY_I,KEY_J,KEY_F2,KEY_ESCAPE,KEY_M]:
+			Glass.tile(self,p,"phone" if key==KEY_N else ("settings" if key==KEY_F2 else ICON[key]),b[2],down)
+			continue
 		if key==LOCK:
 			Glass.disc(self,p,rect.size.x*.94,"",down or is_instance_valid(game.focus.locked))
 			for i in 4:
 				draw_arc(p,rect.size.x*.186,i*PI*.5+.19,(i+1)*PI*.5-.19,10,Glass.PEARL,2.8,true)
 			draw_circle(p,4.,Glass.GOLD)
-		elif key==SLOT:
-			Glass.disc(self,p,rect.size.x*.95,"",down)
-			Glass.text(self,p-Vector2(42,6),game.names[game.weapon-1],84,17,Glass.GOLD,true)
-			Glass.text(self,p+Vector2(-37,16),"‹    %d    ›"%game.weapon,74,15,Glass.PEARL,true)
-			var fraction:=clampf(game.cool/[1.1,.115,1.75,1.35,.69][game.weapon-1],0.,1.)
-			if fraction>0.: draw_arc(p,rect.size.x*.43,-PI*.5,TAU*fraction-PI*.5,46,Glass.GOLD,3.,true)
+		elif key in [STORY,ENDING,KEY_F]:
+			Glass.disc(self,p,rect.size.x*.95,"",down,true)
+			Glass.text(self,p-Vector2(44,0),b[2],88,17,Glass.GOLD,true)
 		elif game.flying and not driving and key in [KEY_SPACE,KEY_Z,KEY_V]:
 			var label:String={KEY_SPACE:"Пикировать",KEY_Z:"Посадка",KEY_V:"Сложить"}[key]
 			Glass.disc(self,p,rect.size.x*.94,"",down,key==KEY_SPACE)
@@ -490,7 +432,7 @@ func _draw():
 			Glass.panel(self,rect.grow(-4),key==KEY_E or down,19)
 			if key==KEY_E: Glass.icon(self,"out" if driving else "car",p-Vector2(rect.size.x*.36,0),38)
 			Glass.text(self,rect.position+Vector2(35 if key==KEY_E else 0,rect.size.y*.5),b[2],rect.size.x-(38 if key==KEY_E else 0),20,Glass.PEARL,true)
-		else: Glass.disc(self,p,minf(rect.size.y,rect.size.x)*.94,ICON[key],down,key==KEY_F)
+		else: Glass.disc(self,p,minf(rect.size.y,rect.size.x)*.94,ICON[key],down,key==KEY_SPACE)
 
 func draw_flight(top:Vector2):
 	var pitch:float=rad_to_deg(game.pitch)
@@ -521,7 +463,26 @@ func simulate(id, position, down):
 	handle(e)
 
 
+# Scripted driver, not handle(). Translate the existing smoke action to
+# real buttons. The final choice and confirmation are separate button events.
 func press(key):
+	if key==KEY_F and game.stage in [0,1,6]:
+		update_state()
+		if game.stage!=6:
+			press(STORY)
+			return
+		var choice:="end"+str(game.weapon-3)
+		press(ENDING)
+		for id in [choice,"end_yes"]:
+			if not ui.hub.visible or not ui.hub.buttons.has(id): return
+			ui.hub.buttons[id].pressed.emit()
+		return
+	if ui.hub.visible and key==KEY_ESCAPE:
+		var close:=InputEventKey.new()
+		close.pressed=true
+		close.keycode=KEY_ESCAPE
+		ui.hub._input(close)
+		return
 	for b in buttons:
 		if b[1] == key:
 			var p = b[0].get_center()
@@ -560,10 +521,13 @@ func verify(failures):
 	if not held(-3) or not held(KEY_SPACE) or not pad.is_zero_approx():
 		failures.append("isolated touch cancellation")
 	simulate(8,Vector2.ZERO,false)
-	press(-1)
-	if game.weapon != 4:
-		failures.append("selector")
-	game.weapon = 3
+	if buttons.any(func(b):return b[1] in [STORY,ENDING,KEY_F]):
+		failures.append("ground action leaked into flight")
+	press(KEY_V)
+	var prior:int=game.weapon
+	game.command(KEY_4)
+	if game.weapon!=4: failures.append("story rewind selector")
+	game.command(KEY_0+prior)
 	press(KEY_M)
 	if ui.menu != "map" or not hands.is_empty():
 		failures.append("map")
@@ -575,14 +539,13 @@ func verify(failures):
 	if ui.menu != "":
 		failures.append("close")
 	press(KEY_ESCAPE)
-	press(-4)
-	if not stick_on_right or center.x <= size.x*.5:
-		failures.append("mirrored stick")
-	press(-5)
-	if sensitivity != 2:
-		failures.append("look sensitivity")
-	press(-4)
-	press(-5)
-	press(-5)
-	press(KEY_ESCAPE)
+	if not ui.hub.visible: failures.append("pause")
+	ui.hub.go("settings")
+	var bench=ui.hub.surface
+	bench.choose("controls")
+	bench.choose("left")
+	bench.slide("camera_sense",87.)
+	if not bench.draft.left or bench.draft.camera_sense!=87: failures.append("mirrored stick and sensitivity preview")
+	bench.choose("undo")
+	ui.hub.close()
 	game.travel(0)

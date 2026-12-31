@@ -137,8 +137,8 @@ func _notification(what: int) -> void:
 	if not pad or not pad.enabled: return
 	pad.reset_touches()
 	# Preserve map, dialogue and end-of-mission ownership across suspend.
-	if not pad.finished and not transit.opened and pad.overlay.sheet=="":
-		pad.overlay.open("PAUSE")
+	if not pad.finished and not transit.opened and pad.overlay.sheet=="" and not pad.overlay.hub.visible:
+		pad.overlay.open("SYSTEM")
 	if what==NOTIFICATION_APPLICATION_PAUSED: world.save_world()
 
 func _make_environment() -> void:
