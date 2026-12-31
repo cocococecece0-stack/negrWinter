@@ -1,5 +1,12 @@
 extends Node
 const Life=preload("life.gd")
+const Album=preload("res://native/interface/phone/album.gd")
+const Homes=preload("res://native/world/wave4/anchors.gd")
+signal phone_cue(actor_id:String,event_id:String,cue:String,region_id:String)
+var session_call:={}
+var chime:AudioStreamPlayer
+var gestures:={}
+var last_generation:=-1
 const G=preload("res://native/country/geo.gd")
 var life:=Life.new()
 var core
@@ -24,7 +31,7 @@ func install(c)->bool:
 	return true
 func ui_abi()->String: return "nw.ui/1"
 func _weather()->Dictionary:
-	var out:={}
+	var out:={"chrono":not core.db.archive.is_empty()}
 	for r in Life.Pop.REGIONS: out[r]=core.get_projection("regional",r).get("fronts",0)>0
 	if not core.atlas:
 		var air=host.get_node("Climate")
@@ -53,21 +60,44 @@ func context()->Dictionary:
 		if dist[w]<=(6. if Life.Book.PEOPLE[w][2]=="radio" else 3.1): near.append(w)
 	var region:String=core.current_region()
 	var home:=false
+	var zone:=""
 	var online:=true
 	if not core.atlas:
 		var room=host.player.interior_world
-		home=is_instance_valid(room) and room.inside and room.zone=="morozov/flat01"
+		home=is_instance_valid(room) and room.inside and is_instance_valid(room.active) and room.zone in Homes.HOUSES
+		if home: zone=Homes.HOUSES[room.zone]
 		if region=="CORRIDORS" and core.network.zones.has("corridors.axis.01"):
 			online=core.eye().distance_to(core.network.zones["corridors.axis.01"].point-G.SHIFT[host.districts.country.frame])>45.
-	return {"slot":core.world.save_slot,"region_id":region,"near":near,"home":home,"online":online,"weather":_weather()}
+	var photo:={}
+	var album:=Album.new(core.world.save_slot)
+	if album.files.size():
+		photo=album.metadata(album.files[0])
+		photo.ref=album.files[0].get_basename().sha256_text().left(20)
+	var poi:=""
+	var best:=15.
+	for id in core.network.regions.get(region,[]):
+		var site:Dictionary=core.network.zones[id]
+		var point:Vector3=site.point
+		if site.chart==-1: point-=G.SHIFT[host.districts.country.frame]
+		var distance:float=point.distance_to(core.eye())
+		if distance<best:
+			poi=id
+			best=distance
+	return {"slot":core.world.save_slot,"region_id":region,"near":near,"home":home,"zone":zone,
+		"poi_id":poi,"photo":photo,"online":online,"weather":_weather(),"story":core.world.progress.get("return_ticket_v1",{})}
 func _physics_process(_dt:float):
 	if not core or not core.db: return
 	var t:int=core.db.tick
 	if core.db.generation==generation and t>=next-30 and t<next: return
 	next=t+30
 	generation=core.db.generation
-	life.pop.batch(t,generation,_weather())
-	life.pop.tiers(distances(),t)
+	var weather:=_weather()
+	life.pop.batch(t,generation,weather)
+	var active:=distances()
+	if not core.atlas and host.player.life:
+		_street(active,weather,t)
+	life.pop.tiers(active,t)
+	if session_call: _play_call(t)
 	if core.atlas: return
 	var room=host.player.interior_world
 	if not is_instance_valid(room) or not room.inside or room.zone!="morozov/flat01" or not room.active: return
@@ -84,11 +114,21 @@ func _physics_process(_dt:float):
 func ui_snapshot(scope:Dictionary)->Dictionary:
 	var ctx:=context()
 	if scope.get("slot")!=ctx.slot or scope.get("region_id")!=ctx.region_id: return {}
-	return life.snapshot(ctx)
+	var model:=life.snapshot(ctx)
+	model.poi_id=ctx.poi_id
+	model.clock="%02d:%02d"%[posmod(12+core.db.tick/1800,24),core.db.tick%1800/30]
+	model.weather="Непогода" if ctx.weather.get(ctx.region_id,false) else "Спокойно"
+	return model
 func ui_request(req:Dictionary)->Dictionary:
 	if core.world.incompatible_slot or core.world.has_meta("ticket_read_only") or core.world.batch_depth>0:
 		return {"status":"unavailable","request_id":req.get("request_id","")}
-	return life.request(req,context())
+	var ctx:=context()
+	var result:=life.request(req,ctx)
+	if result.get("op")=="call" and not core.atlas:
+		var event:Dictionary=core.db.by_id[result.event_id]
+		session_call={"id":result.event_id,"actor":event.target_ref.get_slice(".",1),"tick":event.tick,
+			"region":ctx.region_id,"gen":core.db.generation,"slot":ctx.slot,"part":-1,"topic":event.amount}
+	return result
 func _op(w:String)->String:
 	if w=="": return ""
 	if life.event(w,"meet").is_empty(): return "meet"
@@ -128,3 +168,53 @@ func tea_use()->String:
 	var text:="Пальцы уже оттаяли. У окна тихо шипит батарея." if t>=last_tea and t-last_tea<900 else "Фарфор прогрелся насквозь. Пар щекочет переносицу."
 	last_tea=t
 	return text
+
+# Short gestures only on existing, in-range actors. Never assign their transform,
+# overwrite a lease, force a vehicle stop or instantiate an extra pedestrian.
+func _street(active:Dictionary,weather:Dictionary,t:int):
+	var cast=host.player.life.citizens
+	if generation!=last_generation:
+		gestures.clear()
+		last_generation=generation
+	for site in cast.live:
+		var actor=cast.live[site]
+		if not is_instance_valid(actor) or not actor.is_visible_in_tree(): continue
+		var who:String=sites.get(site,"")
+		if who.is_empty():
+			var group:int=["north","plaza","dock","court"].find(site.get_slice("/",0))
+			if group<0: continue
+			var i:int=int(site.get_slice("/",1))
+			if group==0: i=i*2+int(site.get_slice("/",2))
+			who="cit.%d.%03d"%[group,i]
+			active[who]=core.eye().distance_to(actor.global_position)
+		if not active.has(who) or active[who]>9. or cast.leases.has(site) or gestures.get(who,-1)>t: continue
+		var schedule:=life.pop.plan(who,t,weather)
+		var gesture:=&""
+		if schedule.activity=="shelter": gesture=&"adjust"
+		elif schedule.region=="NOCTIS" and weather.chrono: gesture=&"survey"
+		elif sites.has(site) and not life.event(who,"visit").is_empty(): gesture=&"hail"
+		elif schedule.activity=="work": gesture=&"survey"
+		if gesture and cast.request(site,&"living_v4",gesture,1.6): gestures[who]=t+1200
+
+func _play_call(t:int):
+	var c:=session_call
+	var age:int=t-c.tick
+	if core.atlas or c.gen!=generation or c.slot!=core.world.save_slot or c.region!=core.current_region() or age<0 or age>=630 or not core.db.effective.has(c.id):
+		session_call={}
+		return
+	var part:=0 if age<240 else 1
+	if part==c.part: return
+	c.part=part
+	var row:Array=Life.Letters.Threads.LINES[c.actor][c.topic]
+	var speaker:String="Вы" if part==0 else Life.Book.PEOPLE[c.actor][0]
+	if host.player.life: host.player.life.notify(speaker+" · "+row[1+part],3.8 if part==0 else 5.)
+	phone_cue.emit(c.actor,c.id,"phone.start" if part==0 else "phone.reply",c.region)
+	var film=host.get_node_or_null("CutsceneDirector")
+	if part==0 and film and film.audio.audible and not film.audio.muted and AudioServer.get_bus_index("PhoneCall")>=0:
+		if not chime:
+			chime=AudioStreamPlayer.new()
+			chime.bus=&"PhoneCall"
+			chime.volume_db=-14.
+			chime.stream=preload("res://native/interior_world/sound.gd").voice(620.,.29,.72)
+			add_child(chime)
+		chime.play()

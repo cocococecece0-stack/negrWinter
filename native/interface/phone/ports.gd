@@ -48,7 +48,7 @@ func actual_region()->String:
 	return fallback_region
 
 func current_scope()->bool:
-	return is_instance_valid(scene) and scene.is_inside_tree() and session_slot==S.active and actual_slot()==scope.get("slot") and actual_region()==scope.get("region_id")
+	return is_instance_valid(scene) and scene.is_inside_tree() and session_slot==S.active and actual_slot()==scope.get("slot") and actual_region()==scope.get("region_id") and (not is_instance_valid(ledger) or not "db" in ledger or (ledger.db and str(ledger.db.generation)==scope.get("timeline_id")))
 
 func refresh(h):
 	scene=h.game
@@ -81,6 +81,7 @@ func request(action:String,target:String,values:Dictionary={},confirmed:=false)-
 	serial+=1
 	var data:=scope.duplicate()
 	data.merge({"kind":action,"target_ref":target,"request_id":"ui.%s.%d.%d"%[scope.slot,Time.get_ticks_usec(),serial],"values":values.duplicate(true),"confirmed":confirmed})
+	if seen.size()>=96: seen.erase(seen.keys()[0])
 	seen[key]={"status":"loading","id":data.request_id}
 	var result=provider.ui_request(data)
 	if not result is Dictionary or result.get("status") not in ["accepted","rejected","unavailable","loading"] or result.get("request_id")!=data.request_id:

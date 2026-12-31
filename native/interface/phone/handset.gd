@@ -5,7 +5,7 @@ const S=preload("../session.gd")
 const APPS:={"messages":"Сообщения","spark":"Искра","gallery":"Камера","nav":"Навигатор","radio":"Радио","notes":"Досье","echo":"Эхо"}
 const BAG:={"pocket":"При себе","clues":"Улики и письма","clothing":"Одежда","trunk":"Багажник"}
 const LOG:={"contacts":"Люди","events":"Хронология","notes":"Записи"}
-const LABEL:={"read":"Прочитать","reply":"Ответить","invite":"Предложить встречу","decline":"Отказаться","stop_contact":"Прервать контакт","use":"Использовать","equip":"Надеть","play":"Слушать","stop":"Стоп","favourite":"В избранное","restore":"Восстановить","replay":"Повторить голос","talk":"Поговорить","help":"Помочь","ride":"Подвезти","share":"Поделиться"}
+const LABEL:={"answer":"Позвонить","end_call":"Закончить","read":"Прочитать","reply":"Ответить","invite":"Предложить встречу","decline":"Отказаться","stop_contact":"Прервать контакт","use":"Использовать","equip":"Надеть","play":"Слушать","stop":"Стоп","favourite":"В избранное","restore":"Восстановить","replay":"Повторить голос","talk":"Поговорить","help":"Помочь","ride":"Подвезти","share":"Поделиться"}
 const EMPTY:={"messages":"Здесь появятся полученные сообщения и записи разговоров.","echo":"Пока слышен только собственный голос.","spark":"Сейчас нет доступных знакомств.","radio":"Аудиокаталог недоступен. Звук игры не меняется.","trunk":"Подойдите к доступному багажнику.","notes":"Здесь останутся найденные записи.","contacts":"Пока нет записанных встреч.","clues":"Нет собранных улик и писем.","events":"Хронология пуста.","clothing":"Гардероб недоступен.","pocket":"Нет предметов для быстрого выбора."}
 var ports:=P.new()
 var album
@@ -135,7 +135,7 @@ func reader():
 		return
 	for key in LABEL:
 		if ports.offers(key,entry.id) and ops.size()<4:
-			ops["do/"+key]=LABEL[key]
+			ops["do/"+key]=entry.get("button",LABEL[key])
 	if ops.size()<3:
 		if active in ["notes","messages"]: ops.items="К уликам"
 		elif active=="clues": ops.people="К истории"
@@ -254,7 +254,10 @@ func choose(id:String):
 		if op=="restore":
 			pending=entry.id
 			note="Изменится выбранная зона. Продолжить?"
-		else: send(op,entry.id)
+		else:
+			if send(op,entry.id) and op=="answer":
+				h.close()
+				return
 	else:
 		match id:
 			"local","fieldbook":
@@ -297,10 +300,11 @@ func choose(id:String):
 			"cancel": pending=""
 	rebuild()
 
-func send(kind:String,target:String,confirmed:=false):
+func send(kind:String,target:String,confirmed:=false)->bool:
 	var result:=ports.request(kind,target,{},confirmed)
 	note={"accepted":"Запрос принят","rejected":"Действие отклонено","unavailable":"Сейчас недоступно","loading":"Запрос обрабатывается"}[result.status]
 	ports.refresh(h)
+	return result.status=="accepted"
 
 func back():
 	note=""

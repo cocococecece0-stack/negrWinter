@@ -2,6 +2,7 @@ extends RefCounted
 ## One choice command per explicit interaction. No parallel RNG, diary, save format or clocks.
 const C=preload("res://native/core/causal_v4/contract.gd")
 const Pop=preload("population.gd")
+const Letters=preload("letters.gd")
 const Book=Pop.Book
 const Neighborhood=preload("neighborhood.gd")
 var pop:=Pop.new()
@@ -18,10 +19,13 @@ func card(m:Dictionary,tab:String,w:String,op:String,verb:String,title:String,bo
 	var ids:=[]
 	for p in parents:
 		if not p.is_empty() and p.event_id not in ids: ids.append(p.event_id)
-	var target:="life.%s.%s.%d.%s"%[w,op,value,("+".join(ids)).sha256_text().left(12)]
+	var stamp:="+".join(ids)
+	for key in ["proof","turn"]:
+		if extra.has(key): stamp+="."+str(extra[key])
+	var target:="life.%s.%s.%d.%s"%[w,op,value,stamp.sha256_text().left(12)]
 	row(m,tab,target,title,body,extra)
 	m.actions[target]=[verb]
-	offers[target]={"actor":w,"op":op,"verb":verb,"stage":stage,"amount":value,"causes":ids}
+	offers[target]={"actor":w,"op":op,"verb":verb,"stage":stage,"amount":value,"causes":ids,"proof":extra.get("proof","")}
 func rumor(w:String)->String:
 	return Neighborhood.report(core,w).get("text","")
 func snapshot(ctx:Dictionary)->Dictionary:
@@ -67,7 +71,9 @@ func snapshot(ctx:Dictionary)->Dictionary:
 			continue
 		row(m,"events",id+".memory",p[0]+" · первая встреча",p[10] if visit.amount==1 else p[9])
 		if reply.is_empty(): card(m,"messages",w,"reply","reply",p[0],"Поблагодарить за разговор.","reply",1,[visit])
-		else: row(m,"messages",id+".day",p[0],Book.postcard(w,now/Pop.DAY))
+		else:
+			Letters.inbox(self,m,ctx,w,reply)
+			row(m,"messages",id+".day",p[0],Book.postcard(w,now/Pop.DAY))
 		var gossip:=Neighborhood.report(core,w)
 		if gossip: row(m,"events",id+".news",p[0]+" · новость",gossip.text,{"account":gossip})
 		if w not in Book.PARTNERS or reply.is_empty(): continue
@@ -113,12 +119,14 @@ func request(input:Dictionary,ctx:Dictionary)->Dictionary:
 	var c:=C.command("choice","life."+opt.actor+"."+opt.stage,ctx.region_id,key,opt.amount,opt.causes,"all")
 	c.participants=[target,opt.verb]
 	c.visibility="private"
+	if opt.proof: c.participants.append("photo."+opt.proof)
+	if opt.stage in ["post","read","call"]: c.duration=25*Pop.DAY
 	if opt.stage=="dinner": c.merge({"visibility":"local","echo":true},true)
 	var ack:Dictionary
 	if opt.stage=="trade":
 		c.reversible=false
 		ack=core.complete_trade(c,"gift."+Neighborhood.TRADES[ctx.region_id][5])
 	else: ack=core.submit_command(c)
-	if ack.ok: reply.merge({"status":"accepted","event_id":ack.event_id},true)
+	if ack.ok: reply.merge({"status":"accepted","event_id":ack.event_id,"op":opt.op},true)
 	else: reply.reason=ack.get("error","unknown")
 	return reply
