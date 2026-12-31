@@ -3,10 +3,10 @@ const T=preload("../theme/graphite.gd")
 const G=preload("../../mobile/skin.gd")
 static func objective(game)->String:
 	match game.stage:
-		0: return "Обрушить часовую башню"
+		0: return "Осмотреть спуск часов"
 		1: return "Вернуть башню Откатом"
 		2: return "Собор  ·  Кольца %d/5"%game.step
-		3: return "Кузня  ·  Страж %d/8"%game.boss_hp
+		3: return "Кузня  ·  Осталось стопоров %d"%game.boss_hp
 		4: return "Сад  ·  Голоса %d/3"%game.step
 		5: return "Око  ·  Ещё %.1f с"%maxf(0.,12.-game.hold)
 		6: return "Принять решение на площади"

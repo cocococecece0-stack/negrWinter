@@ -129,6 +129,10 @@ func reader():
 		return
 	var ops:={}
 	if stream.size()>1: ops={"prev":"Раньше","next":"Дальше"}
+	if active=="echo" and entry.get("temporary",false):
+		ops.chrono="Пройти след" if entry.id=="trace" else "Откатить"
+		action_strip(ops)
+		return
 	for key in LABEL:
 		if ports.offers(key,entry.id) and ops.size()<4:
 			ops["do/"+key]=LABEL[key]
@@ -271,10 +275,23 @@ func choose(id:String):
 			"delete":
 				pending=album.files[page_index]
 				note="Удалить снимок с устройства?"
+			"chrono":
+				if active!="echo" or not entry.get("temporary",false): return
+				if entry.id=="trace":
+					if ports.timeline_action(entry.id,false):
+						h.close()
+						return
+					note="След уже исчез"
+				else:
+					pending=entry.id
+					note="Вернуть одно действие? Остальная история сохранится."
 			"confirm":
 				if pending.is_empty(): return
 				if active=="gallery":
 					if not album.remove(pending): note="Снимок защищён"
+				elif active=="echo" and entry.get("temporary",false):
+					if ports.timeline_action(pending,true):return
+					note="Действие уже недоступно"
 				else: send("restore",pending,true)
 				pending=""
 			"cancel": pending=""

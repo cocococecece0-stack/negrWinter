@@ -105,8 +105,15 @@ static func line(title:String,body:String,id:String)->Dictionary:
 static func letter(value:String)->String:
 	return value.replace("Обрушь башню метеором.","Обрушь башню на площади.").replace("бей его Молнией.","жди окна для удара.").replace("Метеор разобьёт часы","Удар разобьёт часы")
 
+func timeline_action(id:String,confirmed:bool)->bool:
+	return current_scope() and is_instance_valid(ledger) and ledger.has_method("echo_apply") and ledger.echo_apply(id,scope.timeline_id,scope.region_id,confirmed)
+
 func library(h,tab:String)->Array:
 	var list:=records(tab)
+	if tab=="echo" and is_instance_valid(ledger) and ledger.has_method("echo_options") and current_scope() and not scope.timeline_id.is_empty():
+		for option in ledger.echo_options():
+			option.temporary=true
+			list.append(option)
 	var game=h.game
 	if h.field:
 		var b=h.host.book

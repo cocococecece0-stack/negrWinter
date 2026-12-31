@@ -43,6 +43,8 @@ var _last_tick:=0
 var _ghost_end:=0
 var _trace:MeshInstance3D
 var _trace_zone:=""
+var _traveller:MeshInstance3D
+var _door_sample:=""
 var facings
 var _working:={}
 var _prior:MeshInstance3D
@@ -99,6 +101,8 @@ func _bind():
 	db.rewind_finished.connect(_finish)
 	changed=true
 	ghost.clear()
+	_door_sample=""
+	clear_preview()
 	pulse.next_pulse=0
 	next_stream=0
 
@@ -128,6 +132,10 @@ func _finish(id:String):
 
 func _legacy(action:StringName,record:Dictionary):
 	if action!=&"record": return
+	if not _trace and current_region()=="MOROZOV" and record.after.get("active",false):
+		var id:String=record.object_id
+		if host.interiors.devices.get(id,{}).get("kind")=="door":
+			_door_sample="door."+id
 	if record.before.get("health",100.)<=record.after.get("health",100.): return
 	var target:String="legacy."+str(record.object_id).replace("/",".")
 	if not C.identifier(target): target="legacy."+str(record.object_id).sha256_text()
@@ -309,10 +317,57 @@ func clear_preview():
 	_view_zone=""
 	if is_instance_valid(_trace): _trace.queue_free()
 	_trace=null
+	_traveller=null
 	_ghost_at=-1
 
+# Ephemeral capabilities, distinct from retained memories. Read on opening
+# PhoneOS and re-evaluate with the same timeline and location on confirmation.
+func echo_options()->Array:
+	var result:=[]
+	if can_replay():
+		result.append({"id":"trace","title":"По своим следам","body":"Посмотреть пройденный путь. След может открыть знакомую дверь один раз. Предметы останутся на месте."})
+	for event in query_events({"region_id":current_region(),"active":true},40):
+		if db.tick-event.tick>720:break
+		if not event.reversible:continue
+		var text:=""
+		if event.kind=="choice" and event.target_ref.begins_with("life.") and event.target_ref.get_extension() in ["reply","inv"]:
+			text="Вернуться к последнему ответу"
+		elif event.kind=="impact" and has_zone(event.target_ref) and eye().distance_to(visual_for(event.target_ref).global_position)<=5.6:
+			text="Отменить последнее повреждение"
+		if text:
+			result.append({"id":event.event_id,"title":text,"body":"Прошло %d с из 12. Остальные события продолжатся. Свидетели могут сохранить воспоминание."%int((db.tick-event.tick)/60)})
+			break
+	return result
+
+func echo_apply(id:String,timeline:String,location:String,confirmed:bool)->bool:
+	if timeline!=str(db.generation) or location!=current_region() or _writing or db.busy:return false
+	if world.incompatible_slot or world.has_meta("ticket_read_only") or world.batch_depth>0:return false
+	for row in echo_options():
+		if row.id==id:
+			if id=="trace":return replay_path()
+			return confirmed and restore_id(id,true).ok
+	return false
+
+func _ghost_action(pose:Dictionary):
+	if atlas or region!="MOROZOV" or not pose.action.begins_with("door."):return
+	var id:String=pose.action.trim_prefix("door.")
+	var device:Dictionary=host.interiors.devices.get(id,{})
+	# Open only. A replay must never close on a person, touch a quest switch,
+	# pick up an item, or affect a door that has streamed out.
+	if device.get("kind")!="door" or not is_instance_valid(device.node):return
+	if not device.node.is_visible_in_tree() or not world.states.has(id) or world.states[id].get("active",false):return
+	if pose.point.distance_to(device.node.global_position)>4.5 or eye().distance_to(device.node.global_position)>25.:return
+	host.interiors.interact(id)
+
+func can_replay()->bool:
+	if _trace or ghost.chart!=current_region() or ghost.count<2:return false
+	var start:Vector3=ghost.points[(ghost.next+ghost.CAP-ghost.count)%ghost.CAP]
+	for i in ghost.count:
+		if ghost.points[(ghost.next-1-i+ghost.CAP)%ghost.CAP].distance_squared_to(start)>.003:return true
+	return false
+
 func replay_path()->bool:
-	if ghost.count<2: return false
+	if not can_replay():return false
 	clear_preview()
 	var kit:=Zone.Kit.new()
 	var prior:Vector3=ghost.points[(ghost.next+ghost.CAP-ghost.count)%ghost.CAP]
@@ -323,6 +378,12 @@ func replay_path()->bool:
 		prior=p
 	if kit.indices.is_empty(): return false
 	_trace=Zone.Kit.place(self,kit.bake(),"GhostRun",90.)
+	var beacon:=Zone.Kit.new()
+	# A hand of the clock traces the recorded heading. Purely visual, no AI.
+	beacon.taper(Vector3.ZERO,.51,.062,.018,Color("e1bb78"),Zone.Kit.LIGHT,8)
+	beacon.beam(Vector3.UP*.43,Vector3(0,.43,-.25),.042,.028,Color("f4d696"),Zone.Kit.LIGHT)
+	_traveller=Zone.Kit.place(_trace,beacon.bake(),"Pointer",90.)
+	_traveller.position=ghost.points[(ghost.next+ghost.CAP-ghost.count)%ghost.CAP]
 	_trace_zone=ghost.chart
 	_ghost_at=ghost.ticks[(ghost.next+ghost.CAP-ghost.count)%ghost.CAP]
 	_ghost_end=ghost.ticks[(ghost.next+ghost.CAP-1)%ghost.CAP]
@@ -337,6 +398,7 @@ func _clock(dt:float):
 	var label:=current_region()
 	if region!=label:
 		region=label
+		_door_sample=""
 		clear_preview()
 		region_changed.emit(region)
 		next_stream=0
@@ -346,8 +408,15 @@ func _clock(dt:float):
 		if _ghost_at>_ghost_end or _trace_zone!=region: clear_preview()
 		else:
 			var pose:=ghost.sample(_ghost_at,true)
-			if not pose.is_empty(): inspection.emit({"ghost":pose})
-	else: ghost.record(region,db.tick,eye(),host.hero.rotation.y if atlas else host.player.rotation.y)
+			if not pose.is_empty():
+				_traveller.position=pose.point
+				_traveller.rotation.y=pose.yaw
+				_ghost_action(pose)
+				inspection.emit({"ghost":pose})
+	else:
+		var previous:=ghost.next
+		ghost.record(region,db.tick,eye(),host.hero.rotation.y if atlas else host.player.rotation.y,_door_sample)
+		if previous!=ghost.next:_door_sample=""
 	if db.tick>=next_stream or changed or eye().distance_squared_to(_last_position)>144.:
 		refresh()
 	for id in responders:
