@@ -4,7 +4,11 @@ signal caption(text: String)
 const ROOT := "res://assets/audio/cinematics_v2/"
 const LEVELS := {"Master":"Общая громкость","Music":"Музыка","Ambient":"Окружение","SFX":"Эффекты","Voice":"Речь","Radio":"Радио","PhoneCall":"Телефон"}
 const ZONES := ["north","bay","canal","gorge"]
-const DISTANT := [["heat","train"],["gull","cafe"],["water","rail"],["stone_echo","bell"]]
+const Lifetime=preload("voice_lifetime.gd")
+var field=preload("sound_field.gd").new()
+var survey:=0.
+var caller:=""
+var call_remaining:=0.
 const WAVES := ["Эфир · Ветер","Хроника · Место 07","Помехи · 22:37"]
 const LIMIT := 8
 var pool: Array[AudioStreamPlayer3D] = []
@@ -42,6 +46,7 @@ var bed_rate:=.64
 var thunder_left:=-1.
 var thunder_at:=Vector3.ZERO
 var media_available:=true
+var delivered:Node
 var media_missing:=false
 var pressure:=0
 var started := 0
@@ -62,6 +67,14 @@ var writable := true
 var audible := DisplayServer.get_name()!="headless" or (OS.is_debug_build() and OS.get_cmdline_user_args().has("--cine-test"))
 
 func _ready():
+	process_mode=Node.PROCESS_MODE_PAUSABLE
+	Lifetime.track(get_tree())
+	delivered = get_node_or_null("../../Wave5Media")
+	# Field transitions can also enter directly from a pre-Wave5 save.
+	if not delivered and FileAccess.file_exists(preload("../core/packs/store.gd").ROOT+"/current"):
+		delivered=preload("../core/packs/delivery.gd").new()
+		add_child(delivered)
+		delivered.open_installed()
 	rng.seed = 223707
 	# New project buses are removed in reverse order. Existing ones retain their settings.
 	for bus in LEVELS:
@@ -108,6 +121,7 @@ func _ready():
 		if preset is int and preset>=0 and preset<3: select_radio(preset,false)
 
 func bind(game):
+	field.attach(game)
 	if game.has_node("Campaign"):
 		route(game.get_node("Campaign").cues.player,"Voice")
 		climate=game.get_node("Climate")
@@ -306,9 +320,12 @@ func _process(dt):
 		if thunder_left<=0.:
 			thunder_left=-1.
 			if not high: _play_thunder()
+	if caller!="":
+		call_remaining-=dt
+		if call_remaining<=0.: finish_link(caller,true)
 	if not phone.playing and phone.stream: end_call()
 	var r:=AudioServer.get_bus_index("Radio")
-	if r>=0: AudioServer.set_bus_volume_db(r,move_toward(AudioServer.get_bus_volume_db(r),radio_db-(14. if phone.playing else 0.),dt*48.))
+	if r>=0: AudioServer.set_bus_volume_db(r,move_toward(AudioServer.get_bus_volume_db(r),radio_db-(14. if phone.playing or caller!="" else (6. if duck>0. else 0.)),dt*48.))
 	if outdoor!=&"Ambient":
 		var idx:=AudioServer.get_bus_index(outdoor)
 		var loss:=height_mix*30.+(maxf(0.,shelter)*9.)
@@ -320,11 +337,19 @@ func _process(dt):
 			bulletin=page
 			caption.emit(HISTORY[page%3])
 	for p in pool:
-		if not p.playing: p.stream=null
+		if not p.playing and p.stream: p.stream=null
 	var cutoff:float={"street":18500.,"hall":4100.,"cabin":1160.,"tunnel":2850.}[snapshot]
+	survey-=dt
+	var lens=get_viewport().get_camera_3d()
+	if lens and survey<=0.:
+		survey=.24
+		field.update(lens.global_position)
 	cutoff*=1.-.31*mist
 	if shelter>=0.: cutoff=lerpf(cutoff,1200.,shelter)
 	var wet:float={"street":0.,"hall":.091,"cabin":.027,"tunnel":.14}[snapshot]
+	if snapshot=="street":
+		wet=lerpf(wet,.14,field.tunnel)
+		cutoff=lerpf(cutoff,3400.,field.tunnel)
 	lpf.cutoff_hz=lerpf(lpf.cutoff_hz,lerpf(cutoff,18500.,opening),1.-exp(-8.*dt))
 	room.wet=lerpf(room.wet,wet*(1.-opening),1.-exp(-6.*dt))
 	duck=maxf(0.,duck-dt)
@@ -336,13 +361,24 @@ func _process(dt):
 		if gain<=.0001 and targets[k]==0.: _drop(k)
 		else: p.volume_db=linear_to_db(maxf(gain,.0001))
 	detail-=dt
-	var lens=get_viewport().get_camera_3d()
-	if pressure==0 and detail<=0. and zone>=0 and lens:
-		serial+=1
+	if pressure==0 and detail<=0. and zone>=0 and lens and not field.closest.is_empty():
 		detail=rng.randf_range(6.,11.)
-		var index:=serial%2
-		var offset:=Vector3(11. if index else -7.,1.,-18. if index else 4.)
-		_fire(DISTANT[zone][index],lens.global_position+offset,.65,0,58.)
+		var source:Dictionary=field.closest
+		_fire(source.cue,source.point,.54,0,source.radius)
+
+# A live call owns only its own duck. A stale hang-up cannot unmute a later call.
+func begin_link(id:String, text:String, maximum:=90.) -> bool:
+	if id.is_empty() or caller!="" or not is_finite(maximum): return false
+	caller=id
+	call_remaining=clampf(maximum,1.,180.)
+	caption.emit(text.left(140))
+	return true
+
+func finish_link(id:String,lost:=false):
+	if caller=="" or caller!=id: return
+	caller=""
+	call_remaining=0.
+	if lost: caption.emit("Связь прервалась")
 
 func stats():
 	return {"playing":pool.filter(func(p):return p.playing).size(),"loops":loops.size(),"max":LIMIT,
@@ -356,8 +392,11 @@ func _exit_tree():
 			climate.contact.footfall.connect(climate.sound._step)
 	for p in old_players:
 		if is_instance_valid(p): p.bus=old_players[p]
-	for p in pool: p.stop()
-	for key in loops: loops[key].stop()
+	for p in pool: Lifetime.release(p)
+	for key in loops: Lifetime.release(loops[key])
+	loops.clear()
+	old_players.clear()
+	field.owner=null
 	for bus in original:
 		var idx:=AudioServer.get_bus_index(bus)
 		if idx>=0:
@@ -380,6 +419,13 @@ func critical(kind:String, at:Vector3, level:float, id:String):
 
 func _sound(key:String) -> AudioStream:
 	if not media_available: return null
+	if is_instance_valid(delivered):
+		var data:PackedByteArray=delivered.store.media_bytes("audio_extra",key+".ogg")
+		if data.size():
+			var clip:=AudioStreamOggVorbis.load_from_buffer(data)
+			if clip:
+				clip.loop=key.begins_with("radio") or key.ends_with("_day") or key.ends_with("_night") or key in ["air","rain"]
+				return clip
 	var path:=ROOT+key+".ogg"
 	if not ResourceLoader.exists(path):
 		media_missing=true
@@ -400,8 +446,8 @@ func call_cue(cue:String, event_id:String) -> bool:
 	return true
 
 func end_call():
-	phone.stop()
-	phone.stream=null
+	Lifetime.release(phone)
+	finish_link(caller)
 	var r:=AudioServer.get_bus_index("Radio")
 	if r>=0: AudioServer.set_bus_volume_db(r,radio_db)
 

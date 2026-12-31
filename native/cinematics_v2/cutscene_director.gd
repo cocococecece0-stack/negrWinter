@@ -605,11 +605,11 @@ func _live(dt:float):
 			flying=game.flying
 			serial+=1
 			audio.wing_motion("open" if flying else "fold",.85,"wing/"+str(serial))
+		audio.field.cabin(game.car,audio)
 		action_clock-=dt
 		if not ports.has_impacts and game.car.occupied and action_clock<=0.:
 			action_clock=1.42
 			serial+=1
-			if game.weather==2: audio.action_impact("wiper",game.car.to_global(Vector3(0,1,-.9)),.66,"wipe/"+str(serial))
 			if absf(game.car.velocity)>6.: audio.action_impact("tire",game.car.to_global(Vector3(-.7,.16,-1.)),.41,"tyre/"+str(serial))
 		if not ports.has_impacts and game.car.swinging!=0 and not was_open:
 			serial+=1
@@ -633,6 +633,7 @@ func _live(dt:float):
 		return
 	var c=game.districts
 	var cl=game.get_node("Climate")
+	audio.field.cabin(c.country.tour.car if c.active and c.country.driving() else null,audio)
 	if ambience<=0.:
 		ambience=.32
 		var dark:bool=c.chapter.night if c.aurelia else (c.line.sky.mode!=0 if c.xinhai else (true if c.night_city else game.get_node("Weather").mode==1))
