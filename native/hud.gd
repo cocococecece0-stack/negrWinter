@@ -100,7 +100,12 @@ func _input(event):
 		hub.open("pause")
 		get_viewport().set_input_as_handled()
 
+# OS interruption owns a lightweight pause until explicit resume or menu entry.
+# Avoid a second automatic Hub capture while the finger owners are being reset.
+var interrupted:=false
+
 func toggle(which):
+	interrupted=false
 	menu = which if menu == "" else ""
 	aim.hide()
 	pin.hide()

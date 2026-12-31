@@ -143,8 +143,11 @@ static func expedition(tree:SceneTree) -> Error:
 	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
 	scene.save_slot=slot(active)
 	arrival=inspect(active).region
+	var prior:=tree.paused
+	tree.paused=false
 	var result:=tree.change_scene_to_node(scene)
 	if result!=OK:
+		tree.paused=prior
 		arrival=-1
 		scene.free()
 	return result

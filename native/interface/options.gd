@@ -62,7 +62,7 @@ static func apply(scene,field:bool):
 		if scene.ui.touch: scene.ui.touch.radar.heading_up=bool(values.heading)
 	else:
 		viewport.msaa_3d=spec.msaa
-		if is_instance_valid(scene.weather_sun):
+		if is_instance_valid(scene.get("weather_sun")):
 			scene.weather_sun.shadow_enabled=spec.shadow
 			scene.weather_sun.directional_shadow_max_distance=spec.shadow_distance
 	viewport.scaling_3d_scale=float(spec.scale)*RES[values.render]

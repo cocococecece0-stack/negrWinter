@@ -70,8 +70,11 @@ func run():
 	for tick in 5: await physics_frame
 	assert(at==game.car.position and FileAccess.file_exists("user://tide.cfg"))
 	game.command(KEY_ESCAPE)
+	assert(not game.ui.hub.visible)
 	pad.simulate(0,point(pad,KEY_RIGHT),true)
 	assert(pad.pad.x>.99)
+	await physics_frame
+	assert(not paused and pad.pad.x>.99)
 	pad.simulate(0,Vector2.ZERO,false)
 	# A second press during a door animation cannot reverse ownership.
 	for occupied in [false,true]:
@@ -88,6 +91,7 @@ func run():
 	for i in 6: await process_frame
 	var demo = current_scene
 	var field = demo.get_node("TouchControls")
+	assert(not paused)
 	demo.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	assert(paused and field.overlay.sheet=="PAUSE" and demo.world.save_failed==false)
 	field.overlay.open("BAG")

@@ -273,7 +273,9 @@ func _notification(what):
 	if what not in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: return
 	if not ready_to_play or not mobile or smoke or entering_morozov: return
 	ui.touch.reset()
-	if ui.menu=="": ui.toggle("pause")
+	if ui.menu=="":
+		ui.toggle("pause")
+		ui.interrupted=true
 	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging: save_game()
 
 
@@ -564,6 +566,11 @@ func enter_morozov():
 
 func command(key):
 	if entering_morozov: return
+	# Direct pad commands can arrive after Hub has taken pause ownership.
+	# Let it release the scene tree before a second menu or city can open.
+	if ui.hub and ui.hub.visible and ui.hub.root_page=="pause" and key==KEY_ESCAPE:
+		ui.hub.close()
+		return
 	if ui.menu == "map" and key == KEY_8:
 		entering_morozov = true
 		# The outgoing controller no longer owns touches during the deferred handoff.

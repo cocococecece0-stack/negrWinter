@@ -167,10 +167,9 @@ func open(next:String):
 		root_page=next
 		show()
 	notice=""
-	if next=="pause" and not field:
-		page="pause"
-		go("world")
-	else: go(next)
+	# Suspending the game must not create and dispose a live map viewport
+	# during one physics interval. The world atlas is a separate explicit action.
+	go(next)
 
 func close():
 	if preview:
@@ -187,6 +186,7 @@ func close():
 		host.panel.hide()
 		if host.touch:
 			host.touch.reset()
+			host.touch.update_state()
 			host.touch.refresh()
 		get_tree().paused=before_map_pause
 		Input.mouse_mode=before_map_mouse if root_page=="pause" else (Input.MOUSE_MODE_VISIBLE if game.mobile else Input.MOUSE_MODE_CAPTURED)
@@ -407,7 +407,7 @@ func revert():
 
 func _process(dt):
 	if preview: preview.pad_tick(self,dt)
-	if not visible and not field and host and host.menu=="pause" and game.ready_to_play and not game.smoke:
+	if not visible and not field and host and not host.interrupted and host.menu=="pause" and game.ready_to_play and not game.smoke:
 		open("pause")
 	if trial>0:
 		trial-=dt

@@ -129,9 +129,9 @@ func sync(arrival := false):
 
 func _process(dt):
 	if atlas: atlas.pad_tick(self,dt)
-	if O.values.calm and scene.player and scene.player.viewmodel and sheet=="":
-		scene.player.viewmodel.sway*=.2
-		scene.player.viewmodel.landing*=.4
+	if O.values.calm and controller.player and controller.player.viewmodel and sheet=="":
+		controller.player.viewmodel.sway*=.2
+		controller.player.viewmodel.landing*=.4
 	if controller.finished or not visible or (desktop and not scene.districts): return
 	if sheet!="": return
 	tick-=dt
@@ -351,7 +351,7 @@ func choose(key: String):
 func _input(event):
 	if hub.visible: return
 	if desktop and sheet=="" and event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and not controller.finished and scene.transit and not scene.transit.opened:
-		scene.player.apply_look(event.relative*O.axis())
+		controller.player.apply_look(event.relative*O.axis())
 		get_viewport().set_input_as_handled()
 		return
 	if not scene.mission or controller.finished or not scene.transit or scene.transit.opened: return
@@ -401,8 +401,8 @@ func handle(event):
 	if hub.visible: return true
 	if sheet=="":
 		if event is InputEventScreenDrag and event.index==controller.look_index:
-			scene.player.apply_look(event.relative*O.axis()*1.35*[.67,1.,1.42][sense])
-			if O.values.calm: scene.player.viewmodel.sway*=.15
+			controller.player.apply_look(event.relative*O.axis()*1.35*[.67,1.,1.42][sense])
+			if O.values.calm: controller.player.viewmodel.sway*=.15
 			return true
 		if event is InputEventScreenTouch and event.pressed:
 			for k in ["JUMP","USE","REWIND","BREAK"]:
