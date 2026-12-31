@@ -1,6 +1,7 @@
 extends Control
 const Glass = preload("skin.gd")
 const Instruments=preload("../flight/instruments.gd")
+const DrivingHUD=preload("driving_hud.gd")
 const ICON := {"LOW":"down","LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const Readout=preload("../interface/hud/readout.gd")
 const O=preload("../interface/options.gd")
@@ -35,6 +36,11 @@ var case_box := Rect2()
 var desktop := false
 var phone_rect:=Rect2()
 var phone_taps:={}
+var drive_layout:={}
+var drive_active:=false
+var drive_reverse:=false
+var drive_exit_blocked:=0
+var drive_previous_actions:={}
 
 func _ready():
 	scene = controller.get_parent()
@@ -57,6 +63,7 @@ func layout():
 	held_map=-1
 	var screen := get_viewport_rect().size
 	safe = Glass.bounds(screen)
+	drive_layout=DrivingHUD.layout(safe,mirror,bool(O.values.analog),false,O.scale(),O.values.layout)
 	resized_for = screen
 	var x := safe.end.x
 	var y := safe.end.y
@@ -81,6 +88,7 @@ func layout():
 	at.CITY=Vector2(x-155.*u,safe.position.y+99.*u)
 	at.ATLAS=safe.position+Vector2.ONE*(83.*u+5.)
 	for key in at: controller.ACTIONS[key] = at[key]/screen
+	if drive_active: _drive_aliases()
 	controller.reset_touches()
 	queue_redraw()
 
@@ -156,6 +164,12 @@ func _draw():
 		_draw_sheet()
 		return
 	self_modulate.a = O.alpha()
+	var wheel=scene.districts.country.tour if scene.districts.country.driving() else null
+	_sync_drive(wheel!=null)
+	if wheel and not desktop:
+		case_box=Rect2()
+		_draw_drive(wheel)
+		return
 	Glass.field_disc(self,phone_rect.get_center(),phone_rect.size.x,"phone","",not phone_taps.is_empty())
 	case_box = Rect2()
 	if not scene.districts.country.driving() and not book.tip.is_empty():
@@ -165,7 +179,6 @@ func _draw():
 		Glass.icon(self,"talk" if book.action=="DIALOG" else "paper",Vector2(case_box.position.x+23,case_box.get_center().y),26)
 		Glass.text(self,case_box.position+Vector2(40,15),("Y   " if desktop else "")+book.tip.get_slice(" · ",0),case_box.size.x-43,16)
 		Glass.text(self,case_box.position+Vector2(40,35),book.subtitle(),case_box.size.x-43,13,Glass.GOLD)
-	var wheel=scene.districts.country.tour if scene.districts.country.driving() else null
 	if wheel:
 		Glass.gauge(self,safe.position+Vector2(safe.size.x*.5,safe.size.y-86),wheel.car.velocity,wheel.car.velocity<0.)
 	var air=controller.player.flight
@@ -255,6 +268,116 @@ func _draw():
 			if "Поговорить" in chart.door: icon="talk"
 			caption=chart.door.get_slice(" · ",0)
 		Glass.field_disc(self,pos,diameter(key),icon,caption,touched or key=="LOW" and controller.player.crouched,key=="USE")
+
+# Driving controls use the same actual TouchControls finger ownership,
+# player.touch_move axes, JUMP brake and RUN boost sampled by touring.gd.
+# No physics, save or camera geometry is owned here.
+func _drive_aliases():
+	var boxes:Dictionary=drive_layout.boxes
+	var screen:=get_viewport_rect().size
+	var aliases:={"VIEW":"VIEW","PAUSE":"PAUSE","ATLAS":"MAP","USE":"EXIT","JUMP":"BRAKE","RUN":"BOOST"}
+	for key in aliases:
+		drive_previous_actions[key]=controller.ACTIONS[key]
+		controller.ACTIONS[key]=boxes[aliases[key]].get_center()/screen
+
+func _sync_drive(active:bool):
+	if active==drive_active: return
+	drive_active=active
+	if active: _drive_aliases()
+	else:
+		for key in drive_previous_actions: controller.ACTIONS[key]=drive_previous_actions[key]
+		drive_previous_actions.clear()
+	drive_reverse=false
+	drive_exit_blocked=0
+	phone_taps.clear()
+
+func _draw_drive(wheel):
+	var held:={}
+	for key in drive_layout.boxes:
+		held[key]=controller.touches.values().has(_drive_role(key))
+	var owner=DrivingHUD.audio(scene)
+	var stopped:bool=absf(wheel.car.velocity)<=.35
+	DrivingHUD.draw(self,drive_layout,chart,wheel.car,{
+		"held":held,"steer":controller.player.touch_move.x,"reverse":drive_reverse,
+		"station":owner.station if owner else -1,
+		"disabled":{"RADIO":not owner,"EXIT":not stopped or held.GAS,"DIR":not stopped or held.GAS},
+		"exit_hint":"Остановитесь для выхода"
+	})
+	if drive_exit_blocked>Time.get_ticks_msec():
+		var strip:Rect2=drive_layout.strip
+		DrivingHUD.caption(self,strip.get_center()+Vector2(0,52)*drive_layout.u,"Выход заблокирован",strip.size.x,15.*drive_layout.u,DrivingHUD.GOLD)
+
+func _drive_role(key:String)->String:
+	match key:
+		"BRAKE": return "JUMP"
+		"BOOST": return "RUN"
+		_: return "DRIVE_"+key
+
+func _drive_axes():
+	var held:Array=controller.touches.values()
+	var steer:float=controller.stick.x if held.has("DRIVE_STEER") else float(int(held.has("DRIVE_RIGHT"))-int(held.has("DRIVE_LEFT")))
+	controller.player.touch_move=Vector2(steer,(1. if drive_reverse else -1.) if held.has("DRIVE_GAS") else 0.)
+	controller.player.touch_sprint=held.has("RUN")
+
+func _drive_touch(event)->bool:
+	var id:int=event.index
+	var boxes:Dictionary=drive_layout.boxes
+	var touches:Dictionary=controller.touches
+	var wheel=scene.districts.country.tour
+	if event is InputEventScreenTouch:
+		var pos:Vector2=event.position
+		if not event.pressed or event.canceled:
+			var role:String=touches.get(id,"")
+			var tap:bool=controller.menu_presses.has(id) and not event.canceled and pos.distance_to(controller.menu_presses[id])<=20.
+			controller.menu_presses.erase(id)
+			touches.erase(id)
+			if role=="DRIVE_STEER": controller.stick=Vector2.ZERO
+			if role=="look" and controller.look_index==id: controller.look_index=-1
+			_drive_axes()
+			if tap and role.begins_with("DRIVE_"):
+				var key:String=role.trim_prefix("DRIVE_")
+				if boxes.has(key) and boxes[key].has_point(pos):
+					match key:
+						"VIEW": controller.player.toggle_view()
+						"RADIO": DrivingHUD.cycle_radio(scene)
+						"EXIT":
+							if absf(wheel.car.velocity)<=.35 and not touches.values().has("DRIVE_GAS"):
+								if not controller.player.interact_aimed(): drive_exit_blocked=Time.get_ticks_msec()+1400
+								else: _sync_drive(false)
+						"DIR":
+							if absf(wheel.car.velocity)<=.35 and not touches.values().has("DRIVE_GAS"): drive_reverse=not drive_reverse
+						"MAP": open("ATLAS")
+						"PAUSE": open("PAUSE")
+						"PHONE": hub.open("phone")
+			queue_redraw()
+			return true
+		if touches.has(id): return true
+		var key:=DrivingHUD.hit(boxes,pos)
+		# Secondary menus and camera/radio/exit are taps, not accidental
+		# actions when the driver drags through them to look around.
+		if not key.is_empty():
+			var role:=_drive_role(key)
+			if key=="STEER" and touches.values().has(role): role="guard"
+			touches[id]=role
+			O.feedback()
+			if key in ["VIEW","RADIO","EXIT","DIR","MAP","PAUSE","PHONE"]: controller.menu_presses[id]=pos
+			if role=="DRIVE_STEER": controller.stick=Vector2(DrivingHUD.slider(boxes.STEER,pos),0)
+			_drive_axes()
+		elif controller.look_index==-1:
+			controller.look_index=id
+			touches[id]="look"
+		queue_redraw()
+		return true
+	if event is InputEventScreenDrag and touches.has(id):
+		if controller.menu_presses.has(id) and event.position.distance_to(controller.menu_presses[id])>20.: controller.menu_presses.erase(id)
+		var role:String=touches[id]
+		if role=="DRIVE_STEER":
+			controller.stick=Vector2(DrivingHUD.slider(boxes.STEER,event.position),0)
+			_drive_axes()
+		elif role=="look":
+			controller.player.apply_look(event.relative*O.axis()*1.35)
+		queue_redraw()
+	return true
 
 func extra():
 	sync()
@@ -430,6 +553,10 @@ func _input(event):
 func handle(event):
 	if hub.visible: return true
 	if sheet=="":
+		var riding:bool=scene.mission!=null and scene.districts.country.driving()
+		_sync_drive(riding)
+		if riding and not desktop and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+			return _drive_touch(event)
 		if event is InputEventScreenDrag and phone_taps.has(event.index):
 			if event.position.distance_to(phone_taps[event.index])>18.: phone_taps[event.index]=Vector2.INF
 			return true
