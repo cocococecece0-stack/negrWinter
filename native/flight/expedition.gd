@@ -138,11 +138,16 @@ func physics(p,dt:float)->bool:
 	air_time+=dt
 	if p.is_on_wall() and not down: obstacle=.3
 	if p.is_on_ceiling(): obstacle=0.
-	if p.is_on_floor() and (v.y<=0. or air_time>.3):
+	# A capsule can brush a walkable triangle on its rim while its centre
+	# is still over a cliff. Resolve the central support before folding.
+	agl=height(p)
+	if p.is_on_floor() and support and agl<.38 and (v.y<=0. or air_time>.3):
 		normal=p.get_floor_normal()
+		# A glancing slope contact can redirect slide velocity upward.
+		# Consume that impulse when handing a supported capsule back to walking.
+		p.velocity.y=minf(0.,p.velocity.y)
 		stop(p,true)
 	else:
-		agl=height(p)
 		if not p.world.transient and not country.crossing:
 			AirSlot.write(slot,last_address,p.velocity,heading,country.frame)
 			p.world.progress[AirSlot.KEY]=slot
@@ -193,6 +198,9 @@ func _approach(p,v:Vector3,dt:float,landing:bool)->Vector3:
 			var course:Vector3=p.velocity.slide(Vector3.UP).move_toward(target,dt*26.)
 			v.x=course.x
 			v.z=course.z
+			# Clear the lip before braking into the footprint we probed.
+			var room:float=approach.y+1.65-p.global_position.y
+			v.y=maxf(v.y,clampf(room*3.,-8.,9.))
 		else:approach=Vector3.INF
 	# At speed look ahead over the same terrain triangles as reach.tick.
 	# Only protect a missing surface. Never treat a sampled height as touchdown.
