@@ -226,6 +226,8 @@ func _input(event):
     if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and page!="title":
         go("title"); get_viewport().set_input_as_handled();return
     if event is InputEventScreenTouch:
+        # Confirm and Continue may detach this title synchronously.
+        get_viewport().set_input_as_handled()
         if event.pressed and not event.canceled and touch_id<0:
             for key in buttons:
                 var b:Button=buttons[key]
@@ -235,6 +237,5 @@ func _input(event):
             var key:=touch_key
             touch_id=-1;touch_key=""
             if not event.canceled and buttons.has(key) and buttons[key].get_global_rect().has_point(event.position) and touch_origin.distance_to(event.position)<20.:choose(key)
-        get_viewport().set_input_as_handled()
     elif event is InputEventScreenDrag and event.index==touch_id and touch_origin.distance_to(event.position)>20.:
         touch_key=""
