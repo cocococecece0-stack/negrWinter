@@ -7,6 +7,7 @@ const Actor = preload("res://native/aurelia_walker.gd")
 const E = preload("episodes.gd")
 const L = preload("lines.gd")
 const M = preload("memory.gd")
+const Resolution=preload("resolution.gd")
 const Afterword = preload("afterword.gd")
 const GALLERY := Vector3(8129,1,33.5)
 const LANTERN := Vector3(12026,1,35)
@@ -535,7 +536,7 @@ func snapshot(locale := "ru") -> Dictionary:
 		"optional":optional(),"clue":live.get("scene",""),"clues":live.get("flags",{}).duplicate(true),
 		"choices":live.get("choices",{}).duplicate(true),"relationships":live.get("trust",{}).duplicate(),
 		"paths":live.get("paths",{}).duplicate(),"phase":"line" if not opened.is_empty() else live.get("phase","start"),
-		"checkpoint":live.get("checkpoint",{}).duplicate(true),"notice":live.get("notice",""),"ending":memory.ending(),
+		"resolution":Resolution.describe(live),"checkpoint":live.get("checkpoint",{}).duplicate(true),"notice":live.get("notice",""),"ending":memory.ending(),
 		"markers":[{"world":at,"caption":cached.goal}] if at.is_finite() else [],
 		"offer":cached.event,"seconds":cached.timer,"speaker":L.LINES[key][0] if key!="" else "",
 		"line_id":key,"subtitle":L.text(key,locale) if key!="" else "",
@@ -543,6 +544,8 @@ func snapshot(locale := "ru") -> Dictionary:
 
 func answers(locale := "ru") -> Array:
 	var event: String = opened.get("event","")
+	if event=="credits" and can_watch():
+		return ["Free play","Watch ending"] if locale=="en" else ["В свободный мир","Посмотреть финал"]
 	if locale=="en" and event!="":
 		var labels: Array=book.EN.ACTIONS[event].duplicate()
 		if event=="rift" and not memory.harmony(): labels.resize(2)
@@ -675,9 +678,37 @@ func _effect(id: String, choice: int):
 			air._process(0.)
 			game.world.save_world()
 
+# Watching is optional. Only the original CH0 commits credits -> free.
+var presented:=""
+func can_watch()->bool:
+	var key:=Resolution.committed(memory.data)
+	var film=game.get_node_or_null("CutsceneDirector")
+	return key!="" and key!=presented and film!=null and film.mode==""
+
+func _watch(key:String,slot:String,token:int):
+	if not is_inside_tree() or game.leaving or slot!=game.save_slot or memory.id()!="credits" or not can_watch(): return
+	if key!=Resolution.committed(memory.data): return
+	var film=game.get_node("CutsceneDirector")
+	if not film.valid(token): return
+	var marker:Node3D=p
+	if memory.ending()=="stay" and p.interior_world.inside and is_instance_valid(p.interior_world.active):
+		marker=p.interior_world.active
+	elif memory.ending()=="chorus" and city.night_city and city.night_city.tower:
+		marker=city.night_city.tower
+		if is_instance_valid(marker) and marker.global_position.distance_to(p.global_position)>12.: marker=p
+	elif memory.ending()=="depart" and city.aurelia and is_instance_valid(city.chapter.exchange.commute.rider):
+		marker=city.chapter.exchange.commute.rider
+	var tag:=slot+".ticket."+key+"."+str(memory.data.log.size())
+	if film.present(key,marker,tag,token): presented=key
+
 func answer(number: int, accept := false) -> bool:
 	if opened.is_empty() or mode!=memory.id() or number<0 or number>=answers().size(): return false
 	var event: String = opened.event
+	if event=="credits" and number==1 and can_watch():
+		var film=game.get_node("CutsceneDirector")
+		_watch.call_deferred(Resolution.committed(memory.data),game.save_slot,film.generation)
+		cancel()
+		return true
 	if event=="source" and (not city.aurelia or not _near(city.chapter.HUB+city.chapter.ARCHIVE,3.)): return false
 	if event=="visit":
 		var key := "visit_"+str(clampi(city.district-7,0,3))
@@ -747,7 +778,7 @@ func consequence(event: String, number: int) -> String:
 		"passenger": return ["Вера увидит Лику. Семён потеряет свой билет.","Семён останется в списке. Имя Лики до Биржи не дойдёт.","Семён отправит пустую строку. Вера не станет заполнять её за тебя."][number]
 		"archive": return ["Город услышит запись. Подпись выдаст источник Веры.","Только Лика получит ленту. Смене придётся искать огни."][number]
 		"shift": return ["Лика получит место. Смена останется. Третья частота закроется.","Поедет смена. Лике придётся держать дверь."][number]
-		"rift": return ["Рейс уйдёт без Лики. Останется твой голос. Вернуть вечер нельзя.","Семь минут с Ликой. Остальные снова забудут поездку.","Все шесть сохранят память. У Орры останется твой голос."][number]
+		"rift": return ["Рейс уйдёт без Лики. Останется твой голос. Вернуть вечер нельзя.","Семь минут с Ликой. Остальные снова забудут поездку.","Все шесть сохранят память. У Орры останется твой голос."][number]+" "+Resolution.preview(memory.data,number)
 	return "После подтверждения Откат вернёт вещи, но не изменит этот ответ."
 
 static func strike_point(tower, symbol: int) -> Vector3:

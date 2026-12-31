@@ -2,6 +2,7 @@ extends RefCounted
 ## Only confirmed memories live in progress. Never copy or replace the sector
 ## baseline, the physical history stack, passenger manifests or legacy endings.
 const E = preload("episodes.gd")
+const Resolution=preload("resolution.gd")
 const KEY := "return_ticket_v1"
 const ENDINGS := ["depart","stay","chorus"]
 var data := {}
@@ -27,6 +28,9 @@ static func valid(raw) -> bool:
 		if not integer(raw.trust[name],-32,32): return false
 	for name in raw.choices:
 		if not E.CHOICES.has(name) or not integer(raw.choices[name],0,E.CHOICES[name].size()-1): return false
+	if raw.paths.has("finale_id"):
+		if not raw.paths.finale_id is String or raw.episode not in ["credits","free"]: return false
+		if raw.paths.finale_id!=Resolution.choose(raw): return false
 	var required := E.ORDER.size() if raw.episode=="free" else E.ORDER.find(raw.episode)
 	for i in E.ORDER.size():
 		var done: bool = raw.choices.has(E.ORDER[i]) or (i==6 and raw.choices.has("late"))
@@ -262,9 +266,10 @@ func decide(event: String, choice: int, line: String) -> bool:
 			next.notice = "Один стук. Лика ждёт второго."
 			advance = false
 		"answer":
-			next.notice = "Ответ передан. Имена останутся в журнале."
+			next.paths["finale_id"]=Resolution.choose(next)
+			next.notice = Resolution.TITLES[next.paths.finale_id]+" · Ответ передан."
 		"credits":
-			next.notice = "Города открыты. Свидетелей можно навестить."
+			next.notice = Resolution.reaction(next,false)
 	next.choices[event] = choice
 	next.log.append({"event":event,"scene":episode,"line":line,"choice":choice})
 	if advance:

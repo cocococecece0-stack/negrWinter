@@ -190,6 +190,7 @@ func _credits(ui,q,w,en: bool,m):
 	var end := int(m.pick("rift"))
 	var note: String=(["22:38   /   Lika on the platform","22:37   /   Tea for two","07   /   Six voices, one arrival"] if en else ["22:38   /   Лика на платформе","22:37   /   Чай на двоих","07   /   Шесть голосов, одно прибытие"])[end]
 	G.text(ui,q+Vector2(28,139),"RETURN TICKET" if en else "ОБРАТНЫЙ БИЛЕТ",w-56,32,G.GOLD,true)
+	if not en: note=ticket.Resolution.TITLES.get(ticket.Resolution.committed(m.data),"Обратный билет")+"   /   "+note
 	G.text(ui,q+Vector2(28,185),note,w-56,22,G.PEARL,true)
 	var names:=["Semyon","Vera","Jun","Ruta"] if en else ["Семён","Вера","Цзюнь","Рута"]
 	var cities:=["Morozov","Aurelia","Xinhai","Noctis"] if en else E.ACTS
@@ -203,4 +204,5 @@ func _credits(ui,q,w,en: bool,m):
 		G.text(ui,at+Vector2(-spacing*.5,28.),names[i],spacing,21,G.GOLD if lit else G.PEARL,true)
 	G.text(ui,q+Vector2(28,350),"Lika    ·    Father    ·    Courier    /    Orra" if en else "Лика    ·    Отец    ·    Курьер    /    Орра",w-56,20,G.PEARL,true)
 	G.text(ui,q+Vector2(28,388),"negrWinter    /    Tide Hour" if en else "negrWinter    /    Час прилива",w-56,17,G.GOLD,true)
-	_row(ui,q,w,431.,["CH0"],["Free play" if en else "В свободный мир"])
+	var labels:Array=ticket.answers("en" if en else "ru")
+	_row(ui,q,w,431.,["CH0","CH1"] if labels.size()==2 else ["CH0"],labels)
