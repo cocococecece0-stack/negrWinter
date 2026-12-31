@@ -35,3 +35,4 @@ static func dress(k: K, id: String):
 	# This decoration is leased by the same streamed sector. The public
 	# route, interaction IDs, destructible lamps and world chart are untouched.
 	preload("res://native/aurelia_art/promenade.gd").dress(k,id,cafe_tables)
+	if id=="pier": preload("res://native/world/streets/landing.gd").install(k)

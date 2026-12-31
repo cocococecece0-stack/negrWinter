@@ -4,6 +4,7 @@ extends RefCounted
 const K=preload("res://native/architecture_mesh.gd")
 const Plan=preload("res://native/horizon/parcel.gd")
 const START=192
+const Waterfront=preload("waterfront.gd")
 const SLATE=Color("404b53")
 const REVEAL=Color("353e43")
 const GLASS=Color("476576")
@@ -17,7 +18,8 @@ static func target(r:Plan.Lot) -> Array:
 	var key:=Vector2i(r.id.x,r.id.y)
 	var region:=r.district
 	if not r.built() or r.entrance or key==Plan.CENTERS[region]: return []
-	if region>=8: return []
+	if region==8: return Waterfront.fit(r,key)
+	if region>8: return []
 	if region==0 and key.x==0 and key.y in [0,1]: return []
 	# Deliberate ensembles on a pair of blocks, never the same four
 	# corners. Do not advance the lot RNG or move an existing doorway.
@@ -137,6 +139,7 @@ static func mesh(slot:int) -> ArrayMesh:
 	var m:=K.new()
 	var kind:=slot/3
 	var lod:=slot%3
-	if kind in [2,3,6,7]: mill(m,kind,lod)
+	if kind>=9: Waterfront.mesh(m,kind-9,lod)
+	elif kind in [2,3,6,7]: mill(m,kind,lod)
 	else: winter(m,kind,lod)
 	return m.bake()
