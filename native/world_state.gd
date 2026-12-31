@@ -12,6 +12,11 @@ signal state_changed(object_id: String, state: Dictionary)
 # synthesize history events for visual effects or call save from the observer.
 signal history_step(action: StringName, record: Dictionary)
 
+const CausalDisk = preload("core/save_v4/codec.gd")
+var causal := CausalDisk.Ledger.new()
+var causal_enabled:=false
+signal timeline_loaded
+
 const Atomic = preload("res://native/release/atomic.gd")
 var extra_fields := {}
 var incompatible_slot := false
@@ -93,6 +98,7 @@ func _history_step(action: StringName, record: Dictionary):
 func create_checkpoint() -> void:
 	_history_step(&"checkpoint",progress)
 	baseline = states.duplicate(true)
+	if causal_enabled: causal.mark()
 	events.clear()
 	save_world()
 
@@ -101,6 +107,7 @@ func restore_checkpoint() -> void:
 	before_rewind.emit(&"restore",states.keys())
 	_history_step(&"restore",progress)
 	states = baseline.duplicate(true)
+	if causal_enabled: causal.macro()
 	events.clear()
 	for object_id in states:
 		_apply(object_id)
@@ -185,6 +192,8 @@ func _write_world() -> bool:
 	var payload := {"progress": progress, "version": FORMAT_VERSION, "sector": sector_id, "states": states, "baseline": baseline, "events": events, "next_event_id": next_event_id}
 	if incompatible_slot: return false
 	payload.merge(extra_fields)
+	if causal_enabled:
+		payload[CausalDisk.FIELD]=CausalDisk.encode(causal)
 	var text := JSON.stringify(payload)
 	if _decode(text).is_empty(): return false
 	# A valid primary does not authorise replacing another build's generations.
@@ -222,6 +231,12 @@ func _decode(text: String) -> Dictionary:
 	if parsed.has("version") and parsed.version!=FORMAT_VERSION:
 		incompatible_slot = true
 		return {}
+	if parsed.has(CausalDisk.FIELD):
+		var record = parsed[CausalDisk.FIELD]
+		if record is Dictionary and record.has("schema_revision") and record.schema_revision!=CausalDisk.C.REV:
+			incompatible_slot = true
+			return {}
+		if not CausalDisk.decode(record): return {}
 	if not parsed.has("version") or parsed.get("sector", "") != sector_id:
 		return {}
 	if not (parsed.get("states", null) is Dictionary) or not (parsed.get("events", null) is Array):
@@ -261,7 +276,14 @@ func load_world() -> bool:
 			save_failed = true
 			return false
 	if parsed.is_empty(): return false
+	if parsed.has(CausalDisk.FIELD):
+		causal=CausalDisk.decode(parsed[CausalDisk.FIELD])
+		causal_enabled=true
+	elif causal_enabled:
+		causal=CausalDisk.Ledger.new()
 	extra_fields = parsed.duplicate()
+	extra_fields.erase(CausalDisk.FIELD)
+	timeline_loaded.emit()
 	for key in ["progress","version","sector","states","baseline","events","next_event_id"]:
 		extra_fields.erase(key)
 	progress = parsed.get("progress", {})

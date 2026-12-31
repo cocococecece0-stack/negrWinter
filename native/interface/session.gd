@@ -69,7 +69,7 @@ static func inspect(id:int) -> Dictionary:
 		if data.is_empty():
 			var reader:=JSON.new()
 			var parsed=reader.data if reader.parse(FileAccess.get_file_as_string(p))==OK else null
-			if parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION:
+			if world.incompatible_slot or (parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION):
 				record.state="incompatible"
 				break
 			if p==sector and FileAccess.file_exists(p+".bak"): continue
