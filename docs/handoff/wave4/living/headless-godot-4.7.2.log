@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+LIVING_RULES checks=2162 failures=0 records=334 profiles=6 rotation_samples=216 distinct_authored=72 committed=35
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+NATIVE GRAPHICS Чётко scale=1.0 renderer=forward_plus
+TEA message=Фарфор прогрелся насквозь. Пар щекочет переносицу. original_fixture=-1 hint=Взять кружку в ладони
+LIVING_SCENE checks=23 failures=[]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+NATIVE GRAPHICS Ultra scale=1.0 renderer=forward_plus
+RADIO_POS corridors.axis.00 active=true actual=CORRIDORS frame=0 outside=true sep=1.2327892780304 canonical=(-1897.794, -5.919849, 6306.521)
+RADIO_POS corridors.axis.01 active=true actual=CORRIDORS frame=0 outside=true sep=1.24441289901733 canonical=(5503.924, 40.58414, 2824.433)
+RADIO_POS corridors.axis.00 active=true actual=CORRIDORS frame=0 outside=true sep=1.2327892780304 canonical=(-1897.794, -5.919849, 6306.521)
+LIVING_RELAYS checks=33 failures=[] charts=ATLAS,CORRIDORS

@@ -24,6 +24,7 @@ func travel_out(axis:String):
 	actor.position=pos-G.SHIFT[city.country.frame]+Vector3.UP*1.15
 	actor.velocity=Vector3.ZERO
 	await step(3)
+	print("RADIO_POS ",axis," active=",city.active," actual=",core.current_region()," frame=",city.country.frame," outside=",city.country.outside," sep=",core.eye().distance_to(pos-G.SHIFT[city.country.frame])," canonical=",pos)
 
 func run():
 	if not ("--disposable" in OS.get_cmdline_user_args()) or OS.get_environment("XDG_DATA_HOME")=="":
@@ -61,6 +62,7 @@ func run():
 	actor=game.player
 	city=game.districts
 	provider=core.get_node("Neighborhood")
+	verify(not provider.life.event("ilya","meet").is_empty(),"same slot preserves Atlas call in field")
 	for who in provider.life.Book.PEOPLE:
 		if who=="ilya": continue
 		for place in provider.life.Book.PEOPLE[who][3]: verify(core.network.zones.has(place),"field itinerary "+place)
@@ -68,6 +70,12 @@ func run():
 	game.mission._process(.016)
 	game.get_node("MissionHUD").explore()
 	city.signals=255
+	game.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,"noctis_seals":4,"noctis_streets":7},true)
+	if not game.transit.opened: game.transit.toggle()
+	game.transit.choose(0)
+	await step(9)
+	verify(city.travel(0),"district active")
+	await step(6)
 	await travel_out("corridors.axis.00")
 	verify(core.current_region()=="CORRIDORS","outside actual country")
 	var road:Dictionary=offer(provider,"nikita","meet")
@@ -84,5 +92,22 @@ func run():
 	await travel_out("corridors.axis.00")
 	var recovered:Dictionary=provider.context()
 	verify(recovered.online and not provider.ui_snapshot(recovered).get("messages",[]).is_empty(),"contact returns after loss of signal")
+	# Switch the real production slot owner twice. Never touch a real player slot:
+	# '--disposable' and XDG_DATA_HOME above are required.
+	city.travel(0)
+	await step(6)
+	var slots=preload("res://native/campaign/slots.gd")
+	slots.switch(game,1)
+	await step(16)
+	game=current_scene
+	core=game.causal
+	provider=core.get_node("Neighborhood")
+	verify(core.world.save_slot=="ticket_02" and provider.life.event("nikita","meet").is_empty(),"alternate ticket has no foreign family/contact")
+	slots.switch(game,0)
+	await step(16)
+	game=current_scene
+	core=game.causal
+	provider=core.get_node("Neighborhood")
+	verify(core.world.save_slot=="slot_01" and not provider.life.event("nikita","meet").is_empty(),"real switch back restores original contact")
 	print("LIVING_RELAYS checks=",checks," failures=",miss," charts=ATLAS,CORRIDORS")
 	quit(0 if miss.is_empty() else 1)
