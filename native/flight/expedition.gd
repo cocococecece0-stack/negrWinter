@@ -37,7 +37,7 @@ func height(p:CharacterBody3D) -> float:
 		# Conservative terrain/water estimate between collision cells. Never
 		# treat a sampled terrain height as a body contact.
 		var at:Vector3=c.current()
-		var floor_y:=maxf(Geo.SEA,Geo.height(Geo.xz(at))) if Geo.data else Geo.SEA
+		var floor_y:=maxf(Geo.SEA,Geo.floor_at(Geo.xz(at))) if Geo.data else Geo.SEA
 		return maxf(0.,at.y-.9-floor_y)
 	return maxf(0.,p.position.y-.81)
 
@@ -95,7 +95,11 @@ func physics(p,dt:float)->bool:
 	if not enabled:
 		if phase=="freefall" and p.is_on_floor(): phase="folded"
 		var falling:bool=not p.is_on_floor() and p.velocity.y< -6.
-		if not chase.should_unfold(dt,p.is_on_floor(),false,false,p.velocity.y,height(p) if falling else 0.): return false
+		var clearance:=height(p) if falling else 0.
+		# A deliberate fold is honoured above solid ground. Over a streaming
+		# gap or open water keep enough travel for the wings to take the load.
+		var rescue:=falling and phase=="freefall" and not support and clearance<maxf(7.,-p.velocity.y*.32)
+		if not rescue and not chase.should_unfold(dt,p.is_on_floor(),false,false,p.velocity.y,clearance): return false
 		toggle(p)
 		if not enabled: return false
 	# A chart crossing is a translation, a deliberate map trip ends the flight.
@@ -190,6 +194,16 @@ func _approach(p,v:Vector3,dt:float,landing:bool)->Vector3:
 			v.x=course.x
 			v.z=course.z
 		else:approach=Vector3.INF
+	# At speed look ahead over the same terrain triangles as reach.tick.
+	# Only protect a missing surface. Never treat a sampled height as touchdown.
+	if c.outside and not support and v.y<0. and level<30. and Geo.data:
+		var here:Vector3=c.current()
+		var ahead:=Geo.xz(here+v*.22)
+		if Geo.WORLD.has_point(ahead):
+			var gap:=here.y-maxf(Geo.SEA,Geo.floor_at(ahead))
+			if gap+v.y*.22<3.:
+				v.y=maxf(v.y,clampf((4.-gap)*2.,-5.,10.))
+				phase="approach"
 	if not support and level<11.:
 		phase="approach"
 		v.y=maxf(v.y,clampf((6.-level)*2.,-6.,8.))

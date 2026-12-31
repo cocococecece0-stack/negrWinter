@@ -90,21 +90,24 @@ func animate(s:Dictionary,opening:float,clock:float,dt:float,crosswind:float,cri
 	var t:=smoothstep(.19,1.,opening)
 	var f:=1.-exp(-6.*dt)
 	var roll:float=s.get("bank_angle",0.)
-	pressure=lerpf(pressure,smoothstep(3.,39.,s.velocity.length()),f)
+	var flow:Vector3=s.velocity-s.get("wind",Vector3.ZERO)
+	var lift:float=s.get("wing_load",0.)
+	var buffet:float=s.get("buffet",0.)
+	pressure=lerpf(pressure,smoothstep(3.,39.,flow.length()),f)
 	brake=lerpf(brake,float(mode in ["landing","brake","flare","recover"]),f)
 	sweep=lerpf(sweep,float(mode in ["boost","dive"]),f)
 	for i in 2:
 		var side:=1. if i else -1.
-		var twist:=sin(4.6*clock+.28*side)*.024*pressure
+		var twist:=sin(4.6*clock+.28*side)*(.014+.028*buffet)*pressure
 		shoulders[i].rotation.y=-side*t*(.07+.39*sweep+twist)
-		shoulders[i].rotation.x=t*(.08*pressure+twist+.12*roll*side)
-		elbows[i].rotation.z+=side*t*(.19*brake-.27*sweep-.12*roll*side)
+		shoulders[i].rotation.x=t*(.08*pressure+.105*lift+twist+.12*roll*side)
+		elbows[i].rotation.z+=side*t*(.19*brake+.14*lift-.27*sweep-.12*roll*side)
 		# Reef around the sewn edge, not the centre of the elbow.
 		var edge:=Vector3(side*.52,-.239,.01)
 		var hinge:=Vector3(side,.17,0.).normalized()
 		var panel:=vanes[i]
 		panel.visible=t>.01
-		var basis:=Basis(hinge,side*(.19*pressure-.82*brake+.18*side*roll+twist))
+		var basis:=Basis(hinge,side*(.19*pressure+.115*lift-.82*brake+.18*side*roll+twist))
 		basis=basis.scaled(Vector3.ONE*maxf(.01,t))
 		panel.transform=Transform3D(basis,edge-basis*edge)
 	tail.visible=t>.01 and crimson
@@ -114,9 +117,8 @@ func animate(s:Dictionary,opening:float,clock:float,dt:float,crosswind:float,cri
 	# Resolve the slipstream into the attachment frame so a prone chest
 	# doesn't turn the scarf into a vertical fin in cruise.
 	var parent_basis:=tail.get_parent_node_3d().global_basis.orthonormalized()
-	var airflow:Vector3=s.get("wind",Vector3.ZERO)-s.velocity
-	var trailing:=airflow-Vector3.UP*2.7
-	trailing+=parent_basis.x*(.65*sin(clock*6.3)+crosswind*.35)*pressure
+	var trailing:Vector3=-flow-Vector3.UP*2.7
+	trailing+=parent_basis.x*((.55+.48*buffet)*sin(clock*6.3)+crosswind*.35)*pressure
 	var z:Vector3=(parent_basis.inverse()*trailing).normalized()
 	if z.length_squared()<.001:z=Vector3.BACK
 	var x:=Vector3.RIGHT.slide(z)
