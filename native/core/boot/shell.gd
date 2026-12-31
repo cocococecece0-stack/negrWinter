@@ -9,7 +9,7 @@ signal skip_requested
 const Entry = preload("entry.gd")
 const MAX_PENDING := 2
 const TIMEOUT_MS := 60000
-enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR }
+enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR, MENU }
 const Delivery=preload("../packs/delivery.gd")
 var delivery:Delivery
 var access:=preload("res://native/core/packs/access.gd").new()
@@ -27,6 +27,61 @@ var world: Node
 var skip := false
 var opt_in := false
 var probe: Node
+var front:Control
+var menu_intent:={}
+var direct_entry:=false
+var fresh_entry:=false
+var title_mode:=false
+
+func show_title():
+	phase=Phase.MENU
+	$Graphite.hide()
+	$Compass.hide()
+	$Compass.texture=null
+	$Message.hide()
+	front=load("res://native/core/boot/title_front.gd").new()
+	front.name="TitleFront"
+	front.shell=self
+	add_child(front)
+	_mark("scenic_title_ready")
+
+func release_title():
+	if is_instance_valid(front):
+		if is_instance_valid(front.surface):front.surface.dispose()
+		remove_child(front)
+		front.queue_free()
+		front=null
+	$Graphite.show()
+	$Message.show()
+	# Preview is not retained during the real world load.
+	_mark("scenic_title_released")
+
+func enter_menu_slot(id:int, fresh:bool):
+	if phase!=Phase.MENU:return
+	var stamp:=Entry.slot_header(id)
+	if stamp.error!=OK or (fresh and stamp.state!="empty") or (not fresh and stamp.state!="ok"):
+		front.error("Слот недоступен. Данные не изменены.")
+		return
+	if not access.request(stamp,"title").allowed:
+		front.error("Нужны ресурсы региона. Слот сохранён.")
+		return
+	var session=load("res://native/interface/session.gd")
+	if not session.select(id):
+		front.error("Ошибка выбора слота")
+		return
+	menu_intent=stamp
+	direct_entry=true
+	fresh_entry=fresh
+	release_title()
+	restart()
+
+func enter_legacy_title():
+	if phase!=Phase.MENU:return
+	direct_entry=false
+	menu_intent={}
+	release_title()
+	restart()
+
 @onready var status: Label = $Message/Status
 @onready var retry: Button = $Message/Retry
 
@@ -34,7 +89,7 @@ func _ready():
 	# Do not pin the splash atlas through SceneTree's retained startup PackedScene.
 	$Compass.texture = ResourceLoader.load("res://platform/ios_launch/compass-768.png")
 	probe = get_node_or_null("/root/BootProbe")
-	retry.pressed.connect(restart)
+	retry.pressed.connect(_retry)
 	_mark("shell_ready")
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
@@ -53,7 +108,23 @@ func _ready():
 	if FileAccess.file_exists(folder+"/current") or FileAccess.file_exists(folder+"/previous"):
 		delivery.open_installed()
 	painted = true
-	if not suspended: restart()
+	# Existing non-interactive diagnostics continue to exercise the original
+	# load contract. A normal launch, including mobile, stops at the new title.
+	var harness=OS.get_cmdline_args().has("--script") or OS.get_cmdline_args().has("-s")
+	var flags=OS.get_cmdline_user_args()
+	title_mode=(not harness and not flags.has("--smoke") and not flags.has("--motion-demo")) or flags.has("--title-menu")
+	if not suspended:
+		if title_mode: show_title()
+		else: restart()
+
+func _retry():
+	if title_mode and phase==Phase.ERROR:
+		direct_entry=false
+		fresh_entry=false
+		menu_intent={}
+		retry.hide()
+		show_title()
+	else: restart()
 
 func _media_progress(dto:Dictionary):
 	progress.emit(dto)
@@ -78,7 +149,9 @@ func _notification(what):
 			_reset()
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		suspended = false
-		if painted and phase == Phase.PAINT: restart()
+		if painted and phase == Phase.PAINT:
+			if title_mode and not direct_entry: show_title()
+			else: restart()
 
 func _reset():
 	generation += 1
@@ -115,7 +188,7 @@ func _fail(code: int):
 	_mark("blocked",{"error":code})
 
 func _process(_dt):
-	if suspended or not painted or phase == Phase.LIVE: return
+	if suspended or not painted or phase in [Phase.LIVE,Phase.MENU]: return
 	# A superseded request still owns one loader token. Drain before reusing its path.
 	if not pending.is_empty(): _poll()
 	if phase == Phase.ERROR: return
@@ -128,6 +201,9 @@ func _process(_dt):
 			if header.error != OK:
 				_fail(header.error)
 				return
+			if direct_entry and header!=menu_intent:
+				_fail(ERR_FILE_CORRUPT)
+				return
 			var dto:=access.request(header,"boot")
 			progress.emit(dto)
 			if phase!=Phase.HEADER or suspended: return
@@ -135,6 +211,13 @@ func _process(_dt):
 				_fail(ERR_UNAVAILABLE)
 				return
 			_mark("save_header",{"source":header.source,"slot":header.slot,"region":dto.region})
+			if direct_entry and header.world and not fresh_entry:
+				# Existing Session owns the field route and slot. The title is
+				# already freed, and only this one real scene is instantiated.
+				phase=Phase.LIVE
+				var err=load("res://native/interface/session.gd").expedition(get_tree())
+				if err!=OK:_fail(err)
+				return
 			for item in Entry.REQUIRED:
 				if not ResourceLoader.exists(item):
 					_fail(ERR_FILE_NOT_FOUND)
@@ -206,6 +289,11 @@ func _activate():
 	_mark("activation_start")
 	var tree := get_tree()
 	world.set_meta("boot_stamp",header)
+	if direct_entry:
+		# Preserve hub.boot's established direct-entry/first-save lifecycle.
+		var session=load("res://native/interface/session.gd")
+		session.returning=true
+		session.fresh=fresh_entry
 	world.set_meta("pack_access",access)
 	var resume_media:=delivery.is_processing()
 	delivery.changed.disconnect(_media_progress)
