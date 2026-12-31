@@ -78,7 +78,7 @@ static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
 	mat.set_shader_parameter("grey",GREY[id])
 	# The same source texture/UV remains; slight complexion tint and
 	# distinct hair tone keep the four known identities readable in weather.
-	mat.set_shader_parameter("hair_tint",Color({0:"b6a096",6:"756452",10:"d8c8b8",14:"99887f"}.get(id,"ffffff")))
+	mat.set_shader_parameter("hair_tint",Color({0:"b6a096",6:"3c2d23",10:"d8c8b8",14:"99887f"}.get(id,"ffffff")))
 	mat.set_shader_parameter("cheek_flush",float({0:.19,6:.085,10:.065,14:.065}.get(id,0.)))
 	mat.set_shader_parameter("guild",id>=12 and id<16)
 	mat.set_shader_parameter("distant",far)
