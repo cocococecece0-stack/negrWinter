@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "base": "cc02b8e1d45f116ec929fe63ccab2b95c1dd6ac4",
+  "engine": "4.7.2",
+  "issues": [
+    {"id":"P0-01","owner":"core","fault":"Atlas profile can advance before the sector refuses its write","probe":"paired"},
+    {"id":"P0-02","owner":"core","fault":"Stale writer may overwrite the only valid backup when primary is missing","probe":"paired"},
+    {"id":"P0-03","owner":"core","fault":"Interrupted write at stage, original, backup, rotation or publication","probe":"cuts"},
+    {"id":"P0-04","owner":"core","fault":"Resume loses grounded Atlas or outdoor district pose","probe":"journey"},
+    {"id":"P0-05","owner":"core","fault":"Loss of camera, contact or touch owner during transitions","probe":"coverage"},
+    {"id":"P0-06","owner":"core","fault":"Ghost or repeated restore duplicates a grant or clears an independent cause","probe":"echo"},
+    {"id":"P1-01","owner":"core","fault":"Render clock fallback is four times slower than the established phone and NPC day","probe":"calendar"},
+    {"id":"P1-02","owner":"core","fault":"Time jump misses intervening front and coastal phases","probe":"calendar"},
+    {"id":"P1-03","owner":"living-experience-audio-packs","fault":"Intermittent teardown after commute 60 Hz on baseline, four ObjectDB and two resources","probe":"commute60"}
+  ]
+}

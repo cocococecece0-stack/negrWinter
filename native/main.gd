@@ -307,8 +307,8 @@ func save_game()->bool:
 		profile.set_value("run",AirSlot.KEY,air_row)
 	elif profile.has_section_key("run",AirSlot.KEY):
 		profile.erase_section_key("run",AirSlot.KEY)
-	if not Profiles.write(profile): return false
-	if causal and not causal.flush():
+	if not causal: return Profiles.write(profile)
+	if not causal.save_journey(profile):
 		Profiles.error="Не удалось сохранить состояние мира"
 		return false
 	return true

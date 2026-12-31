@@ -15,6 +15,8 @@ signal history_step(action: StringName, record: Dictionary)
 const Sector = preload("core/save_v4/sector.gd")
 const CausalDisk = Sector.Disk
 var save_generation := 0
+var _bound_path := ""
+var _saving := false
 var causal := CausalDisk.Ledger.new()
 var causal_enabled:=false
 signal timeline_loaded
@@ -181,13 +183,17 @@ func rewind_sector() -> bool:
 	save_world()
 	return true
 
-func save_world() -> bool:
+func save_world(observer:=Callable()) -> bool:
+	if _saving: return false
 	if transient or batch_depth > 0:
 		return true
-	save_failed = not _write_world()
+	_saving=true
+	save_failed = not _write_world(observer)
+	_saving=false
 	return not save_failed
 
-func _write_world() -> bool:
+func _write_world(observer:Callable) -> bool:
+	if _bound_path!="" and _bound_path!=_save_path(): return false
 	var district = get_parent().get_node_or_null("Districts") if get_parent() else null
 	if district and district.get("country"): district.country.snapshot()
 	var path := _save_path()
@@ -203,8 +209,10 @@ func _write_world() -> bool:
 	var text := Sector.encode(payload,save_generation+1) if causal_enabled else JSON.stringify(payload)
 	if _decode(text).is_empty(): return false
 	# A valid primary does not authorise replacing another build's generations.
-	for ext in [".bak",".tmp"]:
-		_read_valid_save(path+ext)
+	for ext in [".bak",".tmp",".bak.tmp",".original.tmp"]:
+		var sibling:=_read_valid_save(path+ext)
+		if ext==".bak" and int(sibling.get("save_generation",0))>save_generation: return false
+		if ext==".tmp" and not sibling.is_empty() and not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"): return false
 		if incompatible_slot: return false
 	var previous := ""
 	if FileAccess.file_exists(path):
@@ -218,7 +226,8 @@ func _write_world() -> bool:
 			if fallback.is_empty() or int(fallback.get("save_generation",0))>save_generation: return false
 			if Atomic.preserve(path,backup)!=OK: return false
 			previous = ""
-	if Atomic.store(path, text, previous)!=OK: return false
+	if Atomic.store(path, text, previous,observer)!=OK: return false
+	_bound_path=path
 	if causal_enabled: save_generation+=1
 	recovered_backup = false
 	return true
@@ -272,7 +281,7 @@ func _decode(text: String) -> Dictionary:
 	return parsed
 
 func load_world() -> bool:
-	if transient:
+	if _saving or transient:
 		return false
 	var path := _save_path()
 	incompatible_slot = false
@@ -292,6 +301,7 @@ func load_world() -> bool:
 		causal_enabled=true
 	elif causal_enabled:
 		causal=CausalDisk.Ledger.new()
+	_bound_path=path
 	extra_fields = parsed.duplicate()
 	extra_fields.erase(CausalDisk.FIELD)
 	save_generation=int(parsed.get("save_generation",0))
