@@ -66,4 +66,5 @@ static func clerestory(body:Node3D,court:int):
 			var key:=Vector3.UP*lift
 			m.taper(key-Vector3.UP*.52,1.31,.43,.63,Mason.BONE,Mason.STONE,6)
 			m.taper(key+Vector3.UP*.79,.84+court,.69,.09,Mason.SLATE,Mason.ROOF,6)
+	preload("res://native/world/streets/choir.gd").aisles(m,court)
 	Mason.place(body,m.bake(),"UpperTracery",334.)

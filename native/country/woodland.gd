@@ -201,9 +201,16 @@ static func sow(section,k:Vector2i):
 		if margin<18.: density*=.79+.35*lee
 		density=maxf(density,(1.-smoothstep(18.,47.,pad))*.27)
 		density*=1.-.52*salt
+		# Neighbouring plots share the same windbreaks and glades. The
+		# metric origin, soil sample and the five random draws stay fixed.
+		var fold:=sin(.022*q.x+.009*q.y+env.a*2.4)+.64*cos(.039*q.y-.014*q.x)
+		var stand:=smoothstep(-1.22,1.24,fold+.65*lee-.33)
+		var rim:=smoothstep(10.,26.,pad)*smoothstep(6.,17.,margin)
+		density*=lerpf(1.,.55+stand*.76,rim)
 		if germination>density: continue
 		var evergreen:=clampf(.16+env.r*.93+alpine*.64+.52*(1.-smoothstep(-1550.,400.,q.x))-.25*env.g,.08,.975)
 		var size:=(.47+vigor*1.04+.24*env.b)*(1.-.27*salt)
+		size*=lerpf(1.,.75+.32*stand,rim)
 		if pad<17. or margin<8.: size=minf(.91,size)
 		var gaps:=absf(sin(q.x*.074+q.y*.029)+cos(q.y*.112-.051*q.x))
 		var juvenile:=gaps<.37 and vigor<.55

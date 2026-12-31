@@ -22,6 +22,7 @@ const CREST := 128
 const ATTIC := 138
 const BANK := 132
 const BAY := 152
+const Orders=preload("res://native/world/streets/orders.gd")
 const Bays = preload("res://native/urban_art/bays.gd")
 const Bund = preload("res://native/urban_art/bund.gd")
 const Downtown = preload("res://native/urban_art/downtown.gd")
@@ -35,6 +36,7 @@ class Sector:
 	var boxes := {} # batch -> PackedFloat32Array
 	var lots: Array[Plan.Lot]
 	var simple := false
+	var order_lod:=2
 	var cluster: WeakRef
 	var relay: Node3D
 	var low_relay := false
@@ -78,6 +80,8 @@ class Sector:
 			if not r.built(): continue
 			var size := r.extent
 			box(WALL,p+Vector3.UP*(size.y*.5-.09),size,r.finish)
+			var detail:=Orders.target(r)
+			if detail: put(Orders.START+3*detail[0],detail[1])
 			var profile:=Bays.bay(key,r.id.z,r.kind,p,size)
 			if profile: put(BAY+profile[0],profile[1])
 			if area<8: _winter(r,p,size)
@@ -334,8 +338,15 @@ func _select(cam: Camera3D, eye: Vector3):
 				var depth := -cam.global_basis.z.dot(anchor-eye)
 				if depth>furthest and depth<radius and not Plan.Business.outside(planes,anchor,Vector3.ZERO):
 					furthest = depth
-		for group in cell.boxes:
-			if group>=CREST or (group>=FIN and group<FOLDED):
+		var near_m:=175. if pc else 120.
+		var mid_m:=395. if pc else 289.
+		cell.order_lod=0 if d2<pow(near_m+(10. if cell.order_lod==0 else -10.),2.) else (
+			1 if d2<pow(mid_m+(14. if cell.order_lod<2 else -14.),2.) else 2)
+		for slot in cell.boxes:
+			var group:int=slot
+			if slot>=Orders.START:
+				group+=cell.order_lod
+			elif group>=CREST or (group>=FIN and group<FOLDED):
 				pass # keep the profile through the 5x5 and 9x9 handoffs
 			elif group>=EDGE:
 				if d2>(430.*430. if pc else 338.*338.): continue
@@ -353,7 +364,8 @@ func _select(cam: Camera3D, eye: Vector3):
 		if not batches.has(group): _create(group)
 		var mm: MultiMesh = batches[group].multimesh
 		var records := PackedFloat32Array()
-		for key in chosen[group]: records.append_array(residents[key].boxes[group])
+		var slot:int=group-group%3 if group>=Orders.START else group
+		for key in chosen[group]: records.append_array(residents[key].boxes[slot])
 		var stride := 16 if mm.use_colors else 12
 		var count := records.size()/stride
 		if count>mm.instance_count: mm.instance_count = nearest_po2(count)
@@ -370,7 +382,8 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=BAY: mm.mesh = Bays.mesh(group-BAY)
+	if group>=Orders.START: mm.mesh=Orders.mesh(group-Orders.START)
+	elif group>=BAY: mm.mesh = Bays.mesh(group-BAY)
 	elif group>=ATTIC: mm.mesh = Sections.attic(group-ATTIC)
 	elif group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
 	elif group>=CREST: mm.mesh = Downtown.crest(group-CREST)

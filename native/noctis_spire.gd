@@ -49,6 +49,7 @@ static func tower(body: Node3D):
 			Arcade._rib(m,Vector3(0,37.2,-12),3.02,5.3,.6,1.44,M.BONE,M.STONE,5)
 	# A low-poly shadow volume replaces the seven solid roof tiers.
 	shade.taper(Vector3.UP*44.5,18.5,18.,11.,M.BASALT,M.STONE,4)
+	preload("res://native/world/streets/choir.gd").soundboard(m,false)
 	M.place(body,m.bake(),"BellLantern",193.,shade.bake(true))
 	preload("res://native/horizon/transepts.gd").lantern(body)
 	var lobby := M.new()
@@ -120,6 +121,7 @@ static func hall(body: Node3D, side: int):
 	# A separate run follows only the real 37 m high crossing.
 	var truss := M.new()
 	truss.pose.origin = Vector3(0,0,-side*32.5)
+	preload("res://native/world/streets/choir.gd").underside(truss,side)
 	Crossing.span(truss,37.,2.48,1.66,false)
 	Bellworks.coping(truss,archive)
 	var fires: Array[Transform3D] = []
