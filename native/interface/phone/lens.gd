@@ -80,7 +80,10 @@ func _ensure_photo()->bool:
 	if photo_token: return director.photo.token==photo_token
 	if director.photo.token or director.last_cam!=view.get_instance_id(): return false
 	if not view.get_tree().paused: return false
-	photo_token=director.begin_photo({"blend":0.,"freeze":true})
+	# The hub already pauses the world. The optional chrono-drop
+	# freeze is a separate visual effect; ordinary photography must
+	# not create a golden rewind halo merely because a menu is open.
+	photo_token=director.begin_photo({"blend":0.})
 	return photo_token!=0
 
 func weather_available()->bool:

@@ -206,6 +206,7 @@ func run():
 			await frames(2)
 			check(is_equal_approx(rail.value,kept) and is_equal_approx(director.light.hour,kept),"canceled slider restores actual visual value")
 		check(causal_snapshot()==stable and game.get_node("Climate").clock.seconds==clock_before,"photo edits no ledger/world clock writes")
+		check(not director.photo.data.get("freeze",false) and not director.fx.hold,"ordinary photo has no forced chrono halo")
 		await click("photo/hide")
 		check(phone.lens.controls_hidden and not phone.rails.has("photo/hour"),"HUD hide leaves exit")
 		await click("photo/hide")
@@ -233,6 +234,10 @@ func run():
 	hub.close()
 	await frames(5)
 	check(not paused,"phone closed releases pause")
+	if OS.get_cmdline_user_args().has("--photo-only"):
+		print("PHOTO_JOURNAL_QA window=",root.size," baseline=",baseline," checks=",checks," failures=",failures," photo_only=true")
+		quit(1 if failures else 0)
+		return
 	# Real journal route. Create explicit QA-only fixture just before the
 	# journal so its echoed restore does not contaminate the actual photo.
 	var fixture:=seed_events()
