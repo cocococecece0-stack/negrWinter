@@ -1,8 +1,8 @@
 extends "../theme/sheet.gd"
-const SECTIONS:={"general":"Общее","controls":"Управление","picture":"Графика","sound":"Звук","world_ops":"Мир и Откат"}
+const SECTIONS:={"general":"Общее","controls":"Управление","picture":"Графика","sound":"Звук","world_ops":"Откат"}
 const AREA:={"general":["text_scale","contrast","subtitle","calm","flashes","haptic","heading","dnd"],
 	"controls":["camera_sense","aim_sense","button_scale","opacity","assist","invert","autosprint","left","x","y","analog","layout","sway","hold"],
-	"picture":["quality","range","fps","shadow","render","atmosphere"],
+	"picture":["quality","range","fps","shadow","shadow_grade","render","atmosphere","haze"],
 	"sound":["audio","music","effects","voices","radio"]}
 const RAILS:=[["camera_sense","Обзор",0,100],["aim_sense","Прицел",0,100],["button_scale","Размер кнопок",90,110],["opacity","Непрозрачность",20,100]]
 var saved:={}
@@ -17,6 +17,13 @@ var actor
 var panel_source
 var previous_scale:=1.
 var bind_active:=false
+var header_bar:=Rect2()
+var footer_bar:=Rect2()
+var compass_at:=Vector2.ZERO
+var slider_labels:={}
+var thumb:Texture2D
+var glass_shader:Shader
+
 const SECTION_ICON:={"general":"settings","controls":"controls","picture":"picture","sound":"access","world_ops":"time"}
 
 func mount(hub,initial:String):
@@ -28,42 +35,54 @@ func mount(hub,initial:String):
 
 func build():
 	self_modulate.a=draft.opacity*.01 if preview else 1.
-	h.background.color=Color.TRANSPARENT if preview else Color("101216c9")
+	h.background.color=Color.TRANSPARENT if preview else Color("14202b66")
+	slider_labels.clear()
+	header_bar=Rect2()
+	footer_bar=Rect2()
 	var x:=area.position.x
 	var y:=area.position.y
 	var w:=area.size.x
 	var height:=area.size.y
 	left=clampf(w*.235,226.,325.)
-	main=Rect2(x+left+28,y+78,w-left-30,height-166)
+	main=Rect2(x+20,y+108,w-40,height-198)
 	if confirm!="":
 		var r:=Rect2(area.get_center()-Vector2(353,129),Vector2(706,258))
-		rectangle(r,T.INK)
+		glass_card(r)
 		var dirty:=confirm=="discard"
 		text("Сохранить изменения?" if dirty else "Подтвердить действие",Rect2(r.position+Vector2(27,16),Vector2(650,50)),26,T.GOLD)
 		text("Без сохранения вернутся предыдущие значения." if dirty else confirm,Rect2(r.position+Vector2(27,74),Vector2(650,78)),20,T.PAPER,true)
 		for i in (3 if dirty else 2):
-			btn(["accept","discard","stay"][i] if dirty else ["keep","danger"][i],["Сохранить","Не сохранять","Отмена"][i] if dirty else ["Отмена","Подтвердить"][i],Rect2(r.position.x+23+i*221,r.end.y-82,211,60),i==0)
+			skin_button(["accept","discard","stay"][i] if dirty else ["keep","danger"][i],["Сохранить","Не сохранять","Отмена"][i] if dirty else ["Отмена","Подтвердить"][i],Rect2(r.position.x+23+i*221,r.end.y-82,211,60),i==0)
 		return
 	if preview:
 		left=w*.55
 		main=Rect2(x+left+24,y+82,w-left-50,height-174)
-		rectangle(Rect2(x+left,y,w-left,height),Color("16181bfa"))
+		rectangle(Rect2(x+left,y,w-left,height),Color("161d24f5"))
 		text("Предпросмотр HUD",Rect2(main.position.x,y+8,main.size.x-138,63),25)
-		btn("preview","Назад",Rect2(main.end.x-120,y+12,120,54))
+		skin_button("preview","Назад",Rect2(main.end.x-120,y+12,120,54))
 	else:
-		var header:=btn("resume","Продолжить" if h.root_page!="title" else "В меню",Rect2(area.end.x-214,y,214,62),true)
-		mark(header,"back",23)
-		text("negrWinter",Rect2(x+4,y-2,left-6,38),27,T.PAPER)
-		text("Ч А С   П Р И Л И В А",Rect2(x+5,y+32,left-8,27),14,T.GOLD)
-		text("Настройки  /  "+SECTIONS.get(active,"Общее"),Rect2(main.position.x,y,main.size.x-225,62),29)
-		var rh:=minf(79.,(height-190.)/5.)
+		header_bar=Rect2(x,y,w,92)
+		footer_bar=Rect2(x,area.end.y-73,w,73)
+		var title_width:=clampf(w*.21,180.,248.)
+		compass_at=Vector2(x+33,y+34)
+		text("negrWinter /",Rect2(x+66,y+3,title_width-66,29),19,T.MUTED)
+		text("НАСТРОЙКИ",Rect2(x+66,y+28,title_width-57,40),26,T.PAPER)
+		var right_width:=clampf(w*.16,155.,204.)
+		var tabs_x:=x+title_width+15
+		var tab_width:=(w-title_width-right_width-38.)/5.
+		var tabbar:=Rect2(tabs_x,y+3,tab_width*5.,57)
+		glass_card(tabbar)
 		var index:=0
 		for key in SECTIONS:
-			var entry:=btn(key,SECTIONS[key],Rect2(x,y+91+index*rh,left,rh-8.),active==key)
-			entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			mark(entry,SECTION_ICON[key],27)
+			var entry:=skin_button(key,SECTIONS[key],Rect2(tabs_x+index*tab_width+3,y+6,tab_width-6,51),false,active==key)
+			entry.add_theme_font_size_override("font_size",clampi(roundi(tab_width*.16),18,23))
 			index+=1
-		btn("back","Назад",Rect2(x,area.end.y-65,left,60))
+		var resume:=skin_button("resume","Продолжить" if h.root_page!="title" else "В меню",Rect2(area.end.x-right_width,y+6,right_width,51),false,true)
+		mark(resume,"continue",21)
+		# Return is explicit and separate from Continue, retaining existing pause semantics.
+		var back:=skin_button("back","Назад",Rect2(area.end.x-right_width,area.end.y-61,right_width,49))
+		mark(back,"back",19)
+		main=Rect2(x+5,y+111,w-10,height-204)
 	match active:
 		"controls": controls()
 		"sound": audio()
@@ -71,22 +90,141 @@ func build():
 		"world_ops": world_ops()
 		_: general()
 	if active!="world_ops":
-		var cell:=(main.size.x-20.)/3.
-		for i in 3:
-			btn(["undo","reset","apply"][i],["Вернуть","Сбросить","Применить"][i],Rect2(main.position.x+i*(cell+10.),area.end.y-65,cell,60),i==2)
-	message=text(status,Rect2(main.position.x,main.end.y-23,main.size.x,34),16,T.GOLD)
-	if not preview:
-		draw_separator()
-	else: queue_redraw()
+		if preview:
+			var cell:=(main.size.x-20.)/3.
+			for i in 3:
+				skin_button(["undo","reset","apply"][i],["Вернуть","По умолчанию","Применить"][i],Rect2(main.position.x+i*(cell+10.),area.end.y-65,cell,54),i==2)
+		else:
+			var bx:=x+5
+			skin_button("apply","Применить",Rect2(bx,area.end.y-61,156,49),true)
+			skin_button("reset","По умолчанию",Rect2(bx+169,area.end.y-61,186,49))
+			skin_button("undo","Вернуть",Rect2(bx+368,area.end.y-61,115,49))
+			var tag:="iPhone 11 Pro · Mobile" if OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch") else "PC · "+RenderingServer.get_current_rendering_method()
+			text(tag,Rect2(area.end.x-435,area.end.y-61,228,49),17,T.MUTED)
+	message=text(status,Rect2(main.position.x,main.end.y+5,main.size.x,29),16,T.GOLD)
 
-func draw_separator():
-	var r:=ColorRect.new()
-	r.color=Color("d8b46c48")
-	r.mouse_filter=MOUSE_FILTER_IGNORE
-	r.position=Vector2(main.position.x-15,area.position.y+4)
-	r.size=Vector2(1,area.size.y-9)
-	add_child(r)
+func glass_card(r:Rect2):
+	if DisplayServer.get_name()!="headless":
+		if not glass_shader:
+			glass_shader=Shader.new()
+			glass_shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D behind : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform vec2 card_size = vec2(1.0);
+void fragment() {
+	vec2 q=abs(UV*card_size-card_size*0.5)-(card_size*0.5-vec2(14.0));
+	float edge=length(max(q,vec2(0.0)))+min(max(q.x,q.y),0.0)-14.0;
+	float mask=1.0-smoothstep(-0.6,0.8,edge);
+	vec3 blur=textureLod(behind,SCREEN_UV,2.5).rgb;
+	COLOR=vec4(mix(blur,vec3(0.11,0.15,0.19),0.76),mask*0.96);
+}"""
+		var frosted:=ColorRect.new()
+		frosted.mouse_filter=MOUSE_FILTER_IGNORE
+		var material:=ShaderMaterial.new()
+		material.shader=glass_shader
+		material.set_shader_parameter("card_size",r.size)
+		frosted.material=material
+		add_child(frosted)
+		frosted.position=r.position
+		frosted.size=r.size
+	var pane:=Panel.new()
+	pane.mouse_filter=MOUSE_FILTER_IGNORE
+	var style:=T.box(Color.TRANSPARENT if DisplayServer.get_name()!="headless" else Color("26333ee0"),Color("a8bbc65c"),15,1)
+	style.shadow_color=Color("05090e69")
+	style.shadow_size=5
+	style.shadow_offset=Vector2(0,3)
+	pane.add_theme_stylebox_override("panel",style)
+	add_child(pane)
+	pane.position=r.position
+	pane.size=r.size
 
+func skin_button(id:String,value:String,r:Rect2,gold:=false,selected:=false) -> Button:
+	var node:=btn(id,value,r,gold or selected)
+	node.add_theme_font_size_override("font_size",21)
+	var normal:=T.box(Color("1f2a34cf"),Color("a8bbc64d"),10,1)
+	if gold:
+		normal=T.box(Color("d8b46c"),Color("fff0c0bb"),10,2)
+		normal.shadow_color=Color("d8b46c4f")
+		normal.shadow_size=5
+	elif selected:
+		normal=T.box(Color("d8b46c30"),Color("d8b46c91"),10,2)
+		node.add_theme_color_override("font_color",T.GOLD)
+	for state in ["normal","pressed","hover","hover_pressed"]:
+		var st:=normal.duplicate() as StyleBoxFlat
+		if state=="hover": st.bg_color=st.bg_color.lightened(.10)
+		if state=="pressed": st.bg_color=st.bg_color.darkened(.12)
+		node.add_theme_stylebox_override(state,st)
+		node.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("251d15") if gold else (T.GOLD if selected else T.PAPER))
+	node.add_theme_stylebox_override("focus",T.box(Color.TRANSPARENT,Color("d8b46c60"),10,1))
+	node.add_theme_color_override("font_focus_color",Color("251d15") if gold else T.PAPER)
+	return node
+
+func segmented(r:Rect2,ids:Array,names:Array,chosen:int):
+	var outer:=Panel.new()
+	outer.mouse_filter=MOUSE_FILTER_IGNORE
+	outer.add_theme_stylebox_override("panel",T.box(Color("15202b8b"),Color("bfcbd471"),12,1))
+	add_child(outer)
+	outer.position=r.position
+	outer.size=r.size
+	var cw:=(r.size.x-10.)/ids.size()
+	for i in ids.size():
+		var item:=skin_button(ids[i],names[i],Rect2(r.position.x+5+i*cw,r.position.y+5,cw-3,r.size.y-10),chosen==i)
+		if i!=chosen:
+			for state in ["normal","pressed","hover","hover_pressed"]:
+				item.add_theme_stylebox_override(state,T.box(Color("28343b55"),Color.TRANSPARENT,8,0))
+				item.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",T.MUTED)
+		item.add_theme_font_size_override("font_size",clampi(roundi(cw*.17),17,24))
+
+func card_title(r:Rect2,caption:String):
+	glass_card(r)
+	text(caption,Rect2(r.position+Vector2(18,12),Vector2(r.size.x-36,38)),28,T.PAPER)
+
+func horizontal_rail(id:String,r:Rect2,value:float,low:float,high:float,step_value:float,label:String):
+	var node:=HSlider.new()
+	node.min_value=low
+	node.max_value=high
+	node.step=step_value
+	node.value=value
+	node.scrollable=false
+	node.focus_mode=FOCUS_ALL
+	node.accessibility_name=label
+	var track:=T.box(Color("17212b"),Color("99adb760"),4,1)
+	track.set_content_margin_all(4)
+	node.add_theme_stylebox_override("slider",track)
+	var fill:=T.box(Color("d8b46c"),Color("ffe2aa9f"),4,1)
+	fill.set_content_margin_all(4)
+	node.add_theme_stylebox_override("grabber_area",fill)
+	node.add_theme_stylebox_override("grabber_area_highlight",fill)
+	if not thumb:
+		var image:=Image.new()
+		image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><circle cx="15" cy="15" r="13" fill="#25333e" stroke="#e5c68a" stroke-width="2"/><circle cx="15" cy="15" r="9" fill="#d8b46c" stroke="#fff0bf" stroke-width="1.5"/></svg>',1.)
+		thumb=ImageTexture.create_from_image(image)
+	for part in ["grabber","grabber_highlight","grabber_disabled"]: node.add_theme_icon_override(part,thumb)
+	add_child(node)
+	node.position=r.position
+	node.size=r.size
+	node.value_changed.connect(func(n): slide(id,n))
+	rails[id]=node
+	return node
+
+func toggle_art(id:String,caption:String,r:Rect2,on:bool):
+	var item:=skin_button(id,caption,r)
+	item.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	item.add_theme_font_size_override("font_size",19)
+	for state in ["normal","pressed","hover","hover_pressed"]:
+		item.add_theme_stylebox_override(state,T.box(Color.TRANSPARENT,Color.TRANSPARENT,1,0))
+	var sw:=Panel.new()
+	sw.mouse_filter=MOUSE_FILTER_IGNORE
+	sw.add_theme_stylebox_override("panel",T.box(Color("d8b46c") if on else Color("465565"),Color("e7d1a0"),18,1))
+	item.add_child(sw)
+	sw.position=Vector2(r.size.x-55,(r.size.y-28)*.5)
+	sw.size=Vector2(54,28)
+	var knob:=Panel.new()
+	knob.mouse_filter=MOUSE_FILTER_IGNORE
+	knob.add_theme_stylebox_override("panel",T.box(Color("fffaf0"),Color.TRANSPARENT,13,0))
+	sw.add_child(knob)
+	knob.position=Vector2(30 if on else 3,3)
+	knob.size=Vector2(22,22)
 func controls():
 	var length:=minf(66.,(main.size.y-205.)/4.)
 	for i in 4:
@@ -119,37 +257,46 @@ func general():
 		btn(k,names[i]+("  ·  " if k in ["text_scale","subtitle"] else "")+(val if supported else "  ·  недоступно"),Rect2(main.position.x+i%2*(w+14),main.position.y+floori(i/2.)*rh,w,rh-11.),false,supported)
 
 func graphics():
-	var fwd:=RenderingServer.get_current_rendering_method()=="forward_plus" and not OS.has_feature("mobile")
+	var fwd:=RenderingServer.get_current_rendering_method()=="forward_plus" and not OS.has_feature("mobile") and not OS.get_cmdline_user_args().has("--touch")
 	var q:int=draft.quality
 	if q<0: q=preload("../../morozov_visual_profile.gd").selected() if h.field else h.game.quality
-	var values:=["Баланс","PC Ultra" if fwd else "Mobile High","Низкий"]
-	var card_values:=[values[q],"%d %%"%draft.range,["Авто","30 кадр/с","60 кадр/с","120 кадр/с"][draft.fps],["По профилю","Выкл.","Вкл."][draft.shadow],"%d %%"%roundi(O.RES[draft.render]*100),"Вкл." if draft.atmosphere else "Выкл."]
-	var w:=(main.size.x-13.)*.5
-	var rh:=(main.size.y-45.)/3.
-	for i in 6:
-		var k:String=AREA.picture[i]
-		var line:String=["Профиль","Дальность теней","Лимит кадров","Тени","Масштаб рендера","Видимые осадки"][i]
-		var bounds:=Rect2(main.position.x+i%2*(w+13),main.position.y+floori(i/2.)*rh,w,rh-12.)
-		var item:=btn(k,"",bounds,i==0,true)
-		item.tooltip_text=line+": "+str(card_values[i])
-		item.accessibility_name=item.tooltip_text
-		var icon_name:String=["picture","frames","time","shadows","res","wind"][i]
-		var glyph:=TextureRect.new()
-		glyph.texture=preload("../symbols.gd").get_icon(icon_name)
-		glyph.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		glyph.mouse_filter=MOUSE_FILTER_IGNORE
-		glyph.modulate=T.GOLD
-		item.add_child(glyph)
-		glyph.position=Vector2(18,16)
-		glyph.size=Vector2(32,32)
-		var name_line:=T.label(item,line,18,T.MUTED)
-		name_line.position=Vector2(62,11)
-		name_line.size=Vector2(w-76,35)
-		var read:=T.label(item,str(card_values[i]),25,T.PAPER)
-		read.position=Vector2(62,minf(47.,(rh-12.)*.43))
-		read.size=Vector2(w-76,maxf(28.,minf(44.,(rh-12.)*.40)))
-	text("Показ осадков меняет только картинку, не погоду мира.",Rect2(main.position.x,main.end.y-55,main.size.x,29),16,T.MUTED)
+	var col:=(main.size.x-24.)*.5
+	var rh:=(main.size.y-28.)/3.
+	var cards:=[]
+	for i in 6: cards.append(Rect2(main.position.x+i%2*(col+24),main.position.y+floori(i/2.)*(rh+14),col,rh))
+	var titles:=["Пресет качества","Дальность прорисовки","Кадры в секунду","Качество теней","Масштаб рендера","Погода и дымка"]
+	for i in 6: card_title(cards[i],titles[i])
+	var first:Rect2=cards[0]
+	segmented(Rect2(first.position.x+18,first.end.y-65,first.size.x-36,53),["quality2","quality0","quality1"],["Низкие","Баланс","PC Ultra" if fwd else "Mobile High"],[2,0,1].find(q))
+	var distance:Rect2=cards[1]
+	horizontal_rail("range",Rect2(distance.position.x+22,distance.end.y-62,distance.size.x-158,49),draft.range,45,100,1,"Дальность прорисовки")
+	slider_labels.range=text(range_label(draft.range),Rect2(distance.end.x-127,distance.end.y-62,110,49),18,T.GOLD)
+	slider_labels.range.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	slider_labels.range.add_theme_font_size_override("font_size",21)
+	var fps:Rect2=cards[2]
+	var rate:int=Engine.max_fps if draft.fps==0 else O.RATE[draft.fps]
+	segmented(Rect2(fps.position.x+18,fps.end.y-65,fps.size.x-36,53),["fps1","fps2"],["30 FPS","60 FPS"],0 if rate==30 else 1)
+	var shadow:Rect2=cards[3]
+	segmented(Rect2(shadow.position.x+18,shadow.end.y-65,shadow.size.x-36,53),["shadow0","shadow1","shadow2"],["Низкое","Среднее","Высокое"],draft.shadow_grade)
+	var render:Rect2=cards[4]
+	horizontal_rail("render_slider",Rect2(render.position.x+22,render.end.y-62,render.size.x-148,49),roundi(O.RES[draft.render]*100),70,100,5,"Масштаб рендера")
+	var percent:=skin_button("render","%d%%"%roundi(O.RES[draft.render]*100),Rect2(render.end.x-112,render.end.y-62,94,49))
+	percent.add_theme_color_override("font_color",T.GOLD)
+	percent.add_theme_font_size_override("font_size",21)
+	slider_labels.render=percent
+	var weather:Rect2=cards[5]
+	var half:=(weather.size.x-52.)*.5
+	toggle_art("atmosphere","Осадки",Rect2(weather.position.x+15,weather.end.y-65,half,53),bool(draft.atmosphere))
+	toggle_art("haze","Атмосфера",Rect2(weather.position.x+half+36,weather.end.y-65,half,53),bool(draft.haze))
+
+func range_label(v:int)->String:
+	return "Высокая" if v>=85 else "Средняя" if v>=65 else "Низкая"
+
+func render_index(value:float)->int:
+	var closest:=0
+	for i in O.RES.size():
+		if absf(O.RES[i]*100.-value)<absf(O.RES[closest]*100.-value): closest=i
+	return closest
 
 func audio():
 	var rh:=minf(75.,(main.size.y-48.)/5.)
@@ -170,7 +317,16 @@ func world_ops():
 	text("Возврат и Откат требуют подтверждения. Просмотр Эха не меняет мир.",Rect2(main.position.x,main.end.y-62,main.size.x,34),16,T.MUTED)
 
 func _draw():
-	if not preview: return
+	if not preview:
+		if header_bar.has_area():
+			draw_line(Vector2(header_bar.position.x,header_bar.end.y),Vector2(header_bar.end.x,header_bar.end.y),Color("c6d1db66"),1.,true)
+			draw_line(Vector2(footer_bar.position.x,footer_bar.position.y),Vector2(footer_bar.end.x,footer_bar.position.y),Color("c6d1db66"),1.,true)
+			draw_arc(compass_at,22.,0.,TAU,64,T.GOLD,1.5,true)
+			for i in 4:
+				var v:=Vector2.from_angle(i*PI*.5)
+				draw_colored_polygon(PackedVector2Array([compass_at+v*31.,compass_at+v.orthogonal()*5.,compass_at-v*2.,compass_at-v.orthogonal()*5.]),T.GOLD)
+			draw_circle(compass_at,4.,T.GOLD)
+		return
 	var region:=Rect2(area.position,Vector2(left-22,area.size.y))
 	var d:=float(draft.button_scale)*.01
 	var q:=region.position+Vector2(25,20)
@@ -199,7 +355,14 @@ func _draw():
 		Glass.text(self,at-Vector2(125,132),("Движение" if at==origin else "Действие")+"   ·   %d %%"%draft.button_scale,250,18,T.GOLD,true)
 
 func slide(key:String,value:float):
-	draft[key]=roundi(value/25.) if key=="audio" else roundi(value)
+	if key=="render_slider":
+		draft.render=render_index(value)
+		get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
+		if slider_labels.has("render"): slider_labels.render.text="%d%%"%roundi(O.RES[draft.render]*100)
+	elif key=="range":
+		draft.range=roundi(value)
+		if slider_labels.has("range"): slider_labels.range.text=range_label(draft.range)
+	else: draft[key]=roundi(value/25.) if key=="audio" else roundi(value)
 	if preview:
 		self_modulate.a=draft.opacity*.01
 		queue_redraw()
@@ -302,7 +465,12 @@ func choose(key:String):
 			draft.render=(draft.render+1)%O.RES.size()
 			get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
 		_:
-			if key.begins_with("assist"): draft.assist=key.right(1).to_int()
+			if key.begins_with("quality") and key.length()==8: draft.quality=key.right(1).to_int()
+			elif key.begins_with("fps") and key.length()==4: draft.fps=key.right(1).to_int()
+			elif key.begins_with("shadow") and key.length()==7:
+				draft.shadow_grade=key.right(1).to_int()
+				draft.shadow=2
+			elif key.begins_with("assist"): draft.assist=key.right(1).to_int()
 			elif draft.has(key): draft[key]=(draft[key]+1)%O.maximum(key)
 			if key=="invert": O.values.invert=draft.invert
 	rebuild()

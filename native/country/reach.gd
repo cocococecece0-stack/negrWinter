@@ -253,7 +253,7 @@ func tick(dt:float) -> bool:
 			var bounds:Rect2=G.CITY[frame].grow(302.)
 			var capped:=q.clamp(bounds.position,bounds.end)
 			city.stream(Vector3(capped.x,0,capped.y)-G.SHIFT[frame])
-		player.camera.far=1460. if pc else 1080.
+		player.camera.far=(1460. if pc else 1080.)*float(preload("res://native/interface/options.gd").values.range)*.01
 		if not rail.riding and p.y<G.SEA-.45:
 			if last_ground.is_finite():
 				player.position=last_ground-G.SHIFT[frame]+Vector3.UP*.14

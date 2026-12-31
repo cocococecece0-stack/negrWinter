@@ -19,7 +19,7 @@ func _run():
 	var weather: int = game.weather
 	var pad = game.ui.touch
 	var minimaps:Array=pad.buttons.filter(func(b):return b[1]==KEY_M)
-	assert(minimaps.size()==1 and minimaps[0][0].size==Vector2(200,200))
+	assert(minimaps.size()==1 and minimaps[0][0].size.is_equal_approx(Vector2.ONE*pad.radar_radius()*2.))
 	var atlas:Vector2=minimaps[0][0].get_center()
 	assert(atlas.x<pad.size.x*.3 and atlas.y<pad.size.y*.4)
 	pad.simulate(1,atlas,true)

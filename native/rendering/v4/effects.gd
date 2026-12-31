@@ -242,7 +242,7 @@ func advance(dt:float,d):
 	var cam:=get_viewport().get_camera_3d()
 	if not cam: return
 	pillars.sync_lights(d,cam.global_position)
-	if d.omit!="particles": _weather(dt,d,cam,d.light.mix_state.air)
+	if d.omit!="particles" and bool(preload("res://native/interface/options.gd").values.atmosphere): _weather(dt,d,cam,d.light.mix_state.air)
 	release_time=maxf(0.,release_time-dt)
 	var eye:=cam.global_position
 	dust.global_position=eye
@@ -273,4 +273,4 @@ func advance(dt:float,d):
 		bank.set_instance_custom_data(visible_drops,Color(q.x,q.y,q.z,q.w))
 		visible_drops+=1
 	bank.visible_instance_count=visible_drops
-	dust.visible=visible_drops>0
+	dust.visible=visible_drops>0 and bool(preload("res://native/interface/options.gd").values.atmosphere)
