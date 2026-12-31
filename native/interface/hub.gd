@@ -270,7 +270,7 @@ func go(next:String):
 		preview.dispose()
 		preview=null
 	for node in [title,sub,grid,foot]: node.visible=next!="world"
-	if next in ["settings","phone","items","people","echo"]:
+	if next in ["settings","phone","items","people","echo","wardrobe","garage"]:
 		page=next
 		captured.clear()
 		for node in [title,sub,grid,foot]: node.hide()
@@ -278,6 +278,9 @@ func go(next:String):
 		if next=="items":
 			surface.free()
 			surface=preload("inventory/workbench.gd").new()
+		if next in ["wardrobe","garage"]:
+			surface.free()
+			surface=preload("equipment/wardrobe.gd").new() if next=="wardrobe" else preload("equipment/garage.gd").new()
 		surface.mount(self,"general" if next=="settings" else next)
 		if next=="phone" and phone_live: show_physical_phone()
 		queue_redraw()
