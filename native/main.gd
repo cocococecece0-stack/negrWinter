@@ -287,19 +287,22 @@ func _notification(what):
 	if ui.menu=="":
 		ui.toggle("pause")
 		ui.interrupted=true
-	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging: save_game()
+	if what==NOTIFICATION_APPLICATION_PAUSED and not car.swinging and not (ui.hub.visible and ui.hub.root_page=="title"):
+		save_game()
 
 
-func save_game():
-	if smoke:
-		return
+func save_game()->bool:
+	if smoke: return true
 	for key in ["stage", "xp", "seals", "ending", "best"]:
 		profile.set_value("run", key, get(key))
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
-	Profiles.write(profile)
-	if causal: causal.flush()
+	if not Profiles.write(profile): return false
+	if causal and not causal.flush():
+		Profiles.error="Не удалось сохранить состояние мира"
+		return false
+	return true
 
 
 func setup():
@@ -567,7 +570,12 @@ func _input(e):
 
 func enter_morozov():
 	if not is_inside_tree(): return
-	save_game()
+	if not save_game():
+		entering_morozov=false
+		ui.toggle("")
+		ui.hub.open("slots")
+		ui.hub.foot.text=Profiles.error
+		return
 	var result := Profiles.expedition(get_tree())
 	if result != OK:
 		entering_morozov = false

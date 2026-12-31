@@ -55,6 +55,7 @@ static func inspect(id:int) -> Dictionary:
 		var text:=FileAccess.get_file_as_string(p)
 		if DiskProfile._future(text):
 			record.state="incompatible"
+			world.free()
 			return record
 		if DiskProfile._valid(text) and cfg.parse(text)==OK and valid(cfg):
 			record.source=p
@@ -63,7 +64,15 @@ static func inspect(id:int) -> Dictionary:
 			record.state="backup" if p!=file else ("ok" if record.play else "empty")
 			break
 		record.state="broken"
-	for p in [sector,sector+".bak"]:
+	# Inspect every generation for future schemas. A staged first save
+	# is recoverable, but must never make a slot appear empty.
+	for suffix in [".bak",".tmp"]:
+		world._read_valid_save(sector+suffix)
+	if world.incompatible_slot:
+		record.state="incompatible"
+		world.free()
+		return record
+	for p in [sector,sector+".bak",sector+".tmp"]:
 		if not FileAccess.file_exists(p): continue
 		var data:=world._read_valid_save(p)
 		if data.is_empty():
@@ -72,7 +81,8 @@ static func inspect(id:int) -> Dictionary:
 			if world.incompatible_slot or (parsed is Dictionary and parsed.has("version") and parsed.version!=World.FORMAT_VERSION):
 				record.state="incompatible"
 				break
-			if p==sector and FileAccess.file_exists(p+".bak"): continue
+			if p==sector and FileAccess.file_exists(sector+".bak"): continue
+			if p!=sector+".tmp" and FileAccess.file_exists(sector+".tmp"): continue
 			record.state="broken"
 			break
 		if record.state!="broken":
@@ -98,6 +108,12 @@ static func inspect(id:int) -> Dictionary:
 				if region is int and region>=0 and region<11:
 					record.region=region
 					record.city=["Морозов","Аурелия","Синьхай","Ноктис"][maxi(0,region-7)]
+		# Two files may have the same second-resolution timestamp. A causal
+		# autosave from the Atlas must not turn Continue into a trip to Morozov.
+		if data.get("resume_scene_v5")=="ATLAS" and record.play:
+			record.world=false
+			record.city="Pacific"
+			record.stage=cfg.get_value("run","stage",0)
 		record.time=maxi(stamp,record.time)
 		break
 	world.free()
@@ -133,7 +149,7 @@ static func recover(record:Dictionary) -> int:
 	var id:=vacant()
 	if id<0: return -1
 	if record.sector!="":
-		var sector: String="user://worlds/"+slot(id)+"/"+record.sector.get_file().trim_suffix(".bak")
+		var sector: String="user://worlds/"+slot(id)+"/"+record.sector.get_file().trim_suffix(".bak").trim_suffix(".tmp")
 		if DirAccess.make_dir_recursive_absolute(sector.get_base_dir())!=OK: return -1
 		if DirAccess.copy_absolute(record.sector,sector)!=OK: return -1
 	if record.source!="" and DirAccess.copy_absolute(record.source,path(id))!=OK: return -1

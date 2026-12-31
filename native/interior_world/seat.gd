@@ -50,7 +50,7 @@ func toggle(player):
 	if user:
 		sitting = false
 		return
-	if not player.is_on_floor(): return
+	if is_instance_valid(player.seat_owner) or not player.is_on_floor(): return
 	var approach: Vector3 = global_position-player.global_position
 	approach.y = 0.
 	if approach.length()<clearance or approach.length()>1.76: return
@@ -59,6 +59,7 @@ func toggle(player):
 		player.remove_collision_exception_with(self)
 		return
 	user = player
+	user.seat_owner = self
 	start = user.global_position
 	facing = user.rotation.y
 	eye = user.camera.position
@@ -67,6 +68,7 @@ func toggle(player):
 
 func _release():
 	if is_instance_valid(user):
+		user.seat_owner = null
 		user.camera.position = eye
 		if user.shoulder: user.shoulder.actor.sit_fraction = 0.
 		user.remove_collision_exception_with(self)

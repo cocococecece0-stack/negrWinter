@@ -1,10 +1,8 @@
 extends SceneTree
 ## Exercise the actual world controller with its native touch input. Smoke
 ## mode prevents loading/saving profiles and automatic physics: we step it.
-class FlightWorld extends "res://native/main.gd":
-	func checks() -> void:
-		pass # This harness owns the sequence, not the campaign harness.
-
+const Main=preload("res://native/main.tscn")
+const Controls=preload("res://native/interface/options.gd")
 
 var failed: Array[String] = []
 
@@ -27,10 +25,11 @@ func button(touch, key: int) -> Vector2:
 
 
 func run() -> void:
-	var game := FlightWorld.new()
+	var game = Main.instantiate()
 	game.args = PackedStringArray(["--smoke","--touch"])
 	game.mobile = true
 	root.add_child(game)
+	check(game.ready_to_play and game.has_node("TitanSurround"),"main scene and authored forge")
 	var dt := 1.0/60.0
 	var touch = game.ui.touch
 	game.travel(0)
@@ -47,16 +46,17 @@ func run() -> void:
 	var planar := Vector3(game.vel.x,0,game.vel.z)
 	check((game.cam.position-base).dot(planar)<-10,"camera behind real direction of travel")
 	check(absf(angle_difference(game.hero.rotation.y,atan2(-planar.x,-planar.z)))<.1,"courier faces its path")
-	# Drag in flight should not change trajectory. Movement stick and web fingers
-	# are independent in the production event handler, not in a mock.
+	# Free flight steers with the camera. Orbit is reserved for a tether.
+	# One drag must reach the configured axes once, leaving the stick intact.
 	touch.simulate(1,touch.center-Vector2(0,83),true)
 	touch.simulate(2,touch.size*.5,true)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 2
 	drag.relative = Vector2(85,-42)
-	var previous_yaw: float = game.yaw
+	var expected:=Vector2(game.yaw,game.pitch)-drag.relative*Controls.axis()*.0043
 	touch.handle(drag)
-	check(is_equal_approx(game.yaw,previous_yaw) and game.chase.look_offset.length()>.2,"flight orbit never changes the input heading")
+	check(Vector2(game.yaw,game.pitch).is_equal_approx(expected),"single flight camera owner")
+	check(game.chase.look_offset.length()<.001 and touch.held(-2),"no competing tether orbit during flight")
 	touch.simulate(2,Vector2.ZERO,false)
 	check(touch.held(-2),"moving finger survives look release")
 	for i in 130:

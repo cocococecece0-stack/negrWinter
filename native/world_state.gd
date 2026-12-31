@@ -12,7 +12,9 @@ signal state_changed(object_id: String, state: Dictionary)
 # synthesize history events for visual effects or call save from the observer.
 signal history_step(action: StringName, record: Dictionary)
 
-const CausalDisk = preload("core/save_v4/codec.gd")
+const Sector = preload("core/save_v4/sector.gd")
+const CausalDisk = Sector.Disk
+var save_generation := 0
 var causal := CausalDisk.Ledger.new()
 var causal_enabled:=false
 signal timeline_loaded
@@ -198,7 +200,7 @@ func _write_world() -> bool:
 	payload.merge(extra_fields)
 	if causal_enabled:
 		payload[CausalDisk.FIELD]=CausalDisk.encode(causal)
-	var text := JSON.stringify(payload)
+	var text := Sector.encode(payload,save_generation+1) if causal_enabled else JSON.stringify(payload)
 	if _decode(text).is_empty(): return false
 	# A valid primary does not authorise replacing another build's generations.
 	for ext in [".bak",".tmp"]:
@@ -207,12 +209,17 @@ func _write_world() -> bool:
 	var previous := ""
 	if FileAccess.file_exists(path):
 		previous = FileAccess.get_file_as_string(path)
-		if _decode(previous).is_empty():
+		var current:=_decode(previous)
+		if int(current.get("save_generation",0))>save_generation: return false
+		if current.is_empty():
 			if incompatible_slot or not FileAccess.file_exists(path+".bak"): return false
 			var backup := FileAccess.get_file_as_string(path+".bak")
-			if _decode(backup).is_empty() or Atomic.preserve(path,backup)!=OK: return false
+			var fallback:=_decode(backup)
+			if fallback.is_empty() or int(fallback.get("save_generation",0))>save_generation: return false
+			if Atomic.preserve(path,backup)!=OK: return false
 			previous = ""
 	if Atomic.store(path, text, previous)!=OK: return false
+	if causal_enabled: save_generation+=1
 	recovered_backup = false
 	return true
 
@@ -232,15 +239,14 @@ func _decode(text: String) -> Dictionary:
 	var parsed = parser.data
 	if not (parsed is Dictionary):
 		return {}
-	if parsed.has("version") and parsed.version!=FORMAT_VERSION:
+	if (parsed.has("version") and parsed.version!=FORMAT_VERSION) or Sector.future(parsed):
 		incompatible_slot = true
 		return {}
+	if not Sector.valid(parsed): return {}
+	var decoded:CausalDisk.Ledger
 	if parsed.has(CausalDisk.FIELD):
-		var record = parsed[CausalDisk.FIELD]
-		if record is Dictionary and record.has("schema_revision") and record.schema_revision!=CausalDisk.C.REV:
-			incompatible_slot = true
-			return {}
-		if not CausalDisk.decode(record): return {}
+		decoded=CausalDisk.decode(parsed[CausalDisk.FIELD])
+		if not decoded: return {}
 	if not parsed.has("version") or parsed.get("sector", "") != sector_id:
 		return {}
 	if not (parsed.get("states", null) is Dictionary) or not (parsed.get("events", null) is Array):
@@ -250,7 +256,7 @@ func _decode(text: String) -> Dictionary:
 	if not parsed.get("progress", {}) is Dictionary or not parsed.get("baseline", {}) is Dictionary:
 		return {}
 	var counter = parsed.get("next_event_id", 1)
-	if not (counter is float or counter is int):
+	if not CausalDisk.Ledger.integer(counter,0,CausalDisk.MAX_INT):
 		return {}
 	for records in [parsed.states, parsed.get("baseline", {})]:
 		for state in records.values():
@@ -262,6 +268,7 @@ func _decode(text: String) -> Dictionary:
 		# Rollover must be able to advance the checkpoint (both historical writers supply after).
 		if not _valid_state(event.get("after")):
 			return {}
+	if parsed.get("save_version")==Sector.VERSION and not Sector.linked(parsed.events,decoded,int(counter)): return {}
 	return parsed
 
 func load_world() -> bool:
@@ -287,8 +294,8 @@ func load_world() -> bool:
 		causal=CausalDisk.Ledger.new()
 	extra_fields = parsed.duplicate()
 	extra_fields.erase(CausalDisk.FIELD)
-	timeline_loaded.emit()
-	for key in ["progress","version","sector","states","baseline","events","next_event_id"]:
+	save_generation=int(parsed.get("save_generation",0))
+	for key in Sector.META+["progress","version","sector","states","baseline","events","next_event_id"]:
 		extra_fields.erase(key)
 	progress = parsed.get("progress", {})
 	states = parsed.states
@@ -311,6 +318,7 @@ func load_world() -> bool:
 		previous = int(event.id)
 	next_event_id = maxi(next_event_id,previous+1)
 	_trim_history()
+	timeline_loaded.emit()
 	for object_id in objects:
 		_apply(object_id)
 	slot_loaded.emit()

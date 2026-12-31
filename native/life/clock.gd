@@ -55,8 +55,10 @@ func advance(air, active: int, night: bool, dt: float) -> bool:
 	var era := floori((seconds+.000001)/240.)
 	if air.region!=active: _flush(air,active,night)
 	if timeline:
-		timeline.advance(dt)
-		seconds=float(timeline.tick)/60.
+		# Bound clocks are projections, never a second producer of world time.
+		var now:=float(timeline.tick)/60.
+		dt=maxf(0.,now-seconds)
+		seconds=now
 	else:
 		seconds+=dt
 	data.seconds = seconds

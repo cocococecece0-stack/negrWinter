@@ -254,11 +254,24 @@ func tick(dt:float) -> bool:
 			var capped:=q.clamp(bounds.position,bounds.end)
 			city.stream(Vector3(capped.x,0,capped.y)-G.SHIFT[frame])
 		player.camera.far=(1460. if pc else 1080.)*float(preload("res://native/interface/options.gd").values.range)*.01
-		if not rail.riding and p.y<G.SEA-.45:
-			if last_ground.is_finite():
-				player.position=last_ground-G.SHIFT[frame]+Vector3.UP*.14
+		# Compare canonical metres with the L0 ground triangles. The water
+		# plane alone can be tens of metres below the surrounding hillside.
+		# A road deck is not ground for a walker underneath a bridge.
+		if not rail.riding and not driving() and not player.passenger:
+			var ground:=G.floor_at(q)
+			if p.y<maxf(G.SEA-.45,ground-5.):
+				var safe:=last_ground
+				if not safe.is_finite() or not G.WORLD.has_point(G.xz(safe)):
+					var y:=G.surface(q)
+					if y<G.SEA+.05:
+						city.travel(city.district)
+						return true
+					safe=Vector3(q.x,y+1.08,q.y)
+				load_around(safe,Vector3.ZERO)
+				player.position=safe-G.SHIFT[frame]+Vector3.UP*.14
 				player.velocity=Vector3.ZERO
-		elif p.y>G.SEA+1.05 and player.is_on_floor(): last_ground=p
+				return true
+			if p.y>G.SEA+1.05 and p.y>=ground and player.is_on_floor(): last_ground=p
 		save_clock+=dt
 		if save_clock>25. and (driving() or player.is_on_floor()) and not city.scene.sandbox_run:
 			save_clock=0.

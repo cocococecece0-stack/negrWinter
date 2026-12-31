@@ -304,22 +304,22 @@ func macro()->bool:
 
 # Only retire closed, disconnected subgraphs. A live descendant protects all its
 # inputs, even if a sibling alone currently keeps an OR projection active.
-func compact()->int:
+func compact(references:Array=[])->int:
 	if busy: return 0
 	var keep:=effective.duplicate()
-	for e in events:
-		if e.event_id in anchors.values(): keep[e.event_id]=true
-		if e.status=="active" and (not e.duration or tick<e.tick+e.duration): keep[e.event_id]=true
+	for ref in references: keep[ref]=true
+	for ref in anchors.values(): keep[ref]=true
+	# A command cannot gain parents later. An unsupported descendant can
+	# only return via macro(), which reinstates its own checkpoint rows.
+	# Reserve external tombstones in reverse order before dropping inputs.
+	var budget:=RETIRED_LIMIT-retired.size()
 	for i in range(events.size()-1,-1,-1):
 		var e:Dictionary=events[i]
+		if not keep.has(e.event_id) and not e.idempotency_key.begins_with("local.incident."):
+			if budget>0: budget-=1
+			else: keep[e.event_id]=true
 		if keep.has(e.event_id):
 			for parent in e.causes: keep[parent]=true
-	# Internal incident keys include the monotone, never-reused sequence.
-	# External command keys stay protected. Reclaim only expired local batches.
-	var reserve:=retired.size()
-	for e in events:
-		if not keep.has(e.event_id) and not e.idempotency_key.begins_with("local.incident."): reserve+=1
-	if reserve>RETIRED_LIMIT: return 0
 	var left:=[]
 	for e in events:
 		if keep.has(e.event_id): left.append(e)
@@ -328,5 +328,6 @@ func compact()->int:
 	if count:
 		events=left
 		_reindex()
+		expiry=_evaluate(tick).expiry
 		dirty=true
 	return count
