@@ -140,6 +140,7 @@ func ui_snapshot(scope:Dictionary)->Dictionary:
 	var model:=life.snapshot(ctx)
 	model.postgame=ctx.story.get("episode")=="free" and not core.atlas
 	model.poi_id=ctx.poi_id
+	model.online=ctx.online
 	model.clock="%02d:%02d"%[posmod(12+core.db.tick/1800,24),core.db.tick%1800/30]
 	model.weather="Непогода" if ctx.weather.get(ctx.region_id,false) else "Спокойно"
 	return model

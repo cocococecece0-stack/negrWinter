@@ -536,7 +536,10 @@ func _clock(dt:float):
 func _physics_process(dt:float):
 	if not db: return
 	if atlas:
-		if host.ready_to_play and not host.smoke and host.ui.menu=="" and not host.entering_morozov: _clock(dt)
+		# A hand-held phone suppresses player controls but is not a time pause.
+		var hub=host.ui.hub
+		var live_phone:bool=hub.visible and hub.phone_live and hub.page=="phone" and not get_tree().paused
+		if host.ready_to_play and not host.smoke and (host.ui.menu=="" or live_phone) and not host.entering_morozov: _clock(dt)
 	elif not host.transit.opened and not host.leaving: _clock(dt)
 
 func refresh():

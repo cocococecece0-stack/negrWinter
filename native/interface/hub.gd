@@ -13,6 +13,9 @@ var host
 var game
 var preview
 var surface
+var physical_phone
+var phone_live:=false
+var phone_resume_physical:=false
 var safe:=Rect2()
 var map_start:=Vector2.ZERO
 var map_center:=Vector2.ZERO
@@ -156,7 +159,8 @@ func open(next:String):
 				host.touch.queue_redraw()
 			host.menu="hub"
 			host.panel.hide()
-		get_tree().paused=true
+		phone_live=next=="phone" and not before_map_pause and preload("phone/physical_screen.gd").available(self)
+		get_tree().paused=not phone_live
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		root_page=next
 		show()
@@ -165,7 +169,29 @@ func open(next:String):
 	# during one physics interval. The world atlas is a separate explicit action.
 	go(next)
 
+func show_physical_phone()->bool:
+	if not surface or not phone_live: return false
+	var Adapter=preload("phone/physical_screen.gd")
+	if not Adapter.available(self): return false
+	if not physical_phone:
+		physical_phone=Adapter.new()
+		add_child(physical_phone)
+	return physical_phone.open(self,surface)
+
+func phone_fallback(pause_for_lens:=false):
+	if pause_for_lens: phone_resume_physical=physical_phone!=null and physical_phone.shown
+	if physical_phone and physical_phone.shown: physical_phone.detach(pause_for_lens)
+	if phone_live: get_tree().paused=pause_for_lens
+	if surface: surface.rebuild()
+
+func phone_return_from_lens():
+	if phone_live:
+		get_tree().paused=false
+		if phone_resume_physical: show_physical_phone()
+		phone_resume_physical=false
+
 func release_surface():
+	if physical_phone and physical_phone.shown: physical_phone.detach()
 	if surface:
 		surface.dispose()
 		surface=null
@@ -173,6 +199,8 @@ func release_surface():
 
 func close():
 	release_surface()
+	phone_live=false
+	phone_resume_physical=false
 	if preview:
 		preview.dispose()
 		preview=null
@@ -237,6 +265,7 @@ func add(key:String,a:String,b:String,highlight:=false):
 
 func go(next:String):
 	release_surface()
+	if phone_live: get_tree().paused=next!="phone"
 	if preview:
 		preview.dispose()
 		preview=null
@@ -247,6 +276,7 @@ func go(next:String):
 		for node in [title,sub,grid,foot]: node.hide()
 		surface=preload("settings/workbench.gd").new() if next=="settings" else preload("phone/handset.gd").new()
 		surface.mount(self,"general" if next=="settings" else next)
+		if next=="phone" and phone_live: show_physical_phone()
 		queue_redraw()
 		screen_changed.emit(page)
 		return
@@ -524,7 +554,9 @@ func browse(event):
 func _input(event):
 	if not visible: return
 	if surface:
-		if surface.handle(event): get_viewport().set_input_as_handled()
+		if physical_phone and physical_phone.shown:
+			if physical_phone.handle(event): get_viewport().set_input_as_handled()
+		elif surface.handle(event): get_viewport().set_input_as_handled()
 		return
 	if preview:
 		browse(event)
@@ -562,7 +594,8 @@ func _input(event):
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		captured.clear()
-		if surface: surface.suspend()
+		if physical_phone and physical_phone.shown: physical_phone.clear_input()
+		elif surface: surface.suspend()
 		if preview: preview.dismiss()
 		training_id=-1
 		if trial>0:

@@ -23,6 +23,9 @@ var stream:=[]
 var group:=""
 var scroll_body:RichTextLabel
 var scroll_pointer:=-1
+var physical:=false
+const PHONE_APPS:=["messages","spark","gallery","nav","radio","notes"]
+const PHONE_LABELS:=["Сообщения","Искра","Камера","Навигатор","Радио","Заметки"]
 const BADGE:={"pocket":"pocket","clues":"notes","trunk":"trunk","clothing":"clothing","events":"time","contacts":"people"}
 
 func mount(hub,initial:String):
@@ -60,7 +63,10 @@ func phone_button(id:String,title:String,r:Rect2,chosen:=false,icon_id:="",icon_
 func build():
 	scroll_body=null
 	scroll_pointer=-1
-	h.background.color=Color.TRANSPARENT if active=="lens" else Color("0c141c94")
+	h.background.color=Color.TRANSPARENT if active=="lens" or physical else Color("0c141c94")
+	if physical:
+		portrait()
+		return
 	if active=="lens":
 		photo_bar()
 		return
@@ -96,6 +102,120 @@ func build():
 		var notice:=text(note,Rect2(box.position.x,box.end.y-111,box.size.x,48),17,T.GOLD,true)
 		notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
+# Portrait artwork is the real PhoneOS view, not a second data source.
+# Its dimensions are fixed by the emissive screen quad, not device pixels.
+func portrait_label(copy:String,r:Rect2,px:int,tint:=T.PAPER,center:=false)->Label:
+	var line:=text(copy,r,px,tint)
+	if center: line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	return line
+
+func portrait_icon(parent:Control,key:String,r:Rect2,colour:=T.GOLD):
+	var glyph:=preload("../symbols.gd").get_icon(key)
+	if not glyph: return
+	var icon:=TextureRect.new()
+	icon.texture=glyph
+	icon.modulate=colour
+	icon.mouse_filter=MOUSE_FILTER_IGNORE
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	parent.add_child(icon)
+	icon.position=r.position
+	icon.size=r.size
+
+func phone_tile(id:String,caption:String,r:Rect2,key:String,golden:=false)->Button:
+	var tile:=phone_button(id,"",r,golden)
+	tile.accessibility_name=caption
+	tile.tooltip_text=caption
+	portrait_icon(tile,key,Rect2(Vector2(r.size.x*.5-25,17),Vector2(50,50)),T.GOLD if golden else T.PAPER)
+	var title:=T.label(tile,caption,23+O.values.text_scale,T.GOLD if golden else T.PAPER)
+	title.position=Vector2(5,72)
+	title.size=Vector2(r.size.x-10,r.size.y-76)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var px:int=23+O.values.text_scale
+	var font:=title.get_theme_font("font")
+	while px>15 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>title.size.x: px-=1
+	title.add_theme_font_size_override("font_size",px)
+	return tile
+
+func online_label()->String:
+	if not ports.model.has("online"): return "Связь —"
+	return "Сеть" if ports.model.online else "Нет сети"
+
+func portrait():
+	area=Rect2(Vector2.ZERO,size)
+	var w:=area.size.x
+	var ht:=area.size.y
+	var x:=18.
+	var inner:=w-2.*x
+	rectangle(area,Color("11191f"),0)
+	# Expose actual weather/time/connection inputs; battery is not currently
+	# simulated. No fabricated 100%, contact, unread count or generation.
+	portrait_label(str(ports.model.get("clock","—:—")),Rect2(x,3,inner*.48,65),39,T.PAPER)
+	portrait_label(online_label(),Rect2(w-174,5,105,32),19,T.MUTED,true)
+	rectangle(Rect2(w-59,12,35,17),Color("25313a"),3)
+	portrait_label("—",Rect2(w-58,7,32,27),18,T.GOLD,true)
+	portrait_label(P.LABELS.get(ports.scope.region_id,""),Rect2(x,55,inner,33),21,T.GOLD)
+	var bottom:=ht-111.
+	if active=="phone":
+		portrait_launcher(x,94.,inner,bottom-94.)
+	else:
+		# Reader body and actions stay within a portrait viewport rather
+		# than scaling a desktop landscape layout into unreadable text.
+		var label:String=series.get(active,"Камера")
+		if active=="echo": label="ЭХО · ОТМЕНЁННЫЕ ВИТКИ"
+		portrait_label(label,Rect2(x,87,inner,43),24 if active!="echo" else 21,T.GOLD)
+		box=Rect2(x,137,inner,bottom-145.)
+		if active=="nav": navigation()
+		elif active=="gallery": gallery()
+		else: reader()
+		if note!="": text(note,Rect2(box.position.x,box.end.y-265,box.size.x,56),17,T.GOLD,true)
+	phone_button("back","Убрать" if active=="phone" else "Назад",Rect2(x,bottom+6,inner*.48,99),false,"back",22)
+	phone_button("full","Развернуть",Rect2(x+inner*.52,bottom+6,inner*.48,99),false,"res",22)
+
+func portrait_launcher(x:float,y:float,w:float,available:float):
+	var contact:Array=ports.records("messages")
+	var unread:int=ports.model.get("unread",0)
+	var notification:=Rect2(x,y,w,107)
+	var notice:=phone_button("notice/messages","",notification)
+	notice.accessibility_name="Открыть сообщения"
+	portrait_icon(notice,"messages",Rect2(12,12,39,39))
+	var caption:String="Сообщения" if contact.is_empty() else str(contact[0].get("title","Сообщения"))
+	if unread>0: caption+=" · "+str(unread)
+	var title:=T.label(notice,caption,22,T.GOLD); title.position=Vector2(62,8); title.size=Vector2(w-74,35)
+	var body:=T.label(notice,"Новых записей нет" if contact.is_empty() else str(contact[0].get("body","")),19,T.MUTED)
+	body.position=Vector2(62,46)
+	body.size=Vector2(w-74,52)
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.clip_text=true
+	body.max_lines_visible=2
+	var gap:=10.
+	var row:=(available-107.-113.-4.*gap)/3.
+	for i in PHONE_APPS.size():
+		var key:String=PHONE_APPS[i]
+		var label:String=PHONE_LABELS[i]
+		if key=="messages" and unread>0: label+=" · "+str(unread)
+		var tile:=Rect2(x+i%2*(w+gap)*.5,y+117+floori(i/2.)*(row+gap),(w-gap)*.5,row)
+		phone_tile("app/"+key,label,tile,key)
+	var echo:=Rect2(x,y+available-108,w,108)
+	var echo_button:=phone_button("app/echo","Эхо",echo,true,"echo",36)
+	echo_button.add_theme_font_size_override("font_size",29)
+
+func refresh_physical()->bool:
+	if not physical or busy: return false
+	var was:=str([ports.scope,ports.model.get("clock"),ports.model.get("online"),ports.model.get("unread"),ports.records("messages").slice(0,1)])
+	var old_scope:Dictionary=ports.scope.duplicate()
+	if active=="phone" or not ports.current_scope():
+		ports.refresh(h)
+		var now:=str([ports.scope,ports.model.get("clock"),ports.model.get("online"),ports.model.get("unread"),ports.records("messages").slice(0,1)])
+		if was!=now:
+			if old_scope!=ports.scope:
+				pending=""
+				pending_action=""
+				page_index=0
+			rebuild()
+			return true
+	return false
+
 func launcher(x:float,y:float,w:float,available:float):
 	var sidebar:=floorf(w*.36)
 	var left_box:=Rect2(x,y,sidebar,available)
@@ -123,6 +243,33 @@ func launcher(x:float,y:float,w:float,available:float):
 	prefs.alignment=HORIZONTAL_ALIGNMENT_LEFT
 
 func headline(meta:String,title:String):
+	if physical:
+		if active=="spark":
+			# Existing entries are offers, not fake dating profiles. A
+			# symbolic portrait is used only when no actual portrait is supplied.
+			rectangle(Rect2(box.position,Vector2(box.size.x,132)),Color("202d37f6"),14)
+			var portrait_r:=Rect2(box.position+Vector2(10,11),Vector2(108,108))
+			var portrait_path:String=str(entry.get("portrait_path",""))
+			if portrait_path.begins_with("res://") and ResourceLoader.exists(portrait_path):
+				var image:=TextureRect.new()
+				image.texture=load(portrait_path) as Texture2D
+				image.mouse_filter=MOUSE_FILTER_IGNORE
+				image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				add_child(image)
+				image.position=portrait_r.position
+				image.size=portrait_r.size
+			else: portrait_icon(self,"people",portrait_r,T.GOLD)
+			text(title,Rect2(box.position+Vector2(127,12),Vector2(box.size.x-141,108)),25+O.values.text_scale,T.PAPER,true)
+			return
+		if active=="echo":
+			var generation:String=str(ports.scope.get("timeline_id",""))
+			portrait_icon(self,"echo",Rect2(box.position+Vector2(0,2),Vector2(52,36)),T.GOLD)
+			var stamp:String="Виток "+generation if generation.is_valid_int() else "Архив памяти"
+			text(stamp+"   ·   "+str(stream.size())+" записей",Rect2(box.position+Vector2(60,0),Vector2(box.size.x-60,37)),18,T.GOLD)
+		else: text(meta,Rect2(box.position,Vector2(box.size.x,32)),18,T.GOLD)
+		text(title,Rect2(box.position+Vector2(0,40),Vector2(box.size.x,94)),25+O.values.text_scale,T.PAPER,true)
+		return
 	text(meta,Rect2(box.position,Vector2(box.size.x,32)),17,T.GOLD)
 	text(title,Rect2(box.position+Vector2(0,38),Vector2(box.size.x,78)),25+O.values.text_scale,T.PAPER,true)
 
@@ -139,10 +286,21 @@ func paragraph(copy:String):
 	scroll_body.text=copy
 	scroll_body.accessibility_name="Полный текст записи"
 	add_child(scroll_body)
-	scroll_body.position=box.position+Vector2(0,117)
-	scroll_body.size=Vector2(box.size.x,maxf(50.,box.size.y-238.))
+	scroll_body.position=box.position+Vector2(0,145 if physical else 117)
+	scroll_body.size=Vector2(box.size.x,maxf(50.,box.size.y-(416. if physical else 238.)))
 
 func action_strip(actions:Dictionary):
+	if physical:
+		var count:=actions.size()
+		if count==0: return
+		var rows_n:=ceili(count/2.)
+		var cell:=box.size.x if count==1 else (box.size.x-8.)*.5
+		var pad:=100.
+		for i in count:
+			var id:String=actions.keys()[i]
+			var r:=Rect2(box.position.x+(i%2)*(cell+8.),box.end.y-rows_n*pad+floori(i/2.)*pad,cell,pad-7.)
+			phone_button(id,actions[id],r,i==0)
+		return
 	var span:=box.size.x/maxi(1,actions.size())
 	for i in actions.size():
 		var id:String=actions.keys()[i]
@@ -180,7 +338,8 @@ func reader():
 		if ports.offers(key,entry.id) and ops.size()<4:
 			ops["do/"+key]=entry.get("button",LABEL[key])
 	if ops.size()<3:
-		if active in ["notes","messages"]: ops.items="К уликам"
+		if physical and active=="spark": ops["app/messages"]="Переписка"
+		elif active in ["notes","messages"]: ops.items="К уликам"
 		elif active=="clues": ops.people="К истории"
 		elif h.field: ops.fieldbook="Журнал"
 		elif active=="events": ops.local="Карта"
@@ -219,7 +378,7 @@ func gallery():
 	frame.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	frame.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	frame.position=box.position+Vector2(0,36)
-	frame.size=box.size-Vector2(0,140)
+	frame.size=box.size-Vector2(0,254 if physical else 140)
 	add_child(frame)
 	var img:=Image.load_from_file(album.folder+file)
 	if img: frame.texture=ImageTexture.create_from_image(img)
@@ -294,6 +453,10 @@ func handle(e:InputEvent)->bool:
 func choose(id:String):
 	if busy: return
 	note=""
+	if id=="notice/messages": id="app/messages"
+	if id=="full":
+		h.phone_fallback(false)
+		return
 	if id=="back": back(); return
 	if id.begins_with("app/"):
 		if active=="phone": stack.append("phone")
@@ -334,7 +497,11 @@ func choose(id:String):
 			"world","settings","items","people": h.go(id); return
 			"prev","next": page_index=posmod(page_index+(1 if id=="next" else -1),album.files.size() if active=="gallery" else stream.size())
 			"lens":
+				# The existing free camera needs the real gameplay viewport
+				# and explicit time pause, never the portrait texture.
+				if h.phone_live: h.phone_fallback(true)
 				if lens.start(h): push("lens"); return
+				if h.phone_live: h.phone_return_from_lens()
 				note="Камера сейчас недоступна"
 			"framing": lens.guides=not lens.guides
 			"zoom": lens.change_zoom()
@@ -397,9 +564,11 @@ func back():
 		pending_action=""
 		rebuild()
 		return
-	if active=="lens": lens.stop()
+	var was_lens:=active=="lens"
+	if was_lens: lens.stop()
 	page_index=0
 	super()
+	if was_lens and h.phone_live and is_inside_tree(): h.phone_return_from_lens()
 
 func suspend():
 	super()
