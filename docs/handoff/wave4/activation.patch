@@ -9,15 +9,67 @@
  var car = preload("res://native/coupe.gd").new()
  var retreat = preload("res://native/retreat.gd").new()
  var whale = preload("res://native/leviathan.gd").new()
-@@ -80,6 +80,7 @@
+@@ -80,6 +80,8 @@
  	cam.look_at(Vector3(0, 12, -60))
  	hero.animate(.016, Vector3.ZERO, false, false, 0.)
  	setup()
++	kit.connect_scene(self)
 +	preload("res://native/animation_v2/director.gd").mount(self,false)
  	apply_quality()
  	atmosphere()
  	if args.has("--photo-day"):
-@@ -354,14 +355,6 @@
+@@ -190,20 +192,22 @@
+ 	"ЭПИЛОГ"
+ ]
+ var letters = [
+-	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Обрушь башню метеором. Город пуст. Все люди сейчас между двумя ударами часов.",
++	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Коснись спуска часов с площади. Механизм уже не держит башню. Город пуст. Все люди сейчас между двумя ударами часов.",
+ 	"За обломками видна наша кухня. Ты всё ещё завариваешь две кружки? Верни башню Откатом. В щели между секундами я успею передать координаты.",
+ 	"Я шла за Оррой. Этот кит пробил пять окон во льду. Пролети через них по порядку, за их краями ещё осталось немного настоящего времени.",
+-	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. Уклоняйся от красных сфер и бей его Молнией.",
++	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. Встань у кузни. Отпусти восемь стопоров по одному, пока он не замер.",
+ 	"Я забыла, как мы смеялись. Собери три голоса в саду. Если на последней записи услышишь папу, спроси, сколько раз он уже меня хоронил.",
+ 	"Это папа. Две тысячи пятьсот пятьдесят семь раз я просил часы вернуть её. Останься внутри Ока на двенадцать секунд и услышь её сам.",
+-	"Братик, мне страшно. Метеор разобьёт часы и вернёт городу завтра. Откат оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
++	"Братик, мне страшно. Рассвет разобьёт часы и вернёт городу завтра. Вечер оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
+ ]
+ var endings = [
+ 	"22:38. Стрелка сдвинулась. В пустой квартире остывают две чашки. В дверь стучат.",
+ 	"Ты открываешь дверь. Лика заваривает чай. «Семь минут, — говорит она. — Давай на этот раз потанцуем».",
+ 	"Шесть голосов сливаются в один. Орра несёт Лику над крышами. На ладони у тебя билет на завтра."
+ ]
+-var names = ["РПГ", "Карабин", "Метеор", "Откат", "Молния"]
++var kit=preload("res://native/arsenal/kit.gd").new()
++var names:Array:
++	get:return kit.labels(self)
+ var locations = [
+ 	"Часовая площадь", "Ледяной собор", "Кузня титанов", "Сад левиафана", "Око рассвета"
+ ]
+@@ -224,7 +228,10 @@
+ var seals = []
+ var hp = 100.
+ var ending = 0
+-var weapon = 3
++# Compatibility for the existing five-position quick selector only.
++var weapon:int:
++	get:return kit.slot
++	set(value):kit.select(self,value)
+ var cool = 0.
+ var surge = 0.
+ var vel = Vector3.ZERO
+@@ -298,8 +305,9 @@
+ 		var saved_weather = profile.get_value("run", "weather", weather)
+ 		if saved_weather is int and saved_weather in [0,1,2]:
+ 			weather = saved_weather
+-		if stage == 1:
+-			stage = 0
++		kit.clear()
++		for legacy in ["weapon","weapon_id"]:
++			if profile.has_section_key("run",legacy):profile.erase_section_key("run",legacy)
+ 	add_child(music)
+ 	# Local development may provide the optional track. Distribution requires clearance.
+ 	if ResourceLoader.exists("res://assets/second-sky.mp3"):
+@@ -354,15 +362,8 @@
  	boss = Node3D.new()
  	add_child(boss)
  	boss.position = city.sites[1] + Vector3.UP * 15
@@ -30,9 +82,227 @@
 -		city.box(Vector3(sin(a), cos(a), 0) * 4.7, Vector3(1, 3.8, 1.2), city.relic, boss).rotation.z = -a
 -	city.hoop(Vector3.ZERO, 6.8, city.flame, boss)
  	spawn_drones()
++	if stage==1:city.shatter(city.clock)
  	add_child(ui)
  	for k in 6:
-@@ -1162,7 +1155,6 @@
+ 		if k not in seals:
+@@ -372,8 +373,6 @@
+ 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+ 	if stage in [2, 3, 4, 5]:
+ 		travel(stage - 1)
+-	if stage == 3:
+-		weapon = 5
+ 	if stage == 7:
+ 		final_sky()
+ 	if not smoke and not args.has("--mesh-inventory") and car.restore(profile.get_value("run","pacific",{})):
+@@ -388,21 +387,22 @@
+ 
+ 
+ func objective():
++	if kit.locker:return "Ловец   ·   Взять из багажника" if kit.locker=="take" else "Ловец   ·   Вернуть на хранение"
+ 	match stage:
+ 		0:
+-			return "F   ·   Метеор в башню часов"
++			return "F   ·   Осмотр у часов"
+ 		1:
+ 			return "4  →  F   ·   Восстанови башню"
+ 		2:
+ 			return "M → Собор    •    Кольца %d/5   %.1f с" % [step, route_time]
+ 		3:
+-			return "M → Кузня    •    Здоровье Стража   %d / 8" % boss_hp
++			return "M → Кузня    •    Стопоры   %d / 8" % boss_hp
+ 		4:
+ 			return "M → Сад    •    Голоса  %d / 3" % step
+ 		5:
+ 			return "M → Око    •    Удерживай  %.1f с" % (12. - hold)
+ 		6:
+-			return "На площади выбери 3, 4 или 5 и F"
++			return "Площадь   ·   3 Рассвет   4 Вечер   5 Частота   → F"
+ 	return ["Первый рассвет", "Вечер на двоих", "Третья частота"][ending]
+ 
+ 
+@@ -422,6 +422,7 @@
+ 
+ 
+ func travel(n):
++	kit.clear()
+ 	focus.clear()
+ 	car.park()
+ 	hero.show()
+@@ -450,10 +451,9 @@
+ 	step = 0
+ 	hold = 0.
+ 	xp += 85
+-	if stage == 3:
+-		weapon = 5
++	kit.clear()
++	focus.clear()
+ 	if stage == 6:
+-		weapon = 3
+ 		city.restore()
+ 	if stage == 7:
+ 		final_sky()
+@@ -570,7 +570,7 @@
+ 		if mobile: ui.touch.reset()
+ 		enter_morozov.call_deferred()
+ 		return
+-	if key==KEY_L and not car.occupied and ui.menu=="":
++	if key==KEY_L and kit.can_lock(self):
+ 		focus.cycle(self)
+ 		return
+ 	if key == KEY_G and ui.menu == "":
+@@ -612,7 +612,7 @@
+ 				city.clock.show()
+ 			city.restore()
+ 			atmosphere()
+-			weapon = 3
++			kit.clear()
+ 			travel(0)
+ 			save_game()
+ 			ui.toggle("")
+@@ -752,6 +752,8 @@
+ 	var entering: bool = not car.occupied
+ 	var side := 1 if entering and car.to_local(hero.position).x>0. else -1
+ 	if not car.access(side,hero,entering): return
++	kit.clear()
++	focus.clear()
+ 	if mobile: ui.touch.reset()
+ 	anchor = null
+ 	flying = false
+@@ -1010,95 +1012,7 @@
+ 
+ 
+ func fire():
+-	if cool > 0 or ui.menu != "":
+-		return
+-	var p = hero.position
+-	var origin = p + Vector3.UP * 1.25
+-	var near_clock = p.distance_to(clockpoint) < 110
+-	cool = [1.1, .115, 1.75, 1.35, .69][weapon - 1]
+-	if stage == 6 and near_clock and weapon >= 3:
+-		if weapon == 5 and seals.size() < 6:
+-			ui.toggle("log")
+-			return
+-		ending = weapon - 3
+-		arc(origin, clockpoint, city.aqua, 3.)
+-		if ending == 0:
+-			city.shatter(city.clock)
+-		advance()
+-		ui.toggle("log")
+-		return
+-	if weapon == 4:
+-		for event in city.ruins:
+-			var area: AABB = event[0].get_meta("bounds")
+-			if area.grow(1.).has_point(hero.position):
+-				travel(0)
+-		city.restore()
+-		target_hp.clear()
+-		city.clock.rewind = true
+-		burst(origin, city.aqua)
+-		return
+-	var aim = -cam.global_basis.z
+-	var assisted=focus.target(self)
+-	var fixed:bool=is_instance_valid(focus.locked)
+-	if is_instance_valid(assisted) and (fixed or InterfaceOptions.values.assist==2):
+-		aim=cam.position.direction_to(assisted.position)
+-	var tip = cam.position + aim * 245
+-	var chosen = null
+-	for entry in city.solids:
+-		if not entry[1].visible:
+-			continue
+-		var b: AABB = entry[0]
+-		var pt = b.intersects_segment(cam.position, tip)
+-		if pt != null:
+-			chosen = entry[1]
+-			tip = pt
+-	if (
+-		stage == 0
+-		and weapon == 3
+-		and near_clock
+-		and (clockpoint - origin).normalized().dot(aim) > .88
+-	):
+-		chosen = city.clock
+-		tip = clockpoint
+-	if (
+-		stage == 3
+-		and p.distance_to(boss.position) < 91
+-		and (weapon == 5 or aim.dot((boss.position - origin).normalized()) > .91)
+-		and focus.clear_path(self,origin,boss.position) and focus.clear_path(self,cam.position,boss.position)
+-	):
+-		tip = boss.position
+-		chosen = boss
+-	for bot in drones.duplicate():
+-		if not focus.clear_path(self,origin,bot.position) or not focus.clear_path(self,cam.position,bot.position): continue
+-		var delta = bot.position - origin
+-		if weapon == 5 and delta.length() < 77 and chosen != boss:
+-			arc(origin, bot.position, city.aqua, 2.1)
+-			hit(bot, bot.position, 120.)
+-		elif (
+-			delta.length() < origin.distance_to(tip)
+-			and aim.dot(cam.position.direction_to(bot.position)) > .996
+-			and chosen != boss
+-			and chosen != city.clock
+-		):
+-			chosen = bot
+-			tip = bot.position
+-	var damage = (
+-		[78, 18, 250, 0, 110][weapon - 1]
+-		* (1. + .06 * level())
+-		* (2 if seals.size() == 6 and weapon >= 3 else 1)
+-	)
+-	if weapon == 3:
+-		var meteor = city.piece(SphereMesh.new(), city.flame, tip + Vector3(14, 69, 3))
+-		meteor.scale = Vector3.ONE * 3.4
+-		var tween = create_tween()
+-		tween.tween_property(meteor, "position", tip, .77).set_trans(Tween.TRANS_QUAD).set_ease(
+-			Tween.EASE_IN
+-		)
+-		tween.tween_callback(meteor.queue_free)
+-		tween.tween_callback(hit.bind(chosen, tip, damage))
+-	else:
+-		arc(origin, tip, city.aqua if weapon == 5 else city.flame, 2.3 if weapon == 5 else 0.)
+-		hit(chosen, tip, damage)
++	kit.use(self)
+ 
+ 
+ func hit(obj, point, damage):
+@@ -1118,16 +1032,6 @@
+ 			obj.queue_free()
+ 			xp += 45
+ 			save_game()
+-	elif obj in city.towers or obj == city.clock:
+-		if obj == city.clock and stage not in [0, 7]:
+-			return
+-		target_hp[obj] = target_hp.get(obj, 145) - damage
+-		if target_hp[obj] <= 0:
+-			city.shatter(obj)
+-			if obj == city.clock and stage == 0:
+-				advance()
+-			xp += 65
+-			save_game()
+ 
+ 
+ func spawn_drones():
+@@ -1135,6 +1039,7 @@
+ 	for k in range(mini(2 + wave, 8)):
+ 		var drone = Node3D.new()
+ 		add_child(drone)
++		drone.set_meta("contact_id","atlas.drone.%s.%s"%[wave,k])
+ 		drone.set_meta("hp", 80 + wave * 4)
+ 		var base = Vector3((k % 2 * 2 - 1) * 8, 9 + k * 2, 50 + k * 4)
+ 		drone.set_meta("base", base)
+@@ -1147,8 +1052,8 @@
+ 
+ 
+ func shoot(p):
+-	var bullet = city.piece(SphereMesh.new(), city.mat("ff3724", .1, 4), p)
+-	bullet.scale = Vector3.ONE * 1.2
++	var bullet = city.hoop(p,.21,city.relic)
++	bullet.look_at(hero.position+Vector3.UP,Vector3.UP)
+ 	shots.append([bullet, (hero.position + Vector3.UP - p).normalized() * 21, 5.])
+ 
+ 
+@@ -1162,27 +1067,24 @@
  	var p = hero.position
  	enemy_time -= dt
  	boss.visible = stage == 3
@@ -40,6 +310,66 @@
  	for bot in drones:
  		var b = bot.get_meta("base")
  		bot.position = (
+ 			b + Vector3(sin(seconds + b.y) * 5, cos(seconds * 2 + b.y), sin(seconds * .62) * 4)
+ 		)
+ 	if enemy_time <= 0:
+-		if stage == 3 and p.distance_to(boss.position) < 94 and focus.clear_path(self,boss.position,p+Vector3.UP):
++		if kit.slot in [2,5] and stage == 3 and p.distance_to(boss.position) < 94 and focus.clear_path(self,boss.position,p+Vector3.UP):
+ 			shoot(boss.position)
+-		elif stage > 1 or stage == 0:
++		elif kit.slot in [2,5] and stage!=6:
+ 			for bot in drones:
+ 				if p.distance_to(bot.position) < 30 and focus.clear_path(self,bot.position,p+Vector3.UP):
+ 					shoot(bot.position)
+-		if drones.is_empty():
+-			spawn_drones()
+ 		enemy_time = 2.4
+ 	for shot in shots.duplicate():
+ 		shot[0].position += shot[1] * dt
+ 		shot[2] -= dt
+ 		if shot[0].position.distance_to(p + Vector3.UP) < 1.65:
+-			hp -= 22
++			if kit.guarded<=0.:hp -= 22
+ 			time_since_hit = 0
+ 			shot[2] = 0.
+ 			burst(p, city.flame)
+@@ -1259,16 +1161,11 @@
+ 	seconds += dt
+ 	cool = maxf(0, cool - dt)
+ 	surge = maxf(0, surge - dt)
+-	focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
++	kit.tick(self,dt)
++	if kit.can_lock(self):focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
+ 	move(dt)
+ 	retreat.tick(dt,hero.position,cam,music.stream_paused,smoke)
+ 	music.volume_db=move_toward(music.volume_db,-33. if retreat.inside and retreat.audio_available else -10.,dt*30.)
+-	if not car.occupied and (
+-		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+-		or Input.is_key_pressed(KEY_F)
+-		or (mobile and ui.touch.held(KEY_F))
+-	):
+-		fire()
+ 	tasks(dt)
+ 	encounter(dt)
+ 	ui.paint()
+@@ -1295,7 +1192,7 @@
+ 		fire()
+ 	await get_tree().create_timer(1.).timeout
+ 	if stage != 1 or city.clock.visible:
+-		failures.append("meteor")
++		failures.append("quiet clock release")
+ 	weapon = 4
+ 	cool = 0
+ 	if mobile:
+@@ -1310,7 +1207,7 @@
+ 		hero.position = pos
+ 		tasks(.1)
+ 	travel(2)
+-	weapon = 5
++	weapon = 1
+ 	for k in 8:
+ 		cool = 0
+ 		fire()
 --- a/native/morozov_destructible_demo.gd
 +++ b/native/morozov_destructible_demo.gd
 @@ -119,6 +119,7 @@
@@ -170,3 +500,89 @@
  	if is_instance_valid(player) and player.life:
  		player.life.cancel_hold()
  		player.life.encounters.cancel()
+--- a/native/touch.gd
++++ b/native/touch.gd
+@@ -3,7 +3,7 @@
+ 
+ # Coordinates are in stretched canvas units. No simulated mouse events.
+ const Glass = preload("mobile/skin.gd")
+-const ICON = {KEY_M:"map",KEY_I:"bag",KEY_J:"book",KEY_ESCAPE:"settings",KEY_V:"wing",KEY_F:"fire",KEY_Q:"dash",KEY_R:"thread",KEY_C:"look",KEY_Z:"down",KEY_G:"wall",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_SPACE:"jump",KEY_H:"horn"}
++const ICON = {KEY_M:"map",KEY_I:"bag",KEY_J:"book",KEY_ESCAPE:"settings",KEY_V:"wing",KEY_F:"use",KEY_Q:"dash",KEY_R:"thread",KEY_C:"look",KEY_Z:"down",KEY_G:"wall",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_SPACE:"jump",KEY_H:"horn"}
+ const O=preload("interface/options.gd")
+ const LOCK:=-15
+ const SLOT:=-1
+@@ -257,13 +257,14 @@
+ 
+ 
+ func task():
++	if game.kit.locker:return game.objective()
+ 	match game.stage:
+ 		0:
+-			return "Метеор в башню  ·  Огонь"
++			return "Осмотр  ·  Спуск часов"
+ 		1:
+-			return "Выбери Откат  ·  Огонь"
++			return "Выбери Откат  ·  Действие"
+ 		6:
+-			return "На площади выбери заклинание"
++			return "На площади выбери исход"
+ 	return game.objective().replace("M →", "Атлас →")
+ 
+ 
+@@ -293,9 +294,11 @@
+ 				gestures.erase(e.index)
+ 				if not e.canceled and ui.menu=="":
+ 					var travel:Vector2=e.position-start_data[0]
+-					if hands.get(e.index)==LOCK:
++					if hands.get(e.index)==KEY_F:
++						if start_data[1]==game.weapon and travel.length()<30.:game.command(KEY_F)
++					elif hands.get(e.index)==LOCK:
+ 						if Time.get_ticks_msec()-start_data[1]>430: game.focus.clear()
+-						elif travel.length()<30.: game.focus.cycle(game)
++						elif travel.length()<30. and game.kit.can_lock(game): game.focus.cycle(game)
+ 					elif hands.get(e.index)==SLOT and (travel.length()<26. or absf(travel.x)>=absf(travel.y)):
+ 						game.weapon=posmod(game.weapon-1+(-1 if travel.x< -26. else 1),5)+1
+ 				update_state()
+@@ -359,8 +362,8 @@
+ 				sensitivity = (sensitivity+1)%SENSITIVITY.size()
+ 				save_input_prefs()
+ 				refresh()
+-			elif action in [SLOT,LOCK]:
+-				gestures[e.index]=[e.position,Time.get_ticks_msec()]
++			elif action in [SLOT,LOCK,KEY_F]:
++				gestures[e.index]=[e.position,game.weapon if action==KEY_F else Time.get_ticks_msec()]
+ 			elif action in [KEY_P, KEY_T, KEY_K, KEY_B]:
+ 				ui.toggle("")
+ 				game.command(action)
+@@ -467,7 +470,7 @@
+ 			Glass.disc(self,p,rect.size.x*.95,"",down)
+ 			Glass.text(self,p-Vector2(42,6),game.names[game.weapon-1],84,17,Glass.GOLD,true)
+ 			Glass.text(self,p+Vector2(-37,16),"‹    %d    ›"%game.weapon,74,15,Glass.PEARL,true)
+-			var fraction:=clampf(game.cool/[1.1,.115,1.75,1.35,.69][game.weapon-1],0.,1.)
++			var fraction:=clampf(game.cool/game.kit.DURATIONS[game.weapon-1],0.,1.)
+ 			if fraction>0.: draw_arc(p,rect.size.x*.43,-PI*.5,TAU*fraction-PI*.5,46,Glass.GOLD,3.,true)
+ 		elif game.flying and not driving and key in [KEY_SPACE,KEY_Z,KEY_V]:
+ 			var label:String={KEY_SPACE:"Пикировать",KEY_Z:"Посадка",KEY_V:"Сложить"}[key]
+@@ -561,9 +564,9 @@
+ 		failures.append("isolated touch cancellation")
+ 	simulate(8,Vector2.ZERO,false)
+ 	press(-1)
+-	if game.weapon != 4:
++	if game.weapon != 2:
+ 		failures.append("selector")
+-	game.weapon = 3
++	game.weapon = 1
+ 	press(KEY_M)
+ 	if ui.menu != "map" or not hands.is_empty():
+ 		failures.append("map")
+--- a/native/hud.gd
++++ b/native/hud.gd
+@@ -145,7 +145,7 @@
+ 			+ "\n\nJ    Закрыть"
+ 		)
+ 	else:
+-		body.text = "NEGRWINTER    /    ЧАС ПРИЛИВА\n\nWASD    Движение         Shift    Ускорение         Пробел    Прыжок / вверх\nV    Крылья        Z    Вниз        R    Держать нить        G    Стена        Q    Рывок\n1    РПГ        2    Карабин        3    Метеор        4    Откат        5    Молния\nЛКМ или F    Огонь          Колесо мыши    Смена оружия\nM    Атлас и переходы          J    Письмо        H    Скрыть интерфейс\nP    Погода           T    Время суток           K    Музыка\nB    Графика: %s           F11    Полный экран\n\nПрогресс сохраняется автоматически.\n\nEsc    Продолжить                      End    Выйти" % game.quality_name()
++		body.text = "NEGRWINTER    /    ЧАС ПРИЛИВА\n\nWASD    Движение         Shift    Ускорение         Пробел    Прыжок / вверх\nV    Крылья        Z    Вниз        R    Держать нить        G    Стена        Q    Рывок\n1    Осмотр        2    Щиток        3    Фонарь        4    Откат        5    Ловец\nЛКМ или F    Действие          Колесо мыши    Быстрый выбор\nM    Атлас и переходы          J    Письмо        H    Скрыть интерфейс\nP    Погода           T    Время суток           K    Музыка\nB    Графика: %s           F11    Полный экран\n\nПрогресс сохраняется автоматически.\n\nEsc    Продолжить                      End    Выйти" % game.quality_name()
+ 		if game.stage == 7:
+ 			body.text += "\nEnter    Начать историю заново"
+ 

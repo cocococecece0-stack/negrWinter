@@ -47,9 +47,10 @@ func bind(owner:Node3D,p):
 
 func change(key:String,changes:Dictionary)->bool:
 	if not Looks.Catalog.outfits.has(key):return false
-	if not Looks.warm(key,tier,changes):return false
+
 	var selected:=changes.duplicate()
 	if not selected.has("scarf"):selected.scarf="scarf0"
+	if not Looks.warm(key,tier,selected):return false
 	var model=Looks.Catalog.courier(key,tier,selected)
 	if not Looks.transfer(actor,model,"Portrait"):return false
 	actor.set_process(false)
@@ -127,7 +128,7 @@ func secondary(s:Dictionary,motion,dt:float):
 		var roll:=crosswind*.23+sway*(.07*sin(6.*clock-i*.9))
 		var q:=Quaternion(Vector3.BACK,roll)*Quaternion(Vector3.RIGHT,.097*sway)
 		actor.rig.set_bone_pose_rotation(scarf[i],rest[i]*q)
-	if outfit=="aviator" and not wings:
+	if outfit=="aviator" and not wings and ResourceLoader.exists(Art.BASE+tier+"/wings.glb"):
 		wings=Art.spawn("wings",tier)
 		actor.add_child(wings)
 	if not wings:return
