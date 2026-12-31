@@ -4,6 +4,24 @@ var exposure := 1.
 var previous := Vector3.INF
 var night: GPUParticles3D
 var drizzle: GPUParticles3D
+var current: GPUParticles3D
+var suspended: GPUParticles3D
+var speed:=1.
+
+func restore_motion():
+	if is_instance_valid(suspended): suspended.speed_scale=speed
+	suspended=null
+
+# Execute after the district emitters. Do not restart or re-seed live rain.
+func render(active:bool,hold:bool,above:float):
+	if is_instance_valid(suspended) and (suspended!=current or not hold):
+		restore_motion()
+	if not is_instance_valid(current):return
+	if hold and suspended!=current:
+		suspended=current
+		speed=current.speed_scale
+		current.speed_scale=0.
+	if not active or above>.97: current.visible=false
 
 func _shower(parent) -> GPUParticles3D:
 	var rain := GPUParticles3D.new()
@@ -33,6 +51,7 @@ func _shower(parent) -> GPUParticles3D:
 func apply(climate, eye: Vector3, dt := 0.):
 	var scene = climate.scene
 	var city = scene.districts
+	current=null
 	var velocity: Vector2 = climate.wind_velocity
 	# Cut emission immediately under a real roof. Ease back in on exit.
 	if climate.canopy.blocked: exposure = 0.
@@ -62,6 +81,7 @@ func apply(climate, eye: Vector3, dt := 0.):
 	else:
 		drops = city.chapter.rain if city.aurelia else city.line.sky.rain
 	if not drops: return
+	current=drops
 	if city.night_city or climate.state.region==0:
 		drops.visible = exposed>0. and climate.rainfall>.01
 		if drops.emitting!=drops.visible: drops.emitting = drops.visible

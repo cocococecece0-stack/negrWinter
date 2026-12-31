@@ -29,6 +29,34 @@ var reset:=true
 var prior_id:=""
 var saved:Dictionary={}
 var last_cam:=0
+var sky_speed:=1.
+var stopping:=false
+var held_front:=false
+
+# Read-only output for Flight and the audio mix. Never steers the controller.
+func air_sample()->Dictionary:
+	var m:Dictionary=light.mix_state
+	if m.is_empty():return {}
+	return {"region_id":zone,"wind_mps":Vector3(light.wind.x,0.,light.wind.y),
+		"gust":m.gust,"cloud":m.cloud,"above":m.above,"deck_local_y":light.camera_height,
+		"shelter":shelter,"ice":m.ice,"visual_only":photo.token!=0 or light.forecast!="" or light.returning>0.}
+
+func _precipitation():
+	var active:bool=bool(preload("res://native/interface/options.gd").values.atmosphere) and omit!="particles"
+	var m:Dictionary=light.mix_state
+	if climate:
+		climate.showers.render(active,fx.hold,m.above)
+		climate.spray.visible=active and not fx.hold and m.above<.93
+		if climate.state.region==0:
+			var flakes:GPUParticles3D=climate.weather.snowfall.particles
+			if not active or m.above>.97:flakes.hide()
+	else:
+		if fx.hold!=stopping:
+			if fx.hold:sky_speed=host.rain.speed_scale
+			host.rain.speed_scale=0. if fx.hold else sky_speed
+			stopping=fx.hold
+		host.rain.visible=active and m.above<.97 and m.air.y>.012
+
 
 func _capture(obj,fields:String):
 	var values:Dictionary={}
@@ -169,7 +197,13 @@ func _process(dt:float):
 	var changed:bool=last_cam!=cam.get_instance_id()
 	last_cam=cam.get_instance_id()
 	if photo.token and (changed or light.source.reset or (not climate and host.hp<=0.)): cancel()
-	if get_tree().paused and not photo.token and light.returning<=0.: return
+	if get_tree().paused and not photo.token and light.returning<=0.:
+		# Settings can be changed with the simulation paused.
+		if not light.mix_state.is_empty():
+			var on:bool=bool(preload("res://native/interface/options.gd").values.atmosphere)
+			fx.dust.visible=on and fx.visible_drops>0
+			_precipitation()
+		return
 	if light.source.reset:
 		sea.flow=Vector2.ZERO
 		fx.stop_all()
@@ -184,9 +218,13 @@ func _process(dt:float):
 		frozen=0.
 		zone=light.source.region
 		jump=true
-	if light.chosen!=prior_id:
-		if light.chosen=="held_rain" and zone in ["XINHAI","CORRIDORS"] and not photo.token: hold_rain(3.6)
+	if not photo.token and light.chosen!=prior_id:
+		held_front=false
 		prior_id=light.chosen
+	if light.chosen=="held_rain" and not held_front and light.mix_state.air.y>.23 and not photo.token and not get_tree().paused and light.returning<=0.:
+		if zone in ["XINHAI","CORRIDORS"] and not (climate and climate.canopy.blocked):
+			hold_rain(3.6)
+			held_front=true
 	if omit!="light":
 		var key:DirectionalLight3D=host.weather_sun if climate else host.sun
 		if omit!="sky": key.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
@@ -204,6 +242,7 @@ func _process(dt:float):
 		library.update(light,foot,rewind,light.ice)
 	else: library.queued.clear()
 	fx.advance(dt,self)
+	_precipitation()
 
 func report()->Dictionary:
 	return {"bound":library.links.size(),"materials":library.entries.size(),"domains":str(library.counts),
@@ -218,6 +257,11 @@ func _exit_tree():
 		if is_instance_valid(host.world) and host.world.history_step.is_connected(_history): host.world.history_step.disconnect(_history)
 		if climate.contact.footfall.is_connected(_step): climate.contact.footfall.disconnect(_step)
 	cancel()
+	if climate and is_instance_valid(climate):
+		climate.showers.restore_motion()
+		climate.spray.show()
+	elif not climate and stopping and is_instance_valid(host.rain):
+		host.rain.speed_scale=sky_speed
 	light.source.release()
 	library.release()
 	if host.is_inside_tree():

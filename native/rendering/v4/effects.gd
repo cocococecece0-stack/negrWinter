@@ -26,6 +26,7 @@ var counter:=0
 var old_eye:=Vector3.INF
 var stream:=0
 var hold:=false
+var caught:=0
 var release_time:=0.
 var origin:=Vector3.ZERO
 var drift_time:=0.
@@ -42,7 +43,7 @@ func _instrument_light(d,dt:float):
 	# Follow the actual column, independent of the touring camera's hard point.
 	dash.global_position=car.to_global(car.spec.column+Vector3(.18,.202,.256))
 	dash.global_basis=car.global_basis*Basis.looking_at(Vector3(-.27,-.9,-.76),Vector3.UP)
-	dash.light_energy=move_toward(dash.light_energy,.08+.31*d.light.mix_state.phase,dt*1.85)
+	dash.light_energy=move_toward(dash.light_energy,.13+.48*d.light.mix_state.phase,dt*1.85)
 
 
 
@@ -144,6 +145,16 @@ func start(kind:StringName,a:Vector3,b:Vector3)->bool:
 	n.show()
 	return true
 
+func _outside(d,point:Vector3,eye:Vector3)->bool:
+	if point.distance_squared_to(eye)<20.:return false
+	var cover=d.climate.canopy
+	if cover.dry(point) or cover.roof.has_point(point):return false
+	if cover.closed:
+		if point.distance_squared_to(eye)<100.:return false
+		var lease:Dictionary=preload("res://native/interior_world/layout.gd").locate(d.host,point)
+		if lease.get("inside",false) and not lease.has("sample"):return false
+	return true
+
 func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 	var eye:=cam.global_position
 	if old_eye.is_finite() and old_eye.distance_squared_to(eye)>32.*32.:
@@ -152,7 +163,17 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 	var car=d.library.car
 	var driving:bool=is_instance_valid(car) and car.is_inside_tree() and car.occupied
 	var cold:bool=d.light.mix_state.temp<1.
-	var outdoor:bool=not d.climate or not d.climate.indoors
+	var outdoor:bool=not d.climate or not d.climate.canopy.blocked
+	var window:bool=not outdoor and d.climate and not d.climate.canopy.cabin
+	if driving and car.cockpit:
+		outdoor=not car.coach.covered
+		window=false
+	# Drops are rendered behind the external wall by ordinary depth testing.
+	# Reject positions in a room. No second viewport, camera or screen overlay.
+	if not outdoor:
+		for i in limit:
+			if particles[i].y in [5.,6.,7.,8.] and (not window or not _outside(d,positions[i],eye)):
+				particles[i]=Vector4.ZERO
 	breath-=dt
 	tail-=dt
 	if outdoor and cold and not driving and breath<=0. and not hold:
@@ -178,35 +199,48 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		origin=eye-cam.global_basis.z*3.6
 		hold=true
 		release_time=0.
-		for j in range(mini(limit-8,42)):
-			var dx:=fposmod(.754877*j+.35,1.)-.5
-			var dy:=fposmod(.537378*j+.14,1.)-.5
-			var z:=1.02+fposmod(.618034*j,1.)*5.9
-			var at:=eye+cam.global_basis*Vector3(dx*z*1.93,dy*z*.98,-z)
-			spawn(at,Vector3.ZERO,7,.027+fposmod(j*.013,.052),.85)
+		# Retain individual positions AND slot IDs. Native GPU rain is paused
+		# on the same tick. Only fill unused slots when no near layer exists
+		# yet (e.g. a paused photo entered straight from a dry sky).
+		caught=0
+		for j in limit:
+			if particles[j].y==5. and particles[j].w>0.:
+				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
+				momentum[j]=Vector3.ZERO
+				caught+=1
+		if caught==0:
+			for j in mini(limit-8,32):
+				if particles[j].w>0.:continue
+				var z:=1.3+fposmod(.618034*j,1.)*5.9
+				positions[j]=eye+cam.global_basis*Vector3((fposmod(.754877*j+.35,1.)-.5)*z*1.93,(fposmod(.537378*j+.14,1.)-.5)*z*.98,-z)
+				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
+				momentum[j]=Vector3.ZERO
 		if d.omit!="effects": start("inspect",origin,origin)
 	if hold and (not freeze or not outdoor or eye.distance_squared_to(origin)>144.):
 		hold=false
 		release_time=.94
 		if d.omit!="effects": start("release",origin,origin)
 	if hold or release_time>0.: return
-	if not outdoor: return
+	if not outdoor and not window: return
 	var rain:float=air.y
 	var snow:float=air.z
 	if d.climate:
-		rain=maxf(0.,rain-d.climate.rainfall)
-		snow=maxf(0.,snow-d.climate.snowfall)
+		rain=maxf(rain*(.79 if window else .34),rain-d.climate.rainfall)
+		snow=maxf(snow*(.79 if window else .0),snow-d.climate.snowfall)
 		if driving and car.cockpit and not car.coach.covered: snow=maxf(snow,m.air.z*.91)
 	else: rain*=1.-m.above
 	drift_time-=dt
 	if drift_time<0.:
-		if m.fireflies>.09:
+		if outdoor and m.fireflies>.09:
 			for j in 5:
 				var q:=Vector3(sin(counter*.5+j*7.),.12*cos(counter*.25+j*4.),cos(counter*.5+j*7.))
 				spawn(eye-cam.global_basis.z*3.+q*2.,Vector3(.075,.18,.14),9,.071,.69)
+		if m.steam>.03 and outdoor and d.zone=="XINHAI" and absf(eye.z)<15. and eye.y<12.:
+			var wake:=Vector3(eye.x+sin(counter*.73)*5.,.16,clampf(eye.z,-5.,5.)+.76*cos(counter*1.82))
+			spawn(wake,Vector3(d.light.wind.x*.085,.48,d.light.wind.y*.085),0,1.33,.24*m.steam)
 		if is_instance_valid(d.vent) and m.steam>.03:
 			spawn(d.vent.global_position,Vector3(d.light.wind.x*.08,.51,d.light.wind.y*.08),0,.65,.26)
-		if d.light.chosen=="blizzard" and m.air.z>.07:
+		if outdoor and d.light.chosen=="blizzard" and m.air.z>.07:
 			spawn(eye-cam.global_basis.z*4.-Vector3.UP*1.16,Vector3(d.light.wind.x*.21,.04,d.light.wind.y*.21),1,1.34,.139)
 		drift_time=.18
 	front+=maxf(maxf(rain,snow),m.hail)*dt*float(limit)*.81
@@ -216,8 +250,10 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		var side:=fposmod(.618034*counter,1.)-.5
 		var z:=1.4+fposmod(.754877*counter,1.)*6.
 		var seated:bool=driving and car.cockpit
+		if window:z+=10.
 		if seated: z+=clampf(absf(car.velocity)*.45,1.,11.)
 		var p:=eye+cam.global_basis*Vector3(side*z*1.83,1.42+sin(counter*2.4)*.58,-z)
+		if window and not _outside(d,p,eye):continue
 		var v:=Vector3(d.light.wind.x*.115,-6.42 if rain>snow else -1.87,d.light.wind.y*.115)
 		if seated:
 			p.y=eye.y+(.4+sin(counter*2.4)*1.38)
@@ -242,7 +278,12 @@ func advance(dt:float,d):
 	var cam:=get_viewport().get_camera_3d()
 	if not cam: return
 	pillars.sync_lights(d,cam.global_position)
-	if d.omit!="particles" and bool(preload("res://native/interface/options.gd").values.atmosphere): _weather(dt,d,cam,d.light.mix_state.air)
+	if d.omit!="particles" and bool(preload("res://native/interface/options.gd").values.atmosphere):
+		_weather(dt,d,cam,d.light.mix_state.air)
+	else:
+		hold=false
+		release_time=0.
+		particles.fill(Vector4.ZERO)
 	release_time=maxf(0.,release_time-dt)
 	var eye:=cam.global_position
 	dust.global_position=eye
@@ -251,13 +292,14 @@ func advance(dt:float,d):
 		var q:=particles[i]
 		if q.w==0.: continue
 		if q.y==7.:
-			var delta:=positions[i]-eye
-			if delta.length_squared()<1.3: positions[i]+=delta.normalized()*dt*1.14
 			if hold:
 				q.x=minf(.26,q.x+dt*1.5)
+				momentum[i]=Vector3.ZERO
 			else:
-				q.x+=dt*.84
-				momentum[i]=Vector3(0.,release_time*2.9,0.)
+				# Lift, hang briefly, then arc back down in world space.
+				var rise:=smoothstep(.38,.9,release_time)
+				q.x+=dt*.58
+				momentum[i]=Vector3(d.light.wind.x*.063,lerpf(-5.2,3.05,rise),d.light.wind.y*.063)
 		else:
 			q.x+=dt*(2.2 if q.y==5. else (.59 if q.y==6. else 1.43))
 		if q.x>=1.:

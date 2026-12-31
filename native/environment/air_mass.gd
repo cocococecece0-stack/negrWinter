@@ -184,6 +184,11 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 				speed += 5.
 				direction += 1.
 				cover = .94
+				# Lightning only at the crest of a monsoon. Daylight owns
+				# distance and delayed thunder, as on the other fronts.
+				var lag:=fposmod(age,202.68)-33.78
+				if lag>0. and lag<2.:
+					lightning=smoothstep(0.,.31,lag)*exp(-3.6*maxf(0.,lag-.31))
 		Region.CHASM:
 			var wave := fmod(age,138.)
 			var veil := smoothstep(19.,39.,wave)*(1.-smoothstep(81.,119.,wave))
