@@ -42,6 +42,7 @@ static func domestic(life,m:Dictionary,ctx:Dictionary,partner:String):
 	if story.get("episode")=="free":
 		var key:=Resolution.committed(story)
 		if key in Resolution.TITLES:
+			Resolution.after_visit(life,m,ctx,key)
 			life.row(m,"events","life.free."+key,Resolution.TITLES[key],Resolution.reaction(story,together))
 			if at_home and not life.event("house","afterword"):
 				life.card(m,"notes","house","afterword","read","Записка после титров",Resolution.reaction(story,together),"afterword",Resolution.TITLES.keys().find(key),[])

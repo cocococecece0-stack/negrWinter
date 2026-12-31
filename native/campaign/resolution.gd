@@ -42,3 +42,39 @@ static func describe(data:Dictionary)->Dictionary:
 	var key:=committed(data)
 	return {"finale_id":key,"title":TITLES.get(key,""),"free":data.get("episode")=="free",
 		"route":data.get("paths",{}).get("ending",""),"consequence":reaction(data,false)}
+
+# A witness must actually have been revisited after the credits. No actor
+# affinity, relationship, cinematic marker or synthetic progress flag.
+const RETURN={
+	"warm_morning":["Утром у пекарни собираются все шестеро. Что оставить на столе?",
+		"Поставить чайник","Когда остынет чай, по очереди расскажем про рейс. За столом опять шумно.",
+		"Открыть окно","Семён прислушался к улице. «Вот теперь узнаю свой город». Разговор отложили."],
+	"memory_price":["Семён протягивает руку для знакомства. Он не узнал тебя.",
+		"Назвать своё имя","Уже завтра в кармане его пальто найдётся записка с твоим именем.",
+		"Дать ему время","Вместо имени Семён записал на обороте билета два стука."],
+	"city_shadow":["У тебя пропуск в бюро. В пустой папке Веры остался чистый лист.",
+		"Вернуть пропуск","На месте пропуска лежит свёрток. Вера оставила тебе копию письма.",
+		"Оставить у себя","У дверей бюро тебя узнают. Вера теперь здоровается только кивком."],
+	"cold_truth":["На столе Веры лежит утренняя газета. Она спрашивает, кто ответит за подпись.",
+		"Ответить открыто","Редакция напечатала твоё письмо. Вера вернулась забрать чашку.",
+		"Поговорить наедине","Разговор остался между вами. Нового выпуска у двери так и нет."],
+	"echo_loop":["Из завтра пришла запись с твоим голосом. Ты ещё можешь не посылать её.",
+		"Передать два стука","Вчерашний пассажир поднял голову. В начале ленты снова два стука.",
+		"Сохранить тишину","В конце ленты целая минута тишины. За ней кто-то тихо рассмеялся."]}
+
+static func after_visit(life,m:Dictionary,ctx:Dictionary,key:String):
+	var flags:Dictionary=ctx.story.get("flags",{})
+	var seen:=false
+	for i in 4:
+		if flags.has("visit_"+str(i)): seen=true
+	if not seen or not key in RETURN: return
+	var turn:Dictionary=life.event("ticket",key)
+	var script:Array=RETURN[key]
+	if turn:
+		if turn.amount not in [0,1]: return
+		var copy:String=script[turn.amount*2+2]
+		life.row(m,"events","life.return."+key,TITLES[key],copy)
+		if ctx.home: life.row(m,"notes","life.letter."+key,"Под чашкой",copy)
+	elif ctx.online:
+		for option in 2:
+			life.card(m,"messages","ticket","after"+str(option),"reply",TITLES[key],script[0],key,option,[],{"button":script[option*2+1]})
