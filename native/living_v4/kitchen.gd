@@ -12,14 +12,14 @@ func cup_mesh()->ArrayMesh:
 	for j in rings.size()-1:
 		for i in 32:
 			for uv in [Vector2i(0,0),Vector2i(1,1),Vector2i(0,1),Vector2i(0,0),Vector2i(1,0),Vector2i(1,1)]:
-				var t:=TAU*(i+uv.x)/32.
+				var t:float=TAU*(i+uv.x)/32.
 				var p:Array=rings[j+uv.y]
 				b.add_vertex(Vector3(cos(t)*p[0],p[1],sin(t)*p[0]))
 	for j in 18:
 		for i in 8:
 			for uv in [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]:
-				var a:=-PI*.60+PI*1.20*(j+uv.x)/18.
-				var theta:=TAU*(i+uv.y)/8.
+				var a:float=-PI*.60+PI*1.20*(j+uv.x)/18.
+				var theta:float=TAU*(i+uv.y)/8.
 				b.add_vertex(Vector3(.041+.023*cos(a),.045+.032*sin(a),0.)+.0045*(Vector3(cos(a),sin(a),0)*cos(theta)+Vector3.BACK*sin(theta)))
 	b.generate_normals()
 	b.index()
