@@ -31,6 +31,11 @@ var region := 0
 var local_time := 0.
 var quality
 var next_sky := 0.
+var atlas_air=preload("res://native/environment/synoptic.gd").new()
+var atlas_override:=-1
+var atlas_command:=-1
+var atlas_day:=false
+var atlas_owned:=false
 
 
 func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Dictionary:
@@ -101,6 +106,27 @@ func deck_level()->float:
 	if source.region=="CORRIDORS":return 467.-source.offset.y
 	return [196.,148.,126.,151.][region]
 
+func _atlas(host,h:float,eye:Vector3,preview:bool)->String:
+	if source.visual_tick<0. or host.stage==7:return ""
+	atlas_air.sample(source.seed_id,source.visual_tick)
+	var row:Dictionary=atlas_air.cells[5]
+	if not preview and not host.get_tree().paused:
+		if atlas_owned and (host.weather!=atlas_command or host.day!=atlas_day):
+			atlas_override=atlas_air.serial
+		atlas_owned=true
+		if atlas_override!=atlas_air.serial:
+			var weather:=atlas_air.switch_for(5)
+			var day:=h>=5.8 and h<18.45
+			if host.weather!=weather or host.day!=day:
+				host.weather=weather
+				host.day=day
+				host.atmosphere()
+		atlas_command=host.weather
+		atlas_day=host.day
+	if atlas_override==atlas_air.serial:return ""
+	if eye.y>deck_level()+12. and row.id in ["overcast_deck","rain","storm"]:return "breakthrough"
+	return row.id
+
 func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var h:=source.read(host,climate,eye,quality.day_seconds)
 	region=source.zone
@@ -114,10 +140,11 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var custom:bool=catalog.table.has(id)
 	if not custom:
 		if not a:
-			id=["rain","clear","storm"][host.weather]
-			if host.weather==2 and floori(maxf(0.,source.visual_tick)/240.)%4==2:id="chrono_storm"
+			id=_atlas(host,star_hour,eye,not photo.is_empty())
+			if id=="":id=["rain","clear","storm"][host.weather]
 		else:
-			id=local_front(a,source.region,star_hour,climate.clock.seconds)
+			id=climate.automatic_id
+			if id=="":id=local_front(a,source.region,star_hour,climate.clock.seconds)
 	# The clock keeps ticking in the chasm. Only sunlight at street level
 	# is remapped, leaving the night city and the mountain sunrise distinct.
 	if source.region=="NOCTIS" and hour<0. and not source.projection.has("hour"):
@@ -228,6 +255,8 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		instant=true
 		source.reset=false
 	var duration:float=transition if transition>=0. else catalog.table[chosen].seconds
+	var civil:bool=transition<0. and source.front=="" and source.visual_tick>=0. and photo.is_empty()
+	if civil:duration=clampf(duration*.46,30.,58.)
 	returning=maxf(0.,returning-dt)
 	var u:=1.-exp(-minf(.25,dt)*4.605/maxf(.04,duration))
 	var fast:=1.-exp(-minf(.12,dt)*quality.response)
@@ -243,7 +272,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 			if k in ["deck","above","cloud"]:
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=(k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
+			var rapid:bool=(civil and k in ["sun","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice

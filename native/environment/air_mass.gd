@@ -28,6 +28,10 @@ var phase := ""
 var sequence := 0.
 var _speed := 0.
 var _angle := 0.
+# Both Clock.worker and the live parcel read the same pressure solution.
+# A disconnected Air remains usable for old checkpoints and authored overrides.
+var chart
+var local_band:=-1
 
 # The expedition advances unattended reservoirs at a coarser cadence.
 # The four live records are JSON numbers in existing progress, never history events.
@@ -67,6 +71,9 @@ func bind(progress: Dictionary, slot := "slot_01"):
 			for j in FIELDS.size():
 				entry[FIELDS[j]] = clampf(data[FIELDS[j]],MINIMUM[j],MAXIMUM[j])
 			entry.mode = clampi(int(data.mode),0,LIMITS[zone])
+			var hold=data.get("manual_slot")
+			if (hold is float or hold is int) and is_finite(hold) and hold>=0. and hold<=1.e7:
+				entry.manual_slot=int(hold)
 			film_mm[zone] = clampf(data.film,0.,FILM_MM)
 			entry.film = film_mm[zone]
 	progress[KEY] = records
@@ -207,6 +214,22 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 			cover = .46+.45*veil
 			haze = .3+.43*veil
 			rh = .89
+	if chart and records[zone].get("manual_slot",-1)!=chart.serial:
+		var row:Dictionary=chart.cells[local_band if local_band>=0 else zone]
+		var a:Dictionary=row.a
+		var b:Dictionary=row.b
+		var f:float=row.blend
+		var flow:Vector2=a.wind.lerp(b.wind,f)
+		speed=flow.length()
+		direction=flow.angle()
+		cover=lerpf(a.cloud,b.cloud,f)
+		haze=lerpf(a.haze,b.haze,f)
+		rh=lerpf(a.humid,b.humid,f)
+		heat=lerpf(a.t,b.t,f)
+		rain=lerpf(a.rain,b.rain,f)
+		snow=lerpf(a.snow,b.snow,f)
+		lightning=row.flash
+		phase=chart.caption(row.id)
 	var blend := 1. if arrived else 1.-exp(-dt*.91)
 	rain_mm_h = lerpf(rain_mm_h,rain,blend)
 	snow_mm_h = lerpf(snow_mm_h,snow,blend)
