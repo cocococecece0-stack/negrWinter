@@ -1,6 +1,7 @@
 extends RefCounted
 ## Voices are allocated only within earshot. Each emitter belongs to the
 ## moving object. No global bus, static player pool or per-frame node churn.
+const Lifetime = preload("res://native/cinematics_v2/voice_lifetime.gd")
 var motor: AudioStreamPlayer3D
 var contact: AudioStreamPlayer3D
 var effect: AudioStreamPlayer3D
@@ -16,7 +17,10 @@ func _voice(body: Node3D, clip: String) -> AudioStreamPlayer3D:
 	voice.unit_size = 4.
 	voice.max_distance = 44.
 	voice.attenuation_filter_cutoff_hz = 6200.
-	voice.tree_exiting.connect(voice.stop)
+	# Route through the existing PR133 effects control when mounted.
+	if AudioServer.get_bus_index(&"SFX") >= 0: voice.bus = &"SFX"
+	Lifetime.track(body.get_tree())
+	voice.tree_exiting.connect(Lifetime.release.bind(voice), CONNECT_ONE_SHOT)
 	body.add_child(voice)
 	return voice
 
