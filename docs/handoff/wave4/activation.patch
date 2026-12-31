@@ -500,6 +500,91 @@
  	if is_instance_valid(player) and player.life:
  		player.life.cancel_hold()
  		player.life.encounters.cancel()
+--- a/tools/mobility/cabin.gd
++++ b/tools/mobility/cabin.gd
+@@ -41,7 +41,11 @@
+ 		game.command(KEY_E)
+ 		for tick in 72: game.move(1./60.)
+ 		var unit = car.coach
+-		assert(unit.driver and unit.driver.visible and unit.driver.get_bone_count()==10)
++		var motion=game.get_node("MotionV2")
++		motion._physics_process(1./60.)
++		var rig:Skeleton3D=motion.body.actor.rig
++		assert(not unit.driver and motion.body.actor.visible and rig.get_bone_count()==69)
++		var face=motion.body.actor.garment
+ 		if not car.cockpit: game.command(KEY_C)
+ 		for day in [true,false]:
+ 			game.day = day
+@@ -51,7 +55,10 @@
+ 				for i in 70: game.drive(1./30.,Vector3.ZERO,true,false)
+ 				assert((unit.film>.99)==(weather!=1))
+ 				assert(absf(unit.screen.get_shader_parameter("phase")-car.sweep)<.001)
+-				assert(not unit.helmet.visible and car.head[0].visible)
++				motion._physics_process(1./30.)
++				assert(motion.body.last_mode==2 and face.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and car.head[0].visible)
++				assert(unit.cabin.cup and unit.cabin.steam.emitting==car.damp)
++				assert(unit.cabin.snapshot(unit).wiper_rad==car.sweep)
+ 				assert(game.cam.position.distance_to(car.to_global(car.spec.eye))<.002)
+ 		for x in [-.066,.011,.046,.081]:
+ 			var dst: Vector3 = unit.instrument.to_global(Vector3(x,0,.019))
+@@ -64,18 +71,22 @@
+ 		game.command(KEY_C)
+ 		for turn in [-.7,0.,.7]:
+ 			for i in 18: game.drive(1./60.,Vector3(turn,0,0),true,false)
+-			assert(unit.helmet.visible)
++			motion._physics_process(1./60.)
++			assert(motion.body.last_mode==3 and face.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+ 			for side in 2:
+-				var radius: float = unit.parts.Steer.get_aabb().size.x*.46
+-				var grip: Vector3 = car.spec.column+Basis(Vector3.BACK,unit.grip_angle)*Vector3((-1. if side==0 else 1.)*radius,.033,.017)
+-				var hand: Vector3 = unit.gloves[side].transform*(Vector3.DOWN*.29)
+-				peak = maxf(peak,hand.distance_to(grip))
++				var radius:float=unit.parts.Steer.get_aabb().size.x*.46
++				var k:int=rig.find_bone("fore_l" if side==0 else "fore_r")
++				var hand:Vector3=rig.get_bone_global_pose(k)*(motion.body.actor.basis_to_clip.inverse()*(Vector3.DOWN*.29))
++				var grip:Vector3=motion.driver.grips[side]
++				assert(absf(Vector2(grip.x-car.spec.column.x,grip.y-car.spec.column.y).length()-radius)<.008)
++				peak=maxf(peak,maxf(motion.driver.error,hand.distance_to(grip)))
+ 		for i in 30: game.drive(1./60.,Vector3.FORWARD,false,false)
+ 		assert(unit.fabric.get_shader_parameter("kmh")==roundi(car.velocity*3.6))
+ 		for i in 60: game.drive(1./60.,Vector3.ZERO,true,false)
+ 		game.command(KEY_E)
+ 		for i in 70: game.move(1./60.)
+-		assert(not unit.driver.visible and game.hero.visible)
++		motion._physics_process(1./60.)
++		assert(not unit.driver and motion.body.last_mode==0 and game.hero.visible)
+ 	print("INSTRUMENT obstructions ",missed," grip error m ",peak)
+ 	assert(missed.is_empty() and peak<.022)
+ 	game.free()
+--- a/tools/unified/focus.gd
++++ b/tools/unified/focus.gd
+@@ -12,6 +12,15 @@
+ 	OS.delay_msec(90)
+ 	pad=g.ui.touch
+ 	assert(not g.ui.aim.visible and g.drones.size()>=2)
++	var ledger=preload("res://tools/animation_v2/actions.gd").Ledger.new()
++	g.add_child(ledger)
++	ledger.add_to_group("causal_v4")
++	g.kit.port.connect_scene(g)
++	assert(g.weapon==1 and not g.kit.can_lock(g))
++	ledger.owned=true
++	O.values.assist=2
++	g.command(KEY_5)
++	assert(g.kit.can_lock(g))
+ 	var at:=Vector2(620,350)
+ 	finger(1,at,true)
+ 	var drag:=InputEventScreenDrag.new()
+--- a/tools/mobility/glazing.gd
++++ b/tools/mobility/glazing.gd
+@@ -8,7 +8,7 @@
+ 	var failures := 0
+ 	for spec in Fleet.Fleet:
+ 		for tier in ["mobile","pc"]:
+-			var donor: Node = load(spec.root+tier+".glb").instantiate()
++			var donor: Node = load("res://assets/vehicles/hero_v4/"+spec.key+"/"+tier+".glb").instantiate()
+ 			var pane := donor.find_child("Panes",true,false) as MeshInstance3D
+ 			var faces := pane.mesh.get_faces()
+ 			var gaps := []
 --- a/native/touch.gd
 +++ b/native/touch.gd
 @@ -3,7 +3,7 @@

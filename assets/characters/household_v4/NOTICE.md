@@ -1,0 +1,5 @@
+# Household silhouettes, Wave 4
+
+The carrycot is original negrWinter work in `tools/asset_quality_v4/household.py`. No infant body mesh is needed. The child and teenage silhouettes are transformations of the fully dressed Relay and Garden residents in [#122](https://github.com/cocococecece0-stack/negrWinter/tree/d6a7c40a6be768530b1802f027768864bc781a3f/assets/skins/v4/citizens). See [source and output hashes](sources.json) and [original authors and licences](../hero_v4/NOTICE.md). The upstream MakeHuman data is CC0 1.0 and allows commercial use, changes, and redistribution of source and derivative data. Original clothing adjustments, integration and holder geometry follow the repository terms.
+
+The script changes shoulder width, cranial and torso proportions, leg lengths, local joint translations, inverse binds, surface frames and fabric trim. Run with the same NumPy and SciPy environment as the garment tools. The models are presentation resources only. Mount the carrier on a stable parent. Its origin is the centre of its base. Neither the carrier nor the younger silhouettes expose pairing or targeting.
