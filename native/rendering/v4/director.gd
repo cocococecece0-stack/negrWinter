@@ -171,6 +171,7 @@ func _process(dt:float):
 	if photo.token and (changed or light.source.reset or (not climate and host.hp<=0.)): cancel()
 	if get_tree().paused and not photo.token and light.returning<=0.: return
 	if light.source.reset:
+		sea.flow=Vector2.ZERO
 		fx.stop_all()
 		frozen=0.
 		rewind=0.

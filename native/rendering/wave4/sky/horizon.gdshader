@@ -11,6 +11,9 @@ uniform vec2 drift;
 uniform float moment;
 uniform float chrono;
 uniform float high;
+uniform vec2 air_origin;
+uniform float cirrus;
+uniform float star_gain;
 varying vec3 direction;
 #include "res://native/rendering/wave4/sky/aurora.gdshaderinc"
 void vertex(){
@@ -40,7 +43,7 @@ void fragment(){
 	float milky=dot(d,normalize(vec3(.46,-.39,1.)));
 	float dust=textureLod(detail,d.xy*2.+d.zy*.69,1.).r;
 	float band=exp(-91.*milky*milky)*dust*dark;
-	sky+=vec3(.2,.26,.44)*band*(.45+dust);
+	sky+=vec3(.2,.26,.44)*band*(.37+dust)*star_gain;
 	sky+=dark*(star_field(d,94.)+.45*star_field(d,160.))*vec3(1.,1.09,1.34)*1.62;
 	float shooting=fract(moment*.134);
 	vec2 head=vec2(shooting-.57,.83-.45*shooting);
@@ -50,25 +53,42 @@ void fragment(){
 	float radius=length(d-sun);
 	float disk=1.-smoothstep(.012,.022,radius);
 	float halo=exp(-abs(radius-.38)*110.)*optics.x;
-	float disc_factor=(1.-.88*rare.y);
+	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-sun+vec3(.002,0.,0.))));
+	sky+=rare.y*vec3(.89,.68,.46)*exp(-abs(radius-.019)*216.)*.77;
 	sky+=(vec3(1.,.715,.363)*((1.-night)*(.38*exp(-radius*9.)+2.5*disk*disc_factor)+halo*.38));
 	sky+=vec3(.77,.88,1.)*night*mix(.32,1.08,rare.z)*(1.-smoothstep(.016+.038*rare.z,.023+.039*rare.z,radius));
-	vec2 p=d.xz/max(.078,alt+.079);
-	float low=textureLod(detail,p*.136+drift,1.).r;
-	float mid=textureLod(detail,p*.387-drift.yx,1.3).r;
-	float high_air=textureLod(detail,p*vec2(.27,1.57)+drift*.52,1.72).r;
-	float cloud=smoothstep(.73-.43*weather.x,.96-.43*weather.x,.68*low+.22*mid+.10*high_air);
-	vec3 body=mix(apex*.48,rim,mid*.81+.17);
-	body+=vec3(.84,.44,.215)*exp(-radius*3.)*(1.-night)*(.29+high*.46);
-	sky=mix(sky,body,cloud*(.34+.64*weather.z));
-	sky+=.055*sky*high_air;
+	// Intersect two curved strata. Varying optical path and derivative
+	// filtering prevent a row of repeated high-frequency horizon bands.
+	vec2 p=d.xz/(sqrt(alt*alt+.087)+alt);
+	vec2 q=p*.53+air_origin-drift;
+	vec2 upper=p*.89+air_origin*.61-drift*.76;
+	vec2 warp=vec2(texture(detail,q*.42).r,texture(detail,q.yx*.49+.38).r)-.5;
+	q+=.116*warp;
+	float low=texture(detail,q).r;
+	float mid=texture(detail,vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x)*2.71+.21*drift).r;
+	float high_air=texture(detail,upper+.093*warp).r;
+	float h=low*.66+mid*.24+high_air*.10;
+	float base=.716-.397*weather.x;
+	float cloud=smoothstep(base-.035,base+.145,h);
+	float sunlight=texture(detail,q+sun.xz*.031).r;
+	float shade=clamp(.48+(low-sunlight)*2.28+.56*(h-base),.0,1.);
+	float back=(1.-night)*exp(-radius*3.4);
+	float silver=cloud*(1.-smoothstep(base+.033,base+.208,h));
+	vec3 body=mix(apex*.41+rim*.155,rim*1.13,shade);
+	body+=vec3(1.,.592,.285)*back*(.136+.31*shade+.59*silver);
+	float veil=smoothstep(.51,.768,high_air+warp.y*.104)*cirrus;
+	sky=mix(sky,mix(apex,rim,.76),.42*veil);
+	sky=mix(sky,body,cloud*(.28+.71*weather.z));
+	sky=mix(sky,rim,(1.-smoothstep(.0,.132,alt))*(.37+.32*weather.x));
 	if(chrono>.002){
 		float vein=abs(low+.23*mid-.612+.04*sin(moment*.49));
 		float trace=(1.-smoothstep(.0,.007+fwidth(vein),vein));
 		float ember=.65+.35*sin(moment*1.87+4.*p.x);
 		sky+=vec3(.75,.396,.112)*chrono*cloud*trace*ember*smoothstep(.03,.32,alt);
 	}
+	// Suppress the darker band between primary and inverted secondary.
 	float arc=acos(clamp(dot(-sun,d),-1.,1.));
-	sky+=optics.y*(bow(arc,.741,-1.)+.44*bow(arc,.884,1.))*smoothstep(.002,.095,alt);
+	sky*=1.-.133*optics.y*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
+	sky+=optics.y*.67*(bow(arc,.741,-1.)+.44*bow(arc,.884,1.))*smoothstep(.002,.095,alt);
 	ALBEDO=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));
 }

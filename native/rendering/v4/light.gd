@@ -53,6 +53,54 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 		"fill":.305+day*.225+air.x*.088,"exposure":1.027-.087*day-.037*snow,
 		"air":air,"phase":night,"wet":wet,"snow":snow,"lamp":AMBER[area]}
 
+# A visual interpretation of the existing reservoirs. Resolve rare windows from
+# the saved civil cursor, including time spent on other charts. No RNG or timers.
+func local_front(a,zone:String,h:float,cursor:float)->String:
+	var chapter:=floori(cursor/210.)+floori(a.sequence*19.)
+	var night:=h<5.6 or h>19.4
+	var rim:=absf(h-6.)<.92 or absf(h-18.)<.92
+	if zone=="NOCTIS":
+		if a.rainfall>.67: return "chrono_storm" if chapter%4==1 else "storm"
+		if a.rainfall>.08: return "overcast_deck" if chapter%3==0 else "rain"
+		return "moon" if chapter%3==1 else "blue"
+	if a.snowfall>.78:return "blizzard"
+	if a.temperature<4. and a.rainfall>.05:
+		if a.ice>.09 or a.temperature<-.2:return "glaze"
+		return "sleet" if a.snowfall>.12 else "thaw"
+	if zone in ["MOROZOV","CORRIDORS"] and a.temperature< -8. and night and a.cloud<.42:
+		if chapter%5==0:return "aurora"
+		if chapter%3==1:return "pillars"
+	if a.snowfall>.3:return "snow"
+	if a.rainfall>.08:
+		if zone=="XINHAI":
+			if chapter%6==0:return "held_rain"
+			if a.rainfall>.81:return "storm"
+			if chapter%3==1:return "steam"
+		if zone=="AURELIA":
+			if rim and not night and a.rainfall<.65:return "sunshower"
+			if a.rainfall>.86 and chapter%4==3:return "hail"
+			if a.rainfall>.77:return "surge" if chapter%4==2 else "storm"
+		if a.rainfall>.79:return "storm"
+		return "rain" if a.rainfall>.34 else "drizzle"
+	if a.mist>.67:return "fog"
+	if night:
+		if zone=="XINHAI" and a.temperature>17. and chapter%3==1:return "fireflies"
+		if a.cloud<.36:return "shower" if chapter%8==3 else "stars"
+		return "blue"
+	if rim:return "gold" if a.cloud<.41 else "crimson"
+	if zone=="AURELIA" and a.cloud>.51:return "salt"
+	if a.cloud<.29 and h>10. and h<14. and chapter%53==0:return "eclipse"
+	if a.cloud>.53:return "cloud"
+	return "clear"
+
+# Surface in canonical metres. Do not change terrain, world origin or flight.
+# Flight over Noctis and the Forge keeps the original crossings at 151/91 m.
+func deck_level()->float:
+	if source.region=="ATLAS":return 91.
+	if source.region=="NOCTIS":return 151.
+	if source.region=="CORRIDORS":return 467.-source.offset.y
+	return [196.,148.,126.,151.][region]
+
 func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var h:=source.read(host,climate,eye,quality.day_seconds)
 	region=source.zone
@@ -65,14 +113,15 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var id:String=forecast if forecast!="" else source.front
 	var custom:bool=catalog.table.has(id)
 	if not custom:
-		if not a: id=["rain","clear","storm"][host.weather]
-		elif a.snowfall>.68: id="blizzard"
-		elif a.snowfall>.05: id="snow"
-		elif a.rainfall>.78: id="storm"
-		elif a.rainfall>.11: id="rain"
-		elif a.mist>.68: id="fog"
-		elif a.cloud>.53: id="cloud"
-		else: id="clear"
+		if not a:
+			id=["rain","clear","storm"][host.weather]
+			if host.weather==2 and floori(maxf(0.,source.visual_tick)/240.)%4==2:id="chrono_storm"
+		else:
+			id=local_front(a,source.region,star_hour,climate.clock.seconds)
+	# The clock keeps ticking in the chasm. Only sunlight at street level
+	# is remapped, leaving the night city and the mountain sunrise distinct.
+	if source.region=="NOCTIS" and hour<0. and not source.projection.has("hour"):
+		star_hour=fposmod(23.5+1.85*sin(star_hour*TAU/24.),24.)
 	var record:Dictionary=catalog.table[id]
 	var native:bool=not custom and a!=null
 	var air:Vector4=Vector4(a.cloud,a.rainfall,a.snowfall,a.mist) if native else record.air
@@ -85,14 +134,41 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	if photo.has("wind"): breeze=Vector2(photo.wind.x,photo.wind.z)
 	local_time=climate.clock.seconds if a else 0.
 	chosen=id
-	var cloud_height:=91. if not climate else (151. if region==3 else 467.)
-	var mountain:bool=source.region=="ATLAS" or source.region=="NOCTIS"
+	var cloud_height:=deck_level()
+	var mountain:bool=source.region!=""
 	var deck:=smoothstep(cloud_height-49.,cloud_height-12.,eye.y) if mountain else 0.
 	var above:=smoothstep(cloud_height-9.,cloud_height+16.,eye.y) if mountain else 0.
 	camera_height=cloud_height
 	var near_cloud:float=deck*(1.-smoothstep(0.,15.,absf(eye.y-cloud_height)))
 	air=air.lerp(Vector4(.18,0.,0.,.086),above)
 	var result:=solar(star_hour,region,air,wet,snow)
+	var breaks:float=smoothstep(.16,.94,above)
+	var uplight:=0.
+	match id:
+		"gold","crimson":
+			var accent:=Color("ffb259") if id=="gold" else Color("df776c")
+			result.edge=result.edge.lerp(accent,.55)
+			result.key=result.key.lerp(accent,.32)
+			result.top=result.top.lerp(Color("615873"),.34)
+		"blue":
+			result.edge=result.edge.lerp(Color("506e99"),.34)
+			result.key=result.key.lerp(Color("8fb5e7"),.43)
+		"sunshower":
+			# Low sun behind a clearing. Keep native surface rain and traction.
+			result.energy*=1.32
+			result.key=result.key.lerp(Color("ffdd96"),.36)
+		"chrono_storm","breakthrough":
+			uplight=.52 if id=="chrono_storm" else .83
+		"fog","steam","salt":
+			result.edge=result.edge.lerp(Color("e3dac2") if id=="fog" else Color("92b6bc"),.32*(1.-result.phase))
+		"eclipse":
+			result.energy*=.42 if native else .86
+			result.top=result.top.lerp(Color("314054"),.57)
+			result.fill*=.77
+	result.ambient=result.ambient.lerp(result.edge,.095)
+	result.fill*=lerpf(.87,.98,air.x)
+	result.energy*=lerpf(1.07,.89,air.x)
+	result.key=result.key.lerp(Color("ffcc84"),uplight*(.24+.61*breaks))
 	var weights=source.projection.get("region_weights")
 	if weights is Dictionary:
 		var total:=0.
@@ -118,10 +194,14 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.key=result.key.lerp(gold,above*.44)
 	if mountain:
 		result.sun=result.sun.lerp(Vector3(-.36,.184,-.92).normalized(),above).normalized()
-	result.edge=result.edge.lerp(Color("edab81"),above*.59)
+	result.edge=result.edge.lerp(Color("ffc079"),above*(.59+.27*uplight))
 	result.top=result.top.lerp(Color("749fc9"),above*.67)
 	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.07,above)
 	result.phase=dark*(1.-above)
+	result.stars=1.86 if id in ["stars","shower"] else .83
+	result.milk=event_weight if id=="fog" else 0.
+	result.coastal=event_weight if id in ["salt","surge"] else 0.
+	result.season=event_weight if id=="thaw" else 0.
 	result.exposure+=.042*roof-.082*above
 	result.fill+=.08*roof+.19*above
 	result.lamp=result.lamp.lerp(Color("ffcf85"),warm*.32)*lerpf(.86,1.09,record.lamp)
@@ -153,7 +233,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		instant=false
 	else:
 		for k in data:
-			var rapid:bool=k in ["above","deck","cloud","under"] or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
+			var rapid:bool=(k in ["wind","gust"] and not forecast and not source.front) or k in ["above","deck","cloud","under"] or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
@@ -166,7 +246,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	if m.sun.length_squared()>.001: sun.global_basis=Basis.looking_at(-m.sun.normalized(),Vector3.UP)
 	sun.light_color=m.key
 	sun.light_energy=m.energy+flash
-	sun.light_specular=.77
+	sun.light_specular=.69+.15*m.wet
 	sun.shadow_bias=.032
 	sun.shadow_normal_bias=.58
 	sun.shadow_blur=1.22
@@ -185,12 +265,12 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.fog_enabled=bool(preload("res://native/interface/options.gd").values.haze)
 	env.fog_mode=Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin=lerpf(52.,28.,m.air.w)
-	env.fog_depth_end=quality.horizon_metres*lerpf(1.,.6,m.air.w)
+	env.fog_depth_end=quality.horizon_metres*lerpf(1.,.6,m.air.w)*(1.-.43*m.milk-.105*m.coastal)
 	env.fog_depth_curve=1.62
 	env.fog_sky_affect=.28
-	env.fog_density=.39+.33*m.air.w
+	env.fog_density=.36+.31*m.air.w+.21*m.milk+.085*m.coastal
 	env.fog_light_color=m.edge
-	env.fog_light_energy=.76
+	env.fog_light_energy=.69+.1*m.coastal
 	env.fog_sun_scatter=.035
 	env.fog_depth_begin=lerpf(env.fog_depth_begin,1.,maxf(m.cloud,m.under))
 	env.fog_depth_end=lerpf(env.fog_depth_end,34.,maxf(m.cloud,m.under))
