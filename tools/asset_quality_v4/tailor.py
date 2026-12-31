@@ -354,13 +354,17 @@ def partner_hair(d,tier,index):
         p[:,1]-=.067*loose;p[:,2]+=.012*loose
         p[:,0]*=1-.10*np.clip((y-1.674)/.07,0,1)
     elif index==6:
+        # The bob donor has a smaller cranium. Align in the shared head
+        # frame, not just the visible side locks. Leave +3 mm clearance
+        # at the brow and cover the crown (target skin extends to 1.753 m).
         p[:,0]*=1.10
-        p[:,1]+=.022*np.clip((y-1.65)/.075,0,1)-.038*np.clip((1.65-y)/.13,0,1)
-        p[:,2]+=.006
+        p[:,1]=1.59+1.25*(y-1.59)
+        p[:,2]=-.027+1.52*(z+.022)
     else:
-        # Keep the dark long hairstyle gathered inside the open coat hood.
+        # Keep the dark long hairstyle gathered inside the hood, with its
+        # frontal strands outside the target's slightly longer cranium.
         p[:,1]=np.maximum(y,1.36+(y-1.36)*.25)
-        p[:,0]*=.94;p[:,2]+=.012
+        p[:,0]*=1.02;p[:,2]=-.028+1.10*(z+.022)
     order=[d.g['nodes'][j]['name'] for j in d.g['skins'][0]['joints']]
     a['JOINTS_0'][:]=0;a['JOINTS_0'][:,0]=order.index('head')
     a['WEIGHTS_0'][:]=0;a['WEIGHTS_0'][:,0]=1
@@ -424,9 +428,12 @@ def crowd(tier,i,key):
         # An open fitted hood, behind the face; the two edges are soft cloth.
         hood=d.mat('KnitScarf','303039',.95)
         sections=[]
-        for y,rx,rz in [(1.421,.157,.151),(1.53,.136,.151),(1.643,.12,.145),
-            (1.738,.111,.128),(1.795,.082,.101),(1.815,.032,.041)]:
-            sections.append([[rx*np.sin(q),y-.008*abs(np.sin(q)),.002+rz*np.cos(q)] for q in np.linspace(-1.72,1.72,size)])
+        # The opening follows the cheeks and then closes into a sewn crown;
+        # the old constant opening left an exposed scalp above the hairline.
+        for y,rx,rz,opening in [(1.421,.157,.151,1.72),(1.53,.136,.151,1.72),
+            (1.643,.12,.145,1.83),(1.69,.114,.137,2.28),(1.738,.108,.126,np.pi),
+            (1.785,.081,.101,np.pi),(1.806,.039,.048,np.pi),(1.815,.002,.002,np.pi)]:
+            sections.append([[rx*np.sin(q),y-.008*abs(np.sin(q)),.002+rz*np.cos(q)] for q in np.linspace(-opening,opening,size)])
         m.loft(hood,sections,True);d.g['materials'][hood]['doubleSided']=True
         wear(d,m,'Brim','head');m=Draw(d)
         scarf=d.mat('KnitScarf','2b2931',.96)
