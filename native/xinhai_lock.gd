@@ -36,6 +36,8 @@ static func plant(city, body):
 	var glazes: Array[Color] = [Color(.86,.81,.62),Color(.09,.34,.25),Color(.72,.21,.09)]
 	library.place(body,"tea","ServingTray","QuayService",trays,glazes,9.,22.)
 	library.place(body,"tea","ScholarPot","QuayTea",pots,glazes,9.,22.)
+	# Additional food/umbrellas use only the two unserved existing tables.
+	preload("res://native/xinhai_quay_ref.gd").service(body,tables)
 	var understorey: Array[Transform3D] = []
 	for at in planting_sites():
 		# Low growth inside the iron tree pits. Keep the through route clear.
