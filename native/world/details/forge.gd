@@ -2,7 +2,11 @@ extends Node3D
 ## Optional child of the Tide entry only. Fit alternate extant pillar pairs.
 func _ready():
 	var host = get_parent()
-	if host and "city" in host: position=host.city.sites[1]
+	if host and "city" in host:
+		position=host.city.sites[1]
+		var grade:=preload("res://native/country/uplands.gd").grade.bind(host.city)
+		if host.city.is_node_ready(): grade.call()
+		else: host.city.ready.connect(grade,CONNECT_ONE_SHOT)
 	var k := preload("kit.gd").new()
 	add_child(k)
 	k.configure("Ribs",3,["tower"])
