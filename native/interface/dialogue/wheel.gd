@@ -122,7 +122,7 @@ func _refresh():
 	if not cast._recent(site,95.):
 		var help:String=cast.select()
 		if cast.focus==site and not help.is_empty():
-			offers.help.append({"target":"legacy","verb":"help","label":help,"body":cast._reply(cast.key)})
+			offers.help.append({"target":"legacy","verb":"help","label":help,"body":help})
 	cast.request(site,LEASE,&"wait",30.)
 	if chosen<0 or chosen>=CATEGORIES.size():chosen=0
 	var list:Array=offers[CATEGORIES[chosen]]
@@ -270,7 +270,7 @@ func _process(dt):
 func _layout():
 	if not is_inside_tree():return
 	var view:=get_viewport_rect().size
-	safe=Glass.bounds(view)
+	safe=Glass.safe(view,DisplayServer.screen_get_size(),DisplayServer.get_display_safe_area()) if OS.get_name() in ["Android","iOS"] else Glass.bounds(view)
 	unit=clampf(safe.size.y/420.,.76,3.)
 	var bottom:=safe.end.y-10.*unit
 	var w:=minf(safe.size.x*.81,650.*unit)
@@ -440,7 +440,7 @@ func _draw():
 		_icon(i,at-Vector2(0,8.*unit),27.*unit,col)
 		var tw:=minf(radius*.99,122.*unit)
 		_text(LABELS[i],Rect2(at-Vector2(tw*.5,-7.*unit),Vector2(tw,17.*unit)),roundi(14.*unit),Glass.PEARL if on else Color("bbc1c8"),true)
-		if not on:_text("нет",Rect2(at-Vector2(tw*.5,-22.*unit),Vector2(tw,13.*unit)),roundi(10.5*unit),Color("aab1b8"),true)
+		if not on:_text("Недоступно",Rect2(at-Vector2(tw*.5,-22.*unit),Vector2(tw,13.*unit)),roundi(10.5*unit),Color("aab1b8"),true)
 	draw_arc(ring,inner-3.*unit,0.,TAU,64,Glass.GOLD,1.5*unit,true)
 	Glass.panel(self,panel_rect,false,14)
 	var tag:=Rect2(panel_rect.position-Vector2(0.,13.*unit),Vector2(minf(125.*unit,panel_rect.size.x*.32),26.*unit))

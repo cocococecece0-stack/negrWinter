@@ -39,7 +39,28 @@ func approach():
 		await ticks(12)
 		aim_at(a.global_position+Vector3.UP*1.34)
 		await ticks(14)
+func capture(id:String):
+	var out:=OS.get_environment("DIALOGUE_SHOTS")
+	if out=="" or DisplayServer.get_name()=="headless":return
+	var render=demo.get_node("RenderV4")
+	render.present(23.5,"snow",true)
+	root.disable_3d=false
+	for i in 3:
+		await process_frame
+		RenderingServer.force_draw(false)
+		RenderingServer.force_sync()
+	var img:=root.get_texture().get_image()
+	verify(img and not img.is_empty() and img.save_jpg(out+"/"+id+".jpg",.94)==OK,"real screenshot "+id)
+	root.disable_3d=true
 func _run():
+	var logical:=Vector2i(960,444)
+	for item in OS.get_cmdline_user_args():
+		if item.begins_with("--ui-size="):
+			var v:=item.trim_prefix("--ui-size=").split("x")
+			logical=Vector2i(int(v[0]),int(v[1]))
+	root.content_scale_size=logical
+	root.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
+	root.size=logical
 	var h:=OS.get_environment("XDG_DATA_HOME")
 	assert("campaign-dialogue-" in h and "--disposable" in OS.get_cmdline_user_args())
 	await launch()
@@ -51,6 +72,7 @@ func _run():
 	wheel=p.life.dialogue
 	await approach()
 	verify(is_instance_valid(wheel),"mounted in genuine expedition")
+	verify(Vector2(logical).distance_to(root.get_visible_rect().size)<1.,"requested actual logical viewport")
 	verify(wheel.candidate=="north/0/0","physical Alina focus")
 	if wheel.candidate!="north/0/0":
 		print("FOCUS ",wheel.candidate," live ",p.life.citizens.live.keys()," p ",p.position," floor ",p.is_on_floor()," eye ",root.get_camera_3d()," actual ",p.camera)
@@ -60,8 +82,14 @@ func _run():
 	verify(wheel.opened and not paused and wheel.actor=="alina","touch opens live wheel without pausing world")
 	verify(demo.causal.db.seq==before and manager.life.event("alina","meet").is_empty(),"opening is read-only")
 	verify(wheel.offers.ride.is_empty() and wheel.offers.flirt.is_empty(),"unsupported and unavailable sectors disabled")
+	await capture("01-first-conversation")
 	verify(wheel.safe.encloses(wheel.panel_rect) and wheel.safe.has_point(wheel.ring+Vector2.RIGHT*wheel.radius),"safe area")
 	verify(wheel.safe.encloses(wheel.button_rects.choice0),"real choice inside safe area")
+	verify(wheel.ring.y+wheel.radius<wheel.panel_rect.position.y,"wheel and dialogue never overlap")
+	for a in wheel.button_rects:
+		verify(wheel.safe.encloses(wheel.button_rects[a]),"all response controls inside safe area "+a)
+		for b in wheel.button_rects:
+			if a!=b:verify(not wheel.button_rects[a].intersects(wheel.button_rects[b]),"no intersecting choices")
 	await hit(sector(4))
 	verify(demo.causal.db.seq==before and wheel.chosen==0,"disabled ride cannot dispatch")
 	finger(31,sector(2),true)
@@ -89,6 +117,7 @@ func _run():
 	verify(not manager.life.event("alina","meet").is_empty() and demo.causal.db.seq==before+1,"actual acquaintance committed exactly once")
 	verify(wheel.current_line==manager.life.Book.PEOPLE.alina[7],"reply from actual authored dialogue")
 	verify(wheel.button_rects.has("rewind"),"short actual phrase rewind available")
+	await capture("02-rewind-available")
 	await hit(wheel.button_rects.rewind.get_center())
 	verify(manager.life.event("alina","meet").is_empty() and wheel.last_event.is_empty(),"actual short rewind reprojects acquaintance")
 	key(KEY_ESCAPE)
@@ -105,7 +134,7 @@ func _run():
 	await ticks(2)
 	verify(not wheel.opened and wheel.pointer==-1 and touch.touches.is_empty(),"focus loss releases modal")
 	verify(demo.world.save_world(),"existing save owner")
-	print("DIALOGUE_WHEEL checks=",total," failures=",issues," size=",root.size)
+	print("DIALOGUE_WHEEL checks=",total," failures=",issues," logical=",root.get_visible_rect().size," physical=",root.size)
 	demo.queue_free()
 	await ticks(4)
 	quit(int(not issues.is_empty()))
