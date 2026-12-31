@@ -198,6 +198,7 @@ var fabric: ShaderMaterial
 var screen := ShaderMaterial.new()
 var last_speed := -1
 var film := 0.
+var frost:=0.
 var instrument: MeshInstance3D
 var shutter: AudioStreamPlayer3D
 
@@ -316,6 +317,16 @@ func sync(dt: float):
 		if absf(fuel-cockpit_last_fuel)>.001:
 			cockpit_finish.set_shader_parameter("fuel",fuel)
 			cockpit_last_fuel=fuel
+	# A thin edge fringe survives a stroke while the visible centre clears.
+	# Only read existing climate and wheel state. No independent weather clock.
+	var freezing:bool=car.road_contact in [car.Handling.Road.SNOW,car.Handling.Road.ICE]
+	if is_instance_valid(car.climate):freezing=car.climate.state.temperature<-.5
+	if not distant and (freezing or frost>0.):
+		var cold:float=1. if freezing and car.damp and not covered else 0.
+		var level:=move_toward(frost,cold,dt*(.24 if cold>0. else .49))
+		if level!=frost:
+			frost=level
+			screen.set_shader_parameter("frost",level)
 	if car.damp or film>0.:
 		film = move_toward(film,1. if car.damp and not covered else 0.,dt*(1.4 if car.damp and not covered else .48))
 		screen.set_shader_parameter("wet",film)

@@ -8,8 +8,15 @@ uniform float kmh=0.0;
 uniform float fuel=1.0;
 uniform bool close_detail=true;
 varying vec3 cabin_point;
+varying float mirror_plane;
 void vertex(){
 	cabin_point=VERTEX;
+	// Existing inner door islands. Work in hinge-local coordinates so the
+	// mirror keeps its finish as the door opens. No extra viewport on Mobile.
+	float outer=profile==1 ? .955 : .873;
+	float centre=profile==1 ? 1.048 : 1.008;
+	mirror_plane=step(outer,abs(VERTEX.x))*step(abs(VERTEX.y-centre),.073)
+		*step(.84,NORMAL.z)*step(VERTEX.z,-.32);
 }
 // Existing CARLA liner maps provide the real upholstery, metal and UV layout.
 // This fine stipple is analytic; no separate texture, no lighting pass.
@@ -125,6 +132,13 @@ void fragment(){
 				ALBEDO=mix(ALBEDO,vec3(.018,.024,.027),panel);
 				EMISSION+=vec3(.73,.70,.58)*readout*panel*.54;
 			}
+		}
+		if(mirror_plane>.01){
+			float lens=smoothstep(.06,.85,mirror_plane);
+			ALBEDO=mix(ALBEDO,vec3(.35,.404,.433),lens);
+			METALLIC=mix(METALLIC,.82,lens);
+			ROUGHNESS=mix(ROUGHNESS,.103,lens);
+			NORMAL_MAP_DEPTH*=1.-lens;
 		}
 	}
 }

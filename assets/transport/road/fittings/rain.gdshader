@@ -4,6 +4,8 @@ uniform vec3 hinge;
 uniform float slope;
 uniform float phase;
 uniform float wet;
+uniform float frost=0.0;
+uniform vec2 deposits=vec2(0.);
 varying vec3 point;
 void vertex() {
 	point=VERTEX;
@@ -27,7 +29,8 @@ void fragment() {
 	vec3 rel=point-vec3(.132,hinge.y,hinge.z);
 	float h=rel.y/cos(slope);
 	float plane=dot(rel.yz,vec2(-sin(slope),cos(slope)));
-	if(wet>.001 && h>-.015 && h<.92 && abs(plane)<.19 && abs(point.x)<.87) {
+	float residue=clamp(.42*deposits.x+.58*deposits.y,0.,1.);
+	if(max(wet,max(residue,frost))>.001 && h>-.015 && h<.92 && abs(plane)<.19 && abs(point.x)<.87) {
 		vec2 uv=vec2(rel.x,h);
 		float clean=max(swept(uv+vec2(hinge.x,0)),swept(uv-vec2(hinge.x,0)));
 		vec2 q=uv*53.;
@@ -39,5 +42,15 @@ void fragment() {
 		ALPHA+=film*(.026+beads*.27);
 		ROUGHNESS=mix(.108,.053,film);
 		NORMAL=normalize(NORMAL+vec3(v*beads*film*1.5,0.));
+		// Mineral deposits follow the scuttle and outboard seal. The
+		// inner sight line stays clear even with a fully salted body.
+		float edge=max(1.-smoothstep(.01,.098,h),smoothstep(.65,.827,abs(point.x)));
+		float crust=edge*(1.-clean)*(.55+.45*rnd);
+		float crystals=crust*frost;
+		float salt=crust*residue;
+		ALBEDO=mix(ALBEDO,vec3(.38,.32,.23),salt*.52);
+		ALBEDO=mix(ALBEDO,vec3(.58,.69,.72),crystals*.72);
+		ROUGHNESS=mix(ROUGHNESS,.61,max(crystals,salt));
+		ALPHA+=min(.19,.14*salt+.18*crystals);
 	}
 }
