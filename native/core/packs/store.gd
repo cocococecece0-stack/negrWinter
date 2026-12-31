@@ -1,6 +1,10 @@
 extends RefCounted
 ## A transaction installs one signed closure. No replace_files / PCK overlay.
 ## The active dictionary is assigned once, on a fresh cold reader.
+const Archive=preload("media_archive.gd")
+var scanning:Archive
+var checked_archives:={}
+var media:={}
 const Catalog=preload("catalog.gd")
 const Transfer=preload("transfer.gd")
 const ROOT="user://wave4_media/v1"
@@ -60,6 +64,8 @@ func cold_open() -> bool:
 
 func _start(request:Dictionary) -> bool:
 	error=""
+	scanning=null
+	checked_archives={}
 	if not request.get("manifest") is Dictionary or not request.get("region") is String or not request.get("full") is bool:
 		return _fail("no_catalog")
 	candidate=policy.inspect(request.manifest)
@@ -83,10 +89,12 @@ func _file(row:Dictionary) -> String:
 	return base.path_join(row.sha256+"."+row.kind)
 
 func _next() -> bool:
+	scanning=null
 	if cursor==order.size():
 		state="staged"
 		if restoring:
 			for id in order: active[id]=_file(candidate.rows[id])
+			media=checked_archives
 			fallback_boot=fallback
 			state="active"
 		return true
@@ -100,8 +108,20 @@ func tick() -> bool:
 	if state not in ["queued","downloading","verify"]: return false
 	if transfer.state=="failed": return _fail(transfer.reason)
 	if transfer.state=="verify" and not transfer.step(): return _fail(transfer.reason)
-	state=transfer.state
-	if state!="staged": return true
+	if transfer.state!="staged":
+		state=transfer.state
+		return true
+	if transfer.row.kind=="pck":
+		state="verify"
+		if not scanning:
+			scanning=Archive.new()
+			if not scanning.begin(transfer.target,order[cursor]): return _fail("archive")
+		if not scanning.step(): return _fail("entry")
+		if scanning.remaining: return true
+		checked_archives[order[cursor]]=scanning
+		done+=transfer.received
+		cursor+=1
+		return _next()
 	# Only allow native leaf formats. Never pass downloaded paths to ResourceLoader.
 	var f:=FileAccess.open(transfer.target,FileAccess.READ)
 	if not f: return _fail("missing")
@@ -138,6 +158,8 @@ func publish_for_restart() -> bool:
 func cancel() -> bool:
 	if restoring or state not in ["queued","downloading","verify","paused","staged","failed"]: return false
 	transfer.pause()
+	scanning=null
+	checked_archives={}
 	transfer=Transfer.new()
 	pending={}
 	candidate={}
@@ -160,7 +182,7 @@ func resume() -> bool:
 
 func recycle(row:Dictionary, confirmed:bool) -> bool:
 	if not confirmed or state not in ["active","ready"] or not row.has("sha256") or not row.has("kind"): return false
-	if not row.sha256 is String or row.sha256.length()!=64 or not row.sha256.is_valid_hex_number(false) or row.kind not in ["png","ogg"]: return false
+	if not row.sha256 is String or row.sha256.length()!=64 or not row.sha256.is_valid_hex_number(false) or row.kind not in ["png","ogg","pck"]: return false
 	var path:=_file(row)
 	if path in active.values(): return false
 	for name in ["current","previous","journal"]:
@@ -178,3 +200,7 @@ func progress() -> Dictionary:
 	return {"state":state,"error":error,"bytes":n,"total":total,"verified":done,
 		"ready":state in ["ready","active"],"after_restart":state=="ready",
 		"region":pending.get("region",""),"fallback":fallback_boot}
+
+func media_bytes(id:String, key:String) -> PackedByteArray:
+	if not media.has(id): return PackedByteArray()
+	return media[id].read(key)

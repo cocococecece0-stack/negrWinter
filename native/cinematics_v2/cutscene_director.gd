@@ -9,6 +9,7 @@ const Slots=preload("res://native/campaign/slots.gd")
 const Walker=preload("res://native/aurelia_walker.gd")
 const Wall="morozov/north/demo/floor_00/section_00"
 const OPTIONS="user://cinematics_options.cfg"
+var cuts:=preload("commits.gd").new()
 var ports:=preload("ports.gd").new()
 var audio:=preload("audio_director.gd").new()
 var lens:=preload("shot_camera.gd").new()
@@ -131,6 +132,7 @@ func _ready():
 	if story:
 		memory.read(game.world.progress)
 		game.world.history_step.connect(_history)
+		story.changed.connect(cuts.observe.bind(self))
 		story.line_started.connect(func(_id,_speaker,duration): audio.duck=duration)
 	else:
 		gate_count=game.seals.size()
@@ -259,6 +261,7 @@ func borrow(next:String) -> bool:
 	if motion and not motion.borrow_camera("film."+str(get_instance_id())):
 		lens.release()
 		return false
+	cuts.cancel()
 	mode=next
 	var control=game.get_node("TouchControls") if story else game.ui
 	_reset()
@@ -358,6 +361,7 @@ func _restore(reason:String):
 	if finished_event!="": scene_done.emit(finished_event,reason)
 
 func stop(reason:="abort"):
+	cuts.cancel()
 	if mode=="": return
 	if not preview_only and mode=="scene" and reason in ["complete","skip"]:
 		memory.finish(witness_id,game.world if story else null)
@@ -418,7 +422,9 @@ func _render():
 		if fired.has(i): continue
 		fired[i]=true
 		var id:=event+"/"+str(i)
-		if row[2]!="": subtitle.emit(SPEAKERS.get(row[1],"caption"),row[1],row[2])
+		if row[2]!="":
+			audio.duck=maxf(audio.duck,minf(4.55,1.+row[2].length()*.065))
+			subtitle.emit(SPEAKERS.get(row[1],"caption"),row[1],row[2])
 		if row[3]!="": audio.critical(row[3],anchor,.83,id)
 		light_cue.emit(track.anchor,row[4],id)
 		if row[5]!="":
@@ -499,6 +505,7 @@ func committed(id:String, number:int, who, token:int):
 	var tag:=selected+"/"+id+"/"+str(m.data.get("log",[]).size())
 	match id:
 		"under","breach","macro":
+			if not game.world.states.has(Wall): return
 			var restored:bool=not game.world.states[Wall].destroyed
 			if not m.flag("under"): return
 			var at:=Vector3(-3.8,1.59,1.1) if restored else Vector3(-4.57,.23,1.24)
@@ -509,8 +516,14 @@ func committed(id:String, number:int, who, token:int):
 		"answer":
 			var end:String=m.ending()
 			var at:Vector3=game.player.global_position+Vector3.UP*.49
-			if end=="stay": at=game.player.interior_world.active.seat.global_position+Vector3.UP*.9
-			if end=="chorus": at=game.districts.night_city.tower.to_global(game.districts.night_city.tower.ROOF+Vector3(0,1,-6))
+			if end=="stay":
+				var room=game.player.interior_world.active
+				if not is_instance_valid(room) or not is_instance_valid(room.get("seat")): return
+				at=room.seat.global_position+Vector3.UP*.9
+			if end=="chorus":
+				var city=game.districts.night_city
+				if not is_instance_valid(city) or not is_instance_valid(city.tower): return
+				at=city.tower.to_global(city.tower.ROOF+Vector3(0,1,-6))
 			start("answer",tag,at,token,"",story.gallery.actor,end)
 		"replay":
 			if m.flag("under"): start("breach",tag,game.player.global_position+Vector3.UP*.7,token,"echo")
@@ -553,7 +566,9 @@ func _process(dt):
 		screen.signal_time-=dt
 		screen.queue_redraw()
 	if mode=="":
-		if not get_tree().paused: _live(dt)
+		if not get_tree().paused:
+			cuts.advance(self,dt)
+			if mode=="": _live(dt)
 		return
 	if get_tree().paused or not is_instance_valid(lens.previous) or not lens.previous.is_inside_tree():
 		stop("pause")
@@ -605,11 +620,11 @@ func _live(dt:float):
 			flying=game.flying
 			serial+=1
 			audio.wing_motion("open" if flying else "fold",.85,"wing/"+str(serial))
+		audio.field.cabin(game.car,audio)
 		action_clock-=dt
 		if not ports.has_impacts and game.car.occupied and action_clock<=0.:
 			action_clock=1.42
 			serial+=1
-			if game.weather==2: audio.action_impact("wiper",game.car.to_global(Vector3(0,1,-.9)),.66,"wipe/"+str(serial))
 			if absf(game.car.velocity)>6.: audio.action_impact("tire",game.car.to_global(Vector3(-.7,.16,-1.)),.41,"tyre/"+str(serial))
 		if not ports.has_impacts and game.car.swinging!=0 and not was_open:
 			serial+=1
@@ -633,6 +648,7 @@ func _live(dt:float):
 		return
 	var c=game.districts
 	var cl=game.get_node("Climate")
+	audio.field.cabin(c.country.tour.car if c.active and c.country.driving() else null,audio)
 	if ambience<=0.:
 		ambience=.32
 		var dark:bool=c.chapter.night if c.aurelia else (c.line.sky.mode!=0 if c.xinhai else (true if c.night_city else game.get_node("Weather").mode==1))
@@ -701,7 +717,9 @@ func _button(id:String):
 	screen.queue_redraw()
 
 func _input(e):
-	if mode=="": return
+	if mode=="":
+		cuts.input(e)
+		return
 	if e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B]:
 		get_viewport().set_input_as_handled()
 		if e.pressed and hand<0:

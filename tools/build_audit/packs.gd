@@ -183,6 +183,56 @@ func run():
 	check(pending.cold_open() and pump(pending,false) and pending.active==current,"cold restore before cancel")
 	check(pending.begin(signed(catalog(7)),"city_xinhai",false) and pending.cancel() and pending.active==current,"cancel keeps active generation")
 	transport.free()
+	archives()
 	check(FileAccess.get_sha256("user://tide.cfg")==before,"future slot unchanged")
 	print("PACK_TESTS ",checks," failed=",failures)
 	quit(int(failures!=0))
+
+# A real pack file in a disposable profile. Only the private reader sees it.
+func archive_row(id:String, filename:String, data:PackedByteArray, count:=1) -> Dictionary:
+	var path:=dir+"/"+id+".pck"
+	var builder:=PCKPacker.new()
+	assert(builder.pck_start(path)==OK)
+	for i in count:
+		var name:=filename if i==0 else "item%d.png"%i
+		assert(builder.add_file_from_buffer("res://media/"+id+"/"+name,data)==OK)
+	assert(builder.flush()==OK)
+	var blob:=FileAccess.get_file_as_bytes(path)
+	var hash:=Catalog.digest(blob).hex_encode()
+	database[hash]=blob
+	var row:=leaf(id,10)
+	row.merge({"sha256":hash,"kind":"pck","bytes":blob.size(),"path":"packs/%s/10/%s.pck"%[id,hash]},true)
+	row.url="https://test.invalid/"+row.path
+	return row
+
+func archives():
+	dir+="/v2"
+	assert(DirAccess.make_dir_recursive_absolute(dir)==OK)
+	var m:=catalog(10)
+	m.schema_version=2
+	m.packs.clear()
+	var png:PackedByteArray=database[leaf("core_shared",2).sha256]
+	for id in Catalog.IDS:
+		if id=="pc_ultra": continue
+		var audio:bool=id=="audio_extra"
+		var data:=FileAccess.get_file_as_bytes("res://assets/transport/motor.ogg") if audio else png
+		m.packs.append(archive_row(id,"motor.ogg" if audio else "sign.png",data,32 if id=="core_shared" else 1))
+	var s=fresh()
+	var envelope:=signed(m)
+	check(s.begin(envelope,"city_morozov",false) and s.order==["core_shared","city_morozov"],"PCK fast path")
+	check(pump(s,true) and s.done==s.total and s.publish_for_restart(),"PCK progressive directory verification")
+	var cold=fresh()
+	check(cold.cold_open() and pump(cold,false) and cold.media_bytes("core_shared","item31.png")==png,"PCK cold offline")
+	check(not FileAccess.file_exists("res://media/core_shared/sign.png"),"no resource mount")
+	check(cold.media_bytes("core_shared","../sign.png").is_empty(),"no traversal")
+	check(cold.begin(envelope,"city_morozov",true) and pump(cold,true) and cold.publish_for_restart(),"expand offline without redownloading core")
+	var all_packs=fresh()
+	check(all_packs.cold_open() and pump(all_packs,false) and all_packs.media.size()==8,"offline four cities corridors Atlas and audio")
+	check(all_packs.media_bytes("audio_extra","motor.ogg")==FileAccess.get_file_as_bytes("res://assets/transport/motor.ogg"),"Ogg byte identity")
+	for name in ["entry.gd","a.tscn","x.png.remap","bad.png"]:
+		var bad=m.duplicate(true)
+		bad.generation=11
+		bad.packs[0]=archive_row("core_shared",name,png if name!="bad.png" else PackedByteArray(Array(png).slice(1)))
+		var next=fresh()
+		check(next.begin(signed(bad),"city_morozov",false) and not pump(next,true) and next.error=="entry","reject signed "+name)
+	check(all_packs.media_bytes("core_shared","sign.png")==png,"failed packs cannot alter current generation")
