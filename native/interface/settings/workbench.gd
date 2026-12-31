@@ -72,6 +72,7 @@ func build():
 		text("НАСТРОЙКИ",Rect2(x+190,y+4,230,54),23,T.PAPER)
 		var back:=skin_button("back","Назад",Rect2(area.end.x-124,y+7,111,46))
 		mark(back,"back",18)
+		fit_caption(back,19+O.values.text_scale,32)
 		left=clampf(w*.22,198.,292.)
 		var top:=y+84.
 		var gap:=11.
@@ -295,13 +296,22 @@ func graphics_cards():
 		var p:Rect2=cards[i]
 		var id:int=[2,0,1][i]
 		glass_card(p)
-		var choice:=skin_button("quality"+str(id),["Низкий","Баланс","PC Ultra" if fwd else "Mobile High"][i],Rect2(p.position+Vector2(9,15),Vector2(cw-18,ch-30)),false,q==id)
-		choice.alignment=HORIZONTAL_ALIGNMENT_CENTER
-		fit_caption(choice,22,0)
+		var title_copy:String=["Низкий","Баланс","PC Ultra" if fwd else "Mobile High"][i]
+		var choice:=skin_button("quality"+str(id),title_copy,p,false,q==id)
+		choice.text=""
+		choice.accessibility_name=title_copy
+		var glyph:=TextureRect.new()
+		glyph.texture=preload("../symbols.gd").get_icon("picture")
+		glyph.modulate=T.GOLD if q==id else T.MUTED
+		glyph.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		glyph.mouse_filter=MOUSE_FILTER_IGNORE
+		add_child(glyph)
+		glyph.position=p.position+Vector2(18,15)
+		glyph.size=Vector2(36,32)
+		var heading:=text(title_copy,Rect2(p.position.x+18,p.position.y+49,cw-36,35),22,T.GOLD if q==id else T.PAPER)
 		var caption:String=["Упрощённые тени и рендер","Сбалансированный профиль","Высокое качество света и текстур"][i]
-		var detail:=text(caption,Rect2(p.position.x+15,p.end.y-52,cw-30,44),15,T.MUTED,true)
-		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		choice.text=choice.text+"\n"
+		text(caption,Rect2(p.position.x+18,p.end.y-63,cw-36,55),17,T.MUTED,true)
 	for i in range(3,6):glass_card(cards[i])
 	var distance:Rect2=cards[3]
 	text("Дальность",Rect2(distance.position+Vector2(13,8),Vector2(cw-26,42)),20)

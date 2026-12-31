@@ -4,6 +4,7 @@ extends Node3D
 var cam:Camera3D
 var sky:ShaderMaterial
 var lantern:OmniLight3D
+var beacon_wash:Node3D
 var snow:GPUParticles3D
 var beam:MeshInstance3D
 var elapsed:=0.
@@ -40,15 +41,15 @@ func _ready():
     moon.directional_shadow_max_distance=36.
     add_child(moon)
     var key:=OmniLight3D.new()
-    key.position=Vector3(2.2,3.1,4.7)
+    key.position=Vector3(1.35,10.7,4.0)
     key.light_color=Color("f9cc9b")
-    key.light_energy=.52
-    key.omni_range=9.
+    key.light_energy=1.15
+    key.omni_range=13.
     add_child(key)
     cam=Camera3D.new()
-    cam.position=Vector3(-.8,2.35,7.8)
-    cam.rotation_degrees=Vector3(-4.6,-2.6,0.)
-    cam.fov=61.
+    cam.position=Vector3(-.48,9.27,4.45)
+    cam.rotation_degrees=Vector3(-7.4,-1.3,0.)
+    cam.fov=58.
     cam.near=.08
     cam.far=1000.
     add_child(cam)
@@ -61,17 +62,22 @@ func _ready():
     terrain.set_shader_parameter("grit_normal",load("res://assets/country/biomes/dark_rock_02_nor_gl.jpg"))
     ground(Rect2(-30,-30,60,62),72,0)
     ground(Rect2(-105,-145,160,125),64,1)
-    ground(Rect2(-340,-720,680,570),84,2)
+    ground(Rect2(-340,-720,680,570),128,2)
     var water:=PlaneMesh.new()
     water.size=Vector2(1200,1200)
     var wm:=ShaderMaterial.new()
     wm.shader=load("res://native/core/boot/title_water.gdshader")
     water.material=wm
-    piece(water,Vector3(0,-9.8,-240))
-    var light_at=Vector3(-27.,height(-27.,-92.,1),-92.)
-    model("res://assets/country/beacon.glb",light_at,0.,.76)
+    piece(water,Vector3(0,-9.8,-240)).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var light_at=Vector3(-17.,height(-17.,-86.,1),-86.)
+    var lighthouse:=model("res://assets/country/beacon.glb",light_at,0.,.67)
+    var places=load("res://native/country/places.gd").new()
+    places.plates()
+    places.material.set_shader_parameter("beacon",2.8)
+    for part in lighthouse.find_children("*","MeshInstance3D",true,false):part.material_override=places.material
+    places.free()
     lantern=OmniLight3D.new()
-    lantern.position=light_at+Vector3.UP*21.9
+    lantern.position=light_at+Vector3.UP*19.
     lantern.light_color=Color("ffd597")
     lantern.light_energy=2.4
     lantern.omni_range=13.
@@ -83,39 +89,59 @@ func _ready():
     crown.rings=6
     crown.material=lit(Color("ffd7a0"),2.6)
     piece(crown,lantern.position)
+    beacon_wash=Node3D.new()
+    beacon_wash.position=lantern.position
+    add_child(beacon_wash)
+    var beam_mesh:=ImmediateMesh.new()
+    beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+    beam_mesh.surface_set_color(Color(1.,.75,.45,.27))
+    beam_mesh.surface_add_vertex(Vector3.ZERO)
+    beam_mesh.surface_set_color(Color(1.,.75,.45,0.))
+    beam_mesh.surface_add_vertex(Vector3(-5.8,0.,-48.))
+    beam_mesh.surface_add_vertex(Vector3(5.8,0.,-48.))
+    beam_mesh.surface_end()
+    var beam_m:=StandardMaterial3D.new()
+    beam_m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    beam_m.cull_mode=BaseMaterial3D.CULL_DISABLED
+    beam_m.vertex_color_use_as_albedo=true
+    beam_m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    var ray:=MeshInstance3D.new()
+    ray.mesh=beam_mesh
+    ray.material_override=beam_m
+    ray.rotation.x=.045
+    ray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    beacon_wash.add_child(ray)
     # Glints in the coastal village are meshes, not thousands of lights.
     distant_houses()
     grove()
     rocks()
-    var car:=model("res://assets/vehicles/hero_v4/saloon/mobile.glb",Vector3(3.65,.12,-2.85),.87)
-    for name in ["Tail","LightL","LightR"]:
-        var lamp:=car.get_node_or_null(name) as MeshInstance3D
-        if lamp and name=="Tail": lamp.material_override=lit(Color("a43726"),1.35)
-    var hero:=Node3D.new()
-    hero.position=Vector3(.9,.055,-2.23)
+    var car_at:=Vector3(2.43,height(2.43,-1.75,0),-1.75)
+    var car:=model("res://assets/vehicles/hero_v4/saloon/mobile.glb",car_at,.87)
+    fit_car(car)
+    var hero:=load("res://assets/skins/v4/catalog.tres").courier("frost","mobile",{"pack":"pack0","scarf":"scarf0"}) as Node3D
+    hero.position=Vector3(.53,height(.53,-1.46,0),-1.46)
     hero.rotation.y=.10
     add_child(hero)
-    for name in ["courier","lower","hair","hands"]:
-        var part_path:String="res://assets/characters/hero_v4/mobile/"+name+".glb"
-        if ResourceLoader.exists(part_path): hero.add_child(load(part_path).instantiate())
-    for name in ["pack0","scarf0"]:
-        var part_path:String="res://assets/skins/v4/mobile/"+name+".glb"
-        if ResourceLoader.exists(part_path):hero.add_child(load(part_path).instantiate())
+    # Lower the arms using the authored shoulder axes, keep a relaxed pose.
+    var skeleton:Skeleton3D=hero.find_children("*","Skeleton3D",true,false)[0]
+    for side in ["l","r"]:
+        var bone:int=skeleton.find_bone("arm_"+side)
+        if bone>=0:skeleton.set_bone_pose_rotation(bone,Quaternion(Vector3(0,0,1),-.13 if side=="l" else .13))
     flakes()
 
 func height(x:float,z:float,section:int)->float:
     var n:=rough.get_noise_2d(x,z)
     if section==0:
-        var lip=-7.0+.68*sin(x*.23)+.42*n
-        var solid=smoothstep(lip-12.,lip+1.4,z)
-        return lerpf(-14.,.04+.24*n+.21*absf(x*.025),solid)+.45*solid*smoothstep(4.8,26.,absf(x))
+        var lip=-5.8+3.4*(1.-smoothstep(-4.,2.,x))+.68*sin(x*.23)+.42*n
+        var solid=smoothstep(lip-8.,lip+1.4,z)
+        return lerpf(-14.,7.+.24*n+.21*absf(x*.025),solid)+.45*solid*smoothstep(4.8,26.,absf(x))
     if section==1:
-        var hill=exp(-pow((x+27.)/26.,2.)-pow((z+91.)/20.,2.))
+        var hill=exp(-pow((x+17.)/26.,2.)-pow((z+86.)/20.,2.))
         var left=exp(-pow((x+75.)/40.,2.)-pow((z+42.)/72.,2.))
         return -18.+27.*hill+25.*left+6.*n
     var coastal=exp(-pow((z+360.)/195.,2.))
-    var hill=18.+76.*pow(absf(rough.get_noise_2d(x*.47,z*.47)),.62)
-    return -18.+coastal*hill+18.*n
+    var hill=19.+54.*absf(sin(x*.012+sin(z*.006)))+35.*absf(rough.get_noise_2d(x*.14,z*.14))
+    return -18.+coastal*hill+7.*n
 
 func ground(box:Rect2,count:int,section:int):
     var st:=SurfaceTool.new()
@@ -129,6 +155,7 @@ func ground(box:Rect2,count:int,section:int):
             var d:=a+Vector2(0,step.y)
             for p in [a,b,c,a,c,d]:
                 st.add_vertex(Vector3(p.x,height(p.x,p.y,section),p.y))
+    st.index()
     st.generate_normals()
     st.set_material(terrain)
     var mesh:=st.commit()
@@ -171,11 +198,11 @@ func distant_houses():
     panes.material=lit(Color("ffbe74"),.94)
     var bodies:Array[Transform3D]=[]
     var lights:Array[Transform3D]=[]
-    for i in 80:
-        var x:=rng.randf_range(22.,235.)
-        var z:=rng.randf_range(-420.,-313.)
+    for i in 130:
+        var x:=rng.randf_range(30.,220.)
+        var z:=rng.randf_range(-230.,-154.)
         var y:=height(x,z,2)
-        if y< -8.:continue
+        if y < -8. or y>12.:continue
         bodies.append(Transform3D(Basis.IDENTITY,Vector3(x,y+1.5,z)))
         for j in [-1.,1.]:
             lights.append(Transform3D(Basis.IDENTITY,Vector3(x+j,y+1.7,z+2.55)))
@@ -197,7 +224,8 @@ func batch(mesh:Mesh,data:Array[Transform3D]):
 func grove():
     var source:Node=load("res://assets/environment/silver_fir_1_far.glb").instantiate()
     var node:MeshInstance3D=source.find_children("*","MeshInstance3D",true,false)[0]
-    var mesh:Mesh=node.mesh
+    var mesh:Mesh=node.mesh.duplicate()
+    dress_fir(mesh)
     source.free()
     var data:Array[Transform3D]=[]
     for i in 150:
@@ -210,7 +238,10 @@ func grove():
         data.append(Transform3D(Basis(Vector3.UP,rng.randf_range(0.,TAU)).scaled(Vector3.ONE*s),Vector3(x,y,z)))
     batch(mesh,data)
     for p in [Vector2(12.,-4.5),Vector2(15.,-9.),Vector2(-14.,-4.)]:
-        model("res://assets/environment/silver_fir_0_near.glb",Vector3(p.x,height(p.x,p.y,0),p.y),rng.randf_range(0.,TAU),rng.randf_range(.65,.91))
+        var tree:=model("res://assets/environment/silver_fir_0_near.glb",Vector3(p.x,height(p.x,p.y,0),p.y),rng.randf_range(0.,TAU),rng.randf_range(.65,.91))
+        for limb in tree.find_children("*","MeshInstance3D",true,false):
+            limb.mesh=limb.mesh.duplicate()
+            dress_fir(limb.mesh)
 
 func rocks():
     for i in 19:
@@ -243,11 +274,64 @@ func build_sky():
     cover.custom_aabb=AABB(Vector3(-2000,-2000,-2000),Vector3(4000,4000,4000))
     cover.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+func dress_fir(mesh:Mesh):
+    var bark:=StandardMaterial3D.new()
+    bark.albedo_texture=load("res://assets/environment/bark.jpg")
+    bark.roughness=.92
+    var leaf:=StandardMaterial3D.new()
+    leaf.albedo_texture=load("res://assets/environment/fir_foliage.png")
+    leaf.albedo_color=Color("809993")
+    leaf.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+    leaf.alpha_scissor_threshold=.29
+    leaf.roughness=.88
+    leaf.cull_mode=BaseMaterial3D.CULL_DISABLED
+    leaf.vertex_color_use_as_albedo=true
+    if mesh.get_surface_count()>0:mesh.surface_set_material(0,bark)
+    if mesh.get_surface_count()>1:mesh.surface_set_material(1,leaf)
+
+func fit_car(car:Node3D):
+    var enamel:=StandardMaterial3D.new()
+    enamel.albedo_color=Color("253238")
+    enamel.metallic=.43
+    enamel.roughness=.36
+    enamel.clearcoat_enabled=true
+    enamel.clearcoat=.52
+    for k in ["Coach","LeafL","LeafR"]:
+        var part=car.get_node_or_null(k) as MeshInstance3D
+        if part:part.material_override=enamel
+    var rubber:=StandardMaterial3D.new()
+    rubber.albedo_color=Color("151b21")
+    rubber.roughness=.91
+    var alloy:=StandardMaterial3D.new()
+    alloy.albedo_color=Color("62717b")
+    alloy.roughness=.36
+    alloy.metallic=.9
+    # Original Meridian S datums from fleet.json; reuse its actual tyre
+    # and hub meshes at the documented four supports.
+    for key in ["L","R"]:
+        var tyre=car.get_node_or_null("Rim"+key) as MeshInstance3D
+        var hub=car.get_node_or_null("Hub"+key) as MeshInstance3D
+        if not tyre or not hub:continue
+        var sign_x:float=-1. if key=="L" else 1.
+        for z in [-1.472,1.385]:
+            for part in [tyre,hub]:
+                var wheel:=MeshInstance3D.new()
+                wheel.mesh=part.mesh
+                wheel.position=Vector3(sign_x*.7974,.3558,z)
+                wheel.material_override=rubber if part==tyre else alloy
+                car.add_child(wheel)
+        tyre.hide()
+        hub.hide()
+    var loose=car.get_node_or_null("Steer")
+    if loose:loose.hide()
+    var tail=car.get_node_or_null("Tail") as MeshInstance3D
+    if tail:tail.material_override=lit(Color("b53727"),1.35)
+
 func flakes():
     snow=GPUParticles3D.new()
     snow.amount=92
     snow.lifetime=5.
-    snow.position=Vector3(0.,4.,-1.)
+    snow.position=Vector3(0.,11.,-1.)
     snow.visibility_aabb=AABB(Vector3(-9,-9,-9),Vector3(18,18,18))
     var p:=ParticleProcessMaterial.new()
     p.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -275,3 +359,4 @@ func _process(dt):
     elapsed+=dt
     if is_instance_valid(sky):sky.set_shader_parameter("moment",elapsed)
     if is_instance_valid(lantern):lantern.light_energy=1.55+.75*(.5+.5*cos(elapsed*.79))
+    if is_instance_valid(beacon_wash):beacon_wash.rotation.y=2.1+elapsed*.22
