@@ -19,9 +19,12 @@ static func _rows(data:Dictionary,generation:int,seq:int)->bool:
 	data.tick=int(data.tick)
 	if not data.get("events") is Array or data.events.size()>C.LIMIT: return false
 	if not data.get("retired") is Dictionary or data.retired.size()>Ledger.RETIRED_LIMIT: return false
+	var spent:={}
 	for k in data.retired:
 		if not C.identifier(k) or not Ledger.integer(data.retired[k],1,seq): return false
 		data.retired[k]=int(data.retired[k])
+		if spent.has(data.retired[k]): return false
+		spent[data.retired[k]]=true
 	var ids:={}
 	var keys:={}
 	var last_seq:=0
@@ -38,6 +41,7 @@ static func _rows(data:Dictionary,generation:int,seq:int)->bool:
 		if not Ledger.integer(e.seq,last_seq+1,seq) or not Ledger.integer(e.tick,last_tick,data.tick): return false
 		if not Ledger.integer(e.timeline_id,last_gen,generation): return false
 		last_seq=int(e.seq)
+		if spent.has(last_seq): return false
 		last_tick=int(e.tick)
 		last_gen=int(e.timeline_id)
 		if e.event_id!="t%d.e%d"%[last_gen,last_seq] or e.world_sec!=last_tick/Ledger.HZ: return false
@@ -59,6 +63,36 @@ static func _valid_id(id:Variant,generation:int,seq:int)->bool:
 	var g:int=pair[0].substr(1).to_int()
 	var n:int=pair[1].to_int()
 	return g>0 and g<=generation and n>0 and n<=seq and id=="t%d.e%d"%[g,n]
+
+# A sequence number is never recycled, even after a branch. Only status
+# can differ for the same event on either side of a checkpoint.
+static func _consistent(t:Dictionary,chrono:Dictionary)->bool:
+	var identity:={}
+	var issued:={}
+	for part in [t,t.checkpoint]:
+		if part.is_empty(): continue
+		for k in part.retired:
+			var number:int=part.retired[k]
+			if identity.get(number,k)!=k: return false
+			identity[number]=k
+		for e in part.events:
+			if identity.get(e.seq,e.idempotency_key)!=e.idempotency_key: return false
+			identity[e.seq]=e.idempotency_key
+			if issued.has(e.seq):
+				var prev:Dictionary=issued[e.seq]
+				if prev.event_id!=e.event_id or prev.tick!=e.tick or Ledger.raw_command(prev)!=Ledger.raw_command(e): return false
+			issued[e.seq]=e
+	for key in chrono.anchors:
+		var ref:String=chrono.anchors[key]
+		var source:Dictionary=issued.get(ref.get_slice(".e",1).to_int(),{})
+		if not source.is_empty() and (source.event_id!=ref or source.kind!="item" or source.target_ref!=key or source.amount!=1): return false
+	for memory in chrono.archive:
+		var source:Dictionary=issued.get(memory.event_id.get_slice(".e",1).to_int(),{})
+		if source.is_empty(): continue # Retained summary of an abandoned branch.
+		if source.visibility=="private" or not (source.echo or source.kind in ["witness","report"]): return false
+		for field in memory:
+			if memory[field]!=source.get(field): return false
+	return true
 
 static func decode(payload:Variant)->Ledger:
 	if not payload is Dictionary or payload.get("schema_revision")!=C.REV: return null
@@ -102,6 +136,7 @@ static func decode(payload:Variant)->Ledger:
 		if not _rows(t.checkpoint,db.generation,db.seq) or t.checkpoint.tick>t.tick: return null
 		db.events=t.checkpoint.events
 		if db._evaluate(t.checkpoint.tick).is_empty(): return null
+	if not _consistent(t,a): return null
 	db.checkpoint=t.checkpoint
 	db.tick=t.tick
 	db.events=t.events
