@@ -4,6 +4,7 @@ extends RefCounted
 const Ledger=preload("ledger.gd")
 var source:Ledger
 var frame:=-1
+var _rebind_serial:=0
 
 func bind(db:Ledger):
 	source=db
@@ -51,7 +52,9 @@ func mark_surface(world):
 # Keep environmental history owner-local. Only a *whole* checkpoint resets
 # unloaded reservoirs. A targeted restore never applies this projection.
 func rebind(world,climate,rewound:=false):
+	_rebind_serial+=1
 	var clock=climate.clock
+	clock.rebind_draining=false
 	var air=climate.state
 	var snapshot=world.extra_fields.get(CLOCK_KEY)
 	if rewound and snapshot is Dictionary and snapshot.get("version")==1 and snapshot.get("tick")==source.tick and snapshot.get("fields") is Dictionary:
@@ -81,8 +84,49 @@ func rebind(world,climate,rewound:=false):
 		elif city.xinhai: city.line.sky.select(air.preset_for(2))
 		elif not city.night_city: climate.weather.set_weather(air.preset_for(0))
 		world.batch_depth-=1
-	# Atlas time belongs to the same timeline. Let Clock project a positive
-	# gap once on the next field update, including any intervening fronts.
+	# A returning Atlas player must receive the bounded catch-up before
+	# Climate samples the old foreground weather. No intermediate save.
 	if rewound or clock.seconds>seconds():
 		clock.seconds=seconds()
 		clock.data.seconds=clock.seconds
+	elif seconds()-clock.seconds>.1:
+		_rebind_gap(world,climate,0.)
+		if not climate.scene.districts.active and seconds()-clock.seconds>.1:
+			clock.rebind_draining=true
+			_schedule_rebind(world,climate)
+
+func _rebind_gap(world,climate,foreground:float):
+	var city=climate.scene.districts
+	var zone:=3 if city.night_city else (2 if city.xinhai else (1 if city.aurelia else 0))
+	var clock=climate.clock
+	var air=climate.state
+	world.batch_depth+=1
+	if clock.advance(air,zone,world.progress.get("aurelia_night")==true,foreground,true):
+		clock.cycle_coast(climate.scene,zone)
+		clock.cycle_fronts(climate,zone)
+	air.evening=zone==1 and world.progress.get("aurelia_night")==true
+	air.step(zone,air.preset_for(zone),0.)
+	world.batch_depth-=1
+
+# Clock can have more than one bounded slice of Atlas debt. On an inactive
+# chart, Climate deliberately suppresses its normal automatic front switch.
+# Publish exactly one debt slice before the next _process reads the mode.
+# Weak refs and serial invalidate the callback on exit/reload/rewind.
+func _schedule_rebind(world,climate):
+	climate.get_tree().process_frame.connect(_continue_rebind.bind(weakref(world),weakref(climate),_rebind_serial),CONNECT_ONE_SHOT)
+
+func _continue_rebind(world_ref:WeakRef,climate_ref:WeakRef,serial:int):
+	if serial!=_rebind_serial or not source:return
+	var world=world_ref.get_ref()
+	var climate=climate_ref.get_ref()
+	if not is_instance_valid(world) or not is_instance_valid(climate) or not climate.is_inside_tree():return
+	var clock=climate.clock
+	if climate.scene.districts.active or seconds()-clock.seconds<=.1:
+		clock.rebind_draining=false
+		return
+	var foreground:=0. if climate.scene.transit.opened else clampf(climate.get_process_delta_time(),0.,.5)
+	_rebind_gap(world,climate,foreground)
+	if seconds()-clock.seconds>.1:
+		_schedule_rebind(world,climate)
+	else:
+		clock.rebind_draining=false
