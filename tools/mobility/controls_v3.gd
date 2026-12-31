@@ -26,10 +26,11 @@ func _run():
 	game.command(KEY_E)
 	for i in 70: game.move(1./60.)
 	for flip in [true,false]:
+		pad.O.values.left=int(flip)
 		pad.stick_on_right = flip
 		for scale in 3:
 			car.velocity = 0.
-			pad.scale_id = scale
+			pad.O.values.button_scale = [90,100,110][scale]
 			pad.refresh()
 			find_button(pad,KEY_L)
 			find_button(pad,pad.GEAR)

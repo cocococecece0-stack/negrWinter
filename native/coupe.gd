@@ -14,6 +14,7 @@ var report_clock:=0.
 var coach: Coach=Coach.new()
 var spec: Dictionary=Coach.GT
 var handling := Handling.new()
+var walkers:=preload("transport/vehicle_registry/walkers.gd").new()
 var surface := Handling.Road.ASPHALT
 var road_contact := Handling.Road.ASPHALT
 var climate: Node
@@ -57,6 +58,12 @@ var approach := 0.
 var pedals: Array[Node3D] = []
 var passage_side := 0
 
+func _enter_tree():
+	walkers.watch(get_tree())
+
+func _exit_tree():
+	walkers.detach(get_tree())
+
 func clear_segment(a: Vector3, b: Vector3) -> bool:
 	var count := maxi(1,ceili(a.distance_to(b)/.18))
 	for i in count+1:
@@ -64,6 +71,7 @@ func clear_segment(a: Vector3, b: Vector3) -> bool:
 	return true
 
 func corridor(side: int, start: Vector3, entering: bool) -> PackedVector3Array:
+	walkers.scan(global_position,0.)
 	var seat_z: float = spec.seat.z-.064
 	var sill := to_global(Vector3(1.38*side,0,.49+seat_z))
 	var step := to_global(Vector3(1.87*side,0,.72+seat_z))
@@ -212,7 +220,8 @@ func workshop(request:String)->bool:
 
 func status() -> Dictionary:
 	return {"vehicle_id":registry.active,"condition":registry.current.duplicate(),"cabin":coach.cabin.snapshot(coach),"id":spec.key,"name":spec.name,"speed_mps":velocity,"heading_rad":heading,"occupied":occupied,
-		"surface":road_contact,"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"boot_open":hold.amount,"latched":not swinging and not coach.extended() and hold.key.is_empty(),
+		"motor_on":handling.motor_on,"rpm":handling.rpm,"slip_rad":handling.slip,"gear":handling.gear,
+		"yielding":handling.yielding,"grip":maxf(0.,handling.traction),"surface":road_contact,"handbrake":handbrake,"high_beam":high_beam,"door":swinging,"boot_open":hold.amount,"latched":not swinging and not coach.extended() and hold.key.is_empty(),
 		"case_strapped":strapped,"tray":coach.travel,"braking":handling.braking,"lamps":head[0].visible,
 		"steering":steering,"wet":damp,"cockpit":cockpit,"can_exit":occupied and not swinging and absf(velocity)<=.12 and
 		(not corridor(-1,position,false).is_empty() or not corridor(1,position,false).is_empty())}
@@ -301,6 +310,7 @@ func configure(world):
 
 
 func blocked(pos: Vector3, radius: float = 1.04) -> bool:
+	if walkers.blocks(pos,radius): return true
 	if convoy and convoy.occupied_at(pos,Vector3.RIGHT,Vector3.BACK,radius,radius): return true
 	for entry in city.solids:
 		if not entry[1].visible:
@@ -355,6 +365,7 @@ func park():
 
 func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false):
 	if dt<=0.: return
+	walkers.scan(global_position,dt)
 	if occupied:
 		var key := Input.is_physical_key_pressed(KEY_L)
 		if key and not last_l: focus_lamps(not high_beam)
@@ -369,6 +380,7 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 		registry.finish(self)
 	road_contact = Handling.surface_at(climate,global_position,wet,surface)
 	var road := road_contact
+	handling.yielding=false
 	var steps := maxi(1,ceili(dt*60.-.00001))
 	for i in steps:
 		var old := velocity
@@ -385,7 +397,9 @@ func step(dt: float, direction: Vector3, brake: bool, boost: bool, wet := false)
 	for blade in blades: blade.rotation.z = -.557*(1.-cos(sweep))
 	gauge.rotation.z = 2.18-4.36*absf(velocity)/28.
 	tail_material.emission_energy_multiplier = 3.0 if handling.braking else 1.4
-	if occupied: audio.road(self,velocity,handling.braking,road==Handling.Road.RAIN,dt,spec.key=="vector")
+	if occupied:
+		if handling.motor_on: audio.road(self,velocity,handling.braking,road==Handling.Road.RAIN,dt,spec.key=="vector")
+		elif audio.active: audio.silence()
 	coach.sync(dt)
 	registry.advance(self,global_position.distance_to(start),dt)
 	interior.sync(self,dt)

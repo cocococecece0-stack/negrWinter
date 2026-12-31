@@ -6,6 +6,13 @@ const GRIP := [1., .74, .56, .34]
 const HEIGHT := .445
 const RADIUS := .438
 var road_query:=Callable()
+var motor_on:=false
+var rpm:=0.
+var gear:=0
+var idle_time:=0.
+var yielding:=false
+var traction:=-1.
+var _shift_lock:=0.
 var pedal := 0.
 var slip := 0.
 var yaw_rate := 0.
@@ -29,6 +36,13 @@ static func surface_at(climate, at: Vector3, wet: bool, fallback: Road) -> Road:
 	return Road.RAIN if wet and fallback==Road.ASPHALT else fallback
 
 func reset():
+	motor_on=false
+	rpm=0.
+	gear=0
+	idle_time=0.
+	_shift_lock=0.
+	yielding=false
+	traction=-1.
 	pedal = 0.
 	slip = 0.
 	yaw_rate = 0.
@@ -109,6 +123,32 @@ static func sweep_body(car, travel: Vector3, turn: float) -> float:
 	# Leave room for float precision and steering away on the next step.
 	return maxf(0.,fraction-.002/maxf(.001,travel.length()+radius*absf(turn)))
 
+# Stop/start uses existing pedals. This state is intentionally transient:
+# the registry restores a braked chassis, never held input or stored torque.
+func _engine(car,dt:float,speed:float,request:float,brake:bool):
+	if speed<.05 and brake and absf(request)<.04: idle_time+=dt
+	else: idle_time=0.
+	motor_on=car.occupied and not car.swinging and idle_time<3.5
+	_shift_lock=maxf(0.,_shift_lock-dt)
+	var target:=0.
+	if not motor_on:
+		gear=0
+	elif car.spec.key=="vector":
+		gear=-1 if car.velocity<-.05 else 1
+		target=speed*9.*60./(TAU*car.spec.radius)
+	else:
+		if car.velocity<-.05 or (speed<.05 and request<0.): gear=-1
+		elif speed<.5 or gear<=0: gear=1
+		var shaft:float=speed*60./(TAU*car.spec.radius)
+		const REDUCTION:=[0.,13.6,8.7,5.9,4.15,3.23]
+		if gear>0 and _shift_lock<=0.:
+			var before:=gear
+			if shaft*REDUCTION[gear]>4100. and gear<5:gear+=1
+			elif shaft*REDUCTION[gear]<1700. and gear>1:gear-=1
+			if before!=gear:_shift_lock=.31
+		target=maxf(820.+380.*absf(pedal),shaft*REDUCTION[absi(gear)])
+	rpm=lerpf(rpm,minf(6800.,target),1.-exp(-dt*11.))
+
 func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: Road):
 	var grip: float = GRIP[road]*car.spec.get("grip",1.)
 	# Winter tyres keep their advantage off dry tarmac only.
@@ -122,16 +162,22 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	# stopped until release, with no reversal through zero.
 	rear_lock = move_toward(rear_lock,float(car.handbrake),dt*(6. if car.handbrake else 3.5))
 	braking = brake or car.handbrake or request*old < -.075
-	var demand := 0. if braking else request*(.36+.64*absf(request))
+	_engine(car,dt,speed,request,braking)
+	var demand := 0. if braking or yielding or (car.occupied and not motor_on) else request*(.36+.64*absf(request))
 	pedal = lerpf(pedal,demand,1.-exp(-dt*(22. if braking else 12.)))
 	var top := (27. if boost else 20.) if pedal>=0. else 7.
 	var mass: float = car.spec.mass/1580.
 	var front: float = car.spec.drive
 	top *= .57+.43*car.spec.power
 	var target := 0. if braking else pedal*top
+	# Smooth the tyre response on a wet/dry boundary, but start on the
+	# actual contact and keep the same substeps for the two input rates.
+	traction=grip if traction<0. or speed<.1 else lerpf(traction,grip,1.-exp(-dt*13.))
+	grip=traction
 	var acceleration := 10.4-4.3*clampf(speed/top,0.,1.)
 	acceleration *= car.spec.power/pow(mass,.32)
 	acceleration *= 1.-absf(front-.5)*(1.-grip)*.39
+	if not braking and _shift_lock>.20: acceleration*=.79
 	if braking:
 		acceleration = 12.8*car.spec.get("brake",1.)/pow(mass,.23)
 		if car.handbrake and not brake: acceleration *= .53
@@ -146,14 +192,22 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	yaw_target *= 1.+.31*rear_lock*smoothstep(2.,8.,speed)
 	yaw_rate = lerpf(yaw_rate,yaw_target,1.-exp(-dt*(5.+8.*grip)/sqrt(mass)))
 	var slide := maxf(0.,1.-grip)*.34+.28*rear_lock+(.15 if braking else .018)
+	# Countersteering and releasing the rear lock progressively restore
+	# lateral grip. Never snap the heading or zero the car's forward speed.
+	var catch:=smoothstep(.04,.22,absf(slip))*maxf(0.,signf(slip)*turn)*(1.-rear_lock)
 	var angle := -yaw_rate*slide*(1.+(.28-front)*.41)*smoothstep(2.,12.,speed)
-	slip = lerpf(slip,clampf(angle,-.245-.118*rear_lock,.245+.118*rear_lock),1.-exp(-dt*(4.+7.*grip)))
+	slip = lerpf(slip,clampf(angle,-.245-.118*rear_lock,.245+.118*rear_lock),1.-exp(-dt*(4.+7.*grip+6.*catch)))
+	yaw_rate*=exp(-dt*catch*2.4)
 	var yaw: float = car.heading+yaw_rate*dt if speed>.05 else car.heading
 	var rear := Vector3(sin(yaw),0,cos(yaw))
 	var right := Vector3(rear.z,0,-rear.x)
 	var next: Vector3 = car.position-(rear*cos(slip)+right*sin(slip))*v*dt
+	var walker_limit:=1.
+	if not car.walkers.nearby.is_empty():
+		walker_limit=car.walkers.passage(car.global_position,next-car.position,car.heading,yaw-car.heading,car.spec.extent)
+	yielding=yielding or walker_limit<1.
 	if road_query.is_valid():
-		if road_query.call(next-car.position,yaw):
+		if not yielding and road_query.call(next-car.position,yaw):
 			car.heading=yaw
 			car.wheel_roll=fposmod(car.wheel_roll+v*dt/car.spec.radius,TAU)
 		else:
@@ -166,6 +220,7 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 		var fraction := 1.
 		if absf(next.x)>1075. or absf(next.z)>1075.: fraction = 0.
 		elif travel.length_squared()>0. or turn_delta!=0.: fraction = sweep_body(car,travel,turn_delta)
+		fraction=minf(fraction,walker_limit)
 		car.position += travel*fraction
 		car.heading += turn_delta*fraction
 		car.wheel_roll = fposmod(car.wheel_roll+v*dt*fraction/car.spec.radius,TAU)

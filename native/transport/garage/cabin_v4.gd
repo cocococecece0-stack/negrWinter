@@ -112,7 +112,8 @@ func snapshot(coach)->Dictionary:
 		"occupied":c.occupied,"cockpit":c.cockpit,"speed_mps":c.velocity,"steering":c.steering,
 		"door_side":int(c.swinging),"rear_travel_m":coach.travel,"case_strapped":c.strapped,
 		"shelter":coach.covered,"wet":c.damp,"film":coach.film,"wiper_rad":c.sweep,
-		"beam":c.high_beam,"brake":c.handling.braking,"surface":c.road_contact,
+		"motor_on":c.handling.motor_on,"rpm":c.handling.rpm,"gear":c.handling.gear,
+		"slip_rad":c.handling.slip,"yielding":c.handling.yielding,"beam":c.high_beam,"brake":c.handling.braking,"surface":c.road_contact,
 		"seat_m":c.spec.seat,"eye_m":c.spec.eye,"wheel_m":c.spec.column,"hinge_m":c.spec.hinge}
 
 func sample(coach,dt:float):
@@ -128,8 +129,8 @@ func sample(coach,dt:float):
 	if tick==last_tick:return
 	last_tick=tick
 	elapsed+=dt
-	var current:=[c.occupied,c.swinging,coach.covered,c.damp and not coach.covered,c.high_beam]
-	var labels:=[&"seat",&"door",&"cabin_shelter",&"wiper",&"beam"]
+	var current:=[c.occupied,c.swinging,coach.covered,c.damp and not coach.covered,c.high_beam,c.handling.motor_on]
+	var labels:=[&"seat",&"door",&"cabin_shelter",&"wiper",&"beam",&"ignition"]
 	for i in labels.size():
 		if last and last[i]!=current[i]:publish(coach,labels[i])
 	last=current
