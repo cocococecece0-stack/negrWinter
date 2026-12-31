@@ -43,7 +43,9 @@ func publish(entries:Array,places:Array,closures:Array) -> bool:
 	if not feed.publish(entries,places,closures): return false
 	if field:
 		host.chart.dirty=true
-		host.chart.gps.closures=feed.closures
+		host.chart.gps.closures=feed.closures.duplicate()
+		var core=game.get_node_or_null("CausalWorld")
+		if core: core.changed=true
 		host.chart.gps.version+=1
 		host.sync()
 	else:

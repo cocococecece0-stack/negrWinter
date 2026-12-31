@@ -8,6 +8,7 @@ var sandbox_run := false
 var leaving := false
 var save_slot := "slot_01"
 var world: Node
+var causal
 var structure: Node3D
 var interiors: Node3D
 var device_ids: Array[String] = []
@@ -118,6 +119,8 @@ func _ready() -> void:
 	var campaign := preload("res://native/campaign/director.gd").new()
 	campaign.name = "Campaign"
 	add_child(campaign)
+	causal=preload("core/causal_v4/runtime.gd").new()
+	causal.install(self,false)
 	hud.configure(player, mission, structure, interiors)
 	if touch_controls.overlay: world.state_changed.connect(touch_controls.overlay.chart.watch)
 	_refresh_status()

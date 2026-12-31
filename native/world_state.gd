@@ -141,6 +141,7 @@ func rewind_object(object_id: String) -> bool:
 			before_rewind.emit(&"object",[object_id])
 			states[object_id] = event["before"].duplicate(true)
 			_history_step(&"object",event)
+			if causal_enabled and event.has("causal_event"): causal.restore(event.causal_event)
 			events.remove_at(i)
 			_apply(object_id)
 			after_rewind.emit(&"object",[object_id])
@@ -167,6 +168,9 @@ func rewind_sector() -> bool:
 	if clearance.is_valid() and not clearance.call(delta): return false
 	before_rewind.emit(&"sector",delta.keys())
 	_history_step(&"sector",first)
+	if causal_enabled:
+		for e in events:
+			if e.has("causal_event") and e not in keep: causal.restore(e.causal_event)
 	keep.reverse()
 	events = keep
 	for id in delta: states[id] = delta[id].duplicate(true)

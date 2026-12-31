@@ -231,6 +231,14 @@ func update_actions(scene):
 				can_rewind = "Отмотать" in status
 				return
 	var id: String = p.aimed_id()
+	var core=scene.get_node_or_null("CausalWorld")
+	if core and core.live.has(id):
+		var order:Dictionary=core.get_projection("dispatch",id)
+		door="Осмотреть след"
+		if order: door="Осмотр · %s · %d с"%[core.Pulse.LABELS[order.team],order.seconds]
+		can_break=core.live[id].stage<3
+		can_rewind=not core.last_hit(id).is_empty()
+		return
 	can_break = scene.structure.nodes.has(id)
 	if scene.interiors.devices.has(id):
 		var info = scene.interiors.devices[id]

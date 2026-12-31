@@ -171,6 +171,7 @@ func aimed_id() -> String:
 	if not ray.is_colliding():
 		return ""
 	var hit: Object = ray.get_collider()
+	if hit and hit.has_meta("causal_zone"): return hit.get_meta("causal_zone")
 	for id in structure.nodes:
 		if structure.nodes[id] == hit:
 			return id
@@ -203,8 +204,25 @@ func toggle_panel() -> bool:
 	viewmodel.play_action("interact")
 	return true
 
+func zone_action(id:String,kind:String)->bool:
+	var core=get_parent().get_node_or_null("CausalWorld")
+	if not core or not core.live.has(id): return false
+	match kind:
+		"strike":
+			var result:Dictionary=core.strike(id)
+			if result.ok: viewmodel.play_action("break")
+			return result.ok
+		"inspect": return core.inspect(id)
+		"restore":
+			var last:String=core.last_hit(id)
+			if last.is_empty() or not core.restore_id(last).ok: return false
+			viewmodel.play_action("rewind")
+			return true
+	return false
+
 func interact_aimed() -> bool:
 	if driver: return driver.leave()
+	if zone_action(aimed_id(),"inspect"): return true
 	var yards=get_parent().get_node_or_null("Districts")
 	if yards and (yards.country.rail.interact() or yards.country.sites.use()): return true
 	var manager=get_parent().get_node_or_null("Districts")
@@ -223,6 +241,7 @@ func interact_aimed() -> bool:
 
 func damage_aimed() -> bool:
 	var id := aimed_id()
+	if zone_action(id,"strike"): return true
 	if structure.nodes.has(id):
 		last_breach = id
 		structure.damage_section(id, 100.0)
@@ -239,6 +258,7 @@ func rewind_target() -> String:
 	return aimed_id()
 
 func rewind_aimed() -> bool:
+	if zone_action(aimed_id(),"restore"): return true
 	if _city_action(true): return true
 	var id := rewind_target()
 	if structure.nodes.has(id) and world.states[id].get("destroyed", false):

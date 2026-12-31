@@ -21,6 +21,7 @@ var wallwalk = preload("res://native/wallwalk.gd").new()
 var focus:=preload("unified/focus.gd").new()
 var auto_glide = false
 var camera_ready = false
+var causal
 var quality: int = 0 if mobile else 1
 var music = AudioStreamPlayer.new()
 var start = Vector3(0, 0, 20)
@@ -288,6 +289,7 @@ func save_game():
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
 	Profiles.write(profile)
+	if causal: causal.flush()
 
 
 func setup():
@@ -384,6 +386,8 @@ func setup():
 		flying = false
 		yaw = car.heading
 		camera_ready = false
+	causal=preload("core/causal_v4/runtime.gd").new()
+	causal.install(self,true)
 	ready_to_play = true
 	if smoke and not args.has("--motion-demo"):
 		call_deferred("checks")
