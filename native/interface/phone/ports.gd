@@ -14,13 +14,17 @@ var model:={}
 var scope:={}
 var provider:Node
 var ledger:Node
+var scene:Node
+var fallback_region:=""
+var session_slot:=-1
 
 static func find_owner(scene:Node,group:String,method:String,version:String)->Node:
 	if not scene or not scene.is_inside_tree(): return null
 	for obj in scene.get_tree().get_nodes_in_group(group):
 		if obj!=scene and not scene.is_ancestor_of(obj): continue
-		if not obj.has_method(method) or obj.call(method)!=version: continue
-		return obj
+		if group=="causal_v4" and "ABI" in obj:
+			if obj.get("ABI")==version: return obj
+		elif obj.has_method(method) and obj.call(method)==version: return obj
 	return null
 
 static func region(h)->String:
@@ -29,10 +33,30 @@ static func region(h)->String:
 	if not h.host.scene.districts.active or current<0 or current>10: return "CORRIDORS"
 	return REGIONS[maxi(0,current-7)]
 
+func actual_slot()->String:
+	if is_instance_valid(ledger) and ledger.is_inside_tree() and "world" in ledger:
+		var w=ledger.get("world")
+		if is_instance_valid(w) and "save_slot" in w:
+			var key=str(w.get("save_slot"))
+			if key.is_valid_identifier() and key.length()<=48: return key
+	return S.slot(S.active)
+
+func actual_region()->String:
+	if is_instance_valid(ledger) and ledger.is_inside_tree() and ledger.has_method("current_region"):
+		var reported:String=str(ledger.call("current_region"))
+		if LABELS.has(reported): return reported
+	return fallback_region
+
+func current_scope()->bool:
+	return is_instance_valid(scene) and scene.is_inside_tree() and session_slot==S.active and actual_slot()==scope.get("slot") and actual_region()==scope.get("region_id")
+
 func refresh(h):
-	provider=find_owner(h.game,"wave4_ui","ui_abi",BRIDGE)
-	ledger=find_owner(h.game,"causal_v4","abi",ABI)
-	scope={"slot":S.slot(S.active),"region_id":region(h)}
+	scene=h.game
+	provider=find_owner(scene,"wave4_ui","ui_abi",BRIDGE)
+	ledger=find_owner(scene,"causal_v4","abi",ABI)
+	session_slot=S.active
+	fallback_region=region(h)
+	scope={"slot":actual_slot(),"region_id":actual_region()}
 	model={}
 	if provider and provider.has_method("ui_snapshot"):
 		var data=provider.ui_snapshot(scope.duplicate())
@@ -48,7 +72,7 @@ func offers(action:String,target:String)->bool:
 	return action in ALLOWED and not target.is_empty() and is_instance_valid(provider) and provider.has_method("ui_request") and action in model.get("actions",{}).get(target,[])
 
 func request(action:String,target:String,values:Dictionary={},confirmed:=false)->Dictionary:
-	if not offers(action,target) or not provider.is_inside_tree() or S.slot(S.active)!=scope.slot:
+	if not offers(action,target) or not provider.is_inside_tree() or not current_scope():
 		return {"status":"unavailable"}
 	if action in ["restore","sector","macro","checkpoint","travel"] and not confirmed:
 		return {"status":"rejected"}

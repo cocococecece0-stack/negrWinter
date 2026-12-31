@@ -5,6 +5,16 @@ var view:Camera3D
 var hidden:=[]
 var anchor:=Vector3.ZERO
 var pointer:=-1
+var zoom:=0
+var guides:=false
+const MAG:=[1.,1.5,2.]
+
+func magnification()->float: return MAG[zoom]
+func zoom_label()->String: return ["1×","1,5×","2×"][zoom]
+func change_zoom():
+	if not is_instance_valid(view) or not is_instance_valid(saved): return
+	zoom=(zoom+1)%MAG.size()
+	view.fov=rad_to_deg(2.*atan(tan(deg_to_rad(saved.fov)*.5)/magnification()))
 
 func start(h)->bool:
 	if view or not h.get_tree().paused: return false
@@ -67,6 +77,8 @@ func input(e:InputEvent)->bool:
 
 func stop():
 	pointer=-1
+	zoom=0
+	guides=false
 	if is_instance_valid(view):
 		if view.is_inside_tree() and view.current and is_instance_valid(saved) and saved.is_inside_tree(): saved.make_current()
 		view.queue_free()
