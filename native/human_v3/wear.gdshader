@@ -43,7 +43,9 @@ void vertex(){
 }
 void fragment(){
 	if(!FRONT_FACING) NORMAL=-NORMAL;
-	SPECULAR=.5;
+	// Textiles, skin and uncoated leather are dielectrics; reserve hard
+	// highlights for the actual hardware and cornea.
+	SPECULAR=.27;
 	vec3 rgb;
 	vec3 arm=vec3(1.,.73,0.);
 	vec3 n=vec3(.5,.5,1.);
@@ -55,21 +57,34 @@ void fragment(){
 		// Leave high-value trim, the shirt front and opaque buttons readable.
 		float ink=(1.-smoothstep(.26,.71,light))*(guild?.69:.38);
 		rgb=mix(rgb,light*(.3+2.6*dye),ink);
+		// Washed blue denim has studio highlights baked into its albedo.
+		// Keep the worn seams, but the light of a real scene must supply
+		// the bright highlight. Hue weighting leaves white shirts alone.
+		float peak=max(rgb.r,max(rgb.g,rgb.b));
+		float blue=smoothstep(.09,.36,(rgb.b-rgb.r)/max(peak,.01))*smoothstep(.015,.17,(rgb.g-rgb.r)/max(peak,.01));
+		float worn=OUTPUT_IS_SRGB?smoothstep(.38,.74,peak):smoothstep(.12,.51,peak);
+		rgb*=1.-.44*blue*worn;
 		if(!distant){
 			arm=texture(cloth_orm,st).rgb;
 			n=texture(cloth_gl,st).rgb;
-			arm.g=clamp(arm.g,.56,.92);
+			arm.g=clamp(.67+.83*(arm.g-.67),.64,.93);
 		}
 	}else if(lane==1){
 		rgb=distant?atlas(cells.y,st).rgb:texture(portrait,st).rgb;
-		arm.g=.53;
+		// The source portraits contain already-lit highlights. Keep their
+		// complexion and channel ratios, but roll off the baked brightest
+		// values so faces do not turn into a white mask beneath a lamp.
+		float peak=max(rgb.r,max(rgb.g,rgb.b));
+		float over=OUTPUT_IS_SRGB?smoothstep(.53,.91,peak):smoothstep(.245,.81,peak);
+		rgb*=1.-.28*over;
+		arm.g=.62;
+		SPECULAR=.22;
 		if(!distant){
 			arm=texture(portrait_orm,st).rgb;
 			// Keep a soft skin response. Do not give cheek planes the
 			// same specular lobe as the moist cornea.
-			arm.g=clamp(.54+(arm.g-.533)*2.6,.415,.71);
-			SPECULAR=.31;
-			normal_strength=1.17;
+			arm.g=clamp(.62+(arm.g-.533)*2.35,.48,.79);
+			normal_strength=1.34;
 			n=texture(portrait_gl,st).rgb;
 		}
 	}else if(lane>=2 && lane<=4){
@@ -81,11 +96,23 @@ void fragment(){
 		}
 		if(lane==2){
 			if(sample_kit.a<.37) discard;
+			// Hair atlas rows 0-1 are cuts, row 3 contains eyebrows.
+			// Studio shine is baked into the dark cuts. Roll it off
+			// without flattening blond and copper hair or silver dye.
+			vec2 cell=floor(st*4.);
+			if(cell.y<2. && cell.x!=1.){
+				float peak=max(rgb.r,max(rgb.g,rgb.b));
+				float gloss=OUTPUT_IS_SRGB?smoothstep(.16,.56,peak):smoothstep(.025,.30,peak);
+				rgb*=1.-.48*gloss;
+			}
 			rgb=mix(rgb,vec3(dot(rgb,vec3(.23,.68,.09))+.13),grey);
-			arm.g=clamp(arm.g-.11,.52,.78);
-			normal_strength=.72;
+			// Rough highlights follow the actual strands, not a polished
+			// helmet-shaped lobe over every cut or UV card.
+			arm.g=clamp(arm.g-.035,.66,.88);
+			SPECULAR=.19;
+			normal_strength=.85;
 		}else if(lane==3){
-			arm.g=clamp(arm.g-.31,.31,.59);
+			arm.g=clamp(arm.g-.22,.40,.72);
 		}else{
 			if(!distant){
 				vec2 eye=clamp((st*4.-vec2(2.,3.)-.0175)/.965+
@@ -96,7 +123,7 @@ void fragment(){
 				n=vec3(.5,.5,1.);
 				arm=vec3(.94,.145,0.);
 				SPECULAR=.36;
-			}else arm.g=.29;
+			}else{arm.g=.40;SPECULAR=.30;}
 		}
 	}else{
 		vec2 seam=st*vec2(2.8,1.25);
@@ -107,19 +134,20 @@ void fragment(){
 		}
 		rgb=(lane==5?piping:dye)*(.68+grain*2.2);
 		arm.g=clamp(.35+.63*arm.g,.68,.93);
-		if(lane==8){rgb=vec3(.022,.028,.035)*(.65+grain*2.1); arm.g=.53;}
+		if(lane==8){rgb=vec3(.022,.028,.035)*(.65+grain*2.1); arm.g=.66;}
 		if(lane==6){
 			// Burnished edges along both sides of the actual cut.
 			float edge=1.-smoothstep(.007,.035,min(st.x,1.-st.x));
 			rgb=vec3(.085,.036,.017)*(.83+1.3*grain+.37*edge);
-			arm.g=.54-.18*edge;
+			arm.g=.65-.16*edge;
 			normal_strength=.58;
 		}
 	}
 	ALBEDO=rgb;
 	AO=arm.r;
 	ROUGHNESS=arm.g;
-	METALLIC=arm.b;
+	// No metal in these UV lanes. Fasteners/brass are separate surfaces.
+	METALLIC=0.;
 	NORMAL_MAP=n;
 	NORMAL_MAP_DEPTH=normal_strength*(1.-smoothstep(7.,22.,length(VERTEX)));
 }

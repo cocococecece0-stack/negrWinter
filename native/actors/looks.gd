@@ -63,6 +63,7 @@ static func transfer(actor,unit:Node3D,primary:String)->bool:
 		part.visibility_range_end=jacket.visibility_range_end
 		if small:part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	unit.free()
+	actor.face.invalidate()
 	actor.rig.reset_bone_poses()
 	return true
 
