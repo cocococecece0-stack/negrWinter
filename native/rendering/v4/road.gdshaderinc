@@ -21,9 +21,17 @@ if(rv_road_contact && rv_near>0. && rv_top>.01) {
 	float rv_feet = (1.-smoothstep(.025,.29,dot(rv_dist.xz,rv_dist.xz)))*(1.-smoothstep(.04,.24,abs(rv_dist.y)))*rv_foot.w;
 	vec3 rv_delta=rv_p-rv_vehicle.xyz;
 	vec2 rv_ax=vec2(cos(rv_vehicle.w),-sin(rv_vehicle.w));
-	vec2 rv_car=vec2(dot(rv_delta.xz,rv_ax),dot(rv_delta.xz,vec2(-rv_ax.y,rv_ax.x)))/vec2(1.04,2.38);
-	float rv_body=(1.-smoothstep(.39,1.2,dot(rv_car,rv_car)))*(1.-smoothstep(.12,.45,abs(rv_delta.y)));
-	float rv_contact=max(rv_body,rv_feet);
+	vec2 rv_local=vec2(dot(rv_delta.xz,rv_ax),dot(rv_delta.xz,vec2(-rv_ax.y,rv_ax.x)));
+	vec2 rv_car=rv_local/max(vec2(.25),vec2(rv_chassis.x+.19,rv_chassis.w));
+	float rv_height=1.-smoothstep(.12,.45,abs(rv_delta.y));
+	float rv_body=(1.-smoothstep(.29,1.12,dot(rv_car,rv_car)))*rv_height;
+	// Two separable axle distances describe all four grounded tyres in
+	// the existing ground pass. The body shadow stays broad and soft;
+	// isolated points of contact give different models different stance.
+	vec2 rv_wheel=vec2(abs(abs(rv_local.x)-rv_chassis.x),
+		min(abs(rv_local.y-rv_chassis.y),abs(rv_local.y-rv_chassis.z)))/vec2(.185,.26);
+	float rv_tread=(1.-smoothstep(.08,1.28,dot(rv_wheel,rv_wheel)))*rv_height;
+	float rv_contact=max(max(rv_body*.88,rv_tread),rv_feet);
 	AO *= 1.-rv_contact*.36*rv_near;
 	ALBEDO *= 1.-rv_contact*.115*rv_near;
 }

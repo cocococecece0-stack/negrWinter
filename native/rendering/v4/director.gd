@@ -1,5 +1,5 @@
 extends Node
-## Scene-scoped. No input, script globals, timekeeping, saves or physics.
+## Scene-scoped. Only listens for cancellation. No gameplay input or saves.
 signal audio_cue(kind:StringName, at:Vector3)
 const HIGH = preload("mobile_high.tres")
 const ULTRA = preload("pc_ultra.tres")
@@ -10,7 +10,6 @@ var climate
 var quality
 var omit:=""
 var rewind:=0.
-var last_zone:=-1
 signal weather_changed(preset_id:String,blend_sec:float)
 signal wind_updated(vector:Vector3,strength:float)
 signal thunder_strike(delay_sec:float,world_pos:Vector3)
@@ -53,7 +52,7 @@ func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST or what==NOTIFICATION_APPLICATION_PAUSED: cancel()
 
 func echo_inspect(pos:Vector3):
-	if not photo.token: cue("echo",pos,pos)
+	if not photo.token and fx and omit!="effects": fx.start("inspect",pos,pos)
 
 func hold_rain(duration:float):
 	if is_finite(duration): frozen=clampf(duration,0.,14.)
@@ -76,7 +75,10 @@ func _signals():
 		var day=climate.daylight
 		if day.flash_edge and not edge:
 			thunder_strike.emit(maxf(0.,day.thunder_left),day.source+light.source.offset)
-			if not muted: cue("fork",day.source+Vector3.UP*63.,day.source)
+			if not muted:
+				cue("fork",day.source+Vector3.UP*63.,day.source)
+				if m.gold>.08:
+					cue("inspect",day.source,day.source)
 		edge=day.flash_edge
 
 var fx
@@ -96,7 +98,7 @@ func _ready():
 	light.source.bind(host)
 	var env:Environment=host.weather_environment.environment if climate else host.env
 	var sun:DirectionalLight3D=host.weather_sun if climate else host.sun
-	_capture(sun,"global_basis light_color light_energy light_specular shadow_bias shadow_normal_bias shadow_blur directional_shadow_mode directional_shadow_split_1 directional_shadow_split_2 directional_shadow_split_3 directional_shadow_blend_splits directional_shadow_max_distance")
+	_capture(sun,"sky_mode global_basis light_color light_energy light_specular shadow_bias shadow_normal_bias shadow_blur directional_shadow_mode directional_shadow_split_1 directional_shadow_split_2 directional_shadow_split_3 directional_shadow_blend_splits directional_shadow_max_distance")
 	_capture(env,"tonemap_mode tonemap_agx_white tonemap_exposure ambient_light_source ambient_light_color ambient_light_energy fog_enabled fog_mode fog_depth_begin fog_depth_end fog_depth_curve fog_sky_affect fog_density fog_light_color fog_light_energy fog_sun_scatter glow_intensity glow_bloom ssao_radius ssao_intensity adjustment_enabled adjustment_saturation")
 	if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
 		_capture(env.sky.sky_material,"sky_top_color sky_horizon_color ground_horizon_color ground_bottom_color sun_angle_max sun_curve sky_cover_modulate")
@@ -121,8 +123,13 @@ func configure(skip:String,diagnostic:String):
 func _added(n:Node):
 	if n is Node3D and host.is_ancestor_of(n): library.observe(n)
 
+func bind_projection(read_only:Callable):
+	light.source.provider=read_only
+	reset=true
+
 func present(hours:float,sky:String="",snap:=false):
-	light.transition=1.5
+	if not is_finite(hours): return
+	light.transition=1.5 if hours>=0. or sky!="" else -1.
 	light.hour=hours
 	light.forecast=sky
 	light.instant=snap
@@ -163,6 +170,11 @@ func _process(dt:float):
 	last_cam=cam.get_instance_id()
 	if photo.token and (changed or light.source.reset or (not climate and host.hp<=0.)): cancel()
 	if get_tree().paused and not photo.token and light.returning<=0.: return
+	if light.source.reset:
+		fx.stop_all()
+		frozen=0.
+		rewind=0.
+		edge=climate.daylight.flash_edge if climate else false
 	var jump:bool=reset or changed or light.source.reset or light.instant
 	light.apply(host,climate,dt,omit!="light",muted,cam.global_position,photo.data)
 	if zone!=light.source.region:
@@ -172,11 +184,14 @@ func _process(dt:float):
 		zone=light.source.region
 		jump=true
 	if light.chosen!=prior_id:
-		if light.chosen=="held_rain" and not photo.token: hold_rain(3.6)
+		if light.chosen=="held_rain" and zone in ["XINHAI","CORRIDORS"] and not photo.token: hold_rain(3.6)
 		prior_id=light.chosen
+	if omit!="light":
+		var key:DirectionalLight3D=host.weather_sun if climate else host.sun
+		if omit!="sky": key.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	sea.draw(self,cam,dt,jump)
 	reset=false
-	if not photo.token and not get_tree().paused: _signals()
+	if not photo.token and not get_tree().paused and light.returning<=0.: _signals()
 	frozen=move_toward(frozen,0.,dt)
 	rewind=move_toward(rewind,0.,dt*.95)
 	var foot:=Vector4.ZERO

@@ -87,6 +87,10 @@ func camera(base:Vector3,end:Vector3) -> Vector3:
 func apron(city,material:Material):
 	# Shared vertices along the four straight simulation edges. Successive
 	# rings taper into a non-square coast, foothills and mountain ridges.
+	var relief:=FastNoiseLite.new()
+	relief.seed=38821
+	relief.frequency=.0037
+	relief.fractal_octaves=3
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const N=256
@@ -102,6 +106,12 @@ func apron(city,material:Material):
 			var snow:=clampf(.45-.67*d.y,.12,1.)
 			var y:float=sin(13.*a+j*.72)*.27+sin(29.*a-j*.5)*.13+cos(41.*a+j)*.075
 			y=(.51+.38*bay+y)*radii[j]*snow*.47
+			# Separate headwalls from their talus and keep an exact continuous
+			# connection to the existing playable square on both sides.
+			if j>1 and j<radii.size()-1:
+				var weathered:float=relief.get_noise_2d(d.x*dist,d.y*dist)
+				var notch:float=absf(relief.get_noise_2d(d.x*1300.+31.,d.y*1300.-76.))
+				y+=smoothstep(60.,1270.,radii[j])*(weathered*204.-notch*92.)
 			if j==0: y=-.03
 			elif j==1: y=.12
 			elif j==radii.size()-1: y=-270.
@@ -113,6 +123,10 @@ func apron(city,material:Material):
 			for idx in [a0,a0+N,a1,a1,a0+N,a1+N]: st.add_index(idx)
 	st.generate_normals()
 	st.generate_tangents()
-	var rim=city.piece(st.commit(),material,Vector3.ZERO)
+	var face:=ShaderMaterial.new()
+	face.shader=preload("res://native/unified/alpine_apron.gdshader")
+	face.set_shader_parameter("bed",material.get_shader_parameter("rock"))
+	face.set_shader_parameter("grain",material.get_shader_parameter("normals"))
+	var rim=city.piece(st.commit(),face,Vector3.ZERO)
 	rim.name="SkylineApron"
 	rim.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

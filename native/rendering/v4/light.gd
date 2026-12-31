@@ -56,7 +56,9 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var h:=source.read(host,climate,eye,quality.day_seconds)
 	region=source.zone
-	if clock_source.is_valid(): h=clock_source.call()
+	if clock_source.is_valid():
+		var offered=clock_source.call()
+		if (offered is float or offered is int) and is_finite(offered): h=offered
 	if hour>=0.: h=hour
 	star_hour=fposmod(h,24.)
 	var a=climate.state if climate else null
@@ -91,6 +93,18 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var near_cloud:float=deck*(1.-smoothstep(0.,15.,absf(eye.y-cloud_height)))
 	air=air.lerp(Vector4(.18,0.,0.,.086),above)
 	var result:=solar(star_hour,region,air,wet,snow)
+	var weights=source.projection.get("region_weights")
+	if weights is Dictionary:
+		var total:=0.
+		for i in 4:
+			var value=weights.get(Source.Regions.IDS[i],0.)
+			if not (value is float or value is int) or not is_finite(value) or value<=0.: continue
+			var w:=minf(value,1.)
+			total+=w
+			var local:=solar(star_hour,i,air,wet,snow)
+			for k in ["top","edge","ambient","lamp","key","sun"]:
+				result[k]=lerp(result[k],local[k],w/total)
+		result.sun=result.sun.normalized()
 	var dark:float=result.phase
 	var event:String=record.event
 	var fields:bool=photo.get("fields",true)
@@ -110,7 +124,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.phase=dark*(1.-above)
 	result.exposure+=.042*roof-.082*above
 	result.fill+=.08*roof+.19*above
-	result.lamp=result.lamp.lerp(Color("ffcf85"),warm*.32)
+	result.lamp=result.lamp.lerp(Color("ffcf85"),warm*.32)*lerpf(.86,1.09,record.lamp)
 	result.merge({"wind":breeze,"gust":gust,"ice":frozen,"temp":temp,"deck":deck,"above":above,
 		"cloud":near_cloud,"hail":record.hail,"pollution":source.pollution,"density":record.density,
 		"aurora":aurora,"rainbow":rainbow,"halo":event_weight if event=="halo" else 0.,
@@ -118,7 +132,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 		"comet":event_weight if event=="shooting" else 0.,"fireflies":event_weight if event=="fireflies" else 0.,
 		"steam":event_weight if event=="steam" else 0.,"hold":event_weight if event=="hold" else 0.,
 		"gold":event_weight if event=="chrono" else 0.,"saturation":float(photo.get("saturation",1.)),
-		"under":float(source.projection.get("underwater",false))})
+		"under":float(source.projection.get("underwater",false)==true)})
 	return result
 
 func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictionary):
@@ -141,6 +155,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		for k in data:
 			var rapid:bool=k in ["above","deck","cloud","under"] or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.deck>.01 or mix_state.deck>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
+	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
 	wind=mix_state.wind
 	if not lights: return
@@ -197,7 +212,8 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		# a radiance update per frame during a steady local sky.
 		next_sky-=dt
 		var mixing:bool=climate and climate.daylight.time<3.
-		if next_sky<=0. or mixing or absf(sky.sky_top_color.r-m.top.r)>.027:
+		var delta:float=absf(sky.sky_top_color.r-m.top.r)+absf(sky.sky_top_color.b-m.top.b)+absf(sky.sky_horizon_color.g-m.edge.g)
+		if (next_sky<=0. and delta>.004) or mixing or delta>.055 or next_sky==0.:
 			next_sky=.17
 			sky.sky_top_color=m.top
 			sky.sky_horizon_color=m.edge

@@ -33,11 +33,16 @@ float billow(vec2 q) {
 }
 void fragment(){
 	float cloud=billow(field);
-	float shade=billow(field+sun.xz*17.);
-	float light=clamp(.52+(cloud-shade)*2.75,0.,1.);
+	// Finite difference along the actual sun gives broad, readable
+	// windward/leeward faces. Run a single lower-frequency sample for the
+	// long shadow rather than a new raymarch or another render target.
+	float shade=billow(field+sun.xz*44.);
+	float far_shade=texture(detail,(field+sun.xz*102.)*.00122+drift).r;
+	float light=clamp(.53+(cloud-shade)*2.8+(cloud-far_shade)*.47,0.,1.);
 	float peak=smoothstep(.29,.77,cloud);
 	vec3 dusk=mix(rim*.48,vec3(.49,.51,.666),high);
-	vec3 body=mix(dusk,vec3(1.12,.802,.64),high*light);
+	vec3 sunlit=mix(vec3(.825,.815,.813),vec3(1.10,.85,.67),.28+.72*max(sun.y,-sun.z*.12));
+	vec3 body=mix(dusk*(.92+.08*peak),sunlit,high*smoothstep(.16,.91,light));
 	float front=pow(max(dot(normalize(mat3(INV_VIEW_MATRIX)*(-VIEW)),sun),0.),3.);
 	vec3 silver=vec3(1.21,.73,.44)*(front*.76+.28)*smoothstep(.45,.65,cloud)*(1.-peak);
 	float edge=1.-smoothstep(visibility*.56,visibility*.935,distance_xz);
