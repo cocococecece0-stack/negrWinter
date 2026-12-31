@@ -18,6 +18,8 @@ const Onboard = preload("../onboard.gd")
 var spec: Dictionary
 var parts: Dictionary
 var lining: Material = ORMMaterial3D.new()
+var cockpit_finish:ShaderMaterial
+var cockpit_last_fuel:=-1.
 var instances: Array[MeshInstance3D]=[]
 var body_finish:=ShaderMaterial.new()
 var distant:=false
@@ -47,6 +49,9 @@ func _part(label: String,finish: Material,owner_node: Node3D):
 	owner_node.add_child(m)
 	instances.append(m)
 	return m
+
+func _exit_tree():
+	cabin.release_lens()
 
 func _process(dt: float):
 	clock-=dt
@@ -79,7 +84,15 @@ func build(vehicle,model: Dictionary):
 	add_child(live)
 	_read(false)
 	var mount: Array = MOUNTS[spec.key]
-	fabric = finish(Color(mount[3]),Color(mount[4]))
+	var dial:=Color(mount[4])
+	if spec.key=="pacific":dial=Color("eee3cc")
+	elif spec.key=="saloon":dial=Color("ffb66b")
+	fabric = finish(Color(mount[3]),dial)
+	if spec.key in ["pacific","saloon"]:
+		cockpit_finish=ShaderMaterial.new()
+		cockpit_finish.shader=preload("trim_reference.gdshader")
+		cockpit_finish.set_shader_parameter("profile",1 if spec.key=="saloon" else 2)
+		lining=cockpit_finish
 	_maps(false)
 	screen.shader = preload("res://assets/transport/road/fittings/rain.gdshader")
 	screen.set_shader_parameter("slope",spec.slope)
@@ -87,11 +100,11 @@ func build(vehicle,model: Dictionary):
 	screen.set_shader_parameter("wet",0.)
 	screen.set_shader_parameter("hinge",spec.blade)
 	if spec.has("trim_atlas"): lining = fabric
-	else: lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif not cockpit_finish: lining.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var reveal: String = "Reveal_"+spec.key
 	if parts.has(reveal):
 		_detail(reveal,live)
-		if not spec.has("trim_atlas"): lining.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if not spec.has("trim_atlas") and not cockpit_finish: lining.cull_mode = BaseMaterial3D.CULL_DISABLED
 	car.paint.cull_mode = BaseMaterial3D.CULL_DISABLED if parts.has(reveal) else BaseMaterial3D.CULL_BACK
 	# Preserve authored back-face visibility. All body panels share this one
 	# native PBR pass so damage splits and open doors keep the same finish.
@@ -151,7 +164,7 @@ func build(vehicle,model: Dictionary):
 	car.focus_lamps(false)
 	add_child(car.column)
 	car.column.position=spec.column
-	_part("Steer",car.rubber,car.column)
+	_part("Steer",cockpit_finish if cockpit_finish else car.rubber,car.column)
 	_instruments()
 	if spec.key=="courier": _hold()
 
@@ -200,7 +213,13 @@ func _detail(label: String, parent: Node3D, mat: Material = null) -> MeshInstanc
 	return m
 
 func _maps(far: bool):
-	if not spec.has("trim_atlas"):
+	if cockpit_finish:
+		var atlas:String=spec.get("atlas",spec.root)
+		cockpit_finish.set_shader_parameter("close_detail",not far)
+		cockpit_finish.set_shader_parameter("liner_diff",null if far else load(atlas+"liner.png"))
+		cockpit_finish.set_shader_parameter("liner_normal",null if far else load(atlas+"liner_gl.png"))
+		cockpit_finish.set_shader_parameter("liner_orm",null if far else load(atlas+"liner_orm.png"))
+	elif not spec.has("trim_atlas"):
 		var atlas: String = spec.get("atlas",spec.root)
 		lining.albedo_texture = load(atlas+"liner.png") if not far or spec.key!="pacific" else null
 		lining.normal_enabled = not far
@@ -278,7 +297,13 @@ func sync(dt: float):
 	var speed := clampi(roundi(absf(car.velocity)*3.6),0,999)
 	if last_speed!=speed:
 		fabric.set_shader_parameter("kmh",speed)
+		if cockpit_finish:cockpit_finish.set_shader_parameter("kmh",float(speed))
 		last_speed = speed
+	if cockpit_finish and not car.registry.current.is_empty():
+		var fuel:float=car.registry.current.fuel
+		if absf(fuel-cockpit_last_fuel)>.001:
+			cockpit_finish.set_shader_parameter("fuel",fuel)
+			cockpit_last_fuel=fuel
 	if car.damp or film>0.:
 		film = move_toward(film,1. if car.damp and not covered else 0.,dt*(1.4 if car.damp and not covered else .48))
 		screen.set_shader_parameter("wet",film)

@@ -8,6 +8,36 @@ var serial:=0
 var last_tick:=-1
 var elapsed:=0.
 static var ceramic:ArrayMesh
+var borrowed_lens:Camera3D
+var prior_fov:=59.
+var set_fov:=59.
+static func fov_for(key:String)->float:
+	return 62. if key=="saloon" else 60. if key=="pacific" else 59.
+
+func release_lens():
+	if is_instance_valid(borrowed_lens) and is_equal_approx(borrowed_lens.fov,set_fov):
+		borrowed_lens.fov=prior_fov
+	borrowed_lens=null
+
+func lens(coach,allow:bool):
+	# Touring owns its camera explicitly; only Atlas's own camera is borrowed.
+	# Do not replace the active phone/photo/rear camera or reposition the eye.
+	var car=coach.car
+	var host=car.get_parent()
+	var desired:=fov_for(car.spec.key)
+	if not allow or desired==59. or not is_instance_valid(host) or not "cam" in host:
+		release_lens()
+		return
+	var cam=host.get("cam")
+	if not is_instance_valid(cam) or coach.get_viewport().get_camera_3d()!=cam:
+		release_lens()
+		return
+	if borrowed_lens!=cam:
+		release_lens()
+		borrowed_lens=cam
+		prior_fov=cam.fov
+	set_fov=desired
+	cam.fov=set_fov
 
 static func vessel()->ArrayMesh:
 	if ceramic:return ceramic
@@ -88,6 +118,7 @@ func snapshot(coach)->Dictionary:
 func sample(coach,dt:float):
 	var c=coach.car
 	var allow:bool=c.occupied and not c.swinging and c.cockpit
+	lens(coach,allow)
 	if allow and not cup:install(coach)
 	if cup:
 		cup.visible=c.occupied and not coach.distant
