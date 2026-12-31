@@ -83,9 +83,17 @@ func context()->Dictionary:
 		if distance<best:
 			poi=id
 			best=distance
+	var venue:String=core.network.zones.get(poi,{}).get("venue","")
+	var active_device:=false
+	if region=="CORRIDORS":
+		var selected:int=host.districts.country.sites.selected
+		var field:String={0:"stove_v1",10:"lightwatch_v1",12:"echo_v1"}.get(selected,"")
+		if field:
+			poi="country.site."+str(selected)
+			active_device=core.world.progress.get(field,false)==true
 	var cat_ready:bool=home and host.player.life and host.player.life.encounters.notes.result("22") in ["dry","hatch"]
 	return {"cat_ready":cat_ready,"rest":home and core.can_rest(),"slot":core.world.save_slot,"region_id":region,"near":near,"home":home,"zone":zone,
-		"poi_id":poi,"photo":photo,"online":online,"weather":_weather(),"story":core.world.progress.get("return_ticket_v1",{})}
+		"poi_id":poi,"venue":venue,"active_device":active_device,"photo":photo,"online":online,"weather":_weather(),"story":core.world.progress.get("return_ticket_v1",{})}
 func _physics_process(_dt:float):
 	if not core or not core.db: return
 	var t:int=core.db.tick
@@ -115,6 +123,7 @@ func ui_snapshot(scope:Dictionary)->Dictionary:
 	var ctx:=context()
 	if scope.get("slot")!=ctx.slot or scope.get("region_id")!=ctx.region_id: return {}
 	var model:=life.snapshot(ctx)
+	model.postgame=ctx.story.get("episode")=="free" and not core.atlas
 	model.poi_id=ctx.poi_id
 	model.clock="%02d:%02d"%[posmod(12+core.db.tick/1800,24),core.db.tick%1800/30]
 	model.weather="Непогода" if ctx.weather.get(ctx.region_id,false) else "Спокойно"
@@ -187,7 +196,13 @@ func _street(active:Dictionary,weather:Dictionary,t:int):
 			if group==0: i=i*2+int(site.get_slice("/",2))
 			who="cit.%d.%03d"%[group,i]
 			active[who]=core.eye().distance_to(actor.global_position)
-		if not active.has(who) or active[who]>9. or cast.leases.has(site) or gestures.get(who,-1)>t: continue
+		# Citizens.select excludes leased actors. Yield our ambient pose
+		# before the player enters speaking range, including on a long frame.
+		if not active.has(who): continue
+		if active[who]<4.75:
+			if cast.leases.get(site,{}).get("owner")==&"living_v4": cast.release(site,&"living_v4")
+			continue
+		if active[who]>9. or cast.leases.has(site) or gestures.get(who,-1)>t: continue
 		var schedule:=life.pop.plan(who,t,weather)
 		var gesture:=&""
 		if schedule.activity=="shelter": gesture=&"adjust"
@@ -218,3 +233,39 @@ func _play_call(t:int):
 			chime.stream=preload("res://native/interior_world/sound.gd").voice(620.,.29,.72)
 			add_child(chime)
 		chime.play()
+
+func memories()->Array:
+	var pages:=[]
+	if core.atlas or not core.can_rest(): return pages
+	var zone:String=Homes.HOUSES.get(host.player.interior_world.zone,"")
+	if not zone: return pages
+	var db=core.db
+	var ticket:Dictionary=core.world.progress.get("return_ticket_v1",{})
+	var sequence:="%s.%d.%d.%d"%[zone,db.tick,db.seq,ticket.get("log",[]).size()]
+	pages.append({"id":"mark."+sequence,"button":"Запомнить","title":"Точка главы",
+		"body":"Сохранить состояние сектора, часы, знакомства и дом. Эта точка заменит прежнюю. Сюжетные ответы остаются в билете.",
+		"question":"Заменить точку Отката?"})
+	if not db.checkpoint.is_empty() and (db.tick>db.checkpoint.tick or db.events!=db.checkpoint.events):
+		var before:={}
+		for e in db.checkpoint.events: before[e.event_id]=true
+		var names:=[]
+		for w in Life.Book.PEOPLE:
+			for stage in ["meet","pair","home","wedding","child","age","trade","outing"]:
+				var entry:=life.event(w,stage)
+				if entry and not before.has(entry.event_id):
+					names.append(Life.Book.PEOPLE[w][0])
+					break
+		var people:=" · ".join(names)
+		pages.append({"id":"macro."+sequence,"button":"Вернуться","title":"Макро-Откат",
+			"body":"Отменятся изменения сектора, дома и встреч после точки. Уйдут незакреплённые вещи. Эхо, якоря и ответы в билете останутся."+(" Затронуты — "+people if people else ""),
+			"question":"Вернуться к точке главы?"})
+	if db.anchors.size()<Life.C.ANCHORS:
+		for region in Life.Neighborhood.TRADES:
+			var trade:Array=Life.Neighborhood.TRADES[region]
+			var id:String="gift."+trade[5]
+			var held:Dictionary=db.get_projection("item",id)
+			if held.get("value")==1 and not db.anchors.has(id):
+				pages.append({"id":"pin."+held.last,"gift":id,"button":"Закрепить","title":trade[1],
+					"body":trade[4]+" Предмет останется при Макро-Откате. Занято %d из %d мест."%[db.anchors.size(),Life.C.ANCHORS],
+					"question":"Занять постоянное место в Эхо?"})
+	return pages

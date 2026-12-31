@@ -95,6 +95,7 @@ func snapshot(ctx:Dictionary)->Dictionary:
 			var stage:int=age.get("amount",0)
 			row(m,"events",id+".album","Семейный альбом",Book.CHILD[stage])
 			if stage<3: card(m,"notes",w,"age","reply","Следующая глава семейного альбома","Перелистнуть к следующему возрасту. Изменится семейная история, не часы всего мира.","age",stage+1,[child,age],{"confirm":"Перейти к следующему возрасту?","button":"Перелистнуть"})
+	preload("res://data/living_v4/dialogue/roadbook.gd").offer(self,m,ctx)
 	Home.domestic(self,m,ctx,partner)
 	Neighborhood.business(self,m,ctx)
 	var keeps:={}

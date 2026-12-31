@@ -384,7 +384,24 @@ func echo_options()->Array:
 		if text:
 			result.append({"id":event.event_id,"title":text,"body":"Прошло %d с из 12. Остальные события продолжатся. Свидетели могут сохранить воспоминание."%int((db.tick-event.tick)/60)})
 			break
+	var provider=get_node_or_null("Neighborhood")
+	if provider: result.append_array(provider.memories())
 	return result
+
+func _chapter_restore(id:String)->bool:
+	# Keep the native WorldState history observers, object clearance and
+	# campaign protections. Never restore db separately from the sector.
+	var before:=db.generation
+	if id.begins_with("mark."):
+		world.create_checkpoint()
+	elif id.begins_with("macro."):
+		world.restore_checkpoint()
+		if db.generation==before: return false
+	else: return false
+	if world.save_failed:
+		world.load_world()
+		return false
+	return true
 
 func echo_apply(id:String,timeline:String,location:String,confirmed:bool)->bool:
 	if timeline!=str(db.generation) or location!=current_region() or _writing or db.busy:return false
@@ -392,7 +409,12 @@ func echo_apply(id:String,timeline:String,location:String,confirmed:bool)->bool:
 	for row in echo_options():
 		if row.id==id:
 			if id=="trace":return replay_path()
-			return confirmed and restore_id(id,true).ok
+			if not confirmed: return false
+			if id.begins_with("pin."):
+				var previous:=_begin_write()
+				return _save_result({"ok":db.pin(row.gift)},previous).ok
+			if id.begins_with("macro.") or id.begins_with("mark."): return _chapter_restore(id)
+			return restore_id(id,true).ok
 	return false
 
 func _ghost_action(pose:Dictionary):

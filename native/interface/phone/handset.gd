@@ -129,8 +129,12 @@ func reader():
 		return
 	var ops:={}
 	if stream.size()>1: ops={"prev":"Раньше","next":"Дальше"}
+	if entry.has("new_slot"):
+		ops.next_cycle="Новый виток"
+		action_strip(ops)
+		return
 	if active=="echo" and entry.get("temporary",false):
-		ops.chrono="Пройти след" if entry.id=="trace" else "Откатить"
+		ops.chrono=entry.get("button","Пройти след" if entry.id=="trace" else "Откатить")
 		action_strip(ops)
 		return
 	for key in LABEL:
@@ -254,6 +258,9 @@ func choose(id:String):
 		if entry.get("confirm","")!="":
 			pending=entry.id
 			note=entry.confirm
+		elif active=="radio" and op in ["play","stop"]:
+			ports.tune(entry.id)
+			ports.refresh(h)
 		elif op=="restore":
 			pending=entry.id
 			note="Изменится выбранная зона. Продолжить?"
@@ -278,6 +285,10 @@ func choose(id:String):
 			"framing": lens.guides=not lens.guides
 			"zoom": lens.change_zoom()
 			"shoot": shoot(); return
+			"next_cycle":
+				if active!="notes" or not entry.has("new_slot"): return
+				pending=entry.id
+				note="Начать в пустом слоте? Текущий мир сохранится."
 			"delete":
 				pending=album.files[page_index]
 				note="Удалить снимок с устройства?"
@@ -290,14 +301,22 @@ func choose(id:String):
 					note="След уже исчез"
 				else:
 					pending=entry.id
-					note="Вернуть одно действие? Остальная история сохранится."
+					note=entry.get("question","Вернуть одно действие? Остальная история сохранится.")
 			"confirm":
 				if pending.is_empty(): return
 				if active=="gallery":
 					if not album.remove(pending): note="Снимок защищён"
 				elif active=="echo" and entry.get("temporary",false):
-					if ports.timeline_action(pending,true):return
+					if ports.timeline_action(pending,true):
+						if is_instance_valid(h) and h.visible and h.surface==self: h.close()
+						return
 					note="Действие уже недоступно"
+				elif pending==entry.id and entry.get("new_slot",-1)>=0:
+					var vacant:int=entry.new_slot
+					if ports.current_scope() and S.inspect(vacant).state=="empty" and vacant!=S.active and h.game.world.save_world():
+						h.load_slot(vacant,true)
+						return
+					note="Свободный слот изменился"
 				elif pending==entry.id and entry.get("confirm","")!="":
 					var options:Array=ports.model.actions.get(pending,[])
 					if options.size()==1:
