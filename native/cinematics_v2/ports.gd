@@ -8,6 +8,7 @@ var has_contacts:=false
 var has_impacts:=false
 var has_wings:=false
 var provider:WeakRef
+var atmosphere:WeakRef
 
 func _connect(source, event:String, handler:Callable) -> bool:
 	if not is_instance_valid(source) or not source.has_signal(event): return false
@@ -16,7 +17,7 @@ func _connect(source, event:String, handler:Callable) -> bool:
 	connections.append([weakref(source),event,handler])
 	return true
 
-func connect_live(film, motion=null, sockets=null):
+func connect_live(film, motion=null, sockets=null, weather=null):
 	detach()
 	owner=weakref(film)
 	epoch=film.generation
@@ -28,9 +29,13 @@ func connect_live(film, motion=null, sockets=null):
 		rig=weakref(sockets)
 		_connect(film,"pose",on_pose)
 	film.audio.use_contacts(not has_contacts)
+	if is_instance_valid(weather):
+		atmosphere=weakref(weather)
+		for id in ["weather_changed","wind_updated","thunder_strike","cloud_layer_crossed","cabin_shelter_changed"]:
+			_connect(weather,id,Callable(film.audio,id))
 
 func poll():
-	if provider and not provider.get_ref(): detach()
+	if (provider and not provider.get_ref()) or (atmosphere and not atmosphere.get_ref()): detach()
 	if rig and not rig.get_ref(): rig=null
 
 func live():
@@ -61,7 +66,10 @@ func detach():
 		if source and source.is_connected(item[1],item[2]): source.disconnect(item[1],item[2])
 	connections.clear()
 	var d=owner.get_ref() if owner else null
-	if d and is_instance_valid(d.audio): d.audio.use_contacts(true)
+	if d and is_instance_valid(d.audio):
+		d.audio.use_contacts(true)
+		d.audio.reset_external()
+	atmosphere=null
 	rig=null
 	has_contacts=false
 	has_impacts=false

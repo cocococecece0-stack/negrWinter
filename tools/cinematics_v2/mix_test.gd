@@ -63,5 +63,8 @@ func run():
 		assert(AudioServer.bus_count==old and get_node_count()==2)
 	cam.queue_free()
 	await process_frame
+	# Fixed ticks can outrun the Dummy mixer. Drain outside the measured case.
+	OS.delay_msec(220)
+	for i in 12: await process_frame
 	print("PASS mix")
 	quit()

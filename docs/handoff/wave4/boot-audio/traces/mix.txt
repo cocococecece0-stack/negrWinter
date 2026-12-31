@@ -1,0 +1,30 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+CABIN { "playing": 1, "loops": 3, "max": 8, "effects": 2, "starts": 3, "rejected": 0 } cutoff=1209.11218261719
+FOOT snow { "playing": 3, "loops": 2, "max": 8, "effects": 2, "starts": 4, "rejected": 0 }
+FOOT asphalt { "playing": 6, "loops": 2, "max": 8, "effects": 2, "starts": 4, "rejected": 0 }
+FOOT stone { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 4, "rejected": 1 }
+FOOT puddle { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 4, "rejected": 4 }
+FOOT wood { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 4, "rejected": 7 }
+FOOT metal { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 4, "rejected": 10 }
+FOG 0.9 cutoff=2054.85083007812
+MIX 0 { "playing": 8, "loops": 4, "max": 8, "effects": 2, "starts": 10, "rejected": 19 } room=0.13999992609024
+CABIN { "playing": 1, "loops": 3, "max": 8, "effects": 2, "starts": 4, "rejected": 0 } cutoff=1202.98168945312
+FOOT snow { "playing": 3, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 0 }
+FOOT asphalt { "playing": 6, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 0 }
+FOOT stone { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 1 }
+FOOT puddle { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 4 }
+FOOT wood { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 7 }
+FOOT metal { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 10 }
+FOG 0.9 cutoff=2054.85083007812
+MIX 1 { "playing": 8, "loops": 4, "max": 8, "effects": 2, "starts": 11, "rejected": 19 } room=0.13999992609024
+CABIN { "playing": 1, "loops": 3, "max": 8, "effects": 2, "starts": 4, "rejected": 0 } cutoff=1202.98168945312
+FOOT snow { "playing": 3, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 0 }
+FOOT asphalt { "playing": 6, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 0 }
+FOOT stone { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 1 }
+FOOT puddle { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 4 }
+FOOT wood { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 7 }
+FOOT metal { "playing": 8, "loops": 2, "max": 8, "effects": 2, "starts": 5, "rejected": 10 }
+FOG 0.9 cutoff=2054.85083007812
+MIX 2 { "playing": 8, "loops": 4, "max": 8, "effects": 2, "starts": 11, "rejected": 19 } room=0.13999992609024
+PASS mix

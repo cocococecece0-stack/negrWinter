@@ -560,7 +560,10 @@ func _live(dt:float):
 			serial+=1
 			audio.action_impact("door",game.car.position,.64,"car/"+str(serial))
 		was_open=game.car.swinging!=0
-		audio.space("cabin" if game.car.occupied else "street",game.car.swing)
+		var aperture:=0.
+		if game.car.swinging:
+			aperture=absf(game.car.leaves[game.car.swinging].rotation.y)
+		audio.space("cabin" if game.car.occupied else "street",aperture)
 		if not ports.has_contacts and game.grounded and not game.car.occupied and game.hero.legs.size()==2:
 			for i in 2:
 				var point:Vector3=game.hero.legs[i][2].global_position

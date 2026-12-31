@@ -1,0 +1,219 @@
+{
+  "revision": "f609a63d96274ab9995dfe4ef66483eadff6d8e9",
+  "dry_run": true,
+  "artifact": null,
+  "roots": {
+    "native/core/boot/BootShell.tscn": {
+      "files": 6,
+      "source": 45546,
+      "media": []
+    },
+    "native/main.tscn": {
+      "files": 362,
+      "source": 14988483,
+      "media": [
+        "assets/animations/courier_motion.tres",
+        "assets/architecture/blue_metal_plate_arm_1k.jpg",
+        "assets/architecture/brick_wall_006_arm_1k.jpg",
+        "assets/architecture/grey_plaster_arm_1k.jpg",
+        "assets/architecture_identity/streetworks.glb",
+        "assets/asphalt_02_diff_1k.jpg",
+        "assets/asphalt_02_nor_gl_1k.jpg",
+        "assets/asphalt_02_rough_1k.jpg",
+        "assets/aurelia_art/crossing_glyphs.svg",
+        "assets/blue_metal_plate_diff_1k.jpg",
+        "assets/blue_metal_plate_nor_gl_1k.jpg",
+        "assets/environment/redbrick.jpg",
+        "assets/environment/redbrick_normal.jpg",
+        "assets/grey_plaster_diff_1k.jpg",
+        "assets/grey_plaster_nor_gl_1k.jpg",
+        "assets/human_v3/actions.tres",
+        "assets/morozov/ash_relief_1k.jpg",
+        "assets/noctis/cargo.gdshader",
+        "assets/noctis/finish.gd",
+        "assets/noctis/flux.gdshaderinc",
+        "assets/noctis/irradiance.png",
+        "assets/noctis/kit.gd",
+        "assets/noctis/night.gdshader",
+        "assets/north/water_spots.jpg",
+        "assets/pbr_library/catalog.gd",
+        "assets/pbr_refinement/ashlar_diff_1k.jpg",
+        "assets/pbr_refinement/ashlar_nor_gl_1k.jpg",
+        "assets/people_v4/gestures.tres",
+        "assets/transport/door.ogg",
+        "assets/transport/road/fittings/blade.gdshader",
+        "assets/transport/road/fittings/contact.gdshader",
+        "assets/transport/road/fittings/finish.gdshader",
+        "assets/transport/road/fittings/rain.gdshader",
+        "assets/xinhai_world/library.gd"
+      ]
+    },
+    "native/morozov_destructible_demo.tscn": {
+      "files": 455,
+      "source": 16046514,
+      "media": [
+        "assets/animations/courier_motion.tres",
+        "assets/architecture/blue_metal_plate_arm_1k.jpg",
+        "assets/architecture/brick_wall_006_arm_1k.jpg",
+        "assets/architecture/grey_plaster_arm_1k.jpg",
+        "assets/architecture_identity/streetworks.glb",
+        "assets/asphalt_02_diff_1k.jpg",
+        "assets/asphalt_02_nor_gl_1k.jpg",
+        "assets/asphalt_02_rough_1k.jpg",
+        "assets/aurelia_art/crossing_glyphs.svg",
+        "assets/blue_metal_plate_diff_1k.jpg",
+        "assets/blue_metal_plate_nor_gl_1k.jpg",
+        "assets/environment/redbrick.jpg",
+        "assets/environment/redbrick_normal.jpg",
+        "assets/grey_plaster_diff_1k.jpg",
+        "assets/grey_plaster_nor_gl_1k.jpg",
+        "assets/human_v3/actions.tres",
+        "assets/human_v3/maps/look0.jpg",
+        "assets/human_v3/maps/look0_gl.jpg",
+        "assets/human_v3/maps/look0_orm.jpg",
+        "assets/human_v3/maps/trim_gl.jpg",
+        "assets/morozov/ash_relief_1k.jpg",
+        "assets/morozov_v3/registration.png",
+        "assets/noctis/cargo.gdshader",
+        "assets/noctis/finish.gd",
+        "assets/noctis/flux.gdshaderinc",
+        "assets/noctis/irradiance.png",
+        "assets/noctis/kit.gd",
+        "assets/noctis/night.gdshader",
+        "assets/north/water_spots.jpg",
+        "assets/pbr_library/catalog.gd",
+        "assets/pbr_refinement/ashlar_diff_1k.jpg",
+        "assets/pbr_refinement/ashlar_nor_gl_1k.jpg",
+        "assets/people_v4/gestures.tres",
+        "assets/transport/door.ogg",
+        "assets/transport/road/fittings/blade.gdshader",
+        "assets/transport/road/fittings/contact.gdshader",
+        "assets/transport/road/fittings/finish.gdshader",
+        "assets/transport/road/fittings/rain.gdshader",
+        "assets/xinhai_world/library.gd"
+      ]
+    }
+  },
+  "boot_lazy": [
+    [
+      "native/core/boot/credits.gd",
+      "native/core/boot/harbor.otf"
+    ],
+    [
+      "native/core/boot/entry.gd",
+      "native/interface/session.gd"
+    ],
+    [
+      "native/core/boot/live.gd",
+      "native/cinematics_v2/cutscene_director.gd"
+    ],
+    [
+      "native/core/boot/shell.gd",
+      "platform/ios_launch/compass-768.png"
+    ],
+    [
+      "native/core/boot/shell.gd",
+      "native/main.gd"
+    ]
+  ],
+  "problems": [],
+  "refs": {
+    "eager": 1140,
+    "lazy": 9429,
+    "families": 22,
+    "parent": 44
+  },
+  "uids": 975,
+  "textures": {
+    "mipmaps/generate=true": 424,
+    "path.etc2": 46,
+    "path.s3tc": 46,
+    "compress/high_quality=true": 357,
+    "path.astc": 357,
+    "path.bptc": 357,
+    "compress/normal_map=1": 85
+  },
+  "buckets": {
+    "core_shared": {
+      "source": 284742290,
+      "cache": 811560106,
+      "ios": 448732254,
+      "pc": 448732254
+    },
+    "city_aurelia": {
+      "source": 21108820,
+      "cache": 41768055,
+      "ios": 21144219,
+      "pc": 21144219
+    },
+    "city_morozov": {
+      "source": 44024605,
+      "cache": 138811789,
+      "ios": 71350829,
+      "pc": 71350829
+    },
+    "city_noctis": {
+      "source": 16560800,
+      "cache": 61264725,
+      "ios": 31204009,
+      "pc": 31204009
+    },
+    "city_xinhai": {
+      "source": 76015354,
+      "cache": 426193513,
+      "ios": 214028149,
+      "pc": 214028149
+    },
+    "audio_extra": {
+      "source": 1286003,
+      "cache": 1404468,
+      "ios": 1404468,
+      "pc": 1404468
+    },
+    "pc_ultra": {
+      "source": 92719754,
+      "cache": 54166697,
+      "ios": 54166697,
+      "pc": 54166697
+    },
+    "corridors": {
+      "source": 56463709,
+      "cache": 122565495,
+      "ios": 63317179,
+      "pc": 63317179
+    },
+    "excluded": {
+      "source": 1689412,
+      "cache": 1690082,
+      "ios": 1690082,
+      "pc": 1690082
+    },
+    "bootstrap": {
+      "source": 78805,
+      "cache": 36613,
+      "ios": 36613,
+      "pc": 36613
+    }
+  },
+  "duplicates": {
+    "50a4dda30875020c64385261aa7e00e2155b592302fa6794165f58fae73cbd2c": [
+      "assets/country/forest_ground_04_Diffuse.jpg",
+      "assets/environment/forest_ground.jpg"
+    ],
+    "9c3a0200e02ce40edffbbf9f5f623ef08ea9b1b7812b556182ec978f88887151": [
+      "assets/country/forest_ground_04_nor_gl.jpg",
+      "assets/environment/forest_ground_normal.jpg"
+    ],
+    "7709bf8cb11ed2519f5cc51d92f2c6087d7f28a802e47c20e90ba635f311975a": [
+      "assets/morozov_props/mobile/windscreen.obj",
+      "assets/morozov_props/pc/windscreen.obj"
+    ]
+  },
+  "totals": {
+    "source": 594689552,
+    "cache": 1659461543,
+    "ios": 907074499,
+    "pc": 907074499
+  },
+  "notes": "Source + alternative import inventory. Zero means no matching imported data. No PCK, installed size, VRAM or network bytes inferred."
+}
