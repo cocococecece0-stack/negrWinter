@@ -45,7 +45,7 @@ func flight():
 			key(KEY_Z,true)
 		await wait(2)
 		highest=maxf(highest,cam.global_position.y)
-		record_frame("flight")
+		if not args.has("--short") or i in range(20,44):record_frame("flight")
 	key(KEY_Z,false)
 	print("FLIGHT_FILM frames=",written," high=",highest," end=",cam.global_position)
 	assert(highest>120. and cam.global_position.y<82.)
@@ -75,7 +75,7 @@ func drive(repeat_run:=false):
 	assert(touch.handle_touch(stick))
 	for i in 105:
 		await wait(2)
-		record_frame("drive")
+		if not args.has("--short") or i in range(60,84):record_frame("drive")
 	touch.reset_touches()
 	print("DRIVE_FILM frames=",written," metres=",world.tour.metres-start," end=",world.tour.position)
 	assert(world.tour.metres-start>22. and car.velocity>0.)

@@ -255,6 +255,10 @@ func _reset():
 func borrow(next:String) -> bool:
 	if mode!="" or get_tree().paused or not is_inside_tree(): return false
 	if not lens.acquire(get_viewport().get_camera_3d(),45.): return false
+	var motion=game.get_node_or_null("MotionV2")
+	if motion and not motion.borrow_camera("film."+str(get_instance_id())):
+		lens.release()
+		return false
 	mode=next
 	var control=game.get_node("TouchControls") if story else game.ui
 	_reset()
@@ -274,7 +278,7 @@ func borrow(next:String) -> bool:
 	return true
 
 func _suspend(n:Node):
-	if n==self or n.is_in_group("causal_v4") or n.name in [&"MotionV2",&"MediaBudget"]: return
+	if n==self or n.name in [&"MotionV2",&"MediaBudget"]: return
 	var visible_layer:bool=n is CanvasLayer and n.visible
 	var bits:=int(n.is_processing())+2*int(n.is_physics_processing())+4*int(n.is_processing_input())+8*int(n.is_processing_unhandled_input())+16*int(visible_layer)
 	if bits:
@@ -296,6 +300,11 @@ func _restore(reason:String):
 	waiting=false
 	hand=-1
 	hold=0.
+	# Release the optical lock while the shot still owns the viewport.
+	# Then return exactly the camera that was active before the cut.
+	if is_instance_valid(game):
+		var motion=game.get_node_or_null("MotionV2")
+		if motion:motion.release_camera("film."+str(get_instance_id()))
 	lens.release()
 	if not event.is_empty():
 		pose.emit(1,"cancel","all",0.,event)

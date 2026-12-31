@@ -63,6 +63,7 @@ func play(name:String,marker:Node3D,kind:int):
 	assert(not film.present(name,marker,event,token))
 	assert(film.lens.camera.current)
 	await wait(220)
+	assert(film.lens.camera.current and film.game.get_node("MotionV2").borrowed)
 	assert(subtitles>lines)
 	film.seek(1.1)
 	var pose:Vector3=film.lens.camera.global_position
@@ -133,6 +134,9 @@ func test():
 	root.add_child(rails)
 	assert(rails.POI.size()==12 and rails.SHOTS.size()==12)
 	for vertical in [false,true]:
+		var prior_view:=root.get_camera_3d()
+		var motion=game.get_node("MotionV2")
+		assert(prior_view==game.cam or prior_view==motion.safety.proxy)
 		var saved:=Engine.time_scale
 		var bus:=AudioServer.is_bus_mute(0)
 		var sha:=OS.get_environment("W4_SHA")
@@ -140,7 +144,8 @@ func test():
 		var first:Transform3D=rails.last_pose
 		assert(rails.sample(2.) and first!=rails.last_pose)
 		rails.abort()
-		assert(game.cam.current and Engine.time_scale==saved and AudioServer.is_bus_mute(0)==bus)
+		print("CAMERA_RETURN ",game.cam.current," ",game.get_viewport().get_camera_3d()," times ",Engine.time_scale,"/",saved," sound ",AudioServer.is_bus_mute(0),"/",bus)
+		assert(not motion.borrowed and root.get_camera_3d()==prior_view and prior_view.current and Engine.time_scale==saved and AudioServer.is_bus_mute(0)==bus)
 	rails.queue_free()
 	await play("cloud_gate",game.hero,1)
 	await play("titan_forge",game.boss,2)
