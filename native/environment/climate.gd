@@ -171,7 +171,7 @@ func _process(dt: float):
 			if zone==Air.Region.CANAL: mode = city.line.sky.mode
 	state.evening = zone==Air.Region.COAST and city.chapter.night
 	state.step(zone,mode,dt)
-	if change: scene.world.end_batch()
+	if change and not bound: scene.world.end_batch()
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true
