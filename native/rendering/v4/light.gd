@@ -166,7 +166,12 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 			result.top=result.top.lerp(Color("314054"),.57)
 			result.fill*=.77
 	result.ambient=result.ambient.lerp(result.edge,.095)
-	result.fill*=lerpf(.87,.98,air.x)
+	result.fill*=lerpf(.92,1.02,air.x)
+	# Keep a coloured diffuse bounce at night. A near-black skyline alone
+	# loses wool, tyres and door reveals in sheltered areas on GLES.
+	result.fill+=.132*result.phase
+	result.ambient=result.ambient.lerp(Color("b4bed0"),.22*result.phase)
+	result.exposure+=.044*result.phase
 	result.energy*=lerpf(1.07,.89,air.x)
 	result.key=result.key.lerp(Color("ffcc84"),uplight*(.24+.61*breaks))
 	var weights=source.projection.get("region_weights")
@@ -259,7 +264,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES if RenderingServer.get_current_rendering_method()=="gl_compatibility" else Environment.TONE_MAPPER_AGX
 	env.tonemap_agx_white=12.
 	env.tonemap_exposure=m.exposure
-	if not climate: env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=m.ambient
 	env.ambient_light_energy=m.fill+flash*.23
 	env.fog_enabled=bool(preload("res://native/interface/options.gd").values.haze)
@@ -267,15 +272,15 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.fog_depth_begin=lerpf(52.,28.,m.air.w)
 	env.fog_depth_end=quality.horizon_metres*lerpf(1.,.6,m.air.w)*(1.-.43*m.milk-.105*m.coastal)
 	env.fog_depth_curve=1.62
-	env.fog_sky_affect=.28
-	env.fog_density=.36+.31*m.air.w+.21*m.milk+.085*m.coastal
+	env.fog_sky_affect=.19
+	env.fog_density=(.36+.31*m.air.w+.21*m.milk+.085*m.coastal)*(1.-.38*m.above)
 	env.fog_light_color=m.edge
 	env.fog_light_energy=.69+.1*m.coastal
 	env.fog_sun_scatter=.035
 	env.fog_depth_begin=lerpf(env.fog_depth_begin,1.,maxf(m.cloud,m.under))
 	env.fog_depth_end=lerpf(env.fog_depth_end,34.,maxf(m.cloud,m.under))
 	env.fog_density=lerpf(env.fog_density,.94,maxf(m.cloud,m.under))
-	env.fog_light_color=m.edge.lerp(Color("387687"),m.under)
+	env.fog_light_color=m.edge.lerp(m.top,.2*m.above).lerp(Color("387687"),m.under)
 	if original_adjustment.is_empty(): original_adjustment={"on":env.adjustment_enabled,"sat":env.adjustment_saturation}
 	var sat:=clampf(m.saturation,.25,1.4)
 	env.adjustment_enabled=original_adjustment.on or absf(sat-1.)>.005

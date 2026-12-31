@@ -14,10 +14,13 @@ const WATER = preload("water.gdshaderinc")
 const FACADE = preload("facade.gdshaderinc")
 const LEAVES = preload("foliage.gdshaderinc")
 const VEHICLE = preload("vehicle.gdshaderinc")
+const DEPOSIT = preload("res://native/country/deposit.gdshaderinc")
 const KIT = preload("res://native/architecture_identity/order.gdshaderinc")
 const CANAL = preload("res://native/xinhai_surfaces/water.gdshaderinc")
 const GT = preload("res://native/coupe.gd")
 const DOMAINS := {
+	"country/land":"outcrop","country/formation":"causeway","country/wayside":"station",
+	"country/uplands":"ridge","unified/alpine_apron":"apron","stone":"plaza",
 	"courier_surface":"sail",
 	"assets/transport/road/fittings/rain":"screen",
 	"assets/transport/road/fittings/finish":"cabin",
@@ -57,8 +60,45 @@ var road_bounds:=Vector4.ZERO
 var counts:={}
 var cache_keys:={}
 var scans:=0
+var surface_clock:=0.
+# The nearest three existing luminaires provide a broad specular return in
+# the same receiver pass. No shadow camera, texture allocation or light clone.
+var luminaires:={}
+var sockets:=PackedVector4Array([Vector4.ZERO,Vector4.ZERO,Vector4.ZERO])
+var spectra:=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
+var sampled_at:=Vector3.INF
+var read_at:=-1.
+var reflected:=0
+
+func reflections(light):
+	var eye:Vector3=light.source.address-light.source.offset
+	if light.seconds<read_at and eye.distance_squared_to(sampled_at)<9.:return
+	read_at=light.seconds+.192
+	sampled_at=eye
+	var ranges:=[1024.,1024.,1024.]
+	var anchors:=PackedVector4Array([Vector4.ZERO,Vector4.ZERO,Vector4.ZERO])
+	var tones:=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
+	reflected=0
+	for lamp:OmniLight3D in luminaires.values():
+		if not is_instance_valid(lamp) or lamp.light_energy<.024 or lamp.light_negative or not lamp.is_visible_in_tree():continue
+		var pos:=lamp.global_position
+		var d:=eye.distance_squared_to(pos)
+		if d>=ranges[2] or pos.y<eye.y-4.: continue
+		var k:=0 if d<ranges[0] else (1 if d<ranges[1] else 2)
+		for j in range(2,k,-1):
+			ranges[j]=ranges[j-1]
+			anchors[j]=anchors[j-1]
+			tones[j]=tones[j-1]
+		ranges[k]=d
+		var hue:=lamp.light_color.srgb_to_linear()
+		anchors[k]=Vector4(pos.x,pos.y,pos.z,minf(2.,lamp.light_energy)*clampf(lamp.omni_range*.16,.2,1.))
+		tones[k]=Vector3(hue.r,hue.g,hue.b)
+		reflected=mini(3,reflected+1)
+	sockets=anchors
+	spectra=tones
 
 func observe(node:Node):
+	if node is OmniLight3D:luminaires[node.get_instance_id()]=node
 	if node is MeshInstance3D or node is MultiMeshInstance3D:
 		queued.append(node)
 		if node is MeshInstance3D and (node.get_meta("street_asset","")=="power_box_01" or node.get_parent().get_meta("street_asset","")=="power_box_01"):
@@ -66,6 +106,7 @@ func observe(node:Node):
 	if node is GT: car=node
 
 func forget(node:Node):
+	if node is OmniLight3D:luminaires.erase(node.get_instance_id())
 	if not (node is MeshInstance3D or node is MultiMeshInstance3D): return
 	var id:=node.get_instance_id()
 	cabinets.erase(id)
@@ -93,6 +134,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	code=code.replace('#include "res://','#include "@').replace('#include "','#include "'+folder).replace(folder+'@',"res://")
 	code=code.replace('#include "res://native/architecture_identity/order.gdshaderinc"',KIT.code)
 	code=code.replace('#include "res://native/xinhai_surfaces/water.gdshaderinc"',CANAL.code)
+	code=code.replace('#include "res://native/country/deposit.gdshaderinc"',DEPOSIT.code)
 	var start:=code.find("void fragment")
 	var last:=code.rfind("}")
 	if start<0 or last<start or code.find("void light",start)!=-1: return null
@@ -120,17 +162,39 @@ func derive(src:Shader, domain:String) -> Shader:
 				uniform vec4 rv_joints;
 				uniform float rv_frost;
 				uniform bool rv_inside;"""
-			code=code.replace("swept(uv+vec2(hinge.x,0)),swept(uv-vec2(hinge.x,0))","swept(uv-rv_joints.xy),swept(uv-rv_joints.zw)")
+			# Keep the coach's exact swept() stroke and calibrated plane.
+			# Replace only the old stationary bead layer, never double draw it.
+			var start_beads:=code.find("if(wet>.001")
+			if start_beads<0 or not code.contains("float swept("):return null
+			code=code.left(start_beads)+"\n}"
 			tail+=PLANE.code
 		"cabin":
 			tail+="""
 				if(!alloy && code!=4 && code!=5 && code!=6 && code<10) {
-					NORMAL_MAP_DEPTH=cloth ? .77 : .29;
-					ROUGHNESS=clamp(.68+.235*orm.g,.774,.926);
-					SPECULAR=.274;
+					// Plastic and cloth use the actual trim atlas gradients.
+					vec2 weave=.00391+.49218*fract(st*3.27);
+					vec3 fine=textureGrad(nor_gl,cell+weave,dx*3.27,dy*3.27).rgb;
+					float pebble=clamp(length(fine.xy-.5)*3.4,0.,1.);
+					float closeTrim=1.-smoothstep(.78,2.75,length(VERTEX));
+					NORMAL_MAP.xy=clamp(grain.xy+(fine.xy-.5)*.48*closeTrim,vec2(.04),vec2(.96));
+					NORMAL_MAP_DEPTH=cloth ? .86 : .38;
+					if(cloth){
+						ALBEDO*=.92+.22*orm.r;
+						ROUGHNESS=clamp(.68+.24*orm.g+.055*pebble,.804,.954);
+					}else if(code==0){
+						ROUGHNESS=clamp(.44+.26*orm.g,.46,.69);
+					}else{
+						ALBEDO=mix(ALBEDO,vec3(.059,.063,.068)*(.74+pigment*.69),.86);
+						ROUGHNESS=clamp(.735+.17*orm.g+.042*pebble,.78,.92);
+					}
+					AO=mix(.55,1.,orm.r);
+					AO_LIGHT_AFFECT=.37;
+					SPECULAR=cloth ? .195 : .282;
+					// Broad diffuse spill from the instrument panel only at arm's length.
+					EMISSION+=ALBEDO*rv_tint*CityLightPhase*closeTrim*.158;
 				}
-				if(code>=10) EMISSION*=vec3(.83,.57,.22);
-				EMISSION/=1.+.29*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
+				if(code>=10) EMISSION*=vec3(1.36,.69,.204);
+				EMISSION/=1.+.252*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
 		"grass":
 			tail+="ROUGHNESS=mix(ROUGHNESS,.59,WorldWetness*.64); ALBEDO=mix(ALBEDO,vec3(.68,.715,.78),SnowCover*.31);"
 		"facade":
@@ -158,6 +222,16 @@ func derive(src:Shader, domain:String) -> Shader:
 				ALBEDO*=1.-.086*rv_film-.057*rv_deposit;
 				EMISSION/=1.+.38*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
 		"road","snow":
+			# The source shaders used the global reservoir, including during a
+			# local photo. Feed the existing scanned drainage and parcel returns
+			# from the interpolated visual front. No gameplay globals are written.
+			if domain=="road" and skip!="road":
+				code=code.replace("world_film.y","WorldWetness").replace("world_film.x","rv_air.y")
+				code=code.replace("TIME*1.84","rv_seconds*1.84").replace("TIME*1.99","rv_seconds*1.99")
+				code=code.replace("1.-.55*site.y*close_up","1.-.30*site.y*close_up")
+				code=code.replace("1.-.5*rim","1.-.17*rim").replace("site.x += .39*rim","site.x += .12*rim")
+				code=code.replace("site.z -= .23*rim","site.z += .08*rim")
+				code=code.replace("1.-.27*site.y*close_up","1.-.16*site.y*close_up")
 			head+=ROAD_INPUTS+"\n"+AURORA.code
 			if skip!="road": tail+=ROAD.code
 			else: tail+="float rv_top=smoothstep(.66,.94,rv_n.y); float rv_open=AO; float rv_near=1.-smoothstep(18.,52.,length(VERTEX)); float rv_grit=clamp(length(NORMAL_MAP.xy-.5)*4.,0.,1.);"
@@ -166,12 +240,13 @@ func derive(src:Shader, domain:String) -> Shader:
 				# remap. Preserve local hollows and the actual horizon gradient.
 				tail+="""
 				float xh_film=rv_wet*rv_near*rv_open;
-				float xh_sheet=xh_film*max(1.-smoothstep(.16,.54,rough),smoothstep(.42,.85,arm.r-.29*rv_grit)*.73);
+				float xh_sheet=xh_film*max(1.-smoothstep(.16,.46,rough),rv_basin*.79);
 				float xh_facing=clamp(dot(NORMAL,VIEW)+.31*(bump.x-.5),0.,1.);
 				float xh_edge=pow(1.-xh_facing,4.);
 				ROUGHNESS=mix(ROUGHNESS,.082+.041*rv_grit,xh_sheet);
 				ALBEDO*=1.-.24*xh_sheet;
-				EMISSION+=mix(horizon,zenith,xh_facing)*(.034+.46*xh_edge)*xh_sheet;
+				EMISSION+=mix(horizon,zenith,xh_facing)*(.045+.57*xh_edge)*xh_sheet;
+				NORMAL_MAP_DEPTH*=1.-.58*xh_sheet;
 				"""
 			if domain=="snow" and skip!="snow": tail+="\n"+SNOW.code
 			tail+="\n"+PAVING.code
@@ -188,7 +263,57 @@ func derive(src:Shader, domain:String) -> Shader:
 			code=code.replace("POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.);","point.xz+=clamp(WindVector,vec2(-14.),vec2(14.))*.004*(1.-UV.y)*sin(TIME*1.24+dot(point.xz,vec2(.075,.041))); POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.);")
 		"vehicle": tail+=VEHICLE.code
 		"cloth": tail+="ROUGHNESS=clamp(ROUGHNESS,.73,.93); SPECULAR=.265; METALLIC=0.;"
-		"bronze": tail+="EMISSION/=1.+.42*max(EMISSION.r,max(EMISSION.g,EMISSION.b)); SPECULAR=mix(.32,.47,METALLIC);"
+		"bronze":
+			tail+="""
+				if(kind>=13. && n.y>.72){
+					float wash=WorldWetness*near*smoothstep(.25,.74,orm.r);
+					float hollows=max(1.-smoothstep(.16,.54,ROUGHNESS),smoothstep(.36,.67,1.-AO));
+					ROUGHNESS=mix(ROUGHNESS,.116+.054*orm.r,wash*hollows);
+					ALBEDO*=1.-.16*wash;
+					vec3 echoRay=reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),rv_n);
+					EMISSION+=rv_return(rv_p,echoRay,.039+ROUGHNESS*.12)*wash*(.13+.36*hollows);
+				}
+				EMISSION/=1.+.33*max(EMISSION.r,max(EMISSION.g,EMISSION.b));
+				SPECULAR=mix(.41,.47,METALLIC);"""
+		"outcrop":
+			tail+="""
+				float rv_crag=(1.-smoothstep(.31,.84,normal.y))*(1.-.55*pack);
+				float rv_lay=dot(fold,vec3(.22,.34,.24));
+				float rv_lee=clamp(.44-dot(normal.xz,WindVector)*.045,0.,1.);
+				vec3 rv_deposit=vec3(.55,.625,.707)*(.76+.25*arm.r);
+				ALBEDO=mix(ALBEDO,rv_deposit,SnowCover*rv_lee*pack*.29);
+				ALBEDO*=1.-.11*pack-.092*rv_crag+.045*rv_lay;
+				NORMAL_MAP_DEPTH*=.83+.11*rv_crag;
+				ROUGHNESS=clamp(ROUGHNESS+.05*pack-.07*rv_crag*WorldWetness,.32,.962);
+				AO_LIGHT_AFFECT=.38;"""
+		"ridge":
+			tail+="""
+				float rv_shelf=smoothstep(.33,.89,rv_n.y);
+				float rv_firn=smoothstep(.34,.78,dot(cover,vec3(.22,.67,.11)));
+				ALBEDO*=mix(vec3(.67,.72,.81),vec3(.902,.933,.957),rv_shelf);
+				ALBEDO/=1.+.42*rv_firn*ALBEDO;
+				ALBEDO=mix(ALBEDO,vec3(.145,.175,.205),rv_firn*(1.-rv_shelf)*.55);"""
+		"apron":
+			tail+="""
+				float rv_exposed=clamp(.5+dot(n.xz,WindVector)*.062,0.,1.);
+				float rv_crack=smoothstep(.49,.74,bench+.18*(1.-n.y));
+				ALBEDO=mix(ALBEDO,basalt,rv_crack*(.22+.44*rv_exposed)*snow);
+				ALBEDO*=1.-snow*(.091+.14*rv_exposed);
+				AO=1.-.31*rv_crack;
+				AO_LIGHT_AFFECT=.44;"""
+		"station":
+			tail+="""
+				float rv_damp=WorldWetness*max(crust,.36+.37*max(rv_n.y,0.));
+				ALBEDO*=1.-.084*rv_damp;
+				ROUGHNESS=mix(ROUGHNESS,max(.18,ROUGHNESS*.74),rv_damp);
+				AO_LIGHT_AFFECT=.41;"""
+		"plaza","causeway":
+			tail+="""
+				float rv_low=(1.-smoothstep(.23,.58,ROUGHNESS))*smoothstep(.54,.94,rv_n.y);
+				vec3 rv_lens=reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),normalize(rv_n+vec3(NORMAL_MAP.x-.5,0.,NORMAL_MAP.y-.5)*.34));
+				EMISSION+=rv_low*WorldWetness*(rv_return(rv_p,rv_lens,.073)*.28+rv_horizon*.077);
+				ROUGHNESS=mix(ROUGHNESS,.117,rv_low*WorldWetness*(1.-METALLIC));
+				AO_LIGHT_AFFECT=.31;"""
 	if debug>0:
 		var output:String=DISPLAY.code
 		if domain in ["snow","road"] and skip!="road": output=output.replace("WorldWetness","rv_wet")
@@ -207,7 +332,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	if not keys.has("WorldWetness"): return null
 	var params:=[]
 	for prop in src.get_shader_uniform_list():
-		if prop.name in ["press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
+		if prop.name in ["centre","shift","beacon","press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
 			params.append(prop.name)
 	cache_keys[src]=params
 	variants[src]=built
@@ -327,6 +452,7 @@ func send(rec:Dictionary,key:StringName,value):
 func update(light,foot:Vector4,rewind:float,ice:float):
 	flush()
 	var data:Dictionary=light.mix_state
+	reflections(light)
 	var gt:bool=is_instance_valid(car) and car.is_inside_tree()
 	var axle:=Vector4(0,-999.,0,0)
 	var support:=Vector4(.8,-1.4,1.4,2.38)
@@ -347,9 +473,14 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			send(rec,"rv_frost",(1.-smoothstep(-20.,.2,data.temp))*(.62 if car.occupied else 1.))
 		if rec.domain=="cabin":
 			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
-		if rec.domain in ["snow","road","coat"]:
+		if rec.domain in ["snow","road","coat","water","bronze","causeway","plaza","screen"]:
+			send(rec,"rv_lamps",sockets)
+			send(rec,"rv_colors",spectra)
+			send(rec,"rv_horizon",data.edge)
+			send(rec,"rv_apex",data.top)
+		if rec.domain in ["snow","road","coat","screen","plaza","water","causeway"]:
 			send(rec,"rv_aurora",data.aurora)
-			send(rec,"rv_seconds",light.seconds)
+			send(rec,"rv_seconds",surface_clock)
 			send(rec,"rv_under",data.under)
 		if rec.domain=="trim":
 			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
@@ -387,6 +518,7 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			send(rec,"rv_chassis",support)
 
 func release():
+	luminaires.clear()
 	for id in links:
 		var node=instance_from_id(id)
 		if not is_instance_valid(node): continue

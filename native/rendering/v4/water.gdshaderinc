@@ -7,3 +7,9 @@ float rv_foam = (1.-smoothstep(.05,.82,rv_edge))*rv_crest*near_wave*(.24+.24*rv_
 ALBEDO=mix(ALBEDO,vec3(.43,.55,.52),rv_foam);
 ROUGHNESS=clamp(ROUGHNESS+rv_foam*.47+rv_air.y*.049,.091,.72);
 RADIANCE.rgb*=vec3(.92,.965,.982)*(1.-.24*rv_foam);
+// Use the wake-perturbed surface from the canal shader and retain
+// the authored reflected building ray, rather than tinting its silhouette.
+vec3 rv_mirror=reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),normalize(rv_n+vec3(slope.x,0.,slope.y)*.55));
+float rv_trough=1.-smoothstep(.035,.224,dot(ALBEDO,vec3(.26,.61,.13)));
+ALBEDO+=rv_trough*vec3(.017,.040,.049)*(.62+.36*(1.-CityLightPhase));
+EMISSION+=rv_return(rv_p,rv_mirror,.093)*near_wave*(.18+.22*CityLightPhase);

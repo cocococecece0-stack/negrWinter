@@ -239,6 +239,7 @@ func _process(dt:float):
 		var at:Vector3=p.global_position
 		if p.is_on_floor(): foot=Vector4(at.x,at.y-.81,at.z,1.)
 	if omit!="materials":
+		if not fx.hold and not get_tree().paused and not photo.token:library.surface_clock+=dt
 		library.update(light,foot,rewind,light.ice)
 	else: library.queued.clear()
 	fx.advance(dt,self)
