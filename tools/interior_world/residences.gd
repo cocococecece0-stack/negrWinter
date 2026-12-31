@@ -5,11 +5,34 @@ const Suite=preload("res://native/interior_world/homes/suite.gd")
 var resident
 var counts:=[]
 var visited_homes:=0
+var measure:bool="--measure" in OS.get_cmdline_user_args()
+
+func sample(tag:String):
+	if not measure: return
+	if DisplayServer.get_name()=="headless":
+		check(false,"--measure needs a renderer")
+		return
+	for j in 3:
+		RenderingServer.force_draw(false)
+		RenderingServer.force_sync()
+	var stat:={}
+	for line in FileAccess.get_file_as_string("/proc/self/status").split("\n"):
+		if line.begins_with("VmRSS:") or line.begins_with("VmHWM:"):
+			stat[line.split(":")[0]]=line.split(":")[1].strip_edges()
+	var calls:=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	check(calls>0,"render "+tag)
+	print("METER ",tag," ",p.camera.global_position," ",-p.camera.global_basis.z," ",p.camera.fov,
+		" draws=",calls," visible=",root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		" shadow=",root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		" video=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)," ",stat)
+
 
 func _run():
 	if not OS.is_debug_build() or "--disposable" not in OS.get_cmdline_user_args() or not OS.get_environment("XDG_DATA_HOME").contains("w4-fixture-"):
 		quit(2)
 		return
+	seed(16407)
+	if measure: print("DEVICE ",Engine.get_version_info().string," ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name()," ",root.size)
 	demo=Demo.instantiate()
 	demo.save_slot="qa_housing"
 	demo.sandbox_run=true
@@ -64,6 +87,7 @@ func visit(id:String):
 	await go(origin*(threshold+Vector3(0,0,1.94)))
 	aim_at(origin*(threshold+Vector3(0,1.37,.12)))
 	await ticks(2)
+	sample("landing_"+id)
 	check(stream._at_stairs(),"handle "+id)
 	await interact()
 	await ticks(32)
@@ -73,6 +97,7 @@ func visit(id:String):
 	check(p.is_on_floor() and resident.context().zone==id,"ground and home")
 	check(is_instance_valid(resident.kitchen) and resident.kitchen.get_parent()==r,"household")
 	check(r.windows.size()>0 and r.stock.extra!=null,"windows and seat")
+	sample(id)
 	print("ENTER ",id," ",p.global_position," doorway ",origin*threshold," pieces ",r.stock.count)
 	if id=="attic":
 		var wall=resident.kitchen.attic_corner
@@ -95,6 +120,7 @@ func visit(id:String):
 		if r.slide==1.:
 			await go(r.to_global(Vector3(5.72,0,1.608)))
 			aim_at(r.to_global(r.point(3)))
+			if id=="bay": sample("basin")
 			await interact()
 			await ticks(16)
 			check(r.fog>0.,"tap "+id)
