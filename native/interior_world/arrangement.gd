@@ -6,6 +6,9 @@ const GOLD := Color("ffcd93")
 const IVORY := Color("ffe1bc")
 
 static func furnish(s,d: Dictionary):
+	if d.has("home"):
+		preload("homes/rooms.gd").furnish(s,d.home)
+		return
 	if d.has("sample"):
 		_counter(s,d)
 		return

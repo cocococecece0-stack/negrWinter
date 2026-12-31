@@ -4,6 +4,12 @@ const Layout = preload("res://native/interior_world/layout.gd")
 const Fixture = preload("res://native/interior_world/fixture.gd")
 const Sound = preload("res://native/interior_world/sound.gd")
 const Mail = preload("res://native/interior_world/mail.gd")
+const Suite=preload("homes/suite.gd")
+const Address=preload("homes/addresses.gd")
+const Trim=preload("homes/millwork.gd")
+var lease:=""
+var landing:=Transform3D.IDENTITY
+var resume_pending:=true
 var player
 var demo
 var active: Node3D
@@ -20,6 +26,7 @@ func setup(actor):
 	player = actor
 	demo = actor.get_parent()
 	actor.world.state_changed.connect(_door_sound)
+	actor.world.slot_loaded.connect(_loaded)
 
 func _door_sound(id: String, _state: Dictionary):
 	if not id.ends_with("/door") or not demo.interiors.door_colliders.has(id): return
@@ -47,13 +54,23 @@ func _transition(data: Dictionary):
 		active = null
 	zone = next
 	if zone.is_empty(): return
-	active = Mail.new() if zone in ["morozov/stairs","morozov/entrance"] else (preload("upper.gd").new() if data.has("upper") else Fixture.new())
+	if data.has("home"):
+		active=Suite.new()
+	else:
+		active = Mail.new() if zone in ["morozov/stairs","morozov/entrance"] else (preload("upper.gd").new() if data.has("upper") else Fixture.new())
 	add_child(active)
 	var p: Vector3 = data.pose.origin
 	active.build(data,player.world,p.distance_to(last_eye)>10.)
 	audio = Sound.new()
 	active.add_child(audio)
 	audio.setup(active)
+	if zone in Address.DOORS:
+		var id:String=Address.DOORS[zone]
+		var threshold:=Address.entrance(id)
+		var panels:=Trim.new()
+		panels.threshold(threshold,0.,Suite.Rooms.DYES[Address.BOOK.ROOMS.find(id)])
+		Trim.place(active,panels.bake(),"StairDoor",16.)
+		Trim.sign_at(active,threshold+Vector3(0,1.61,.094),0.,Address.title(id))
 
 func _shelter(covered: bool):
 	if covered==snow_hidden: return
@@ -64,6 +81,21 @@ func _shelter(covered: bool):
 	snow_hidden = covered
 
 func _physics_process(dt: float):
+	if resume_pending:
+		resume_pending=false
+		_resume_visit()
+	if active is Suite:
+		if active.contains(player.global_position):
+			active.tick(player,dt,active.area!=0 or demo.interiors.powered)
+			audio.move(player,true)
+			var index:int=active.aim(player) if player.is_physics_processing() else -1
+			if index>=0: _display(_key()+active.prompt(index))
+			else: _feedback()
+			return
+		# Fast travel and world resets beat a pending residence visit.
+		_forget()
+		_transition({})
+		last_eye=Vector3.INF
 	var eye: Vector3 = player.global_position
 	rescan -= dt
 	if eye.distance_squared_to(last_eye)>.0225 or rescan<=0.:
@@ -95,6 +127,9 @@ func _physics_process(dt: float):
 		i = active.aim(player)
 	if player.life and player.life.grip.held:
 		_display("Действие · Вернуть на место")
+		return
+	if _at_stairs():
+		_display(_key()+"Подняться · "+Address.title(Address.DOORS[zone]))
 		return
 	if i<0:
 		_feedback()
@@ -137,6 +172,11 @@ func _display(text: String):
 func try_use(rewind: bool) -> bool:
 	if player.life and (player.life.grip.returning>0. or player.life.grip.put(rewind)): return true
 	if not active or not inside: return false
+	if active is Suite:
+		return _use_home(rewind)
+	if _at_stairs():
+		if not rewind: _enter(Address.DOORS[zone],active.global_transform)
+		return true
 	var i: int = active.aim(player)
 	if i<0: return false
 	if i==4 or i==6:
@@ -153,3 +193,103 @@ func try_use(rewind: bool) -> bool:
 		player.viewmodel.play_action("rewind" if rewind else "interact")
 	# Never pass a targeted rewind without history on to a different quest/object.
 	return true
+
+func _key()->String:
+	return ("Действие" if Fixture.Visual.mobile() else "E")+" · "
+
+func _at_stairs()->bool:
+	if not inside or zone not in Address.DOORS or not player.is_physics_processing(): return false
+	if player.driver or player.passenger or player.flight.enabled or is_instance_valid(player.seat_owner): return false
+	return Address.aimed(player,active.to_global(Address.entrance(Address.DOORS[zone])+Vector3(0,1.385,.11)),.43,2.84)
+
+func _move_to(position_3d:Vector3,yaw:float):
+	player.global_position=position_3d
+	player.rotation=Vector3(0,yaw,0)
+	player.camera.rotation=Vector3.ZERO
+	player.velocity=Vector3.ZERO
+	player.touch_jump=false
+	player.reset_physics_interpolation()
+	last_eye=Vector3.INF
+	rescan=0.
+
+func _enter(id:String,lobby:Transform3D):
+	var pose:=Address.floor_pose(id)
+	var spawn:=pose*Vector3(2.58,.98,6.04)
+	if not Address.clear_at(player,spawn):
+		player.life.notify("Площадка занята")
+		return
+	landing=lobby
+	lease=id
+	_transition({"key":"home/"+id,"city":Address.city(id),"variant":0,"home":id,"pose":pose,"inside":true})
+	_move_to(spawn,pose.basis.get_euler().y)
+	player.world.progress[Address.SLOT]=lease
+	player.viewmodel.play_action("interact")
+
+func _forget():
+	if player.world.progress.get(Address.SLOT)==lease:
+		player.world.progress.erase(Address.SLOT)
+	lease=""
+
+func _leave():
+	var pos:=Address.entrance(lease)
+	var space:=get_world_3d().direct_space_state
+	for step in [1.64,2.04,1.20,2.46]:
+		for side in [0.,-.57,.57]:
+			var at:Vector3=landing*(pos+Vector3(side,.99,step))
+			if not Address.clear_at(player,at): continue
+			var support:=space.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.DOWN*1.17))
+			if not support or support.normal.y<.88 or at.y-support.position.y<.905: continue
+			var lobby:=Layout.locate(demo,at)
+			if not lobby.get("inside",false) or Address.DOORS.get(lobby.key)!=lease: continue
+			_forget()
+			_move_to(at,landing.basis.get_euler().y+PI)
+			_transition(lobby)
+			player.viewmodel.play_action("interact")
+			return
+	player.life.notify("На площадке кто-то стоит")
+
+func _use_home(rewind:bool)->bool:
+	var index:int=active.aim(player)
+	if index<0: return false
+	if index==0:
+		if not rewind: _leave()
+	elif index==5:
+		if not rewind or active.stock.extra.sitting: active.stock.extra.toggle(player)
+	elif active.activate(index,rewind):
+		player.viewmodel.play_action("rewind" if rewind else "interact")
+		if active.contact.is_valid(): active.contact.call(index%4)
+	return true
+
+func _loaded():
+	resume_pending=true
+
+func _resume_visit():
+	var book:Dictionary=player.world.progress
+	var key=book.get(Address.SLOT)
+	if not key is String or key not in Address.FLATS or demo.replay: return
+	if book.has("passenger_v4") or player.driver or player.passenger: return
+	var city=demo.districts
+	var district:int=[0,8,9,10][Address.city(key)]
+	if district>0 and not demo.mission.completed: return
+	if key=="attic" and book.get("noctis_seals",0) not in [2,3,4]: return
+	if demo.mission.completed and (not city.active or city.district!=district):
+		if not city.travel(district): return
+		demo.get_node("MissionHUD").explore()
+		if not demo.transit.opened: demo.transit.toggle()
+		if demo.transit.opened: demo.transit.toggle()
+	var at:Vector3=Address.LANDINGS[key]
+	if city.active: city.stream(at)
+	var lobby:=Layout.locate(demo,at)
+	if not lobby.get("inside",false) or Address.DOORS.get(lobby.key)!=key: return
+	_enter(key,lobby.pose)
+
+# The field map uses this before its generic fixture branch, so touch and E/R
+# share the exact same ray and the same history. No panel or button is added.
+func residence_action()->Dictionary:
+	if not inside or not active: return {}
+	if _at_stairs(): return {"label":"Подняться · "+Address.title(Address.DOORS[zone]),"history":""}
+	if active is Suite:
+		var i:int=active.aim(player)
+		if i>=0:
+			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i in [1,2,3,4] else ""}
+	return {}

@@ -1,0 +1,191 @@
+extends RefCounted
+const M=preload("millwork.gd")
+const Address=preload("addresses.gd")
+const EXIT=Vector3(2.58,0,7.29)
+const TABLE=Vector3(0,.80,0)
+const DYES=[Color("486a68"),Color("47535c"),Color("668887"),Color("506177"),Color("785242"),Color("456260"),Color("775840"),Color("574953")]
+
+static func furnish(s,id:String):
+	# Reuse the room atlas, including a solid, usable seat. No second inventory.
+	var desk:=Vector3(-1.876,0,3.26)
+	match id:
+		"panel","depot":
+			s.chair(0,Vector3(-1.45,0,1.98),-.68,.95,.47)
+			s.put(6,Vector3(.69,.854,-.04),-.75,.85)
+			if id=="depot":
+				s.put(13,Vector3(6.77,0,6.46),PI,.94,true)
+				s.put(11,Vector3(5.43,.901,.0),.04,.96)
+		"studio","bay":
+			s.put(27,Vector3(.03,3.16,-.1),0.,1.)
+			s.put(24 if id=="studio" else 25,Vector3(3.68,0,.03),.25,.89,true)
+			s.chair(16,Vector3(-1.37,0,1.92),-.79,.93,.43)
+			s.put(30,Vector3(.76,.853,-.04),-.37,.91)
+			s.put(18,Vector3(1.36,0,2.27),.09,.82,true)
+			s.put(28,desk,PI*.5,.93,true)
+		"canal","workshop":
+			s.chair(32,Vector3(-1.42,0,1.95),-.72,.85,.51)
+			s.put(39,Vector3(.74,.854,-.099),-.27,.75)
+			s.put(36,Vector3(1.54,0,2.25),0.,.86,true)
+			if id=="workshop":
+				s.put(42,Vector3(5.26,0,6.68),PI,.97,true)
+				s.put(45,Vector3(6.75,0,6.54),.15,.86,true)
+			else: s.put(34,Vector3(-1.98,0,3.34),PI*.5,.84,true)
+		"cell","attic":
+			s.chair(55,Vector3(-1.33,0,1.96),.22,.84,.48)
+			s.put(49,Vector3(5.67,0,6.91),PI,1.,true)
+			s.put(51,Vector3(.71,.854,.02),.27,.91)
+			s.put(63,Vector3(1.58,0,2.3),0.,.83,true)
+			s.put(54,Vector3(6.97,0,.0),-PI*.5,.85,true)
+
+static func build(r):
+	var m:=M.new()
+	var id:String=r.id
+	var stone:bool=r.area==3
+	var dye:Color=DYES[Address.BOOK.ROOMS.find(id)]
+	var wall:=Color("9b907f") if stone else Color("dccfb7").lerp(dye,.21)
+	var material:=M.STONE if stone else M.PAINT
+	var floor_finish:=M.TILE if id in ["cell","depot"] else M.PARQUET
+	# Shell datum is the kitchen table. 10 x 8 m net between the four linings.
+	r.fixed(m,Vector3(2.5,-.099,3.35),Vector3(10.32,.198,8.32),Color("b28763"),floor_finish)
+	r.fixed(m,Vector3(2.5,1.65,7.43),Vector3(10.32,3.30,.16),wall,material)
+	for x in [-2.58,7.58]:
+		r.fixed(m,Vector3(x,1.65,3.35),Vector3(.16,3.3,8.),wall,material)
+		m.box(Vector3(x+(.097 if x<0 else -.097),.106,3.35),Vector3(.05,.206,8.),M.DARK,M.ASH)
+	# Solid sill, glass guard, lintel and two real openings onto the active city.
+	var openings:=[[.50,4.64]]
+	if id in ["studio","bay"]: openings.append([6.04,1.8])
+	if r.area==2: openings=[[1.16,5.63]]
+	if stone: openings=[[.83,4.88]]
+	var x0:=-2.5
+	for hole in openings:
+		var center:float=hole[0]
+		var width:float=hole[1]
+		var left:=center-width*.5
+		m.box(Vector3((x0+left)*.5,1.65,-.73),Vector3(left-x0,3.30,.16),wall,material)
+		x0=left+width
+		m.box(Vector3(center,.473,-.73),Vector3(width,.946,.16),wall,material)
+		m.box(Vector3(center,3.055,-.73),Vector3(width,.49,.16),wall,material)
+		m.box(Vector3(center,.955,-.49),Vector3(width+.16,.09,.58),M.CREAM if not stone else M.DARK,M.ASH)
+		for y in [.988,2.385,2.81]:
+			m.box(Vector3(center,y,-.661),Vector3(width,.056,.141),dye,M.METAL)
+		var steps:=4 if width>2. else 2
+		for j in steps+1:
+			var x:=left+width*float(j)/steps
+			m.jamb(Vector3(x,1.903,-.642),Vector3(.063,1.82,.143),M.DARK,M.ASH)
+			m.box(Vector3(x,1.90,-.567),Vector3(.013,1.789,.019),M.GOLD,M.METAL)
+			if j==steps or not stone: continue
+			for side in [-1.,1.]:
+				m.beam(Vector3(x+.61,2.76,-.591),Vector3(x+.61+side*.53,2.41,-.591),.046,.042,M.GOLD)
+			var jewel=r.pane(Vector3(x+.608,2.59,-.614),Vector2(1.145,.332),0.,0.)
+			jewel.set_shader_parameter("tint",[Color("855042"),Color("2c6880")][j%2])
+			jewel.set_shader_parameter("vapour",.69)
+		r.windows.append(r.pane(Vector3(center,1.875,-.716),Vector2(width,1.86),0.,.47 if r.area==0 else 0.))
+	m.box(Vector3((7.5+x0)*.5,1.65,-.73),Vector3(7.5-x0,3.30,.16),wall,material)
+	r.solid(Vector3(2.5,1.65,-.73),Vector3(10,3.3,.16))
+	if stone:
+		gable(r,m)
+	else:
+		r.fixed(m,Vector3(2.5,3.39,3.35),Vector3(10.32,.18,8.32),M.CREAM,M.PAINT)
+		for z in [-.5,7.20]: m.box(Vector3(2.5,3.229,z),Vector3(10,.14,.14),dye,M.ASH)
+	m.threshold(EXIT,PI,dye)
+	M.sign_at(r,EXIT+Vector3(0,1.61,-.089),PI,"НА ЛЕСТНИЦУ")
+	# The kitchen projection owns the cups and household actors. Respect its layout.
+	m.jamb(TABLE,Vector3(1.98,.104,.80),Color("a7754a"),M.ASH)
+	for x in [-.87,.87]:
+		for z in [-.31,.31]: m.box(Vector3(x,.398,z),Vector3(.084,.796,.084),M.DARK,M.ASH)
+	r.solid(Vector3(0,.426,0),Vector3(1.97,.852,.793))
+	m.couch(Vector3(1.474,0,3.72),dye)
+	r.solid(Vector3(1.474,.445,3.72),Vector3(2.17,.89,.85))
+	m.bed(Vector3(-1.32,0,6.012),dye)
+	r.solid(Vector3(-1.32,.407,6.012),Vector3(1.78,.814,2.15))
+	for x in [.29,3.15]:
+		m.taper(Vector3(x,0,3.92),.046,.23,.18,M.GOLD,M.METAL,20)
+		m.taper(Vector3(x,.034,3.92),1.493,.024,.017,M.GOLD,M.METAL,12)
+		m.turn(Vector3(x,1.46,3.92),[Vector2(.26,0),Vector2(.263,.036),Vector2(.168,.42),Vector2(.157,.42),Vector2(.246,.01)],M.CREAM,M.CLOTH)
+		r.solid(Vector3(x,.87,3.92),Vector3(.226,1.74,.226))
+	r.lounge=r.light(Vector3(3.12,1.62,3.62),3.85,1.36,Color("ffbc81"))
+	r.light(Vector3(.5,2.66,-.24),4.6,.77,Color("9cc7ed"))
+	r.light(Vector3(-1.3,1.79,6.35),3.23,.71,Color("ffbb89"))
+	if id=="depot":
+		garage(r,m)
+	elif not stone:
+		preload("washroom.gd").build(r,m)
+	if r.area==0: fridge(r,m)
+	if r.area==2 or stone: gramophone(r,m,stone)
+	if id in ["studio","bay","panel","canal"]:
+		r.fixed(m,Vector3(5.83,.414,6.84),Vector3(2.33,.82,.58),dye,M.ASH)
+		for i in 3:
+			m.jamb(Vector3(5.06+.77*i,.456,6.539),Vector3(.744,.694,.041),M.DARK,M.ASH)
+			m.box(Vector3(5.06+.77*i,.674,6.49),Vector3(.22,.022,.05),M.GOLD,M.METAL)
+		m.turn(Vector3(5.23,.831,6.86),[Vector2(.047,0),Vector2(.042,.09),Vector2(.104,.219),Vector2(.038,.292),Vector2(.027,.291),Vector2(.037,.216)],M.CREAM,M.PAINT)
+		for j in 9:
+			m.beam(Vector3(5.233,1.10,6.86),Vector3(5.26+.18*cos(j*4.),1.26+.043*j,6.89+.12*sin(j)),.012,.012,M.JADE,M.ASH)
+	if r.area==2:
+		for x in [-1.49,3.82]:
+			for j in 6: m.box(Vector3(x+j*.061,1.83,-.45),Vector3(.036,1.75,.049),M.RUSSET,M.ASH)
+		for j in 11:
+			m.box(Vector3(-1.41+j*.51,2.59,-.56),Vector3(.023,.41,.026),M.GOLD,M.METAL)
+		for x in [.54,.85]:
+			m.turn(Vector3(x,.853,.221),[Vector2(.038,0),Vector2(.039,.015),Vector2(.072,.064),Vector2(.071,.071),Vector2(.066,.071),Vector2(.031,.016)],M.CREAM,M.PAINT)
+			m.taper(Vector3(x,.909,.221),.002,.058,.061,Color("864621"),M.GLASS,24)
+	r.shell=M.place(r,m.bake(),"JoineryAndShell",0.)
+	r.shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+static func gable(r,m:M):
+	r.solid(Vector3(2.5,3.39,3.35),Vector3(10.35,.18,8.33))
+	for sign_x in [-1.,1.]:
+		var a:=Vector3(2.5+5.19*sign_x,3.14,3.35)
+		var b:=Vector3(2.5,5.32,3.35)
+		var angle:float=sign_x*.398
+		m.box((a+b)*.5,Vector3(5.72,.147,8.32),M.DARK,M.ASH,Basis(Vector3.BACK,-angle))
+		for z in [-.44,1.51,3.48,5.3,7.13]:
+			m.beam(Vector3(a.x,3.017,z),Vector3(2.5,5.14,z),.19,.22,Color("795035"),M.ASH)
+		for z in [-.73,7.42]:
+			for j in 20:
+				var h:=1.98*(1.-j/20.)
+				m.box(Vector3(2.5+sign_x*(.125+j*.25),3.298+h*.5,z),Vector3(.26,h,.159),Color("9b907f"),M.STONE)
+		for i in 6:
+			m.box(Vector3(2.5+4.94*sign_x,.26+.47*i,3.35),Vector3(.044,.022,7.95),M.DARK,M.STONE)
+	for z in [1.51,5.3]:
+		m.beam(Vector3(-2.5,3.028,z),Vector3(7.5,3.028,z),.145,.132,Color("825538"),M.ASH)
+	if r.id=="cell":
+		r.fixed(m,Vector3(7.16,.65,3.61),Vector3(.68,1.31,1.52),M.DARK,M.STONE)
+		for x in [6.94,7.25]:
+			for j in 4: m.taper(Vector3(x,1.32,3.15+.25*j),.12+j*.041,.043,.042,M.CREAM,M.PAINT,12)
+
+static func fridge(r,m:M):
+	var at:=Vector3(.754,0,6.842)
+	r.fixed(m,at+Vector3.UP*.932,Vector3(.884,1.863,.81),Color("cbc7ad"),M.METAL)
+	for row in [[.28,.462],[1.18,1.238]]:
+		m.jamb(at+Vector3(0,row[0],-.418),Vector3(.864,row[1],.047),M.CREAM,M.PAINT)
+		m.box(at+Vector3(.34,row[0],-.49),Vector3(.028,.285,.061),M.GOLD,M.METAL)
+	for x in [-.13,.13]:
+		m.taper(at+Vector3(x,1.642,-.468),.049,.027,.027,M.RUSSET,M.PAINT,16)
+
+static func garage(r,m:M):
+	m.box(Vector3(5.68,.004,3.69),Vector3(3.12,.008,5.48),Color("6e7473"),M.TILE)
+	for x in [4.163,7.197]:
+		m.box(Vector3(x,.011,3.69),Vector3(.085,.008,5.52),M.CREAM,M.PAINT)
+		m.box(Vector3(x,1.58,-.546),Vector3(.14,3.17,.17),M.IRON,M.METAL)
+	for i in 12: m.box(Vector3(5.67,.137+i*.26,-.598),Vector3(2.956,.249,.071),M.JADE,M.METAL)
+	r.fixed(m,Vector3(5.62,.449,.03),Vector3(2.85,.897,.68),M.DARK,M.ASH)
+	for i in 9:
+		var x:=4.55+i*.29
+		m.beam(Vector3(x,1.14,-.418),Vector3(x,1.49,-.418),.041,.052,M.GOLD)
+		for s in [-1.,1.]: m.beam(Vector3(x,1.46,-.42),Vector3(x+.055*s,1.57,-.42),.034,.049,M.GOLD)
+	r.light(Vector3(5.68,2.79,3.7),4.72,1.31,Color("cedeed"))
+
+static func gramophone(r,m:M,radio:bool):
+	var origin:=Vector3(4.57,.92,5.13)
+	r.fixed(m,origin-Vector3.UP*.46,Vector3(1.26,.92,.554),M.DARK,M.ASH)
+	if radio:
+		m.jamb(origin+Vector3(0,.236,0),Vector3(.67,.44,.34),M.RUSSET,M.ASH)
+		for i in 19: m.box(origin+Vector3(-.27+i*.016,.235,.179),Vector3(.007,.29,.027),M.GOLD,M.METAL)
+		for y in [.14,.27]: m.box(origin+Vector3(.177,y,.183),Vector3(.175,.056,.023),M.CREAM,M.PAINT)
+	else:
+		m.box(origin+Vector3(0,.06,0),Vector3(.77,.12,.5),M.RUSSET,M.ASH)
+		m.taper(origin+Vector3(0,.12,0),.031,.187,.19,M.IRON,M.METAL,40)
+		m.taper(origin+Vector3(0,.151,0),.011,.174,.174,Color("282434"),M.GLASS,48)
+		m.taper(origin+Vector3(0,.162,0),.004,.056,.056,M.RUSSET,M.PAINT,24)
+		m.beam(origin+Vector3(.261,.201,-.167),origin+Vector3(.11,.182,.04),.018,.019,M.GOLD)
+		m.box(origin+Vector3(.112,.18,.04),Vector3(.036,.026,.058),M.CREAM,M.PAINT)
