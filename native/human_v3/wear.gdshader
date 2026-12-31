@@ -22,6 +22,8 @@ uniform vec3 piping : source_color;
 uniform float grey;
 uniform vec3 hair_tint : source_color=vec3(1.);
 uniform float cheek_flush=0.;
+uniform vec3 iris_tone : source_color = vec3(1.);
+uniform bool workshirt=false;
 uniform bool guild;
 uniform bool distant;
 uniform sampler2D sheet : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
@@ -56,6 +58,11 @@ void fragment(){
 	if(lane==0){
 		rgb=distant?atlas(cells.x,st).rgb:texture(cloth,st).rgb;
 		float light=dot(rgb,vec3(.23,.68,.09));
+		if(workshirt){
+			// Dye the white cotton insert and leave worn blue bibs visible.
+			float cotton=smoothstep(.35,.8,light)*(1.-smoothstep(.06,.27,abs(rgb.b-rgb.r)));
+			rgb=mix(rgb,rgb*vec3(.18,.27,.28),cotton);
+		}
 		// Leave high-value trim, the shirt front and opaque buttons readable.
 		float ink=(1.-smoothstep(.26,.71,light))*(guild?.69:.38);
 		rgb=mix(rgb,light*(.3+2.6*dye),ink);
@@ -128,7 +135,9 @@ void fragment(){
 				vec2 eye=clamp((st*4.-vec2(2.,3.)-.0175)/.965+
 					vec2(expression.z,expression.w),vec2(.002),vec2(.998));
 				rgb=texture(irises,(eye+iris_cell)*.5).rgb;
-				rgb*=vec3(.82,.77,.74);
+				// Preserve the sclera and catchlights, tint the iris only.
+				float iris=1.-smoothstep(.08,.38,max(rgb.r,max(rgb.g,rgb.b)));
+				rgb*=vec3(.82,.77,.74)*mix(vec3(1.),iris_tone,iris);
 				// Single opaque corneal highlight from the real scene lights.
 				n=vec3(.5,.5,1.);
 				arm=vec3(.94,.145,0.);

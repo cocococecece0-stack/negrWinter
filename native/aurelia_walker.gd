@@ -45,6 +45,7 @@ var previous := INF
 var feet := preload("res://native/human_v3/grounding.gd").new()
 var tick := 0.
 var current_lod := ""
+var cast_due := 0.
 var motion := Motion.new()
 # Explicit inspection API used by tools/living/check.gd only.
 static func source(profile: String) -> Dictionary:
@@ -55,6 +56,7 @@ static func source(profile: String) -> Dictionary:
 	return sample
 
 func identify(index: int):
+	cast_due = 0.
 	acting.seed(index)
 	clock = .81*index
 	scale = Vector3.ONE*(.944+.016*posmod(index*5,7))
@@ -158,6 +160,12 @@ func _process(dt: float):
 	var interval := 0. if dist<12. else (.05 if dist<29. else (.11 if dist<48. else .18))
 	if pace<.025 and not busy and dist>23. and (sit_fraction==0. or sit_fraction==1.): interval = .24
 	if tick<interval: return
+	if not is_player:
+		cast_due -= tick
+		if cast_due<=0. and (dist<30. or has_meta(&"site_cast")):
+			cast_due = .15 if dist<6. else .47
+			if preload("res://native/actors/looks.gd").reconcile(self):
+				current_lod = ""
 	var far := dist>(22. if current_lod=="mobile_far" else 25.)
 	# Keep elbow and facial silhouette through the middle distance. Only
 	# close actors need the independent 1K portraits and detail normals.
@@ -240,7 +248,15 @@ func _apply(dt: float):
 	for i in 13:
 		if joints[i]<0: continue
 		var q: Quaternion = sample[i]*basis_to_clip
-		rig.set_bone_pose_rotation(joints[i],q if i==0 else inverse*q)
+		var target := q if i==0 else inverse*q
+		# An authored gesture can end in the same frame the dialogue layer
+		# acquires the arms. Bound the actual angular step, not clip time.
+		# Reverse samples and the Courier's hand IK keep their exact pose.
+		if i>=9 and not is_player and not acting.reversing and dt>0. and pose_updates>1:
+			var source:=rig.get_bone_pose_rotation(joints[i])
+			var angle:=source.angle_to(target)
+			if angle>dt*12.:target=source.slerp(target,dt*12./angle)
+		rig.set_bone_pose_rotation(joints[i],target)
 	rig.set_bone_pose_position(joints[0],sample[13])
 	if settle>=1.:
 		rig.position.y = 0.

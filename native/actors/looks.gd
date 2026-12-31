@@ -6,6 +6,7 @@ const GROUPS={"Winter":["north12","bakery","relay"],"Office":["broker","barista"
 const CUT={"MOROZOV":"frost","AURELIA":"harbor","XINHAI":"monsoon","NOCTIS":"vesper","CORRIDORS":"frost","ATLAS":"aviator"}
 const PARTNERS={"alina":["north12","Алина","MOROZOV"],"kira":["gallery","Кира","AURELIA"],
 	"mei":["dispatch","Мэй","XINHAI"],"vera":["archive","Вера","NOCTIS"]}
+const Book=preload("res://data/living_v4/neighbors.gd")
 const EXTRAS=&"wave4_parts"
 static var bank:={}
 static func portrait(id:String)->Dictionary:
@@ -67,6 +68,28 @@ static func transfer(actor,unit:Node3D,primary:String)->bool:
 	actor.rig.reset_bone_poses()
 	return true
 
+# The neighbourhood owns identity. A streamed walker can change sites
+# without changing LOD, and a manually cast actor must remain independent.
+static func reconcile(actor:Node3D)->bool:
+	if actor.has_meta(&"partner_id") and not actor.has_meta(&"site_cast"):
+		return false
+	var id:=""
+	var core=actor.get_tree().get_first_node_in_group(&"causal_v4")
+	if core and not core.atlas and is_instance_valid(core.host) and is_instance_valid(core.host.player) and core.host.player.life:
+		var live:Dictionary=core.host.player.life.citizens.live
+		for who in PARTNERS:
+			if live.get(Book.PEOPLE[who][2])==actor:
+				id=who
+				break
+	if actor.get_meta(&"site_cast","")==id:return false
+	if id.is_empty():
+		actor.remove_meta(&"site_cast")
+		actor.remove_meta(&"partner_id")
+	else:
+		actor.set_meta(&"site_cast",id)
+		actor.set_meta(&"partner_id",id)
+	return true
+
 static func citizen(actor,profile:String,sleeping:bool)->bool:
 	if not GROUPS.has(actor.outfit):return false
 	var key:String=GROUPS[actor.outfit][posmod(actor.acting.index,3)]
@@ -84,7 +107,11 @@ static func citizen(actor,profile:String,sleeping:bool)->bool:
 		actor.set_meta(&"cast_v4",path)
 		actor.set_meta(&"look_id",key)
 	actor.person_id=Catalog.citizens[key]
-	var textile=Catalog.Wardrobe.material(actor.person_id,"mobile_far" if sleeping else profile,Color(Catalog.Wardrobe.DYE[actor.person_id]))
+	# The fourth northern civilian uses the matching cut 0 and an older
+	# face on the same atlas. A named character always keeps her own skin.
+	if id.is_empty() and key=="north12" and posmod(actor.acting.index,6)==3:
+		actor.person_id=3
+	var textile=Catalog.Wardrobe.material(actor.person_id,"mobile_far" if sleeping else profile,Color(Catalog.Wardrobe.DYE[actor.person_id]),true)
 	for piece in actor.rig.get_children():
 		if not piece is MeshInstance3D:continue
 		Catalog._dress(piece,textile,tier)
