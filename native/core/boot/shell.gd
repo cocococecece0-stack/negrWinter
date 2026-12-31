@@ -10,6 +10,8 @@ const Entry = preload("entry.gd")
 const MAX_PENDING := 2
 const TIMEOUT_MS := 60000
 enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR }
+const Delivery=preload("../packs/delivery.gd")
+var delivery:Delivery
 var access:=preload("res://native/core/packs/access.gd").new()
 var phase := Phase.PAINT
 var generation := 0
@@ -41,8 +43,22 @@ func _ready():
 		await RenderingServer.frame_post_draw
 		_mark("shell_draw")
 		first_frame.emit()
+	# Optional media verification overlaps scene load. It never grants a city
+	# capability or delays access to a fully bundled save.
+	delivery=Delivery.new()
+	delivery.name="Wave5Media"
+	add_child(delivery)
+	delivery.changed.connect(_media_progress)
+	var folder:=delivery.store.base
+	if FileAccess.file_exists(folder+"/current") or FileAccess.file_exists(folder+"/previous"):
+		delivery.open_installed()
 	painted = true
 	if not suspended: restart()
+
+func _media_progress(dto:Dictionary):
+	progress.emit(dto)
+	if phase==Phase.ERROR and dto.state=="paused" and not dto.network_available:
+		status.text="Нет сети. Доступны установленные данные. Загрузка на паузе."
 
 func _mark(event: String, detail := {}):
 	if probe: probe.mark(event, detail)
@@ -191,7 +207,11 @@ func _activate():
 	var tree := get_tree()
 	world.set_meta("boot_stamp",header)
 	world.set_meta("pack_access",access)
+	var resume_media:=delivery.is_processing()
+	delivery.changed.disconnect(_media_progress)
+	delivery.reparent(world)
 	tree.root.add_child(world)
+	if resume_media: delivery.run()
 	tree.current_scene = world
 	main_script = null
 	loaded.clear()

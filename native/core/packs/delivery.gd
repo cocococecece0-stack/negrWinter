@@ -2,7 +2,29 @@ extends Node
 ## No endpoints, keys, network requests or global registration on startup.
 ## Add to the owning boot scene only after native storage policy is established.
 signal changed(dto:Dictionary)
-const ENABLE_HTTPS:=false
+# Network is an explicit native opt-in. iOS must confirm the backup exclusion first.
+var network_enabled:=false
+var resume_on_foreground:=false
+
+func authorize_network(storage_ready:bool) -> bool:
+	network_enabled=storage_ready and not store.policy.keys.is_empty() and not store.policy.hosts.is_empty()
+	if not network_enabled and http: pause()
+	return network_enabled
+
+func open_installed():
+	if not store.cold_open():
+		_emit()
+		return
+	run()
+
+func request(envelope:Dictionary, region:String, full:bool) -> bool:
+	if not store.begin(envelope,region,full):
+		_emit()
+		return false
+	run()
+	_emit()
+	return true
+
 var store:=preload("store.gd").new()
 var http:HTTPClient
 var wifi_only:=true
@@ -30,6 +52,7 @@ func _close():
 		held=false
 
 func cancel() -> bool:
+	resume_on_foreground=false
 	if not store.cancel(): return false
 	_close()
 	_emit()
@@ -45,13 +68,18 @@ func pause():
 func _emit():
 	var dto:=store.progress()
 	dto["wifi_only"]=wifi_only
-	dto["network_available"]=ENABLE_HTTPS and (not wifi_only or wifi)
+	dto["network_available"]=network_enabled and (not wifi_only or wifi)
 	if dto!=last:
 		last=dto
 		changed.emit(dto.duplicate(true))
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_PAUSED: pause()
+	if what==NOTIFICATION_APPLICATION_PAUSED and is_processing():
+		resume_on_foreground=true
+		pause()
+	elif what==NOTIFICATION_APPLICATION_RESUMED and resume_on_foreground:
+		resume_on_foreground=false
+		run()
 
 func _exit_tree():
 	_close()
@@ -60,12 +88,18 @@ func _exit_tree():
 func _process(_dt):
 	var t=store.transfer
 	if t.state in ["queued","downloading"] and store.state in ["queued","downloading"]:
-		if not ENABLE_HTTPS or (wifi_only and not wifi):
+		if not network_enabled or (wifi_only and not wifi):
 			pause()
 			return
 		_poll(t)
 	else: _close()
 	store.tick()
+	# Bound disk work per frame. A 512 MiB local file must not require 8192 frames.
+	var until:=Time.get_ticks_usec()+1700
+	for i in 31:
+		if store.state!="verify" or Time.get_ticks_usec()>=until: break
+		store.tick()
+	if store.state=="staged": store.publish_for_restart()
 	_emit()
 	if store.state not in ["verify","queued","downloading"]:
 		_close()
