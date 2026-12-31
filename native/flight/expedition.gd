@@ -10,6 +10,9 @@ var air_time:=0.
 var suspended_view:=false
 var obstacle:=0.
 var last_pitch:=0.
+const AirSlot=preload("continuation.gd")
+var first_tick:=true
+var slot:={}
 
 func _init():
 	altitude_ray.collision_mask=1
@@ -37,10 +40,13 @@ func toggle(p):
 	if p.crouched and not p.posture(false): return
 	if p.is_on_floor() and p.test_move(p.global_transform,Vector3.UP*1.15): return
 	agl=height(p)
-	deploy(p.rotation.y,p.velocity,p.is_on_floor() or agl<.3)
+	begin(p,p.rotation.y,p.velocity,p.is_on_floor() or agl<.3)
+
+func begin(p,yaw:float,v:Vector3,on_ground:bool):
+	deploy(yaw,v,on_ground)
 	air_time=0.
 	obstacle=0.
-	last_address=d.country.current()
+	last_address=p.get_parent().districts.country.current()
 	last_pitch=p.camera.rotation.x
 	p.touch_jump=false
 	p.viewmodel.visible=false
@@ -48,6 +54,7 @@ func toggle(p):
 
 func stop(p,landed:bool):
 	fold(landed)
+	p.world.progress.erase(AirSlot.KEY)
 	chase.reset()
 	last_address=Vector3.INF
 	p.camera.rotation.x=last_pitch
@@ -70,6 +77,11 @@ func physics(p,dt:float)->bool:
 	var scene=p.get_parent()
 	if not scene.districts: return false
 	var country=scene.districts.country
+	if first_tick:
+		first_tick=false
+		if not enabled and p.world.progress.has(AirSlot.KEY):
+			AirSlot.expedition(p,p.world.progress[AirSlot.KEY])
+			if not enabled:p.world.progress.erase(AirSlot.KEY)
 	if not enabled:
 		if phase=="freefall" and p.is_on_floor(): phase="folded"
 		var falling:bool=not p.is_on_floor() and p.velocity.y< -6.
@@ -111,5 +123,9 @@ func physics(p,dt:float)->bool:
 	if p.is_on_floor() and (v.y<=0. or air_time>.3):
 		normal=p.get_floor_normal()
 		stop(p,true)
-	else: agl=height(p)
+	else:
+		agl=height(p)
+		if not p.world.transient and not country.crossing:
+			AirSlot.write(slot,last_address,p.velocity,heading,country.frame)
+			p.world.progress[AirSlot.KEY]=slot
 	return true

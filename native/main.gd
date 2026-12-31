@@ -241,6 +241,7 @@ var surge = 0.
 var vel = Vector3.ZERO
 var yaw = 0.
 var pitch = .12
+const AirSlot=preload("flight/continuation.gd")
 const FlightBounds=preload("flight/atlas.gd")
 var flight:=preload("flight/controller.gd").new()
 var flying = false
@@ -300,6 +301,12 @@ func save_game():
 	profile.set_value("run", "day", day)
 	profile.set_value("run", "weather", weather)
 	profile.set_value("run", "pacific", car.checkpoint())
+	if flying and not car.occupied and not car.swinging:
+		var air_row:={}
+		AirSlot.write(air_row,hero.position,vel,yaw,-1)
+		profile.set_value("run",AirSlot.KEY,air_row)
+	elif profile.has_section_key("run",AirSlot.KEY):
+		profile.erase_section_key("run",AirSlot.KEY)
 	Profiles.write(profile)
 	if causal: causal.flush()
 
@@ -388,6 +395,8 @@ func setup():
 		flying = false
 		yaw = car.heading
 		camera_ready = false
+	elif not smoke and not args.has("--mesh-inventory"):
+		AirSlot.atlas(self,profile.get_value("run",AirSlot.KEY,{}))
 	causal=preload("core/causal_v4/runtime.gd").new()
 	causal.install(self,true)
 	kit.connect_scene(self)
