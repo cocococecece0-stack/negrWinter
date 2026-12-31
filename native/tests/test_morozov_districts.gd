@@ -66,6 +66,11 @@ func _run():
 		assert(not map.opened and city.active)
 		assert(city.region(demo.player.position) == i)
 		assert(city.tiles.size() == 25)
+		assert(not city.bus.waiting and not city.bus.riding)
+		for x in range(-2,3):
+			for z in range(-2,3):
+				var key:Vector2i=city.center+Vector2i(x,z)
+				assert(city.tiles.has(key) and city.tiles[key].is_inside_tree())
 		var batches := 0
 		var furniture := 0
 		var corners := 0
