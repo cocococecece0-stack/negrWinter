@@ -9,6 +9,7 @@ STEMS = {
     'assets/aurelia_art/fixtures_': ('arm.png','diff.png','nor_gl.png'),
     'assets/north/snow_02_': ('arm.jpg','diff.jpg','nor_gl.jpg'),
     'assets/pbr_refinement/river_': ('arm.jpg','diff.jpg','nor_gl.jpg'),
+    'assets/pbr_refinement/ashlar_': ('diff_1k.jpg','nor_gl_1k.jpg'),
 }
 LFS = b'version https://git-lfs.github.com/spec/v1'
 
@@ -81,3 +82,9 @@ def inspect_input(root, path, tracked, uids):
                 uids[value] = str(path)
     except (RuntimeError, OSError, ValueError) as e:
         return str(path)+' '+str(e)
+
+# Only a complete directive at the beginning of a line is an include. Shader
+# rewriters use '#include "' as string data; do not join fragments across it.
+def literals(text):
+    pattern = r'''(?m)(?:\b(?:preload|load)\(\s*|\bpath\s*=\s*|^[ \t]*#include[ \t]+)(["'])([^"'\r\n]+)\1'''
+    return [m.group(2) for m in re.finditer(pattern, text)]

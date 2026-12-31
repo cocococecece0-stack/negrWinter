@@ -51,12 +51,23 @@ func survey(city):
 				deck.slice(0,mid+1),G.LANDMARKS[i],Vector3.RIGHT,false)
 			continue
 		# Do not seat a repair assembly under a span or inside a town.
+		var furniture:={}
 		var best:=INF
 		for j in range(5,path.size()-2):
 			if G.bridges[i][j] or G.inside(G.xz(path[j]))>=0: continue
 			var probe:Vector3=path[j]+(path[j+1]-path[j-1]).normalized().cross(Vector3.UP)*(G.widths[i]*.5+1.8)
 			var base:=G.height(G.xz(probe))
 			if base<G.SEA+.24 or absf(base-path[j].y)>2.: continue
+			# Preserve the forecourt of the streamed balustrades and lanterns.
+			var key:=G.key(G.xz(probe))
+			if not furniture.has(key):
+				furniture[key]=preload("../../world/wave4/anchors.gd").roads(key)
+			var clear:=true
+			for post in furniture[key]:
+				if post.anchor.origin.distance_squared_to(probe)<25.:
+					clear=false
+					break
+			if not clear: continue
 			var score:=absf(float(j-path.size()/2))+absf(base-path[j].y)*7.
 			if score<best:
 				best=score

@@ -336,6 +336,6 @@ func refresh():
 			add_child(responders[id])
 
 func bind_visuals(layer,render):
-	assert(layer.bind(self))
+	if not layer.bind(self): push_error("Wave 4 projection contract mismatch")
 	inspection.connect(func(info:Dictionary):
 		if info.has("id") and live.has(info.id): render.echo_inspect(live[info.id].position))

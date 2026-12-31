@@ -7,7 +7,7 @@ import os
 import re
 import subprocess as sp
 from gate import ROOT
-from references import check_ref, inspect_input, local
+from references import check_ref, inspect_input, local, literals
 
 os.chdir(ROOT)
 tracked = {Path(f) for f in sp.check_output(['git','ls-files','-z'],text=True).split('\0') if f}
@@ -31,7 +31,7 @@ for p in valid_inputs:
             problems.append('missing sidecar '+str(p))
     if p.suffix in {'.gd','.gdshader','.tscn','.tres','.gdshaderinc'}:
         text=p.read_text()
-        for ref in re.findall(r'(?:\b(?:preload|load)\(|\bpath=|#include\s+)"([^"]+)"',text):
+        for ref in literals(text):
             references+=1
             try:
                 check_ref(ROOT,p,ref,tracked,uid)

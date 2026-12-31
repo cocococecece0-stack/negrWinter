@@ -1,0 +1,2 @@
+# The context space in a unified patch precedes literal tabs.
+activation.patch -whitespace

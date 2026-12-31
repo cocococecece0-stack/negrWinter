@@ -1,10 +1,17 @@
 import tempfile
 import unittest
 from pathlib import Path
-from references import LFS, check_ref, inspect_input
+from references import LFS, check_ref, inspect_input, literals
 
 
 class References(unittest.TestCase):
+    def test_shader_transform(self):
+        source = """code.replace('#include "res://','#include "@')
+          #include "../night.gdshaderinc"
+          load( 'props.glb' )
+        """
+        self.assertEqual(literals(source), ['../night.gdshaderinc', 'props.glb'])
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
