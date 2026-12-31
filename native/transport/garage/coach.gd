@@ -22,6 +22,7 @@ var instances: Array[MeshInstance3D]=[]
 var distant:=false
 var clock:=0.
 var live: Node3D
+var cabin=preload("cabin_v4.gd").new()
 
 func _read(far: bool):
 	var tier: String="far" if far else ("mobile" if Visual.mobile() else "pc")
@@ -151,11 +152,11 @@ func build(vehicle,model: Dictionary):
 # Calibrated against the top of the centre stack, light lens and wheel
 # barrel of each donor. Offsets relative to steering column except optics.
 const MOUNTS := {
-	"swiftlet":[Vector3(.322,.127,-.163),Vector3(.555,.85,-1.508),-.38,"456561","a2ffee"],
+	"swiftlet":[Vector3(.322,.127,-.163),Vector3(.555,.85,-1.508),-.38,"456561","ffce93"],
 	"livery":[Vector3(.332,.12,-.159),Vector3(.565,.682,-2.534),-.37,"524643","ffc466"],
 	"porter":[Vector3(.315,.105,-.256),Vector3(.607,.88,-2.122),-.07,"435765","ffe797"],
-	"vector":[Vector3(.339,.108,-.109),Vector3(.706,.829,-2.071),-.57,"5e4755","98dcff"],
-	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","9ce4fa"],
+	"vector":[Vector3(.339,.108,-.109),Vector3(.706,.829,-2.071),-.57,"5e4755","ffca86"],
+	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","ffbc69"],
 	"saloon":[Vector3(.436,.088,-.363),Vector3(.659,.681,-2.196),-.7,"69534a","ffdb9c"],
 	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],
 	"country":[Vector3(.43,.224,-.257),Vector3(.789,.892,-1.894),-.62,"6b533f","ffb782"]
@@ -279,6 +280,7 @@ func sync(dt: float):
 		for i in wiping.size():
 			var blade: Node3D = car.blades[i]
 			wiping[i].set_shader_parameter("joint",blade.get_parent().basis*blade.basis)
+	cabin.sample(self,dt)
 	_sound(dt)
 
 var rain: AudioStreamPlayer3D
