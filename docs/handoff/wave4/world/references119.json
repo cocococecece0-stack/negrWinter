@@ -1,0 +1,247 @@
+[
+  [
+    "native/country/path.gd -> ../interface/navigation.gd",
+    "relative path",
+    "res://native/interface/navigation.gd"
+  ],
+  [
+    "native/country/places.gd -> ../street_finish.gd",
+    "relative path",
+    "res://native/street_finish.gd"
+  ],
+  [
+    "native/country/places.gd -> res://assets/north/snow_02_mobile.glb",
+    "invented GLB suffix (test JPG set once)",
+    "res://assets/north/snow_02_arm.jpg"
+  ],
+  [
+    "native/country/places.gd -> res://assets/north/snow_02_mobile_far.glb",
+    "invented GLB suffix (test JPG set once)",
+    "res://assets/north/snow_02_diff.jpg"
+  ],
+  [
+    "native/country/places.gd -> res://assets/north/snow_02_pc.glb",
+    "invented GLB suffix (test JPG set once)",
+    "res://assets/north/snow_02_nor_gl.jpg"
+  ],
+  [
+    "native/country/service.gd -> ../architecture_mesh.gd",
+    "relative path",
+    "res://native/architecture_mesh.gd"
+  ],
+  [
+    "native/country/service.gd -> ../transport/carriage.gd",
+    "relative path",
+    "res://native/transport/carriage.gd"
+  ],
+  [
+    "native/country/service.gd -> ../transport/passage.gd",
+    "relative path",
+    "res://native/transport/passage.gd"
+  ],
+  [
+    "native/country/service.gd -> ../transport/audio.gd",
+    "relative path",
+    "res://native/transport/audio.gd"
+  ],
+  [
+    "native/country/service.gd -> ../aurelia_art/elevated.gd",
+    "relative path",
+    "res://native/aurelia_art/elevated.gd"
+  ],
+  [
+    "native/country/touring.gd -> ../coupe.gd",
+    "relative path",
+    "res://native/coupe.gd"
+  ],
+  [
+    "native/country/touring.gd -> ../aurelia_art/contact.gdshader",
+    "relative path",
+    "res://native/aurelia_art/contact.gdshader"
+  ],
+  [
+    "native/country/woodland.gd -> ../vegetation/wood.gd",
+    "relative path",
+    "res://native/vegetation/wood.gd"
+  ],
+  [
+    "native/country/woodland.gd -> ../morozov_fir.gdshader",
+    "relative path",
+    "res://native/morozov_fir.gdshader"
+  ],
+  [
+    "native/country/woodland.gd -> ../aurelia_canopy.gdshader",
+    "relative path",
+    "res://native/aurelia_canopy.gdshader"
+  ],
+  [
+    "native/interface/address.gd -> ../country/geo.gd",
+    "relative path",
+    "res://native/country/geo.gd"
+  ],
+  [
+    "native/interface/atlas.gd -> ../mobile/skin.gd",
+    "relative path",
+    "res://native/mobile/skin.gd"
+  ],
+  [
+    "native/interface/atlas.gd -> ../country/geo.gd",
+    "relative path",
+    "res://native/country/geo.gd"
+  ],
+  [
+    "native/interface/corridors.gd -> ../country/geo.gd",
+    "relative path",
+    "res://native/country/geo.gd"
+  ],
+  [
+    "native/interface/folio.gd -> ../mobile/skin.gd",
+    "relative path",
+    "res://native/mobile/skin.gd"
+  ],
+  [
+    "native/interface/hub.gd -> ../mobile/skin.gd",
+    "relative path",
+    "res://native/mobile/skin.gd"
+  ],
+  [
+    "native/interface/hub.gd -> ../morozov_visual_profile.gd",
+    "relative path",
+    "res://native/morozov_visual_profile.gd"
+  ],
+  [
+    "native/interface/hub.gd -> ../morozov_visual_profile.gd",
+    "relative path",
+    "res://native/morozov_visual_profile.gd"
+  ],
+  [
+    "native/interface/hub.gd -> ../morozov_visual_profile.gd",
+    "relative path",
+    "res://native/morozov_visual_profile.gd"
+  ],
+  [
+    "native/interface/navigation.gd -> ../mobile/radar.gd",
+    "relative path",
+    "res://native/mobile/radar.gd"
+  ],
+  [
+    "native/interface/navigation.gd -> ../transport/exchange.gd",
+    "relative path",
+    "res://native/transport/exchange.gd"
+  ],
+  [
+    "native/interface/options.gd -> ../quality.gd",
+    "relative path",
+    "res://native/quality.gd"
+  ],
+  [
+    "native/interface/options.gd -> ../morozov_visual_profile.gd",
+    "relative path",
+    "res://native/morozov_visual_profile.gd"
+  ],
+  [
+    "native/interface/qa/survey_contract.gd -> ../../country/geo.gd",
+    "relative path",
+    "res://native/country/geo.gd"
+  ],
+  [
+    "native/interface/relief.gd -> ../country/geo.gd",
+    "relative path",
+    "res://native/country/geo.gd"
+  ],
+  [
+    "native/interface/relief.gd -> ../transport/exchange.gd",
+    "relative path",
+    "res://native/transport/exchange.gd"
+  ],
+  [
+    "native/interface/session.gd -> ../world_state.gd",
+    "relative path",
+    "res://native/world_state.gd"
+  ],
+  [
+    "native/interface/session.gd -> ../release/profile.gd",
+    "relative path",
+    "res://native/release/profile.gd"
+  ],
+  [
+    "native/mobile/cases.gd -> ../interface/options.gd",
+    "relative path",
+    "res://native/interface/options.gd"
+  ],
+  [
+    "native/mobile/field.gd -> ../interface/options.gd",
+    "relative path",
+    "res://native/interface/options.gd"
+  ],
+  [
+    "native/mobile/field.gd -> ../interface/hub.gd",
+    "relative path",
+    "res://native/interface/hub.gd"
+  ],
+  [
+    "native/mobile/field.gd -> ../interface/session.gd",
+    "relative path",
+    "res://native/interface/session.gd"
+  ],
+  [
+    "native/mobile/field.gd -> ../interface/atlas.gd",
+    "relative path",
+    "res://native/interface/atlas.gd"
+  ],
+  [
+    "native/mobile/field_map.gd -> ../interface/address.gd",
+    "relative path",
+    "res://native/interface/address.gd"
+  ],
+  [
+    "native/mobile/field_map.gd -> ../interface/guidance.gd",
+    "relative path",
+    "res://native/interface/guidance.gd"
+  ],
+  [
+    "native/mobile/field_map.gd -> ../interface/navigation.gd",
+    "relative path",
+    "res://native/interface/navigation.gd"
+  ],
+  [
+    "native/mobile/field_map.gd -> ../interface/options.gd",
+    "relative path",
+    "res://native/interface/options.gd"
+  ],
+  [
+    "native/mobile/skin.gd -> ../interface/labels.gd",
+    "relative path",
+    "res://native/interface/labels.gd"
+  ],
+  [
+    "native/mobile/skin.gd -> ../interface/symbols.gd",
+    "relative path",
+    "res://native/interface/symbols.gd"
+  ],
+  [
+    "native/transport/garage/coach.gd -> ../onboard.gd",
+    "relative path",
+    "res://native/transport/onboard.gd"
+  ],
+  [
+    "native/unified/focus.gd -> ../interface/options.gd",
+    "relative path",
+    "res://native/interface/options.gd"
+  ],
+  [
+    "native/unified/focus.gd -> ../mobile/skin.gd",
+    "relative path",
+    "res://native/mobile/skin.gd"
+  ],
+  [
+    "unreviewed audio native/life/encounters/gate.wav",
+    "review required",
+    "res://native/life/encounters/gate.wav"
+  ],
+  [
+    "unreviewed audio native/life/encounters/home.wav",
+    "review required",
+    "res://native/life/encounters/home.wav"
+  ]
+]
