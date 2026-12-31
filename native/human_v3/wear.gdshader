@@ -20,6 +20,8 @@ instance uniform vec4 expression = vec4(0.);
 uniform vec3 dye : source_color;
 uniform vec3 piping : source_color;
 uniform float grey;
+uniform vec3 hair_tint : source_color=vec3(1.);
+uniform float cheek_flush=0.;
 uniform bool guild;
 uniform bool distant;
 uniform sampler2D sheet : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
@@ -77,6 +79,13 @@ void fragment(){
 		float peak=max(rgb.r,max(rgb.g,rgb.b));
 		float over=OUTPUT_IS_SRGB?smoothstep(.53,.91,peak):smoothstep(.245,.81,peak);
 		rgb*=1.-.28*over;
+		// The skin atlas has the same UV islands for these original heads.
+		// A very soft warm cheek tint is kept in the skin response, not a
+		// glossy full-face overlay or additional subsurface render pass.
+		vec2 cheek0=(st-vec2(.868,.468))*vec2(28.,35.);
+		vec2 cheek1=(st-vec2(.868,.549))*vec2(28.,35.);
+		float warm=max(exp(-dot(cheek0,cheek0)),exp(-dot(cheek1,cheek1)))*cheek_flush;
+		rgb=mix(rgb,rgb*vec3(1.14,.85,.83),warm);
 		arm.g=.62;
 		SPECULAR=.22;
 		if(!distant){
@@ -100,6 +109,7 @@ void fragment(){
 			// Studio shine is baked into the dark cuts. Roll it off
 			// without flattening blond and copper hair or silver dye.
 			vec2 cell=floor(st*4.);
+			if(cell.y<2.)rgb*=hair_tint;
 			if(cell.y<2. && cell.x!=1.){
 				float peak=max(rgb.r,max(rgb.g,rgb.b));
 				float gloss=OUTPUT_IS_SRGB?smoothstep(.16,.56,peak):smoothstep(.025,.30,peak);

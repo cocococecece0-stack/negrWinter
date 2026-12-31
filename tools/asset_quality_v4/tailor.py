@@ -7,7 +7,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 cuts=['frost','harbor','monsoon','vesper','aviator']
-dyes=['384a57','4b706f','b47734','493646','655743']
+dyes=['50584c','4b706f','b47734','493646','343b40']
 people={0:'north12',1:'bakery',2:'relay',4:'broker',5:'barista',6:'gallery',8:'docks',9:'garden',10:'dispatch',12:'smith',13:'market',14:'archive'}
 sides=[('l',-1),('r',1)]
 def load(tier,index=16):
@@ -171,9 +171,22 @@ def accessory(tier,a,t,lane,kind,index):
             m.block(metal,[s*.149,1.184,-.19],[.049,.026,.011])
         d.g['materials'][piping]['doubleSided']=True
         if index:m.rod(mat,[-.181,1.372,.221],[.181,1.372,.221],.065,n)
+        else:
+            web=d.mat('Webbing','51473d',.94)
+            d.g['materials'][web]['doubleSided']=True
+            for h in [1.26,1.055]:
+                for sign in (-1,1):
+                    m.panel(web,[0,h-.012,-.178],[sign*.148,h-.012,-.154],
+                            [sign*.148,h+.012,-.154],[0,h+.012,-.178],sign<0)
+                if tier!='far':m.block(metal,[0,h,-.182],[.032,.024,.006])
+            # Canvas flap and pocket stay against the rear of the bag.
+            m.turn(mat,[(1.026,.085,.022),(1.051,.108,.034),(1.172,.108,.033),
+                        (1.192,.100,.026)],n,(0,0,.307))
+            if tier!='far':
+                for sign in (-1,1):m.rod(web,[sign*.079,1.052,.342],[sign*.079,1.177,.342],.0025,6)
         wear(d,m,'Pack','chest')
     elif kind=='scarf':
-        warm=d.mat('Wool','a6292b' if not index else 'c39755',.91)
+        warm=d.mat('Wool','783538' if not index else 'a88351',.96)
         # One folded neck wrap with turned-under edges. The loose end
         # tucks inside the return, then swings clear of the parka pockets.
         trim=Draw(d)
@@ -199,7 +212,7 @@ def accessory(tier,a,t,lane,kind,index):
             for j,p in enumerate(rings[-1]):
                 m.rod(warm,p,np.add(p,[.003,-.026-.004*(j%2),.006]),.004,5)
             for j in (12,13):
-                m.loft(d.mat('Selvedge','cc915e',.89),[np.array(rings[j])+[0,0,-.001],
+                m.loft(d.mat('Selvedge','72463d',.94),[np.array(rings[j])+[0,0,-.001],
                     np.array(rings[j])+[0,-.005,-.002]])
         wear(d,m,'ScarfCloth',lambda p:'scarf_'+str(int(np.clip(round((1.465-p[1])/.132),0,3))))
     elif kind=='visor':
@@ -235,9 +248,9 @@ def accessory(tier,a,t,lane,kind,index):
 
 def coat(tier,i,a,t):
     g=copy.deepcopy(rig);m=Draw(g);n={'far':8,'pc':32,'mobile':18}[tier]
-    col=dyes[i];skin=g.mat('Outer',col,[.88,.69,.38,.86,.6][i])
+    col=dyes[i];skin=g.mat('RainShell' if i==4 else 'Outer',col,[.94,.83,.65,.89,.82][i])
     bind=g.mat('Stitch','b59d79' if i==4 else '2f3434',.69)
-    brass=g.mat('Brass','b08b56',.34,.77)
+    brass=g.mat('Brass','616868' if i==4 else '887450',.46,.62)
     a={k:v.copy() for k,v in a.items()}
     p=a['POSITION'];h=p[:,1]
     # Ease out the outer layer over identical shoulder, wrist and belt points.
@@ -247,8 +260,8 @@ def coat(tier,i,a,t):
     # Extend the source hem with its pockets and folds. Leave cuffs
     # and the articulated wrist out of the garment-length adjustment.
     waist=np.clip((1.08-h)/.219,0,1)*np.clip((.24-abs(p[:,0]))/.038,0,1)
-    p[:,0]*=1+waist*[.037,.065,0.,.091,.01][i]
-    p[:,1]-=waist*[.093,.183,.021,.246,0.][i]
+    p[:,0]*=1+waist*[.037,.065,0.,.091,.037][i]
+    p[:,1]-=waist*[.105,.183,.021,.246,.16][i]
     primitive(g,'Jacket',a,t)
     top=[1.472,1.518,1.516,1.483,1.46][i]
     collar=[]
@@ -279,24 +292,31 @@ def coat(tier,i,a,t):
         # Centre placket shaped to the nearest frontmost fabric each 42 mm.
         q=p[np.unique(t)]
         line=[]
-        for y in np.linspace([.79,.7,.86,.64,.88][i],1.38,16):
+        for y in np.linspace([.78,.7,.86,.64,.73][i],1.38,16):
             r=q[(abs(q[:,1]-y)<.042)&(abs(q[:,0])<.084)]
             line.append([.017 if i!=1 else .05,y,(r[:,2].min() if len(r) else -.166)-.004])
         for j,(u,v) in enumerate(zip(line,line[1:])):
             edge=np.array([.012,0,0])
             m.panel(bind,u+edge,u-edge,v-edge,v+edge)
             if i in (1,3,4):m.rod(brass,u,v,.002,5)
-        for u in line[::3]:m.rod(brass,u,np.add(u,[0,0,-.006]),.008,8)
+        for u in line[::3]:m.rod(brass,u,np.add(u,[0,0,-.003]),.0045,8)
     if i==4:
         for s in [-1,1]:
             path=[[s*.124,1.125,.181],[s*.146,1.37,.163],[s*.151,1.461,.101],[s*.145,1.479,-.067],
                   [s*.117,1.335,-.178],[s*.084,1.147,-.217],[s*.131,.965,-.206]]
-            m.rod(brass,[s*.125,1.287,.18],[s*.125,1.287,.204],.033,n)
-            m.rod(brass,[s*.086,1.167,-.212],[s*.086,1.167,-.224],.029,n)
+            m.rod(brass,[s*.125,1.287,.18],[s*.125,1.287,.196],.018,n)
+            m.rod(brass,[s*.086,1.167,-.212],[s*.086,1.167,-.219],.014,n)
             for u,v in zip(path,path[1:]):
                 delta=np.array([.022,0,0]);m.panel(bind,u-delta,u+delta,v+delta,v-delta)
-            m.block(brass,[s*.088,1.156,-.226],[.053,.039,.009])
+            m.block(brass,[s*.088,1.156,-.222],[.030,.020,.006])
+        web=g.mat('Webbing','484744',.90)
+        for h,width in [(1.284,.014),(1.008,.019)]:
+            for s in (-1,1):
+                m.panel(web,[0,h-width,-.190],[s*.137,h-width,-.174],
+                        [s*.137,h+width,-.174],[0,h+width,-.190],s<0)
+            if tier!='far':m.block(brass,[0,h,-.194],[.040,.025,.006])
         g.g['materials'][bind]['doubleSided']=True
+        g.g['materials'][web]['doubleSided']=True
     def follow(p):
         side='l' if p[0]<0 else 'r'
         if i==3 and p[2]>.035 and p[1]<1.31:return 'hem_'+side+str(int(np.clip((1.31-p[1])/.31,0,2)))
@@ -310,9 +330,50 @@ def coat(tier,i,a,t):
     wear(g,cuff,'Cuffs',lambda p:'fore_l' if p[0]<0 else 'fore_r')
     g.save(S/tier/(cuts[i]+'.glb'))
 
+def partner_finish(a,index):
+    # Soft contour pass on the existing individualized faces. No new head,
+    # bone, skin UV or expression channel is introduced.
+    p=a['POSITION'];x,y,z=p.T;lane=(a['TEXCOORD_0'][:,0]//2).astype(int)
+    face=(lane==1)&(y>1.47)&(z<.028)
+    jaw=np.exp(-((y-1.548)/.045)**2)*np.clip((-.025-z)/.07,0,1)*face
+    cheek=np.exp(-((y-1.615)/.028)**2)*np.clip((abs(x)-.025)/.04,0,1)*face
+    soften={0:.10,6:.085,10:.027,14:.08}[index]
+    p[:,0]*=1-soften*jaw+.025*cheek
+    nose=np.exp(-((y-1.616)/.027)**2-(x/.024)**2)*np.clip((-.09-z)/.045,0,1)*face
+    p[:,2]+=(.0025 if index!=10 else .0006)*nose
+
+def partner_hair(d,tier,index):
+    donor_id={0:5,6:1,14:13}[index]
+    source=load(tier,donor_id);_,a,t=next(source.pieces())
+    lane=(a['TEXCOORD_0'][:,0]//2).astype(int)
+    hair=(lane[t[:,0]]==2)&(a['TEXCOORD_0'][t[:,0],1]<.5)
+    a,t=compact(a,t[hair]);p=a['POSITION'];x,y,z=p.T
+    if index==0:
+        # A real licensed bob under the beanie, not a painted hair outline.
+        loose=np.clip((1.68-y)/.13,0,1)
+        p[:,1]-=.067*loose;p[:,2]+=.012*loose
+        p[:,0]*=1-.10*np.clip((y-1.674)/.07,0,1)
+    elif index==6:
+        p[:,0]*=1.10
+        p[:,1]+=.022*np.clip((y-1.65)/.075,0,1)-.038*np.clip((1.65-y)/.13,0,1)
+        p[:,2]+=.006
+    else:
+        # Keep the dark long hairstyle gathered inside the open coat hood.
+        p[:,1]=np.maximum(y,1.36+(y-1.36)*.25)
+        p[:,0]*=.94;p[:,2]+=.012
+    order=[d.g['nodes'][j]['name'] for j in d.g['skins'][0]['joints']]
+    a['JOINTS_0'][:]=0;a['JOINTS_0'][:,0]=order.index('head')
+    a['WEIGHTS_0'][:]=0;a['WEIGHTS_0'][:,0]=1
+    primitive(d,'PartnerLocks',a,t)
+
 def crowd(tier,i,key):
     src=load(tier,i);_,a,t=next(src.pieces())
     u=(a['TEXCOORD_0'][:,0]//2).astype(int)
+    partner=i in (0,6,10,14)
+    if partner:partner_finish(a,i)
+    if i in (0,6,14):
+        hair=(u[t[:,0]]==2)&(a['TEXCOORD_0'][t[:,0],1]<.5)
+        t=t[~hair]
     if i==0:
         # 00 shares a piping lane between the old hat and the scarf.
         cap=(u[t[:,0]]==5)&(a['POSITION'][t,1].min(1)>1.58)
@@ -328,26 +389,55 @@ def crowd(tier,i,key):
         d=src
         prim=src.g['meshes'][0]['primitives'][0]
         prim['material']=d.mat('Wardrobe','9a8376')
-        if i==0:prim['indices']=d.put(t.ravel(),'indices')
+        if partner:
+            prim['attributes']['POSITION']=d.put(a['POSITION'],'POSITION')
+            prim['indices']=d.put(t.ravel(),'indices')
         if mask.any():
             prim['indices']=d.put(t[~mask].ravel(),'indices')
             b,j=compact(a,t[mask])
             d.g['meshes'][0]['primitives'].append(d.prim(b,j,d.mat('Heather','372f33',.899)))
-    size=8 if tier=='far' else 18 if tier=='mobile' else 26
+    if i in (0,6,14):partner_hair(d,tier,i)
+    size=(12 if tier=='far' else 24 if tier=='mobile' else 36) if partner else (8 if tier=='far' else 18 if tier=='mobile' else 26)
     m=Draw(d)
-    trim=d.mat('Twill',['623d31','375456','464851','58343b'][i//4],.835)
-    bronze=d.mat('Brass','b38e58',.38,.72)
-    if i in [0,2,8,14]:
+    trim=d.mat('Twill',{0:'4b5041',6:'38454d',10:'4c483f',14:'303239'}.get(i,['623d31','375456','464851','58343b'][i//4]),.90)
+    bronze=d.mat('Brass','806b4a' if partner else 'b38e58',.49 if partner else .38,.50 if partner else .72)
+    if i==0:
+        # Fitted slouch beanie: sewn knit ribs live in the textile shader,
+        # not giant rods and a brass plate protruding from the forehead.
+        cap=d.mat('KnitCap','292b2b',.96)
+        sections=[]
+        for y,rx,rz in [(1.647,.093,.111),(1.655,.101,.118),(1.675,.104,.123),
+            (1.711,.102,.119),(1.739,.091,.106),(1.768,.073,.088),(1.792,.041,.054),(1.802,.003,.003)]:
+            row=[]
+            for phi in np.linspace(0,2*np.pi,size+1):
+                rib=.0014*np.cos(36*phi)*max(0,1-abs(y-1.695)/.11)
+                row.append([(rx+rib)*np.cos(phi),y+.005*np.cos(phi-.45),-.022-(rz+rib)*np.sin(phi)])
+            sections.append(row)
+        m.loft(cap,sections)
+        wear(d,m,'Brim','head');m=Draw(d)
+        # Thick wool collar fits the existing neck. Keep the chin and face.
+        scarf=d.mat('KnitScarf','343236',.97)
+        m.turn(scarf,[(1.393,.142,.137),(1.415,.164,.151),(1.448,.147,.144),(1.469,.126,.124),
+            (1.474,.113,.113),(1.427,.111,.111)],size,(0,0,-.022))
+        wear(d,m,'PartnerScarf','chest');m=Draw(d)
+    elif i==14:
+        # An open fitted hood, behind the face; the two edges are soft cloth.
+        hood=d.mat('KnitScarf','303039',.95)
+        sections=[]
+        for y,rx,rz in [(1.421,.157,.151),(1.53,.136,.151),(1.643,.12,.145),
+            (1.738,.111,.128),(1.795,.082,.101),(1.815,.032,.041)]:
+            sections.append([[rx*np.sin(q),y-.008*abs(np.sin(q)),.002+rz*np.cos(q)] for q in np.linspace(-1.72,1.72,size)])
+        m.loft(hood,sections,True);d.g['materials'][hood]['doubleSided']=True
+        wear(d,m,'Brim','head');m=Draw(d)
+        scarf=d.mat('KnitScarf','2b2931',.96)
+        m.turn(scarf,[(1.393,.142,.137),(1.415,.153,.148),(1.455,.142,.139),(1.474,.115,.121),(1.48,.103,.113),(1.422,.102,.111)],size,(0,0,-.022))
+        wear(d,m,'PartnerScarf','chest');m=Draw(d)
+    elif i in [2,8]:
         # Three different brims and the archivist's layered hood.
-        x=[.111,.119,.105,.114][[0,2,8,14].index(i)]
+        x={2:.119,8:.105}[i]
         m.turn(trim,[(1.674,x,.125),(1.689,x+.003,.129),(1.724,x,.121),
                      (1.789,x*.84,.097),(1.819,.047,.055),(1.827,.002,.002)],size,(0,0,-.018))
-        if i in [2,8]:m.turn(trim,[(1.681,x+.018,.161),(1.692,x+.018,.158)],size,(0,0,-.031))
-        if tier!='far' and i==0:
-            for k in range(24):
-                t0=k*np.pi/12
-                m.rod(trim,[.116*np.cos(t0),1.678,.129*np.sin(t0)-.018],[.113*np.cos(t0),1.727,.124*np.sin(t0)-.018],.003,5)
-            m.rod(bronze,[.031,1.708,-.138],[.031,1.708,-.147],.012,10)
+        m.turn(trim,[(1.681,x+.018,.161),(1.692,x+.018,.158)],size,(0,0,-.031))
         wear(d,m,'Brim','head')
         m=Draw(d)
     if i in [1,5,9,12,13]:
@@ -364,15 +454,28 @@ def crowd(tier,i,key):
     elif i in [0,2,8,14]:
         edge={0:.677,2:.857,8:.798,14:.515}[i]
         m.turn(trim,[(edge,.249,.195),(edge+.042,.245,.191),(.993,.194,.161)],size,(0,0,-.022))
-        if tier!='far':
+        if tier!='far' and i not in (0,14):
             m.turn(bronze,[(.9,.216,.177),(.913,.216,.178)],size,(0,0,-.023))
     else:
         # Exchange lapel, gallery badge or dock shoulder sling.
         path={4:[[-.047,1.425,-.123],[0,1.33,-.163],[.012,1.108,-.178]],
               6:[[-.157,1.401,-.081],[-.129,1.319,-.153],[-.11,1.239,-.156]],
               10:[[-.143,1.434,-.085],[-.072,1.318,-.177],[.164,.919,-.175]]}[i]
-        for l,r in zip(path,path[1:]):m.rod(trim,l,r,.015,7)
-        m.block(bronze,path[1],[.035,.023,.013])
+        if i==6:
+            # Coastal coat lapels, broad cloth rather than metal piping.
+            for sign in (-1,1):
+                m.panel(trim,[sign*.051,1.449,-.124],[sign*.135,1.424,-.116],
+                        [sign*.108,1.225,-.169],[sign*.019,1.329,-.168],sign>0)
+                if tier!='far':m.rod(trim,[sign*.051,1.449,-.127],[sign*.019,1.329,-.171],.002,5)
+        elif i==10:
+            # The mechanic keeps her real ponytail and a restrained pocket seam.
+            for l,r in zip(path,path[1:]):m.rod(trim,l,r,.010,7)
+            m.block(trim,[.104,1.171,-.158],[.106,.067,.009])
+            if tier!='far':
+                m.rod(bronze,[.055,1.185,-.165],[.158,1.185,-.165],.002,6)
+        else:
+            for l,r in zip(path,path[1:]):m.rod(trim,l,r,.015,7)
+            m.block(bronze,path[1],[.035,.023,.013])
     wear(d,m,'Workwear',lambda p:'chest' if p[1]>.966 else 'hips')
     d.save(S/'citizens' /tier/(key+'.glb'))
 

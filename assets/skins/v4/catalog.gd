@@ -24,6 +24,20 @@ func resolve(key: String, changes := {}) -> Dictionary:
 	return plan
 
 func _fabric(finish: StandardMaterial3D) -> Material:
+	var name: String=finish.resource_name
+	if name in ["Wool","KnitCap","KnitScarf","Webbing"]:
+		var textile:=ShaderMaterial.new()
+		textile.shader=preload("res://native/human_v3/accessory_fabric.gdshader")
+		for k in {"weave":"trim","fibres":"trim_gl","orm":"trim_orm"}:
+			textile.set_shader_parameter(k,load(MAPS+{"weave":"trim","fibres":"trim_gl","orm":"trim_orm"}[k]+".jpg"))
+		var tone:=finish.albedo_color
+		if name=="Wool":
+			tone=Color("783538") if finish.albedo_color.r>finish.albedo_color.g*1.8 else Color("a88351")
+		textile.set_shader_parameter("tint",tone)
+		textile.set_shader_parameter("threads",Vector2(52,34) if name=="KnitCap" else Vector2(42,78) if name=="Webbing" else Vector2(36,38))
+		textile.set_shader_parameter("knit",.5 if name=="Webbing" else 1.)
+		textile.set_shader_parameter("grain_scale",2.8)
+		return textile
 	var mat = finish.duplicate()
 	mat.albedo_texture = load(MAPS+"trim.jpg")
 	mat.normal_enabled = true
@@ -34,13 +48,11 @@ func _fabric(finish: StandardMaterial3D) -> Material:
 	mat.ao_enabled = true
 	mat.ao_texture = mat.roughness_texture
 	# Keep the centre seam on each scarf end. Crop out the zip on circular cuts.
-	mat.uv1_scale=Vector3(1.,1.,1.) if finish.resource_name=="Wool" else Vector3(.29,.95,1.)
-	if finish.resource_name=="Wool":
-		mat.albedo_color=Color("ed3539" if finish.albedo_color.r>finish.albedo_color.g*1.8 else "f5bd76")
+	mat.uv1_scale=Vector3(.29,.95,1.)
 	# Don't wash the cloth out or treat tightly woven yarn as polished leather.
-	mat.roughness=.96
+	mat.roughness=.94 if name=="RainShell" else .96
 	mat.metallic=0.
-	mat.metallic_specular=.24
+	mat.metallic_specular=.27 if name=="RainShell" else .24
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat
 
@@ -50,7 +62,7 @@ func _dress(piece: MeshInstance3D, atlas: ShaderMaterial, tier: String):
 		if not finish: continue
 		if finish.resource_name=="Wardrobe":
 			piece.set_surface_override_material(s,atlas)
-		elif tier!="far" and finish.resource_name in ["Canvas","Wool","Outer","Twill","Binding","Heather"]:
+		elif tier!="far" and finish.resource_name in ["Canvas","Wool","Outer","Twill","Binding","Heather","KnitCap","KnitScarf","Webbing","RainShell","Welt"]:
 			piece.set_surface_override_material(s,_fabric(finish))
 
 func _add_piece(skeleton: Skeleton3D, path: String, atlas: ShaderMaterial, tier: String):

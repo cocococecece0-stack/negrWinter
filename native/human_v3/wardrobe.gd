@@ -7,10 +7,10 @@ const EYES = [1,2,0,3,0,2,3,1,0,0,3,0,1,3,0,2,0]
 const START = {"Winter":0,"Office":4,"Dock":8,"Guild":12}
 const CUT = [0,1,2,0,8,1,4,5,6,5,1,4,5,7,2,3,0]
 const SKIN = [0,1,2,3,3,4,2,5,3,3,1,5,0,4,3,5,5]
-const GREY = [.34,.09,0.,.51,0.,.18,.04,.32,.04,.38,0.,0.,.56,.08,.27,.55,.09]
-const DYE = ["5c5145","486070","59412f","44506a","3d465b","475462","9a8869","83504b",
-	"23586a","517576","32435c","485960","713929","544355","554632","27343c","354e60"]
-const PIPING = ["433d3b","522d2d","565a45","864429","515973","433937","324552","735944",
+const GREY = [.08,.09,0.,.51,0.,.18,.04,.32,.04,.38,0.,0.,.56,.08,.27,.55,.09]
+const DYE = ["505448","486070","59412f","44506a","3d465b","475462","45515a","83504b",
+	"23586a","517576","544b40","485960","713929","544355","34343f","27343c","354e60"]
+const PIPING = ["353333","522d2d","565a45","864429","515973","433937","324552","735944",
 	"c58d3b","445051","823c39","30424d","68452c","672d2d","484831","81583e","963f29"]
 static var rest := {}
 static var pool := {}
@@ -76,6 +76,10 @@ static func material(id: int, profile: String, colour: Color) -> ShaderMaterial:
 	mat.set_shader_parameter("dye",Color(DYE[id]).lerp(colour,.25))
 	mat.set_shader_parameter("piping",Color(PIPING[id]))
 	mat.set_shader_parameter("grey",GREY[id])
+	# The same source texture/UV remains; slight complexion tint and
+	# distinct hair tone keep the four known identities readable in weather.
+	mat.set_shader_parameter("hair_tint",Color({0:"b6a096",6:"756452",10:"d8c8b8",14:"99887f"}.get(id,"ffffff")))
+	mat.set_shader_parameter("cheek_flush",float({0:.19,6:.085,10:.065,14:.065}.get(id,0.)))
 	mat.set_shader_parameter("guild",id>=12 and id<16)
 	mat.set_shader_parameter("distant",far)
 	finishes[key] = weakref(mat)

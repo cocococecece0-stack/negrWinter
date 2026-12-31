@@ -5,11 +5,11 @@
 [resource]
 script = ExtResource("1")
 outfits = {
-"frost": ["384a57", "pack0", "gloves0", "scarf0"],
+"frost": ["50584c", "pack0", "gloves0", "scarf0"],
 "harbor": ["4b706f", "pack1", "gloves1", "scarf1"],
 "monsoon": ["b47734", "pack1", "gloves0"],
 "vesper": ["493646", "gloves1", "scarf1"],
-"aviator": ["655743", "gloves0", "visor0"]
+"aviator": ["343b40", "gloves0"]
 }
 citizens = {
 "north12": 0, "bakery": 1, "relay": 2,
