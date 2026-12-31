@@ -57,8 +57,14 @@ func cell(key:String,copy:String,r:Rect2,selected:=false,enabled:=true,gold:=fal
 	b.add_theme_font_size_override("font_size",px)
 	var color:=Color("d8b46c") if gold and enabled else Color("514838e9") if selected else Color("20292fef")
 	var border:=T.GOLD if selected or gold else Color("96a3ac54")
-	for state in ["normal","hover","pressed","hover_pressed"]:
-		b.add_theme_stylebox_override(state,T.box(color.lightened(.07) if state=="hover" else color,border,7,2 if selected else 1))
+	# Match the font-width budget above to the actual content margins;
+	# inherited 14px margins crop Cyrillic labels in narrow touch tabs.
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		var style:=T.box(color.lightened(.07) if state=="hover" else color,border,7,2 if selected or state=="focus" else 1)
+		style.content_margin_left=8.
+		style.content_margin_right=8.
+		if state=="focus":style.draw_center=false
+		b.add_theme_stylebox_override(state,style)
 	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		b.add_theme_color_override(state,Color("1d1b17") if gold and enabled else T.GOLD if selected else T.PAPER)
 	return b
