@@ -7,13 +7,14 @@ const KEYS := ["slot_01","ticket_02","ticket_03"]
 static func protect(world):
 	if world.transient: return
 	var path: String = world._save_path()
-	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"): return
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak") and not FileAccess.file_exists(path+".tmp"): return
 	var payload: Dictionary = world._read_valid_save(path)
-	if payload.is_empty() and not world.incompatible_slot:
-		payload = world._read_valid_save(path+".bak")
+	for ext in [".bak",".tmp"]:
+		var candidate:Dictionary=world._read_valid_save(path+ext)
+		if payload.is_empty(): payload=candidate
 	var progress: Dictionary = payload.get("progress",{})
 	const M = preload("memory.gd")
-	if payload.is_empty() or (progress.has(M.KEY) and not M.valid(progress[M.KEY])):
+	if world.incompatible_slot or payload.is_empty() or (progress.has(M.KEY) and not M.valid(progress[M.KEY])):
 		world.set_meta("ticket_read_only",true)
 		world.transient = true
 

@@ -64,15 +64,7 @@ static func slot_header(id:int) -> Dictionary:
 	var result:=inspect(session.path(id))
 	if result.error!=OK: return result
 	if result.source=="tmp": return {"error":ERR_FILE_CORRUPT}
-	var disk=load("res://native/world_state.gd").new()
-	disk.save_slot=session.slot(id)
-	var path:String=disk._save_path()
-	for ext in [".bak",".tmp"]:
-		disk._read_valid_save(path+ext)
-	var future:bool=disk.incompatible_slot
-	disk.free()
-	if future: return {"error":ERR_FILE_UNRECOGNIZED}
-	if FileAccess.file_exists(path+".tmp") and not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"): return {"error":ERR_FILE_CORRUPT}
+	# Session checks sector siblings and recognises a verified first staged save.
 	var slot:Dictionary=session.inspect(id)
 	if slot.state=="incompatible": return {"error":ERR_FILE_UNRECOGNIZED}
 	if slot.state=="broken": return {"error":ERR_FILE_CORRUPT}
