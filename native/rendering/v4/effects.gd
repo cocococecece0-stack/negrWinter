@@ -180,8 +180,13 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		spawn(eye-cam.global_basis.z*.67-Vector3.UP*.22,Vector3(.06,.107,.0)-cam.global_basis.z*.18,0,.164,.105)
 		breath=2.58
 	if driving and tail<=0. and not hold:
-		if car.cockpit and is_instance_valid(d.coffee) and d.coffee.is_visible_in_tree() and cold:
-			spawn(d.coffee.global_position,Vector3(.012,.14,.006),0,.049,.14)
+		# The V4 coach owns its six local puffs while damp. Reuse the
+		# existing cup socket in cold dry weather without doubling steam.
+		var cabin=car.coach.cabin
+		if car.cockpit and not car.swinging and cold:
+			var cup:Node3D=cabin.steam if is_instance_valid(cabin.steam) else d.coffee
+			if is_instance_valid(cup) and cup.is_visible_in_tree() and (not cabin.steam or not cabin.steam.emitting):
+				spawn(cup.global_position,Vector3(.012,.14,.006)-car.global_basis.z*car.velocity,0,.054,.155)
 		var v:float=absf(car.velocity)
 		var at:Vector3=car.to_global(Vector3(-.48,.27,2.235))
 		if cold: spawn(at,car.global_basis.z*.62+Vector3.UP*.32,1,.37,.25)

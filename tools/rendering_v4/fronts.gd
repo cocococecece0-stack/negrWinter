@@ -29,9 +29,10 @@ func _run():
 	if arg("point") in ["","door"]:await door()
 	if arg("point") in ["","cells"]:await cells()
 	if arg("point") in ["","storm"]:await storm()
+	if arg("point") in ["","cabin"]:await cabin()
 	game.queue_free()
 	await wait(12)
-	assert(passed==3 if arg("point")=="" else passed==1)
+	assert(passed==4 if arg("point")=="" else passed==1)
 	print("FRONTS_PASS ",arg("point","all"))
 	quit()
 
@@ -143,12 +144,17 @@ func storm():
 	var fx=director.fx
 	print("CANAL ",p.position," ",c.canopy.blocked," ",c.rainfall," ",rain.visible," ",fx.visible_drops)
 	assert(not c.canopy.blocked and rain.visible and fx.dust.visible)
+	paused=true
+	var stopped:float=c.clock.seconds
 	Options.values.atmosphere=0
 	Options.values.haze=0
 	await wait(5)
 	assert(not rain.visible and not fx.dust.visible and not game.weather_environment.environment.fog_enabled)
 	Options.values.atmosphere=1
 	Options.values.haze=1
+	await wait(2)
+	assert(c.clock.seconds==stopped and rain.visible and fx.dust.visible and game.weather_environment.environment.fog_enabled)
+	paused=false
 	await wait(25)
 	assert(rain.visible and fx.dust.visible and game.weather_environment.environment.fog_enabled)
 	var j:=-1
@@ -169,4 +175,46 @@ func storm():
 	await wait(95)
 	print("MONSOON ",fx.caught," drops ",wind_count," wind events ",strikes," strikes ",echoes," thunder")
 	assert(wind_count>0 and strikes==1 and echoes==1)
+	passed+=1
+
+func cabin():
+	assert(city.travel(0))
+	var p=game.player
+	game.get_node("Weather").set_weather(2)
+	p.set_physics_process(true)
+	p.position=Vector3(-1998.,1.,6033.)
+	p.rotation.y=PI
+	await wait(20)
+	assert(city.country.call_car())
+	assert(p.interact_aimed() and city.country.driving())
+	p.toggle_view()
+	director.present(23.55,"blizzard",true)
+	var car=city.country.tour.car
+	await wait(34)
+	var wiper:ShaderMaterial
+	for rec in director.library.entries.values():
+		if rec.domain=="screen" and rec.src==car.coach.screen:wiper=rec.mat
+	assert(wiper and car.cockpit and director.fx.dash.visible and director.shelter>.98)
+	assert(wiper.get_shader_parameter("rv_inside") and wiper.get_shader_parameter("rv_frost")>.5)
+	var cup=car.coach.cabin
+	assert(cup.cup.is_visible_in_tree() and cup.steam.emitting)
+	var joints:Vector4=wiper.get_shader_parameter("rv_joints")
+	var span:float=car.blades[1].get_parent().position.x-car.blades[0].get_parent().position.x
+	assert(is_equal_approx(joints.z-joints.x,span))
+	var phases:={}
+	for i in 45:
+		# Sample the completed render tick, before the next physics input.
+		await physics_frame
+		var phase:float=wiper.get_shader_parameter("phase")
+		assert(absf(phase-car.sweep)<.001)
+		assert(absf(car.blades[0].rotation.z+.557*(1.-cos(phase)))<.001)
+		phases[snappedf(phase,.1)]=true
+	assert(phases.size()>20)
+	p.toggle_view()
+	await wait(6)
+	assert(not director.fx.dash.visible and not cup.steam.emitting)
+	assert(p.interact_aimed() and not city.country.driving())
+	await wait(6)
+	assert(director.view()==p.camera)
+	print("CABIN_PASS wiper phases ",phases.size()," span m ",span)
 	passed+=1

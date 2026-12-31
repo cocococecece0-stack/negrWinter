@@ -49,7 +49,7 @@ func _precipitation():
 		climate.spray.visible=active and not fx.hold and m.above<.93
 		if climate.state.region==0:
 			var flakes:GPUParticles3D=climate.weather.snowfall.particles
-			if not active or m.above>.97:flakes.hide()
+			flakes.visible=active and m.above<=.97 and climate.showers.exposed_snow
 	else:
 		if fx.hold!=stopping:
 			if fx.hold:sky_speed=host.rain.speed_scale
@@ -202,6 +202,8 @@ func _process(dt:float):
 		if not light.mix_state.is_empty():
 			var on:bool=bool(preload("res://native/interface/options.gd").values.atmosphere)
 			fx.dust.visible=on and fx.visible_drops>0
+			var env:Environment=host.weather_environment.environment if climate else host.env
+			if omit!="light":env.fog_enabled=bool(preload("res://native/interface/options.gd").values.haze)
 			_precipitation()
 		return
 	if light.source.reset:
