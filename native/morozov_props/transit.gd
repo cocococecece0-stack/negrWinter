@@ -43,6 +43,7 @@ static func fit_panels(station: Node3D, id: int):
 	Kit.fixture(station,"Shelter","shelter",id,pose,23. if Kit.Visual.mobile() else 34.,0.)
 
 static func waiting(station: Node3D, id: int):
+	if id==0: preload("res://native/morozov_reference/north_detail.gd").shelter(station)
 	var side := signf(station.position.x)
 	var turn := Basis(Vector3.UP,side*PI*.5)
 	var seat := Transform3D(turn.scaled_local(Vector3(.85,1.,1.)),Vector3(-side*2.784,-.09,-1.44))

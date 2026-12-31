@@ -2,6 +2,7 @@ extends "res://native/xinhai_joinery.gd"
 ## Six structural bays, with reveals measured back from the outer wall.
 ## Build once on streaming the lock. The port owns its own first six metres.
 const Trade = preload("res://native/urban_art/lock_trade.gd")
+const Local = preload("res://native/xinhai_quay_ref.gd")
 const IRON := Color("282e30")
 const BRASS := Color("c59858")
 const TILE_RED := Color("ad4731")
@@ -13,7 +14,7 @@ const PITCH := 26./6.
 
 func build(plan: int, floors: int, open: bool, tiers: Array, flank: float, bank: float) -> ArrayMesh:
 	lod_error = .063
-	var wall: Color = {3:Color("e69267"),5:Color("f1dcc0"),4:Color("b9c0b6")}.get(plan,Color("bd7757"))
+	var wall: Color = {3:Color("ba987c"),5:Color("c7b9a1"),4:Color("aab5ad")}.get(plan,Color("b28d70"))
 	var brick := plan==3 or plan==0
 	var kind := BRICK if brick else STONE
 	var height := floors*3.15
@@ -118,10 +119,10 @@ func _balcony(x: float, y: float, gap: float):
 	fine_detail = false
 
 func _market(wall: Color, kind: int, plan: int):
-	var trim := Color("86472e") if plan==3 else REED
+	var trim := Color("705044") if plan==3 else Color("5b5146")
 	for i in 7:
 		var x := (i-3)*4.3
-		box(Vector3(x,2.32,1.54),Vector3(.34,4.65,.41),IRON,METAL)
+		box(Vector3(x,2.32,1.54),Vector3(.34,4.65,.41),trim,ASH)
 		for h in [.21,4.41]:
 			box(Vector3(x,h,1.54),Vector3(.48,.42,.55),BONE)
 		box(Vector3(x,3.15,0),Vector3(.67,6.3,1.05),wall,kind)
@@ -132,7 +133,13 @@ func _market(wall: Color, kind: int, plan: int):
 		var x := (i-2.5)*4.3
 		var foot := Vector3(x,0,-.51)
 		_window(foot,4.3,0.,3.47,PANE,i%2)
-		_panel(foot,4.3,3.47,6.3,PANE,GLASS)
+		# Upper timber bay behind the arch: use the existing parallax
+		# room atlas and actual mullions, not a flat luminous panel.
+		_window(foot,4.3,3.47,6.3,PANE,(i+plan*3)%16)
+		for u in [-1.34,-.67,0.,.67,1.34]:
+			jamb(foot+Vector3(u,4.68,.12),Vector3(.09,2.40,.18),trim,ASH)
+		for h in [3.63,4.42,5.24,5.88]:
+			box(foot+Vector3(0,h,.13),Vector3(3.74,.085,.17),trim,ASH)
 		# Recessed oak shopfront, two doors and transom.
 		for u in [-1.78,-.88,0.,.88,1.78]:
 			jamb(foot+Vector3(u,1.72,.075),Vector3(.095,3.44,.16),trim,ASH)
@@ -159,10 +166,14 @@ func _market(wall: Color, kind: int, plan: int):
 		# Cove under the arch. The dark backing stops light leaking over signage.
 		box(hub+Vector3(0,-.017,-.43),Vector3(3.58,.12,.97),trim,ASH)
 		box(hub+Vector3(0,-.09,-.24),Vector3(3.29,.036,.075),NIGHT,LIGHT)
-		var name: String = ["RIVER PRESS","JIN   TEA","STUDIO  09","LINEN","TIDAL BOOKS","PORCELAIN"][(i+plan)%6]
+		var name: String = ["ПЕЧАТЬ","ЧАЙ","МАСТЕРСКАЯ","ТКАНИ","КНИГИ","ФАРФОР"][(i+plan)%6]
+		if plan==3 and i==1: name="ЛАПША"
 		lettering(name,hub+Vector3(0,-.5,-.686),2.94,.27,NIGHT)
-		var canvas := TILE_RED if plan==3 else Color("276459")
-		Trade.awning(self,x,canvas,i+plan)
+		# Timber soffit and tiled rain eave in the existing arcade
+		# footprint. Unshadowed lanterns leave the aisle unobstructed.
+		Local.eave(self,x,3.19)
+		if i%2==plan%2: Local.lantern(self,Vector3(x-1.43,2.48,1.53),(i+plan)%5==0,.96)
+		else: Local.lantern(self,Vector3(x+1.40,2.53,1.52),(i+plan)%3==0,.84)
 		box(Vector3(x,4.47,1.02),Vector3(3.28,.07,.12),NIGHT,LIGHT)
 
 func _lantern(t: Array, roof: float, flank: float, plan: int, bank: float):

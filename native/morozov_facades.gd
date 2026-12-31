@@ -119,7 +119,8 @@ func _courtyard(module: Node3D, level: int, column: int,id:String):
 	_box(module,Vector3(side*1.64,0,z+.1),Vector3(.11,2.91,.11),rust)
 	if level==0: return
 	_box(module,Vector3(0,-1.06,z+.45),Vector3(2.55,.16,1.09),concrete)
-	_component(id,"balcony",Vector3(0,-.65,z+.96),Vector3(2.55,.78,.09),trim if level%2==0 else rust)
+	var balustrade:=_component(id,"balcony",Vector3(0,-.65,z+.96),Vector3(2.55,.78,.09),trim if level%2==0 else rust)
+	preload("res://native/morozov_reference/north_detail.gd").balcony(balustrade,level,column)
 	_box(module,Vector3(0,-.11,z+.96),Vector3(2.61,.08,.15),snow_cap)
 	# Some households have enclosed their loggia. Attach the glazing to
 	# the section like its balustrade, including when loading a collapsed save.

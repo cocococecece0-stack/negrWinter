@@ -18,7 +18,7 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
 	preload("res://native/xinhai_craft.gd").waterfront(m)
-	var paint: Color = [RED,JADE,INK][variant]
+	var paint: Color = Color("775a48") if lock else [RED,JADE,INK][variant]
 	for side in [-1.,1.]:
 		var x: float = side*4.12
 		# Short bronze returns tie each parapet to the quay across the
@@ -34,7 +34,12 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 			var root := Vector3(x,4.65*(1.-a*a*.01),a)
 			var tip := Vector3(x,4.65*(1.-b*b*.01),b)
 			m.beam(root,tip,.37,.41,paint,Kit.PAINT)
-			m.strip(root+Vector3(.22*side,0,0),tip+Vector3(.22*side,0,0),.088,Vector3.RIGHT*side,LAMP,Kit.LIGHT)
+			# In the lock district use aged bronze and intermittent lanterns
+			# rather than a continuous bright strip over the canal.
+			if lock:
+				m.strip(root+Vector3(.22*side,0,0),tip+Vector3(.22*side,0,0),.088,Vector3.RIGHT*side,BRASS.darkened(.27),Kit.METAL)
+				if k in [4,8,12]: preload("res://native/xinhai_quay_ref.gd").lantern(m,root+Vector3(side*.23,-.69,0),k==8,.81)
+			else: m.strip(root+Vector3(.22*side,0,0),tip+Vector3(.22*side,0,0),.088,Vector3.RIGHT*side,LAMP,Kit.LIGHT)
 			m.fine_detail = true
 			# Flanged hangers follow the curve. Close bolts remain outside the walk.
 			var plate := root+Vector3(side*.208,0,0)
@@ -67,7 +72,11 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 		# Recessed landing courses, fenders and skirting on the water side.
 		for bank in [-1.,1.]:
 			for k in 3:
-				m.box(Vector3(14.*side,-.67+.14*k,bank*(9.27+.23*k)),Vector3(16.,.16,.46),PEARL)
+				if lock:
+					for j in 8:
+						var p:=Vector3(14.*side+(j-3.5)*2.,-.67+.14*k,bank*(9.27+.23*k))
+						m.box(p,Vector3(1.978,.16,.46),Color("8f8e83").lightened(.022*float((j+k)%4)),Kit.STONE)
+				else: m.box(Vector3(14.*side,-.67+.14*k,bank*(9.27+.23*k)),Vector3(16.,.16,.46),PEARL)
 			if lock: continue
 			for j in 4:
 				var at := Vector3((10.+j*11.)*side,0,bank*9.71)
@@ -128,6 +137,7 @@ func place(city, body, index: int):
 			Kit.place(edge,bridges[rail],"CastRail",0.)
 		body.set_meta("bund",[edge])
 		lock.plant(city,body)
+		preload("res://native/xinhai_quay_ref.gd").boats(body)
 	Kit.place(body,bridges[key],"TiedArch",182.)
 	if not deck: deck = _terrace(city.canal.roofs)
 	var bank := 1. if index%2==0 else -1.

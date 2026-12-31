@@ -11,7 +11,11 @@ static func dress(k: K, id: String, city):
 		k.put("Waiting",K.pose(Vector3(14.2,-.091,57.12),-PI*.5),74.)
 		k.put("SnowHood",K.pose(Vector3(-15.,-.09,8.838)))
 		# A separate selling window on the service return, not the door.
-		k.shop("Oven",K.pose(Vector3(10.675,-.09,-4.),-PI*.5),1)
+		var oven_pose:=K.pose(Vector3(10.675,-.09,-4.),-PI*.5)
+		k.shop("Oven",oven_pose,1)
+		var ref_art=preload("res://native/morozov_reference/north_detail.gd")
+		ref_art.exterior(k,oven_pose,city.scene.world)
+		ref_art.street_wires(k)
 		# The original workshop text stays on its lintel.
 		k.put("SnowHood",K.pose(Vector3(15.,-.09,8.872)))
 		var niche:=K.pose(Vector3(12.12,-.09,-.014))
