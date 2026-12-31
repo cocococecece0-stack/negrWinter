@@ -4,11 +4,21 @@ const RUN := "user://tide.cfg"
 const HEAD := "; negrWinter profile v1\n"
 const END := "; end profile\n"
 
+const HASH := "; body sha256 "
+
+static func encode(cfg:ConfigFile)->String:
+	var body:=cfg.encode_to_text()+"\n"
+	return HEAD+HASH+body.sha256_text()+"\n"+body+END
+
 static func _future(text: String) -> bool:
 	return text.begins_with("; negrWinter profile ") and not text.begins_with(HEAD)
 
 static func _valid(text: String) -> bool:
 	if text.is_empty() or _future(text) or (text.begins_with(HEAD) and not text.ends_with(END)): return false
+	if text.begins_with(HEAD+HASH):
+		var start:=HEAD.length()+HASH.length()
+		var stop:=text.find("\n",start)
+		if stop!=start+64 or text.substr(start,64)!=text.substr(stop+1).trim_suffix(END).sha256_text(): return false
 	var cfg := ConfigFile.new()
 	if cfg.parse(text) != OK: return false
 	if not (cfg.has_section("run") or cfg.has_section("graphics")
@@ -38,13 +48,24 @@ static func read(cfg: ConfigFile, path := RUN) -> Error:
 	return ERR_FILE_NOT_FOUND
 
 static func write(cfg: ConfigFile, path := RUN, observer := Callable()) -> Error:
-	var text := HEAD + cfg.encode_to_text() + "\n" + END
-	if not _valid(text): return ERR_INVALID_DATA
+	return publish(encode(cfg),path,observer)
+
+static func check(path:String)->Error:
 	# Check before stage() can truncate a newer writer's .tmp or rotate .bak.
-	for ext in [".bak",".tmp"]:
+	for ext in [".bak",".tmp",".bak.tmp",".original.tmp"]:
 		var other: String = path+ext
 		if FileAccess.file_exists(other) and _future(FileAccess.get_file_as_string(other)):
 			return ERR_FILE_UNRECOGNIZED
+	if FileAccess.file_exists(path):
+		var text:=FileAccess.get_file_as_string(path)
+		if _future(text): return ERR_FILE_UNRECOGNIZED
+		if not _valid(text) and (not FileAccess.file_exists(path+".bak") or not _valid(FileAccess.get_file_as_string(path+".bak"))): return ERR_FILE_CORRUPT
+	return OK
+
+static func publish(text:String,path:String,observer:=Callable())->Error:
+	if not _valid(text): return ERR_INVALID_DATA
+	var status:=check(path)
+	if status!=OK: return status
 	var previous := ""
 	if FileAccess.file_exists(path):
 		previous = FileAccess.get_file_as_string(path)

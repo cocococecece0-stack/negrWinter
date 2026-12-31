@@ -100,10 +100,7 @@ func _bind():
 	time_director.bind(db)
 	_last_tick=db.tick
 	if not atlas:
-		var clock=host.get_node("Climate").clock
-		clock.timeline=db
-		clock.seconds=time_director.seconds()
-		clock.data.seconds=clock.seconds
+		time_director.rebind(world,host.get_node("Climate"))
 	db.committed.connect(_commit)
 	db.projection_changed.connect(_diff)
 	db.rewind_started.connect(_start)
@@ -136,13 +133,12 @@ func _finish(id:String):
 		clear_preview()
 		next_stream=0
 		if not atlas:
-			var clock=host.get_node("Climate").clock
-			clock.seconds=time_director.seconds()
-			clock.data.seconds=clock.seconds
+			time_director.rebind(world,host.get_node("Climate"),true)
 	if _writing: _pending.append([rewind_finished,[id]])
 	else: rewind_finished.emit(id)
 
 func _legacy(action:StringName,record:Dictionary):
+	if action==&"checkpoint": time_director.mark_surface(world)
 	if action!=&"record": return
 	if not _trace and current_region()=="MOROZOV" and record.after.get("active",false):
 		var id:String=record.object_id
@@ -184,21 +180,13 @@ func to_morning(cmd:Dictionary)->Dictionary:
 	var previous:=_begin_write()
 	var result:=db.submit_command(cmd)
 	if result.ok and not result.duplicate:
-		var day:=720*60
-		var delta:=posmod(19*1800-db.tick,day)
-		db.advance(float(delta if delta else day)/60.)
-		var clock=host.get_node("Climate").clock
-		clock.seconds=float(db.tick)/60.
-		clock.data.seconds=clock.seconds
+		db.advance(time_director.until_morning())
 		ghost.clear()
 		pulse.next_pulse=0
 		next_stream=0
-	var receipt:=_save_result(result,previous)
-	if not receipt.ok:
-		var clock=host.get_node("Climate").clock
-		clock.seconds=float(db.tick)/60.
-		clock.data.seconds=clock.seconds
-	return receipt
+	# Persist the ledger first. Climate advances from the prior saved cursor
+	# on the next frame (or the next launch), never on a rejected command.
+	return _save_result(result,previous)
 
 # Atomic receipt + local business credit + one unique memento. No separate
 # inventory writer, no reward on a replay, no second grant of a pinned object.
@@ -242,6 +230,7 @@ func _save_result(result:Dictionary,previous:Dictionary)->Dictionary:
 
 func query_events(filter:Dictionary={},limit:int=40)->Array: return db.query_events(filter,limit)
 func get_projection(domain:String,id:String)->Dictionary:
+	if domain=="time": return time_director.sample(id,world)
 	if domain=="regional":
 		pulse.advance(db)
 		return pulse.regional.get(id,{}).duplicate(true)
@@ -250,6 +239,13 @@ func get_projection(domain:String,id:String)->Dictionary:
 
 func checkpoint():
 	world.create_checkpoint()
+
+func save_journey(cfg:ConfigFile)->bool:
+	if not atlas or not _writable() or world.save_slot!=Session.slot(Session.active): return false
+	if Session.cache.get("state","") in ["broken","backup","incompatible"]: return false
+	if not Session.Journey.commit(world,cfg,Session.path(Session.active)): return false
+	_has_sector=true
+	return true
 
 func flush()->bool:
 	# Never claim a vacant slot from an idle title. The first actual transfer
@@ -609,6 +605,8 @@ func refresh():
 
 func bind_visuals(layer,render):
 	facings=layer
+	# The existing rendering port still owns photo overrides and local night.
+	render.light.clock_source=time_director.hour
 	if not layer.bind(self): push_error("Wave 4 projection contract mismatch")
 	inspection.connect(func(info:Dictionary):
 		if info.has("id") and has_zone(info.id): render.echo_inspect(visual_for(info.id).global_position))

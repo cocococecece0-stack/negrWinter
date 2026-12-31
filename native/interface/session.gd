@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slot routing only. Both payloads and checkpoint logic remain native.
 const World=preload("../world_state.gd")
+const Journey=preload("../core/save_v4/journey.gd")
 const DiskProfile=preload("../release/profile.gd")
 const INDEX="user://journeys.cfg"
 const MAX_SLOTS=6
@@ -20,7 +21,7 @@ static func select(id:int) -> bool:
 	var file:=ConfigFile.new()
 	file.load(INDEX)
 	file.set_value("world","slot",id)
-	if file.save(INDEX)!=OK: return false
+	if World.Atomic.replace(INDEX,file.encode_to_text())!=OK: return false
 	active=id
 	return true
 
@@ -32,7 +33,7 @@ static func remember(scene,region:int):
 	file.load(INDEX)
 	if file.get_value(slot(active),"region",-1)==region: return
 	file.set_value(slot(active),"region",region)
-	if file.save(INDEX)!=OK: error="Ошибка записи"
+	if World.Atomic.replace(INDEX,file.encode_to_text())!=OK: error="Ошибка записи"
 
 static func valid(cfg:ConfigFile) -> bool:
 	var stage=cfg.get_value("run","stage",0)
@@ -89,6 +90,16 @@ static func inspect(id:int) -> Dictionary:
 			if p!=sector: record.state="backup"
 			elif record.state=="empty": record.state="ok"
 		record.sector=p
+		# A killed process may have committed the sector but not yet its cfg.
+		# Inspection stays read-only, explicit load finishes the publication.
+		if p==sector and record.state=="ok" and Journey.pending(file,data):
+			var staged:=file+Journey.STAGED
+			cfg.clear()
+			if cfg.load(staged)!=OK or not valid(cfg):
+				record.state="broken"
+				break
+			record.source=staged
+			record.play=cfg.has_section("run")
 		var stamp:=FileAccess.get_modified_time(p)
 		if stamp>=record.time or not record.play:
 			record.world=true
@@ -128,6 +139,12 @@ static func load_profile(cfg:ConfigFile) -> bool:
 		started=true
 	cache=inspect(active)
 	if cache.state in ["broken","incompatible"] or cache.source=="": return false
+	if cache.source==path(active)+Journey.STAGED:
+		if Journey.finish(path(active),cfg)!=OK:
+			cache.state="broken"
+			return false
+		cache=inspect(active)
+		return true
 	return DiskProfile.read(cfg,path(active))==OK
 
 static func write(cfg:ConfigFile) -> bool:
