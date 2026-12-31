@@ -29,6 +29,7 @@ void fragment() {
 	float mist=clamp(1.-dot(uv,uv),0.,1.);
 	if(puff.y==3.) mist*=smoothstep(.42,.82,dot(uv,uv));
 	ALBEDO=puff.y==4. ? RV_GOLD : (puff.y==1. ? RV_MIST*.57 : RV_MIST);
+	if(puff.y==6.) ALBEDO=vec3(.89,.832,.698);
 	if(puff.y==7.) {
 		float ring=smoothstep(.45,.82,length(uv))*(1.-smoothstep(.82,.994,length(uv)));
 		float sparkle=exp(-23.*dot(uv+vec2(.29,.41),uv+vec2(.29,.41)));

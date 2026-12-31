@@ -12,6 +12,7 @@ uniform float rv_ice = 0.;
 uniform vec4 rv_foot = vec4(0.);
 uniform vec4 rv_vehicle = vec4(0.);
 uniform int rv_debug = 0;
+uniform float rv_exposure=1.;
 float rv_seed(vec2 x) {
 	vec3 h = fract(vec3(x.xyx)*vec3(.1031,.103,.0973));
 	h += dot(h, h.yzx+33.33);
