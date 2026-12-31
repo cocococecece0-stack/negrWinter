@@ -86,6 +86,9 @@ func _latest(spec:Dictionary)->Dictionary:
 		for domain in DOMAINS:
 			var key:String=spec.road_edge if domain=="closure" and spec.road_edge!="" else spec.zone_id
 			table[domain]=service.get_projection(domain,key)
+			if domain=="order" and table[domain] and service.has_method("has_zone"):
+				var phase=service.get_projection("dispatch",key).get("phase")
+				if phase not in ["response","repair"]: table[domain]={}
 	return decode(table)
 
 func _load(chart:int):

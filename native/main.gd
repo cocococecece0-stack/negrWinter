@@ -192,20 +192,20 @@ var chapters = [
 	"ЭПИЛОГ"
 ]
 var letters = [
-	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Обрушь башню метеором. Город пуст. Все люди сейчас между двумя ударами часов.",
+	"Я исчезла семь лет назад. По моим часам прошла минута. Видишь светящийся циферблат? Включи старый привод часов. Башня не выдержит ещё одного удара. Город пуст. Все люди сейчас между двумя ударами часов.",
 	"За обломками видна наша кухня. Ты всё ещё завариваешь две кружки? Верни башню Откатом. В щели между секундами я успею передать координаты.",
 	"Я шла за Оррой. Этот кит пробил пять окон во льду. Пролети через них по порядку, за их краями ещё осталось немного настоящего времени.",
-	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. Уклоняйся от красных сфер и бей его Молнией.",
+	"В кузне завели Стража. Он каждый вечер сбрасывает часы на 22:37. Встань напротив Стража и поочерёдно отключи его фиксаторы. Берегись выбросов пара.",
 	"Я забыла, как мы смеялись. Собери три голоса в саду. Если на последней записи услышишь папу, спроси, сколько раз он уже меня хоронил.",
 	"Это папа. Две тысячи пятьсот пятьдесят семь раз я просил часы вернуть её. Останься внутри Ока на двенадцать секунд и услышь её сам.",
-	"Братик, мне страшно. Метеор разобьёт часы и вернёт городу завтра. Откат оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
+	"Братик, мне страшно. Привод разобьёт часы и вернёт городу завтра. Откат оставит нас вдвоём на один и тот же вечер. Есть ещё третья частота. Её слышит только Орра."
 ]
 var endings = [
 	"22:38. Стрелка сдвинулась. В пустой квартире остывают две чашки. В дверь стучат.",
 	"Ты открываешь дверь. Лика заваривает чай. «Семь минут, — говорит она. — Давай на этот раз потанцуем».",
 	"Шесть голосов сливаются в один. Орра несёт Лику над крышами. На ладони у тебя билет на завтра."
 ]
-var names = ["РПГ", "Карабин", "Метеор", "Откат", "Молния"]
+var names = ["Осмотр", "След", "Привод", "Откат", "Фиксатор"]
 var locations = [
 	"Часовая площадь", "Ледяной собор", "Кузня титанов", "Сад левиафана", "Око рассвета"
 ]
@@ -393,13 +393,13 @@ func setup():
 func objective():
 	match stage:
 		0:
-			return "F   ·   Метеор в башню часов"
+			return "F   ·   Включи привод башни"
 		1:
 			return "4  →  F   ·   Восстанови башню"
 		2:
 			return "M → Собор    •    Кольца %d/5   %.1f с" % [step, route_time]
 		3:
-			return "M → Кузня    •    Здоровье Стража   %d / 8" % boss_hp
+			return "M → Кузня    •    Фиксаторы Стража   %d / 8" % boss_hp
 		4:
 			return "M → Сад    •    Голоса  %d / 3" % step
 		5:
@@ -994,27 +994,8 @@ func move(dt):
 
 
 func burst(p, material):
-	for k in 3:
-		var ring = city.hoop(p, .82, material, city, .056)
-		ring.rotation = Vector3(k * .74, 0, k)
-		var tween = create_tween()
-		tween.tween_property(ring, "scale", Vector3.ONE * (4. + k), .37)
-		tween.tween_callback(ring.queue_free)
-
-
-func arc(a, b, material, noise = 0.):
-	var last = a
-	var count = 11 if noise > 0 else 1
-	for k in count:
-		var point = a.lerp(b, float(k + 1) / count)
-		if k < count - 1:
-			point += Vector3(randf() - .5, randf() - .5, randf() - .5) * noise
-		var strand = city.box(Vector3.ZERO, Vector3.ONE, material)
-		line(strand, last, point, .072)
-		var tween = create_tween()
-		tween.tween_interval(.13)
-		tween.tween_callback(strand.queue_free)
-		last = point
+	if has_node("RenderV4"):
+		$RenderV4.cue("dust" if material==city.flame else "echo",p,p)
 
 
 func fire():
@@ -1029,11 +1010,26 @@ func fire():
 			ui.toggle("log")
 			return
 		ending = weapon - 3
-		arc(origin, clockpoint, city.aqua, 3.)
+		burst(clockpoint,city.aqua)
 		if ending == 0:
 			city.shatter(city.clock)
 		advance()
 		ui.toggle("log")
+		return
+	# Slots 3/4/5 retain the original three narrative choices. Only one
+	# visible, addressed object can receive a contact from an action.
+	if weapon==2:
+		causal.replay_path()
+		return
+	var zone:String=causal.atlas_target()
+	if zone:
+		match weapon:
+			1: causal.inspect(zone)
+			4: causal.restore_id(causal.last_hit(zone))
+			_: causal.strike(zone)
+		return
+	if weapon==1:
+		focus.cycle(self)
 		return
 	if weapon == 4:
 		for event in city.ruins:
@@ -1071,7 +1067,7 @@ func fire():
 	if (
 		stage == 3
 		and p.distance_to(boss.position) < 91
-		and (weapon == 5 or aim.dot((boss.position - origin).normalized()) > .91)
+		and aim.dot((boss.position - origin).normalized()) > .91
 		and focus.clear_path(self,origin,boss.position) and focus.clear_path(self,cam.position,boss.position)
 	):
 		tip = boss.position
@@ -1079,10 +1075,7 @@ func fire():
 	for bot in drones.duplicate():
 		if not focus.clear_path(self,origin,bot.position) or not focus.clear_path(self,cam.position,bot.position): continue
 		var delta = bot.position - origin
-		if weapon == 5 and delta.length() < 77 and chosen != boss:
-			arc(origin, bot.position, city.aqua, 2.1)
-			hit(bot, bot.position, 120.)
-		elif (
+		if (
 			delta.length() < origin.distance_to(tip)
 			and aim.dot(cam.position.direction_to(bot.position)) > .996
 			and chosen != boss
@@ -1090,23 +1083,9 @@ func fire():
 		):
 			chosen = bot
 			tip = bot.position
-	var damage = (
-		[78, 18, 250, 0, 110][weapon - 1]
-		* (1. + .06 * level())
-		* (2 if seals.size() == 6 and weapon >= 3 else 1)
-	)
-	if weapon == 3:
-		var meteor = city.piece(SphereMesh.new(), city.flame, tip + Vector3(14, 69, 3))
-		meteor.scale = Vector3.ONE * 3.4
-		var tween = create_tween()
-		tween.tween_property(meteor, "position", tip, .77).set_trans(Tween.TRANS_QUAD).set_ease(
-			Tween.EASE_IN
-		)
-		tween.tween_callback(meteor.queue_free)
-		tween.tween_callback(hit.bind(chosen, tip, damage))
-	else:
-		arc(origin, tip, city.aqua if weapon == 5 else city.flame, 2.3 if weapon == 5 else 0.)
-		hit(chosen, tip, damage)
+	if is_instance_valid(chosen):
+		var strength:=250. if chosen==city.clock else (105. if weapon==5 else 79.)
+		hit(chosen,tip,strength)
 
 
 func hit(obj, point, damage):
@@ -1134,7 +1113,10 @@ func hit(obj, point, damage):
 			city.shatter(obj)
 			if obj == city.clock and stage == 0:
 				advance()
-			xp += 65
+			var token:="tower_"+str(city.towers.find(obj))
+			if not profile.get_value("resolved",token,false):
+				profile.set_value("resolved",token,true)
+				xp += 65
 			save_game()
 
 
@@ -1155,8 +1137,10 @@ func spawn_drones():
 
 
 func shoot(p):
-	var bullet = city.piece(SphereMesh.new(), city.mat("ff3724", .1, 4), p)
-	bullet.scale = Vector3.ONE * 1.2
+	var bullet=Node3D.new()
+	add_child(bullet)
+	bullet.position=p
+	$RenderV4.cue("release",p,p)
 	shots.append([bullet, (hero.position + Vector3.UP - p).normalized() * 21, 5.])
 
 
@@ -1186,9 +1170,14 @@ func encounter(dt):
 			spawn_drones()
 		enemy_time = 2.4
 	for shot in shots.duplicate():
-		shot[0].position += shot[1] * dt
+		var next:Vector3=shot[0].position+shot[1]*dt
+		if not focus.clear_path(self,shot[0].position,next): shot[2]=0.
+		shot[0].position=next
+		if not shot[0].has_meta("puff") or shot[2]<=shot[0].get_meta("puff"):
+			$RenderV4.cue("dust",next,next)
+			shot[0].set_meta("puff",shot[2]-.10)
 		shot[2] -= dt
-		if shot[0].position.distance_to(p + Vector3.UP) < 1.65:
+		if shot[2]>0 and shot[0].position.distance_to(p + Vector3.UP) < 1.65:
 			hp -= 22
 			time_since_hit = 0
 			shot[2] = 0.
@@ -1302,7 +1291,7 @@ func checks():
 		fire()
 	await get_tree().create_timer(1.).timeout
 	if stage != 1 or city.clock.visible:
-		failures.append("meteor")
+		failures.append("clock drive")
 	weapon = 4
 	cool = 0
 	if mobile:

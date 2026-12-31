@@ -172,9 +172,15 @@ func aimed_id() -> String:
 	if ray == null or structure == null or interiors == null:
 		return ""
 	ray.force_raycast_update()
-	if not ray.is_colliding():
-		return ""
+	var core=get_parent().get_node_or_null("CausalWorld")
+	if core:
+		var tip:=ray.get_collision_point() if ray.is_colliding() else ray.to_global(ray.target_position)
+		var facing:String=core.facing_at(ray.global_position,tip)
+		if facing: return facing
+	if not ray.is_colliding(): return ""
 	var hit: Object = ray.get_collider()
+	if hit and hit.get_parent().has_meta("zone_id") and core and core.has_zone(hit.get_parent().get_meta("zone_id")):
+		return hit.get_parent().get_meta("zone_id")
 	if hit and hit.has_meta("causal_zone"): return hit.get_meta("causal_zone")
 	for id in structure.nodes:
 		if structure.nodes[id] == hit:
@@ -214,7 +220,7 @@ func toggle_panel() -> bool:
 
 func zone_action(id:String,kind:String)->bool:
 	var core=get_parent().get_node_or_null("CausalWorld")
-	if not core or not core.live.has(id): return false
+	if not core or not core.has_zone(id): return false
 	match kind:
 		"strike":
 			var result:Dictionary=core.strike(id)

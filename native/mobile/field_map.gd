@@ -232,11 +232,11 @@ func update_actions(scene):
 				return
 	var id: String = p.aimed_id()
 	var core=scene.get_node_or_null("CausalWorld")
-	if core and core.live.has(id):
+	if core and core.has_zone(id):
 		var order:Dictionary=core.get_projection("dispatch",id)
 		door="Осмотреть след"
 		if order: door="Осмотр · %s · %d с"%[core.Pulse.LABELS[order.team],order.seconds]
-		can_break=core.live[id].stage<3
+		can_break=core.get_projection("impact",id).get("value",0)<3
 		can_rewind=not core.last_hit(id).is_empty()
 		return
 	can_break = scene.structure.nodes.has(id)

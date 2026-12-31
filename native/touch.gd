@@ -259,11 +259,11 @@ func refresh():
 func task():
 	match game.stage:
 		0:
-			return "Метеор в башню  ·  Огонь"
+			return "Привод  ·  Включить часы"
 		1:
-			return "Выбери Откат  ·  Огонь"
+			return "Откат  ·  Вернуть башню"
 		6:
-			return "На площади выбери заклинание"
+			return "Выбери исход на площади"
 	return game.objective().replace("M →", "Атлас →")
 
 

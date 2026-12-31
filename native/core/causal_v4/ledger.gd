@@ -255,7 +255,7 @@ func restore(event_id:String,short_window:=false)->Dictionary:
 	if busy or not by_id.has(event_id): return fail("unknown")
 	var e:Dictionary=by_id[event_id]
 	if e.status=="undone": return {"ok":true,"duplicate":true}
-	if not e.reversible: return fail("locked")
+	if not e.reversible or e.event_id in anchors.values(): return fail("locked")
 	if short_window and (tick-e.tick>12*HZ or e.kind not in ["choice","impact"]): return fail("window")
 	e.status="undone"
 	var next:=_evaluate(tick)
@@ -314,11 +314,16 @@ func compact()->int:
 		var e:Dictionary=events[i]
 		if keep.has(e.event_id):
 			for parent in e.causes: keep[parent]=true
-	if retired.size()+events.size()-keep.size()>RETIRED_LIMIT: return 0
+	# Internal incident keys include the monotone, never-reused sequence.
+	# External command keys stay protected. Reclaim only expired local batches.
+	var reserve:=retired.size()
+	for e in events:
+		if not keep.has(e.event_id) and not e.idempotency_key.begins_with("local.incident."): reserve+=1
+	if reserve>RETIRED_LIMIT: return 0
 	var left:=[]
 	for e in events:
 		if keep.has(e.event_id): left.append(e)
-		else: retired[e.idempotency_key]=e.seq
+		elif not e.idempotency_key.begins_with("local.incident."): retired[e.idempotency_key]=e.seq
 	var count:=events.size()-left.size()
 	if count:
 		events=left

@@ -36,10 +36,16 @@ var next_stream:=0
 var last_chart:=-9
 var last_closures:=[]
 var _has_sector:=false
+var _pending:=[]
+var _writing:=false
 var _ghost_at:=-1
+var _last_tick:=0
 var _ghost_end:=0
 var _trace:MeshInstance3D
 var _trace_zone:=""
+var facings
+var _working:={}
+var _prior:MeshInstance3D
 var _view:MeshInstance3D
 var _view_until:=0
 var _view_zone:=""
@@ -82,6 +88,8 @@ func _bind():
 		db.rewind_started.disconnect(_start)
 		db.rewind_finished.disconnect(_finish)
 	db=world.causal
+	_last_tick=db.tick
+	if not atlas: host.get_node("Climate").clock.timeline=db
 	db.committed.connect(_commit)
 	db.projection_changed.connect(_diff)
 	db.rewind_started.connect(_start)
@@ -91,12 +99,18 @@ func _bind():
 	pulse.next_pulse=0
 	next_stream=0
 
-func _commit(e:Dictionary): committed.emit(e)
+# Hold public events until Atomic.store has accepted the *whole* command.
+func _commit(e:Dictionary):
+	if _writing: _pending.append([committed,[e]])
+	else: committed.emit(e)
 func _diff(kind:String,id:String,diff:Dictionary):
 	changed=true
 	pulse.next_pulse=0
-	projection_changed.emit(kind,id,diff)
-func _start(id:String): rewind_started.emit(id)
+	if _writing: _pending.append([projection_changed,[kind,id,diff]])
+	else: projection_changed.emit(kind,id,diff)
+func _start(id:String):
+	if _writing: _pending.append([rewind_started,[id]])
+	else: rewind_started.emit(id)
 func _finish(id:String):
 	if id.begins_with("branch."):
 		ghost.clear()
@@ -106,7 +120,8 @@ func _finish(id:String):
 			var clock=host.get_node("Climate").clock
 			clock.seconds=float(db.tick)/60.
 			clock.data.seconds=clock.seconds
-	rewind_finished.emit(id)
+	if _writing: _pending.append([rewind_finished,[id]])
+	else: rewind_finished.emit(id)
 
 func _legacy(action:StringName,record:Dictionary):
 	if action!=&"record": return
@@ -125,18 +140,30 @@ func current_region()->String:
 func eye()->Vector3: return host.hero.position if atlas else host.player.position
 
 func submit_command(command:Dictionary)->Dictionary:
-	if db.busy: return Ledger.fail("busy")
-	var previous:=Disk.encode(db)
+	if db.busy or _writing: return Ledger.fail("busy")
+	if str(command.get("idempotency_key","")).begins_with("local.incident."): return Ledger.fail("reserved")
+	var previous:=_begin_write()
 	return _save_result(db.submit_command(command),previous)
 
+func _begin_write()->Dictionary:
+	_writing=true
+	_pending.clear()
+	return Disk.encode(db)
+
 func _save_result(result:Dictionary,previous:Dictionary)->Dictionary:
+	_writing=false
 	if result.ok and not result.get("duplicate",false):
 		if not world.save_world():
+			_pending.clear()
 			world.causal=Disk.decode(previous)
 			_bind()
 			return Ledger.fail("save")
 		_has_sector=true
 		changed=true
+		db.busy=true
+		for args in _pending: args[0].emit.callv(args[1])
+		db.busy=false
+	_pending.clear()
 	return result
 
 func query_events(filter:Dictionary={},limit:int=40)->Array: return db.query_events(filter,limit)
@@ -178,15 +205,57 @@ func _publish():
 		overlay.chart.source=Vector2.INF
 		overlay.chart.dirty=true
 
+func has_zone(id:String)->bool:
+	return live.has(id) or (facings and facings.zones.has(id) and not facings.zones[id].state.is_empty())
+
+func visual_for(id:String)->MeshInstance3D:
+	if live.has(id): return live[id].visual
+	if has_zone(id): return facings.zones[id].node
+	return null
+
+# Test the actual, transformed near mesh against a ray clipped by the caller's
+# first solid. Unlike an Area or a duplicate StaticBody this cannot block doors.
+func facing_at(from:Vector3,tip:Vector3)->String:
+	if not facings: return ""
+	var result:=""
+	for id in facings.zones:
+		var node:MeshInstance3D=facings.zones[id].node
+		if not node.mesh or from.distance_squared_to(node.global_position)>52.: continue
+		var hit=node.get_aabb().intersects_segment(node.to_local(from),node.to_local(tip))
+		if hit!=null:
+			result=id
+			tip=node.to_global(hit)
+	return result
+
+func atlas_target()->String:
+	if not atlas: return ""
+	var from:Vector3=host.cam.position
+	var tip:Vector3=from-host.cam.global_basis.z*(from.distance_to(eye())+5.)
+	var found:=""
+	for entry in host.city.solids:
+		if not entry[1].visible: continue
+		var box:AABB=entry[0]
+		var hit=box.intersects_segment(from,tip)
+		if hit!=null:
+			tip=hit
+			found=entry[1].get_meta("causal_zone","")
+	var detail:=facing_at(from,tip)
+	if detail: found=detail
+	if not found or not has_zone(found) or visual_for(found).global_position.distance_to(eye())>5.6: return ""
+	return found
+
 func strike(id:String,team:="repair")->Dictionary:
-	if db.busy or not live.has(id): return Ledger.fail("unloaded")
-	var row:Dictionary=network.zones[id]
-	if eye().distance_to(live[id].position)>5.6 or row.region!=current_region(): return Ledger.fail("range")
+	if db.busy or _writing or not has_zone(id): return Ledger.fail("unloaded")
+	var row:Dictionary=network.zones.get(id,{})
+	if row.is_empty():
+		var spec:Dictionary=facings.zones[id].spec
+		row={"id":id,"region":spec.region_id,"length":35.,"vehicle":false,"edge":spec.road_edge}
+	if eye().distance_to(visual_for(id).global_position)>5.6 or row.region!=current_region(): return Ledger.fail("range")
 	if get_projection("impact",id).get("value",0)>=3: return Ledger.fail("spent")
-	var previous:=Disk.encode(db)
-	var key:="action.%d.%d"%[db.generation,db.seq+1]
+	var previous:=_begin_write()
+	var key:="local.incident.%d.%d"%[db.generation,db.seq+1]
 	var result:=pulse.incident(db,row,key,"player", "masons" if row.region=="NOCTIS" else team)
-	if result.ok and not atlas and row.region=="CORRIDORS":
+	if result.ok and not atlas and live.has(id) and row.region=="CORRIDORS":
 		var climate=host.get_node("Climate")
 		if climate.gust>.84 and db.get_projection("front",id).is_empty():
 			pulse.weather_hold(db,row,key+".storm",55)
@@ -201,31 +270,39 @@ func restore_id(id:String,short:=false)->Dictionary:
 	if not db.by_id.has(id): return Ledger.fail("unknown")
 	var e:Dictionary=db.by_id[id]
 	if e.target_ref.begins_with("legacy."): return Ledger.fail("use_world_rewind")
-	if e.kind=="impact" and not live.has(e.target_ref): return Ledger.fail("unloaded")
-	var previous:=Disk.encode(db)
+	if e.kind=="impact" and (not has_zone(e.target_ref) or eye().distance_to(visual_for(e.target_ref).global_position)>5.6): return Ledger.fail("unloaded")
+	var previous:=_begin_write()
 	return _save_result(db.restore(id,short),previous)
 
 func inspect(id:String)->bool:
-	if not live.has(id): return false
+	if not has_zone(id): return false
 	var event:=last_hit(id)
 	var at:int=maxi(0,db.tick-720) if event.is_empty() else maxi(0,db.by_id[event].tick-1)
 	var images:=db.inspect(at)
 	var n:=clampi(images.get("impact",{}).get(id,{}).get("value",0),0,3)
 	clear_preview()
+	_prior=visual_for(id)
 	_view=MeshInstance3D.new()
-	_view.mesh=Zone.build(region,n,false)
+	if live.has(id):
+		_view.mesh=Zone.build(region,n,false)
+	else:
+		var spec:Dictionary=facings.zones[id].spec
+		var family:String=spec.family
+		_view.mesh=facings.library.model[family+facings.A.Tags[n]]
+		_view.material_override=_prior.material_override
 	_view_zone=id
 	add_child(_view)
-	_view.transform=live[id].transform
-	live[id].visual.hide()
+	_view.global_transform=_prior.global_transform
+	_prior.hide()
 	_view_until=db.tick+180
-	inspection.emit({"id":id,"tick":at,"stage":n,"live":live[id].stage})
+	inspection.emit({"id":id,"tick":at,"stage":n,"live":get_projection("impact",id).get("value",0)})
 	return true
 
 func clear_preview():
 	if is_instance_valid(_view): _view.queue_free()
 	_view=null
-	if live.has(_view_zone): live[_view_zone].visual.show()
+	if is_instance_valid(_prior): _prior.show()
+	_prior=null
 	_view_zone=""
 	if is_instance_valid(_trace): _trace.queue_free()
 	_trace=null
@@ -249,9 +326,10 @@ func replay_path()->bool:
 	return true
 
 func _clock(dt:float):
-	if db.events.size()>1100 and db.tick/60!=int((db.tick+dt*60.)/60.): db.compact()
-	var was:=db.tick
-	db.advance(dt)
+	if db.events.size()>1100 and db.tick/60!=_last_tick/60: db.compact()
+	var was:=_last_tick
+	if atlas: db.advance(dt)
+	_last_tick=db.tick
 	pulse.advance(db)
 	var label:=current_region()
 	if region!=label:
@@ -259,7 +337,7 @@ func _clock(dt:float):
 		clear_preview()
 		region_changed.emit(region)
 		next_stream=0
-	if _view and db.tick>=_view_until: clear_preview()
+	if _view and (db.tick>=_view_until or not is_instance_valid(_prior)): clear_preview()
 	if _trace:
 		_ghost_at+=db.tick-was
 		if _ghost_at>_ghost_end or _trace_zone!=region: clear_preview()
@@ -335,7 +413,20 @@ func refresh():
 			responders[id]=fleet.create(row,state.team)
 			add_child(responders[id])
 
+	# Works appear only on arrival. During transit the actual damaged
+	# geometry remains visible and selectable, including after a reload.
+	if facings:
+		var active:={}
+		for id in db.projections.get("order",{}):
+			if facings.zones.has(id) and pulse.status(db,id).phase in ["response","repair"]:
+				active[id]=true
+				if not _working.has(id): facings.dirty[id]=true
+		for id in _working:
+			if not active.has(id) and facings.zones.has(id): facings.dirty[id]=true
+		_working=active
+
 func bind_visuals(layer,render):
+	facings=layer
 	if not layer.bind(self): push_error("Wave 4 projection contract mismatch")
 	inspection.connect(func(info:Dictionary):
-		if info.has("id") and live.has(info.id): render.echo_inspect(live[info.id].position))
+		if info.has("id") and has_zone(info.id): render.echo_inspect(visual_for(info.id).global_position))

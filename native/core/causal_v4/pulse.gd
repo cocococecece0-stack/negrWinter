@@ -39,11 +39,19 @@ func status(db,id:String)->Dictionary:
 	var order:Dictionary=db.get_projection("order",id)
 	if order.is_empty(): return {}
 	var e:Dictionary=db.by_id[order.last]
-	var elapsed:=float(db.tick-e.tick)/T
+	var start:int=e.tick
+	if order.count>1:
+		# A second impact adds time, it cannot teleport a dispatched team.
+		for ref in db.index.target_ref[id]:
+			var prior:Dictionary=db.by_id[ref]
+			if prior.kind=="order" and db.effective.has(ref):
+				start=prior.tick
+				break
+	var elapsed:=float(db.tick-start)/T
 	var travel:=maxf(1.,float(e.duration)/T-26.)
 	var phase:="dispatch" if elapsed<2 else ("enroute" if elapsed<travel+2 else ("response" if elapsed<travel+9 else "repair"))
 	return {"event_id":e.event_id,"phase":phase,"travel":clampf((elapsed-2.)/travel,0.,1.),
-		"team":e.participants[0] if e.participants else "repair","seconds":ceili(float(e.duration)/T-elapsed)}
+		"team":e.participants[0] if e.participants else "repair","seconds":ceili(float(e.duration+e.tick-db.tick)/T)}
 
 func incident(db,row:Dictionary,key:String,observer:String,team:String,level:=1)->Dictionary:
 	if not LABELS.has(team) or not C.identifier(observer): return db.fail("unowned")
@@ -58,7 +66,13 @@ func incident(db,row:Dictionary,key:String,observer:String,team:String,level:=1)
 	call.participants=[team]
 	var notice:=C.command("report",id,region,key+".news",1,["@1","@2"],"all")
 	notice.visibility="public"
-	var lane:=C.command("closure",id,region,key+".lane",1,["@0"])
+	var edge:String=row.get("edge",id)
+	# An isolated wall fitting does not close an unrelated road.
+	if edge.is_empty():
+		for event in [hit,sight,call,notice]: event.duration=duration
+		next_pulse=0
+		return db.transaction([hit,sight,call,notice])
+	var lane:=C.command("closure",edge,region,key+".lane",1,["@0"])
 	var delay:=C.command("delay",id,SUPPLY[region],key+".slow",lifetime(row),["@4"])
 	for event in [hit,sight,call,notice,lane,delay]: event.duration=duration
 	var result:Dictionary=db.transaction([hit,sight,call,notice,lane,delay])

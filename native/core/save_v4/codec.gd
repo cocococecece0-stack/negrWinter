@@ -50,6 +50,16 @@ static func _rows(data:Dictionary,generation:int,seq:int)->bool:
 		data.events[i]=c
 	return true
 
+# An anchored grant may have left the mutable branch. The ID must still
+# name a grant in the issuing generation, never an unrelated current event.
+static func _valid_id(id:Variant,generation:int,seq:int)->bool:
+	if not C.identifier(id): return false
+	var pair=id.split(".e")
+	if pair.size()!=2 or not pair[0].begins_with("t"): return false
+	var g:int=pair[0].substr(1).to_int()
+	var n:int=pair[1].to_int()
+	return g>0 and g<=generation and n>0 and n<=seq and id=="t%d.e%d"%[g,n]
+
 static func decode(payload:Variant)->Ledger:
 	if not payload is Dictionary or payload.get("schema_revision")!=C.REV: return null
 	var body=payload.get("body")
@@ -66,12 +76,24 @@ static func decode(payload:Variant)->Ledger:
 	db.seq=int(t.seq)
 	if not _rows(t,db.generation,db.seq): return null
 	if not a.get("anchors") is Dictionary or a.anchors.size()>C.ANCHORS: return null
+	var grants:={}
 	for id in a.anchors:
-		if not C.identifier(id) or not C.identifier(a.anchors[id]) or not a.anchors[id].begins_with("t"): return null
+		var ref=a.anchors[id]
+		if not C.identifier(id) or not _valid_id(ref,db.generation,db.seq) or grants.has(ref): return null
+		grants[ref]=id
+	for e in t.events:
+		if grants.has(e.event_id):
+			if e.kind!="item" or e.target_ref!=grants[e.event_id] or e.amount!=1 or e.status!="active": return null
+			grants.erase(e.event_id)
+	for ref in grants:
+		if ref.begins_with("t%d.e"%db.generation): return null
 	if not a.get("archive") is Array or a.archive.size()>Ledger.MEMORY_LIMIT: return null
+	var harvested:={}
 	for e in a.archive:
 		if not e is Dictionary or e.size()!=5 or not C.identifier(e.get("event_id")) or not C.identifier(e.get("target_ref")): return null
 		if not Ledger.integer(e.get("tick"),0,MAX_INT) or not e.get("region_id") in C.Regions.IDS or not C.OWNERS.has(e.get("kind")): return null
+		if not _valid_id(e.event_id,db.generation,db.seq) or harvested.has(e.event_id): return null
+		harvested[e.event_id]=true
 		e.tick=int(e.tick)
 	db.anchors=a.anchors
 	db.archive=a.archive

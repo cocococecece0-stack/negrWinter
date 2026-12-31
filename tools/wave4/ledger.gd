@@ -63,10 +63,13 @@ func _initialize():
 	var damaged:=saved.duplicate()
 	damaged.body+=" "
 	assert(Disk.decode(damaged)==null)
-	for kind in ["cycle","duplicate","order","schema","key","truncated"]:
+	for kind in ["cycle","duplicate","order","schema","key","truncated","anchor","grant","echo"]:
 		var altered=JSON.parse_string(saved.body)
 		var ev=altered.timeline_mutable.events
 		match kind:
+			"anchor": altered.chrono_persistent.anchors.axis="t7.e999"
+			"grant": altered.chrono_persistent.anchors.axis=ev[0].event_id
+			"echo": altered.chrono_persistent.archive.append(altered.chrono_persistent.archive[0])
 			"cycle": ev[0].causes=["t1.e2"]
 			"duplicate": ev[1].event_id=ev[0].event_id
 			"order": ev.reverse()
