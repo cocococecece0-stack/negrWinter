@@ -17,6 +17,7 @@ var actor
 var panel_source
 var previous_scale:=1.
 var bind_active:=false
+const SECTION_ICON:={"general":"settings","controls":"controls","picture":"picture","sound":"access","world_ops":"time"}
 
 func mount(hub,initial:String):
 	saved=O.values.duplicate()
@@ -27,7 +28,7 @@ func mount(hub,initial:String):
 
 func build():
 	self_modulate.a=draft.opacity*.01 if preview else 1.
-	h.background.color=Color("11131642") if preview else Color("101216df")
+	h.background.color=Color.TRANSPARENT if preview else Color("101216c9")
 	var x:=area.position.x
 	var y:=area.position.y
 	var w:=area.size.x
@@ -50,14 +51,17 @@ func build():
 		text("Предпросмотр HUD",Rect2(main.position.x,y+8,main.size.x-138,63),25)
 		btn("preview","Назад",Rect2(main.end.x-120,y+12,120,54))
 	else:
-		btn("resume","Продолжить" if h.root_page!="title" else "В меню",Rect2(x,y,left,62),true)
-		text("Настройки",Rect2(main.position.x,y,408,61),31)
-		text("Ч А С   П Р И Л И В А",Rect2(main.end.x-214,y,214,62),15,T.GOLD)
+		var header:=btn("resume","Продолжить" if h.root_page!="title" else "В меню",Rect2(area.end.x-214,y,214,62),true)
+		mark(header,"back",23)
+		text("negrWinter",Rect2(x+4,y-2,left-6,38),27,T.PAPER)
+		text("Ч А С   П Р И Л И В А",Rect2(x+5,y+32,left-8,27),14,T.GOLD)
+		text("Настройки  /  "+SECTIONS.get(active,"Общее"),Rect2(main.position.x,y,main.size.x-225,62),29)
 		var rh:=minf(79.,(height-190.)/5.)
 		var index:=0
 		for key in SECTIONS:
 			var entry:=btn(key,SECTIONS[key],Rect2(x,y+91+index*rh,left,rh-8.),active==key)
 			entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			mark(entry,SECTION_ICON[key],27)
 			index+=1
 		btn("back","Назад",Rect2(x,area.end.y-65,left,60))
 	match active:
@@ -119,16 +123,33 @@ func graphics():
 	var q:int=draft.quality
 	if q<0: q=preload("../../morozov_visual_profile.gd").selected() if h.field else h.game.quality
 	var values:=["Баланс","PC Ultra" if fwd else "Mobile High","Низкий"]
-	var card_values:=[values[q],"%d %%"%draft.range,["Авто","30 кадр/с","60 кадр/с","120 кадр/с"][draft.fps],["По профилю","Выкл.","Вкл."][draft.shadow],"%d %%"%roundi(O.RES[draft.render]*100),"Ведёт мир"]
+	var card_values:=[values[q],"%d %%"%draft.range,["Авто","30 кадр/с","60 кадр/с","120 кадр/с"][draft.fps],["По профилю","Выкл.","Вкл."][draft.shadow],"%d %%"%roundi(O.RES[draft.render]*100),"Вкл." if draft.atmosphere else "Выкл."]
 	var w:=(main.size.x-13.)*.5
 	var rh:=(main.size.y-45.)/3.
 	for i in 6:
 		var k:String=AREA.picture[i]
-		var line:String=["Профиль","Дальность теней","Лимит кадров","Тени","Масштаб рендера","Осадки и атмосфера"][i]
-		var item:=btn(k,line+"\n"+card_values[i],Rect2(main.position.x+i%2*(w+13),main.position.y+floori(i/2.)*rh,w,rh-12.),i==0,i!=5)
-		item.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		item.add_theme_font_size_override("font_size",21)
-	text("Масштаб задаётся относительно профиля. Погода зависит от сцены.",Rect2(main.position.x,main.end.y-55,main.size.x,29),16,T.MUTED)
+		var line:String=["Профиль","Дальность теней","Лимит кадров","Тени","Масштаб рендера","Видимые осадки"][i]
+		var bounds:=Rect2(main.position.x+i%2*(w+13),main.position.y+floori(i/2.)*rh,w,rh-12.)
+		var item:=btn(k,"",bounds,i==0,true)
+		item.tooltip_text=line+": "+str(card_values[i])
+		item.accessibility_name=item.tooltip_text
+		var icon_name:String=["picture","frames","time","shadows","res","wind"][i]
+		var glyph:=TextureRect.new()
+		glyph.texture=preload("../symbols.gd").get_icon(icon_name)
+		glyph.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		glyph.mouse_filter=MOUSE_FILTER_IGNORE
+		glyph.modulate=T.GOLD
+		item.add_child(glyph)
+		glyph.position=Vector2(18,16)
+		glyph.size=Vector2(32,32)
+		var name_line:=T.label(item,line,18,T.MUTED)
+		name_line.position=Vector2(62,11)
+		name_line.size=Vector2(w-76,35)
+		var read:=T.label(item,str(card_values[i]),25,T.PAPER)
+		read.position=Vector2(62,minf(47.,(rh-12.)*.43))
+		read.size=Vector2(w-76,maxf(28.,minf(44.,(rh-12.)*.40)))
+	text("Показ осадков меняет только картинку, не погоду мира.",Rect2(main.position.x,main.end.y-55,main.size.x,29),16,T.MUTED)
 
 func audio():
 	var rh:=minf(75.,(main.size.y-48.)/5.)
@@ -182,7 +203,7 @@ func slide(key:String,value:float):
 	if preview:
 		self_modulate.a=draft.opacity*.01
 		queue_redraw()
-	if message: message.text="Есть несохранённые изменения"
+	if message: message.text="Есть несохранённые изменения" if draft!=saved else ""
 
 func select(next:String):
 	active=next
@@ -207,6 +228,9 @@ func undo():
 	status="Изменения отменены"
 
 func leave(next:String):
+	if next=="resume" and h.root_page=="title":
+		h.go("title")
+		return
 	if next=="resume" and h.root_page!="title":
 		h.close()
 		if h.field and h.host.sheet!="": h.host.close()

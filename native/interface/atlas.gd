@@ -357,6 +357,30 @@ func change_scale(h,factor:float):
 		h.queue_redraw(),initial,initial*factor,.2)
 
 
+const COVER_KEY:=&"_nw_atlas_cover"
+var covered:WeakRef
+
+func cover(view:Viewport):
+	if covered!=null or not is_instance_valid(view): return
+	var state:Dictionary=view.get_meta(COVER_KEY,{})
+	if state.is_empty(): state={"users":0,"prior":view.disable_3d}
+	state.users+=1
+	view.set_meta(COVER_KEY,state)
+	view.disable_3d=true
+	covered=weakref(view)
+
+func uncover():
+	if covered==null: return
+	var view:Viewport=covered.get_ref()
+	covered=null
+	if not is_instance_valid(view) or not view.has_meta(COVER_KEY): return
+	var state:Dictionary=view.get_meta(COVER_KEY)
+	state.users-=1
+	if state.users<=0:
+		view.disable_3d=bool(state.prior)
+		view.remove_meta(COVER_KEY)
+	else: view.set_meta(COVER_KEY,state)
+
 func start(h,preview:=false):
 	feed=h.feed if preview else h.hub.feed
 	current=-1 if preview else G.family(h.chart.region)
@@ -364,6 +388,8 @@ func start(h,preview:=false):
 	if not preview: method=4 if h.scene.districts.country.driving() else h.chart.gps.method
 	board=Board.new()
 	h.add_child(board)
+	cover(h.get_viewport())
+	board.tree_exiting.connect(uncover,CONNECT_ONE_SHOT)
 	board.name="AtlasRelief"
 	board.flat=bool(preload("options.gd").values.calm)
 	var S=preload("session.gd")
@@ -411,6 +437,7 @@ func collect_locks(h):
 		if not open: locks.append(Vector2(16050+100*i,70))
 
 func dispose():
+	uncover()
 	save_view(board.get_parent())
 	dismiss()
 	board.queue_free()
@@ -483,7 +510,7 @@ func draw(h):
 	h.draw_circle(rose,30,Glass.INK)
 	var north:=direction(0.)
 	arrow(h,rose,north,14.,Glass.PEARL)
-	Glass.text(h,rose+24.*north-Vector2(8,0),"N",16,14,Glass.GOLD,true)
+	Glass.text(h,rose+24.*north-Vector2(8,0),"С",16,14,Glass.GOLD,true)
 	var layer_box:=Rect2(area.end-Vector2(190,63),Vector2(182,56))
 	Folio.action(h,"LAYER",layer_box,["Слои  ·  Все","Транспорт","Районы"][layer]+"  ›",layer!=0)
 	used.append(layer_box.grow(7))
@@ -581,6 +608,9 @@ func draw(h):
 	var rows: Array = [[["FIT","Весь мир"],["HOME","К себе"] if c else ["CENTER","Центр"]]]
 	if bookmark: rows[0].append(["LAST","К виду"])
 	rows.append([["TOP","3D" if board.flat else "Сверху"],["ROT","↻ 30°"],["TILT","Угол"]])
+	if wide and not selected and current<0:
+		rows.append([["CITY0",G.TITLES[0]],["CITY1",G.TITLES[1]]])
+		rows.append([["CITY2",G.TITLES[2]],["CITY3",G.TITLES[3]]])
 	if city==3 and not wide:
 		rows.append([["DECK","Ярус  ·  "+deck_name(deck)+"    ›"]])
 	if c and (wide or active) and current!=3 and h.scene.districts.active and not h.scene.districts.country.driving():

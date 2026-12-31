@@ -101,6 +101,15 @@ func btn(id:String,value:String,r:Rect2,chosen:=false,enabled:=true) -> Button:
 	h.buttons[id]=b
 	return b
 
+func mark(button:Button,icon_id:String,width:=26):
+	var glyph:=preload("../symbols.gd").get_icon(icon_id)
+	if glyph:
+		button.icon=glyph
+		button.expand_icon=true
+		button.add_theme_constant_override("icon_max_width",width)
+		button.add_theme_constant_override("h_separation",12)
+		button.add_theme_color_override("icon_pressed_color",T.GOLD)
+
 func activate(id:String):
 	if not is_visible_in_tree() or not items.has(id) or items[id].disabled: return
 	O.feedback()

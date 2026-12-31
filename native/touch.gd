@@ -140,9 +140,9 @@ func refresh():
 			add(KEY_N,"Телефон",l+502,y+96,86,86)
 			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
 		else:
-			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_F2][i],["Карта","Вещи","Журнал","Опции"][i],right-(4-i)*91,y,86,86)
-			add(KEY_N,"Телефон",right-86,y+94,86,86)
-			add(KEY_ESCAPE,"Пауза",right-177,y+94,86,86)
+			# Open the map directly on the minimap. Settings remain in pause and PhoneOS.
+			for i in 4:
+				add([KEY_I,KEY_J,KEY_N,KEY_ESCAPE][i],["Вещи","Журнал","Телефон","Пауза"][i],right-(4-i)*91,y,86,86)
 		add(KEY_M,"",l+3,y+3,200,200)
 		var first := buttons.size()
 		if driving:

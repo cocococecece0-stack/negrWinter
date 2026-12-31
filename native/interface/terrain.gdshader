@@ -52,5 +52,6 @@ void fragment() {
 	base = mix(base,vec3(.42,.51,.58),open_land*smoothstep(155.,335.,height)*.58);
 	base *= mix(1.,clamp(.38+light*1.2,.36,1.76)-.17*line,open_land*broad);
 	base *= 1.0-.21*upland*rim;
-	ALBEDO = mix(vec3(.0065,.0097,.0137),base,mix(1.,edge,smoothstep(.9,7.,metres)));
+	vec3 ground_clear = OUTPUT_IS_SRGB ? vec3(.07451,.09804,.12157) : vec3(.00651,.00972,.01370);
+	ALBEDO = mix(ground_clear,base,mix(1.,edge,smoothstep(.9,7.,metres)));
 }
