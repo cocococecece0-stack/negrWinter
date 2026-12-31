@@ -51,6 +51,8 @@ var _view_until:=0
 var _view_zone:=""
 var _last_position:=Vector3.INF
 
+func abi()->String: return C.ABI
+
 func install(scene,arena:bool):
 	name="CausalWorld"
 	process_mode=Node.PROCESS_MODE_PAUSABLE
@@ -80,6 +82,7 @@ func install(scene,arena:bool):
 	world.causal_enabled=true
 	world.timeline_loaded.connect(_bind)
 	_bind()
+	preload("res://native/living_v4/director.gd").new().install(self)
 
 func _bind():
 	if db:

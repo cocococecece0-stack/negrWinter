@@ -237,7 +237,10 @@ func select() -> String:
 		range_m = along
 	if focus.is_empty(): return ""
 	key = sites[focus].role
-	if _recent(focus,95.): return "Вспомнить ответ"
+	if _recent(focus,95.):
+		var neighbor=life.scene.get_node_or_null("CausalWorld/Neighborhood")
+		var text:String=neighbor.title(focus) if neighbor else ""
+		return text if text else "Вспомнить ответ"
 	if life.climate.rainfall>.6 and key in ["visitor","vendor","tea"]: key = "rain"
 	if key=="neighbor" and life.climate.state.ice<.06: return ""
 	if key=="commuter": return NORTH[life.scene.districts.district][0]
@@ -255,6 +258,11 @@ func use(rewind: bool) -> bool:
 		if not world.rewind_object(id): life.notify("Встреча ещё не состоялась")
 		return true
 	if _recent(focus,95.):
+		var neighbor=life.scene.get_node_or_null("CausalWorld/Neighborhood")
+		var line:String=neighbor.use(focus) if neighbor else ""
+		if line:
+			life.notify(line,5.)
+			return true
 		life.notify(_reply(_memory(focus).get("offer",key)),3.)
 		return true
 	if not world.states.has(id):

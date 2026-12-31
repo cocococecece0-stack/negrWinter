@@ -1,0 +1,78 @@
+diff --git a/native/core/causal_v4/runtime.gd b/native/core/causal_v4/runtime.gd
+--- a/native/core/causal_v4/runtime.gd
++++ b/native/core/causal_v4/runtime.gd
+@@ -78,8 +78,9 @@
+ 			civil.data.seconds=civil.seconds
+ 		world.history_step.connect(_legacy)
+ 	world.causal_enabled=true
+-	world.timeline_loaded.connect(_bind)
+-	_bind()
++	world.timeline_loaded.connect(_bind)
++	_bind()
++	preload("res://native/living_v4/director.gd").new().install(self)
+ 
+ func _bind():
+ 	if db:
+diff --git a/native/life/citizens.gd b/native/life/citizens.gd
+--- a/native/life/citizens.gd
++++ b/native/life/citizens.gd
+@@ -237,7 +237,10 @@
+ 		range_m = along
+ 	if focus.is_empty(): return ""
+ 	key = sites[focus].role
+-	if _recent(focus,95.): return "Вспомнить ответ"
++	if _recent(focus,95.):
++		var neighbor=life.scene.get_node_or_null("CausalWorld/Neighborhood")
++		var text:String=neighbor.title(focus) if neighbor else ""
++		return text if text else "Вспомнить ответ"
+ 	if life.climate.rainfall>.6 and key in ["visitor","vendor","tea"]: key = "rain"
+ 	if key=="neighbor" and life.climate.state.ice<.06: return ""
+ 	if key=="commuter": return NORTH[life.scene.districts.district][0]
+@@ -254,8 +257,13 @@
+ 	if rewind:
+ 		if not world.rewind_object(id): life.notify("Встреча ещё не состоялась")
+ 		return true
+-	if _recent(focus,95.):
+-		life.notify(_reply(_memory(focus).get("offer",key)),3.)
++	if _recent(focus,95.):
++		var neighbor=life.scene.get_node_or_null("CausalWorld/Neighborhood")
++		var line:String=neighbor.use(focus) if neighbor else ""
++		if line:
++			life.notify(line,5.)
++			return true
++		life.notify(_reply(_memory(focus).get("offer",key)),3.)
+ 		return true
+ 	if not world.states.has(id):
+ 		world.register_object(id,null,1.)
+diff --git a/native/life/actions.gd b/native/life/actions.gd
+--- a/native/life/actions.gd
++++ b/native/life/actions.gd
+@@ -100,7 +100,11 @@
+ 		prompt = "Качнуть" if target.kind in ["Pendant","ServiceLeaf"] else "Подвинуть"
+ 		reversible = pool.tape.available(target)
+ 		return
+-	prompt = encounters.select()
++	var neighborhood=scene.get_node_or_null("CausalWorld/Neighborhood")
++	if neighborhood:
++		prompt=neighborhood.tea_hint()
++		if prompt: return
++	prompt = encounters.select()
+ 	if not prompt.is_empty():
+ 		reversible = encounters.notes.can_undo(encounters.active.id)
+ 		return
+@@ -130,7 +134,14 @@
+ 		else: notify("Движение уже завершилось" if rewind else "Предмет занят",1.)
+ 		refresh()
+ 		return true
+-	if encounters.use(rewind): return true
++	var neighborhood=scene.get_node_or_null("CausalWorld/Neighborhood")
++	if neighborhood and not rewind:
++		var line:String=neighborhood.tea_use()
++		if line:
++			notify(line,3.)
++			player.viewmodel.play_action("interact")
++			return true
++	if encounters.use(rewind): return true
+ 	if rewind:
+ 		refresh()
+ 		if reversible and hold<0.:
