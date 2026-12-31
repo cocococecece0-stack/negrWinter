@@ -38,7 +38,7 @@ func aisle(x:float,origin:float):
 	await go(Vector3(origin+x,0,75.))
 	# All authoring remains one collision domain. Both ground and shoulder
 	# clearance must be genuine even when a player flies lower than an arch.
-	var space:=p.get_world_3d().direct_space_state
+	var space:PhysicsDirectSpaceState3D=p.get_world_3d().direct_space_state
 	var q:=PhysicsRayQueryParameters3D.create(Vector3(origin+x,2.,78.),Vector3(origin+x,2.,95.))
 	q.exclude=[p.get_rid()]
 	check(space.intersect_ray(q).is_empty(),"clear shoulder lane %.2f"%x)

@@ -42,30 +42,10 @@ static func _pier(m:M,body:StaticBody3D,foot:Vector3,outer:bool):
 	_solid(body,foot+Vector3.UP*.10,base)
 	_solid(body,foot+Vector3.UP*2.78,Vector3(.74,4.93,.91))
 
-static func _point(side:float,t:float)->Vector3:
-	var offset:=maxf(.35*SPAN,(RISE*RISE-SPAN*SPAN)/(2.*SPAN))
-	var axis:=SPAN*(SPAN+2.*offset)
-	var x:=sqrt(maxf(0.,pow(SPAN+offset,2)-axis*t*t))-offset
-	return Vector3(side*x,t*RISE,0.)
-
-static func _overhead(body:StaticBody3D,at:Vector3):
-	# Match the arc using overlapping coarse oriented boxes, not a single
-	# rectangular blocker. No contact with a pedestrian standing in the aisle.
-	for side in [-1.,1.]:
-		for j in 8:
-			var a:=at+_point(side,float(j)/8.)
-			var b:=at+_point(side,float(j+1)/8.)
-			var d:=b-a
-			var pose:=CollisionShape3D.new()
-			var shape:=BoxShape3D.new()
-			shape.size=Vector3(THICK,d.length()+.13,DEPTH)
-			pose.shape=shape
-			pose.transform=Transform3D(Basis(Vector3.BACK,atan2(-d.x,d.y)),(a+b)*.5)
-			body.add_child(pose)
-
 static func build(body:StaticBody3D):
 	var m:=M.new()
 	var shadow:=M.new()
+	var overhead:=M.new()
 	for side in [-1.,1.]:
 		for z:float in BAYS:
 			var inner:=Vector3(side*12.56,-.1,z)
@@ -79,7 +59,15 @@ static func build(body:StaticBody3D):
 			# wall between courtyards and no obstruction of the clock face.
 			A._rib(m,at+Vector3.BACK*.48,SPAN-.21,RISE-.29,.16,.18,TRIM,M.STONE,7)
 			A._rib(m,at-Vector3.BACK*.48,SPAN-.21,RISE-.29,.16,.18,TRIM,M.STONE,7)
-			_overhead(body,at)
+			# A closed static triangle shell for the four arches in this
+			# court, rather than 64 convex nodes. Use the same analytic arc.
+			A._rib(overhead,at,SPAN,RISE,THICK+.07,DEPTH+.06,STONE,M.METAL,8)
 			for pier:Vector3 in [inner,outer]:
 				shadow.box(pier+Vector3.UP*2.68,Vector3(.78,5.36,.95),STONE)
+	var arch_shape:=overhead.bake(true).create_trimesh_shape()
+	arch_shape.backface_collision=true
+	var collision:=CollisionShape3D.new()
+	collision.name="MarketArcadeRibs"
+	collision.shape=arch_shape
+	body.add_child(collision)
 	M.place(body,m.bake(),"MarketArcades",125.,shadow.bake(true))
