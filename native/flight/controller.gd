@@ -172,6 +172,12 @@ func arm(dt:float,aspect:float)->float:
 	distance=lerpf(distance,ideal*clampf(1.52/aspect,1.,1.84),1.-exp(-6.*dt))
 	return distance
 
+# Maintain space above the courier for landmarks and approaching terrain.
+# Both hosts still sweep this offset through their own collision solver.
+func chase_offset(dt:float,aspect:float)->Vector3:
+	var headroom:=lerpf(.22,.48,smoothstep(2.,20.,agl))
+	return Vector3(.09,headroom,arm(dt,aspect))
+
 func fov()->float:
 	return 58.+smoothstep(17.,65.,measured.length())*12.
 

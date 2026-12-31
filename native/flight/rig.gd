@@ -109,5 +109,19 @@ func animate(s:Dictionary,opening:float,clock:float,dt:float,crosswind:float,cri
 		panel.transform=Transform3D(basis,edge-basis*edge)
 	tail.visible=t>.01 and crimson
 	tail.position=Vector3(-.043,1.463,.106)
-	tail.rotation=Vector3(.48*(1.-pressure)+.083*sin(8.*clock),-.49+crosswind*.55+.14*sin(clock*5.),-.3*roll)
-	tail.scale=Vector3(1.,1.,maxf(.01,t))
+	if not tail.visible:return
+	# The scarf is sewn to a moving rig. Its length runs along local +Z.
+	# Resolve the slipstream into the attachment frame so a prone chest
+	# doesn't turn the scarf into a vertical fin in cruise.
+	var parent_basis:=tail.get_parent_node_3d().global_basis.orthonormalized()
+	var airflow:Vector3=s.get("wind",Vector3.ZERO)-s.velocity
+	var trailing:=airflow-Vector3.UP*2.7
+	trailing+=parent_basis.x*(.65*sin(clock*6.3)+crosswind*.35)*pressure
+	var z:Vector3=(parent_basis.inverse()*trailing).normalized()
+	if z.length_squared()<.001:z=Vector3.BACK
+	var x:=Vector3.RIGHT.slide(z)
+	if x.length_squared()<.001:x=Vector3.UP.slide(z)
+	x=x.normalized()
+	var wanted:=Basis(x,z.cross(x).normalized(),z)
+	var current:=tail.basis.orthonormalized()
+	tail.basis=current.slerp(wanted,1.-exp(-11.*dt)).scaled_local(Vector3(1.,1.,maxf(.01,t)))

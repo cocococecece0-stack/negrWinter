@@ -13,6 +13,7 @@ var stage:=""
 var role:=""
 var far:=false
 var rest:Vector3
+var gaze:=0.
 
 func release():
 	if is_instance_valid(art):art.free()
@@ -20,6 +21,7 @@ func release():
 	skeleton=null
 	stage=""
 	role=""
+	gaze=0.
 
 func mount(host:Node3D,age:String,distant:bool,adult_id:="")->bool:
 	if age not in ["infant","child","teen","adult"]:return false
@@ -65,6 +67,7 @@ func show_pose(metres:float,at_seconds:float,moving:bool):
 	for i in 13:
 		if indices[i]<0:continue
 		var rotation:Quaternion=sample[i]
+		if i==2 and not moving and not is_zero_approx(gaze): rotation=Quaternion(Vector3.UP,gaze)*rotation
 		if stage=="child" and i in [9,11]:
 			rotation=Quaternion(Vector3.BACK,-.13 if i==9 else .13)*rotation
 		var q:=rotation*axis

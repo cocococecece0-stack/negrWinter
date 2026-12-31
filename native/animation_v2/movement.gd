@@ -184,9 +184,15 @@ func flight_pose(pose:Array,s:Dictionary):
 	var spread:=smoothstep(.03,.89,opening)
 	var angle:float=s.get("bank_angle",0.)
 	var pitch:float=s.get("flight_grade",0.)
-	var flare:=float(wing in ["brake","landing"])
+	# Keep the body aligned with the airflow when the pilot releases dive or
+	# begins an approach high above ground. Feet drop for an actual flare,
+	# rather than switching to a standing pose on the first brake frame.
+	var phase:String=s.get("flight_phase",wing)
+	var air:Vector3=s.velocity-s.get("wind",Vector3.ZERO)
+	var flare:=1.-smoothstep(2.,16.,float(s.get("agl",0.))) if phase in ["landing","approach","flare"] else 0.
+	var drag:=float(phase in ["brake","recover"])*(.19+.47*(1.-smoothstep(4.,30.,air.length())))
 	var tuck:=float(wing in ["dive","burst"])
-	var lean:float=clampf(.90-pitch*.67+.16*tuck-.74*flare,.09,1.10)
+	var lean:float=clampf(1.31-pitch*.62+.11*tuck-.92*flare-.48*drag,.17,1.63)
 	var roll:=Quaternion(Vector3.BACK,angle*.89)
 	pose[0]=pose[0].slerp(roll*Quaternion(Vector3.RIGHT,-lean),spread)
 	pose[1]=pose[1].slerp(Quaternion(Vector3.RIGHT,-.09+.08*flare),spread)
@@ -199,6 +205,6 @@ func flight_pose(pose:Array,s:Dictionary):
 		pose[leg]=pose[leg].slerp(Quaternion(Vector3.RIGHT,.13+flex+.17*flare),spread)
 		pose[leg+1]=pose[leg+1].slerp(Quaternion(Vector3.RIGHT,-.37+.12*tuck-.19*flare+flex),spread)
 		pose[leg+2]=pose[leg+2].slerp(Quaternion(Vector3.RIGHT,-.36+.31*flare),spread)
-		var reach:=sign_side*(.83+.2*flare-.45*tuck)+angle*.16
+		var reach:=sign_side*(.96+.19*flare+.15*drag-.43*tuck)+angle*.16
 		pose[arm]=pose[arm].slerp(Quaternion(Vector3.BACK,reach)*Quaternion(Vector3.RIGHT,.22+flex),spread)
 		pose[arm+1]=pose[arm+1].slerp(Quaternion(Vector3.RIGHT,.42+.21*flare-.17*tuck),spread)

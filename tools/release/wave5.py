@@ -11,6 +11,27 @@ failed = []
 BASE = "7f9b8d3e7a07ce85c89cd3ceef7c17d9b5044bfa"
 
 
+INTERIORS = frozenset({
+    "morozov/flat01", "morozov/flat02", "morozov/shop", "morozov/workshop",
+    "aurelia/0", "aurelia/1", "aurelia/2", "aurelia/3", "aurelia/aurelia_exhibit_8200_200",
+    "xinhai/0", "xinhai/1", "xinhai/2", "xinhai/3", "xinhai/tea",
+    "noctis/0", "noctis/1", "noctis/2",
+})
+
+
+def interior_report(trace):
+    # Streamed household/repair objects add ID checks. Guard the authored
+    # coverage, not an exact incidental count of every registered instance.
+    reports = re.findall(r"^INTERIOR_ROUTES rooms=(\d+) inputs=(\d+) seats=(\d+) checks=(\d+) fails=(\d+)$",
+                         trace, re.M)
+    if len(reports) != 1:
+        return False
+    rooms, actions, seats, checks, errors = map(int, reports[0])
+    visited = re.findall(r"^ROOM (\S+) ", trace, re.M)
+    return (rooms == len(visited) == len(INTERIORS) and set(visited) == INTERIORS
+            and actions >= 94 and seats >= 13 and checks >= 954 and errors == 0)
+
+
 def check(case, marker, folder, *options, rate=60):
     env = dict(os.environ, XDG_DATA_HOME=folder, XDG_CONFIG_HOME=folder)
     for name in ("OUT", "NW_FRAMES", "NW_LIVING_MEDIA", "W4_SHOTS"):
@@ -24,7 +45,8 @@ def check(case, marker, folder, *options, rate=60):
     run = subprocess.run(cmd, cwd=ROOT, env=env, timeout=180, text=True,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(run.stdout, end="", flush=True)
-    if run.returncode or marker not in run.stdout or ERRORS.search(run.stdout):
+    matched = marker(run.stdout) if callable(marker) else marker in run.stdout
+    if run.returncode or not matched or ERRORS.search(run.stdout):
         failed.append((case, rate, options))
         print("FAILED", failed[-1], flush=True)
 
@@ -52,7 +74,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="campaign-qa-regions-") as tmp:
             check("wave5/regions", f"W5_REGIONS_PASS hz={hz}", tmp, rate=hz)
     with tempfile.TemporaryDirectory(prefix="campaign-qa-interiors-") as tmp:
-        check("interior_world/routes", "checks=954 fails=0", tmp)
+        check("interior_world/routes", interior_report, tmp)
     if failed:
         raise SystemExit(f"Wave 5 failed checks {failed}")
     print("PASS Wave 5", sha)

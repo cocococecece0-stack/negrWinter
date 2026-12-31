@@ -377,12 +377,7 @@ func handle(e):
 			var delta: Vector2 = -e.relative * O.axis() * .0043
 			if mode==KEY_F: delta*=float(O.values.aim_sense)/maxf(1.,O.values.camera_sense)
 			if driving: drive.drag(delta)
-			elif game.flying: game.chase.nudge(delta)
-			elif game.anchor != null and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
-				game.chase.nudge(delta)
-			else:
-				game.yaw += delta.x
-				game.pitch = clampf(game.pitch + delta.y, -1.27, 1.39)
+			else: game.apply_camera_drag(delta)
 
 
 func stick(point):

@@ -54,11 +54,16 @@ func run() -> void:
 	drag.index = 2
 	drag.relative = Vector2(85,-42)
 	var expected:=Vector2(game.yaw,game.pitch)-drag.relative*Controls.axis()*.0043
+	var heading_before: float = game.flight.heading
 	touch.handle(drag)
+	check(absf(angle_difference(game.flight.heading,expected.x))<.001 and absf(angle_difference(game.flight.heading,heading_before))>.05,"flight controller receives drag steering exactly once")
+	check(game.flight.look.x==0. and absf(game.flight.look.y)>.01,"view pitch belongs to the flight lens, not rope orbit")
 	check(Vector2(game.yaw,game.pitch).is_equal_approx(expected),"single flight camera owner")
 	check(game.chase.look_offset.length()<.001 and touch.held(-2),"no competing tether orbit during flight")
 	touch.simulate(2,Vector2.ZERO,false)
 	check(touch.held(-2),"moving finger survives look release")
+	game.move(dt)
+	check(absf(angle_difference(game.flight.heading,expected.x))<.001,"steering survives following physics tick")
 	for i in 130:
 		game.move(dt)
 	check(game.chase.look_offset.length()<.001,"recentres unassisted during travel")

@@ -558,6 +558,22 @@ func cycle_quality():
 		Profiles.write(profile)
 
 
+## Atlas has one input owner. A free-flight drag steers the pilot's heading;
+## vertical look belongs to the flight camera. The rope's orbit is separate.
+func apply_camera_drag(delta: Vector2) -> void:
+	if not flying and anchor != null and Vector2(vel.x, vel.z).length_squared() > 9.0:
+		chase.nudge(delta)
+		return
+	if flying and flight.enabled:
+		flight.heading = wrapf(flight.heading + delta.x, -PI, PI)
+		flight.scan(Vector2(0., delta.y))
+		yaw = flight.heading
+		pitch = clampf(flight.grade + flight.look.y, -1.27, 1.39)
+		return
+	yaw += delta.x
+	pitch = clampf(pitch + delta.y, -1.27, 1.39)
+
+
 func _input(e):
 	if not ready_to_play or smoke or entering_morozov or ui.menu=="hub":
 		return
@@ -568,13 +584,7 @@ func _input(e):
 		ui.touch.handle(e)
 		return
 	if e is InputEventMouseMotion and ui.menu == "":
-		if flying:
-			chase.nudge(Vector2(-e.relative.x,-e.relative.y)*.0026)
-		elif anchor != null and Vector2(vel.x, vel.z).length_squared() > 9.:
-			chase.nudge(Vector2(-e.relative.x, -e.relative.y) * .0026)
-		else:
-			yaw -= e.relative.x * .0026
-			pitch = clampf(pitch - e.relative.y * .0026, -1.27, 1.39)
+		apply_camera_drag(-e.relative * .0026)
 	if e is InputEventMouseButton and e.pressed and ui.menu == "":
 		if e.button_index == MOUSE_BUTTON_LEFT and not car.occupied:
 			fire()
@@ -922,7 +932,7 @@ func move(dt):
 		flight.unpowered=auto_glide
 		vel=flight.step(dt,vel,Vector2(dir.x,dir.z),rise,boost,dive,landing,225.-p.y)
 		yaw=flight.heading
-		pitch=flight.grade
+		pitch=clampf(flight.grade+flight.look.y,-1.27,1.39)
 	elif surge < 1.19:
 		var wanted = dir.rotated(Vector3.UP, yaw) * (12 if boost else 5.4)
 		vel.y -= dt * 22
@@ -985,7 +995,7 @@ func move(dt):
 	var angles: Vector2 = chase.follow(yaw, pitch, vel, dt) if tracking and not flying and not is_instance_valid(focus.locked) else Vector2(yaw, pitch)
 	yaw = angles.x
 	pitch = angles.y
-	var view: Vector2 = chase.view_angles(angles, dt, tracking)
+	var view: Vector2 = chase.view_angles(angles, dt, tracking and not flying)
 	forward = Basis.from_euler(Vector3(view.y, view.x, 0))
 	hero.rotation.y = lerp_angle(hero.rotation.y, atan2(-vel.x, -vel.z), 1.0 - exp(-12 * dt)) if tracking else yaw
 	hero.animate(dt, vel, flying, anchor != null, clampf(cool * 1.9, 0, 1),grounded,false)
@@ -995,10 +1005,10 @@ func move(dt):
 	cam.basis = forward
 	var base = hero.position + Vector3.UP * 1.24
 	if flying:
-		forward=flight.camera_basis(dt,InterfaceOptions.values.calm,chase.look_offset)
+		forward=flight.camera_basis(dt,InterfaceOptions.values.calm)
 		cam.basis=forward
 	var size:Vector2=get_viewport().get_visible_rect().size
-	var offset = forward * (Vector3(.09,.12,flight.arm(dt,size.aspect())) if flying else Vector3(.85,.91,4.45))
+	var offset = forward * (flight.chase_offset(dt,size.aspect()) if flying else Vector3(.85,.91,4.45))
 	var end = base + offset
 	end.y = maxf(end.y, .34)
 	for entry in city.solids:

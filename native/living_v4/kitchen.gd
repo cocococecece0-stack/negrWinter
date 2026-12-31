@@ -115,6 +115,11 @@ var stroke:=-1000
 var base:=Vector3.ZERO
 var floor_spots:=[]
 var signature:=""
+var retry_tick:=-1
+var observer:Node3D
+const SLOTS:=[Vector2(-1.33,.72),Vector2(1.38,.73),Vector2(-.88,1.36),Vector2(.93,1.39),Vector2(-1.68,1.62),Vector2(1.73,1.62),Vector2(.16,1.85)]
+const CLEARANCE:={"adult":Vector2(.29,1.84),"teen":Vector2(.27,1.68),"child":Vector2(.24,1.32),
+	"infant":Vector2(.41,.47),"cat":Vector2(.29,.52),"coat":Vector2(.28,1.2)}
 var clock:=0.
 
 func _details():
@@ -133,6 +138,7 @@ func _details():
 	k.beam(Vector3(0,.01,0),Vector3(0,.99,0),.035,.035,Color("926b42"))
 	k.taper(Vector3.ZERO,.05,.135,.052,Color("78553e"),Kit.ASH,16)
 	coat=Kit.place(self,k.bake(),"Raincoat",9.)
+	coat.hide()
 	k=Kit.new()
 	k.box(Vector3.ZERO,Vector3(.21,.048,.13),Color("b6cfcf"),Kit.CLOTH)
 	k.box(Vector3(0,.023,0),Vector3(.024,.008,.132),Color("4b8c88"),Kit.CLOTH)
@@ -155,17 +161,19 @@ func _details():
 
 # The lease comes from the actual mounted fixture. Only place people on a
 # verified floor and outside the chair, furniture and player at acquisition.
-func _floor(x:float,z:float,player)->Vector3:
+func _floor(x:float,z:float,player,kind:String)->Vector3:
 	var at:=get_parent_node_3d().to_global(Vector3(x,0,z))
 	var space:=get_world_3d().direct_space_state
 	var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.36,at-Vector3.UP*.32))
 	if not hit or hit.normal.y<.88 or absf(hit.position.y-at.y)>.18: return Vector3.INF
-	var shape:=CapsuleShape3D.new()
-	shape.radius=.273
-	shape.height=1.68
+	# The long carrycot needs more horizontal space, not adult headroom.
+	var envelope:Vector2=CLEARANCE[kind]
+	var shape:=CylinderShape3D.new()
+	shape.radius=envelope.x
+	shape.height=envelope.y
 	var probe:=PhysicsShapeQueryParameters3D.new()
 	probe.shape=shape
-	probe.transform=Transform3D(Basis.IDENTITY,hit.position+Vector3.UP*.89)
+	probe.transform=Transform3D(Basis.IDENTITY,hit.position+Vector3.UP*(envelope.y*.5+.025))
 	if not space.intersect_shape(probe,1).is_empty() or player.global_position.distance_to(hit.position+Vector3.UP*.8)<.77: return Vector3.INF
 	return to_local(hit.position)
 
@@ -190,8 +198,57 @@ func _exit_tree():
 func _place(model,age:String,who:String,spot:Vector3):
 	if spot.is_finite() and model.mount(self,age,false,who):
 		model.art.position=spot
-		model.art.rotation.y=atan2(.52-spot.x,-spot.z)
+		# The resident meshes face -Z. Face the tea table, not the wall.
+		var toward:Vector3=cup.position-spot
+		model.art.rotation.y=atan2(-toward.x,-toward.z)
 		model.art.name="Household"+age.capitalize()
+
+func _take_spot(kind:String,player,preferred:Vector3=Vector3.INF)->Vector3:
+	var candidates:=SLOTS.duplicate()
+	if preferred.is_finite():
+		var at:=get_parent_node_3d().to_local(to_global(preferred))
+		candidates.push_front(Vector2(at.x,at.z))
+	for xy:Vector2 in candidates:
+		var spot:=_floor(xy.x,xy.y,player,kind)
+		if spot.is_finite() and floor_spots.all(func(v):return v.distance_squared_to(spot)>.78*.78):
+			floor_spots.append(spot)
+			return spot
+	return Vector3.INF
+
+# Each occupant owns one visual lease, independently of props or other
+# people. A busy floor is transient: retry after a bounded delay instead of
+# treating the absence as a permanent decision about this timeline.
+func _arrange(zone:String,adult:String,age:String,animal:bool,hanging:bool,player,t:int):
+	var look:=str([zone,adult,age,animal,hanging])
+	var missed:bool=(not adult.is_empty() and not is_instance_valid(resident.art)) or (not age.is_empty() and not is_instance_valid(relative.art)) or (animal and not is_instance_valid(kitten)) or (hanging and not coat.visible)
+	if look==signature and (not missed or (t<retry_tick and t>=retry_tick-120)): return
+	signature=look
+	retry_tick=t+120
+	var last_pos:=Vector3.INF
+	if is_instance_valid(relative.art) and relative.stage!=age:
+		last_pos=relative.art.position
+		_drop(relative)
+	if is_instance_valid(resident.art) and resident.role!=adult: _drop(resident)
+	if not animal and is_instance_valid(kitten):
+		kitten.free()
+		kitten=null
+		tail=null
+	if not hanging: coat.hide()
+	floor_spots.clear()
+	if is_instance_valid(relative.art): floor_spots.append(relative.art.position)
+	if is_instance_valid(resident.art): floor_spots.append(resident.art.position)
+	if is_instance_valid(kitten): floor_spots.append(base)
+	if coat.visible: floor_spots.append(coat.position)
+	if age and not is_instance_valid(relative.art): _place(relative,age,"",_take_spot(age,player,last_pos))
+	if adult and not is_instance_valid(resident.art): _place(resident,"adult",adult,_take_spot("adult",player))
+	if animal and not is_instance_valid(kitten):
+		var there:=_take_spot("cat",player)
+		if there.is_finite(): _adopt(player.life.encounters.notes,there)
+	if hanging and not coat.visible:
+		var there:=_take_spot("coat",player)
+		if there.is_finite():
+			coat.position=there
+			coat.show()
 
 func _adopt(notes,spot:Vector3):
 	# Reuse only the authored cat mesh. Do not install a second encounter,
@@ -219,31 +276,23 @@ func refresh(life,zone:String,player,t:int):
 	var note:=false
 	for w in life.Book.PARTNERS:
 		var visiting:Dictionary=life.event(w,"guest")
-		if visiting and Home.ROOMS.find(zone)==visiting.amount and here: adult=w
+		var paused:bool=not life.event(w,"pause").is_empty()
+		if visiting and not paused and Home.ROOMS.find(zone)==visiting.amount and here: adult=w
 		if not here or not life.event(w,"dinner"): continue
 		two=true
 		note=not life.event(w,"home").is_empty()
 		married=not life.event(w,"wedding").is_empty()
-		if adult=="" and not life.event(w,"pause") and life.Pop.shift(life.pop.records[w],t)!=1: adult=w
+		# Dinner is an invitation for one visit; it is not consent to move in.
+		var visit_age:int=t-int(life.event(w,"dinner").tick)
+		if adult=="" and not paused and (note or (visit_age>=0 and visit_age<Home.VISIT_TICKS)) and life.Pop.shift(life.pop.records[w],t)!=1: adult=w
 		if life.event(w,"child"): age=Home.AGES[clampi(life.event(w,"age").get("amount",0),0,3)]
-	if adult and player.life.citizens.live.has(life.Book.PEOPLE[adult][2]): adult=""
+	if adult:
+		var street=player.life.citizens.live.get(life.Book.PEOPLE[adult][2])
+		if is_instance_valid(street) and street.is_visible_in_tree(): adult=""
 	var animal:bool=here and not life.event("house","cat").is_empty()
 	var hanging:bool=life.event(zone,"coat").get("amount")==1
-	var look:=str([zone,adult,age,animal,hanging])
-	if signature!=look:
-		signature=look
-		_drop(resident)
-		_drop(relative)
-		if is_instance_valid(kitten): kitten.free()
-		floor_spots.clear()
-		for test in [Vector2(-1.33,.72),Vector2(1.38,.73),Vector2(-.88,1.36),Vector2(.93,1.39),Vector2(-1.68,1.62),Vector2(1.73,1.62),Vector2(.16,1.85)]:
-			var spot:=_floor(test.x,test.y,player)
-			if spot.is_finite() and floor_spots.all(func(other):return other.distance_to(spot)>.72): floor_spots.append(spot)
-		if age and floor_spots: _place(relative,age,"",floor_spots.pop_front())
-		if adult and floor_spots: _place(resident,"adult",adult,floor_spots.pop_front())
-		if animal and floor_spots: _adopt(player.life.encounters.notes,floor_spots.pop_front())
-		coat.visible=hanging and not floor_spots.is_empty()
-		if coat.visible: coat.position=floor_spots.pop_front()
+	observer=player
+	_arrange(zone,adult,age,animal,hanging,player,t)
 	guest.visible=two or adult!=""
 	art.visible=age!=""
 	liquid.visible=life.event(zone,"coffee").get("amount")==1
@@ -262,5 +311,18 @@ func _process(dt:float):
 		tail.rotation.x=(.34+.45*touch)*sin(clock*2.7)
 		kitten.rotation.y=.55+sin(clock*.96)*(.12+.38*touch)
 		kitten.position=base+Vector3(.09*touch*sin(clock*3.),0,0)
-	if is_instance_valid(resident.art): resident.show_pose(0.,clock,false)
-	if is_instance_valid(relative.art): relative.show_pose(0.,clock+.36,false)
+	if is_instance_valid(resident.art): _idle(resident,clock,dt)
+	if is_instance_valid(relative.art): _idle(relative,clock+.36,dt)
+
+func _idle(model,time:float,dt:float):
+	# Greet someone nearby with a small head turn; keep feet planted. Never
+	# turn the whole actor to follow someone behind them.
+	if not is_instance_valid(model.skeleton): return
+	var target:=0.
+	if is_instance_valid(observer):
+		var p:Vector3=model.art.to_local(observer.global_position)
+		var horizontal:=Vector2(p.x,p.z)
+		if p.z<-.1 and horizontal.length_squared()<2.3*2.3:
+			target=clampf(atan2(-p.x,-p.z),-.43,.43)
+	model.gaze=move_toward(model.gaze,target,dt*.85)
+	model.show_pose(0.,time,false)

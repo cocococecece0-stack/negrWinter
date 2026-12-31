@@ -4,6 +4,7 @@ extends RefCounted
 const Pop=preload("population.gd")
 const Resolution=preload("res://native/campaign/resolution.gd")
 const DAY=Pop.DAY
+const VISIT_TICKS=60*60
 const ROOMS=["panel","depot","studio","bay","canal","workshop","cell","attic"]
 const NAMES=["Квартира на Северной","Лофт у гаража","Студия у площади","Верхний этаж над заливом","Комната над каналом","Мастерская у воды","Келья у арки","Мансарда у шпиля"]
 const WINDOWS=["За окном фары на снегу. Радиатор начинает щёлкать.","Ключ от гаража рядом с чашкой. Пахнет резиной.","В окне отражаются огни бюро.","Чайки летят на уровне глаз.","По потолку бегут блики от канала.","Внизу захлопнули ворота мастерской.","Из-под арки доносится бой часов.","В цветном стекле на миг видны два шпиля."]
@@ -72,7 +73,7 @@ static func domestic(life,m:Dictionary,ctx:Dictionary,partner:String):
 		life.card(m,"notes","house","sleep","use","До утра",copy,"sleep",1,[],{"turn":life.event("house","sleep").get("seq",0),"button":"Отдохнуть","confirm":"Перейти к утру? Встречи могут пройти."})
 	var visiting:=false
 	for id in Pop.Book.PARTNERS:
-		if life.event(id,"guest"): visiting=true
+		if life.event(id,"guest") and not life.event(id,"pause"): visiting=true
 	for w in Pop.Book.PEOPLE:
 		if not life.event(w,"visit") or life.event(w,"pause"): continue
 		var report:Dictionary=life.Neighborhood.report(life.core,w)

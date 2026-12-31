@@ -140,7 +140,7 @@ func request(input:Dictionary,ctx:Dictionary)->Dictionary:
 	if opt.proof: c.participants.append("photo."+opt.proof)
 	if opt.stage in ["post","read","call"]: c.duration=25*Pop.DAY
 	if opt.stage in ["shower","stroke","sleep","coffee","coat","decor","guest"]: c.duration=Pop.DAY*12
-	if opt.stage=="guest": c.duration=60*60
+	if opt.stage=="guest": c.duration=Home.VISIT_TICKS
 	if opt.stage in ["dinner","child","age","wedding","proposal"]: c.merge({"visibility":"local","echo":true},true)
 	var ack:Dictionary
 	if opt.stage=="sleep":
