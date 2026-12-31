@@ -20,6 +20,7 @@ var epoch:=0
 var series:={}
 var stream:=[]
 var group:=""
+const BADGE:={"pocket":"pocket","clues":"notes","trunk":"trunk","clothing":"clothing","events":"time","contacts":"people"}
 
 func mount(hub,initial:String):
 	group=initial
@@ -51,22 +52,50 @@ func build():
 	text(nameplate,Rect2(x,y,width*.39,54),24,T.PAPER)
 	text(region+"   "+str(ports.model.get("clock","")),Rect2(x+width*.4,y,width*.34,54),18,T.GOLD)
 	btn("back","Назад" if stack or group=="echo" else "Закрыть",Rect2(x+width-130,y,130,54))
+	if active=="phone":
+		launcher(x,y+70.,width,ht-103.)
+		return
 	var rail:=clampf(width*.26,205.,280.)
 	var row:=clampf((ht-84.)/series.size(),58.,74.)
 	for i in series.size():
 		var key:String=series.keys()[i]
 		var suffix:="  ·  %d"%int(ports.model.unread) if key=="messages" and ports.model.get("unread",0)>0 else ""
-		btn("app/"+key,series[key]+suffix,Rect2(x,y+61+i*row,rail,row-4.),key==active)
+		var app:=btn("app/"+key,series[key]+suffix,Rect2(x,y+61+i*row,rail,row-4.),key==active)
+		app.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		mark(app,BADGE.get(key,key),24)
 	box=Rect2(x+rail+24,y+62,width-rail-24,ht-94)
-	if active=="phone":
-		var hero:String=h.host.chart.chapter if h.field else h.game.chapters[h.game.stage].capitalize()
-		headline("Сейчас",hero)
-		paragraph(h.host.chart.goal_name if h.field else preload("../hud/readout.gd").objective(h.game))
-		action_strip({"local":"Карта","settings":"Настройки","items":"Вещи"})
-	elif active=="nav": navigation()
+	if active=="nav": navigation()
 	elif active=="gallery": gallery()
 	else: reader()
 	if note!="": text(note,Rect2(box.position.x,box.end.y-98,box.size.x,35),16,T.GOLD)
+
+func launcher(x:float,y:float,w:float,available:float):
+	var sidebar:=floorf(w*.36)
+	var left_box:=Rect2(x,y,sidebar,available)
+	rectangle(left_box,Color("1b1e23"))
+	var padding:=19.
+	text("В ПУТИ",Rect2(x+padding,y+10,sidebar-2*padding,40),16,T.GOLD)
+	var chapter:String=h.host.chart.chapter if h.field else h.game.chapters[h.game.stage].capitalize()
+	text(chapter,Rect2(x+padding,y+59,sidebar-2*padding,90),27,T.PAPER,true)
+	var goal:String=h.host.chart.goal_name if h.field else preload("../hud/readout.gd").objective(h.game)
+	text(goal,Rect2(x+padding,y+158,sidebar-2*padding,maxf(60.,available-322.)),19,T.MUTED,true)
+	for i in 2:
+		var id:String=["local","items"][i]
+		var quick:=btn(id,["Карта","Вещи и улики"][i],Rect2(x+12,left_box.end.y-131+60*i,sidebar-24,54))
+		mark(quick,["map","pocket"][i],23)
+	var deck_x:=left_box.end.x+17
+	var width:=(w-sidebar-29.)*.5
+	var row:=minf(115.,available*.25)
+	for i in APPS.size():
+		var key:String=APPS.keys()[i]
+		var label:String=APPS[key]
+		if key=="messages" and ports.model.get("unread",0)>0: label+="  ·  %d"%int(ports.model.unread)
+		var card:=btn("app/"+key,label,Rect2(deck_x+i%2*(width+12.),y+floori(i/2.)*row,width,row-9.))
+		card.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		mark(card,key,32)
+	var prefs:=btn("settings","Настройки",Rect2(deck_x+width+12.,y+3.*row,width,row-9.))
+	prefs.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	mark(prefs,"settings",32)
 
 func headline(meta:String,title:String):
 	text(meta,Rect2(box.position,Vector2(box.size.x,32)),17,T.GOLD)
@@ -159,7 +188,22 @@ func photo_bar():
 	btn("shoot","Снять",Rect2(area.end.x-150,y,150,56),true)
 	var span:=minf(134.,(area.size.x-300.)/6.)
 	for i in 6: btn("step"+str(i),["Влево","Вперёд","Вправо","Назад ↓","Выше","Ниже"][i],Rect2(x+132+span*i,y,span-5,56))
-	text("Свободная камера   ·   Проведите для поворота",Rect2(area.position,Vector2(580,53)),18,T.PAPER)
+	text("Свободная камера   ·   Проведите для поворота",Rect2(area.position,Vector2(530,53)),18,T.PAPER)
+	btn("framing","Кадр 16:9",Rect2(area.end.x-294,area.position.y,146,54),lens.guides)
+	btn("zoom","Зум  ·  "+lens.zoom_label(),Rect2(area.end.x-140,area.position.y,140,54))
+	queue_redraw()
+
+func _draw():
+	if active!="lens" or not lens.guides: return
+	var dims:=size
+	var width:=minf(dims.x,dims.y*16./9.)
+	var frame:=Rect2((dims-Vector2(width,width*9./16.))*.5,Vector2(width,width*9./16.))
+	draw_rect(frame,Color("d8b46c92"),false,1.)
+	for i in [1,2]:
+		var t:=float(i)/3.
+		var at:=frame.position+frame.size*t
+		draw_line(Vector2(at.x,frame.position.y),Vector2(at.x,frame.end.y),Color("ffffff42"),1.)
+		draw_line(Vector2(frame.position.x,at.y),Vector2(frame.end.x,at.y),Color("ffffff42"),1.)
 
 func shoot():
 	if busy or not lens.view or DisplayServer.get_name()=="headless": return
@@ -170,8 +214,9 @@ func shoot():
 	if not is_inside_tree() or token!=epoch: return
 	show()
 	busy=false
-	if get_viewport().get_camera_3d()!=lens.view or S.slot(S.active)!=ports.scope.slot: return
+	if get_viewport().get_camera_3d()!=lens.view or not ports.current_scope(): return
 	var data:=ports.model.duplicate()
+	data.zoom=lens.magnification()
 	if not h.field: data.weather=["Дождь","Ясно","Гроза"][h.game.weather]
 	var ok:bool=album.add(get_viewport().get_texture().get_image(),ports.scope,data,true)
 	back()
@@ -220,6 +265,8 @@ func choose(id:String):
 			"lens":
 				if lens.start(h): push("lens"); return
 				note="Камера сейчас недоступна"
+			"framing": lens.guides=not lens.guides
+			"zoom": lens.change_zoom()
 			"shoot": shoot(); return
 			"delete":
 				pending=album.files[page_index]

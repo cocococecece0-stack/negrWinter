@@ -36,5 +36,5 @@ void fragment() {
 			rgb = mix(rgb, rgb*vec3(.24,.42,.54), glass*detail*smoothstep(.6,1.,inset.y));
 		}
 	}
-	ALBEDO = rgb;
+	ALBEDO = OUTPUT_IS_SRGB ? pow(max(rgb,vec3(0.)),vec3(1./2.2)) : rgb;
 }

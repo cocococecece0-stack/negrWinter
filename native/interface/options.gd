@@ -79,7 +79,7 @@ static func accent() -> Color: return ACCENTS[values.accent]
 
 static func apply(scene,field:bool):
 	load_once()
-	Engine.max_fps=RATE[values.fps]
+	Engine.max_fps=int(ProjectSettings.get_setting_with_override("application/run/max_fps")) if values.fps==0 else RATE[values.fps]
 	AudioServer.set_bus_mute(0,values.audio==0)
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,values.audio*.25)))
 	var viewport:Viewport=scene.get_viewport()
@@ -98,6 +98,8 @@ static func apply(scene,field:bool):
 			scene.weather_sun.directional_shadow_max_distance=spec.shadow_distance
 	viewport.scaling_3d_scale=float(spec.scale)*RES[values.render]
 
+	var flakes:Node3D=scene.get_node_or_null("Snowfall") if field else scene.rain
+	if is_instance_valid(flakes): flakes.visible=bool(values.atmosphere)
 	var sun:DirectionalLight3D=scene.weather_sun if field else scene.sun
 	if is_instance_valid(sun):
 		sun.shadow_enabled=spec.shadow if values.shadow==0 else values.shadow==2
