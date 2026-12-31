@@ -148,6 +148,16 @@ func _physics_process(delta: float) -> void:
 		if flight.enabled: flight.stop(self,false)
 		return
 	if flight.physics(self,delta): return
+	# A conversation owns input, not the world clock. Keep the physical player
+	# grounded without accepting held movement keys behind the modal.
+	if life and is_instance_valid(life.dialogue) and life.dialogue.opened:
+		velocity.x=0.
+		velocity.z=0.
+		velocity.y=0. if is_on_floor() else velocity.y-18.*delta
+		touch_jump=false
+		move_and_slide() # support may disappear while the rest of the world lives
+		if not is_on_floor(): life.dialogue.close()
+		return
 	# The seat drives eye height during both approach and departure.
 	if not is_instance_valid(seat_owner):
 		camera.position.y=lerpf(camera.position.y,.115 if crouched else .65,1.-exp(-delta*13.))

@@ -1,5 +1,5 @@
 extends "../theme/sheet.gd"
-const SECTIONS:={"general":"Общее","controls":"Управление","picture":"Графика","sound":"Звук","world_ops":"Откат"}
+const SECTIONS:={"general":"Общее","controls":"Управление","picture":"Графика","sound":"Звук","world_ops":"Мир и Откат"}
 const AREA:={"general":["text_scale","contrast","subtitle","calm","flashes","haptic","heading","dnd"],
 	"controls":["camera_sense","aim_sense","button_scale","opacity","assist","invert","autosprint","left","x","y","analog","layout","sway","hold"],
 	"picture":["quality","range","fps","shadow","shadow_grade","render","atmosphere","haze"],
@@ -23,6 +23,10 @@ var compass_at:=Vector2.ZERO
 var slider_labels:={}
 var thumb:Texture2D
 var glass_shader:Shader
+var detailed_graphics:=false
+
+func boot_only()->bool:
+	return is_instance_valid(h) and h.has_method("_active")
 
 const SECTION_ICON:={"general":"settings","controls":"controls","picture":"picture","sound":"access","world_ops":"time"}
 
@@ -61,34 +65,39 @@ func build():
 		text("Предпросмотр HUD",Rect2(main.position.x,y+8,main.size.x-138,63),25)
 		skin_button("preview","Назад",Rect2(main.end.x-120,y+12,120,54))
 	else:
-		header_bar=Rect2(x,y,w,92)
-		footer_bar=Rect2(x,area.end.y-73,w,73)
-		var title_width:=clampf(w*.21,180.,248.)
-		compass_at=Vector2(x+33,y+34)
-		text("negrWinter /",Rect2(x+66,y+3,title_width-66,29),19,T.MUTED)
-		text("НАСТРОЙКИ",Rect2(x+66,y+28,title_width-57,40),26,T.PAPER)
-		var right_width:=clampf(w*.16,155.,204.)
-		var tabs_x:=x+title_width+15
-		var tab_width:=(w-title_width-right_width-38.)/5.
-		var tabbar:=Rect2(tabs_x,y+3,tab_width*5.,57)
-		glass_card(tabbar)
+		header_bar=Rect2(x,y,w,66)
+		footer_bar=Rect2(x,area.end.y-72,w,72)
+		compass_at=Vector2(-100,-100)
+		text("negrWinter",Rect2(x+12,y+4,165,54),26,T.GOLD)
+		text("НАСТРОЙКИ",Rect2(x+190,y+4,230,54),23,T.PAPER)
+		var back:=skin_button("back","Назад",Rect2(area.end.x-124,y+7,111,46))
+		mark(back,"back",18)
+		fit_caption(back,19+O.values.text_scale,32)
+		left=clampf(w*.22,198.,292.)
+		var top:=y+84.
+		var gap:=11.
+		var nav_h:=minf(61.,(height-180.-gap*4)/5.)
 		var index:=0
 		for key in SECTIONS:
-			var entry:=skin_button(key,SECTIONS[key],Rect2(tabs_x+index*tab_width+3,y+6,tab_width-6,51),false,active==key)
-			fit_caption(entry,23+O.values.text_scale,0)
+			var entry:=skin_button(key,SECTIONS[key],Rect2(x+12,top+index*(nav_h+gap),left-18,nav_h),false,active==key)
+			entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			mark(entry,SECTION_ICON[key],22)
+			fit_caption(entry,20+O.values.text_scale,32)
 			index+=1
-		var resume:=skin_button("resume","Продолжить" if h.root_page!="title" else "В меню",Rect2(area.end.x-right_width,y+6,right_width,51),false,true)
-		mark(resume,"continue",21)
-		fit_caption(resume,21+O.values.text_scale,33)
-		# Return is explicit and separate from Continue, retaining existing pause semantics.
-		var back:=skin_button("back","Назад",Rect2(area.end.x-right_width,area.end.y-61,right_width,49))
-		mark(back,"back",19)
-		fit_caption(back,20+O.values.text_scale,31)
-		main=Rect2(x+5,y+111,w-10,height-204)
+		main=Rect2(x+left+14,top,w-left-30,height-180)
+		# All frosted cards sample the same screen copy. No full-viewport
+		# blur passes or per-card copies. A single immutable mip chain.
+		if DisplayServer.get_name()!="headless":
+			var copy:=BackBufferCopy.new()
+			copy.copy_mode=BackBufferCopy.COPY_MODE_VIEWPORT
+			add_child(copy)
+
 	match active:
 		"controls": controls()
 		"sound": audio()
-		"picture": graphics()
+		"picture":
+			if detailed_graphics: graphics()
+			else: graphics_cards()
 		"world_ops": world_ops()
 		_: general()
 	if active!="world_ops":
@@ -97,13 +106,19 @@ func build():
 			for i in 3:
 				skin_button(["undo","reset","apply"][i],["Вернуть","По умолчанию","Применить"][i],Rect2(main.position.x+i*(cell+10.),area.end.y-65,cell,54),i==2)
 		else:
-			var bx:=x+5
-			skin_button("apply","Применить",Rect2(bx,area.end.y-61,156,49),true)
-			skin_button("reset","По умолчанию",Rect2(bx+169,area.end.y-61,186,49))
-			skin_button("undo","Вернуть",Rect2(bx+368,area.end.y-61,115,49))
-			var tag:="iPhone 11 Pro · Mobile" if OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch") else "PC · "+RenderingServer.get_current_rendering_method()
-			var platform:=text(tag,Rect2(area.end.x-clampf(w*.16,155.,204.)-267,area.end.y-61,250,49),17,T.MUTED)
-			platform.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			var bx:=main.position.x
+			var cell:=minf(143.,(main.size.x-32.)/5.)
+			skin_button("reset","Сбросить",Rect2(bx,area.end.y-60,cell,49))
+			var apply_btn:=skin_button("apply","Применить",Rect2(bx+cell+8,area.end.y-60,cell,49),draft!=saved)
+			apply_btn.disabled=draft==saved
+			skin_button("undo","Вернуть",Rect2(bx+2*(cell+8),area.end.y-60,cell,49))
+			if active=="picture":
+				skin_button("graphics_more","Основные" if detailed_graphics else "Тени / масштаб",Rect2(bx+3*(cell+8),area.end.y-60,cell,49))
+			var resume:=skin_button("resume","В меню" if h.root_page=="title" else "Продолжить",Rect2(area.end.x-cell-8,area.end.y-60,cell,49),false,true)
+			fit_caption(resume,20+O.values.text_scale,0)
+	else:
+		skin_button("resume","В меню" if h.root_page=="title" else "Продолжить",Rect2(area.end.x-158,area.end.y-60,145,49),false,true)
+
 	message=text(status,Rect2(main.position.x,main.end.y+5,main.size.x,29),16,T.GOLD)
 
 func glass_card(r:Rect2):
@@ -253,7 +268,7 @@ func controls():
 	for i in 3:
 		var k:String=["invert","autosprint","left"][i]
 		btn(k,["Инверсия Y","Автобег","Левша"][i]+flag(k),Rect2(main.position.x+i*(col+8),y+62,col,55),draft[k]!=0)
-	btn("preview","Предпросмотр HUD",Rect2(main.position.x,y+124,col*2+8,55),true)
+	btn("preview","Предпросмотр HUD" if not boot_only() else "Предпросмотр в игре",Rect2(main.position.x,y+124,col*2+8,55),true,not boot_only())
 	btn("analog","Руль"+flag("analog"),Rect2(main.position.x+2*(col+8),y+124,col,55))
 
 func flag(key:String) -> String:
@@ -268,6 +283,50 @@ func general():
 		var val:String=["Обычный","Крупнее","Крупный"][draft[k]] if k in ["text_scale","subtitle"] else flag(k)
 		var supported:bool=k!="flashes" and (k!="haptic" or OS.has_feature("mobile"))
 		btn(k,names[i]+("  ·  " if k in ["text_scale","subtitle"] else "")+(val if supported else "  ·  недоступно"),Rect2(main.position.x+i%2*(w+14),main.position.y+floori(i/2.)*rh,w,rh-11.),false,supported)
+
+func graphics_cards():
+	var fwd:=RenderingServer.get_current_rendering_method()=="forward_plus" and not OS.has_feature("mobile") and not OS.get_cmdline_user_args().has("--touch")
+	var q:int=draft.quality
+	if q<0:q=preload("../../morozov_visual_profile.gd").selected() if h.field else h.game.quality
+	var cw:=(main.size.x-24.)/3.
+	var ch:=(main.size.y-15.)/2.
+	var cards:Array[Rect2]=[]
+	for i in 6:cards.append(Rect2(main.position.x+i%3*(cw+12),main.position.y+floori(i/3.)*(ch+15),cw,ch))
+	for i in 3:
+		var p:Rect2=cards[i]
+		var id:int=[2,0,1][i]
+		glass_card(p)
+		var title_copy:String=["Низкий","Баланс","PC Ultra" if fwd else "Mobile High"][i]
+		var choice:=skin_button("quality"+str(id),title_copy,p,false,q==id)
+		choice.text=""
+		choice.accessibility_name=title_copy
+		var glyph:=TextureRect.new()
+		glyph.texture=preload("../symbols.gd").get_icon("picture")
+		glyph.modulate=T.GOLD if q==id else T.MUTED
+		glyph.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		glyph.mouse_filter=MOUSE_FILTER_IGNORE
+		add_child(glyph)
+		glyph.position=p.position+Vector2(18,15)
+		glyph.size=Vector2(36,32)
+		var heading:=text(title_copy,Rect2(p.position.x+18,p.position.y+49,cw-36,35),22,T.GOLD if q==id else T.PAPER)
+		var caption:String=["Упрощённые тени и рендер","Сбалансированный профиль","Высокое качество света и текстур"][i]
+		text(caption,Rect2(p.position.x+18,p.end.y-63,cw-36,55),17,T.MUTED,true)
+	for i in range(3,6):glass_card(cards[i])
+	var distance:Rect2=cards[3]
+	text("Дальность",Rect2(distance.position+Vector2(13,8),Vector2(cw-26,42)),20)
+	horizontal_rail("range",Rect2(distance.position.x+15,distance.end.y-61,cw-30,44),draft.range,45,100,1,"Дальность прорисовки")
+	slider_labels.range=text(range_label(draft.range),Rect2(distance.position.x+14,distance.position.y+49,cw-28,29),17,T.GOLD)
+	var fps:Rect2=cards[4]
+	text("Кадры 30 / 60",Rect2(fps.position+Vector2(13,8),Vector2(cw-26,42)),20)
+	var rate:int=int(ProjectSettings.get_setting_with_override("application/run/max_fps")) if draft.fps==0 else O.RATE[draft.fps]
+	segmented(Rect2(fps.position.x+12,fps.end.y-61,cw-24,46),["fps1","fps2"],["30","60"],[30,60].find(rate))
+	text("Лимит: "+(str(rate)+" FPS" if rate>0 else "Системный"),Rect2(fps.position.x+13,fps.position.y+49,cw-26,29),16,T.MUTED)
+	var weather:Rect2=cards[5]
+	text("Погода и дымка",Rect2(weather.position+Vector2(13,8),Vector2(cw-26,42)),20)
+	var rh:=maxf(36.,minf(47.,(ch-47)*.5))
+	toggle_art("atmosphere","Осадки",Rect2(weather.position.x+10,weather.position.y+51,cw-20,rh),bool(draft.atmosphere))
+	toggle_art("haze","Атмосфера",Rect2(weather.position.x+10,weather.position.y+51+rh,cw-20,rh),bool(draft.haze))
 
 func graphics():
 	var fwd:=RenderingServer.get_current_rendering_method()=="forward_plus" and not OS.has_feature("mobile") and not OS.get_cmdline_user_args().has("--touch")
@@ -288,7 +347,7 @@ func graphics():
 	slider_labels.range.add_theme_font_size_override("font_size",21)
 	var fps:Rect2=cards[2]
 	var rate:int=Engine.max_fps if draft.fps==0 else O.RATE[draft.fps]
-	segmented(Rect2(fps.position.x+18,fps.end.y-69,fps.size.x-36,60),["fps1","fps2"],["30 FPS","60 FPS"],0 if rate==30 else 1)
+	segmented(Rect2(fps.position.x+18,fps.end.y-69,fps.size.x-36,60),["fps1","fps2"],["30 FPS","60 FPS"],[30,60].find(rate))
 	var shadow:Rect2=cards[3]
 	segmented(Rect2(shadow.position.x+18,shadow.end.y-69,shadow.size.x-36,60),["shadow0","shadow1","shadow2"],["Низкое","Среднее","Высокое"],draft.shadow_grade)
 	var render:Rect2=cards[4]
@@ -317,7 +376,7 @@ func audio():
 		var k:String=AREA.sound[i]
 		var line:String=["Общая громкость","Музыка","Эффекты","Голоса","Радио"][i]
 		var box:=Rect2(main.position.x,main.position.y+i*rh,main.size.x,rh)
-		if i==0 or AudioServer.get_bus_index(k.capitalize())>0:
+		if boot_only() or i==0 or AudioServer.get_bus_index(k.capitalize())>0:
 			slider(k,line,draft[k]*25 if i==0 else draft[k],0,100,box)
 			if i==0: rails[k].step=25
 		else: btn(k,line+"   ·   Канал недоступен",box.grow(-4.),false,false)
@@ -326,7 +385,7 @@ func world_ops():
 	var copy:=["Сохранить точку","Вернуться к контрольной точке","Откатить сектор","Эхо   ·   Только просмотр","Макро-Откат   ·   Не подключён"]
 	var rh:=minf(78.,(main.size.y-64.)/5.)
 	for i in 5:
-		btn(["checkpoint","restore","sector","echo","macro"][i],copy[i],Rect2(main.position.x,main.position.y+i*rh,main.size.x,rh-9.),false,i==3 or (h.field and not h.host.chart.aboard and i<3))
+		btn(["checkpoint","restore","sector","echo","macro"][i],copy[i],Rect2(main.position.x,main.position.y+i*rh,main.size.x,rh-9.),false,(i==3 and not boot_only()) or (h.field and not h.host.chart.aboard and i<3))
 	text("Возврат и Откат требуют подтверждения. Просмотр Эха не меняет мир.",Rect2(main.position.x,main.end.y-50,main.size.x,38),16,T.MUTED,true)
 
 func _draw():
@@ -382,6 +441,7 @@ func slide(key:String,value:float):
 		self_modulate.a=draft.opacity*.01
 		queue_redraw()
 	if message: message.text="Есть несохранённые изменения" if draft!=saved else ""
+	if items.has("apply"):items.apply.disabled=draft==saved
 
 func select(next:String):
 	active=next
@@ -456,7 +516,9 @@ func choose(key:String):
 			if active=="controls":
 				for k in ["x","y","invert","camera_sense"]: O.values[k]=draft[k]
 			status="Стандартные значения до применения"
-		"preview": preview=not preview
+		"graphics_more": detailed_graphics=not detailed_graphics
+		"preview":
+			if not boot_only():preview=not preview
 		"checkpoint","restore","sector":
 			destination=key
 			confirm={"checkpoint":"Заменить контрольную точку текущим состоянием?","restore":"Вернуть состояние предметов к записанной точке?","sector":"Отменить все изменения предметов сектора после контрольной точки?"}[key]

@@ -364,8 +364,13 @@ func rebuild(locks: Array):
 			# the street plan in chart space without occluding country roads.
 			var offset:Vector3=Geo.SHIFT[city]
 			landscape(offset,Rect2(area.position+Geo.xz(offset),area.size))
-		var center := area.get_center()
-		block(center.x,center.y,area.size.x,area.size.y,1,-1.42,LAND)
+		# The miniature's near-scale ground is the visible metric inset.
+		# A city-sized floor puts the MultiMesh AABB centre kilometres
+		# from the camera and can hide every building when selecting a POI.
+		var ground_area:=area.intersection(window.grow(10.))
+		if ground_area.has_area():
+			var center:=ground_area.get_center()
+			block(center.x,center.y,ground_area.size.x,ground_area.size.y,1,-1.42,LAND)
 		var keys := G.cover(window,city)
 		for k in keys:
 			var p := Vector2(k)*100.
@@ -411,7 +416,9 @@ func rebuild(locks: Array):
 		var data: PackedFloat32Array = buffers[i]
 		mm.instance_count=data.size()/16
 		if mm.instance_count: mm.buffer=data
-		batches[i].visibility_range_end = cam.far
+		# Frustum clips the surveyed window. Whole-batch distance culling
+		# would incorrectly drop visible parcels near a large AABB margin.
+		batches[i].visibility_range_end = 0.
 		buffers[i]=PackedFloat32Array()
 
 # Public arches follow Xinhai Quay's 20 m parabolic span. Rotated

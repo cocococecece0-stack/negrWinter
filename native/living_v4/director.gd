@@ -140,6 +140,7 @@ func ui_snapshot(scope:Dictionary)->Dictionary:
 	var model:=life.snapshot(ctx)
 	model.postgame=ctx.story.get("episode")=="free" and not core.atlas
 	model.poi_id=ctx.poi_id
+	model.online=ctx.online
 	model.clock="%02d:%02d"%[posmod(12+core.db.tick/1800,24),core.db.tick%1800/30]
 	model.weather="Непогода" if ctx.weather.get(ctx.region_id,false) else "Спокойно"
 	return model
@@ -256,7 +257,11 @@ func memories()->Array:
 	if not zone: return pages
 	var db=core.db
 	var ticket:Dictionary=core.world.progress.get("return_ticket_v1",{})
-	var sequence:="%s.%d.%d.%d"%[zone,db.tick,db.seq,ticket.get("log",[]).size()]
+	# Reading a live display must not expire the offer every clock tick.
+	# Bind to the exact saved checkpoint, location, slot and generation;
+	# a replacement checkpoint or different story chapter invalidates it.
+	var checkpoint_key:=JSON.stringify({"checkpoint":db.checkpoint,"slot":core.world.save_slot,"region":core.current_region(),"story_log":ticket.get("log",[]).size()},"",true).sha256_text().left(24)
+	var sequence:="%s.%d.%s"%[zone,db.generation,checkpoint_key]
 	pages.append({"id":"mark."+sequence,"button":"Запомнить","title":"Точка главы",
 		"body":"Сохранить состояние сектора, часы, знакомства и дом. Эта точка заменит прежнюю. Сюжетные ответы остаются в билете.",
 		"question":"Заменить точку Отката?"})
