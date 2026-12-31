@@ -15,6 +15,7 @@ var last_command:=-1
 var last_slot:=-1
 var applied_state:=0
 var restoring_front:=false
+var front_batch:=false
 var rainfall: float:
 	get: return state.rainfall
 var snowfall: float:
@@ -83,9 +84,18 @@ func _apply_front(zone:int,observed:int)->int:
 	var commanded:=not arrived and last_slot==slot and observed!=last_command
 	# A district's own enter() restores its default before our first tick.
 	# A non-default selection made in that same frame is already player input.
-	if arrived and zone in [0,2] and observed!=0 and observed!=int(entry.mode):commanded=true
+	if arrived and observed!=0:
+		if zone==0 and observed!=int(entry.mode):commanded=true
+		# Canal enter starts in mode zero. A non-default request between
+		# travel and our first frame can match the inactive forecast. Do
+		# not confuse it with a journal load (fresh air object).
+		if zone==2 and applied_state==state.get_instance_id():commanded=true
 	if commanded and not restoring_front:
 		entry.manual_slot=slot
+		# Explicit preset starts its own storm curve, not a random point
+		# in the previous (possibly inactive) storm's lightning pulse.
+		entry.age=0.
+		if state.region==zone:state.age=0.
 		entry.mode=observed
 	var manual:bool=entry.get("manual_slot",-1)==slot
 	var mode:int=entry.mode if manual or restoring_front else forecast.switch_for(band)
@@ -99,6 +109,7 @@ func _apply_front(zone:int,observed:int)->int:
 	var swap:bool=arrived or last_slot!=slot or observed!=mode
 	if zone==1 and (city.chapter.night!=dark or city.chapter.daytime!=day):swap=true
 	if swap:
+		front_batch=true
 		scene.world.begin_batch()
 		# Remote climate rows, not a second set of state objects. The existing
 		# Clock flushes their fractional advances before a chart transfer.
@@ -121,7 +132,6 @@ func _apply_front(zone:int,observed:int)->int:
 				if observed!=mode:city.chapter.set_rain(mode==1,false)
 			2:
 				if observed!=mode:city.line.sky.select(mode)
-		scene.world.end_batch()
 	last_command=mode
 	last_slot=slot
 	previous_band=band
@@ -137,7 +147,7 @@ func _process(dt: float):
 		mode = noctis_mode
 	elif city.xinhai:
 		zone = Air.Region.CANAL
-		if state.region!=zone and city.line.sky.mode==0 and state.preset_for(zone)!=0:
+		if not clock.timeline and state.region!=zone and city.line.sky.mode==0 and state.preset_for(zone)!=0:
 			city.line.sky.select(state.preset_for(zone))
 		mode = city.line.sky.mode
 	elif city.aurelia:
@@ -171,7 +181,10 @@ func _process(dt: float):
 			if zone==Air.Region.CANAL: mode = city.line.sky.mode
 	state.evening = zone==Air.Region.COAST and city.chapter.night
 	state.step(zone,mode,dt)
-	if change and not bound: scene.world.end_batch()
+	# Publish the mode and the corresponding reservoir sample together.
+	if front_batch or (change and not bound):
+		front_batch=false
+		scene.world.end_batch()
 	RenderingServer.global_shader_parameter_set(&"world_film",Vector4(rainfall,wetness,snow_cover,gust))
 	RenderingServer.global_shader_parameter_set(&"world_wind",wind_velocity)
 	_published = true

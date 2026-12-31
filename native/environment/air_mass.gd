@@ -119,7 +119,9 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 	var cover := 0.
 	var rh := .78
 	lightning = 0.
-	match zone:
+	var scheduled:bool=chart!=null and records[zone].get("manual_slot",-1)!=chart.serial
+	# Old preset curves are only for an unbound clock or a direct command.
+	match -1 if scheduled else zone:
 		Region.NORTH:
 			var local := fmod(age,240.)
 			var melt := smoothstep(36.,65.,local)*(1.-smoothstep(90.,117.,local))
@@ -214,7 +216,7 @@ func _advance(zone: int, preset: int, dt: float, arrived: bool):
 			cover = .46+.45*veil
 			haze = .3+.43*veil
 			rh = .89
-	if chart and records[zone].get("manual_slot",-1)!=chart.serial:
+	if scheduled:
 		var row:Dictionary=chart.cells[local_band if local_band>=0 else zone]
 		var a:Dictionary=row.a
 		var b:Dictionary=row.b
