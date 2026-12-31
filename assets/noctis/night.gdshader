@@ -209,6 +209,19 @@ void fragment() {
 		if (near>.01) {
 			bump.xy += (texture(wall_nor_gl,p*1.37).xy-.5)*.22*near;
 		}
+		// Retained dirty ice / slush collects at the market kerb and pier
+		// bases only. The centre aisle stays wet, not a white snow carpet.
+		// Reuse the existing stone ARM field, climate wetness and normal.
+		if (kind==13. && lot.y>60. && lot.y<99. && abs(lot.x)>11.45 && site.y<.5) {
+			float bank = max(1.-smoothstep(.0,1.7,abs(abs(lot.x)-27.15)),
+				(1.-smoothstep(.0,.76,abs(abs(lot.x)-12.65)))*smoothstep(73.,77.,lot.y));
+			float broken = smoothstep(.40,.62,field.g+field.r*.22);
+			float slush = bank*broken*(.72-.26*reserve);
+			base = mix(base,vec3(.40,.42,.43)*(1.-.18*reserve),slush);
+			orm.g = mix(orm.g,.72,slush);
+			relief = mix(relief,.30,slush);
+			damp *= 1.-slush*.56;
+		}
 		// A finite vertical light reflected in a disturbed wet plane.
 		// Angular widths grow with roughness, no screen or reflection atlas.
 		if (damp>.045 && near>.01) {
@@ -253,6 +266,23 @@ void fragment() {
 		base = mix(base,stain*vec3(.42,.51,.31),moss);
 		orm = vec3(orm.r*(1.-.27*foot),clamp(orm.g,.70-.24*runoff,.9)-.21*moss,0.);
 		if (near>.01) bump.xy += (texture(paving_nor_gl,q*3.92).xy-.5)*.13*near;
+	}
+	// Local cold reflected sky in the MARKET ONLY. The old court was
+	// crushed to black in the rain profile; keep the relief/AO, preserve all
+	// other city and day/night values, and soften the red leaded glass.
+	float district_x = abs(mod(site.x+50.,100.)-50.);
+	float market = smoothstep(57.,63.,site.z)*(1.-smoothstep(100.,104.,site.z))*(1.-smoothstep(27.,33.,site.y));
+	float public_side = max(smoothstep(11.,12.,district_x), max(1.-smoothstep(78.,80.,site.z),smoothstep(8.,9.,site.y)));
+	if (market>0.) {
+		if (kind==3. || kind==12.) {
+			float peak = max(glow.r,max(glow.g,glow.b));
+			vec3 honey = vec3(1.,.56,.24)*peak;
+			// Only masonry-market fixtures, not the seal or portal lights.
+			float glass = kind==3. ? .62 : .26;
+			glow = mix(glow,honey,glass*market);
+		} else if (kind!=2. && kind!=15.) {
+			glow += base*vec3(.17,.183,.204)*market*public_side*mix(.25,1.,orm.r)*(1.-.66*orm.b);
+		}
 	}
 	weather_finish(kind,noctis_rain(site),n,base,orm);
 	vec2 slope = (bump.xy*2.-1.)*relief*mix(.28,1.,near);
