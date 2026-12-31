@@ -25,10 +25,10 @@ def stage(src, dst, candidate, probe=True, runtime=False):
         if (src/'.godot'/name).exists():
             shutil.copy(src/'.godot'/name,dst/'.godot')
     if candidate:
-        for path in ('native/core','platform/ios_launch'):
+        for path in ('native/core','platform/ios_launch','native/cinematics_v2'):
             shutil.copytree(ROOT/path,dst/path,dirs_exist_ok=True)
-        for name in ('launch','shell'):
-            subprocess.run(['git','apply',str(DOC/(name+'.patch'))],cwd=dst,check=True)
+        for name in ('01-launch','02-live'):
+            subprocess.run(['git','apply',str(ROOT/'docs/handoff/wave4/boot-audio'/(name+'.patch'))],cwd=dst,check=True)
         if runtime: subprocess.run(["git","apply",str(DOC/"runtime.patch")],cwd=dst,check=True)
     if not probe:
         return
@@ -62,7 +62,12 @@ def trial(args, label, dst, out):
     rows = []
     with tempfile.TemporaryDirectory() as tmp, out.with_suffix('.log').open('w') as log:
         home = str(dst.parent/('user'+label[-1])) if args.reuse_home else tmp
-        env = dict(os.environ, XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,BOOT_SHOTS=shots,BOOT_SECONDS=str(args.seconds))
+        if args.legacy:
+            slot=Path(home)/'godot/app_userdata/negrWinter — Час прилива/tide.cfg'
+            slot.parent.mkdir(parents=True,exist_ok=True)
+            if not slot.exists(): slot.write_text('[run]\nstage=0\nxp=0\nseals=[]\n')
+            assert slot.read_text().startswith('[run]')
+        env = dict(os.environ, BOOT_LEGACY='1' if args.legacy else '', XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,BOOT_SHOTS=shots,BOOT_SECONDS=str(args.seconds))
         t0=time.monotonic_ns()
         p = subprocess.Popen(cmd,cwd=dst,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         deadline = threading.Timer(args.timeout, p.kill)
@@ -87,14 +92,14 @@ def trial(args, label, dst, out):
 
 def run():
     ap=argparse.ArgumentParser()
-    ap.add_argument('source',type=Path,help='imported throwaway PR118 with v4 assets')
+    ap.add_argument('source',type=Path,help='imported throwaway PR119 with v4 assets')
     ap.add_argument('out',type=Path)
     ap.add_argument('--order',default='ABBABAABAB')
     ap.add_argument('--method',choices=['mobile','forward_plus','headless'],default='mobile')
     ap.add_argument('--size',default='384x216')
     ap.add_argument('--seconds',type=int,default=10)
     ap.add_argument('--timeout',type=int,default=180)
-    for flag in ('shots','overlay','warmup'):
+    for flag in ('shots','overlay','warmup','legacy'):
         ap.add_argument('--'+flag,action='store_true')
     ap.add_argument('--reuse-home',action='store_true')
     args=ap.parse_args()

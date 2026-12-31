@@ -71,7 +71,7 @@ func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	game=get_parent()
 	story=game.get_node_or_null("Campaign")
-	selected=game.save_slot if story else Slots.current()
+	selected=game.save_slot if story else preload("res://native/interface/session.gd").slot(preload("res://native/interface/session.gd").active)
 	generation=int(get_tree().get_meta("film_generation",0))+1
 	get_tree().set_meta("film_generation",generation)
 	add_child(audio)
@@ -131,8 +131,15 @@ func _ready_fallback(token:int):
 func valid(token:int) -> bool:
 	return is_inside_tree() and token==generation and int(get_tree().get_meta("film_generation",-1))==token
 
+func _known_slot(slot:String) -> bool:
+	if slot in Slots.KEYS: return true
+	var session=preload("res://native/interface/session.gd")
+	for i in session.MAX_SLOTS:
+		if session.slot(i)==slot: return true
+	return false
+
 func slot_label() -> String:
-	return "Слот %d"%(Slots.KEYS.find(selected)+1)
+	return "Слот %d"%(Slots.KEYS.find(selected)+1 if selected in Slots.KEYS else int(selected.right(2)))
 
 func first_frame_ready(token:int):
 	if not valid(token) or mode!="" or story: return
@@ -145,7 +152,7 @@ func first_frame_ready(token:int):
 
 func world_ready(slot:String, position:Vector3, token:int):
 	if not valid(token): return
-	if slot!=selected or slot not in Slots.KEYS or not position.is_finite() or (story and story.memory.locked):
+	if slot!=selected or not _known_slot(slot) or not position.is_finite() or (story and story.memory.locked):
 		cancelled(token)
 		return
 	ready_slot=slot
@@ -154,7 +161,7 @@ func world_ready(slot:String, position:Vector3, token:int):
 
 func play_requested(slot:String, token:int):
 	if not valid(token): return
-	if slot!=selected or slot not in Slots.KEYS:
+	if slot!=selected or not _known_slot(slot):
 		cancelled(token)
 		return
 	if mode not in ["intro","menu",""]: return
@@ -611,7 +618,7 @@ func _button(id:String):
 			licence.save(OPTIONS)
 		"play": play_requested(selected,generation)
 		"continue":
-			if selected not in Slots.KEYS: cancelled(generation)
+			if not _known_slot(selected): cancelled(generation)
 			else:
 				request_continue.emit(selected,generation)
 				if fallback:

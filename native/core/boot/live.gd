@@ -1,0 +1,39 @@
+extends RefCounted
+## Runs only when the scene has finished constructing its own camera / UI.
+## No autoload, second menu or cross-scene Node reference.
+const Entry = preload("entry.gd")
+const Session = preload("res://native/interface/session.gd")
+
+static func mount(game:Node):
+	if not game.is_inside_tree() or game.is_queued_for_deletion(): return
+	if game.has_node("CutsceneDirector"): return
+	var field := game.has_node("Campaign")
+	if not field and (game.smoke or not game.ready_to_play): return
+	if field and (game.sandbox_run or game.replay): return
+	var script := load("res://native/cinematics_v2/cutscene_director.gd")
+	if not script or not script.can_instantiate(): return
+	var film = script.new()
+	film.fallback = false
+	game.add_child(film)
+	var at:Vector3 = game.player.global_position if field else game.hero.global_position
+	film.world_ready(film.selected,at,film.generation)
+	var probe := game.get_node_or_null("/root/BootProbe")
+	if probe: probe.mark("audio_bound",{"voices":film.audio.pool.size(),"slot":film.selected})
+	if not field and game.has_meta("boot_stamp"):
+		game.ui.hub.screen_changed.connect(_page.bind(game))
+
+static func _page(page:String, game:Node):
+	if page!="title" and game.has_meta("boot_stamp"): game.remove_meta("boot_stamp")
+
+# Only the first unchanged title is eligible. Settings, expedition, new game,
+# another slot and any change on disk retain the stock selection / reload path.
+static func accept(hub,id:int,fresh:bool) -> bool:
+	if hub.field or fresh or hub.page!="title" or id!=Session.active: return false
+	var game=hub.game
+	if not game.has_meta("boot_stamp") or game.get_tree().current_scene!=game: return false
+	var stamp=game.get_meta("boot_stamp")
+	game.remove_meta("boot_stamp")
+	if stamp.get("state","")!="ok" or stamp.get("world",true) or stamp!=Entry.active_header(): return false
+	if not game.ready_to_play or game.city.solids.is_empty() or game.get_viewport().get_camera_3d()!=game.cam: return false
+	hub.close()
+	return true

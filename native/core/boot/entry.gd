@@ -44,3 +44,22 @@ static func inspect(path := Profile.RUN) -> Dictionary:
 		# Automatic tmp promotion would replace the unreadable primary.
 		return {"error":ERR_FILE_CORRUPT}
 	return {"error":OK,"revision":"|".join(revision),"source":selected.get_extension() if found else "new"}
+
+# Read-only routing, including PR119's selected slot and passenger/road precedence.
+# Never use the first slot as a fallback for a damaged index.
+static func active_header() -> Dictionary:
+	var session = load("res://native/interface/session.gd")
+	var cfg:=ConfigFile.new()
+	var id:=0
+	if FileAccess.file_exists(session.INDEX):
+		if cfg.load(session.INDEX)!=OK: return {"error":ERR_FILE_CORRUPT}
+		var value=cfg.get_value("world","slot",0)
+		if not value is int or value<0 or value>=session.MAX_SLOTS: return {"error":ERR_FILE_CORRUPT}
+		id=value
+	var result:=inspect(session.path(id))
+	if result.error!=OK: return result
+	var slot:Dictionary=session.inspect(id)
+	if slot.state=="incompatible": return {"error":ERR_FILE_UNRECOGNIZED}
+	if slot.state=="broken": return {"error":ERR_FILE_CORRUPT}
+	result.merge({"slot":id,"state":slot.state,"world":slot.world,"region":slot.region,"time":slot.time})
+	return result

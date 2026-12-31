@@ -5,6 +5,8 @@ var headless := DisplayServer.get_name() == "headless"
 var finished := false
 var world_seen := false
 var first := true
+var chosen := false
+var menu_frames := 0
 var moving := false
 var start := Vector3.ZERO
 var held := false
@@ -17,6 +19,7 @@ var sent := 0
 var debug_label: Label
 
 func _init():
+	process_mode=Node.PROCESS_MODE_ALWAYS
 	mark("autoload_init")
 
 func mark(event: String, detail := {}):
@@ -67,6 +70,24 @@ func observe():
 		mark("first_tick" if headless else "first_draw",{"scene":scene.scene_file_path})
 		capture("first")
 	if scene.scene_file_path != "res://native/main.tscn": return
+	if not chosen and scene.ready_to_play and scene.ui.menu=="hub":
+		var hub=scene.ui.hub
+		if hub.page not in ["title","new"]: return
+		menu_frames+=1
+		if menu_frames<2: return
+		var key_id:="continue" if OS.get_environment("BOOT_LEGACY")=="1" else ("confirm" if hub.page=="new" else "new")
+		if not hub.buttons.has(key_id): return
+		var at:Vector2=hub.buttons[key_id].get_global_rect().get_center()
+		mark("touch",{"id":key_id,"position":str(at)})
+		for down in [true,false]:
+			var ev:=InputEventScreenTouch.new()
+			ev.position=at
+			ev.pressed=down
+			get_viewport().push_input(ev,true)
+		menu_frames=0
+		chosen=key_id!="new"
+		return
+	if not chosen or get_tree().paused: return
 	if not world_seen:
 		if not scene.ready_to_play or scene.ui.menu != "" or scene.city.solids.is_empty(): return
 		if get_viewport().get_camera_3d() != scene.cam or not scene.is_physics_processing(): return

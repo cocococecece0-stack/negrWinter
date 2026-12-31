@@ -103,7 +103,7 @@ func _process(_dt):
 		return
 	match phase:
 		Phase.HEADER:
-			header = Entry.inspect()
+			header = Entry.active_header()
 			if header.error != OK:
 				_fail(header.error)
 				return
@@ -138,7 +138,7 @@ func _process(_dt):
 			phase = Phase.ACTIVATE
 			status.text = "Проверка точки входа"
 		Phase.ACTIVATE:
-			if Entry.inspect() != header:
+			if Entry.active_header() != header:
 				restart()
 				return
 			# The native root creates unparented child objects in _init. There
@@ -173,6 +173,7 @@ func _activate():
 	phase = Phase.LIVE
 	_mark("activation_start")
 	var tree := get_tree()
+	world.set_meta("boot_stamp",header)
 	tree.root.add_child(world)
 	tree.current_scene = world
 	main_script = null
@@ -191,7 +192,11 @@ func _activate():
 	_mark("collisions",{"solids":world.city.solids.size()})
 	if DisplayServer.get_name() == "headless": await tree.physics_frame
 	else: await RenderingServer.frame_post_draw
-	if is_instance_valid(world) and tree.current_scene == world and world.is_physics_processing() and world.ui.menu == "":
+	if is_instance_valid(world) and tree.current_scene==world and world.ui.menu=="hub":
+		_mark("title_ready")
+		while is_instance_valid(world) and tree.current_scene==world and world.ui.menu=="hub" and world.ui.hub.page!="loading":
+			await tree.process_frame
+	if is_instance_valid(world) and tree.current_scene == world and world.is_physics_processing() and world.ui.menu == "" and not tree.paused:
 		_mark("interactive_ready")
 		interactive_ready.emit(world)
 		if opt_in and not skip: intro_requested.emit(world)
