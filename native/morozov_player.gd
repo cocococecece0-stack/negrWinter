@@ -114,7 +114,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		apply_look(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if not get_tree().paused and is_physics_processing() and not driver and not passenger:
-			if event.keycode==KEY_V and not get_parent().debug_panel.visible:
+			if event.keycode==KEY_V and world and not get_parent().debug_panel.visible:
 				flight.toggle(self)
 				get_viewport().set_input_as_handled()
 				return

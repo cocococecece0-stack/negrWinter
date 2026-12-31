@@ -33,7 +33,7 @@ func rewind():
 		check(world.set_object_state(id,off),"change circuit")
 		check(world.rewind_sector() if sector else world.rewind_object(id),"rewind")
 		await hold(.22)
-		check(world.states[id]==old and air() and motion.last_capture.camera_owner=="flight" and motion.body.wings.visible,"resume rewind")
+		check(world.states[id]==old and air() and motion.last_capture.camera_owner=="flight" and motion.body.wings.visible and motion.motion.opening>.99,"resume rewind")
 	print("REWIND local+sector ",id," restored=",old==world.states[id])
 
 func run():
@@ -66,6 +66,12 @@ func run():
 		key(KEY_SPACE,false)
 		check(air() and f.agl>4. and motion.body.sails.vanes.size()==2,"altitude and membranes")
 		if i==0 and scene_id>=0:await rewind()
+		if i==2:
+			check(motion.borrow_camera("lookout"),"camera loan")
+			await hold(.2)
+			motion.release_camera("lookout")
+			await hold(.1)
+			check(motion.motion.opening>.99 and motion.last_capture.camera_owner=="flight","return view")
 		if i==1:
 			key(KEY_V,true)
 			key(KEY_V,false)

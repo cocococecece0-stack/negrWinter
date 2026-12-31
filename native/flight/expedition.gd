@@ -26,13 +26,20 @@ func height(p:CharacterBody3D) -> float:
 	altitude_ray.to=p.global_position-Vector3.UP*1300.
 	var floor_hit:=p.get_world_3d().direct_space_state.intersect_ray(altitude_ray)
 	support=not floor_hit.is_empty()
+	surface_known=support
 	if support:
 		normal=floor_hit.normal
 		support=normal.y>=cos(p.floor_max_angle) and _above_void(p,floor_hit.position)
 		return maxf(0.,p.global_position.y-floor_hit.position.y-.9)
 	normal=Vector3.UP
 	var c=p.get_parent().districts.country
-	return maxf(0.,c.current().y-.9-Geo.SEA) if c.outside else maxf(0.,p.position.y-.81)
+	if c.outside:
+		# Conservative terrain/water estimate between collision cells. Never
+		# treat a sampled terrain height as a body contact.
+		var at:Vector3=c.current()
+		var floor_y:=maxf(Geo.SEA,Geo.height(Geo.xz(at))) if Geo.data else Geo.SEA
+		return maxf(0.,at.y-.9-floor_y)
+	return maxf(0.,p.position.y-.81)
 
 func toggle(p):
 	if enabled:
@@ -75,10 +82,6 @@ func pulse():
 		dash()
 		dash_wait=1.4
 
-func held(p,role:String)->bool:
-	var pad=p.get_parent().get_node_or_null("TouchControls")
-	return pad!=null and pad.touches.values().has(role)
-
 func physics(p,dt:float)->bool:
 	dash_wait=maxf(0.,dash_wait-dt)
 	var scene=p.get_parent()
@@ -101,10 +104,18 @@ func physics(p,dt:float)->bool:
 		stop(p,p.is_on_floor())
 		return false
 	var stick:Vector2=p.touch_move+Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-	var climb:=Input.is_key_pressed(KEY_SPACE) or held(p,"RISE")
-	var dive:=Input.is_key_pressed(KEY_CTRL) or held(p,"DIVE")
-	var down:=Input.is_key_pressed(KEY_Z) or held(p,"LAND")
-	var power:bool=Input.is_key_pressed(KEY_SHIFT) or held(p,"POWER")
+	var climb:=Input.is_key_pressed(KEY_SPACE)
+	var dive:=Input.is_key_pressed(KEY_CTRL)
+	var down:=Input.is_key_pressed(KEY_Z)
+	var power:=Input.is_key_pressed(KEY_SHIFT)
+	var pad=scene.get_node_or_null("TouchControls")
+	if pad:
+		for finger in pad.touches:
+			match pad.touches[finger]:
+				"RISE": climb=true
+				"DIVE": dive=true
+				"LAND": down=true
+				"POWER": power=true
 	agl=height(p)
 	sample_air(scene)
 	var v:=step(dt,p.velocity,stick.limit_length(),float(climb),power,dive,down,540.-address.y)
@@ -162,7 +173,7 @@ func _ledge(p,space:PhysicsDirectSpaceState3D)->Vector3:
 func _approach(p,v:Vector3,dt:float,landing:bool)->Vector3:
 	scan_wait=maxf(0.,scan_wait-dt)
 	var c=p.get_parent().districts.country
-	var level:float=c.current().y-Geo.SEA if c.outside else p.position.y
+	var level:float=agl+.9 if c.outside else p.position.y
 	if not landing or level>26.:
 		approach=Vector3.INF
 	if not support and level<26. and landing and scan_wait<=0. and not approach.is_finite():

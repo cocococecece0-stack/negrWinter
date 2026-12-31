@@ -49,7 +49,19 @@ func _ready():
 		motion.feet.edges.bind_city(game.city)
 
 func _history(action:StringName,_record:Dictionary):
-	if action in [&"object",&"sector",&"restore"]: interrupt()
+	if action in [&"object",&"sector",&"restore"]: _release_view()
+
+func _release_view():
+	# End a visual loan without replaying the launch animation/sound on a
+	# courier still in flight. The world owner resolves actual transforms.
+	if not (game.player.flight.enabled if north else game.flying):
+		interrupt()
+		return
+	cancel_touch()
+	motion.overlays.clear()
+	motion.feet.reset()
+	driver.reset()
+	safety.reset()
 
 func configure(options:Dictionary):
 	sensitivity=clampf(options.get("sensitivity",sensitivity),.2,3.)
@@ -231,13 +243,13 @@ func borrow_camera(token:String)->bool:
 	if token.is_empty() or (borrowed and borrowed!=token):return false
 	if borrowed==token:return true
 	borrowed=token
-	interrupt()
+	_release_view()
 	return true
 
 func release_camera(token:String):
 	if token!=borrowed or not token:return
 	borrowed=""
-	interrupt()
+	_release_view()
 
 func _notification(what:int):
 	if not is_node_ready(): return

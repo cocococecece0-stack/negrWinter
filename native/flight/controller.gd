@@ -26,6 +26,7 @@ var lens_roll:=0.
 var lens_yaw:=0.
 var distance:=3.65
 var normal:=Vector3.UP
+var surface_known:=true
 
 func deploy(yaw:float, velocity:Vector3, from_floor:bool):
 	enabled=true
@@ -119,7 +120,7 @@ func _advance(dt:float,v:Vector3,stick:Vector2,lift:float,boost:bool,dive:bool,l
 		sink=clampf(8.+lift*12.,8.,20.)
 		response=6.
 		aim=maxf(aim,longitudinal*.93)
-	elif lift>.05 and ceiling>1.:
+	elif lift>.05:
 		phase="climb"
 		sink=lerpf(2.,27.,lift)
 		aim=16.+throttle*11.

@@ -31,11 +31,12 @@ static func draw(c:CanvasItem,flight,mid:Vector2,u:float):
 	c.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	mid=origin
 	var altitude:float=flight.agl
+	var height_text:=("≈" if not flight.surface_known else "")+("%d м"%roundi(maxf(altitude,0.)))
 	label_at(c,mid+Vector2(-75.,98.)*u,flight.LABELS.get(flight.phase,""),150.*u,17)
 	for i in 2:
 		var x:float=mid.x+(-268. if i==0 else 148.)*u
 		label_at(c,Vector2(x,mid.y-17.*u),"Высота" if i==0 else "Скорость",120.*u,21)
-		label_at(c,Vector2(x,mid.y+13.*u),("%d м"%roundi(maxf(altitude,0.))) if i==0 else ("%d км/ч"%roundi(flight.measured.length()*3.6)),120.*u,26)
+		label_at(c,Vector2(x,mid.y+13.*u),height_text if i==0 else ("%d км/ч"%roundi(flight.measured.length()*3.6)),120.*u,26)
 
 static func label_at(c:CanvasItem,at:Vector2,label:String,w:float,px:int):
 	var font:=ThemeDB.fallback_font
