@@ -246,7 +246,7 @@ func _draw_drive():
 		"held":held_keys,"steer":pad.x,"reverse":drive.reverse,"beam":game.car.high_beam,
 		"station":owner.station if owner else -1,
 		"disabled":{"RADIO":not owner,"EXIT":car_action().is_empty() or held(GAS),"DIR":not stopped or held(GAS)},
-		"exit_hint":"Дверь открыта" if game.car.swinging else ("Остановитесь для выхода" if not stopped else "Нет места для выхода")
+		"exit_hint":"Дверь открыта" if game.car.swinging else ("Остановитесь для выхода" if not stopped else ("Отпустите газ" if held(GAS) else "Нет места для выхода"))
 	})
 
 func task():

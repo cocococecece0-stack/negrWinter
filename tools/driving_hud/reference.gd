@@ -5,12 +5,14 @@ const B=preload("res://native/country/geo.gd")
 var after:=OS.get_cmdline_user_args().has("--driving-after")
 var output:=OS.get_environment("NW_DRIVING_OUT")
 var checks:=0
+var failures:Array[String]=[]
 var field
 var p
 var city
 var tour
 
 func need(ok:bool,label:String):
+	if not ok: failures.append(label)
 	assert(ok,label)
 	checks+=1
 
@@ -118,6 +120,10 @@ func run():
 	need(OS.get_cmdline_user_args().has("--disposable") and OS.get_cmdline_user_args().has("--interactive") and not OS.get_environment("XDG_DATA_HOME").is_empty(),"disposable")
 	root.disable_3d=true
 	if after: layouts()
+	if OS.get_cmdline_user_args().has("--layout-only"):
+		print("DRIVE_LAYOUT_RESULT checks=",checks," failures=",failures)
+		quit(int(not failures.is_empty()))
+		return
 	await boot()
 	await press("new")
 	await press("confirm")
@@ -129,10 +135,10 @@ func run():
 		# profile and pose changes in the paired field-world captures.
 		if OS.get_cmdline_user_args().has("--atlas-drive"):
 			await atlas_drive()
-			print("DRIVE_ATLAS_PASS checks=",checks)
+			print("DRIVE_ATLAS_RESULT checks=",checks," failures=",failures)
 			game.queue_free()
 			await frames(8)
-			quit()
+			quit(int(not failures.is_empty()))
 			return
 	pad.press(KEY_M)
 	pad.press(KEY_8)
@@ -262,7 +268,7 @@ func run():
 		need(p.touch_move.is_zero_approx() and pad.touches.is_empty(),"interruption reset")
 		await tap_drive("EXIT")
 		need(not reach.driving() and p.driver==null and pad.touches.is_empty(),"actual safe car exit")
-	print("DRIVE_REFERENCE_PASS ",JSON.stringify({"after":after,"checks":checks,"route":field.chart.route.size(),"renderer":RenderingServer.get_current_rendering_method(),"adapter":RenderingServer.get_video_adapter_name()}))
+	print("DRIVE_REFERENCE_RESULT ",JSON.stringify({"after":after,"checks":checks,"failures":failures,"route":field.chart.route.size(),"renderer":RenderingServer.get_current_rendering_method(),"adapter":RenderingServer.get_video_adapter_name()}))
 	game.queue_free()
 	await frames(8)
-	quit()
+	quit(int(not failures.is_empty()))

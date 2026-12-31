@@ -297,15 +297,14 @@ func _draw_drive(wheel):
 		held[key]=controller.touches.values().has(_drive_role(key))
 	var owner=DrivingHUD.audio(scene)
 	var stopped:bool=absf(wheel.car.velocity)<=.35
+	var blocked:bool=drive_exit_blocked>Time.get_ticks_msec() and stopped and not held.GAS
 	DrivingHUD.draw(self,drive_layout,chart,wheel.car,{
 		"held":held,"steer":controller.player.touch_move.x,"reverse":drive_reverse,
 		"station":owner.station if owner else -1,
 		"disabled":{"RADIO":not owner,"EXIT":not stopped or held.GAS,"DIR":not stopped or held.GAS},
-		"exit_hint":"Остановитесь для выхода"
+		"show_exit_hint":blocked,
+		"exit_hint":"Выход заблокирован" if blocked else ("Отпустите газ" if stopped and held.GAS else "Остановитесь для выхода")
 	})
-	if drive_exit_blocked>Time.get_ticks_msec():
-		var strip:Rect2=drive_layout.strip
-		DrivingHUD.caption(self,strip.get_center()+Vector2(0,52)*drive_layout.u,"Выход заблокирован",strip.size.x,15.*drive_layout.u,DrivingHUD.GOLD)
 
 func _drive_role(key:String)->String:
 	match key:

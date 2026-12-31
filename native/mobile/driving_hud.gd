@@ -6,16 +6,16 @@ const Glass=preload("skin.gd")
 const Symbols=preload("../interface/symbols.gd")
 const O=preload("../interface/options.gd")
 const GOLD=Color("d8b46c")
-const INK=Color("1e2931c7")
+const INK=Color("1b2630df")
 const TEXT=Color("f5f4ef")
-const LINE=Color("c2bdab7a")
+const LINE=Color("d2bd918c")
 static var plates:={}
 
 static func layout(safe:Rect2,mirror:bool,analog:bool,atlas:bool,scale:float=1.,lift:int=0)->Dictionary:
 	var u:=clampf(minf(safe.size.y/640.,safe.size.x/1050.)*scale,.42,1.2)
 	# The narrow height bound leaves free space between the utility strip and
 	# steering controls even at the largest configured button scale.
-	u=minf(u,minf(safe.size.y/590.,safe.size.x/870.))
+	u=minf(u,minf(safe.size.y/610.,safe.size.x/870.))
 	var l:=safe.position.x
 	var r:=safe.end.x
 	var t:=safe.position.y
@@ -36,14 +36,14 @@ static func layout(safe:Rect2,mirror:bool,analog:bool,atlas:bool,scale:float=1.,
 	# Compact unified toolbar: keep the label and the hit region distinct.
 	var strip:=Rect2(Vector2(r-342.*u,t),Vector2(342,88)*u)
 	for n in 3:
-		boxes[["VIEW","RADIO","EXIT"][n]]=Rect2(strip.position+Vector2(114.*n*u,0),Vector2(114,88)*u)
+		boxes[["VIEW","RADIO","EXIT"][n]]=Rect2(strip.position+Vector2(114.*n*u,0),Vector2(112,88)*u)
 	# Preserve all existing actions, in understated utility tiles separate
 	# from the primary grip. Atlas also retains beam/rear/horn/P/handbrake.
 	var utility:=["PAUSE","PHONE","DIR","BOOST"] if not atlas else ["WORLD","PAUSE","PHONE","REAR","BEAM","HORN","DIR","PARK","HAND"]
 	for n in utility.size():
 		var x:=float(n%3)*88.*u
-		var y:=floorf(float(n)/3.)*80.*u
-		boxes[utility[n]]=Rect2(Vector2(l+x,t+y),Vector2(84,76)*u)
+		var y:=floorf(float(n)/3.)*88.*u
+		boxes[utility[n]]=Rect2(Vector2(l+x,t+y),Vector2(84,84)*u)
 	if mirror:
 		for key in ["MAP","LEFT","RIGHT","STEER","BRAKE","GAS"]:
 			if not boxes.has(key): continue
@@ -132,7 +132,7 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 		var v:=Vector2.from_angle(a)
 		c.draw_line(p+v*r*.76,p+v*r*.84,LINE,1.35*u,true)
 	if kmh>.05: c.draw_arc(p,r*.88,start,start+sweep*clampf(kmh/100.,.001,1.),64,GOLD,4.*u,true)
-	caption(c,p+Vector2(0,-8)*u,str(roundi(kmh)),r*1.55,47.*u,GOLD)
+	caption(c,p+Vector2(0,-8)*u,str(roundi(kmh)),r*1.55,49.*u,GOLD)
 	caption(c,p+Vector2(0,24)*u,"км/ч",r*1.3,17.*u,TEXT)
 	caption(c,p+Vector2(0,47)*u,("R · Назад" if state.get("reverse",false) else "D · Вперёд"),r*1.9,15.*u)
 	# The outer line is a stable reference; no invented tach reading.
@@ -147,13 +147,17 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 		if on: plate(c,cell.grow_individual(-3,-13,-3,-13),true,false,8)
 		var mid:=cell.get_center()
 		var tint:=Color("8c9799") if off else GOLD
-		glyph(c,icons[key],mid-Vector2(34,0)*u,20.*u,tint)
-		caption(c,mid+Vector2(10,0)*u,labels[key],cell.size.x-37.*u,16.*u,Color("9ca3a2") if off else TEXT)
+		glyph(c,icons[key],mid-Vector2(39,0)*u,22.*u,tint)
+		caption(c,mid+Vector2(12,0)*u,labels[key],cell.size.x-40.*u,18.*u,Color("9ca3a2") if off else TEXT)
 		if key=="RADIO" and state.get("station",-1)>=0: c.draw_circle(mid+Vector2(44,-19)*u,3.*u,GOLD)
 	# An explicit disabled exit explains why the single top button cannot act.
-	if disabled(state,"EXIT"):
+	if disabled(state,"EXIT") or state.get("show_exit_hint",false):
 		var msg: String = state.get("exit_hint","Остановитесь для выхода")
-		caption(c,strip.get_center()+Vector2(0,52)*u,msg,strip.size.x,15.*u,Color("e7dfcf"))
+		# The hint sits over bright sky in a blizzard. Give it a small matte
+		# background instead of unreadable floating white text.
+		var hint_box:=Rect2(strip.get_center()+Vector2(-130,36)*u,Vector2(260,32)*u)
+		plate(c,hint_box,false,false,8)
+		caption(c,hint_box.get_center(),msg,hint_box.size.x-10.*u,16.*u,TEXT)
 	# Large independent touch pedals. Pressed state uses muted champagne.
 	for key in ["BRAKE","GAS"]:
 		var cell:Rect2=boxes[key]
@@ -179,7 +183,7 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 			glyph(c,key.to_lower(),p_,25.*u,GOLD if on else TEXT)
 	# Quiet secondary controls preserve the capabilities of the old layout.
 	var secondary:={"WORLD":["map","Мир"],"PAUSE":["pause","Пауза"],"PHONE":["phone","Телефон"],
-		"DIR":["","R" if state.get("reverse",false) else "D"],"BOOST":["","Турбо"],"REAR":["REAR","Назад"],
+		"DIR":["","R" if state.get("reverse",false) else "D"],"BOOST":["","Турбо"],"REAR":["REAR","Вид назад"],
 		"BEAM":["","Дальний" if state.get("beam",false) else "Ближний"],"HORN":["horn","Сигнал"],"PARK":["","(P)"],"HAND":["","Ручник"]}
 	for key in secondary:
 		if not boxes.has(key): continue
@@ -192,6 +196,6 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 		var tint:=Color("929a9e") if off else GOLD if on else TEXT
 		if v[0]!="":
 			glyph(c,v[0],inner.get_center()-Vector2(0,9.)*u,20.*u,tint)
-			caption(c,inner.get_center()+Vector2(0,12.)*u,v[1],inner.size.x-3.*u,12.5*u,tint)
+			caption(c,inner.get_center()+Vector2(0,12.)*u,v[1],inner.size.x-3.*u,14.*u,tint)
 		else:
 			caption(c,inner.get_center(),v[1],inner.size.x-6.*u,16.*u,tint)
