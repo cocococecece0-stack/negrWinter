@@ -19,6 +19,11 @@ the owners of their respective gameplay.
   Three nearby shade lamps per pier or two on the existing cafe tables are
   unshadowed and distance-faded. No reflection camera, custom global
   parameters, large model, audio or downloaded artwork.
+- At the western edge the original Aurelia-only skyline proxy loop instantiated
+  office towers far outside the registered chart, apparently floating in the
+  bay. Its render-only cell selection now uses the exact same metric chart
+  margin as the live city tile builder. No occupied lot, geography or
+  collision is removed.
 - No second lighthouse is added: the surveyed lighthouse is at (1059, -23,
   8180) in the global chart, about 4.7 km east of this western waterfront,
   beyond the current scene's sight range. The representation is not moved

@@ -77,7 +77,12 @@ func run():
 		var id: String="cafe" if angle[0]=="cafe" else "pier"
 		assert(live.loaded.has(id))
 		var p:Node3D=live.loaded[id].get_node_or_null("AureliaPromenade")
-		if p and p.has_meta("moorings"): print("REAL_WATER_MOORINGS ",p.get_meta("moorings"))
+		if p:
+			var geo=preload("res://native/country/geo.gd")
+			for key in city.chapter.skyline.cells:
+				assert(geo.margin(Vector2(key)*100.+geo.xz(geo.SHIFT[1]),1)<=0.,"Proxy beyond chart "+str(key))
+			print("SKYLINE_CHART_PASS ",city.chapter.skyline.cells.size()," real chart cells")
+			if p.has_meta("moorings"): print("REAL_WATER_MOORINGS ",p.get_meta("moorings"))
 		var n:=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 		var triangles:=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 		var gpu:=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)

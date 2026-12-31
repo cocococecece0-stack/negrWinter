@@ -1,6 +1,7 @@
 extends RefCounted
 ## The same seeded footprint feeds both the walkable tile and the skyline.
 const Kit = preload("res://native/architecture_mesh.gd")
+const Geo = preload("res://native/country/geo.gd")
 const INK := Color("253441")
 const COPPER := Color("b1613e")
 const BRONZE := Color("bd9259")
@@ -116,8 +117,14 @@ func stream(center: Vector2i):
 		for z in range(-4,5):
 			if maxi(absi(x),absi(z))<=2: continue
 			var key := center+Vector2i(x,z)
+			# Use the same metric chart margin as the live tile builder.
+			# Otherwise a view at the west quay creates opaque towers on the
+			# surveyed sea, where no lot exists. This is only a visual LOD.
+			var at:=Vector2(key)*100.+Geo.xz(Geo.SHIFT[1])
+			if Geo.margin(at,1)>0.: continue
 			keep[key] = cells[key] if cells.has(key) else _proxy(key)
 	cells = keep
+	if cells.is_empty() and horizon.multimesh: horizon.multimesh.visible_instance_count=0
 	for i in range(exterior.size()-1,-1,-1):
 		if not is_instance_valid(exterior[i]) or exterior[i].get_parent().is_queued_for_deletion():
 			exterior.remove_at(i)
