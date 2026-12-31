@@ -9,6 +9,7 @@ func shot(name:String):
     assert(pic and not pic.is_empty())
     assert(pic.save_png(OS.get_environment("MENU_OUT")+"/"+name+".png")==OK)
 func run():
+    assert(OS.get_cmdline_user_args().has("--disposable") and OS.get_environment("XDG_DATA_HOME").contains("menu-qa-"))
     RenderingServer.render_loop_enabled=false
     assert(change_scene_to_file("res://native/core/boot/BootShell.tscn")==OK)
     await frames(3)

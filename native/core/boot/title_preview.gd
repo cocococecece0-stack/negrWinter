@@ -11,6 +11,7 @@ var elapsed:=0.
 var art:=true
 var rng:=RandomNumberGenerator.new()
 var terrain:ShaderMaterial
+var settlement_finish:ShaderMaterial
 var rough:=FastNoiseLite.new()
 
 func _ready():
@@ -74,6 +75,7 @@ func _ready():
     var places=load("res://native/country/places.gd").new()
     places.plates()
     places.material.set_shader_parameter("beacon",2.8)
+    settlement_finish=places.material
     for part in lighthouse.find_children("*","MeshInstance3D",true,false):part.material_override=places.material
     places.free()
     lantern=OmniLight3D.new()
@@ -187,27 +189,29 @@ func lit(tone:Color,energy:float)->StandardMaterial3D:
     return m
 
 func distant_houses():
-    var body:=BoxMesh.new()
-    body.size=Vector3(4.,3.,5.)
-    var dark:=StandardMaterial3D.new()
-    dark.albedo_color=Color("354451")
-    dark.roughness=.9
-    body.material=dark
-    var panes:=BoxMesh.new()
-    panes.size=Vector3(.64,.54,.11)
-    panes.material=lit(Color("ffbe74"),.94)
-    var bodies:Array[Transform3D]=[]
-    var lights:Array[Transform3D]=[]
-    for i in 130:
-        var x:=rng.randf_range(30.,220.)
-        var z:=rng.randf_range(-230.,-154.)
+    # Actual coastal compound models, batched rather than simplified cubes.
+    # The window material and the gabled roofs come from the shipping map.
+    var groups:Array=[]
+    for key in ["keeper","fuel_shed"]:
+        var src:Node=load("res://assets/country/"+key+".glb").instantiate()
+        var part:MeshInstance3D=src.find_children("*","MeshInstance3D",true,false)[0]
+        var mesh:Mesh=part.mesh.duplicate()
+        for surface in mesh.get_surface_count():mesh.surface_set_material(surface,settlement_finish)
+        src.free()
+        groups.append(mesh)
+    var records:Array[Transform3D]=[]
+    var store:Array[Transform3D]=[]
+    for i in 105:
+        var x:=rng.randf_range(40.,240.)
+        var z:=rng.randf_range(-230.,-165.)
         var y:=height(x,z,2)
         if y < -8. or y>12.:continue
-        bodies.append(Transform3D(Basis.IDENTITY,Vector3(x,y+1.5,z)))
-        for j in [-1.,1.]:
-            lights.append(Transform3D(Basis.IDENTITY,Vector3(x+j,y+1.7,z+2.55)))
-    batch(body,bodies)
-    batch(panes,lights)
+        var s:=rng.randf_range(.55,.83)
+        var place:=Transform3D(Basis(Vector3.UP,rng.randf_range(-.34,.34)).scaled(Vector3.ONE*s),Vector3(x,y,z))
+        if i%3==0:store.append(place)
+        else:records.append(place)
+    batch(groups[0],records)
+    batch(groups[1],store)
 
 func batch(mesh:Mesh,data:Array[Transform3D]):
     if data.is_empty():return
@@ -329,8 +333,9 @@ func fit_car(car:Node3D):
 
 func flakes():
     snow=GPUParticles3D.new()
-    snow.amount=92
+    snow.amount=116
     snow.lifetime=5.
+    snow.preprocess=2.4
     snow.position=Vector3(0.,11.,-1.)
     snow.visibility_aabb=AABB(Vector3(-9,-9,-9),Vector3(18,18,18))
     var p:=ParticleProcessMaterial.new()
@@ -345,11 +350,22 @@ func flakes():
     p.scale_max=1.1
     snow.process_material=p
     var quad:=QuadMesh.new()
-    quad.size=Vector2(.026,.026)
+    quad.size=Vector2(.034,.034)
     var mat:=StandardMaterial3D.new()
     mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
     mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
-    mat.albedo_color=Color("b1c4d9")
+    mat.albedo_color=Color("c8d9ed")
+    mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    var grad:=Gradient.new()
+    grad.colors=PackedColorArray([Color("ffffffcc"),Color("ffffff00")])
+    var flake:=GradientTexture2D.new()
+    flake.gradient=grad
+    flake.fill=GradientTexture2D.FILL_RADIAL
+    flake.fill_from=Vector2(.5,.5)
+    flake.fill_to=Vector2(.96,.5)
+    flake.width=24
+    flake.height=24
+    mat.albedo_texture=flake
     quad.material=mat
     snow.draw_pass_1=quad
     snow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
