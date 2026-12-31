@@ -46,15 +46,55 @@ static func grade(city:Node3D):
 	# The apron material samples world XZ and strata. No tangent-space UV seam.
 	rim.mesh=st.commit()
 	rim.set_meta("graded",true)
+	_foreland(city)
+
+# HLOD draws a distant *group* of scans. The originals remain in solids,
+# registered with the wing controller and owning exactly the same BVH.
+# Substituting the individual rock visibility independently opened holes
+# beyond the old 1,650 m end when looking back from the opposite ridge.
+static func _foreland(city:Node3D):
+	var packs:={}
+	for record in city.solids:
+		var rock:=record[1] as MeshInstance3D
+		if not rock or not rock.has_meta("relief"): continue
+		var p:=rock.position
+		var key:=Vector2i(floori(p.x/288.),floori(p.z/288.))
+		if not packs.has(key): packs[key]=[]
+		packs[key].append(rock)
+	for key:Vector2i in packs:
+		var rocks:Array=packs[key]
+		var group:=MultiMeshInstance3D.new()
+		group.name="Foreland_%d_%d"%[key.x,key.y]
+		var mm:=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=preload("foreland.res")
+		mm.instance_count=rocks.size()
+		for i in rocks.size():
+			mm.set_instance_transform(i,rocks[i].transform)
+		group.multimesh=mm
+		group.material_override=rocks[0].get_active_material(0)
+		group.visibility_range_begin=840.
+		group.visibility_range_begin_margin=32.
+		group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		city.add_child(group)
+		for rock:MeshInstance3D in rocks: rock.visibility_parent=rock.get_path_to(group)
+
 
 static func _shoulder(src:PackedVector3Array,j:int,i:int) -> float:
 	var k:=j*SPOKES+i
 	if k+SPOKES>=src.size(): return src[k].y
 	var left:=j*SPOKES+posmod(i-1,SPOKES)
 	var right:=j*SPOKES+(i+1)%SPOKES
-	var h:=(src[left].y+2.*src[k].y+src[right].y)*.25
-	# Crest erosion follows the grade, retaining broad valleys and saddles.
-	return h*.74+(src[k-SPOKES].y+src[k+SPOKES].y)*.13
+	var ll:=j*SPOKES+posmod(i-2,SPOKES)
+	var rr:=j*SPOKES+(i+2)%SPOKES
+	var h:=(src[ll].y+4.*src[left].y+6.*src[k].y+4.*src[right].y+src[rr].y)/16.
+	# Do not average the negative outer skirt into the last real ridge.
+	# The first three rings remain bit-identical at the join to the arena.
+	var radial:=(src[k-SPOKES].y+src[k+SPOKES].y)*.5
+	if k+2*SPOKES>=src.size(): radial=src[k-SPOKES].y
+	var relief:=lerpf(h,radial,.26)
+	var spur:=maxf(0.,h-.5*(src[ll].y+src[rr].y)-8.)
+	return relief-minf(23.,spur*.24)
 
 static func miniature() -> ArrayMesh:
 	var st:=SurfaceTool.new()

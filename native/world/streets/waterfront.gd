@@ -1,0 +1,91 @@
+extends RefCounted
+## Crown and lower cornice are fitted to the same bearing. No models
+## occupy reserved galleries, station landings, monorail or quay berths.
+const K=preload("res://native/architecture_mesh.gd")
+const P=preload("res://native/horizon/parcel.gd")
+const SAND=Color("c3b293")
+const PATINA=Color("44756c")
+const FRAME=Color("36434b")
+const BRONZE=Color("9f7753")
+const NICKEL=Color("97a8ac")
+const BLUE=Color("395866")
+
+static func fit(r:P.Lot,key:Vector2i) -> Array:
+	if key in P.Business.ANCHORS or r.kind not in [P.Use.SOLID,P.Use.ARCADE]: return []
+	var zone:=P.zone(key)
+	# Keep the reference promenade and the central podiums intact.
+	if key.x==70 and key.y in [3,4]: return []
+	var block:=hash(Vector2i(floori(key.x*.5),key.y))
+	if ((r.id.z+block+key.y)&3)==3: return []
+	var xside:=key.x<=72 or key.x>=88 or (block&2 and absi(key.y)<8)
+	var side:=Vector3(signf(r.base.x),0,0) if xside else Vector3(0,0,signf(r.base.z))
+	var basis:=Basis(Vector3.UP,atan2(side.x,side.z))
+	var depth:=absf(side.dot(r.extent))
+	var span:=absf(basis.x.dot(r.extent))
+	var seat:=r.position()+side*(depth*.5-.125)
+	# The lower band is entirely above the 5 m colonnade. A parapet
+	# continues around the deck on both public and private elevations.
+	seat.y=5.48
+	var scale_y:=(r.extent.y-5.57)/30.
+	return [9+zone,Transform3D(basis.scaled_local(Vector3(span/20.,scale_y,1.)),seat)]
+
+static func mesh(m:K,zone:int,lod:int):
+	var trim:Color=[BRONZE,PATINA,SAND,NICKEL][zone]
+	var mantle:Color=[Color("78828b"),Color("975946"),Color("728c81"),BLUE][zone]
+	var bays:int=[3,5,3,2][zone]
+	var width:=18./bays
+	var reach:float=[1.05,.78,1.84,1.44][zone]
+	# Inverted U stone arcade, ribbed stock exchange and paired sail
+	# fins deliberately leave large areas of the original windows visible.
+	for i in bays+1:
+		var x:float=i*width-9.
+		var height:float=30.
+		if zone==0: height+=5.4 if i in [1,2] else 1.
+		if zone==3: height+=[8.,4.5,.8][i]
+		var thick:=.6 if zone==0 else .32
+		if zone!=2 or i in [0,bays]:
+			m.box(Vector3(x,height*.5,reach*.43),Vector3(thick,height,reach),mantle,12 if zone==1 else K.METAL)
+		if lod==2: continue
+		if zone in [0,3]:
+			var edge:=x+signf(x)*.42
+			var a:=Vector3(x-.21,0,reach-.14)
+			var b:=Vector3(edge+.21,0,reach+.58)
+			var cap:=Vector3.UP*(height-.7)
+			m.face(a,b,b+cap,a+cap,trim,K.METAL)
+			m.face(b,b-Vector3.BACK*(reach+.62),b+cap-Vector3.BACK*(reach+.62),b+cap,FRAME,K.METAL)
+			m.box(Vector3(x,height-.31,reach*.56),Vector3(.88,.63,reach*1.33),trim,K.METAL)
+		if lod or i==bays: continue
+		if zone==1:
+			# Projecting keystone with radiating joints over each window.
+			for j in 9:
+				var a:float=j*PI/9.+.016
+				var b:float=(j+1)*PI/9.-.016
+				var left:=Vector3(cos(a),sin(a),0)
+				var right:=Vector3(cos(b),sin(b),0)
+				var p:=Vector3(x+width*.5,2.72,.36)
+				var r:=1.36
+				var R:=1.64 if j!=4 else 1.87
+				m.face(p+left*r,p+left*R,p+right*R,p+right*r,SAND,13)
+				m.face(p+left*r,p+right*r,p+right*r-Vector3.BACK*.52,p+left*r-Vector3.BACK*.52,FRAME,13)
+		elif zone==2:
+			m.beam(Vector3(x,.18,.17),Vector3(x+1.51,3.95,1.37),.2,.29,trim)
+			m.beam(Vector3(x+width,.18,.17),Vector3(x+width-1.51,3.95,1.37),.2,.29,trim)
+	if zone in [0,3]:
+		var base:=3.6 if zone==0 else 6.
+		var x:float=0. if zone==0 else -5.4
+		m.box(Vector3(x,30.+base*.48,-1.52),Vector3(8.4,base,3.67),FRAME)
+		m.box(Vector3(x,30.+base*1.1,-1.62),Vector3(5.7,base*.31,3.3),mantle,K.METAL)
+		if lod==0:
+			for i in 5:
+				m.jamb(Vector3(x,30.6+i*base*.16,.48),Vector3(7.8,.14,.48),trim,K.METAL)
+	for h:float in ([0.,30.] if zone!=2 else [0.,9.,19.,30.]):
+		var lip:=Vector3(20.52,.57,reach+1.)
+		m.box(Vector3(0,h,reach*.53),lip,trim,K.METAL)
+		if lod<2:
+			m.box(Vector3(0,h-.36,reach*.34),lip*Vector3(.99,.36,.81),FRAME,K.METAL)
+			if zone==2:
+				m.jamb(Vector3(0,h+1.,reach+.36),Vector3(19.8,1.31,.14),BLUE,K.GLASS)
+				m.box(Vector3(0,h+1.71,reach+.35),Vector3(20.,.13,.2),NICKEL,K.METAL)
+				if lod==0:
+					for i in 11:
+						m.box(Vector3(i*1.96-9.8,h+1.,reach+.46),Vector3(.065,1.47,.12),FRAME,K.METAL)
