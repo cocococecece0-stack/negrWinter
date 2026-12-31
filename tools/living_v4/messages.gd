@@ -62,7 +62,7 @@ func _initialize():
 			all[row[1]]=true
 			replies[row[2]]=true
 			available[row[0]]=true
-		print("FORMS ",who," · Написать ",forms[2]," · Разговор с ",forms[4]," · из ",place[1]," · ",available.size()," contexts")
+		print("FORMS ",who," · Написать ",forms[2]," · Разговор с ",forms[4]," · с " if who=="nikita" else " · из ",place[1]," · ",available.size()," contexts")
 	assert(all.size()>=200 and not failures)
 	print("W5_MESSAGES_PASS distinct_turns=",all.size()," distinct_replies=",replies.size()," forms=",cases," delayed_ack=150 recent_window=10 tests=",checks)
 	quit()

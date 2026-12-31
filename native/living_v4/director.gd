@@ -83,7 +83,8 @@ func context()->Dictionary:
 		if distance<best:
 			poi=id
 			best=distance
-	return {"slot":core.world.save_slot,"region_id":region,"near":near,"home":home,"zone":zone,
+	var cat_ready:bool=home and host.player.life and host.player.life.encounters.notes.result("22") in ["dry","hatch"]
+	return {"cat_ready":cat_ready,"rest":home and core.can_rest(),"slot":core.world.save_slot,"region_id":region,"near":near,"home":home,"zone":zone,
 		"poi_id":poi,"photo":photo,"online":online,"weather":_weather(),"story":core.world.progress.get("return_ticket_v1",{})}
 func _physics_process(_dt:float):
 	if not core or not core.db: return
@@ -100,17 +101,16 @@ func _physics_process(_dt:float):
 	if session_call: _play_call(t)
 	if core.atlas: return
 	var room=host.player.interior_world
-	if not is_instance_valid(room) or not room.inside or room.zone!="morozov/flat01" or not room.active: return
+	if not is_instance_valid(room) or not room.inside or room.zone not in Homes.HOUSES or not is_instance_valid(room.active):
+		if is_instance_valid(kitchen):
+			kitchen.free()
+			kitchen=null
+		return
+	if is_instance_valid(kitchen) and kitchen.get_parent()!=room.active: kitchen.free()
 	if not is_instance_valid(kitchen):
 		kitchen=preload("kitchen.gd").new()
 		kitchen.setup(room.active)
-	var two:=false
-	var album:=false
-	for who in Life.Book.PEOPLE:
-		two=two or not life.event(who,"dinner").is_empty()
-		album=album or not life.event(who,"child").is_empty()
-	kitchen.guest.visible=two
-	kitchen.art.visible=album
+	kitchen.refresh(life,Homes.HOUSES[room.zone],host.player,t)
 func ui_snapshot(scope:Dictionary)->Dictionary:
 	var ctx:=context()
 	if scope.get("slot")!=ctx.slot or scope.get("region_id")!=ctx.region_id: return {}

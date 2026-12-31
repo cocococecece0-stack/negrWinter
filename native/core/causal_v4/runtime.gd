@@ -156,6 +156,35 @@ func submit_command(command:Dictionary)->Dictionary:
 	var previous:=_begin_write()
 	return _save_result(db.submit_command(command),previous)
 
+# Sleep advances the existing 60 Hz clock. Never run while a timed
+# campaign encounter, an actual ride or another write owns control.
+func can_rest()->bool:
+	if atlas or _writing or db.busy or host.leaving or host.districts.country.driving(): return false
+	var story=host.get_node_or_null("Campaign")
+	if story and (not story.opened.is_empty() or story.cached.get("timer",0)>0): return false
+	return host.player.interior_world.inside and world.batch_depth==0 and not world.incompatible_slot and not world.has_meta("ticket_read_only")
+
+func to_morning(cmd:Dictionary)->Dictionary:
+	if not can_rest(): return Ledger.fail("busy")
+	var previous:=_begin_write()
+	var result:=db.submit_command(cmd)
+	if result.ok and not result.duplicate:
+		var day:=720*60
+		var delta:=posmod(19*1800-db.tick,day)
+		db.advance(float(delta if delta else day)/60.)
+		var clock=host.get_node("Climate").clock
+		clock.seconds=float(db.tick)/60.
+		clock.data.seconds=clock.seconds
+		ghost.clear()
+		pulse.next_pulse=0
+		next_stream=0
+	var receipt:=_save_result(result,previous)
+	if not receipt.ok:
+		var clock=host.get_node("Climate").clock
+		clock.seconds=float(db.tick)/60.
+		clock.data.seconds=clock.seconds
+	return receipt
+
 # Atomic receipt + local business credit + one unique memento. No separate
 # inventory writer, no reward on a replay, no second grant of a pinned object.
 func complete_trade(cmd:Dictionary,gift:String)->Dictionary:

@@ -251,7 +251,10 @@ func choose(id:String):
 		return
 	elif id.begins_with("do/"):
 		var op:=id.substr(3)
-		if op=="restore":
+		if entry.get("confirm","")!="":
+			pending=entry.id
+			note=entry.confirm
+		elif op=="restore":
 			pending=entry.id
 			note="Изменится выбранная зона. Продолжить?"
 		else:
@@ -295,6 +298,13 @@ func choose(id:String):
 				elif active=="echo" and entry.get("temporary",false):
 					if ports.timeline_action(pending,true):return
 					note="Действие уже недоступно"
+				elif pending==entry.id and entry.get("confirm","")!="":
+					var options:Array=ports.model.actions.get(pending,[])
+					if options.size()==1:
+						send(options[0],pending,true)
+						pending=""
+						h.close()
+						return
 				else: send("restore",pending,true)
 				pending=""
 			"cancel": pending=""
