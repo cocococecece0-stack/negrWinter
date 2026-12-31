@@ -22,3 +22,14 @@ if(rv_lum>.0003) {
 	EMISSION *= mix(vec3(.85),rv_hue*rv_room,rv_fade);
 	EMISSION /= 1.+.39*max(EMISSION.r,max(EMISSION.g,EMISSION.b));
 }
+// Shelter at joints, rain on the windward face and powder on ledges.
+if(rv_lum<.001 && METALLIC<.28 && ROUGHNESS>.42) {
+	float rv_lip=smoothstep(.47,.93,rv_n.y);
+	float rv_windward=clamp(-dot(rv_n.xz,WindVector)*.075,0.,1.);
+	float rv_pore=1.-smoothstep(.53,.99,AO);
+	float rv_edge_film=WorldWetness*clamp(.18+.54*rv_pore+.31*rv_windward+.46*rv_lip,0.,1.);
+	float rv_rime=SnowCover*rv_lip*smoothstep(.29,.62,.49+.34*rv_pore-.19*rv_windward);
+	ALBEDO=mix(ALBEDO*(1.-.213*rv_edge_film),vec3(.528,.59,.671),.69*rv_rime);
+	ROUGHNESS=mix(mix(ROUGHNESS,max(.39,ROUGHNESS*.68),rv_edge_film),.923,rv_rime);
+	AO_LIGHT_AFFECT=max(AO_LIGHT_AFFECT,.28*rv_pore);
+}
