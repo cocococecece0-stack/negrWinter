@@ -94,6 +94,7 @@ static func lantern(body: Node3D):
 		for s: int in [-1,1]:
 			m.beam(Vector3(11.85*s,32,11.85),Vector3(0,43.5,11.85),1.11,1.4,M.ASHLAR,M.STONE)
 			for j in 4: m.panel(Vector3(5.87*s,8.+j*9.,13.18),2.57,5.6,M.PANES[1],M.GLASS)
+	preload("res://native/world/streets/choir.gd").soundboard(m,true)
 	m.cluster(body,"LanternProfile",[body.get_node("BellLantern")],118.,0.)
 
 static func chapter(body: Node3D, side: int):
