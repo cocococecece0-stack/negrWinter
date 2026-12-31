@@ -26,6 +26,7 @@ func mount(hub,initial:String):
 	super.mount(hub,initial)
 
 func build():
+	self_modulate.a=draft.opacity*.01 if preview else 1.
 	h.background.color=Color("11131642") if preview else Color("101216df")
 	var x:=area.position.x
 	var y:=area.position.y
@@ -159,11 +160,13 @@ func _draw():
 		point.x=origin.x
 		origin.x=swap
 	var tint:=Color(T.GOLD,.84)
-	var goal:String=h.host.chart.goal_name if h.field else h.game.objective()
-	var r:=Rect2(q,Vector2(minf(left-78.,570.),135))
-	Glass.panel(self,r)
-	Glass.text(self,q+Vector2(20,36),"Курьер",286,22,T.GOLD)
-	Glass.text(self,q+Vector2(20,85),goal,r.size.x-42.,20)
+	if not h.field:
+		preload("../hud/readout.gd").courier(self,q,h.game,panel_source.radar if panel_source else null)
+	else:
+		Glass.player(self,q,"Курьер",clampf((h.game.mission.stage+1)/4.,0.,1.),h.host.chart.goal_name,h.host.chart.chapter)
+	if region.size.x>600.:
+		var map=h.host.chart if h.field else (panel_source.radar if panel_source else null)
+		if map: map.draw(self,q+Vector2(489,82),80.,map.eye,map.span)
 	Glass.stick(self,origin,94*d,Vector2.ZERO)
 	Glass.disc(self,point,115*d,"jump",false,true)
 	for at in [origin,point]:
@@ -176,7 +179,9 @@ func _draw():
 
 func slide(key:String,value:float):
 	draft[key]=roundi(value/25.) if key=="audio" else roundi(value)
-	if preview: queue_redraw()
+	if preview:
+		self_modulate.a=draft.opacity*.01
+		queue_redraw()
 	if message: message.text="Есть несохранённые изменения"
 
 func select(next:String):

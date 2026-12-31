@@ -61,7 +61,7 @@ func build():
 	if active=="phone":
 		var hero:String=h.host.chart.chapter if h.field else h.game.chapters[h.game.stage].capitalize()
 		headline("Сейчас",hero)
-		paragraph(h.host.chart.goal_name if h.field else P.letter(h.game.objective()))
+		paragraph(h.host.chart.goal_name if h.field else preload("../hud/readout.gd").objective(h.game))
 		action_strip({"local":"Карта","settings":"Настройки","items":"Вещи"})
 	elif active=="nav": navigation()
 	elif active=="gallery": gallery()
@@ -85,8 +85,7 @@ func reader():
 	stream=ports.library(h,active)
 	if stream.is_empty():
 		entry={}
-		headline(series[active],EMPTY.get(active,"Записей пока нет."))
-		if active=="trunk" and ports.model.get("near_trunk",false): headline_empty_trunk()
+		headline(series[active],"В багажнике нет вещей." if active=="trunk" and ports.model.get("near_trunk",false) else EMPTY.get(active,"Записей пока нет."))
 		if h.field and active in ["notes","events","clues","pocket","contacts"]: action_strip({"fieldbook":"Открыть полевой журнал"})
 		elif active in ["clues","notes"]: action_strip({"people":"К хронологии"})
 		return
@@ -111,13 +110,9 @@ func reader():
 		elif active=="events": ops.local="Карта"
 	action_strip(ops)
 
-func headline_empty_trunk():
-	# Distinguish a connected empty trunk from an unreachable one.
-	paragraph("В доступном багажнике нет вещей.")
-
 func navigation():
 	var radar=h.host.chart if h.field else (h.host.touch.radar if h.host.touch else h.host.atlas.guide)
-	var label:String="Метка на карте" if radar.pin.is_finite() else (h.host.chart.goal_name if h.field else P.letter(h.game.objective()))
+	var label:String="Метка на карте" if radar.pin.is_finite() else (h.host.chart.goal_name if h.field else preload("../hud/readout.gd").objective(h.game))
 	var summary:="Выберите место на карте"
 	if radar.target.is_finite():
 		if radar.route.is_empty(): summary=radar.gps.why if h.field else "Нет доступного пути"

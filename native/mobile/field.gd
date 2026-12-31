@@ -1,23 +1,16 @@
 extends Control
-const DiskProfile = preload("res://native/release/profile.gd")
 const Glass = preload("skin.gd")
 const ICON := {"LOW":"down","LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const O=preload("../interface/options.gd")
 var hub=preload("../interface/hub.gd").new()
-const PREFS = "user://touch_controls.cfg"
-const SCALE := [.94,1.,1.1]
-const FADE := [.64,.82,1.]
 var controller
 var scene
 var atlas
 var paused_before:=false
 var chart := preload("field_map.gd").new()
 var sheet := ""
-var pref := ConfigFile.new()
 var mirror := false
 var sense := 1
-var scale_id := 1
-var alpha_id := 2
 var regions := {}
 var safe := Rect2()
 var tick := 0.
@@ -335,10 +328,6 @@ func choose(key: String):
 		"CITY":
 			close()
 			scene.call_deferred("return_to_city")
-		"LEFT": mirror = not mirror
-		"SENSE": sense=(sense+1)%3
-		"SIZE": scale_id=(scale_id+1)%3
-		"ALPHA": alpha_id=(alpha_id+1)%3
 		"TRAVEL":
 			close()
 			scene.transit.toggle()
@@ -352,11 +341,6 @@ func choose(key: String):
 			close()
 		_:
 			if book: book.choose(self,key)
-	if key in ["LEFT","SENSE","SIZE","ALPHA"]:
-		for entry in [["stick_on_right",mirror],["sensitivity",sense],["alpha",alpha_id],["size",scale_id]]:
-			pref.set_value("touch",entry[0],entry[1])
-		if not scene.sandbox_run: DiskProfile.write(pref,PREFS)
-		layout()
 	queue_redraw()
 
 func _input(event):
@@ -430,7 +414,7 @@ func handle(event):
 				queue_redraw()
 				return true
 		if event is InputEventScreenDrag and event.index==controller.look_index:
-			scene.player.apply_look(event.relative*O.axis()*1.35*[.67,1.,1.42][sense])
+			scene.player.apply_look(event.relative*O.axis()*1.35)
 			if O.values.calm: scene.player.viewmodel.sway*=.15
 			return true
 		if event is InputEventScreenTouch and event.pressed:

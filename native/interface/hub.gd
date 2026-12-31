@@ -21,6 +21,7 @@ var map_range:=100.
 var map_ppm:=1.
 var regions:={}
 var from_map:=""
+var outcome:=-1
 var before_map_mouse:=Input.MOUSE_MODE_VISIBLE
 var before_map_pause:=false
 var page:=""
@@ -148,7 +149,9 @@ func open(next:String):
 		if field:
 			host.controller.reset_touches()
 		else:
-			if host.touch: host.touch.reset()
+			if host.touch:
+				host.touch.reset()
+				host.touch.queue_redraw()
 			host.menu="hub"
 			host.panel.hide()
 		get_tree().paused=true
@@ -156,10 +159,7 @@ func open(next:String):
 		root_page=next
 		show()
 	notice=""
-	if next=="pause" and not field:
-		page="pause"
-		go("world")
-	else: go(next)
+	go(next)
 
 func release_surface():
 	if surface:
@@ -283,10 +283,26 @@ func go(next:String):
 			add("lesson","Как играть","How to play")
 			add("world","Атлас мира","World atlas")
 			if rec.state in ["ok","empty"] or page=="pause":
-				add("journal","Журнал","Journal")
-				add("map","Карта Pacific","Pacific map")
+				add("people","Люди и хронология","Journal")
+				add("map","Карта Атласа","Atlas map")
 			else: foot.text=summary(rec)
-			if page=="pause": add("save","Сохранить","Save")
+			if page=="pause":
+				add("save","Сохранить","Save")
+				add("phone","Телефон","Phone")
+		"outcome":
+			title.text="Выбор у часов"
+			if game.hero.position.distance_to(game.clockpoint)>=110.:
+				foot.text="Подойдите к часам на площади."
+			else:
+				add("end0","Разбить часы","Break the clock")
+				add("end1","Вернуть вечер","Restore the evening")
+				if game.seals.size()>=6: add("end2","Третья частота","Third frequency")
+				else: foot.text="Врата  %d / 6"%game.seals.size()
+		"end_confirm":
+			title.text="Закрепить выбор?"
+			foot.text="Это действие завершит историю Атласа."
+			add("end_yes",["Разбить часы","Вернуть вечер","Третья частота"][outcome],"Confirm")
+
 		"new":
 			title.text=O.tr2("Начать новую игру?","Start a new game?")
 			slot_id=S.vacant()
@@ -308,8 +324,8 @@ func go(next:String):
 		"lesson": lesson()
 		"journal":
 			title.text=O.tr2("Журнал кампании","Campaign journal")
-			sub.text=game.objective()
-			foot.text=game.letter()
+			sub.text=preload("hud/readout.gd").objective(game)
+			foot.text=preload("phone/ports.gd").letter(game.letter())
 			add("log","Письмо","Letter")
 			add("map","К цели","Show objective",true)
 			for i in mini(4,feed.journal.size()):
@@ -320,7 +336,7 @@ func go(next:String):
 			sub.text=O.tr2("Восстановление мира","Restoring the world")
 	if page not in ["title","pause","loading","trial"]: add("back","Назад","Back")
 	if buttons:
-		buttons.values()[0].call_deferred("grab_focus")
+		buttons.values()[0].grab_focus()
 	reflow()
 	screen_changed.emit(page)
 
@@ -403,6 +419,13 @@ func choose(key:String):
 		objective_requested.emit(feed.journal[int(key.substr(5))].id)
 		return
 	match key:
+		"end0","end1","end2":
+			outcome=int(key.right(1))
+			go("end_confirm")
+		"end_yes":
+			if page=="end_confirm":
+				close()
+				host.story_action(6,outcome)
 		"copy":
 			var new_id:=S.recover(S.inspect(slot_id))
 			if new_id<0: foot.text=O.tr2("Ошибка восстановления","Recovery failed")
