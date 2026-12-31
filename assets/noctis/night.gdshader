@@ -209,6 +209,19 @@ void fragment() {
 		if (near>.01) {
 			bump.xy += (texture(wall_nor_gl,p*1.37).xy-.5)*.22*near;
 		}
+		// Retained dirty ice / slush collects at the market kerb and pier
+		// bases only. The centre aisle stays wet, not a white snow carpet.
+		// Reuse the existing stone ARM field, climate wetness and normal.
+		if (kind==13. && lot.y>60. && lot.y<99. && abs(lot.x)>11.45 && site.y<.5) {
+			float bank = max(1.-smoothstep(.0,1.7,abs(abs(lot.x)-27.15)),
+				(1.-smoothstep(.0,.76,abs(abs(lot.x)-12.65)))*smoothstep(73.,77.,lot.y));
+			float broken = smoothstep(.40,.62,field.g+field.r*.22);
+			float slush = bank*broken*(.72-.26*reserve);
+			base = mix(base,vec3(.40,.42,.43)*(1.-.18*reserve),slush);
+			orm.g = mix(orm.g,.72,slush);
+			relief = mix(relief,.30,slush);
+			damp *= 1.-slush*.56;
+		}
 		// A finite vertical light reflected in a disturbed wet plane.
 		// Angular widths grow with roughness, no screen or reflection atlas.
 		if (damp>.045 && near>.01) {

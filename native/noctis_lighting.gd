@@ -2,7 +2,7 @@ extends Node3D
 ## Local spill from seals, workshops and tower machinery. Only nearby anchors
 ## get real light nodes. Emissive geometry stays visible beyond the light budget.
 const COOL := Color("6bbace")
-const WARM := Color("ffa354")
+const WARM := Color("ffc079")
 const PINK := Color("d3839f")
 var host
 var anchors: Array[Vector3] = []

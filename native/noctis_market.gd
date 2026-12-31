@@ -6,6 +6,8 @@ const OAK := Color("976643")
 const WALNUT := Color("503239")
 const VELLUM := Color("dbbe94")
 const CLOTH := [Color("943f39"),Color("356066"),Color("61375b")]
+const MARKET_CLOTH := [Color("9b8867"),Color("667672"),Color("8a6650")]
+const LINEN := [Color("b5a78d"),Color("a09b82"),Color("a39377")]
 
 static func procession(parent: Node3D):
 	# Keep the original five moving clusters and all 82 local pivots.
@@ -37,13 +39,14 @@ static func _sail(u: float, t: float) -> Vector3:
 	var pleat := sin(u*TAU*8.-.46*t)*(.034+.044*t)*free
 	return Vector3((u-.5)*6.4,4.99-1.24*t-loose*(.31+.09*t)-.34*sag+pleat,5.18*t-2.54)
 
-static func _awning(m: M, i: int):
+static func _awning(m: M, i: int, style: int):
 	for j in 32:
 		var a := j/32.
 		var b := (j+1)/32.
 		var worn := .041*cos(j*.42+i)
-		var red: Color = [Color("ad4336"),Color("984232"),Color("87323b")][i]
-		var tint := (red if (j>>2)%2==0 else VELLUM).lightened(worn)
+		var tone: Color = MARKET_CLOTH[style].lerp(MARKET_CLOTH[i],.12)
+		var alternate: bool = j in [2,3,28,29] if style==0 else ((j>>2)%2==1 if style==1 else j%8 in [0,1])
+		var tint := tone.lerp(LINEN[style],.56 if alternate else .08).lightened(worn)
 		for k in 5:
 			var t := k*.2
 			var p := _sail(a,t)
@@ -54,8 +57,10 @@ static func _awning(m: M, i: int):
 			m.face(s,r,q,p,tint,M.CLOTH)
 		var p := _sail(a,1.)
 		var q := _sail(b,1.)
-		var hem := p+Vector3(0,-.24-.19*absf(sin(8.*PI*a)),.058)
-		var rim := q+Vector3(0,-.24-.19*absf(sin(8.*PI*b)),.058)
+		var scallop: float = [.035,.15,.095][style]
+		var depth: float = [.24,.18,.31][style]
+		var hem := p+Vector3(0,-depth-scallop*absf(sin(8.*PI*a)),.058)
+		var rim := q+Vector3(0,-depth-scallop*absf(sin(8.*PI*b)),.058)
 		m.face(hem,rim,q,p,tint,M.CLOTH)
 		m.face(p,q,rim,hem,tint,M.CLOTH)
 		m.fine_detail = true
@@ -65,7 +70,7 @@ static func _awning(m: M, i: int):
 static func _rafter(x: float, t: float) -> Vector3:
 	return _sail(.5+x/6.4,t)-Vector3.UP*.108
 
-static func _stall(i: int) -> M:
+static func _stall(i: int, style: int) -> M:
 	var m := M.new()
 	# Joined counter occupies the original 5.8 by 4 collision footprint.
 	for j in 10:
@@ -95,7 +100,7 @@ static func _stall(i: int) -> M:
 	# Both rails and the side rafters stay fixed. The scalloped hem and
 	# embroidered trim lie beyond the front rail and catch the full gust.
 	var start := m.finishes.size()
-	_awning(m,i)
+	_awning(m,i,style)
 	for j in range(start,m.finishes.size()):
 		var p := m.vertices[j]
 		var free := 1.-smoothstep(1.65,2.6,absf(p.x))
@@ -176,6 +181,7 @@ static func square(body: Node3D, i: int):
 	var posts: Array[Transform3D] = []
 	var fires: Array[Transform3D] = []
 	var drops: Array[Transform3D] = []
+	var sails: Array[Transform3D] = []
 	for x in [-4,0,4]:
 		for z in [84,89,94]:
 			drops.append(Transform3D(Basis.IDENTITY,Vector3(x,6.68,z)))
@@ -183,6 +189,10 @@ static func square(body: Node3D, i: int):
 	for s: int in [-1,1]:
 		for j in 3:
 			poses.append(Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*19,0,78.+j*8.)))
+			var hook := Vector3(s*15.95,3.74,78.+j*8.)
+			m.beam(hook+Vector3(s*.95,.29,0),hook,.065,.065,M.IRON,M.METAL)
+			m.beam(hook,hook-Vector3.UP*.37,.034,.034,M.IRON,M.METAL)
+			sails.append(Transform3D(Basis.from_scale(Vector3.ONE*.62),hook-Vector3.UP*.63))
 		for j in 5:
 			var p := Vector3(s*(6+j*4),0,65)
 			posts.append(Transform3D(Basis.IDENTITY,p))
@@ -196,6 +206,7 @@ static func square(body: Node3D, i: int):
 	Kit.place(body,"PR_Vesper","GuildLights",lights,21.,104.)
 	Kit.place(body,"PR_Cresset","Cressets",fires,16.,56.)
 	Kit.place(body,"PR_Vesper","Pendants",drops,14.,46.)
+	Kit.place(body,"PR_Vesper","SailLanterns",sails,16.,61.)
 	m.pose = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,79.))
 	_roof(m,i)
 	var torches: Array[Transform3D] = []
@@ -242,7 +253,9 @@ static func square(body: Node3D, i: int):
 		goods.name = "Wares%d"%row
 		body.add_child(goods)
 		_stock(goods,poses.slice(3*row,3*row+3),i,row)
-	_stall(i).repeat_on(body,poses,"MerchantRows",95.)
+	for style in 3:
+		var pair: Array[Transform3D] = [poses[style],poses[style+3]]
+		_stall(i,style).repeat_on(body,pair,"MerchantRows%d"%style,95.)
 	M.place(body,m.bake(),"GuildFront",161.)
 
 static func _roof(m: M, i: int, far := false):
@@ -457,8 +470,8 @@ static func distant(body: Node3D, i: int):
 		for j in 3:
 			var x := side*(4.36+3.*j)
 			m.panel(Vector3(x,3.46,-.51),1.42,3.28,Color("ab723a"),M.LIGHT)
-			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),CLOTH[i],M.CLOTH,Basis(Vector3.BACK,side*.23))
-	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,0.)
+			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),MARKET_CLOTH[j],M.CLOTH,Basis(Vector3.BACK,side*.23))
+	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows0"),body.get_node("MerchantRows1"),body.get_node("MerchantRows2"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,0.)
 
 # A workshop has opaque side walls, back and ceiling, with a single north
 # opening. Only suppress trim without shadows. Never touch a gameplay parent.
@@ -470,7 +483,7 @@ var interior_visible := true
 
 func bind(body: Node3D, pivot: Node3D):
 	center_x = body.position.x
-	for part in ["MerchantRows","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","Cressets","Sconces","Wares0","Wares1"]:
+	for part in ["MerchantRows0","MerchantRows1","MerchantRows2","GuildFront","LanternHall","DistantGuild","CastStandards","GuildLights","SailLanterns","Cressets","Sconces","Wares0","Wares1","MarketArcades"]:
 		outside.append(body.get_node(part))
 	inside.append(body.get_node("GuildTools"))
 	inside.append(body.get_node("Implements"))

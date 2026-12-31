@@ -117,6 +117,7 @@ var floor_spots:=[]
 var signature:=""
 var retry_tick:=-1
 var observer:Node3D
+var attic_corner:Node3D
 const SLOTS:=[Vector2(-1.33,.72),Vector2(1.38,.73),Vector2(-.88,1.36),Vector2(.93,1.39),Vector2(-1.68,1.62),Vector2(1.73,1.62),Vector2(.16,1.85)]
 const CLEARANCE:={"adult":Vector2(.29,1.84),"teen":Vector2(.27,1.68),"child":Vector2(.24,1.32),
 	"infant":Vector2(.41,.47),"cat":Vector2(.29,.52),"coat":Vector2(.28,1.2)}
@@ -268,6 +269,11 @@ func _adopt(notes,spot:Vector3):
 
 func refresh(life,zone:String,player,t:int):
 	if not liquid: _details()
+	if zone=="attic":
+		if not is_instance_valid(attic_corner):
+			attic_corner=preload("res://native/noctis_attic_reference.gd").new()
+			attic_corner.setup(self)
+		attic_corner.update_anchors(life)
 	var here:bool=Home.address(life)==zone
 	var adult:=""
 	var age:=""
