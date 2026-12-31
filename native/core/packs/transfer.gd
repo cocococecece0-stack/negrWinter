@@ -44,7 +44,7 @@ func _length(p:String) -> int:
 
 func queue(root:String,verified:Dictionary) -> bool:
 	_close()
-	if not root.begins_with("user://") or ".." in root or not verified.get("sha256") is String or verified.sha256.length()!=64 or not verified.sha256.is_valid_hex_number(false) or not verified.get("kind") in ["png","ogg"]: return fail("path")
+	if not root.begins_with("user://") or ".." in root or not verified.get("sha256") is String or verified.sha256.length()!=64 or not verified.sha256.is_valid_hex_number(false) or not verified.get("kind") in ["png","ogg","pck"]: return fail("path")
 	row=verified.duplicate(true)
 	received=0
 	checked=0
