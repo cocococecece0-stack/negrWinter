@@ -57,7 +57,11 @@ func shot(tag:String):
 func run():
 	assert(OS.get_cmdline_user_args().has("--disposable"))
 	assert(OS.get_cmdline_user_args().has("--physical-phone-qa"))
-	root.disable_3d=DisplayServer.get_name()=="headless"
+	root.disable_3d=DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().has("--physical-phone-layout")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--window="):
+			var parts:Array=arg.substr(9).split("x")
+			assert(root.size==Vector2i(int(parts[0]),int(parts[1])),"Unexpected physical window: "+str(root.size))
 	await boot()
 	hub.close()
 	await settle()
@@ -141,5 +145,5 @@ func run():
 	await settle()
 	assert(adapter.canvas.get_child_count()==0 and adapter.pointers.is_empty() and not adapter.shown)
 	assert(adapter.display.render_target_update_mode==SubViewport.UPDATE_DISABLED and not paused)
-	print("PHYSICAL_PHONE_UI_PASS root=",root.get_visible_rect().size," texture=",adapter.display.size," live clock, projected taps, canceled drag, scroll, camera, fallback, no duplicate viewport/PhoneOS")
+	print("PHYSICAL_PHONE_UI_PASS window=",root.size," root=",root.get_visible_rect().size," texture=",adapter.display.size," live clock, projected taps, canceled drag, scroll, camera, fallback, no duplicate viewport/PhoneOS")
 	quit()

@@ -414,6 +414,10 @@ func _chapter_restore(id:String)->bool:
 	# campaign protections. Never restore db separately from the sector.
 	var before:=db.generation
 	if id.begins_with("mark."):
+		# A successful mark changes the checkpoint-bound offer token. If the
+		# same unchanged checkpoint was already written this tick, do not
+		# write it again or accept the same confirmation twice.
+		if not db.checkpoint.is_empty() and db.checkpoint.tick==db.tick and db.checkpoint.events==db.events and db.checkpoint.get("retired",{})==db.retired: return false
 		world.create_checkpoint()
 	elif id.begins_with("macro."):
 		world.restore_checkpoint()
@@ -537,8 +541,8 @@ func _physics_process(dt:float):
 	if not db: return
 	if atlas:
 		# A hand-held phone suppresses player controls but is not a time pause.
-		var hub=host.ui.hub
-		var live_phone:bool=hub.visible and hub.phone_live and hub.page=="phone" and not get_tree().paused
+		var hub=host.ui.hub if is_instance_valid(host.ui) else null
+		var live_phone:bool=is_instance_valid(hub) and hub.visible and hub.phone_live and hub.page=="phone" and not get_tree().paused
 		if host.ready_to_play and not host.smoke and (host.ui.menu=="" or live_phone) and not host.entering_morozov: _clock(dt)
 	elif not host.transit.opened and not host.leaving: _clock(dt)
 
