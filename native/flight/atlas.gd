@@ -2,8 +2,24 @@ extends RefCounted
 ## Atlas is a compact AABB scene. Sweep the whole displacement, including
 ## the courier's radius and head, before the existing rim and slide solver.
 static func sweep(game,from:Vector3,to:Vector3)->Vector3:
+	var target:=to
+	for contact in 3:
+		var hit:=_first(game,from,target)
+		if hit.is_empty(): return target
+		var axis:Vector3=hit[1]
+		game.vel=game.vel.slide(axis)
+		if axis.y>.5:
+			game.grounded=true
+			return hit[0]
+		# Consume the residual tangential displacement, even with constant
+		# thrust against the same facade. Otherwise descent stalls at the wall.
+		from=hit[0]+axis*.003
+		target=from+(target-hit[0]).slide(axis)
+	return from
+
+static func _first(game,from:Vector3,to:Vector3)->Array:
 	var limit:=from.distance_to(to)
-	if limit<.001: return to
+	if limit<.00001: return []
 	var direction:=(to-from)/limit
 	var stop:=Vector3.ZERO
 	for entry in game.city.solids:
@@ -27,10 +43,7 @@ static func sweep(game,from:Vector3,to:Vector3)->Vector3:
 		stop=Vector3.ZERO
 		stop[axis]=-signf(direction[axis])
 		limit=d
-	if stop==Vector3.ZERO: return to
-	game.vel=game.vel.slide(stop)
-	game.grounded=stop.y>.5
-	return from+direction*maxf(0.,limit-(0. if game.grounded else .006))
+	return [] if stop==Vector3.ZERO else [from+direction*limit,stop]
 
 static func height(game) -> float:
 	var p:Vector3=game.hero.position

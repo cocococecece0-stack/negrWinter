@@ -99,7 +99,7 @@ func handle_touch(event: InputEvent) -> bool:
 
 func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 	var scene = get_parent()
-	if scene.mission != null and scene.mission.completed and not scene.districts.active and not player.flight.enabled:
+	if scene.mission != null and scene.mission.completed and not scene.districts.active and not player.flight.enabled and pos.distance_to(screen*ACTIONS.WING)>overlay.diameter("WING")*.5:
 		var hud = scene.get_node("MissionHUD")
 		if hud.explore_label.get_global_rect().has_point(pos):
 			scene.transit.toggle()
@@ -120,6 +120,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		_move_stick(pos, screen)
 		return
 	for key in ACTIONS:
+		if key in ["WING","LID"] and not overlay.available(key): continue
 		if pos.distance_to(screen*ACTIONS[key])<=overlay.diameter(key)*.5:
 			if key in ["USE","REWIND","BREAK"]: overlay.sync()
 			if not overlay.available(key):

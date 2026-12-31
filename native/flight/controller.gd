@@ -94,6 +94,7 @@ func _advance(dt:float,v:Vector3,stick:Vector2,lift:float,boost:bool,dive:bool,l
 	var forward:=Vector3(-sin(heading),0.,-cos(heading))
 	var right:=forward.cross(Vector3.UP)
 	var air:=wind*(.85+gust*.15*sin(2.6*elapsed))*smoothstep(0.,7.,agl)
+	if landing: air*=smoothstep(1.,25.,agl)
 	var crosswind:=air.dot(right)
 	var relative:=v-air
 	var longitudinal:=relative.dot(forward)
@@ -108,7 +109,6 @@ func _advance(dt:float,v:Vector3,stick:Vector2,lift:float,boost:bool,dive:bool,l
 		sink=-minf(31.,1.5+agl*.75)
 		response=6.
 		thrust=42.
-		air*=smoothstep(1.,25.,agl)
 	elif dive and agl>8. and recovering<=0.:
 		phase="dive"
 		aim=46.
