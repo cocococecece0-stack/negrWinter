@@ -3,6 +3,7 @@ extends RefCounted
 const C=preload("res://native/core/causal_v4/contract.gd")
 const Pop=preload("population.gd")
 const Book=Pop.Book
+const Neighborhood=preload("neighborhood.gd")
 var pop:=Pop.new()
 var core
 var offers:={}
@@ -22,18 +23,7 @@ func card(m:Dictionary,tab:String,w:String,op:String,verb:String,title:String,bo
 	m.actions[target]=[verb]
 	offers[target]={"actor":w,"op":op,"verb":verb,"stage":stage,"amount":value,"causes":ids}
 func rumor(w:String)->String:
-	var who:Array=Book.PEOPLE[w]
-	for e in core.query_events({"kind":"report","visibility":"public","active":true},12):
-		var age:int=core.db.tick-e.tick
-		if age<0 or age>5*Pop.DAY: continue
-		if e.region_id==who[1] and age>=180: return "В сводке просили оставить проезд свободным. Бригада в пути."
-		for other in who[6]:
-			var friend:Array=Book.PEOPLE[other]
-			if e.region_id==friend[1] and age>=480: return "%s передаёт, что там перекрыт проезд. Что произошло, пока не знает."%friend[0]
-			if age<960: continue
-			for next in friend[6]:
-				if Book.PEOPLE[next][1]==e.region_id: return "Через знакомых дошло, что где-то задержали рейсы. Подробностей нет."
-	return ""
+	return Neighborhood.report(core,w).get("text","")
 func snapshot(ctx:Dictionary)->Dictionary:
 	offers={}
 	var m:={"slot":ctx.slot,"region_id":ctx.region_id,"timeline_id":str(core.db.generation),"revision":core.db.seq,"actions":{},"messages":[],"contacts":[],"events":[],"notes":[],"spark":[],"echo":[],"echo_open":false,"unread":0}
@@ -78,8 +68,8 @@ func snapshot(ctx:Dictionary)->Dictionary:
 		row(m,"events",id+".memory",p[0]+" · первая встреча",p[10] if visit.amount==1 else p[9])
 		if reply.is_empty(): card(m,"messages",w,"reply","reply",p[0],"Поблагодарить за разговор.","reply",1,[visit])
 		else: row(m,"messages",id+".day",p[0],Book.postcard(w,now/Pop.DAY))
-		var gossip:=rumor(w)
-		if gossip: row(m,"events",id+".news",p[0]+" · новость",gossip)
+		var gossip:=Neighborhood.report(core,w)
+		if gossip: row(m,"events",id+".news",p[0]+" · новость",gossip.text,{"account":gossip})
 		if w not in Book.PARTNERS or reply.is_empty(): continue
 		if pair.is_empty() and partner=="" and event(w,"friends").is_empty() and now-reply.tick>=Pop.DAY/4:
 			card(m,"spark",w,"pair","invite","Согласиться на свидание · "+p[0],"«Мне хочется видеть тебя не только как друга. Ты тоже этого хочешь?» Можно остаться друзьями.","pair",1,[reply],{"known":true,"adult":true,"consent":true,"romance_allowed":true})
@@ -97,6 +87,7 @@ func snapshot(ctx:Dictionary)->Dictionary:
 			var stage:int=age.get("amount",0)
 			row(m,"events",id+".album","Семейный альбом",Book.CHILD[stage])
 			if stage<3: card(m,"notes",w,"age","reply","Следующая глава семейного альбома","Перелистнуть к следующему возрасту. Изменится семейная история, не часы всего мира.","age",stage+1,[child,age])
+	Neighborhood.business(self,m,ctx)
 	for mem in core.db.archive:
 		var id:String=mem.target_ref
 		if not id.begins_with("life.") or not id.ends_with(".dinner"): continue
@@ -123,7 +114,11 @@ func request(input:Dictionary,ctx:Dictionary)->Dictionary:
 	c.participants=[target,opt.verb]
 	c.visibility="private"
 	if opt.stage=="dinner": c.merge({"visibility":"local","echo":true},true)
-	var ack:Dictionary=core.submit_command(c)
+	var ack:Dictionary
+	if opt.stage=="trade":
+		c.reversible=false
+		ack=core.complete_trade(c,"gift."+Neighborhood.TRADES[ctx.region_id][5])
+	else: ack=core.submit_command(c)
 	if ack.ok: reply.merge({"status":"accepted","event_id":ack.event_id},true)
 	else: reply.reason=ack.get("error","unknown")
 	return reply

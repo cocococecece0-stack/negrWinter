@@ -156,6 +156,24 @@ func submit_command(command:Dictionary)->Dictionary:
 	var previous:=_begin_write()
 	return _save_result(db.submit_command(command),previous)
 
+# Atomic receipt + local business credit + one unique memento. No separate
+# inventory writer, no reward on a replay, no second grant of a pinned object.
+func complete_trade(cmd:Dictionary,gift:String)->Dictionary:
+	if _writing or db.busy or world.incompatible_slot or world.has_meta("ticket_read_only") or world.batch_depth>0: return Ledger.fail("locked")
+	if not cmd.target_ref.ends_with(".trade") or cmd.kind!="choice" or cmd.region_id!=current_region(): return Ledger.fail("context")
+	var key:String=cmd.idempotency_key
+	var credit:=C.command("balance","shop."+cmd.region_id,cmd.region_id,key+".shop",1,["@0"],"all")
+	credit.visibility="private"
+	var bundle:=[cmd,credit]
+	if not db.anchors.has(gift):
+		var award:=C.command("item",gift,cmd.region_id,key+".gift")
+		award.visibility="private"
+		bundle.append(award)
+	var previous:=_begin_write()
+	var result:=db.transaction(bundle)
+	if result.ok: result.event_id=result.ids[0]
+	return _save_result(result,previous)
+
 func _begin_write()->Dictionary:
 	_writing=true
 	_pending.clear()
@@ -330,7 +348,7 @@ func echo_options()->Array:
 		if db.tick-event.tick>720:break
 		if not event.reversible:continue
 		var text:=""
-		if event.kind=="choice" and event.target_ref.begins_with("life.") and event.target_ref.get_extension() in ["reply","inv"]:
+		if event.kind=="choice" and event.target_ref.begins_with("life.") and event.target_ref.get_extension() in ["reply","inv","post","outing"]:
 			text="Вернуться к последнему ответу"
 		elif event.kind=="impact" and has_zone(event.target_ref) and eye().distance_to(visual_for(event.target_ref).global_position)<=5.6:
 			text="Отменить последнее повреждение"

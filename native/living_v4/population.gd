@@ -28,13 +28,30 @@ func _add(id:String,region:String,places:Array,start:int,end:int,edges:Array):
 	records[id]={"id":id,"region":region,"places":places,"start":start,"end":end,"edges":edges}
 	order.append(id)
 	region_index[region].append(id)
+const REFUGE={
+	"MOROZOV":["morozov.stop.0","пекарня","отогревается у печи"],
+	"AURELIA":["aurelia.plaza.1","верхняя галерея","ищет сухой проход"],
+	"XINHAI":["xinhai.pier.1","рыночный навес","пережидает ливень"],
+	"NOCTIS":["noctis.court.2","архив","прислушивается к бою часов"],
+	"CORRIDORS":["corridors.axis.00","пост","ждёт попутную машину"],
+	"ATLAS":["atlas.gate.0","Врата","прислушивается к ветру"]}
+static func shift(row:Dictionary,tick:int)->int:
+	var hour:=posmod(12+tick/(DAY/24),24)
+	var gap:=posmod(hour-int(row.start),24)
+	return 1 if gap<posmod(int(row.end)-int(row.start),24) else (2 if gap<14 else 0)
+
 func plan(id:String,tick:int,storms:Dictionary={})->Dictionary:
 	var row:Dictionary=records.get(id,{})
 	if row.is_empty(): return {}
-	var h:=posmod(12+tick/(DAY/24),24)
-	var gap:=posmod(h-int(row.start),24)
-	var where:=1 if gap<posmod(int(row.end)-int(row.start),24) else (2 if gap<14 and not storms.get(row.region,false) else 0)
-	return {"id":id,"region":row.region,"anchor":row.places[where],"activity":["home","work","rest"][where]}
+	var where:=shift(row,tick)
+	var refuge:Array=REFUGE[row.region]
+	var shelter:bool=storms.get(row.region,false) and where!=0
+	var echo:bool=row.region=="NOCTIS" and storms.get("chrono",false)
+	var mood:String=["отдыхает","занятие по душе","на прогулке"][where]
+	return {"id":id,"region":row.region,"anchor":refuge[0] if shelter or echo else row.places[where],
+		"activity":"shelter" if shelter else ["home","work","rest"][where],
+		"mood":"узнаёт знакомый звон" if echo else (refuge[2] if shelter else mood),
+		"place":refuge[1] if shelter or echo else "", "ticks_to_check":1800-tick%1800}
 func batch(tick:int,gen:int,storms:Dictionary={})->int:
 	if gen!=generation or tick<last_tick:
 		generation=gen

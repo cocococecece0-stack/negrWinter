@@ -19,8 +19,8 @@ func advance(db):
 	regional.clear()
 	for region in C.Regions.IDS:
 		regional[region]={"world_sec":db.tick/T,"fronts":0,"orders":0,"closures":0,
-			"delay":0,"reports":[],"service":[]}
-	for kind in ["order","closure","front","delay","report"]:
+			"delay":0,"reports":[],"service":[],"supply_count":0,"income":0}
+	for kind in ["order","closure","front","delay","report","balance"]:
 		for id in db.projections.get(kind,{}):
 			var p:Dictionary=db.projections[kind][id]
 			var e:Dictionary=db.by_id[p.last]
@@ -28,7 +28,16 @@ func advance(db):
 			match kind:
 				"front": r.fronts+=1
 				"closure": r.closures+=1
-				"delay": r.delay=maxi(r.delay,p.value)
+				"balance":
+					if id=="shop."+e.region_id: r.income=p.value
+				"delay":
+					r.delay=maxi(r.delay,p.value)
+					r.supply_count+=p.count
+					# Both the bakery and the workshop take deliveries via M-1.
+					# Count independent weather and road holds. Releasing either
+					# cannot open the counter while the other still applies.
+					if id.begins_with("corridors.") and e.region_id!="MOROZOV":
+						regional.MOROZOV.supply_count+=p.count
 				"order":
 					r.orders+=1
 					r.service.append(id)
