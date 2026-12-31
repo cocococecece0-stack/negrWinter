@@ -5,6 +5,8 @@ const DrivingHUD=preload("driving_hud.gd")
 const ICON := {"LOW":"down","LID":"use","VIEW":"look","JUMP":"jump","RUN":"run","BREAK":"hit","REWIND":"roll","SKY":"map","BAG":"bag","LOG":"book","PAUSE":"settings","USE":"use","CITY":"out","ATLAS":"map"}
 const Readout=preload("../interface/hud/readout.gd")
 const O=preload("../interface/options.gd")
+const Town=preload("../interface/geography.gd")
+const Geo=preload("../country/geo.gd")
 var hub=preload("../interface/hub.gd").new()
 var controller
 var scene
@@ -155,6 +157,52 @@ func _process(dt):
 		tick=.12
 		sync()
 
+# Map pins and saved address labels may contain raw X/Z. Preserve a named
+# destination when supplied; otherwise identify only matching surveyed POIs,
+# or the actual region (not an invented location).
+static func marker_title(label:String,point:Vector2,deck:int,world_space:bool,region:int) -> String:
+	var coords:=label.replace(" / "," ").replace("/"," ").split(" ",false)
+	var numeric:=coords.size()==2 and coords[0].is_valid_float() and coords[1].is_valid_float()
+	if world_space and not numeric and not label.strip_edges().is_empty(): return label
+	var frame:=Town.family(region)
+	if frame>=Geo.SHIFT.size(): return "Метка · Вне карты"
+	var world_point:=point if world_space else point+Geo.xz(Geo.SHIFT[frame])
+	if not Geo.WORLD.has_point(world_point): return "Метка · Вне карты"
+	var family:=Geo.inside(world_point)
+	if family<0: return "Метка · Межгород"
+	var local:=world_point-Geo.xz(Geo.SHIFT[family])
+	# The current neighbourhood already has its POIs; avoid generating the
+	# distant city survey inside this HUD paint for a restored coordinate pin.
+	if family==frame:
+		for item in Town.poi(family):
+			if item[1].distance_squared_to(local)<=1. and int(item[3])==deck:
+				return item[0]
+	return "Метка · "+Town.TITLES[family]
+
+static func metric(m:float) -> String:
+	return ("%d м"%roundi(m)) if m<1000. else ("%.1f км"%(m*.001)).replace(".",",")
+
+func goal_readout() -> Dictionary:
+	var label:String=chart.goal_name
+	var marker:bool=chart.pin.is_finite() or chart.overland.destination.is_finite()
+	var metres:float=chart.eye.distance_to(chart.target) if chart.target.is_finite() else INF
+	if chart.overland.destination.is_finite():
+		var point:Vector2=chart.overland.destination
+		label=marker_title(chart.overland.title,point,0,true,chart.region)
+		metres=Geo.xz(scene.districts.country.current()).distance_to(point)
+	elif chart.pin.is_finite():
+		label=marker_title("",chart.pin,chart.gps.floor_y,false,chart.region)
+		metres=chart.eye.distance_to(chart.pin)
+	var distance:=""
+	if not chart.route.is_empty(): distance=metric(chart.gps.metres)
+	elif is_finite(metres): distance="≈ "+metric(metres)
+	# A road closure is not replaced by a fictitious route distance.
+	if not chart.gps.why.is_empty() and not controller.player.flight.enabled and chart.route.is_empty() and marker:
+		# Retain the closure as context; approximate distance is explicitly direct.
+		if distance.is_empty(): distance=chart.gps.why
+		else: label+=" · "+chart.gps.why
+	return {"label":label,"distance":distance,"marker":marker}
+
 func _draw():
 	if not is_instance_valid(controller) or controller.finished or scene.mission==null: return
 	regions.clear()
@@ -172,7 +220,11 @@ func _draw():
 		return
 	Glass.field_disc(self,phone_rect.get_center(),phone_rect.size.x,"phone","",not phone_taps.is_empty())
 	case_box = Rect2()
-	if not scene.districts.country.driving() and not book.tip.is_empty():
+	var stream=controller.player.interior_world
+	var suppress:bool=stream!=null and stream.prompts_suppressed()
+	var interior_owns_hint:bool=stream!=null and stream.inside and stream.hint!=null and stream.hint.is_visible_in_tree()
+	var interior_action:bool=stream!=null and stream.inside and (interior_owns_hint or not chart.door.is_empty())
+	if not suppress and not interior_action and not book.tip.is_empty():
 		case_box = Rect2(safe.end-Vector2(293,319)*hud_unit(),Vector2(286,51)*hud_unit())
 		if mirror: case_box.position.x=safe.position.x+4
 		Glass.field_card(self,case_box,6,true)
@@ -195,11 +247,10 @@ func _draw():
 	var rr:=83.*u
 	var cp:=p+Vector2.ONE*(rr+5.)
 	chart.draw(self,cp,rr,chart.eye,chart.span)
-	var distance := "" if not chart.target.is_finite() else "%d м"%roundi(chart.eye.distance_to(chart.target))
-	if chart.target.is_finite():
-		distance = chart.gps.why if chart.route.is_empty() else "%d м"%roundi(chart.gps.metres)
+	var goal:=goal_readout()
+	var distance:String=goal.distance
 	var label := chart.chapter
-	var subtitle := chart.goal_name
+	var subtitle:String=goal.label
 	var title := O.tr2("Курьер   ·   ","Courier   ·   ")+Glass.Words.ui(label)
 	var progress: float = (scene.mission.stage+1)/4.
 	if scene.districts.active:
@@ -229,7 +280,7 @@ func _draw():
 		draw_rect(bar,Color("465159"))
 		bar.size.x*=clampf(progress,0.,1.)
 		draw_rect(bar,Glass.GOLD)
-		Readout.field_goal(self,stats+Vector2(0,54),cardw,"Сюжет",subtitle,distance.strip_edges().trim_prefix("·").strip_edges() if distance!="" else "")
+		Readout.field_goal(self,stats+Vector2(0,54),cardw,"Метка" if goal.marker else "Сюжет",subtitle,distance.strip_edges().trim_prefix("·").strip_edges() if distance!="" else "")
 		Glass.field_stick(self,stick_pos,controller.stick_radius(size),controller.stick,controller.player.touch_sprint)
 	for key in controller.ACTIONS:
 		if key=="ATLAS": continue
@@ -266,7 +317,7 @@ func _draw():
 		if key=="LID": caption=chart.cover.get_slice(" ",0)
 		if key=="USE":
 			if "Поговорить" in chart.door: icon="talk"
-			caption=chart.door.get_slice(" · ",0)
+			caption="" if interior_owns_hint else chart.door.get_slice(" · ",0)
 		Glass.field_disc(self,pos,diameter(key),icon,caption,touched or key=="LOW" and controller.player.crouched,key=="USE")
 
 # Driving controls use the same actual TouchControls finger ownership,

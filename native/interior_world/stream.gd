@@ -80,7 +80,19 @@ func _shelter(covered: bool):
 	snow.particles.visible = not covered
 	snow_hidden = covered
 
+# Presentation only: interior streaming, sound, state and interactions still
+# run normally. Hide an old notification as soon as transport takes control.
+func prompts_suppressed() -> bool:
+	if player.flight.enabled or player.driver or player.passenger: return true
+	var city=demo.districts
+	if city==null: return false
+	if city.country.driving() or city.bus.riding or city.country.rail.riding: return true
+	if city.xinhai and city.canal.riding: return true
+	if city.night_city and city.night_city.tower and city.night_city.tower.riding: return true
+	return city.aurelia and city.chapter.direction!=0
+
 func _physics_process(dt: float):
+	if hint and prompts_suppressed(): hint.hide()
 	if resume_pending:
 		resume_pending=false
 		_resume_visit()
@@ -150,6 +162,9 @@ func _feedback():
 	elif hint: hint.hide()
 
 func _display(text: String):
+	if prompts_suppressed():
+		if hint: hint.hide()
+		return
 	if not hint:
 		var hud = demo.get_node_or_null("MissionHUD")
 		if not hud: return
