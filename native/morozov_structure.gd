@@ -20,7 +20,11 @@ var base_material := StandardMaterial3D.new()
 var damaged_material := StandardMaterial3D.new()
 var kit := preload("res://native/morozov_structural_kit.gd").new()
 
+func _connect_effects():
+	preload("core/causal_v4/zone.gd").bind_impacts(get_parent().get_node_or_null("CausalWorld"))
+
 func build(state_manager: Node) -> void:
+	_connect_effects.call_deferred()
 	world = state_manager
 	rng.seed = 2237
 	base_material.albedo_color = Color(0.63, 0.66, 0.69)
@@ -113,8 +117,8 @@ func _spawn_debris(id: String) -> void:
 			if is_instance_valid(oldest):
 				oldest.queue_free()
 		# Older visible fragments settle when the active physics budget is full.
-		if bodies.size()>=24:
-			var settled:RigidBody3D=bodies[bodies.size()-24]
+		if bodies.size()>=18:
+			var settled:RigidBody3D=bodies[bodies.size()-18]
 			if is_instance_valid(settled):
 				settled.freeze=true
 				settled.collision_layer=0
