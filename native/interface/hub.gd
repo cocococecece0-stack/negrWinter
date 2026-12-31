@@ -12,6 +12,7 @@ var field:=false
 var host
 var game
 var preview
+var surface
 var safe:=Rect2()
 var map_start:=Vector2.ZERO
 var map_center:=Vector2.ZERO
@@ -160,7 +161,14 @@ func open(next:String):
 		go("world")
 	else: go(next)
 
+func release_surface():
+	if surface:
+		surface.dispose()
+		surface=null
+		background.color=Color("121417eb")
+
 func close():
+	release_surface()
 	if preview:
 		preview.dispose()
 		preview=null
@@ -186,6 +194,7 @@ func option(key:String,rect:Rect2,text:String,active:=false):
 	Glass.action(self,key,rect,text,active)
 
 func _draw():
+	if surface: return
 	if preview:
 		regions.clear()
 		preview.draw(self)
@@ -221,10 +230,20 @@ func add(key:String,a:String,b:String,highlight:=false):
 	grid.add_child(btn)
 
 func go(next:String):
+	release_surface()
 	if preview:
 		preview.dispose()
 		preview=null
 	for node in [title,sub,grid,foot]: node.visible=next!="world"
+	if next=="settings":
+		page=next
+		captured.clear()
+		for node in [title,sub,grid,foot]: node.hide()
+		surface=preload("settings/workbench.gd").new()
+		surface.mount(self,"general")
+		queue_redraw()
+		screen_changed.emit(page)
+		return
 	if next=="world":
 		from_map=page
 		page=next
@@ -285,17 +304,6 @@ func go(next:String):
 			sub.text=O.tr2("Восстановление займёт свободный слот. Оригинал сохранится.","Restore to a free slot and keep the original files.")
 			if S.vacant()>=0: add("copy","Восстановить копию","Restore a copy",true)
 			else: foot.text=O.tr2("Нет места для копии","No free slot for a copy")
-		"settings":
-			title.text=O.tr2("Настройки","Settings")
-			add("picture","Графика","Display")
-			add("controls","Управление","Controls")
-			add("access","Доступность и звук","Accessibility & audio")
-			add("lesson","Тренировка","Practice")
-		"picture","access","controls": settings()
-		"trial":
-			title.text=O.tr2("Оставить настройки?","Keep display changes?")
-			add("apply","Сохранить","Keep",true)
-			add("undo","Вернуть","Revert")
 		"lesson": lesson()
 		"journal":
 			title.text=O.tr2("Журнал кампании","Campaign journal")
@@ -323,69 +331,16 @@ func summary(rec:Dictionary) -> String:
 	var stamp:=Time.get_datetime_string_from_unix_time(rec.time,true).left(16)
 	return "%s  /  %02d   ·   %s UTC"%[rec.city,rec.stage+1,stamp]+("  ↶" if rec.state=="backup" else "")
 
-func settings():
-	var v:=O.values
-	var q:int=v.quality
-	if q<0: q=preload("../morozov_visual_profile.gd").selected() if field else game.quality
-	var keys:=[]
-	match page:
-		"picture":
-			title.text=O.tr2("Изображение","Display")
-			var ultra:=RenderingServer.get_current_rendering_method()=="forward_plus"
-			keys=[["quality","Профиль","Preset",["Баланс","Ultra" if ultra else "Высокий","Быстро"][q] if not v.language else ["Balanced","Ultra" if ultra else "High","Low"][q]],
-				["fps","Кадры/с","Frame cap",str(O.RATE[v.fps]) if v.fps else O.tr2("Авто","Auto")],
-				["render","Масштаб профиля","Resolution multiplier",str(roundi(O.RES[v.render]*100))+"%"]]
-			sub.text=RenderingServer.get_current_rendering_method()+"   /   "+O.tr2("Возврат через 12 секунд без подтверждения","Reverts after 12 seconds without confirmation")
-		"access":
-			title.text=O.tr2("Доступность","Accessibility")
-			keys=[["language","Язык меню","Menu language",["RU","EN"][v.language]],["audio","Общий звук","Master",str(v.audio*25)+"%"],["contrast","Контраст","Contrast"],["subtitle","Текст диалога","Dialogue size",str([19,23,28][v.subtitle])+" px"],["calm","Снизить движение","Reduce motion"],["accent","Акцент","Accent",str(v.accent+1)]]
-			if OS.has_feature("mobile"): keys.append(["haptic","Вибрация","Haptics"])
-		"controls":
-			title.text=O.tr2("Управление","Controls")
-			grid.columns=3
-			keys=[["x","Обзор X","Look X",str(O.AXES[v.x])],["y","Обзор Y","Look Y",str(O.AXES[v.y])],["invert","Инверсия Y","Invert Y"],["heading","По курсу","Heading up"],["layout","Группа действий","Action cluster",str(v.layout+1)],["analog","Аналоговый руль","Analog steering"]]
-			var pref:=ConfigFile.new()
-			pref.load(O.INPUT)
-			for item in [["stick_on_right","Левша","Left hand",0],["size","Размер","Size",1],["alpha","Видимость","Opacity",2]]:
-				var value:=int(pref.get_value("touch",item[0],item[3]))
-				add(item[0],item[1]+"  ·  "+str(value+1),item[2]+"  ·  "+str(value+1))
-	for k in keys:
-		var tail:String=str(k[3]) if k.size()>3 else (O.tr2("Да","On") if v[k[0]] else O.tr2("Нет","Off"))
-		add(k[0],k[1]+"  ·  "+tail,k[2]+"  ·  "+tail)
-	if page=="controls": add("reset","Сброс управления","Reset controls")
-
-func preferences(key:String):
-	var cfg:=ConfigFile.new()
-	cfg.load(O.INPUT)
-	for item in ["size","alpha","stick_on_right","sensitivity"]:
-		var d:=0 if item=="stick_on_right" else (2 if item=="alpha" else 1)
-		var n:=int(cfg.get_value("touch",item,d))
-		if key=="reset": n=d
-		elif key==item: n=(n+1)%(2 if item=="stick_on_right" else 3)
-		cfg.set_value("touch",item,bool(n) if item=="stick_on_right" else n)
-	if cfg.save(O.INPUT)!=OK:
-		notice=O.tr2("Ошибка записи","Write failed")
-		return
-	var view=host if field else host.touch
-	if view:
-		view.pref=cfg
-		view.scale_id=int(cfg.get_value("touch","size"))
-		if field:
-			host.mirror=bool(cfg.get_value("touch","stick_on_right"))
-			host.sense=cfg.get_value("touch","sensitivity")
-			host.alpha_id=cfg.get_value("touch","alpha")
-		else:
-			view.stick_on_right=bool(cfg.get_value("touch","stick_on_right"))
-			view.sensitivity=cfg.get_value("touch","sensitivity")
-			view.opacity_id=cfg.get_value("touch","alpha")
-		view.layout()
-
 func apply():
 	O.apply(game,field)
+	theme=preload("theme/graphite.gd").make(O.values.contrast,O.values.text_scale)
 	if field:
+		host.mirror=bool(O.values.left)
 		host.chart.heading_up=bool(O.values.heading)
 		host.layout()
-	elif host.touch: host.touch.layout()
+	elif host.touch:
+		host.touch.stick_on_right=bool(O.values.left)
+		host.touch.layout()
 	settings_applied.emit(O.values.duplicate())
 
 func revert():
@@ -394,6 +349,7 @@ func revert():
 	apply()
 
 func _process(dt):
+	if surface: return
 	if preview: preview.pad_tick(self,dt)
 	if not visible and not field and host and host.menu=="pause" and game.ready_to_play and not game.smoke:
 		open("pause")
@@ -445,23 +401,6 @@ func choose(key:String):
 	if key.begins_with("event"):
 		objective_requested.emit(feed.journal[int(key.substr(5))].id)
 		return
-	if key in O.DEFAULT:
-		before=O.values.duplicate()
-		if before.quality<0 and page=="picture":
-			before.quality=preload("../morozov_visual_profile.gd").selected() if field else game.quality
-		var val:int=O.values[key]
-		if val<0: val=preload("../morozov_visual_profile.gd").selected() if field else game.quality
-		O.values[key]=(val+1)%O.maximum(key)
-		apply()
-		if page=="picture":
-			trial=12.
-			go("trial")
-		else:
-			if not O.persist():
-				revert()
-				notice=O.tr2("Ошибка записи","Write failed")
-			go(page)
-		return
 	match key:
 		"copy":
 			var new_id:=S.recover(S.inspect(slot_id))
@@ -473,17 +412,6 @@ func choose(key:String):
 		"save":
 			game.save_game()
 			foot.text=O.tr2("Сохранено","Saved") if S.error=="" else S.error
-		"apply","undo":
-			if key=="undo" or not O.persist(): revert()
-			trial=0.
-			go("picture")
-		"reset","size","alpha","stick_on_right":
-			if key=="reset":
-				for k in ["x","y","invert","heading","layout","analog"]: O.values[k]=O.DEFAULT[k]
-				O.persist()
-			preferences(key)
-			apply()
-			go(page)
 		"log","map":
 			close()
 			host.toggle(key)
@@ -565,6 +493,9 @@ func browse(event):
 
 func _input(event):
 	if not visible: return
+	if surface:
+		if surface.handle(event): get_viewport().set_input_as_handled()
+		return
 	if preview:
 		browse(event)
 		return
@@ -601,6 +532,7 @@ func _input(event):
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		captured.clear()
+		if surface: surface.suspend()
 		if preview: preview.dismiss()
 		training_id=-1
 		if trial>0:
