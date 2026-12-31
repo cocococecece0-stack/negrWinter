@@ -990,7 +990,7 @@ func move(dt):
 		forward=flight.camera_basis(dt,InterfaceOptions.values.calm,chase.look_offset)
 		cam.basis=forward
 	var size:Vector2=get_viewport().get_visible_rect().size
-	var offset = forward * (Vector3(.09,.12,flight.arm(dt,size.aspect())) if flying else Vector3(.85,.91,4.45))
+	var offset = forward * (flight.chase_offset(dt,size.aspect()) if flying else Vector3(.85,.91,4.45))
 	var end = base + offset
 	end.y = maxf(end.y, .34)
 	for entry in city.solids:

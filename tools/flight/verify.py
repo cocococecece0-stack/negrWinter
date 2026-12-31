@@ -16,6 +16,7 @@ def jobs():
             yield f"m{rate}_{zone}", "pilot", rate, zone, []
         for zone in (0, -1):
             yield f"c{rate}_{zone}", "cycles", rate, zone, []
+            yield f"p{rate}_{zone}", "posture", rate, zone, []
         yield f"touch{rate}", "touch", rate, 0, []
     for zone in (-1, 0, 8, 9, 10):
         yield f"save{zone}", "restore", 30, zone, []
