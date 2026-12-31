@@ -1,5 +1,6 @@
 extends Node2D
 const Readout=preload("interface/hud/readout.gd")
+const DrivingHUD=preload("mobile/driving_hud.gd")
 
 # Coordinates are in stretched canvas units. No simulated mouse events.
 const Glass = preload("mobile/skin.gd")
@@ -9,6 +10,8 @@ const LOCK:=-15
 const STORY:=-17
 const ENDING:=-18
 const WORLD_MAP:=-19
+const RADIO:=-20
+var drive_layout:={}
 var gestures:={}
 const PARK:=-11
 const STEER:=-12
@@ -139,19 +142,14 @@ func refresh():
 			drive.reverse = false
 			reset()
 			radar.source = Vector2.INF
-		var sc: float = button_scale()
-		var d := maxf(86.,98.*sc)
 		var y: float = inset_top
 		var l: float = inset
 		modulate.a = opacity()
 		radar.avenue(game)
 		if driving:
-			add(WORLD_MAP,"Карта мира",l+218,y,86,86)
-			add(KEY_ESCAPE,"Пауза",l+312,y,86,86)
-			add(REAR,"",l+406,y,86,86)
-			add(KEY_L,"Дальний" if game.car.high_beam else "Ближний",l+500,y,123,86)
-			add(KEY_N,"Телефон",l+502,y+96,86,86)
-			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
+			_refresh_drive()
+			queue_redraw()
+			return
 		else:
 			var u:=hud_unit()
 			for i in 4:
@@ -159,27 +157,11 @@ func refresh():
 			# Phone is a separate, smaller shortcut. The four reference nav icons never wrap.
 			add_disc(KEY_N,"Телефон",Vector2(right-29.*u,y+98.*u),47.*u)
 			add_disc(KEY_ESCAPE,"Пауза",Vector2(right-91.*u,y+98.*u),47.*u)
-		if driving: add(KEY_M,"",l+3,y+3,200,200)
-		else:
-			var rc:=radar_center()
-			var rr:=radar_radius()
-			add(KEY_M,"",rc.x-rr,rc.y-rr,2.*rr,2.*rr)
+		var rc:=radar_center()
+		var rr:=radar_radius()
+		add(KEY_M,"",rc.x-rr,rc.y-rr,2.*rr,2.*rr)
 		var first := buttons.size()
-		if driving:
-			center = Vector2(l+134,bottom-78)
-			if O.values.analog:
-				add(STEER,"",l,bottom-142,259,142)
-			else:
-				add(KEY_LEFT,"",l,bottom-142,121,142)
-				add(KEY_RIGHT,"",l+138,bottom-142,121,142)
-			add(PARK,"P",l+147,bottom-256,d,d)
-			add(KEY_H,"",l+12,bottom-256,d,d)
-			add(KEY_X,"Ручник",l+264,bottom-256,114,d)
-			add(GAS,"",right-d,bottom-d*1.73,d,d*1.73)
-			add(KEY_SPACE,"Тормоз",right-d*2.56,bottom-d,d*1.43,d)
-			add(KEY_C,"",right-d*2.36,bottom-d*2.16,d,d)
-			if absf(game.car.velocity)<=.12: add(GEAR,"D" if drive.reverse else "R",l+272,bottom-d,d,d)
-		else:
+		if not driving:
 			var u:=hud_unit()
 			var k:=u*button_scale()
 			var base:=Vector2(right,bottom)
@@ -216,9 +198,6 @@ func refresh():
 				var rect: Rect2 = buttons[i][0]
 				rect.position.x = l+right-rect.end.x
 				buttons[i][0] = rect
-			if driving and not O.values.analog:
-				buttons[first][1]=KEY_RIGHT
-				buttons[first+1][1]=KEY_LEFT
 	else:
 		modulate.a = 1.
 		var a = box_origin
@@ -238,6 +217,37 @@ func refresh():
 			add(KEY_7, "Баня Pacific", a.x + 476, a.y + 480, 162, 86, cyan)
 			add(KEY_8, "Морозов", a.x + 646, a.y + 480, 166, 86, amber)
 	queue_redraw()
+
+func _drive_keys()->Dictionary:
+	return {"MAP":KEY_M,"LEFT":KEY_LEFT,"RIGHT":KEY_RIGHT,"STEER":STEER,"BRAKE":KEY_SPACE,
+		"GAS":GAS,"VIEW":KEY_C,"RADIO":RADIO,"EXIT":KEY_E,"WORLD":WORLD_MAP,"PAUSE":KEY_ESCAPE,
+		"PHONE":KEY_N,"REAR":REAR,"BEAM":KEY_L,"HORN":KEY_H,"DIR":GEAR,"PARK":PARK,"HAND":KEY_X}
+
+func _refresh_drive():
+	var safe:=Rect2(Vector2(inset,inset_top),Vector2(size.x-inset-inset_right,size.y-inset_top-inset_bottom))
+	drive_layout=DrivingHUD.layout(safe,stick_on_right,bool(O.values.analog),true,O.scale(),O.values.layout)
+	var keys:=_drive_keys()
+	var labels:={"BRAKE":"Тормоз","GAS":"Газ","VIEW":"Камера","RADIO":"Радио","EXIT":"Выйти",
+		"WORLD":"Карта мира","PAUSE":"Пауза","PHONE":"Телефон","BEAM":"Дальний" if game.car.high_beam else "Ближний",
+		"DIR":"D" if drive.reverse else "R","PARK":"P","HAND":"Ручник"}
+	for key in drive_layout.boxes:
+		var rect:Rect2=drive_layout.boxes[key]
+		add(keys[key],labels.get(key,""),rect.position.x,rect.position.y,rect.size.x,rect.size.y)
+	if drive_layout.boxes.has("STEER"): center=drive_layout.boxes.STEER.get_center()
+
+func _draw_drive():
+	var keys:=_drive_keys()
+	var held_keys:={}
+	for key in drive_layout.boxes: held_keys[key]=held(keys[key])
+	held_keys.PARK=parking
+	var owner=DrivingHUD.audio(game)
+	var stopped:bool=absf(game.car.velocity)<=.12
+	DrivingHUD.draw(self,drive_layout,radar,game.car,{
+		"held":held_keys,"steer":pad.x,"reverse":drive.reverse,"beam":game.car.high_beam,
+		"station":owner.station if owner else -1,
+		"disabled":{"RADIO":not owner,"EXIT":car_action().is_empty() or held(GAS),"DIR":not stopped or held(GAS)},
+		"exit_hint":"Дверь открыта" if game.car.swinging else ("Остановитесь для выхода" if not stopped else ("Отпустите газ" if held(GAS) else "Нет места для выхода"))
+	})
 
 func task():
 	return Readout.objective(game)
@@ -276,6 +286,12 @@ func handle(e):
 						if not game.flying and not game.car.occupied and game.stage==tap[2]:
 							if key==ENDING: ui.hub.open("outcome")
 							else: ui.story_action(game.stage)
+						update_state()
+						return
+					if key in [KEY_C,RADIO,KEY_E]:
+						if driving and is_instance_valid(game.car) and game.car.occupied:
+							if key==RADIO: DrivingHUD.cycle_radio(game)
+							elif key!=KEY_E or not car_action().is_empty() and not held(GAS): game.command(key)
 						update_state()
 						return
 					if key==WORLD_MAP: ui.hub.open("world")
@@ -317,7 +333,7 @@ func handle(e):
 			var action = b[1]
 			O.feedback()
 			hands[e.index] = action
-			if action in [WORLD_MAP,KEY_N,KEY_I,KEY_J,KEY_F2,STORY,ENDING]:
+			if action in [WORLD_MAP,KEY_N,KEY_I,KEY_J,KEY_F2,STORY,ENDING] or driving and action in [KEY_C,RADIO,KEY_E]:
 				taps[e.index]=[e.position,true,game.stage]
 			elif action == KEY_M:
 				atlas_presses[e.index] = e.position
@@ -329,7 +345,7 @@ func handle(e):
 				parking=not parking
 				pedals()
 			elif driving and action==STEER:
-				steering=clampf((e.position.x-center.x)/102.,-1.,1.)
+				steering=DrivingHUD.slider(drive_layout.boxes.STEER,e.position)
 				pedals()
 			elif driving and action in [KEY_LEFT,KEY_RIGHT,GAS,KEY_SPACE,KEY_X]:
 				if action==GAS: parking=false
@@ -368,7 +384,7 @@ func handle(e):
 				hands[e.index] = -3
 		var mode = hands.get(e.index, 0)
 		if mode==STEER:
-			steering=clampf((e.position.x-center.x)/102.,-1.,1.)
+			steering=DrivingHUD.slider(drive_layout.boxes.STEER,e.position)
 			pedals()
 			queue_redraw()
 		if mode == -2:
@@ -407,21 +423,12 @@ func _draw():
 	if ui.menu!="":
 		for b in buttons: menu_button(b[0],b,held(b[1]))
 		return
-	var top := Vector2(inset,inset_top)
-	radar.draw(self,top+Vector2(103,103) if driving else radar_center(),100. if driving else radar_radius(),radar.eye,radar.span)
 	if driving:
-		if radar.pin.is_finite():
-			var distance:=preload("interface/atlas.gd").metres(radar.route)
-			var label:=O.tr2("Нет доступного пути","No accessible route") if radar.route.is_empty() else "GPS   ·   %d м"%roundi(distance)
-			Glass.panel(self,Rect2(top+Vector2(218,100),Vector2(278,66)))
-			Glass.text(self,top+Vector2(230,133),label,255,18,O.accent(),true)
-		var right: float = size.x-inset_right
-		var g := Vector2(right-76,inset_top+166)
-		Glass.gauge(self,g,game.car.velocity,drive.reverse)
-		if car_action().is_empty():
-			Glass.panel(self,Rect2(right-252,inset_top,252,72))
-			Glass.text(self,Vector2(right-252,inset_top+36),"Дверь открыта" if game.car.swinging else ("Остановись для выхода" if absf(game.car.velocity)>.12 else "Нет места для выхода"),252,18,Glass.PEARL,true)
-	else:
+		_draw_drive()
+		return
+	var top := Vector2(inset,inset_top)
+	radar.draw(self,radar_center(),radar_radius(),radar.eye,radar.span)
+	if not driving:
 		var u:=hud_unit()
 		Glass.field_stick(self,center,96.*u*button_scale(),pad,sprint_latched)
 		var sign_x:float=-1. if stick_on_right else 1.
@@ -453,39 +460,6 @@ func _draw():
 					if key==KEY_V: id="fold"
 				Glass.field_disc(self,p,rect.size.x,id,b[2],down or key==LOCK and is_instance_valid(game.focus.locked),primary)
 			continue
-		if key in [WORLD_MAP,KEY_N,KEY_I,KEY_J,KEY_F2,KEY_ESCAPE,KEY_M]:
-			Glass.tile(self,p,"map" if key==WORLD_MAP else "phone" if key==KEY_N else ("settings" if key==KEY_F2 else ICON[key]),b[2],down)
-			continue
-		if key==LOCK:
-			Glass.disc(self,p,rect.size.x*.94,"",down or is_instance_valid(game.focus.locked))
-			for i in 4:
-				draw_arc(p,rect.size.x*.186,i*PI*.5+.19,(i+1)*PI*.5-.19,10,Glass.PEARL,2.8,true)
-			draw_circle(p,4.,Glass.GOLD)
-		elif key in [STORY,ENDING,KEY_F]:
-			Glass.disc(self,p,rect.size.x*.95,"",down,true)
-			Glass.text(self,p-Vector2(44,0),b[2],88,17,Glass.GOLD,true)
-		elif game.flying and not driving and key in [KEY_SPACE,KEY_Z,KEY_V]:
-			var label:String={KEY_SPACE:"Пикировать",KEY_Z:"Посадка",KEY_V:"Сложить"}[key]
-			Glass.disc(self,p,rect.size.x*.94,"",down,key==KEY_SPACE)
-			Glass.icon(self,"down" if key!=KEY_V else "wing",p-Vector2(0,11),rect.size.x*.37,Glass.GOLD)
-			Glass.text(self,p+Vector2(-rect.size.x*.5,17),label,rect.size.x,15,Glass.PEARL,true)
-		elif key==REAR:
-			Glass.disc(self,p,81,"",down)
-			draw_texture_rect(preload("interface/symbols.gd").get_icon("REAR"),Rect2(p-Vector2(24,24),Vector2(48,48)),false,O.accent() if down else Glass.PEARL)
-		elif key==STEER:
-			Glass.panel(self,rect.grow(-4))
-			draw_line(p-Vector2(103,0),p+Vector2(103,0),Glass.PEARL,3.)
-			draw_circle(p+Vector2(103*pad.x,0),32,O.accent())
-		elif key==PARK:
-			Glass.panel(self,rect.grow(-4),parking,42)
-			Glass.text(self,p-Vector2(38,0),"(P)",76,27,Glass.GOLD if parking else Glass.PEARL,true)
-		elif driving and key in [KEY_SPACE,GAS]:
-			Glass.pedal(self,rect,key==GAS,down)
-		elif key in [KEY_Y,-1,KEY_E,GEAR,KEY_X,KEY_L]:
-			Glass.panel(self,rect.grow(-4),key==KEY_E or down,19)
-			if key==KEY_E: Glass.icon(self,"out" if driving else "car",p-Vector2(rect.size.x*.36,0),38)
-			Glass.text(self,rect.position+Vector2(35 if key==KEY_E else 0,rect.size.y*.5),b[2],rect.size.x-(38 if key==KEY_E else 0),20,Glass.PEARL,true)
-		else: Glass.disc(self,p,minf(rect.size.y,rect.size.x)*.94,ICON[key],down,key==KEY_SPACE)
 
 func draw_flight(top:Vector2):
 	var u:=hud_unit()

@@ -9,8 +9,8 @@ const OPS:={"use":"Использовать","equip":"Надеть","read":"Пр
 const EMPTY:={
 	"pocket":"Найденные и полученные вещи появятся здесь.",
 	"clues":"Найденные письма и улики будут собраны здесь.",
-	"clothing":"В текущем мире нет доступного гардероба с выбором одежды.",
-	"trunk":"Доступный багажник не подключён. Вещи из машины здесь не отображаются."
+	"clothing":"Откройте примерку текущего Курьера и действующий каталог одежды.",
+	"trunk":"Откройте осмотр находящегося рядом автомобиля. Записи груза доступны отдельно."
 }
 var ports:=P.new()
 var stream:Array=[]
@@ -226,7 +226,8 @@ func inspector(r:Rect2):
 	var badge:=text(tag,Rect2(header+Vector2(0,63),Vector2(body.size.x,53)),17,T.GOLD,true)
 	badge.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	badge.max_lines_visible=2
-	var buttons_height:=158. if entry else 4.
+	var shortcut:=active in ["clothing","trunk"]
+	var buttons_height:=158. if entry else (61. if shortcut else 4.)
 	var words:String=EMPTY[active] if entry.is_empty() else str(entry.get("body",""))
 	if entry.is_empty() and active=="trunk" and ports.model.get("near_trunk",false):words="В багажнике нет вещей."
 	if entry and Art.gift_id(entry)!="":words=str(entry.title)+"\n\n"+words
@@ -243,7 +244,10 @@ func inspector(r:Rect2):
 	detail.position=header+Vector2(0,121)
 	detail.size=Vector2(body.size.x,maxf(35.,body.size.y-121-buttons_height))
 	detail.text=words
-	if entry.is_empty():return
+	if entry.is_empty():
+		if shortcut:
+			button("equipment/"+active,"Открыть гардероб" if active=="clothing" else "Открыть гараж",Rect2(body.position.x,body.end.y-52,body.size.x,52),true)
+		return
 	if pending!="":
 		button("cancel","Отмена",Rect2(body.position.x,body.end.y-102,body.size.x,47))
 		button("confirm","Подтвердить",Rect2(body.position.x,body.end.y-49,body.size.x,49),true)
@@ -275,6 +279,9 @@ func send(kind:String,target:String,confirmed:=false):
 
 func choose(id:String):
 	if id=="back": back();return
+	if id.begins_with("equipment/"):
+		h.go("wardrobe" if id.ends_with("clothing") else "garage")
+		return
 	if id.begins_with("app/"):
 		switch_tab(id.substr(4))
 		return
