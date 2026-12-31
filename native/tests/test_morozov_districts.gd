@@ -126,7 +126,7 @@ func _run():
 			var retail: bool = i==8 and batch is MeshInstance3D and batch.has_meta("retail")
 			if retail:
 				assert(batch.mesh in city.chapter.art.podium.stock.values())
-				assert(batch.material_override==city.chapter.art.lobby)
+				assert(_source(batch)==city.chapter.art.lobby)
 			if retail or (i!=8 and batch is MeshInstance3D and batch.mesh in city.fronts.cache.values()):
 				corners += 1
 				assert(batch.mesh.get_surface_count()==1)
@@ -146,14 +146,14 @@ func _run():
 				continue
 			if i == 8 and str(batch.name) in city.chapter.street.PROPS:
 				assert(batch.multimesh.mesh == city.chapter.street.meshes[str(batch.name)])
-				assert(batch.material_override == city.chapter.street.finishes[str(batch.name)])
+				assert(_source(batch) == city.chapter.street.finishes[str(batch.name)])
 				furniture += 1
 				continue
 			batches += 1
 			if i==8:
 				# PR71 draws the combined stream once. Only shell shadows stay on tiles.
 				var art = city.chapter.art
-				var mat: Material = batch.material_override
+				var mat: Material = _source(batch)
 				assert(mat==art.street or mat==art.wall)
 				var shell: bool = mat==art.wall
 				var stream: MultiMesh = art.streets.groups[mat]
@@ -164,12 +164,12 @@ func _run():
 				for section in tile.get_meta("street_sections"):
 					if section.material==mat: packed += section.packed.size()
 				assert(packed==batch.multimesh.instance_count*(16 if shell else 20))
-			elif batch.material_override == city.basic:
+			elif _source(batch) == city.basic:
 				assert(batch.multimesh.use_custom_data)
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			else:
 				assert(batch.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-				assert(batch.material_override == (city.masonry if i in [1,2,3,6] else city.tower_material))
+				assert(_source(batch) == (city.masonry if i in [1,2,3,6] else city.tower_material))
 		assert(batches == 2)
 		assert(service==(corners if i<8 else 0))
 		assert(corners==(2 if i in [3,7] else 4))
@@ -241,3 +241,17 @@ func _run():
 	clean()
 	print("PASS: district texture bindings, two base batches and three Aurelia prop batches, eight districts, touch map, streaming seam, relays, saved unlock and Aurelia return")
 	quit(0)
+
+# RenderV4 keeps the authored surface and installs one climate variant.
+# Verify both ends of its actual binding rather than guessing by shader name.
+func _source(node:GeometryInstance3D)->Material:
+	var library=demo.get_node("RenderV4").library
+	var id:=node.get_instance_id()
+	for link in library.links.get(id,[]):
+		if link[1]!=-1: continue
+		var entry:Dictionary=library.entries[link[0]]
+		assert(entry.refs>0 and entry.mat==node.material_override)
+		assert(link[0]==entry.src.get_instance_id() and entry.src==link[2])
+		assert(entry.src!=entry.mat and not entry.domain.is_empty())
+		return entry.src
+	return node.material_override
