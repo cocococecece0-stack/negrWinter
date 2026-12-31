@@ -5,7 +5,7 @@ const S=preload("../session.gd")
 const APPS:={"messages":"Сообщения","spark":"Искра","gallery":"Камера","nav":"Навигатор","radio":"Радио","notes":"Досье","echo":"Эхо"}
 const BAG:={"pocket":"При себе","clues":"Улики и письма","clothing":"Одежда","trunk":"Багажник"}
 const LOG:={"contacts":"Люди","events":"Хронология","notes":"Записи"}
-const LABEL:={"read":"Прочитать","reply":"Ответить","invite":"Предложить встречу","decline":"Отказаться","stop_contact":"Прервать контакт","use":"Использовать","equip":"Надеть","play":"Слушать","stop":"Стоп","favourite":"В избранное","restore":"Восстановить","replay":"Повторить голос","talk":"Поговорить","help":"Помочь","ride":"Подвезти","share":"Поделиться"}
+const LABEL:={"answer":"Позвонить","end_call":"Закончить","read":"Прочитать","reply":"Ответить","invite":"Предложить встречу","decline":"Отказаться","stop_contact":"Прервать контакт","use":"Использовать","equip":"Надеть","play":"Слушать","stop":"Стоп","favourite":"В избранное","restore":"Восстановить","replay":"Повторить голос","talk":"Поговорить","help":"Помочь","ride":"Подвезти","share":"Поделиться"}
 const EMPTY:={"messages":"Здесь появятся полученные сообщения и записи разговоров.","echo":"Пока слышен только собственный голос.","spark":"Сейчас нет доступных знакомств.","radio":"Аудиокаталог недоступен. Звук игры не меняется.","trunk":"Подойдите к доступному багажнику.","notes":"Здесь останутся найденные записи.","contacts":"Пока нет записанных встреч.","clues":"Нет собранных улик и писем.","events":"Хронология пуста.","clothing":"Гардероб недоступен.","pocket":"Нет предметов для быстрого выбора."}
 var ports:=P.new()
 var album
@@ -129,13 +129,17 @@ func reader():
 		return
 	var ops:={}
 	if stream.size()>1: ops={"prev":"Раньше","next":"Дальше"}
+	if entry.has("new_slot"):
+		ops.next_cycle="Новый виток"
+		action_strip(ops)
+		return
 	if active=="echo" and entry.get("temporary",false):
-		ops.chrono="Пройти след" if entry.id=="trace" else "Откатить"
+		ops.chrono=entry.get("button","Пройти след" if entry.id=="trace" else "Откатить")
 		action_strip(ops)
 		return
 	for key in LABEL:
 		if ports.offers(key,entry.id) and ops.size()<4:
-			ops["do/"+key]=LABEL[key]
+			ops["do/"+key]=entry.get("button",LABEL[key])
 	if ops.size()<3:
 		if active in ["notes","messages"]: ops.items="К уликам"
 		elif active=="clues": ops.people="К истории"
@@ -251,10 +255,19 @@ func choose(id:String):
 		return
 	elif id.begins_with("do/"):
 		var op:=id.substr(3)
-		if op=="restore":
+		if entry.get("confirm","")!="":
+			pending=entry.id
+			note=entry.confirm
+		elif active=="radio" and op in ["play","stop"]:
+			ports.tune(entry.id)
+			ports.refresh(h)
+		elif op=="restore":
 			pending=entry.id
 			note="Изменится выбранная зона. Продолжить?"
-		else: send(op,entry.id)
+		else:
+			if send(op,entry.id) and op=="answer":
+				h.close()
+				return
 	else:
 		match id:
 			"local","fieldbook":
@@ -272,6 +285,10 @@ func choose(id:String):
 			"framing": lens.guides=not lens.guides
 			"zoom": lens.change_zoom()
 			"shoot": shoot(); return
+			"next_cycle":
+				if active!="notes" or not entry.has("new_slot"): return
+				pending=entry.id
+				note="Начать в пустом слоте? Текущий мир сохранится."
 			"delete":
 				pending=album.files[page_index]
 				note="Удалить снимок с устройства?"
@@ -284,23 +301,39 @@ func choose(id:String):
 					note="След уже исчез"
 				else:
 					pending=entry.id
-					note="Вернуть одно действие? Остальная история сохранится."
+					note=entry.get("question","Вернуть одно действие? Остальная история сохранится.")
 			"confirm":
 				if pending.is_empty(): return
 				if active=="gallery":
 					if not album.remove(pending): note="Снимок защищён"
 				elif active=="echo" and entry.get("temporary",false):
-					if ports.timeline_action(pending,true):return
+					if ports.timeline_action(pending,true):
+						if is_instance_valid(h) and h.visible and h.surface==self: h.close()
+						return
 					note="Действие уже недоступно"
+				elif pending==entry.id and entry.get("new_slot",-1)>=0:
+					var vacant:int=entry.new_slot
+					if ports.current_scope() and S.inspect(vacant).state=="empty" and vacant!=S.active and h.game.world.save_world():
+						h.load_slot(vacant,true)
+						return
+					note="Свободный слот изменился"
+				elif pending==entry.id and entry.get("confirm","")!="":
+					var options:Array=ports.model.actions.get(pending,[])
+					if options.size()==1:
+						send(options[0],pending,true)
+						pending=""
+						h.close()
+						return
 				else: send("restore",pending,true)
 				pending=""
 			"cancel": pending=""
 	rebuild()
 
-func send(kind:String,target:String,confirmed:=false):
+func send(kind:String,target:String,confirmed:=false)->bool:
 	var result:=ports.request(kind,target,{},confirmed)
 	note={"accepted":"Запрос принят","rejected":"Действие отклонено","unavailable":"Сейчас недоступно","loading":"Запрос обрабатывается"}[result.status]
 	ports.refresh(h)
+	return result.status=="accepted"
 
 func back():
 	note=""

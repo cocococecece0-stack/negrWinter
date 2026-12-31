@@ -10,12 +10,27 @@ if(rv_block.z>0. && rv_block.w>0. && all(greaterThanEqual(rv_zone,vec2(0.))) && 
 	rv_mask=textureLod(rv_road_map,rv_zone/rv_block.zw,clamp(log2(max(1.,length(VERTEX)*.08)),0.,5.)).rgb;
 }
 float rv_wet = WorldWetness*rv_top*(1.-.75*rv_mask.g);
-float rv_basin = 1.-smoothstep(.12,.64,ROUGHNESS+.24*rv_grit-.18*(1.-AO));
-float rv_pool = rv_mask.r*rv_basin*rv_wet*rv_open;
-float rv_stone = mix(.587,.805,rv_grit);
-ROUGHNESS = mix(ROUGHNESS,mix(rv_stone,.074+.033*rv_grit,rv_pool),rv_wet);
-ALBEDO *= 1.-.092*rv_wet*(1.-.65*rv_pool)-.09*rv_mask.b;
-EMISSION *= mix(1.,.58+.38*rv_pool,rv_wet);
+// A patch of retained film follows the native scan. Open shoulders stay
+// matte while joints and existing wheel hollows coalesce into small pools.
+vec2 rv_tile=mat2(vec2(.73,.68),vec2(-.68,.73))*rv_p.xz*.295;
+vec2 rv_id=floor(rv_tile);
+vec2 rv_fr=smoothstep(vec2(0.),vec2(1.),fract(rv_tile));
+float rv_sag=mix(mix(rv_seed(rv_id),rv_seed(rv_id+vec2(1.,0.)),rv_fr.x),
+	mix(rv_seed(rv_id+vec2(0.,1.)),rv_seed(rv_id+vec2(1.)),rv_fr.x),rv_fr.y);
+float rv_scan=ROUGHNESS;
+float rv_flood=1.-smoothstep(.111,.267,rv_scan);
+float rv_basin=smoothstep(.61,.92,rv_sag*.8+(1.-AO)*.41+.18*rv_wet-.16*rv_grit);
+float rv_pool=rv_mask.r*max(rv_basin,rv_flood)*rv_wet*rv_open;
+float rv_stone=clamp(rv_scan*.76+.114*rv_grit,.402,.632);
+ROUGHNESS=mix(mix(rv_scan,rv_stone,rv_wet),.079+.059*rv_grit,rv_pool);
+// A sky return at the horizon is not an unoccluded white hemisphere.
+// Restrict this replacement to wet surfaces, preserving the donor BRDF.
+vec3 rv_bounce=mix(rv_horizon,rv_apex,clamp(dot(rv_n,mat3(INV_VIEW_MATRIX)*VIEW),0.,1.));
+RADIANCE=vec4(rv_bounce*(.37+.23*rv_open),rv_wet*(.71-.33*rv_pool));
+ALBEDO*=1.-rv_wet*(.106+.074*rv_sag+.115*rv_pool)-.09*rv_mask.b;
+NORMAL_MAP_DEPTH*=1.-.77*rv_pool;
+SPECULAR=mix(SPECULAR,.49,.72*rv_wet);
+EMISSION*=mix(1.,.89+.11*rv_pool,rv_wet);
 if(rv_road_contact && rv_near>0. && rv_top>.01) {
 	vec3 rv_dist=rv_p-rv_foot.xyz;
 	float rv_feet = (1.-smoothstep(.025,.29,dot(rv_dist.xz,rv_dist.xz)))*(1.-smoothstep(.04,.24,abs(rv_dist.y)))*rv_foot.w;
@@ -37,10 +52,10 @@ if(rv_road_contact && rv_near>0. && rv_top>.01) {
 }
 if(rv_pool*rv_air.y*rv_near>.04) {
 	vec2 rv_uv=rv_p.xz*2.37;
-	float rv_clock=TIME*1.58+rv_seed(floor(rv_uv));
-	vec2 rv_d=fract(rv_uv)-.5;
+	float rv_clock=rv_seconds*1.58+rv_seed(floor(rv_uv));
+	vec2 rv_d=fract(rv_uv)-.5+.18*(vec2(rv_seed(floor(rv_uv)+13.),rv_seed(floor(rv_uv)+7.))-.5);
 	float rv_r=length(rv_d);
 	float rv_tick=fract(rv_clock);
-	float rv_wave=rv_r-rv_tick*.44;
-	NORMAL_MAP.xy+=rv_d*exp(-rv_wave*rv_wave*540.)*.064*(1.-rv_tick)*rv_air.y*rv_pool*rv_near;
+	float rv_wave=rv_r-rv_tick*.375;
+	NORMAL_MAP.xy+=rv_d*exp(-rv_wave*rv_wave*540.)*.146*(1.-rv_tick)*rv_air.y*rv_pool*rv_near;
 }

@@ -171,6 +171,53 @@ func submit_command(command:Dictionary)->Dictionary:
 	var previous:=_begin_write()
 	return _save_result(db.submit_command(command),previous)
 
+# Sleep advances the existing 60 Hz clock. Never run while a timed
+# campaign encounter, an actual ride or another write owns control.
+func can_rest()->bool:
+	if atlas or _writing or db.busy or host.leaving or host.districts.country.driving(): return false
+	var story=host.get_node_or_null("Campaign")
+	if story and (not story.opened.is_empty() or story.cached.get("timer",0)>0): return false
+	return host.player.interior_world.inside and world.batch_depth==0 and not world.incompatible_slot and not world.has_meta("ticket_read_only")
+
+func to_morning(cmd:Dictionary)->Dictionary:
+	if not can_rest(): return Ledger.fail("busy")
+	var previous:=_begin_write()
+	var result:=db.submit_command(cmd)
+	if result.ok and not result.duplicate:
+		var day:=720*60
+		var delta:=posmod(19*1800-db.tick,day)
+		db.advance(float(delta if delta else day)/60.)
+		var clock=host.get_node("Climate").clock
+		clock.seconds=float(db.tick)/60.
+		clock.data.seconds=clock.seconds
+		ghost.clear()
+		pulse.next_pulse=0
+		next_stream=0
+	var receipt:=_save_result(result,previous)
+	if not receipt.ok:
+		var clock=host.get_node("Climate").clock
+		clock.seconds=float(db.tick)/60.
+		clock.data.seconds=clock.seconds
+	return receipt
+
+# Atomic receipt + local business credit + one unique memento. No separate
+# inventory writer, no reward on a replay, no second grant of a pinned object.
+func complete_trade(cmd:Dictionary,gift:String)->Dictionary:
+	if _writing or db.busy or world.incompatible_slot or world.has_meta("ticket_read_only") or world.batch_depth>0: return Ledger.fail("locked")
+	if not cmd.target_ref.ends_with(".trade") or cmd.kind!="choice" or cmd.region_id!=current_region(): return Ledger.fail("context")
+	var key:String=cmd.idempotency_key
+	var credit:=C.command("balance","shop."+cmd.region_id,cmd.region_id,key+".shop",1,["@0"],"all")
+	credit.visibility="private"
+	var bundle:=[cmd,credit]
+	if not db.anchors.has(gift):
+		var award:=C.command("item",gift,cmd.region_id,key+".gift")
+		award.visibility="private"
+		bundle.append(award)
+	var previous:=_begin_write()
+	var result:=db.transaction(bundle)
+	if result.ok: result.event_id=result.ids[0]
+	return _save_result(result,previous)
+
 func _begin_write()->Dictionary:
 	_writing=true
 	_pending.clear()
@@ -351,14 +398,31 @@ func echo_options()->Array:
 		if db.tick-event.tick>720:break
 		if not event.reversible:continue
 		var text:=""
-		if event.kind=="choice" and event.target_ref.begins_with("life.") and event.target_ref.get_extension() in ["reply","inv"]:
+		if event.kind=="choice" and event.target_ref.begins_with("life.") and event.target_ref.get_extension() in ["reply","inv","post","outing"]:
 			text="Вернуться к последнему ответу"
 		elif event.kind=="impact" and has_zone(event.target_ref) and eye().distance_to(visual_for(event.target_ref).global_position)<=5.6:
 			text="Отменить последнее повреждение"
 		if text:
 			result.append({"id":event.event_id,"title":text,"body":"Прошло %d с из 12. Остальные события продолжатся. Свидетели могут сохранить воспоминание."%int((db.tick-event.tick)/60)})
 			break
+	var provider=get_node_or_null("Neighborhood")
+	if provider: result.append_array(provider.memories())
 	return result
+
+func _chapter_restore(id:String)->bool:
+	# Keep the native WorldState history observers, object clearance and
+	# campaign protections. Never restore db separately from the sector.
+	var before:=db.generation
+	if id.begins_with("mark."):
+		world.create_checkpoint()
+	elif id.begins_with("macro."):
+		world.restore_checkpoint()
+		if db.generation==before: return false
+	else: return false
+	if world.save_failed:
+		world.load_world()
+		return false
+	return true
 
 func echo_apply(id:String,timeline:String,location:String,confirmed:bool)->bool:
 	if timeline!=str(db.generation) or location!=current_region() or _writing or db.busy:return false
@@ -366,7 +430,12 @@ func echo_apply(id:String,timeline:String,location:String,confirmed:bool)->bool:
 	for row in echo_options():
 		if row.id==id:
 			if id=="trace":return replay_path()
-			return confirmed and restore_id(id,true).ok
+			if not confirmed: return false
+			if id.begins_with("pin."):
+				var previous:=_begin_write()
+				return _save_result({"ok":db.pin(row.gift)},previous).ok
+			if id.begins_with("macro.") or id.begins_with("mark."): return _chapter_restore(id)
+			return restore_id(id,true).ok
 	return false
 
 func _ghost_action(pose:Dictionary):

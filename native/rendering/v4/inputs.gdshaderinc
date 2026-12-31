@@ -21,3 +21,23 @@ float rv_seed(vec2 x) {
 uniform float rv_aurora=0.;
 uniform float rv_seconds=0.;
 uniform float rv_under=0.;
+
+uniform vec3 rv_horizon : source_color = vec3(.37,.47,.59);
+uniform vec3 rv_apex : source_color = vec3(.16,.23,.36);
+uniform vec4 rv_lamps[3]; // XYZ local metres, W luminous weight
+uniform vec3 rv_colors[3]; // scene-linear light colours
+vec3 rv_return(vec3 rvL_site, vec3 rvL_ray, float rvL_width) {
+	vec3 rvL_sum=vec3(0.);
+	for(int k=0;k<3;k++){
+		if(rv_lamps[k].w<=.001)continue;
+		vec3 rvL_delta=rv_lamps[k].xyz-rvL_site;
+		float rvL_span=max(.01,dot(rvL_delta,rvL_delta));
+		vec3 rvL_lit=rvL_delta*inversesqrt(rvL_span);
+		vec3 rvL_miss=rvL_ray-rvL_lit;
+		rvL_miss.y*=.34;
+		float rvL_area=dot(rvL_miss,rvL_miss)/(rvL_width*rvL_width+.0028);
+		float rvL_lobe=1./(1.+rvL_area);
+		rvL_sum+=rv_colors[k]*(rv_lamps[k].w*rvL_lobe*rvL_lobe)/(1.+.028*rvL_span);
+	}
+	return rvL_sum;
+}

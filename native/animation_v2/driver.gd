@@ -10,6 +10,7 @@ var grips:=[Vector3.ZERO,Vector3.ZERO]
 var error:=0.
 var stage:="outside"
 var last_angle:=INF
+var last_heave:=0.
 
 func reset():
 	model=""
@@ -29,10 +30,15 @@ func apply(car,p:Array,comfort:float,dt:float):
 		model=spec.key
 		style="raised" if model in ["porter","courier"] else "forward" if model=="vector" else "low" if spec.seat.y<.275 else "touring"
 		velocity=car.velocity
+		last_heave=car.handling.suspension.heave
 	var suspension=car.handling.suspension
 	var accel:=clampf((car.velocity-velocity)/dt,-13.,12.)
 	velocity=car.velocity
-	offset=offset.lerp(Vector2(.0019*accel,clampf(suspension.velocity*.011+suspension.heave*.12,-.024,.024)),1.-exp(-9.*dt))
+	# A mountain road can be hundreds of metres above the chart datum.
+	# Only relative jounce excites the seat, never its absolute altitude.
+	var rise:=clampf((suspension.heave-last_heave)/maxf(.001,dt),-2.,2.)
+	last_heave=suspension.heave
+	offset=offset.lerp(Vector2(.0019*accel,clampf(suspension.velocity*.011+rise*.008,-.024,.024)),1.-exp(-9.*dt))
 	if comfort==0.: offset=Vector2.ZERO
 	var high:=style=="raised"
 	var compact:=style=="forward"
@@ -80,18 +86,7 @@ func apply(car,p:Array,comfort:float,dt:float):
 		var shoulder:=spine*rig.get_bone_rest(arm).origin
 		var side:=-1. if i==0 else 1.
 		var radius:float=coach.parts.Steer.get_aabb().size.x*.46
-		# Alternate the sliding hand at lock. Both contacts stay on their own half.
-		var grip:=clampf(angle,-.57,.57)
-		var swap:=smoothstep(.47 if side*angle>0. else .79,1.21 if side*angle>0. else 1.54,absf(angle))
-		grip=lerpf(grip,-signf(angle)*.23,swap)
-		# Vector's fixed cowl crosses the steering axis. Use the exposed
-		# lower arc on both sides and slide each hand before the vent lip.
-		var grip_height:=.028
-		if compact:
-			grip=-side*1.01+grip*.38
-			grip_height=0.
-		var palm_depth:=.072 if compact else .017
-		var target:Vector3=spec.column+Basis(Vector3.BACK,grip)*Vector3(side*radius,grip_height,palm_depth+.016*sin(PI*swap))
+		var target:Vector3=spec.column+_rim(angle,side,compact,radius)
 		var rest:=rig.get_bone_rest(fore).origin
 		var elbow:=Legs.bend(shoulder,target,Vector3(.32*side,-1.,.21),rest.length(),.29)
 		var upper:=Basis(Quaternion(rest.normalized(),(elbow-shoulder).normalized()))
@@ -104,6 +99,22 @@ func apply(car,p:Array,comfort:float,dt:float):
 
 # PR119 hides the pedestrian transform half way through the hinge arc.
 # Keep the same skin and solve against the real steering rim at that edge.
+func _rim(angle:float,side:float,compact:bool,radius:float)->Vector3:
+	# Relax the wrists below the sight line at neutral. One hand slides
+	# while the other stays planted. Never swap the sides at full lock.
+	var swap:=smoothstep(.47 if side*angle>0. else .79,1.21 if side*angle>0. else 1.54,absf(angle))
+	var grip:=lerpf(clampf(angle,-.57,.57),-signf(angle)*.23,swap)
+	var depth:=.017
+	var height:=.028
+	if compact:
+		grip=-side*1.01+grip*.38
+		height=0.
+		depth=.072
+	elif style=="low":
+		height=.0
+		grip-=side*.115*(1.-swap)
+	return Basis(Vector3.BACK,grip)*Vector3(side*radius,height,depth+.016*sin(PI*swap))
+
 func seated(car,p:Array):
 	var spec:Dictionary=car.spec
 	var high:=style=="raised"
@@ -124,14 +135,15 @@ func seated(car,p:Array):
 		p[leg+2]=Quaternion.IDENTITY
 		var side:=-1. if i==0 else 1.
 		var shoulder:Vector3=p[13]+Vector3.UP*.08+p[1]*Vector3(side*.247,.374,0)
-		var swap:=smoothstep(.47 if side*angle>0. else .79,1.21 if side*angle>0. else 1.54,absf(angle))
-		var grip:=lerpf(clampf(angle,-.57,.57),-signf(angle)*.23,swap)
-		if compact:grip=-side*1.01+grip*.38
-		var target:Vector3=spec.column+Basis(Vector3.BACK,grip)*Vector3(side*radius,0. if compact else .028,(.072 if compact else .017)+.016*sin(PI*swap))
+		var contact:=_rim(angle,side,compact,radius)
+		var target:Vector3=spec.column+contact
 		var rest:=Vector3(side*.035,-.292,.02)
 		var elbow:=Legs.bend(shoulder,target,Vector3(.32*side,-1.,.21),rest.length(),.29)
 		var upper:=Quaternion(rest.normalized(),(elbow-shoulder).normalized())
 		var palm:=Quaternion(Vector3.DOWN,(target-elbow).normalized())
+		# Pronation around the forearm axis keeps the grip point fixed.
+		var pronation:=clampf(atan2(contact.y,absf(contact.x))*.42,-.34,.34)
+		palm=palm*Quaternion(Vector3.DOWN,side*(.19+pronation))
 		p[9+i*2]=p[1].inverse()*upper
 		p[10+i*2]=upper.inverse()*palm
 		grips[i]=shoulder+upper*rest+palm*(Vector3.DOWN*.29)

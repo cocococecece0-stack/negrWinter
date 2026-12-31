@@ -21,6 +21,8 @@ const FOLDED := 96
 const CREST := 128
 const ATTIC := 138
 const BANK := 132
+const BAY := 152
+const Bays = preload("res://native/urban_art/bays.gd")
 const Bund = preload("res://native/urban_art/bund.gd")
 const Downtown = preload("res://native/urban_art/downtown.gd")
 const Sections = preload("res://native/urban_art/sections.gd")
@@ -76,6 +78,8 @@ class Sector:
 			if not r.built(): continue
 			var size := r.extent
 			box(WALL,p+Vector3.UP*(size.y*.5-.09),size,r.finish)
+			var profile:=Bays.bay(key,r.id.z,r.kind,p,size)
+			if profile: put(BAY+profile[0],profile[1])
 			if area<8: _winter(r,p,size)
 			elif area==8: _exchange(r,p,size)
 			else: _bund(r,p,size)
@@ -366,7 +370,8 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=ATTIC: mm.mesh = Sections.attic(group-ATTIC)
+	if group>=BAY: mm.mesh = Bays.mesh(group-BAY)
+	elif group>=ATTIC: mm.mesh = Sections.attic(group-ATTIC)
 	elif group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
 	elif group>=CREST: mm.mesh = Downtown.crest(group-CREST)
 	elif group>=FOLDED+24: mm.mesh = Bund.ribs(group-FOLDED-24)

@@ -377,7 +377,8 @@ func handle(e):
 			var delta: Vector2 = -e.relative * O.axis() * .0043
 			if mode==KEY_F: delta*=float(O.values.aim_sense)/maxf(1.,O.values.camera_sense)
 			if driving: drive.drag(delta)
-			elif not game.flying and game.anchor != null and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
+			elif game.flying: game.chase.nudge(delta)
+			elif game.anchor != null and Vector2(game.vel.x, game.vel.z).length_squared() > 9.0:
 				game.chase.nudge(delta)
 			else:
 				game.yaw += delta.x
@@ -492,40 +493,9 @@ func _draw():
 		else: Glass.disc(self,p,minf(rect.size.y,rect.size.x)*.94,ICON[key],down,key==KEY_SPACE)
 
 func draw_flight(top:Vector2):
-	# Transparent attitude ribbon, not a permanent aiming crosshair. Height is above terrain.
 	var u:=hud_unit()
 	var mid:=Vector2(inset+(size.x-inset-inset_right)*.50,top.y+153.*u)
-	var pitch:float=rad_to_deg(game.pitch)
-	var span:=83.*u
-	for k in range(-90,91,10):
-		var dy:float=(float(k)-pitch)*3.4*u
-		if absf(dy)>span: continue
-		var col:=Color(1.,1.,.97,.93 if absi(k)%20==0 else .72)
-		for side in [-1.,1.]:
-			var a:=mid+Vector2(float(side)*14.*u,dy)
-			draw_line(a,a+Vector2(float(side)*(23. if k==0 else 16.)*u,0),col,1.5,true)
-			Glass.text(self,mid+Vector2((36. if side>0 else -61.)*u,dy),str(k),30.*u,17,col,true)
-	for direction in [-1.,1.]:
-		var side:=float(direction)
-		var edge:=mid+Vector2(side*135.*u,0)
-		draw_line(edge-Vector2(side*8.*u,span),edge,Color("f3f8f1a3"),1.4,true)
-		draw_line(edge,edge-Vector2(side*8.*u,-span),Color("f3f8f1a3"),1.4,true)
-		for tick in range(-5,6):
-			var yy:=tick*span*.20
-			var a:=edge+Vector2(-side*absf(yy)*.15,yy)
-			draw_line(a,a+Vector2(side*(7. if tick%5==0 else 3.),0),Color("f7f9f5a5"),1.2,true)
-	draw_polyline(PackedVector2Array([mid+Vector2(-42,0)*u,mid+Vector2(-11,0)*u,mid+Vector2(0,9)*u,mid+Vector2(11,0)*u,mid+Vector2(42,0)*u]),Color("fffceee3"),2.,true)
-	var altitude:float=game.hero.position.y-game.city.rim.ground(game.hero.position)
-	for i in 2:
-		var x:float=mid.x+(-268. if i==0 else 148.)*u
-		flight_label(Vector2(x,mid.y-17.*u),"Высота" if i==0 else "Скорость",120.*u,21)
-		flight_label(Vector2(x,mid.y+13.*u),("%d м"%roundi(maxf(altitude,0.))) if i==0 else ("%d км/ч"%roundi(game.vel.length()*3.6)),120.*u,26)
-
-func flight_label(at:Vector2,label:String,w:float,px:int):
-	var font:=ThemeDB.fallback_font
-	var p:=at+Vector2(0,px*.34)
-	draw_string_outline(font,p,label,HORIZONTAL_ALIGNMENT_CENTER,w,px,3,Color("162531d9"))
-	draw_string(font,p,label,HORIZONTAL_ALIGNMENT_CENTER,w,px,Glass.PEARL)
+	preload("flight/instruments.gd").draw(self,game.flight,mid,u)
 
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:

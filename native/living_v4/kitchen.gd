@@ -96,3 +96,171 @@ func aimed(ray:RayCast3D)->bool:
 	if t<.16 or t>2.0 or (d-dir*t).length_squared()>.009: return false
 	ray.force_raycast_update()
 	return not ray.is_colliding() or s.distance_to(ray.get_collision_point())>=t-.085
+
+const Home=preload("home.gd")
+const Kit=preload("res://native/architecture_mesh.gd")
+const Household=preload("res://native/actors/household.gd")
+const Cat=preload("res://native/life/encounters/cat.gd")
+var resident:=Household.new()
+var relative:=Household.new()
+var kitten:Node3D
+var tail:Node3D
+var liquid:Node3D
+var coat:Node3D
+var towel:Node3D
+var memo:Node3D
+var rings:Node3D
+var cup_tint:Color
+var stroke:=-1000
+var base:=Vector3.ZERO
+var floor_spots:=[]
+var signature:=""
+var clock:=0.
+
+func _details():
+	cup_tint=cup.material_override.albedo_color
+	var k:=Kit.new()
+	k.taper(Vector3(0,.074,0),.003,.036,.036,Color("47291d"),Kit.ASH,24)
+	liquid=Kit.place(self,k.bake(),"Coffee",6.)
+	k=Kit.new()
+	var f:=Color("4e686e")
+	k.beam(Vector3(0,.98,0),Vector3(0,1.16,0),.026,.026,Color("a08043"))
+	k.box(Vector3(0,.87,0),Vector3(.36,.52,.085),f,Kit.CLOTH)
+	for s in [-1.,1.]:
+		k.beam(Vector3(.136*s,1.09,0),Vector3(.237*s,.62,.034),.1,.11,f,Kit.CLOTH)
+		k.beam(Vector3(.076*s,1.135,.052),Vector3(0,1.,.052),.04,.02,Color("899689"),Kit.CLOTH)
+	k.beam(Vector3(0,.62,.05),Vector3(0,1.,.052),.009,.012,Color("c6b68a"))
+	k.beam(Vector3(0,.01,0),Vector3(0,.99,0),.035,.035,Color("926b42"))
+	k.taper(Vector3.ZERO,.05,.135,.052,Color("78553e"),Kit.ASH,16)
+	coat=Kit.place(self,k.bake(),"Raincoat",9.)
+	k=Kit.new()
+	k.box(Vector3.ZERO,Vector3(.21,.048,.13),Color("b6cfcf"),Kit.CLOTH)
+	k.box(Vector3(0,.023,0),Vector3(.024,.008,.132),Color("4b8c88"),Kit.CLOTH)
+	towel=Kit.place(self,k.bake(),"Linen",7.)
+	towel.position=Vector3(.7,.023,.02)
+	k=Kit.new()
+	k.box(Vector3.ZERO,Vector3(.12,.002,.098),Color("efe2c0"),Kit.CLOTH)
+	for j in 4: k.box(Vector3(-.012,.002,.014*j-.032),Vector3(.067+.013*sin(j),.001,.004),Color("635850"))
+	memo=Kit.place(self,k.bake(),"Note",6.)
+	memo.position=Vector3(.35,.003,.02)
+	k=Kit.new()
+	for side in [-1,1]:
+		for i in 16:
+			var a:=TAU*i/16.
+			var b:=TAU*(i+1)/16.
+			var o:=Vector3(side*.016,.003,0.)
+			k.beam(o+.012*Vector3(cos(a),0,sin(a)),o+.012*Vector3(cos(b),0,sin(b)),.003,.005,Color("d8b46c"))
+	rings=Kit.place(self,k.bake(),"Rings",4.)
+	rings.position=Vector3(.31,.008,.019)
+
+# The lease comes from the actual mounted fixture. Only place people on a
+# verified floor and outside the chair, furniture and player at acquisition.
+func _floor(x:float,z:float,player)->Vector3:
+	var at:=get_parent_node_3d().to_global(Vector3(x,0,z))
+	var space:=get_world_3d().direct_space_state
+	var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.36,at-Vector3.UP*.32))
+	if not hit or hit.normal.y<.88 or absf(hit.position.y-at.y)>.18: return Vector3.INF
+	var shape:=CapsuleShape3D.new()
+	shape.radius=.273
+	shape.height=1.68
+	var probe:=PhysicsShapeQueryParameters3D.new()
+	probe.shape=shape
+	probe.transform=Transform3D(Basis.IDENTITY,hit.position+Vector3.UP*.89)
+	if not space.intersect_shape(probe,1).is_empty() or player.global_position.distance_to(hit.position+Vector3.UP*.8)<.77: return Vector3.INF
+	return to_local(hit.position)
+
+# Godot queries the surface overrides during instance detachment. Keep
+# their Resources alive until every RID has detached, including room unload.
+func _drop(model):
+	if not is_instance_valid(model.art): return
+	var holds:=[]
+	for part in model.art.find_children("*","MeshInstance3D",true,false):
+		if not part.mesh: continue
+		holds.append(part.mesh)
+		for i in part.mesh.get_surface_count():
+			holds.append(part.get_active_material(i))
+		part.mesh=null
+	model.release()
+	holds.clear()
+
+func _exit_tree():
+	_drop(resident)
+	_drop(relative)
+
+func _place(model,age:String,who:String,spot:Vector3):
+	if spot.is_finite() and model.mount(self,age,false,who):
+		model.art.position=spot
+		model.art.rotation.y=atan2(.52-spot.x,-spot.z)
+		model.art.name="Household"+age.capitalize()
+
+func _adopt(notes,spot:Vector3):
+	# Reuse only the authored cat mesh. Do not install a second encounter,
+	# its input handler, journal, sound players, lights or world targets.
+	var source:=Cat.new()
+	source.notes=notes
+	source.build()
+	kitten=source.cat
+	tail=source.tail
+	source.remove_child(kitten)
+	source.voice.free()
+	source.light.free()
+	source.free()
+	add_child(kitten)
+	kitten.position=spot
+	base=spot
+
+func refresh(life,zone:String,player,t:int):
+	if not liquid: _details()
+	var here:bool=Home.address(life)==zone
+	var adult:=""
+	var age:=""
+	var two:=false
+	var married:=false
+	var note:=false
+	for w in life.Book.PARTNERS:
+		var visiting:Dictionary=life.event(w,"guest")
+		if visiting and Home.ROOMS.find(zone)==visiting.amount and here: adult=w
+		if not here or not life.event(w,"dinner"): continue
+		two=true
+		note=not life.event(w,"home").is_empty()
+		married=not life.event(w,"wedding").is_empty()
+		if adult=="" and not life.event(w,"pause") and life.Pop.shift(life.pop.records[w],t)!=1: adult=w
+		if life.event(w,"child"): age=Home.AGES[clampi(life.event(w,"age").get("amount",0),0,3)]
+	if adult and player.life.citizens.live.has(life.Book.PEOPLE[adult][2]): adult=""
+	var animal:bool=here and not life.event("house","cat").is_empty()
+	var hanging:bool=life.event(zone,"coat").get("amount")==1
+	var look:=str([zone,adult,age,animal,hanging])
+	if signature!=look:
+		signature=look
+		_drop(resident)
+		_drop(relative)
+		if is_instance_valid(kitten): kitten.free()
+		floor_spots.clear()
+		for test in [Vector2(-1.33,.72),Vector2(1.38,.73),Vector2(-.88,1.36),Vector2(.93,1.39),Vector2(-1.68,1.62),Vector2(1.73,1.62),Vector2(.16,1.85)]:
+			var spot:=_floor(test.x,test.y,player)
+			if spot.is_finite() and floor_spots.all(func(other):return other.distance_to(spot)>.72): floor_spots.append(spot)
+		if age and floor_spots: _place(relative,age,"",floor_spots.pop_front())
+		if adult and floor_spots: _place(resident,"adult",adult,floor_spots.pop_front())
+		if animal and floor_spots: _adopt(player.life.encounters.notes,floor_spots.pop_front())
+		coat.visible=hanging and not floor_spots.is_empty()
+		if coat.visible: coat.position=floor_spots.pop_front()
+	guest.visible=two or adult!=""
+	art.visible=age!=""
+	liquid.visible=life.event(zone,"coffee").get("amount")==1
+	towel.visible=life.event(zone,"shower").get("amount")==1
+	memo.visible=note or (here and not life.event("house","afterword").is_empty())
+	rings.visible=married
+	stroke=life.event("house","stroke").get("tick",-1000)
+	cup.material_override.albedo_color=Color("d8b46c") if life.event(zone,"decor").get("amount")==1 else cup_tint
+	clock=float(t)/60.
+	set_process(is_instance_valid(kitten) or is_instance_valid(relative.art) or is_instance_valid(resident.art))
+
+func _process(dt:float):
+	clock+=dt
+	if is_instance_valid(kitten):
+		var touch:=clampf(1.-(clock-float(stroke)/60.)/5.,0.,1.)
+		tail.rotation.x=(.34+.45*touch)*sin(clock*2.7)
+		kitten.rotation.y=.55+sin(clock*.96)*(.12+.38*touch)
+		kitten.position=base+Vector3(.09*touch*sin(clock*3.),0,0)
+	if is_instance_valid(resident.art): resident.show_pose(0.,clock,false)
+	if is_instance_valid(relative.art): relative.show_pose(0.,clock+.36,false)

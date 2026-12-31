@@ -27,7 +27,10 @@ func activate(on:bool):
 		board=Board.new()
 		add_child(board)
 		for pair in game.city.solids:
-			if pair[1].visible: board.pacific.append(pair[0])
+			if not pair[1].visible: continue
+			if pair[1].has_meta("relief"): board.outcrops.append(pair[1].transform)
+			else: board.pacific.append(pair[0])
+		board.range_mesh=game.city.get_node("SkylineApron").mesh
 		board.network=[Rect2(0,0,17,340)]
 		board.pitch=76.
 	radius=1150.

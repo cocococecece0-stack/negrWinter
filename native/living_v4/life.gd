@@ -2,7 +2,10 @@ extends RefCounted
 ## One choice command per explicit interaction. No parallel RNG, diary, save format or clocks.
 const C=preload("res://native/core/causal_v4/contract.gd")
 const Pop=preload("population.gd")
+const Home=preload("home.gd")
+const Letters=preload("letters.gd")
 const Book=Pop.Book
+const Neighborhood=preload("neighborhood.gd")
 var pop:=Pop.new()
 var core
 var offers:={}
@@ -17,23 +20,15 @@ func card(m:Dictionary,tab:String,w:String,op:String,verb:String,title:String,bo
 	var ids:=[]
 	for p in parents:
 		if not p.is_empty() and p.event_id not in ids: ids.append(p.event_id)
-	var target:="life.%s.%s.%d.%s"%[w,op,value,("+".join(ids)).sha256_text().left(12)]
+	var stamp:="+".join(ids)
+	for key in ["proof","turn"]:
+		if extra.has(key): stamp+="."+str(extra[key])
+	var target:="life.%s.%s.%d.%s"%[w,op,value,stamp.sha256_text().left(12)]
 	row(m,tab,target,title,body,extra)
 	m.actions[target]=[verb]
-	offers[target]={"actor":w,"op":op,"verb":verb,"stage":stage,"amount":value,"causes":ids}
+	offers[target]={"actor":w,"op":op,"verb":verb,"stage":stage,"amount":value,"causes":ids,"proof":extra.get("proof","")}
 func rumor(w:String)->String:
-	var who:Array=Book.PEOPLE[w]
-	for e in core.query_events({"kind":"report","visibility":"public","active":true},12):
-		var age:int=core.db.tick-e.tick
-		if age<0 or age>5*Pop.DAY: continue
-		if e.region_id==who[1] and age>=180: return "В сводке просили оставить проезд свободным. Бригада в пути."
-		for other in who[6]:
-			var friend:Array=Book.PEOPLE[other]
-			if e.region_id==friend[1] and age>=480: return "%s передаёт, что там перекрыт проезд. Что произошло, пока не знает."%friend[0]
-			if age<960: continue
-			for next in friend[6]:
-				if Book.PEOPLE[next][1]==e.region_id: return "Через знакомых дошло, что где-то задержали рейсы. Подробностей нет."
-	return ""
+	return Neighborhood.report(core,w).get("text","")
 func snapshot(ctx:Dictionary)->Dictionary:
 	offers={}
 	var m:={"slot":ctx.slot,"region_id":ctx.region_id,"timeline_id":str(core.db.generation),"revision":core.db.seq,"actions":{},"messages":[],"contacts":[],"events":[],"notes":[],"spark":[],"echo":[],"echo_open":false,"unread":0}
@@ -77,14 +72,17 @@ func snapshot(ctx:Dictionary)->Dictionary:
 			continue
 		row(m,"events",id+".memory",p[0]+" · первая встреча",p[10] if visit.amount==1 else p[9])
 		if reply.is_empty(): card(m,"messages",w,"reply","reply",p[0],"Поблагодарить за разговор.","reply",1,[visit])
-		else: row(m,"messages",id+".day",p[0],Book.postcard(w,now/Pop.DAY))
-		var gossip:=rumor(w)
-		if gossip: row(m,"events",id+".news",p[0]+" · новость",gossip)
+		else:
+			Letters.inbox(self,m,ctx,w,reply)
+			row(m,"messages",id+".day",p[0],Book.postcard(w,now/Pop.DAY))
+		var gossip:=Neighborhood.report(core,w)
+		if gossip: row(m,"events",id+".news",p[0]+" · новость",gossip.text,{"account":gossip})
 		if w not in Book.PARTNERS or reply.is_empty(): continue
 		if pair.is_empty() and partner=="" and event(w,"friends").is_empty() and now-reply.tick>=Pop.DAY/4:
 			card(m,"spark",w,"pair","invite","Согласиться на свидание · "+p[0],"«Мне хочется видеть тебя не только как друга. Ты тоже этого хочешь?» Можно остаться друзьями.","pair",1,[reply],{"known":true,"adult":true,"consent":true,"romance_allowed":true})
 			card(m,"spark",w,"friends","decline","Остаться друзьями · "+p[0],"«Я дорожу нашими разговорами. Давай ничего не менять». Переписка и встречи остаются.","friends",1,[reply],{"known":true,"adult":true,"consent":true,"romance_allowed":true})
-		if pair.is_empty() or not ctx.home: continue
+		if pair.is_empty() or not ctx.home or ctx.get("zone","panel")!=Home.address(self): continue
+		Home.family(self,m,w)
 		if dinner.is_empty():
 			card(m,"notes",w,"dinner","invite","Пригласить на чай · "+p[0],"«Давай посидим на кухне. Сегодня можно никуда не спешить».","dinner",1,[pair])
 		elif home.is_empty():
@@ -92,18 +90,35 @@ func snapshot(ctx:Dictionary)->Dictionary:
 			if now-dinner.tick>=Pop.DAY: card(m,"notes",w,"home","reply","Решить жить вместе · "+p[0],"«Оставить здесь свой ключ? Только если мы оба этого хотим».","home",1,[dinner])
 		elif child.is_empty():
 			row(m,"events",id+".house","Наш дом","На холодильнике записка: «Не буди, если поздно».")
-			if now-home.tick>=Pop.DAY: card(m,"notes",w,"child","reply","Открыть семейную главу: усыновление","Вы вдвоём решили стать родителями. Открыть первую страницу альбома? Можно остаться вдвоём.","child",1,[home])
+			if now-home.tick>=Pop.DAY and event(w,"parenthood").get("amount",1)==1 and event(w,"expect").is_empty(): card(m,"notes",w,"child","reply","Открыть семейную главу: усыновление","Вы вдвоём решили стать родителями. Открыть первую страницу альбома? Можно остаться вдвоём.","child",1,[home],{"confirm":"Открыть главу об усыновлении?","button":"Усыновление"})
 		else:
 			var stage:int=age.get("amount",0)
 			row(m,"events",id+".album","Семейный альбом",Book.CHILD[stage])
-			if stage<3: card(m,"notes",w,"age","reply","Следующая глава семейного альбома","Перелистнуть к следующему возрасту. Изменится семейная история, не часы всего мира.","age",stage+1,[child,age])
+			if stage<3: card(m,"notes",w,"age","reply","Следующая глава семейного альбома","Перелистнуть к следующему возрасту. Изменится семейная история, не часы всего мира.","age",stage+1,[child,age],{"confirm":"Перейти к следующему возрасту?","button":"Перелистнуть"})
+	preload("res://data/living_v4/dialogue/roadbook.gd").offer(self,m,ctx)
+	Home.domestic(self,m,ctx,partner)
+	Neighborhood.pocket(self,m)
+	Neighborhood.business(self,m,ctx)
+	var keeps:={}
+	for entry in core.db.archive:
+		if entry.target_ref.begins_with("life."):
+			var key:String=entry.target_ref.get_slice(".",1)
+			if not keeps.has(key): keeps[key]=[]
+			keeps[key].append(entry.target_ref.get_extension())
 	for mem in core.db.archive:
 		var id:String=mem.target_ref
-		if not id.begins_with("life.") or not id.ends_with(".dinner"): continue
+		if not id.begins_with("life."): continue
+		var actor:=id.get_slice(".",1)
+		if not keeps.has(actor) or (id.get_extension()!="dinner" and "dinner" in keeps[actor]): continue
 		var w:=id.get_slice(".",1)
 		if not Book.PEOPLE.has(w): continue
 		m.echo_open=true
-		row(m,"echo","life.echo."+mem.event_id,"Вторая кружка · "+Book.PEOPLE[w][0],Book.PEOPLE[w][11],{"chrono_persistent":true,"timeline_id":m.timeline_id})
+		var detail:String=Book.PEOPLE[w][11]
+		if "child" in keeps[w] or "age" in keeps[w]: detail+=" На полях детский рисунок. В этом доме ещё никто так не рисовал."
+		if "wedding" in keeps[w]: detail+=" Светлый след от кольца не исчезает."
+		var title:String="Стена памяти · " if ctx.region_id=="NOCTIS" else "Вторая кружка · "
+		keeps.erase(w)
+		row(m,"echo","life.echo."+mem.event_id,title+Book.PEOPLE[w][0],detail,{"chrono_persistent":true,"timeline_id":m.timeline_id})
 	return m
 func request(input:Dictionary,ctx:Dictionary)->Dictionary:
 	var rid=input.get("request_id","")
@@ -122,8 +137,18 @@ func request(input:Dictionary,ctx:Dictionary)->Dictionary:
 	var c:=C.command("choice","life."+opt.actor+"."+opt.stage,ctx.region_id,key,opt.amount,opt.causes,"all")
 	c.participants=[target,opt.verb]
 	c.visibility="private"
-	if opt.stage=="dinner": c.merge({"visibility":"local","echo":true},true)
-	var ack:Dictionary=core.submit_command(c)
-	if ack.ok: reply.merge({"status":"accepted","event_id":ack.event_id},true)
+	if opt.proof: c.participants.append("photo."+opt.proof)
+	if opt.stage in ["post","read","call"]: c.duration=25*Pop.DAY
+	if opt.stage in ["shower","stroke","sleep","coffee","coat","decor","guest"]: c.duration=Pop.DAY*12
+	if opt.stage=="guest": c.duration=60*60
+	if opt.stage in ["dinner","child","age","wedding","proposal"]: c.merge({"visibility":"local","echo":true},true)
+	var ack:Dictionary
+	if opt.stage=="sleep":
+		ack=core.to_morning(c)
+	elif opt.stage=="trade":
+		c.reversible=false
+		ack=core.complete_trade(c,"gift."+Neighborhood.TRADES[ctx.region_id][5])
+	else: ack=core.submit_command(c)
+	if ack.ok: reply.merge({"status":"accepted","event_id":ack.event_id,"op":opt.op},true)
 	else: reply.reason=ack.get("error","unknown")
 	return reply

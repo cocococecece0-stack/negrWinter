@@ -4,6 +4,26 @@ var exposure := 1.
 var previous := Vector3.INF
 var night: GPUParticles3D
 var drizzle: GPUParticles3D
+var current: GPUParticles3D
+var suspended: GPUParticles3D
+var speed:=1.
+var exposed_rain:=false
+var exposed_snow:=false
+
+func restore_motion():
+	if is_instance_valid(suspended): suspended.speed_scale=speed
+	suspended=null
+
+# Execute after the district emitters. Do not restart or re-seed live rain.
+func render(active:bool,hold:bool,above:float):
+	if is_instance_valid(suspended) and (suspended!=current or not hold):
+		restore_motion()
+	if not is_instance_valid(current):return
+	if hold and suspended!=current:
+		suspended=current
+		speed=current.speed_scale
+		current.speed_scale=0.
+	current.visible=active and above<=.97 and exposed_rain
 
 func _shower(parent) -> GPUParticles3D:
 	var rain := GPUParticles3D.new()
@@ -33,6 +53,9 @@ func _shower(parent) -> GPUParticles3D:
 func apply(climate, eye: Vector3, dt := 0.):
 	var scene = climate.scene
 	var city = scene.districts
+	current=null
+	exposed_rain=false
+	exposed_snow=false
 	var velocity: Vector2 = climate.wind_velocity
 	# Cut emission immediately under a real roof. Ease back in on exit.
 	if climate.canopy.blocked: exposure = 0.
@@ -47,7 +70,8 @@ func apply(climate, eye: Vector3, dt := 0.):
 	if climate.state.region==0:
 		var snow: GPUParticles3D = climate.weather.snowfall.particles
 		snow.amount_ratio = exposed*climate.snowfall
-		snow.visible = snow.amount_ratio>.001
+		exposed_snow=snow.amount_ratio>.001
+		snow.visible = exposed_snow
 		snow.process_material.gravity = Vector3(.095*velocity.x,-.44,.095*velocity.y)
 		snow.process_material.direction = Vector3(velocity.x*.054,-1.,velocity.y*.054).normalized()
 		if not drizzle:
@@ -62,6 +86,7 @@ func apply(climate, eye: Vector3, dt := 0.):
 	else:
 		drops = city.chapter.rain if city.aurelia else city.line.sky.rain
 	if not drops: return
+	current=drops
 	if city.night_city or climate.state.region==0:
 		drops.visible = exposed>0. and climate.rainfall>.01
 		if drops.emitting!=drops.visible: drops.emitting = drops.visible
@@ -72,5 +97,6 @@ func apply(climate, eye: Vector3, dt := 0.):
 		var wet: bool = city.chapter.raining if city.aurelia else city.line.sky.mode==3
 		drops.visible = exposed>0. and (wet or climate.rainfall>.014)
 		drops.emitting = wet or climate.rainfall>.014
+	exposed_rain=drops.visible
 	drops.amount_ratio = exposed*climate.rainfall
 	drops.process_material.direction = Vector3(velocity.x*.44,-15.,velocity.y*.44).normalized()

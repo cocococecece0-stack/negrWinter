@@ -57,6 +57,26 @@ func bake():
 			image.set_pixel(col,row,sample_at(-4950+(col-BORDER)*STEP,-2650+(row-BORDER)*STEP))
 	var data:=Resource.new()
 	data.set_meta("land",image)
+	# A coarse continuation beyond the 950 m collar. No extra physics or
+	# addressable sectors. Its 4 km margin covers the longest PC camera.
+	var divide:=Image.create_empty(201,201,false,Image.FORMAT_RGBAH)
+	for j in 201:
+		for i in 201:
+			var x:=-4950+(i-40)*100
+			var z:=-2650+(j-40)*100
+			var p:=Vector2(x,z)
+			var outer:=p.distance_to(p.clamp(G.WORLD.position,G.WORLD.end))
+			var c:=sample_at(x,z)
+			var weight:=smoothstep(540.,1580.,outer)
+			var drainage:=sin(.0027*x-.0013*z+sin(z*.004))+.63*cos(.0037*z+.0051*x)
+			var shelf:=smoothstep(7370.,8930.,z+221.*drainage)
+			var rock:=lerpf(229.+111.*drainage+35.*sin(z*.012+x*.009),G.SEA-6.,shelf)
+			var h:=maxf(G.SEA,lerpf(c.a,rock,weight))
+			c=c.lerp(Color("667888").lerp(Color("adc4ce"),smoothstep(172.,390.,h)).srgb_to_linear(),weight)
+			if h<=G.SEA+.1: c=Color("234656").srgb_to_linear()
+			c.a=h
+			divide.set_pixel(i,j,c)
+	data.set_meta("divide",divide)
 	data.set_meta("mobile",ring(2500))
 	data.set_meta("desktop",ring(3650))
 	assert(ResourceSaver.save(data,"res://native/country/ridges.res",ResourceSaver.FLAG_COMPRESS)==OK)

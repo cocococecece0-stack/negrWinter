@@ -48,7 +48,7 @@ func actual_region()->String:
 	return fallback_region
 
 func current_scope()->bool:
-	return is_instance_valid(scene) and scene.is_inside_tree() and session_slot==S.active and actual_slot()==scope.get("slot") and actual_region()==scope.get("region_id")
+	return is_instance_valid(scene) and scene.is_inside_tree() and session_slot==S.active and actual_slot()==scope.get("slot") and actual_region()==scope.get("region_id") and (not is_instance_valid(ledger) or not "db" in ledger or (ledger.db and str(ledger.db.generation)==scope.get("timeline_id")))
 
 func refresh(h):
 	scene=h.game
@@ -63,6 +63,21 @@ func refresh(h):
 		if data is Dictionary and data.get("slot")==scope.slot and data.get("region_id")==scope.region_id:
 			model=data.duplicate(true)
 	scope.timeline_id=str(model.get("timeline_id",""))
+	if not model.is_empty():
+		var film=scene.get_node_or_null("CutsceneDirector")
+		if film and film.audio:
+			model.radio=[]
+			for n in film.audio.WAVES.size():
+				var ref:="wave."+str(n)
+				var selected:bool=n==film.audio.station
+				model.radio.append(line(film.audio.WAVES[n],"В эфире" if selected else "Местная волна",ref))
+				model.actions[ref]=["stop" if selected else "play"]
+		if h.field and model.get("postgame",false):
+			var free:=S.vacant()
+			if free>=0 and free!=S.active:
+				var page:=line("Ещё один билет","Слот %d пуст. Здесь останутся друзья, вещи, Эхо и прежний финал. В новом мире начнёшь с пролога без переноса наград."%(free+1),"return.next")
+				page.new_slot=free
+				model.notes.append(page)
 	if ledger and ledger.has_method("get_projection") and scope.timeline_id!="":
 		var state=ledger.get_projection("ui",scope.timeline_id)
 		if state is Dictionary and state.get("timeline_id")==scope.timeline_id:
@@ -81,6 +96,7 @@ func request(action:String,target:String,values:Dictionary={},confirmed:=false)-
 	serial+=1
 	var data:=scope.duplicate()
 	data.merge({"kind":action,"target_ref":target,"request_id":"ui.%s.%d.%d"%[scope.slot,Time.get_ticks_usec(),serial],"values":values.duplicate(true),"confirmed":confirmed})
+	if seen.size()>=96: seen.erase(seen.keys()[0])
 	seen[key]={"status":"loading","id":data.request_id}
 	var result=provider.ui_request(data)
 	if not result is Dictionary or result.get("status") not in ["accepted","rejected","unavailable","loading"] or result.get("request_id")!=data.request_id:
@@ -104,6 +120,17 @@ static func line(title:String,body:String,id:String)->Dictionary:
 
 static func letter(value:String)->String:
 	return value.replace("Обрушь башню метеором.","Обрушь башню на площади.").replace("бей его Молнией.","жди окна для удара.").replace("Метеор разобьёт часы","Удар разобьёт часы")
+
+func tune(ref:String)->bool:
+	if not current_scope() or not ref.begins_with("wave."): return false
+	var film=scene.get_node_or_null("CutsceneDirector")
+	if not film or not film.audio: return false
+	var index:=int(ref.get_slice(".",1))
+	if index<0 or index>=film.audio.WAVES.size(): return false
+	var stop:bool=index==film.audio.station
+	if not offers("stop" if stop else "play",ref): return false
+	film.audio.select_radio(-1 if stop else index)
+	return true
 
 func timeline_action(id:String,confirmed:bool)->bool:
 	return current_scope() and is_instance_valid(ledger) and ledger.has_method("echo_apply") and ledger.echo_apply(id,scope.timeline_id,scope.region_id,confirmed)

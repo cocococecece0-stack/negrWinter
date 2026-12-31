@@ -1,0 +1,951 @@
+{
+  "source": {
+    "revision": "7f9b8d3e7a07ce85c89cd3ceef7c17d9b5044bfa",
+    "tracked_bytes": 698408311,
+    "assets_bytes": 644714900,
+    "largest": [
+      [
+        "assets/xinhai_facades/colour_pc.webp",
+        22851552
+      ],
+      [
+        "assets/xinhai_facades/surface_pc.jpg",
+        18275930
+      ],
+      [
+        "assets/morozov_v3/road.png",
+        10990205
+      ],
+      [
+        "assets/ground/ground_xyar.png",
+        7458763
+      ],
+      [
+        "assets/ground/ground_ch.png",
+        7025359
+      ],
+      [
+        "assets/xinhai_facades/colour_mobile.webp",
+        6111836
+      ],
+      [
+        "assets/xinhai_facades/windows.png",
+        6108577
+      ],
+      [
+        "assets/venice_sunset.hdr",
+        5723224
+      ],
+      [
+        "assets/xinhai_facades/surface_mobile.jpg",
+        5038144
+      ],
+      [
+        "assets/vehicles/hero_v4/courier/pc.glb",
+        3364716
+      ],
+      [
+        "assets/vehicles/hero_v4/livery/pc.glb",
+        3352292
+      ],
+      [
+        "assets/transport/road/courier/pc.glb",
+        3344824
+      ],
+      [
+        "assets/transport/road/v3/livery/pc.glb",
+        3280808
+      ],
+      [
+        "assets/morozov/facades/masonry_nor_gl.svg",
+        3006825
+      ],
+      [
+        "assets/two_city_v5/winter_surface.png",
+        2991264
+      ],
+      [
+        "assets/aurelia_art/asphalt_macro.png",
+        2873089
+      ],
+      [
+        "assets/two_city_v5/winter.png",
+        2872102
+      ],
+      [
+        "assets/vehicles/hero_v4/pacific/pc.glb",
+        2846820
+      ],
+      [
+        "assets/xinhai_facades/lotus.png",
+        2838244
+      ],
+      [
+        "assets/transport/pacific/pc.glb",
+        2835216
+      ],
+      [
+        "assets/vehicles/hero_v4/saloon/pc.glb",
+        2819076
+      ],
+      [
+        "assets/vehicles/hero_v4/country/pc.glb",
+        2801508
+      ],
+      [
+        "assets/transport/road/saloon/pc.glb",
+        2801316
+      ],
+      [
+        "assets/transport/road/country/pc.glb",
+        2782300
+      ],
+      [
+        "assets/detail/white_sandstone_bricks_diff_2k.jpg",
+        2664250
+      ],
+      [
+        "assets/morozov/facades/cladding_nor_gl.svg",
+        2588929
+      ],
+      [
+        "assets/transport/road/street/coach/boarding.glb",
+        2550068
+      ],
+      [
+        "assets/xinhai_world/loom_base_2048.jpg",
+        2431287
+      ],
+      [
+        "assets/interior_world/pc.glb",
+        2364180
+      ],
+      [
+        "assets/animations/v2/courier.tres",
+        2336321
+      ],
+      [
+        "assets/transport/road/fittings/pc.glb",
+        2334652
+      ],
+      [
+        "assets/morozov/facades/joinery_diffuse.svg",
+        2268170
+      ],
+      [
+        "assets/transport/road/courier/liner_gl.png",
+        2243600
+      ],
+      [
+        "assets/morozov/facades/masonry_diffuse.svg",
+        2217738
+      ],
+      [
+        "assets/morozov/facades/joinery_nor_gl.svg",
+        2169397
+      ],
+      [
+        "assets/transport/road/street/liner_gl.png",
+        2134830
+      ],
+      [
+        "assets/interior_world/mobile.glb",
+        2116032
+      ],
+      [
+        "assets/detail/cobblestone_floor_03_diff_2k.jpg",
+        2104557
+      ],
+      [
+        "assets/pbr_library/ice_nor_gl_1k.jpg",
+        2081501
+      ],
+      [
+        "assets/xinhai_world/loom_orm_2048.jpg",
+        2062536
+      ],
+      [
+        "assets/two_city_v5/deck.png",
+        2011029
+      ],
+      [
+        "assets/authentic/3_mobile.glb",
+        1884064
+      ],
+      [
+        "assets/skins/v4/citizens/pc/north12.glb",
+        1873028
+      ],
+      [
+        "assets/transport/road/courier/liner_orm.png",
+        1815785
+      ],
+      [
+        "assets/living/people_pc.glb",
+        1783524
+      ],
+      [
+        "assets/authentic/1_mobile.glb",
+        1773076
+      ],
+      [
+        "assets/animations/ual1_motion_source.glb",
+        1754944
+      ],
+      [
+        "assets/pbr_refinement/aggregate_nor_gl_1k.jpg",
+        1698953
+      ],
+      [
+        "assets/vehicles/hero_v4/livery/mobile.glb",
+        1691580
+      ],
+      [
+        "assets/two_city_v5/quay_armh.png",
+        1682390
+      ]
+    ],
+    "media": {
+      "docs/qa/morozov-ground-walk.mp4": 1531879,
+      "native/life/encounters/gate.wav": 23648,
+      "native/life/encounters/home.wav": 42374
+    },
+    "duplicates": {
+      "50a4dda30875020c64385261aa7e00e2155b592302fa6794165f58fae73cbd2c": {
+        "paths": [
+          "assets/country/forest_ground_04_Diffuse.jpg",
+          "assets/environment/forest_ground.jpg"
+        ],
+        "bytes_each": 1113899
+      },
+      "9c3a0200e02ce40edffbbf9f5f623ef08ea9b1b7812b556182ec978f88887151": {
+        "paths": [
+          "assets/country/forest_ground_04_nor_gl.jpg",
+          "assets/environment/forest_ground_normal.jpg"
+        ],
+        "bytes_each": 1326812
+      },
+      "7709bf8cb11ed2519f5cc51d92f2c6087d7f28a802e47c20e90ba635f311975a": {
+        "paths": [
+          "assets/morozov_props/mobile/windscreen.obj",
+          "assets/morozov_props/pc/windscreen.obj"
+        ],
+        "bytes_each": 1308
+      }
+    },
+    "redundant_bytes": 2442019
+  },
+  "independent_archives": [
+    {
+      "name": "negrWinter-1.0-rc1-desktop.zip",
+      "bytes": 634429191,
+      "sha256": "42c55615f09bfb02ec5de96ef0ff06394ac37be96ae66079518ac745e2020005",
+      "packs": {
+        "negrWinter/negrWinter.pck": {
+          "engine": "4.7.2",
+          "version": 4,
+          "bytes": 792607784,
+          "files": 2101,
+          "payload_bytes": {
+            ".res": 482943,
+            ".scn": 66776669,
+            ".cfg": 8,
+            "bptc": 495301136,
+            ".oggvorbisstr": 686238,
+            "s3tc": 59422560,
+            "other_ctex": 42559538,
+            ".mesh": 7308378,
+            ".ctexarray": 117442740,
+            ".bin": 55182,
+            ".txt": 4342,
+            ".remap": 13546,
+            ".json": 290159,
+            ".import": 154256,
+            ".md": 70300,
+            ".gdshader": 268017,
+            ".gdc": 1457288,
+            ".gdshaderinc": 103451,
+            ".svg": 1004,
+            ".binary": 2187
+          },
+          "largest": [
+            [
+              ".godot/imported/colour_pc.webp-6a650b66f65ef22334e3df6a1a9e73d2.bptc.ctexarray",
+              44739620
+            ],
+            [
+              ".godot/imported/surface_pc.jpg-730ace168c272546a3813aa9b03c3ed0.bptc.ctexarray",
+              44739620
+            ],
+            [
+              ".godot/imported/lock_cast_4k.png-17cdff2dd932df6a76b75293bef70fd4.bptc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/lock_rooms_4k.png-1d642a36380ed95331fed7e653e1dc7b.bptc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/river_inlay_4k.png-9166e4c5fc84f834ebf57f397997f7f4.bptc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/colour_mobile.webp-24f79c81eefef7d2a94bd59c0f527243.bptc.ctexarray",
+              11185188
+            ],
+            [
+              ".godot/imported/surface_mobile.jpg-0eb63ff5991bb0639d2053f6e4fc14ee.bptc.ctexarray",
+              11185188
+            ],
+            [
+              ".godot/imported/venice_sunset.hdr-c928d4a0e8d4429ec3edafd184409bca.ctex",
+              8388660
+            ],
+            [
+              ".godot/imported/windows.png-b0606be9e83ec0bca8dfced1e1fa976d.bptc.ctexarray",
+              5593124
+            ],
+            [
+              ".godot/imported/blue_metal_plate_arm_2k.jpg-c5c4394072ce59b72632915a54caf8b2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/blue_metal_plate_diff_2k.jpg-4e1b39d75ff7c6fa4ee31aa195f615a2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/blue_metal_plate_nor_gl_2k.jpg-41300ac7fc4c74c1210249e6940c190f.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cladding_diffuse.svg-36e327f6db71a122cd6e8a3859a1d381.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cladding_nor_gl.svg-64f842294547adf780775f6e9bdc6c4a.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_nor_gl_2k.jpg-f49e9c777264f2302f28303fd95bdb6a.s3tc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/hx07_masks_pc.png-33ebbd4647bd23999dbfde8e1922e2e2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/joinery_diffuse.svg-79e1d27e1857bc43c2c2a2f53af3b1a1.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/joinery_nor_gl.svg-93db693c8ff6d9715571b80d4964b2a1.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_base_2048.jpg-c25f7b771307bce8186d87afce18eead.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_normal_2048.jpg-749d3d7be789f722fbfa581e3e497983.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_orm_2048.jpg-2492e8ef04054610eb7436fd279c3611.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/masonry_diffuse.svg-5a9fdf6643d811b6ca637afbbf8f2a2d.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/masonry_nor_gl.svg-30d5c4903670a1bd1616bb0331b75ad2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/road.png-c64ee768fb9dfe59fc889d671241baf9.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_nor_gl_2k.jpg-08e9af4916fbbd58484d22514ba80e74.s3tc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/0_diff.jpg-3367219ea93ac3df223813dd218cb5e7.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/0_gl.jpg-685699c0cdfc106e9b1023f3362bbb4b.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/0_orm.jpg-e6c94d3ebf1723946ccdd15b75372140.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_diff.jpg-259d883ec4f15899887e3e3fb9d27e4f.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_gl.jpg-46ae8e93921f35c60112e4f249c7db2a.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_orm.jpg-eb243b38fbf38edbcd7786fa4687b592.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_diff.jpg-ec4f7f58fdf51b0b50b6f99ca68399f0.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_gl.jpg-49f7d3939441635dd83cbad6dbbde5a4.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_orm.jpg-3445c391d719a690be3c1d2b189ca71e.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_diff.jpg-0d0cbcf284d654f4f1c223b1683af772.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_gl.jpg-4914ed856d596860430b0c29e525c2ea.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_orm.jpg-8de13d1244afe6d55008612d8d943da5.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/ground_ch.png-6944a6cb9259b4d18041091bbe9f2dd1.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/ground_xyar.png-47e0099d8e0b5c0909fb0c8463b1696c.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/atelier_arm.jpg-ee7c3a5911962c40bd584352dc513ab7.bptc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/atelier_diff.jpg-c6fd8598b477985fc1d2a14253e9cbfa.bptc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/atelier_nor_gl.jpg-f72e2cfaa51dd8dd1970ad66f6c27aea.bptc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_arm_2k.jpg-c01d802f9ad191ea6d25cbc128a064d2.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_diff_2k.jpg-43197cfbe407a90933f6fd9062af4b52.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_arm_2k.jpg-2204f6157dd38ca1160d53e18a4fcfaf.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_diff_2k.jpg-6291da397ae88a8d05af7ac4f32a9baa.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/coast_rocks_03_nor_gl_1k.jpg-55011e35642d2517427df97d9512a8e5.ctex",
+              2601154
+            ],
+            [
+              ".godot/imported/denim_fabric_diff_1k.jpg-7713e7ab6d2d8247e2cb7b8826eda232.ctex",
+              2586474
+            ],
+            [
+              ".godot/imported/pc.glb-2e9500aac7aadead053d63f7842dbabf.scn",
+              2520277
+            ],
+            [
+              ".godot/imported/concrete_road_barrier_nor_gl_1k.jpg-098b991dbca454aa438fe5f78b9134f3.ctex",
+              2276038
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "negrWinter-1.0-rc1-ios.zip",
+      "bytes": 683283608,
+      "sha256": "22bf0e540f8281757bcde1731ad686277417052756fb202b30cf382a731d4ac9",
+      "packs": {
+        "negrWinter/negrWinter.pck": {
+          "engine": "4.7.2",
+          "version": 4,
+          "bytes": 792607832,
+          "files": 2101,
+          "payload_bytes": {
+            ".res": 482943,
+            ".scn": 66776669,
+            ".cfg": 8,
+            "astc": 495301136,
+            ".oggvorbisstr": 686238,
+            "etc2": 59422560,
+            "other_ctex": 42559538,
+            ".mesh": 7308378,
+            ".ctexarray": 117442740,
+            ".bin": 55182,
+            ".txt": 4342,
+            ".remap": 13546,
+            ".json": 290159,
+            ".import": 154256,
+            ".md": 70300,
+            ".gdshader": 268017,
+            ".gdc": 1457288,
+            ".gdshaderinc": 103451,
+            ".svg": 1004,
+            ".binary": 2239
+          },
+          "largest": [
+            [
+              ".godot/imported/colour_pc.webp-6a650b66f65ef22334e3df6a1a9e73d2.astc.ctexarray",
+              44739620
+            ],
+            [
+              ".godot/imported/surface_pc.jpg-730ace168c272546a3813aa9b03c3ed0.astc.ctexarray",
+              44739620
+            ],
+            [
+              ".godot/imported/lock_cast_4k.png-17cdff2dd932df6a76b75293bef70fd4.astc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/lock_rooms_4k.png-1d642a36380ed95331fed7e653e1dc7b.astc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/river_inlay_4k.png-9166e4c5fc84f834ebf57f397997f7f4.astc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/colour_mobile.webp-24f79c81eefef7d2a94bd59c0f527243.astc.ctexarray",
+              11185188
+            ],
+            [
+              ".godot/imported/surface_mobile.jpg-0eb63ff5991bb0639d2053f6e4fc14ee.astc.ctexarray",
+              11185188
+            ],
+            [
+              ".godot/imported/venice_sunset.hdr-c928d4a0e8d4429ec3edafd184409bca.ctex",
+              8388660
+            ],
+            [
+              ".godot/imported/windows.png-b0606be9e83ec0bca8dfced1e1fa976d.astc.ctexarray",
+              5593124
+            ],
+            [
+              ".godot/imported/blue_metal_plate_arm_2k.jpg-c5c4394072ce59b72632915a54caf8b2.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/blue_metal_plate_diff_2k.jpg-4e1b39d75ff7c6fa4ee31aa195f615a2.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/blue_metal_plate_nor_gl_2k.jpg-41300ac7fc4c74c1210249e6940c190f.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cladding_diffuse.svg-36e327f6db71a122cd6e8a3859a1d381.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cladding_nor_gl.svg-64f842294547adf780775f6e9bdc6c4a.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_nor_gl_2k.jpg-f49e9c777264f2302f28303fd95bdb6a.etc2.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/hx07_masks_pc.png-33ebbd4647bd23999dbfde8e1922e2e2.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/joinery_diffuse.svg-79e1d27e1857bc43c2c2a2f53af3b1a1.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/joinery_nor_gl.svg-93db693c8ff6d9715571b80d4964b2a1.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_base_2048.jpg-c25f7b771307bce8186d87afce18eead.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_normal_2048.jpg-749d3d7be789f722fbfa581e3e497983.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_orm_2048.jpg-2492e8ef04054610eb7436fd279c3611.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/masonry_diffuse.svg-5a9fdf6643d811b6ca637afbbf8f2a2d.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/masonry_nor_gl.svg-30d5c4903670a1bd1616bb0331b75ad2.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/road.png-c64ee768fb9dfe59fc889d671241baf9.astc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_nor_gl_2k.jpg-08e9af4916fbbd58484d22514ba80e74.etc2.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/0_diff.jpg-3367219ea93ac3df223813dd218cb5e7.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/0_gl.jpg-685699c0cdfc106e9b1023f3362bbb4b.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/0_orm.jpg-e6c94d3ebf1723946ccdd15b75372140.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_diff.jpg-259d883ec4f15899887e3e3fb9d27e4f.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_gl.jpg-46ae8e93921f35c60112e4f249c7db2a.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_orm.jpg-eb243b38fbf38edbcd7786fa4687b592.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_diff.jpg-ec4f7f58fdf51b0b50b6f99ca68399f0.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_gl.jpg-49f7d3939441635dd83cbad6dbbde5a4.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_orm.jpg-3445c391d719a690be3c1d2b189ca71e.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_diff.jpg-0d0cbcf284d654f4f1c223b1683af772.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_gl.jpg-4914ed856d596860430b0c29e525c2ea.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_orm.jpg-8de13d1244afe6d55008612d8d943da5.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/ground_ch.png-6944a6cb9259b4d18041091bbe9f2dd1.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/ground_xyar.png-47e0099d8e0b5c0909fb0c8463b1696c.astc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/atelier_arm.jpg-ee7c3a5911962c40bd584352dc513ab7.astc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/atelier_diff.jpg-c6fd8598b477985fc1d2a14253e9cbfa.astc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/atelier_nor_gl.jpg-f72e2cfaa51dd8dd1970ad66f6c27aea.astc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_arm_2k.jpg-c01d802f9ad191ea6d25cbc128a064d2.etc2.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_diff_2k.jpg-43197cfbe407a90933f6fd9062af4b52.etc2.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_arm_2k.jpg-2204f6157dd38ca1160d53e18a4fcfaf.etc2.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_diff_2k.jpg-6291da397ae88a8d05af7ac4f32a9baa.etc2.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/coast_rocks_03_nor_gl_1k.jpg-55011e35642d2517427df97d9512a8e5.ctex",
+              2601154
+            ],
+            [
+              ".godot/imported/denim_fabric_diff_1k.jpg-7713e7ab6d2d8247e2cb7b8826eda232.ctex",
+              2586474
+            ],
+            [
+              ".godot/imported/pc.glb-2e9500aac7aadead053d63f7842dbabf.scn",
+              2520277
+            ],
+            [
+              ".godot/imported/concrete_road_barrier_nor_gl_1k.jpg-098b991dbca454aa438fe5f78b9134f3.ctex",
+              2276038
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "negrWinter-1.0-rc1-macos.zip",
+      "bytes": 627775631,
+      "sha256": "d4d6dca84cf87eb4f9fe20983413ca4d2210f46686f7f86cb8f8df69fe0c085f",
+      "packs": {
+        "negrWinter/negrWinter.app/Contents/Resources/negrWinter — Час прилива.pck": {
+          "engine": "4.7.2",
+          "version": 4,
+          "bytes": 792607784,
+          "files": 2101,
+          "payload_bytes": {
+            ".res": 482943,
+            ".scn": 66776669,
+            ".cfg": 8,
+            "bptc": 495301136,
+            ".oggvorbisstr": 686238,
+            "s3tc": 59422560,
+            "other_ctex": 42559538,
+            ".mesh": 7308378,
+            ".ctexarray": 117442740,
+            ".bin": 55182,
+            ".txt": 4342,
+            ".remap": 13546,
+            ".json": 290159,
+            ".import": 154256,
+            ".md": 70300,
+            ".gdshader": 268017,
+            ".gdc": 1457288,
+            ".gdshaderinc": 103451,
+            ".svg": 1004,
+            ".binary": 2187
+          },
+          "largest": [
+            [
+              ".godot/imported/colour_pc.webp-6a650b66f65ef22334e3df6a1a9e73d2.bptc.ctexarray",
+              44739620
+            ],
+            [
+              ".godot/imported/surface_pc.jpg-730ace168c272546a3813aa9b03c3ed0.bptc.ctexarray",
+              44739620
+            ],
+            [
+              ".godot/imported/lock_cast_4k.png-17cdff2dd932df6a76b75293bef70fd4.bptc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/lock_rooms_4k.png-1d642a36380ed95331fed7e653e1dc7b.bptc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/river_inlay_4k.png-9166e4c5fc84f834ebf57f397997f7f4.bptc.ctex",
+              22369700
+            ],
+            [
+              ".godot/imported/colour_mobile.webp-24f79c81eefef7d2a94bd59c0f527243.bptc.ctexarray",
+              11185188
+            ],
+            [
+              ".godot/imported/surface_mobile.jpg-0eb63ff5991bb0639d2053f6e4fc14ee.bptc.ctexarray",
+              11185188
+            ],
+            [
+              ".godot/imported/venice_sunset.hdr-c928d4a0e8d4429ec3edafd184409bca.ctex",
+              8388660
+            ],
+            [
+              ".godot/imported/windows.png-b0606be9e83ec0bca8dfced1e1fa976d.bptc.ctexarray",
+              5593124
+            ],
+            [
+              ".godot/imported/blue_metal_plate_arm_2k.jpg-c5c4394072ce59b72632915a54caf8b2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/blue_metal_plate_diff_2k.jpg-4e1b39d75ff7c6fa4ee31aa195f615a2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/blue_metal_plate_nor_gl_2k.jpg-41300ac7fc4c74c1210249e6940c190f.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cladding_diffuse.svg-36e327f6db71a122cd6e8a3859a1d381.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cladding_nor_gl.svg-64f842294547adf780775f6e9bdc6c4a.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_nor_gl_2k.jpg-f49e9c777264f2302f28303fd95bdb6a.s3tc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/hx07_masks_pc.png-33ebbd4647bd23999dbfde8e1922e2e2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/joinery_diffuse.svg-79e1d27e1857bc43c2c2a2f53af3b1a1.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/joinery_nor_gl.svg-93db693c8ff6d9715571b80d4964b2a1.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_base_2048.jpg-c25f7b771307bce8186d87afce18eead.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_normal_2048.jpg-749d3d7be789f722fbfa581e3e497983.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/loom_orm_2048.jpg-2492e8ef04054610eb7436fd279c3611.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/masonry_diffuse.svg-5a9fdf6643d811b6ca637afbbf8f2a2d.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/masonry_nor_gl.svg-30d5c4903670a1bd1616bb0331b75ad2.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/road.png-c64ee768fb9dfe59fc889d671241baf9.bptc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_nor_gl_2k.jpg-08e9af4916fbbd58484d22514ba80e74.s3tc.ctex",
+              5592484
+            ],
+            [
+              ".godot/imported/0_diff.jpg-3367219ea93ac3df223813dd218cb5e7.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/0_gl.jpg-685699c0cdfc106e9b1023f3362bbb4b.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/0_orm.jpg-e6c94d3ebf1723946ccdd15b75372140.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_diff.jpg-259d883ec4f15899887e3e3fb9d27e4f.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_gl.jpg-46ae8e93921f35c60112e4f249c7db2a.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/1_orm.jpg-eb243b38fbf38edbcd7786fa4687b592.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_diff.jpg-ec4f7f58fdf51b0b50b6f99ca68399f0.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_gl.jpg-49f7d3939441635dd83cbad6dbbde5a4.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/2_orm.jpg-3445c391d719a690be3c1d2b189ca71e.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_diff.jpg-0d0cbcf284d654f4f1c223b1683af772.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_gl.jpg-4914ed856d596860430b0c29e525c2ea.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/3_orm.jpg-8de13d1244afe6d55008612d8d943da5.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/ground_ch.png-6944a6cb9259b4d18041091bbe9f2dd1.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/ground_xyar.png-47e0099d8e0b5c0909fb0c8463b1696c.bptc.ctex",
+              3145828
+            ],
+            [
+              ".godot/imported/atelier_arm.jpg-ee7c3a5911962c40bd584352dc513ab7.bptc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/atelier_diff.jpg-c6fd8598b477985fc1d2a14253e9cbfa.bptc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/atelier_nor_gl.jpg-f72e2cfaa51dd8dd1970ad66f6c27aea.bptc.ctex",
+              2796292
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_arm_2k.jpg-c01d802f9ad191ea6d25cbc128a064d2.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/cobblestone_floor_03_diff_2k.jpg-43197cfbe407a90933f6fd9062af4b52.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_arm_2k.jpg-2204f6157dd38ca1160d53e18a4fcfaf.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/white_sandstone_bricks_diff_2k.jpg-6291da397ae88a8d05af7ac4f32a9baa.s3tc.ctex",
+              2796268
+            ],
+            [
+              ".godot/imported/coast_rocks_03_nor_gl_1k.jpg-55011e35642d2517427df97d9512a8e5.ctex",
+              2601154
+            ],
+            [
+              ".godot/imported/denim_fabric_diff_1k.jpg-7713e7ab6d2d8247e2cb7b8826eda232.ctex",
+              2586474
+            ],
+            [
+              ".godot/imported/pc.glb-2e9500aac7aadead053d63f7842dbabf.scn",
+              2520277
+            ],
+            [
+              ".godot/imported/concrete_road_barrier_nor_gl_1k.jpg-098b991dbca454aa438fe5f78b9134f3.ctex",
+              2276038
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 extends RefCounted
 ## Signed, data-only catalog. No URL or filename comes from the UI. One immutable
-## media leaf per bundle in v1. Archives and Godot resources are unsupported.
+## media leaf per bundle in v1. v2 admits only namespaced data PCKs.
 const IDS := ["core_shared","city_morozov","corridors","city_aurelia","city_xinhai","city_noctis","atlas","audio_extra","pc_ultra"]
 const REGIONS := ["city_morozov","city_aurelia","city_xinhai","city_noctis"]
 const MAX_BYTES := 16*1024*1024
+const MAX_ARCHIVE := 512*1024*1024
 const BUILD := 1
 const TRUST := {} # Delivery disabled until coordinator supplies reviewed public keys.
 const HOSTS := []
@@ -41,7 +42,7 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	var parsed:=JSON.new()
 	if parsed.parse(payload)!=OK or not parsed.data is Dictionary: return fail("json")
 	var m:Dictionary=parsed.data
-	if m.size()!=11 or canonical(m)!=payload or m.get("key_id")!=kid or m.get("schema_version")!=1: return fail("schema")
+	if m.size()!=11 or canonical(m)!=payload or m.get("key_id")!=kid or (m.get("schema_version")!=1 and m.get("schema_version")!=2): return fail("schema")
 	if m.get("game_version")!=ProjectSettings.get_setting("application/config/version") or m.get("engine")!=Engine.get_version_info().hash: return fail("build")
 	for n in ["min_build","max_build","generation"]:
 		if not integer(m.get(n)): return fail("version")
@@ -53,8 +54,8 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	for row in packs:
 		if not row is Dictionary or row.size()!=11 or not row.get("id") in IDS or rows.has(row.id): return fail("duplicate")
 		if row.id=="pc_ultra" and mobile: return fail("profile")
-		if not integer(row.get("version")) or not integer(row.get("bytes")) or row.bytes>MAX_BYTES: return fail("size")
-		if row.get("policy")!="data_only" or not row.get("kind") in ["png","ogg"]: return fail("kind")
+		if not integer(row.get("version")) or not integer(row.get("bytes")) or row.bytes>(MAX_BYTES if m.schema_version==1 else MAX_ARCHIVE): return fail("size")
+		if row.get("policy")!="data_only" or row.get("kind") not in (["png","ogg"] if m.schema_version==1 else ["pck"]): return fail("kind")
 		var hash=row.get("sha256")
 		if not hash is String or hash.length()!=64: return fail("hash")
 		for ch in hash:

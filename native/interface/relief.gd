@@ -26,6 +26,9 @@ var revision := ""
 var count := 0
 var focus_y := 0.
 var pacific := []
+var outcrops:Array[Transform3D]=[]
+var range_mesh:Mesh
+var highlands:MultiMeshInstance3D
 var network := []
 var stamp := []
 var build_us:=0
@@ -173,6 +176,8 @@ func block(x: float,z: float,w: float,d: float,h: float,base: float,tone: Color,
 
 func show_area(c: int,area: Rect2,center: Vector2,r: float,deck: int,locks: Array):
 	var begin:=Time.get_ticks_usec()
+	if c==5: Geo.prepare()
+	if highlands: highlands.visible=c==4
 	var signature := [c,area,center,r,deck,locks.duplicate(),yaw,pitch,flat]
 	if signature==stamp: return
 	stamp = signature
@@ -261,6 +266,26 @@ func screen(p: Vector2,y:=0.) -> Vector2:
 	if cam.projection==Camera3D.PROJECTION_PERSPECTIVE and cam.is_position_behind(v): return Vector2.INF
 	return frame.position+cam.unproject_position(v)*frame.size/Vector2(size)
 
+func arena():
+	if highlands or outcrops.is_empty(): return
+	highlands=MultiMeshInstance3D.new()
+	var scans:=MultiMesh.new()
+	scans.transform_format=MultiMesh.TRANSFORM_3D
+	scans.mesh=preload("../country/uplands.gd").miniature()
+	scans.instance_count=outcrops.size()
+	for i in outcrops.size(): scans.set_instance_transform(i,outcrops[i])
+	highlands.multimesh=scans
+	var stone:=ShaderMaterial.new()
+	stone.shader=preload("relief.gdshader")
+	stone.set_shader_parameter("alpine",true)
+	highlands.material_override=stone
+	add_child(highlands)
+	if range_mesh:
+		var mountains:=MeshInstance3D.new()
+		mountains.mesh=range_mesh
+		mountains.material_override=stone
+		highlands.add_child(mountains)
+
 func rebuild(locks: Array):
 	rebuilds+=1
 	offset_y=0.
@@ -272,6 +297,7 @@ func rebuild(locks: Array):
 	for obj in batches: obj.position=Vector3.ZERO
 	if city==5 or city<3 and lod>=2: whole(locks)
 	elif city==4:
+		arena()
 		block(0,0,2160,2160,1,-1.38,LAND)
 		for a in pacific:
 			var p: Vector3 = a.get_center()

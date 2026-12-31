@@ -6,6 +6,7 @@ var bank:MeshInstance3D
 var mist:FogVolume
 var passage:=0
 var flow:=Vector2.ZERO
+var last_region:=""
 var grain:Texture2D
 
 func _piece(mesh:Mesh,program:Shader)->MeshInstance3D:
@@ -52,12 +53,18 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	var m:Dictionary=l.mix_state
 	var eye:=cam.global_position
 	var altitude:float=eye.y-l.camera_height
-	var highlands:bool=l.source.region in ["ATLAS","NOCTIS"]
+	var highlands:bool=l.source.region!=""
 	var next:=1 if altitude>7. else (-1 if altitude< -7. else passage)
 	if next and passage and next!=passage and not reset and not d.photo.token and highlands:
 		d.cloud_layer_crossed.emit(next==1)
 	passage=next if highlands else 0
-	flow=(flow+l.wind*dt*.00054).posmod(100.)
+	# Keep negative advection continuous across zero. Wrapping the common
+	# offset introduces a jump in the rotated, non-integer detail octaves.
+	if d.zone!=last_region:
+		flow=Vector2.ZERO
+		last_region=d.zone
+	if not d.photo.token and not get_tree().paused:
+		flow+=l.wind*dt*.00054
 	dome.global_position=eye
 	dome.visible=d.omit!="sky"
 	bank.visible=d.omit!="clouds" and highlands and m.deck>.004
@@ -66,6 +73,9 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	s.set_shader_parameter("rare",Vector4(m.aurora,m.eclipse,m.moon,m.comet))
 	s.set_shader_parameter("optics",Vector2(m.halo,m.rainbow))
 	s.set_shader_parameter("moment",l.seconds)
+	s.set_shader_parameter("cirrus",.23+.77*m.air.x)
+	s.set_shader_parameter("star_gain",m.stars)
+	s.set_shader_parameter("air_origin",Vector2(l.source.address.x,l.source.address.z)*.00021)
 	s.set_shader_parameter("chrono",m.gold*(.18 if d.muted else 1.))
 	s.set_shader_parameter("apex",m.top)
 	for node in [dome,bank]:
@@ -76,18 +86,17 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 			mat.set_shader_parameter("sun",m.sun.normalized())
 			mat.set_shader_parameter("drift",flow)
 	if bank.visible:
-		# Anchor the height displacement grid to the same moving world as
-		# the painted field. Keeping the subdivided sheet centred on every
-		# camera millimetre made cloud crests slide underneath the wings.
+		# Sample in chart-independent metres. Moving the sampling window
+		# continuously avoids a 32 m step in tessellation on crossing a cell.
 		var cam_xz:=Vector2(eye.x,eye.z)
 		var canonical:=Vector2(l.source.address.x,l.source.address.z)
-		var anchor:=canonical.snapped(Vector2(32.,32.))
-		var local:=cam_xz+(anchor-canonical)
+		var anchor:=canonical
+		var local:=cam_xz
 		bank.global_position=Vector3(local.x,l.camera_height,local.y)
 		bank.material_override.set_shader_parameter("origin_xz",anchor)
 		bank.material_override.set_shader_parameter("deck",m.deck)
 		bank.material_override.set_shader_parameter("visibility",minf(1200.,cam.far))
 	if mist:
 		var env:Environment=d.host.weather_environment.environment if d.climate else d.host.env
-		mist.visible=bank.visible and env.volumetric_fog_enabled and absf(altitude)<48.
+		mist.visible=bank.visible and env.fog_enabled and env.volumetric_fog_enabled and absf(altitude)<48.
 		mist.global_position=bank.global_position

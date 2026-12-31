@@ -70,7 +70,9 @@ func select(g,index:int):
 		return
 	if index==5:
 		if not port.live():return
-		if at_locker(g):locker="return" if available() else "take"
+		if at_locker(g):
+			if not g.car.coach.tray and not g.car.hold.open(g.car,g.hero.global_position): return
+			locker="return" if available() else "take"
 		elif not available():return
 	slot=index
 
@@ -179,6 +181,9 @@ func tick(g,dt:float):
 	recoil=move_toward(recoil,0.,dt*4.)
 	if not can_lock(g) and (g.focus.locked or g.focus.candidate):g.focus.clear()
 	if locker and not at_locker(g):clear()
+	if g.car.hold.key:
+		if not locker: g.car.hold.requested=false
+		g.car.hold.advance(g.car,dt,g.hero.global_position)
 	if slot==5 and not locker and g.stage!=6 and not port.live():clear()
 	if slot not in [2,3,5] or g.stage==6 or g.car.occupied or g.car.swinging or g.flying or g.wallwalk.active:
 		if gear:gear.hide()
@@ -194,7 +199,11 @@ func tick(g,dt:float):
 	var body=g.get_node("MotionV2").body
 	var rig:Skeleton3D=body.actor.rig
 	if locker:
-		gear.global_transform=g.car.global_transform*Transform3D(Basis(Vector3.UP,1.2),Vector3(.12,1.12,g.car.spec.extent.z+.17))
+		var rest:=Vector3(.12,1.12,g.car.spec.extent.z+.17)
+		if g.car.hold.key:
+			var u:=smoothstep(.08,.93,g.car.hold.amount)
+			rest=g.car.hold.mount+Vector3(.427,.078+.22*u,.06+.205*u)
+		gear.global_transform=g.car.global_transform*Transform3D(Basis(Vector3.UP,.54+.26*sin(g.seconds*1.22)),rest)
 		gear.show()
 		return
 	var point:=rig.find_bone("hand_r")
