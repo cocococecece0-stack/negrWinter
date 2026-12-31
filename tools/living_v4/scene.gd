@@ -131,20 +131,25 @@ func detail_clip():
 	var target:Vector3=manager.kitchen.to_global(Vector3(.066,.038,-.046))
 	for i in 36:
 		var k:=smoothstep(0.,1.,i/35.)
-		closeup.position=target+Vector3(.26-.12*k,.32+.02*k,.32+.09*k)
+		closeup.position=manager.kitchen.to_global(Vector3(.066,.038,-.046)+Vector3(.25-.28*k,.28+.035*k,.41-.025*k))
 		closeup.look_at(target,Vector3.UP)
 		await process_frame
 		await shot("motion_%03d"%i)
 		if i==18: await shot("home_table_detail")
 	var art=manager.kitchen.art
-	var center:=Vector2i(closeup.unproject_position(art.global_position))
+	var logical:Vector2=closeup.unproject_position(art.global_position)
+	var view_size:=root.get_visible_rect().size
 	RenderingServer.force_draw(false)
 	RenderingServer.force_sync()
 	var shown:=root.get_texture().get_image()
+	var center:=Vector2i(logical*Vector2(shown.get_size())/view_size)
 	art.hide()
+	await process_frame
+	await process_frame
 	RenderingServer.force_draw(false)
 	RenderingServer.force_sync()
 	var hidden:=root.get_texture().get_image()
+	if images!="": hidden.save_png(images+"/probe-hidden.png")
 	art.show()
 	var total:=0
 	var changed:=0
@@ -154,5 +159,5 @@ func detail_clip():
 			var a:=shown.get_pixel(x,y)
 			var b:=hidden.get_pixel(x,y)
 			if absf(a.r-b.r)+absf(a.g-b.g)+absf(a.b-b.b)>.13: changed+=1
-	print("POSTCARD_PIXEL_PROBE changed=",changed,"/",total," screen=",center)
+	print("POSTCARD_PIXEL_PROBE changed=",changed,"/",total," screen=",center," logical=",logical," view=",view_size," image=",shown.get_size())
 	check(total>200 and changed>total/4,"postcard is on screen, depth tested and visibly different from the actual desk")
