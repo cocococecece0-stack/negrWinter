@@ -108,6 +108,12 @@ static func inspect(id:int) -> Dictionary:
 				if region is int and region>=0 and region<11:
 					record.region=region
 					record.city=["Морозов","Аурелия","Синьхай","Ноктис"][maxi(0,region-7)]
+		# Two files may have the same second-resolution timestamp. A causal
+		# autosave from the Atlas must not turn Continue into a trip to Morozov.
+		if data.get("resume_scene_v5")=="ATLAS" and record.play:
+			record.world=false
+			record.city="Pacific"
+			record.stage=cfg.get_value("run","stage",0)
 		record.time=maxi(stamp,record.time)
 		break
 	world.free()

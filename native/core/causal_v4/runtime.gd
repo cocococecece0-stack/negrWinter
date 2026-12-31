@@ -23,6 +23,7 @@ var atlas:=false
 var host
 var world
 var db:Ledger
+var time_director:=preload("time_director.gd").new()
 var network:=preload("../regions_v4/network.gd").new()
 var pulse:=Pulse.new()
 var ghost:=preload("ghost.gd").new()
@@ -67,19 +68,22 @@ func install(scene,arena:bool):
 		world.name="SectorRecord"
 		add_child(world)
 		world.transient=host.smoke or host.args.has("--photo") or host.args.has("--mesh-inventory")
-		world.save_slot=Slots.current() if Session.active==0 else Session.slot(Session.active)
+		world.save_slot=Session.slot(Session.active)
 		Slots.protect(world)
 		_has_sector=world.load_world()
+		if not world.causal_enabled:
+			var civil=world.progress.get("living_time_v1",{})
+			if civil is Dictionary and typeof(civil.get("seconds")) in [TYPE_INT,TYPE_FLOAT] and is_finite(civil.seconds):
+				world.causal.tick=roundi(clampf(civil.seconds,0.,1.e9)*Ledger.HZ)
+		world.extra_fields["resume_scene_v5"]="ATLAS"
 		network.atlas(host.city)
 	else:
 		world=host.world
+		world.extra_fields["resume_scene_v5"]="FIELD"
 		network.survey(host.districts)
 		_has_sector=world.causal_enabled
 		var civil=host.get_node("Climate").clock
-		if not _has_sector: world.causal.tick=roundi(civil.seconds*60.)
-		else:
-			civil.seconds=float(world.causal.tick)/60.
-			civil.data.seconds=civil.seconds
+		if not _has_sector: world.causal.tick=roundi(civil.seconds*Ledger.HZ)
 		world.history_step.connect(_legacy)
 	world.causal_enabled=true
 	world.timeline_loaded.connect(_bind)
@@ -93,8 +97,13 @@ func _bind():
 		db.rewind_started.disconnect(_start)
 		db.rewind_finished.disconnect(_finish)
 	db=world.causal
+	time_director.bind(db)
 	_last_tick=db.tick
-	if not atlas: host.get_node("Climate").clock.timeline=db
+	if not atlas:
+		var clock=host.get_node("Climate").clock
+		clock.timeline=db
+		clock.seconds=time_director.seconds()
+		clock.data.seconds=clock.seconds
 	db.committed.connect(_commit)
 	db.projection_changed.connect(_diff)
 	db.rewind_started.connect(_start)
@@ -120,12 +129,15 @@ func _start(id:String):
 	else: rewind_started.emit(id)
 func _finish(id:String):
 	if id.begins_with("branch."):
+		_last_tick=db.tick
+		pulse.next_pulse=0
 		ghost.clear()
+		_door_sample=""
 		clear_preview()
 		next_stream=0
 		if not atlas:
 			var clock=host.get_node("Climate").clock
-			clock.seconds=float(db.tick)/60.
+			clock.seconds=time_director.seconds()
 			clock.data.seconds=clock.seconds
 	if _writing: _pending.append([rewind_finished,[id]])
 	else: rewind_finished.emit(id)
@@ -150,8 +162,11 @@ func current_region()->String:
 
 func eye()->Vector3: return host.hero.position if atlas else host.player.position
 
+func _writable()->bool:
+	return not (db.busy or _writing or world.batch_depth or world.incompatible_slot or world.has_meta("ticket_read_only"))
+
 func submit_command(command:Dictionary)->Dictionary:
-	if db.busy or _writing: return Ledger.fail("busy")
+	if not _writable(): return Ledger.fail("busy")
 	if str(command.get("idempotency_key","")).begins_with("local.incident."): return Ledger.fail("reserved")
 	var previous:=_begin_write()
 	return _save_result(db.submit_command(command),previous)
@@ -162,9 +177,9 @@ func _begin_write()->Dictionary:
 	return Disk.encode(db)
 
 func _save_result(result:Dictionary,previous:Dictionary)->Dictionary:
-	_writing=false
 	if result.ok and not result.get("duplicate",false):
 		if not world.save_world():
+			_writing=false
 			_pending.clear()
 			world.causal=Disk.decode(previous)
 			_bind()
@@ -175,6 +190,7 @@ func _save_result(result:Dictionary,previous:Dictionary)->Dictionary:
 		for args in _pending: args[0].emit.callv(args[1])
 		db.busy=false
 	_pending.clear()
+	_writing=false
 	return result
 
 func query_events(filter:Dictionary={},limit:int=40)->Array: return db.query_events(filter,limit)
@@ -188,9 +204,14 @@ func get_projection(domain:String,id:String)->Dictionary:
 func checkpoint():
 	world.create_checkpoint()
 
-func flush():
-	# A title screen must not create or claim a vacant slot.
-	if atlas and _has_sector and is_instance_valid(world): world.save_world()
+func flush()->bool:
+	# Never claim a vacant slot from an idle title. The first actual transfer
+	# must carry time even if the player has issued no causal commands yet.
+	if not atlas or not is_instance_valid(world): return true
+	if not _has_sector and db.tick==0 and not host.entering_morozov: return true
+	if not _writable() or not world.save_world(): return false
+	_has_sector=true
+	return true
 
 func active_route()->Array:
 	var out:=[]
@@ -256,7 +277,7 @@ func atlas_target()->String:
 	return found
 
 func strike(id:String,team:="repair")->Dictionary:
-	if db.busy or _writing or not has_zone(id): return Ledger.fail("unloaded")
+	if not _writable() or not has_zone(id): return Ledger.fail("unloaded")
 	var row:Dictionary=network.zones.get(id,{})
 	if row.is_empty():
 		var spec:Dictionary=facings.zones[id].spec
@@ -277,7 +298,7 @@ func last_hit(id:String)->String:
 	return rows[0].event_id if rows else ""
 
 func restore_id(id:String,short:=false)->Dictionary:
-	if db.busy: return Ledger.fail("busy")
+	if not _writable(): return Ledger.fail("busy")
 	if not db.by_id.has(id): return Ledger.fail("unknown")
 	var e:Dictionary=db.by_id[id]
 	if e.target_ref.begins_with("legacy."): return Ledger.fail("use_world_rewind")
@@ -390,12 +411,25 @@ func replay_path()->bool:
 	return true
 
 func _clock(dt:float):
-	if db.events.size()>1100 and db.tick/60!=_last_tick/60: db.compact()
 	var was:=_last_tick
-	if atlas: db.advance(dt)
+	if not time_director.step(Engine.get_physics_frames(),dt): return
+	if db.events.size()>1100 and db.tick/Ledger.HZ!=was/Ledger.HZ:
+		var references:=[]
+		for record in world.events:
+			if record.has("causal_event"): references.append(record.causal_event)
+		db.compact(references)
 	_last_tick=db.tick
 	pulse.advance(db)
 	var label:=current_region()
+	# During a road crossing local positions can change charts while the
+	# displayed region stays CORRIDORS. Never replay local poses in a new chart.
+	var chart:int=-1 if atlas else host.districts.country.frame
+	if last_chart!=chart:
+		last_chart=chart
+		ghost.clear()
+		clear_preview()
+		_door_sample=""
+		next_stream=0
 	if region!=label:
 		region=label
 		_door_sample=""
