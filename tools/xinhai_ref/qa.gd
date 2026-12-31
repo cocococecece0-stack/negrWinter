@@ -41,7 +41,16 @@ func check_details()->Dictionary:
 		# intersects the ferry berth on x=26 or existing bridge on x=0.
 	report["shape_owners"]=body.get_shape_owners().size()
 	var shapes:=0
-	for id in body.get_shape_owners(): shapes+=body.shape_owner_get_shape_count(id)
+	var layout:=PackedStringArray()
+	for id in body.get_shape_owners():
+		var at:=body.shape_owner_get_transform(id)
+		for n in body.shape_owner_get_shape_count(id):
+			shapes+=1
+			var shape:=body.shape_owner_get_shape(id,n) as BoxShape3D
+			assert(shape)
+			layout.append(str(at,shape.size,body.is_shape_owner_disabled(id)))
+	layout.sort()
+	report["shape_digest"]="\n".join(layout).sha256_text()
 	report["shapes"]=shapes
 	report["ferry"]=body.has_node("Port")
 	report["territory"]="XINHAI"
