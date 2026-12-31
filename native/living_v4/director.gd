@@ -24,6 +24,8 @@ func install(c)->bool:
 	host=c.host
 	life.core=c
 	core.add_child(self)
+	core.world.timeline_loaded.connect(_hang_up)
+	core.rewind_started.connect(_on_rewind)
 	add_to_group("wave4_ui")
 	for w in Life.Book.PEOPLE:
 		var p:Array=Life.Book.PEOPLE[w]
@@ -53,6 +55,21 @@ func distances()->Dictionary:
 			var actor=host.player.life.citizens.live.get(p[2])
 			if is_instance_valid(actor) and actor.is_visible_in_tree(): out[w]=core.eye().distance_to(actor.global_position)
 	return out
+func _on_rewind(_id:String):
+	_hang_up()
+	next=-1
+	gestures.clear()
+
+func _hang_up():
+	session_call={}
+	if is_instance_valid(chime): chime.stop()
+
+func _online()->bool:
+	if core.atlas or core.current_region()!="CORRIDORS": return true
+	var gorge:Dictionary=core.network.zones.get("corridors.axis.01",{})
+	if not gorge: return true
+	return core.eye().distance_to(gorge.point-G.SHIFT[host.districts.country.frame])>45.
+
 func context()->Dictionary:
 	var near:=[]
 	var dist:=distances()
@@ -61,13 +78,11 @@ func context()->Dictionary:
 	var region:String=core.current_region()
 	var home:=false
 	var zone:=""
-	var online:=true
+	var online:=_online()
 	if not core.atlas:
 		var room=host.player.interior_world
 		home=is_instance_valid(room) and room.inside and is_instance_valid(room.active) and room.zone in Homes.HOUSES
 		if home: zone=Homes.HOUSES[room.zone]
-		if region=="CORRIDORS" and core.network.zones.has("corridors.axis.01"):
-			online=core.eye().distance_to(core.network.zones["corridors.axis.01"].point-G.SHIFT[host.districts.country.frame])>45.
 	var photo:={}
 	var album:=Album.new(core.world.save_slot)
 	if album.files.size():
@@ -214,8 +229,8 @@ func _street(active:Dictionary,weather:Dictionary,t:int):
 func _play_call(t:int):
 	var c:=session_call
 	var age:int=t-c.tick
-	if core.atlas or c.gen!=generation or c.slot!=core.world.save_slot or c.region!=core.current_region() or age<0 or age>=630 or not core.db.effective.has(c.id):
-		session_call={}
+	if core.atlas or c.gen!=generation or c.slot!=core.world.save_slot or not _online() or age<0 or age>=630 or not core.db.effective.has(c.id):
+		_hang_up()
 		return
 	var part:=0 if age<240 else 1
 	if part==c.part: return
@@ -223,7 +238,7 @@ func _play_call(t:int):
 	var row:Array=Life.Letters.Threads.LINES[c.actor][c.topic]
 	var speaker:String="Вы" if part==0 else Life.Book.PEOPLE[c.actor][0]
 	if host.player.life: host.player.life.notify(speaker+" · "+row[1+part],3.8 if part==0 else 5.)
-	phone_cue.emit(c.actor,c.id,"phone.start" if part==0 else "phone.reply",c.region)
+	phone_cue.emit(c.actor,c.id,"phone.start" if part==0 else "phone.reply",core.current_region())
 	var film=host.get_node_or_null("CutsceneDirector")
 	if part==0 and film and film.audio.audible and not film.audio.muted and AudioServer.get_bus_index("PhoneCall")>=0:
 		if not chime:

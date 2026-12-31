@@ -64,5 +64,13 @@ static func business(life,m:Dictionary,ctx:Dictionary):
 	elif not open: life.row(m,"events","life.shift."+who,trade[1],"Вернусь к %02d:00. Записка под дверью, можешь оставить ответ."%People[who][4])
 	elif who in ctx.near:
 		life.card(m,"contacts",who,"trade","help",trade[1],trade[2],"trade",1,[met])
-	if service and life.core.get_projection("item","gift."+trade[5]).get("value")==1:
-		life.row(m,"pocket","life.pocket."+who,trade[1],trade[4],{"count":1,"pinned":life.core.db.anchors.has("gift."+trade[5])})
+
+# The item index is independent of the current shop, route and conversation.
+# An anchored gift remains visible even if its originating shift was rewound.
+static func pocket(life,m:Dictionary):
+	m.pocket=[]
+	for region in TRADES:
+		var trade:Array=TRADES[region]
+		var item:String="gift."+trade[5]
+		if life.core.get_projection("item",item).get("value")==1:
+			life.row(m,"pocket","life.pocket."+trade[0],trade[1],trade[4],{"count":1,"pinned":life.core.db.anchors.has(item)})
