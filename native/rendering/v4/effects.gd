@@ -29,9 +29,30 @@ var hold:=false
 var release_time:=0.
 var origin:=Vector3.ZERO
 var drift_time:=0.
+var dash:=OmniLight3D.new()
+
+func _instrument_light(d,dt:float):
+	var car=d.library.car
+	var active:bool=is_instance_valid(car) and car.is_inside_tree() and car.occupied and car.cockpit and d.omit!="dash"
+	dash.visible=active
+	if not active:
+		dash.light_energy=0.
+		return
+	# Follow the actual column, independent of the touring camera's hard point.
+	dash.global_position=car.to_global(car.spec.column+Vector3(.18,.202,.256))
+	dash.light_energy=move_toward(dash.light_energy,.075+.38*d.light.mix_state.phase,dt*1.85)
+
 
 
 func build(quality):
+	dash.shadow_enabled=false
+	dash.omni_range=1.17
+	dash.omni_attenuation=1.17
+	dash.light_color=Color("ffc384")
+	dash.light_energy=0.
+	dash.light_specular=.14
+	dash.hide()
+	add_child(dash)
 	gain=quality.flash_scale
 	var surface:=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -70,6 +91,7 @@ func build(quality):
 	particles.resize(limit)
 
 func stop_all():
+	dash.hide()
 	for n in strips: n.hide()
 	duration.fill(0.)
 	particles.fill(Vector4.ZERO)
@@ -187,13 +209,19 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		counter+=1
 		var side:=fposmod(.618034*counter,1.)-.5
 		var z:=1.4+fposmod(.754877*counter,1.)*6.
+		var seated:bool=driving and car.cockpit
+		if seated: z+=clampf(absf(car.velocity)*.45,1.,11.)
 		var p:=eye+cam.global_basis*Vector3(side*z*1.83,1.42+sin(counter*2.4)*.58,-z)
 		var v:=Vector3(d.light.wind.x*.115,-6.42 if rain>snow else -1.87,d.light.wind.y*.115)
+		if seated:
+			p.y=eye.y+(.4+sin(counter*2.4)*1.38)
+			if snow>rain: v+=cam.global_basis.x*1.7
 		if m.hail>.19 and counter%3:
 			spawn(p,v*1.57,8,.047,.73)
-		else: spawn(p,v,5 if rain>snow else 6,.171 if rain>snow else .048,.51)
+		else: spawn(p,v,5 if rain>snow else 6,.171 if rain>snow else (.081 if seated else .048),.68 if seated else .51)
 
 func advance(dt:float,d):
+	_instrument_light(d,dt)
 	active=0
 	for i in strips.size():
 		if duration[i]<=0.: continue
@@ -229,6 +257,9 @@ func advance(dt:float,d):
 			continue
 		if q.y==3.: momentum[i].y-=dt*3.42
 		positions[i]+=momentum[i]*dt
+		if q.y in [5.,6.,8.] and eye.distance_squared_to(positions[i])<1.96:
+			particles[i]=Vector4.ZERO
+			continue
 		particles[i]=q
 		bank.set_instance_transform(visible_drops,Transform3D(Basis.IDENTITY,positions[i]-eye))
 		bank.set_instance_custom_data(visible_drops,Color(q.x,q.y,q.z,q.w))

@@ -197,7 +197,8 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		# a radiance update per frame during a steady local sky.
 		next_sky-=dt
 		var mixing:bool=climate and climate.daylight.time<3.
-		if next_sky<=0. or mixing or absf(sky.sky_top_color.r-m.top.r)>.027:
+		var delta:float=absf(sky.sky_top_color.r-m.top.r)+absf(sky.sky_top_color.b-m.top.b)+absf(sky.sky_horizon_color.g-m.edge.g)
+		if (next_sky<=0. and delta>.004) or mixing or delta>.055 or next_sky==0.:
 			next_sky=.17
 			sky.sky_top_color=m.top
 			sky.sky_horizon_color=m.edge

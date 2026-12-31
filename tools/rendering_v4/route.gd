@@ -11,6 +11,10 @@ const VIEWS := {
 	"water":[9,Vector3(25,1.65,11),Vector3(33,.2,0)],
 	"arches":[10,Vector3(-3.8,1.66,68),Vector3(0,6,79.55)],
 	"bridge":[10,Vector3(139,1.66,70),Vector3(160,3,70)],
+	"gardens":[9,Vector3(4.,1.7,-278.),Vector3(13.,6.,-300.)],
+	"yard":[9,Vector3(-4.,1.7,270.),Vector3(9.,6.,300.)],
+	"rift":[10,Vector3(204.,1.69,28.),Vector3(191.,6.,7.)],
+	"bow":[8,Vector3(48,66,-148),Vector3(148,86,-70)],
 	"skyline":[8,Vector3(48,126,-148),Vector3(117,21,-73)]
 }
 const SKIES := ["clear","cloud","rain","storm","snow","fog"]
@@ -103,11 +107,20 @@ func attach():
 	if arg("debug")=="overdraw": root.debug_draw=Viewport.DEBUG_DRAW_OVERDRAW
 
 func sample(point: String):
-	var v: Array=VIEWS[point]
+	var v:Array
+	if point.begins_with("morozov"):
+		v=[int(point[-1]),Vector3(3.,1.63,30.),Vector3(-8.,4.,9.)]
+	elif point.begins_with("aurelia"):
+		var at:Vector3=preload("res://native/aurelia.gd").PLAZAS[int(point[-1])]
+		v=[8,at+Vector3(1.,1.67,36.),at+Vector3(24.,5.,-8.)]
+	elif point.begins_with("port"):
+		var x:=100.*(int(point[-1])-1)+26.
+		v=[9,Vector3(x,1.66,14.),Vector3(x+4.,2.,-12.)]
+	else: v=VIEWS[point]
 	if not city.active or city.district!=v[0]: assert(city.travel(v[0]))
 	var home: Vector3=city.point(v[0])
 	if v[0]==10:
-		city.night_city.visit(1 if point=="bridge" else 0)
+		city.night_city.visit(2 if point=="rift" else (1 if point=="bridge" else 0))
 		home=city.night_city.HUB
 	var p=game.player
 	p.set_physics_process(false)
@@ -149,11 +162,18 @@ func drive(repeat_run:=false):
 	var p=game.player
 	var world=city.country
 	game.get_node("Weather").set_weather(2)
-	if director: director.present(17.7,"storm",true)
+	if director: director.present(23.55,"blizzard",true)
 	p.position=Vector3(-1998,1,6033)
 	p.rotation.y=PI
 	await wait(20)
-	assert(world.call_car() and p.interact_aimed() and world.driving())
+	assert(world.call_car())
+	if arg("point")=="saloon":
+		# Touring.setup configures the GT's movable doors once. Mirror that
+		# initialization on a newly mounted coach in this fixture only.
+		preload("res://native/transport/garage/catalog.gd").mount(world.tour.car,1)
+		for leaf in world.tour.car.find_children("*","CollisionObject3D",true,false): leaf.collision_layer=4
+	assert(p.interact_aimed() and world.driving())
+	print("CAR ",world.tour.car.spec.key," ",world.tour.car.spec.blade)
 	var start:float=world.tour.metres
 	p.toggle_view()
 	var car=world.tour.car
@@ -166,9 +186,10 @@ func drive(repeat_run:=false):
 	stick.pressed=true
 	stick.position=touch.overlay.stick_pos-Vector2(0,touch.stick_radius(touch.overlay.size)*.99)
 	assert(touch.handle_touch(stick))
-	for i in 7:
-		await wait(20)
-		emit_row("replay" if repeat_run else "ride",i,"storm",17.7,car.velocity,car.sweep)
+	for i in (7 if repeat_run else 28):
+		await wait(20 if repeat_run else 5)
+		if not repeat_run and (i+1)%int(arg("stride","1")): continue
+		emit_row("replay" if repeat_run else "ride",i,"blizzard",23.55,car.velocity,car.sweep)
 	touch.reset_touches()
 	assert(world.tour.metres-start>22. and car.sweep!=0.)
 	print("RIDE ",world.tour.metres-start," ",world.tour.position)
@@ -186,7 +207,7 @@ func drive(repeat_run:=false):
 	var pose:=cam.global_transform
 	cam.global_position=pose.origin+Vector3(-15.,52.,-26.)
 	cam.look_at(pose.origin+Vector3(88.,12.,430.))
-	emit_row("hinterland",0,"storm",17.7,car.velocity,car.sweep)
+	emit_row("hinterland",0,"blizzard",23.55,car.velocity,car.sweep)
 	cam.global_transform=pose
 
 func key(k:Key,down:bool):
@@ -263,6 +284,165 @@ func gates():
 		await wait(4)
 		emit_row("forge" if i==0 else "gate",i,"clear",12. if i==0 else 18.46)
 
+func held():
+	assert(city.travel(9))
+	var line=city.line
+	var p=game.player
+	line.sky.select(3)
+	director.present(23.5,"rain",true)
+	p.position=line.to_global(Vector3(4.6,1.,32.))
+	city.stream(p.position)
+	await wait(12)
+	assert(p.interact_aimed() and line.aboard)
+	cam=Camera3D.new()
+	game.add_child(cam)
+	cam.fov=68.
+	cam.make_current()
+	cam.global_position=line.to_global(Vector3(24.,6.,-11.))
+	cam.look_at(line.to_global(Vector3(8.,8.,-23.)))
+	await wait(51)
+	var start:float=line.car.position.z
+	var bead:=-1
+	var at:=Vector3.ZERO
+	var release:=false
+	var transit:=0.
+	for i in 27:
+		if i==3: director.hold_rain(1.96)
+		await wait(5)
+		var fx=director.fx
+		if i==4:
+			for j in fx.limit:
+				if fx.particles[j].y==7. and fx.particles[j].w>0.:
+					bead=j
+					at=fx.positions[j]
+					break
+			assert(bead>=0 and fx.hold)
+			transit=line.car.position.z
+		if i==12:
+			assert(fx.hold and fx.positions[bead].distance_to(at)<.001)
+			transit=absf(line.car.position.z-transit)
+			assert(transit>5.)
+		if fx.release_time>0.: release=true
+		print("EXPRESS ",i," ",line.car.position.z," ",fx.hold," ",fx.release_time)
+		emit_row("held",i,"rain",23.5)
+	assert(release and not director.fx.hold and director.fx.release_time<=0. and line.car.position.z<start-20.)
+	print("HELD_OK ",transit)
+	await wait(150)
+	assert(not line.aboard and line.station==0)
+
+func sunset():
+	await sample("canal")
+	director.present(15.8,"clear",true)
+	await wait(5)
+	var l=director.light
+	var e:float=l.mix_state.exposure
+	var a:Vector3=l.mix_state.sun
+	var k:Color=l.mix_state.key
+	var power:float=l.mix_state.energy
+	var peak:=Vector4.ZERO
+	l.transition=30.
+	l.forecast="rain"
+	l.hour=22.
+	emit_row("day",0,"sunset",15.8)
+	for i in range(1,901):
+		await process_frame
+		var m:Dictionary=l.mix_state
+		var change:=Vector4(absf(e-m.exposure),a.angle_to(m.sun),absf(k.get_luminance()-m.key.get_luminance()),absf(power-m.energy))
+		for j in 4: peak[j]=maxf(peak[j],change[j])
+		e=m.exposure
+		a=m.sun
+		k=m.key
+		power=m.energy
+		if i%30==0: emit_row("day",i/30,"sunset",22.)
+	print("DUSK ",peak," final phase ",l.mix_state.phase)
+	assert(peak.is_finite() and peak.length()<.04 and l.mix_state.phase>.98)
+
+func photo_loop():
+	await sample("arches")
+	paused=true
+	await wait(3)
+	var snap:=JSON.stringify(game.world.progress)
+	var clock:float=director.climate.clock.seconds
+	var original=director.light.forecast
+	var layers:=cam.cull_mask
+	var lens:=cam.fov
+	var events:=[]
+	var listener:=func(id,_duration): events.append(id)
+	director.weather_changed.connect(listener)
+	for cycle in 10:
+		var token:int=director.begin_photo({"preset":"rain","hour":21.5,"freeze":true,"blend":0.,"wind":Vector3.LEFT,"saturation":.57})
+		assert(token and not director.begin_photo({}))
+		assert(not director.edit_photo(token+1,{}) and not director.edit_photo(token,{"hour":NAN}))
+		await wait(2)
+		assert(director.light.chosen=="rain" and director.fx.hold)
+		assert(director.edit_photo(token,{"reduced":true}))
+		if cycle==9: emit_row("photo",0,"return",21.5)
+		if cycle%2==1: director.cancel()
+		else: assert(director.end_photo(token))
+		assert(not director.end_photo(token))
+		for i in range(1,11):
+			await wait(5)
+			if cycle==9: emit_row("photo",i,"return",director.light.hour)
+		assert(director.light.forecast==original and director.light.chosen==original)
+		assert(not director.photo.token and not director.fx.hold and not director.muted)
+	assert(events.is_empty() and snap==JSON.stringify(game.world.progress) and director.climate.clock.seconds==clock)
+	assert(cam.cull_mask==layers and cam.fov==lens)
+	director.weather_changed.disconnect(listener)
+	print("PHOTO_OK cycles=10 clock=",clock)
+	paused=false
+	await wait(4)
+
+func survey():
+	# Use the actual city/port indices. A position sample proves binding, not walking.
+	for i in 8: await sample("morozov%d"%i)
+	for i in 4:
+		await sample("aurelia%d"%i)
+		assert(city.chapter.zone(game.player.position-city.chapter.HUB)==i)
+	for i in 4:
+		await sample("port%d"%i)
+		var ferry=city.canal.port(city)
+		assert(ferry and ferry.index==i)
+	for key in ["gardens","canal","yard","arches","bridge","rift"]:
+		await sample(key)
+
+func front_validation():
+	assert(city.travel(0))
+	cam=game.player.camera
+	await wait(4)
+	var l=director.light
+	var data=l.catalog
+	assert(data.validate())
+	var prev:=Vector3.ZERO
+	for zone in 4:
+		for minute in range(1441):
+			var light=l.solar(minute/60.,zone,data.table.rain.air,.68,0.)
+			assert(light.sun.is_normalized() and light.energy>0. and is_finite(light.exposure))
+			if minute: assert(prev.angle_to(light.sun)<.015)
+			prev=light.sun
+	for row in data.table:
+		director.present(21.45,row,true)
+		await wait(2)
+		var a:Dictionary=l.mix_state.duplicate()
+		assert(a.wind.is_finite() and a.air.is_finite() and a.wet>=0. and a.wet<=1.)
+		director.present(21.45,row,true)
+		await wait(2)
+		assert(a==l.mix_state)
+	print("FRONTS_OK ",data.table.size())
+	var on:float=game.weather_sun.light_energy
+	var original=director.saved[game.weather_sun].light_energy
+	var before:int=game.world.history_step.get_connections().size()
+	var initial:int=node_added.get_connections().size()
+	game.remove_child(director)
+	assert(is_equal_approx(game.weather_sun.light_energy,original))
+	assert(game.world.history_step.get_connections().size()==before-1 and node_added.get_connections().size()==initial-1)
+	assert(director.library.entries.is_empty() and director.library.links.is_empty())
+	director.free()
+	director=null
+	attach()
+	await wait(6)
+	assert(game.world.history_step.get_connections().size()==before and node_added.get_connections().size()==initial)
+	print("REBIND_OK prev=",on," restored=",original)
+
 func _run():
 	assert(OS.get_environment("XDG_DATA_HOME").contains("rv4-"))
 	config={"variant":arg("variant"),"omit":arg("omit"),"debug":arg("debug"),"seed":SEED,"device":RenderingServer.get_video_adapter_name(),"method":RenderingServer.get_current_rendering_method() if live else "headless","size":str(root.size),"engine":Engine.get_version_info().string}
@@ -283,9 +463,14 @@ func _run():
 		game.get_node("TouchControls").hide()
 		attach()
 		for point in arg("point","north").split(","):
-			if point=="ride":
+			if point in ["ride","saloon"]:
 				await drive()
 				await drive(true)
+			elif point=="survey": await survey()
+			elif point=="presets": await front_validation()
+			elif point=="held": await held()
+			elif point=="day": await sunset()
+			elif point=="photo": await photo_loop()
 			else: await sample(point)
 	if live and director and not arg("omit") and not arg("debug") and args.has("--layers"):
 		preload("layers.gd").new().measure(director,arg("point").split(",")[-1],cam)
