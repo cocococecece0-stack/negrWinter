@@ -30,7 +30,7 @@ func run():
 		hub.preview.choose(hub,"FIT")
 		await frames()
 		var board=hub.preview.board
-		var target:=board.yaw
+		var target:float=board.yaw
 		for i in 36:
 			board.yaw=target+.35*sin(float(i)*TAU/36.)
 			hub.queue_redraw()
