@@ -38,6 +38,8 @@ var selected := ""
 var book
 var case_box := Rect2()
 var desktop := false
+var phone_rect:=Rect2()
+var phone_taps:={}
 
 func _ready():
 	scene = controller.get_parent()
@@ -55,6 +57,7 @@ func _ready():
 func layout():
 	if not controller: return
 	active_touch=-1
+	phone_taps.clear()
 	if atlas: atlas.dismiss()
 	held_map=-1
 	var screen := get_viewport_rect().size
@@ -74,6 +77,7 @@ func layout():
 		for key in at: at[key].x = safe.position.x+x-at[key].x
 	var row := ["SKY","BAG","LOG","PAUSE"]
 	for i in 4: at[row[i]] = Vector2(x-45-(3-i)*93,safe.position.y+45)
+	phone_rect=Rect2(x-89.,safe.position.y+98.,86.,86.)
 	at.LID=Vector2(at.BREAK.x,at.VIEW.y)
 	at.CITY = Vector2(x-45,safe.position.y+140)
 	at.ATLAS = safe.position+Vector2(103,103)
@@ -139,11 +143,13 @@ func _process(dt):
 func _draw():
 	if not is_instance_valid(controller) or controller.finished or scene.mission==null: return
 	regions.clear()
+	if hub.visible: return
 	if sheet!="":
-		modulate.a = 1.
+		self_modulate.a = 1.
 		_draw_sheet()
 		return
-	modulate.a = O.alpha()
+	self_modulate.a = O.alpha()
+	Glass.tile(self,phone_rect.get_center(),"phone","Телефон",not phone_taps.is_empty())
 	case_box = Rect2()
 	if not scene.districts.country.driving() and not book.tip.is_empty():
 		case_box = Rect2(safe.end-Vector2(328,365),Vector2(324,87))
@@ -202,6 +208,9 @@ func _draw():
 			Glass.disc(self,pos,diameter(key)*.94,"glass",controller.touches.values().has(key),false)
 			Glass.text(self,pos-Vector2(48,0),"Тормоз" if key=="JUMP" else "Турбо",96,17,Glass.PEARL,true)
 			continue
+		if key in ["BAG","LOG","PAUSE"]:
+			Glass.tile(self,pos,icon,{"BAG":"Вещи","LOG":"Журнал","PAUSE":"Пауза"}[key],controller.touches.values().has(key))
+			continue
 		if key=="SKY" and not scene.districts.active: icon="sky"
 		if key=="LOW":
 			Glass.disc(self,pos,diameter(key)*.94,"",controller.player.crouched)
@@ -229,6 +238,11 @@ func extra():
 		sync()
 
 func open(name_: String):
+	phone_taps.clear()
+	if name_ in ["LOG","BAG"]:
+		hub.open("items" if name_=="BAG" else "people")
+		return
+	if name_=="FIELD_NOTES": name_="LOG"
 	scene.get_node("MissionHUD").crosshair.hide()
 	controller.reset_touches()
 	active_touch = -1
@@ -294,15 +308,12 @@ func _draw_sheet():
 		option("PAUSE",Rect2(q+Vector2(411,255),Vector2(296,96)),"Отмена")
 		return
 	if sheet=="PAUSE":
-		var labels := ["Продолжить","Левша" if mirror else "Правша","Чувствительность  %d / 3"%(sense+1),
-			"Размер  %d%%"%roundi(SCALE[scale_id]*100),"Прозрачность  %d%%"%roundi((1.-FADE[alpha_id])*100),"В Час прилива",
-			"Запомнить состояние","К контрольной точке","Откат сектора"]
-		var keys := ["CLOSE","LEFT","SENSE","SIZE","ALPHA","CITY","SAVE","RESTORE","SECTOR"]
+		var labels := ["Продолжить","Вещи","Журнал","Настройки","Телефон","В Час прилива","Мир и Откат"]
+		var keys := ["CLOSE","ITEMS","PEOPLE","OPTIONS","PHONE","CITY","WORLD_OPS"]
 		var cell := (w-60.)/3.
 		for i in keys.size():
 			if chart.aboard and i>=5: continue
 			option(keys[i],Rect2(q+Vector2(25+(i%3)*cell,116+floori(i/3.)*111),Vector2(cell-10,96)),labels[i],i==0)
-		option("OPTIONS",Rect2(q+Vector2(w-234,461),Vector2(207,93)),"Настройки")
 		Glass.text(self,q+Vector2(28,485),"Откат возвращает последнее изменение выбранного предмета.",w-286,19,Glass.GOLD)
 		Glass.text(self,q+Vector2(28,525),"Откат сектора возвращает изменения всех предметов с контрольной точки.",w-286,18)
 		return
@@ -317,7 +328,10 @@ func choose(key: String):
 		return
 	match key:
 		"CLOSE": close()
-		"OPTIONS": hub.open("settings")
+		"OPTIONS","WORLD_OPS":
+			hub.open("settings")
+			if key=="WORLD_OPS": hub.surface.choose("world_ops")
+		"ITEMS","PEOPLE","PHONE": hub.open(key.to_lower())
 		"CITY":
 			close()
 			scene.call_deferred("return_to_city")
@@ -369,6 +383,8 @@ func _input(event):
 			elif event.keycode in [KEY_1,KEY_2] and sheet=="DIALOG" and book.stage==0:
 				choose("ACCEPT"+str(event.keycode-KEY_1))
 		elif event.keycode==KEY_Y: extra()
+		elif event.keycode in [KEY_N,KEY_J,KEY_I,KEY_F2]:
+			hub.open({KEY_N:"phone",KEY_J:"people",KEY_I:"items",KEY_F2:"settings"}[event.keycode])
 		elif event.keycode in [KEY_J,KEY_I,KEY_TAB,KEY_ESCAPE] and not (event.keycode==KEY_TAB and scene.debug_panel.visible):
 			open({KEY_J:"LOG",KEY_I:"BAG",KEY_TAB:"ATLAS",KEY_ESCAPE:"PAUSE"}[event.keycode])
 		else: return
@@ -397,6 +413,22 @@ func _input(event):
 func handle(event):
 	if hub.visible: return true
 	if sheet=="":
+		if event is InputEventScreenDrag and phone_taps.has(event.index):
+			if event.position.distance_to(phone_taps[event.index])>18.: phone_taps[event.index]=Vector2.INF
+			return true
+		if event is InputEventScreenTouch:
+			if event.pressed and not event.canceled and phone_rect.has_point(event.position) and not controller.touches.has(event.index):
+				phone_taps[event.index]=event.position
+				queue_redraw()
+				return true
+			if phone_taps.has(event.index):
+				var start:Vector2=phone_taps[event.index]
+				phone_taps.erase(event.index)
+				if not event.canceled and phone_rect.has_point(event.position) and event.position.distance_to(start)<18.:
+					phone_taps.clear()
+					hub.open("phone")
+				queue_redraw()
+				return true
 		if event is InputEventScreenDrag and event.index==controller.look_index:
 			scene.player.apply_look(event.relative*O.axis()*1.35*[.67,1.,1.42][sense])
 			if O.values.calm: scene.player.viewmodel.sway*=.15
@@ -431,6 +463,7 @@ func handle(event):
 	return true
 
 func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]: phone_taps.clear()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		if atlas: atlas.dismiss()
 		active_touch=-1

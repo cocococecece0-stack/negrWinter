@@ -183,6 +183,7 @@ func close():
 		host.panel.hide()
 		if host.touch:
 			host.touch.reset()
+			host.touch.update_state()
 			host.touch.refresh()
 	get_tree().paused=before_map_pause
 	Input.mouse_mode=before_map_mouse if field or root_page!="title" else (Input.MOUSE_MODE_VISIBLE if game.mobile else Input.MOUSE_MODE_CAPTURED)
@@ -235,12 +236,12 @@ func go(next:String):
 		preview.dispose()
 		preview=null
 	for node in [title,sub,grid,foot]: node.visible=next!="world"
-	if next=="settings":
+	if next in ["settings","phone","items","people","echo"]:
 		page=next
 		captured.clear()
 		for node in [title,sub,grid,foot]: node.hide()
-		surface=preload("settings/workbench.gd").new()
-		surface.mount(self,"general")
+		surface=preload("settings/workbench.gd").new() if next=="settings" else preload("phone/handset.gd").new()
+		surface.mount(self,"general" if next=="settings" else next)
 		queue_redraw()
 		screen_changed.emit(page)
 		return
@@ -441,7 +442,7 @@ func advance():
 	go(return_page if training>=6 else "lesson")
 
 func leave_map():
-	if from_map=="pause": close()
+	if from_map in ["pause",""]: close()
 	else: go(from_map)
 
 func browse(event):

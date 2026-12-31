@@ -28,6 +28,8 @@ var ui
 var pad = Vector2.ZERO
 var center = Vector2.ZERO
 var hands = {}
+var sprint_latched:=false
+var taps:={}
 var atlas_presses := {}
 var buttons = []
 var size = Vector2.ZERO
@@ -90,6 +92,8 @@ func layout():
 
 
 func reset():
+	sprint_latched=false
+	taps.clear()
 	if driving and is_instance_valid(game.car): game.car.lever = false
 	pad = Vector2.ZERO
 	parking=false
@@ -154,9 +158,12 @@ func refresh():
 			add(KEY_ESCAPE,"Пауза",l+312,y,86,86)
 			add(REAR,"",l+406,y,86,86)
 			add(KEY_L,"Дальний" if game.car.high_beam else "Ближний",l+500,y,123,86)
+			add(KEY_N,"Телефон",l+502,y+96,86,86)
 			if not car_action().is_empty(): add(KEY_E,"Выйти",right-204,y,204,86)
 		else:
-			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_ESCAPE][i],"",right-(4-i)*91,y,86,86)
+			for i in 4: add([KEY_M,KEY_I,KEY_J,KEY_F2][i],["Карта","Вещи","Журнал","Опции"][i],right-(4-i)*91,y,86,86)
+			add(KEY_N,"Телефон",right-86,y+94,86,86)
+			add(KEY_ESCAPE,"Пауза",right-177,y+94,86,86)
 		add(KEY_M,"",l+3,y+3,200,200)
 		var first := buttons.size()
 		if driving:
@@ -283,8 +290,19 @@ func pedals():
 
 
 func handle(e):
+	if e is InputEventScreenDrag and taps.has(e.index):
+		if e.position.distance_to(taps[e.index][0])>18.: taps[e.index][1]=false
+		return
 	if e is InputEventScreenTouch:
 		if not e.pressed or e.canceled:
+			if taps.has(e.index):
+				var tap:Array=taps[e.index]
+				var key:int=hands.get(e.index,0)
+				taps.erase(e.index)
+				hands.erase(e.index)
+				if not e.canceled and tap[1] and e.position.distance_to(tap[0])<=18. and ui.menu=="":
+					ui.toggle({KEY_N:"phone",KEY_I:"bag",KEY_J:"log",KEY_F2:"settings"}[key])
+				return
 			if gestures.has(e.index):
 				var start_data:Array=gestures[e.index]
 				gestures.erase(e.index)
@@ -297,6 +315,7 @@ func handle(e):
 						game.weapon=posmod(game.weapon-1+(-1 if travel.x< -26. else 1),5)+1
 				update_state()
 			if hands.get(e.index, 0) == -2:
+				sprint_latched=false
 				pad = Vector2.ZERO
 			hands.erase(e.index)
 			pedals()
@@ -316,7 +335,9 @@ func handle(e):
 			var action = b[1]
 			O.feedback()
 			hands[e.index] = action
-			if action == KEY_M:
+			if action in [KEY_N,KEY_I,KEY_J,KEY_F2]:
+				taps[e.index]=[e.position,true]
+			elif action == KEY_M:
 				atlas_presses[e.index] = e.position
 			elif action in [-9,-10]:
 				if action==-9: scale_id = (scale_id+1)%3
@@ -399,6 +420,7 @@ func handle(e):
 func stick(point):
 	pad = ((point - center) / 93.).limit_length()
 	var magnitude: float = pad.length()
+	sprint_latched=O.run_latch(magnitude,sprint_latched)
 	pad = Vector2.ZERO if magnitude <= .11 else pad * ((magnitude - .11) / (.89 * magnitude))
 	queue_redraw()
 
@@ -455,6 +477,9 @@ func _draw():
 		var p := rect.get_center()
 		if key==KEY_M and rect.size.x==200.: continue
 		var down: bool = held(key)
+		if key in [KEY_N,KEY_I,KEY_J,KEY_F2,KEY_ESCAPE,KEY_M]:
+			Glass.tile(self,p,"phone" if key==KEY_N else ("settings" if key==KEY_F2 else ICON[key]),b[2],down)
+			continue
 		if key==LOCK:
 			Glass.disc(self,p,rect.size.x*.94,"",down or is_instance_valid(game.focus.locked))
 			for i in 4:

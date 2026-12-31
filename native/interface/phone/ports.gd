@@ -1,0 +1,110 @@
+extends RefCounted
+## The UI never claims a domain's owner_system. Only an owner can turn
+## a capability into a command. Optional bridge ABI is proposed, not installed.
+const S=preload("../session.gd")
+const ABI:="nw.causal/4.1"
+const BRIDGE:="nw.ui/1"
+const CASES=preload("../../mobile/cases.gd")
+const REGIONS:=["MOROZOV","AURELIA","XINHAI","NOCTIS"]
+const LABELS:={"MOROZOV":"Морозов","AURELIA":"Аурелия","XINHAI":"Синьхай","NOCTIS":"Ноктис","ATLAS":"Атлас · Ноктис","CORRIDORS":"Коридоры"}
+const ALLOWED:=["read","reply","answer","decline","end_call","share","invite","stop_contact","equip","use","play","stop","favourite","restore","checkpoint","sector","macro","replay","travel","override","release","avatar","remove_avatar","talk","help","ride","inspect","select"]
+static var serial:=0
+var seen:={}
+var model:={}
+var scope:={}
+var provider:Node
+var ledger:Node
+
+static func find_owner(scene:Node,group:String,method:String,version:String)->Node:
+	if not scene or not scene.is_inside_tree(): return null
+	for obj in scene.get_tree().get_nodes_in_group(group):
+		if obj!=scene and not scene.is_ancestor_of(obj): continue
+		if not obj.has_method(method) or obj.call(method)!=version: continue
+		return obj
+	return null
+
+static func region(h)->String:
+	if not h.field: return "ATLAS"
+	var current:int=h.host.scene.districts.district
+	if not h.host.scene.districts.active or current<0 or current>10: return "CORRIDORS"
+	return REGIONS[maxi(0,current-7)]
+
+func refresh(h):
+	provider=find_owner(h.game,"wave4_ui","ui_abi",BRIDGE)
+	ledger=find_owner(h.game,"causal_v4","abi",ABI)
+	scope={"slot":S.slot(S.active),"region_id":region(h)}
+	model={}
+	if provider and provider.has_method("ui_snapshot"):
+		var data=provider.ui_snapshot(scope.duplicate())
+		if data is Dictionary and data.get("slot")==scope.slot and data.get("region_id")==scope.region_id:
+			model=data.duplicate(true)
+	scope.timeline_id=str(model.get("timeline_id",""))
+	if ledger and ledger.has_method("get_projection") and scope.timeline_id!="":
+		var state=ledger.get_projection("ui",scope.timeline_id)
+		if state is Dictionary and state.get("timeline_id")==scope.timeline_id:
+			model.presentation=state
+
+func offers(action:String,target:String)->bool:
+	return action in ALLOWED and not target.is_empty() and is_instance_valid(provider) and provider.has_method("ui_request") and action in model.get("actions",{}).get(target,[])
+
+func request(action:String,target:String,values:Dictionary={},confirmed:=false)->Dictionary:
+	if not offers(action,target) or not provider.is_inside_tree() or S.slot(S.active)!=scope.slot:
+		return {"status":"unavailable"}
+	if action in ["restore","sector","macro","checkpoint","travel"] and not confirmed:
+		return {"status":"rejected"}
+	var key:=str([scope,action,target,values,model.get("revision")])
+	if seen.has(key): return seen[key].duplicate()
+	serial+=1
+	var data:=scope.duplicate()
+	data.merge({"kind":action,"target_ref":target,"request_id":"ui.%s.%d.%d"%[scope.slot,Time.get_ticks_usec(),serial],"values":values.duplicate(true),"confirmed":confirmed})
+	seen[key]={"status":"loading","id":data.request_id}
+	var result=provider.ui_request(data)
+	if not result is Dictionary or result.get("status") not in ["accepted","rejected","unavailable","loading"] or result.get("request_id")!=data.request_id:
+		result={"status":"rejected"}
+	seen[key]=result.duplicate()
+	return result
+
+func records(tab:String)->Array:
+	var result:=[]
+	if tab=="echo" and (not model.get("echo_open",false) or scope.timeline_id.is_empty()): return result
+	for entry in model.get(tab,[]):
+		if not entry is Dictionary or not entry.get("id") is String or entry.id.is_empty(): continue
+		if tab=="spark" and not (entry.get("known")==true and entry.get("adult")==true and entry.get("consent")==true and entry.get("romance_allowed")==true): continue
+		if tab=="echo" and (entry.get("chrono_persistent")!=true or entry.get("timeline_id")!=scope.timeline_id): continue
+		if tab=="trunk" and not model.get("near_trunk",false): continue
+		result.append(entry)
+	return result
+
+static func line(title:String,body:String,id:String)->Dictionary:
+	return {"title":title,"body":body,"id":id}
+
+static func letter(value:String)->String:
+	return value.replace("Обрушь башню метеором.","Обрушь башню на площади.").replace("бей его Молнией.","жди окна для удара.").replace("Метеор разобьёт часы","Удар разобьёт часы")
+
+func library(h,tab:String)->Array:
+	var list:=records(tab)
+	var game=h.game
+	if h.field:
+		var b=h.host.book
+		for i in 4:
+			var rec:Dictionary=b.record(i)
+			if rec.is_empty(): continue
+			var id:String=b.KEY+str(i)
+			var note:String=b.NOTES[i][int(rec.pick)] if rec.stage<4 else b.OUTCOMES[i][int(rec.pick)]
+			match tab:
+				"people","contacts": list.append(line(b.PEOPLE[i],b.WHERE[i]+"\n"+b.INTRO[i],id))
+				"notes","clues": list.append(line(b.ITEMS[i],b.WHERE[i]+"\n"+note,id))
+				"events": list.append(line(b.TITLES[i],note,id))
+		for event in h.feed.journal:
+			if tab=="events": list.append(line(event.title,str(event.get("body","")),event.id))
+	else:
+		for i in range(mini(7,game.stage),-1,-1):
+			var id:="atlas.letter.%d"%i
+			var source:String="Отец" if i==5 else ("Лика" if i<7 else "Эпилог")
+			var body:String=letter(game.letters[i] if i<7 else game.letter())
+			match tab:
+				"contacts","people":
+					if i<7 and not list.any(func(n):return n.title==source): list.append(line(source,body,id))
+				"messages": list.append(line(source+"  ·  "+game.chapters[i].capitalize(),body,id))
+				"notes","clues","events": list.append(line(game.chapters[i].capitalize(),source+"\n"+body,id))
+	return list

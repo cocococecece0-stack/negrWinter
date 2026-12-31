@@ -111,3 +111,13 @@ static func action(canvas:CanvasItem,key: String, rect: Rect2, caption: String, 
 		pad=27.
 		canvas.draw_texture_rect(glyph,Rect2(rect.position+Vector2(10,rect.size.y*.5-11),Vector2(22,22)),false,Words.O.accent())
 	text(canvas,rect.position+Vector2(8+pad,rect.size.y*.5),caption,rect.size.x-16-pad,19,PEARL,true)
+
+static func tile(c: CanvasItem, center:Vector2, icon_id:String, title:String, down:bool=false):
+	var area:=Rect2(center-Vector2(42,42),Vector2(84,84))
+	panel(c,area,down,24)
+	if icon_id=="phone":
+		var mid:=center-Vector2(0,12)
+		c.draw_rect(Rect2(mid-Vector2(11,17),Vector2(22,34)),GOLD,false,2.,true)
+		c.draw_line(mid+Vector2(-4,12),mid+Vector2(4,12),GOLD,2.,true)
+	else: icon(c,icon_id,center-Vector2(0,12),38,GOLD if down else PEARL)
+	text(c,center+Vector2(-42,21),title,84,14,GOLD if down else PEARL,true)

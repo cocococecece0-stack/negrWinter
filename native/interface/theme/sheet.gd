@@ -47,7 +47,7 @@ func rebuild():
 	for key in items:
 		if items[key].disabled: continue
 		if focus!="" and items.has(focus) and not items[focus].disabled: key=focus
-		items[key].call_deferred("grab_focus")
+		items[key].grab_focus()
 		break
 	queue_redraw()
 

@@ -96,11 +96,19 @@ func _ready():
 
 func _input(event):
 	if game.smoke or hub.visible or not game.ready_to_play: return
+	if event is InputEventKey and event.pressed and not event.echo and menu=="" and event.keycode in [KEY_N,KEY_I,KEY_J,KEY_F2]:
+		hub.open({KEY_N:"phone",KEY_I:"items",KEY_J:"people",KEY_F2:"settings"}[event.keycode])
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_F1 or (event.keycode==KEY_ESCAPE and menu=="" and not game.mobile)):
 		hub.open("pause")
 		get_viewport().set_input_as_handled()
 
 func toggle(which):
+	if menu=="" and which in ["bag","log","phone","settings"]:
+		game.focus.clear()
+		hub.open({"bag":"items","log":"people","phone":"phone","settings":"settings"}[which])
+		return
 	menu = which if menu == "" else ""
 	aim.hide()
 	pin.hide()
@@ -108,6 +116,7 @@ func toggle(which):
 	panel.visible = menu != ""
 	atlas.visible = menu=="map"
 	atlas.activate(atlas.visible)
+	if atlas.visible: atlas.board.pitch=51.
 	if not game.mobile:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
 	if not panel.visible and touch:

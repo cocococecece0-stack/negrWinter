@@ -144,7 +144,7 @@ func world_ops():
 	var copy:=["Сохранить точку","Вернуться к контрольной точке","Откатить сектор","Эхо   ·   Только просмотр","Макро-Откат   ·   Не подключён"]
 	var rh:=minf(78.,(main.size.y-42.)/5.)
 	for i in 5:
-		btn(["checkpoint","restore","sector","echo","macro"][i],copy[i],Rect2(main.position.x,main.position.y+i*rh,main.size.x,rh-9.),false,h.field and not h.host.chart.aboard and i<4)
+		btn(["checkpoint","restore","sector","echo","macro"][i],copy[i],Rect2(main.position.x,main.position.y+i*rh,main.size.x,rh-9.),false,i==3 or (h.field and not h.host.chart.aboard and i<3))
 	text("Возврат и Откат требуют подтверждения. Просмотр Эха не меняет мир.",Rect2(main.position.x,main.end.y-62,main.size.x,34),16,T.MUTED)
 
 func _draw():
@@ -254,10 +254,12 @@ func choose(key:String):
 		"danger":
 			confirm=""
 			if not h.field or h.host.chart.aboard: return
-			if destination=="checkpoint": h.game.world.create_checkpoint()
-			elif destination=="restore": h.game.world.restore_checkpoint()
-			elif destination=="sector": h.game.world.rewind_sector()
-			status="Запрос выполнен" if not h.game.world.save_failed else "Не удалось сохранить изменения"
+			var field=h.host
+			var op:String={"checkpoint":"SAVE","restore":"RESTORE","sector":"SECTOR"}[destination]
+			h.close()
+			field.choose(op)
+			if op!="SAVE": field.choose("YES")
+			return
 		"echo":
 			h.go("echo")
 			return
