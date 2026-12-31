@@ -49,15 +49,24 @@ void fragment() {
 			shelter=max(shelter,1.-smoothstep(1.15,1.82,length(plan.xz-vec2(6958.23,z))));
 		}
 		float film=world_film.y*(paving?(1.-.82*shelter):.18);
-		float puddle=smoothstep(.49,.71,.57*grit(q*.58)+.43*grit(q*1.7)+.32*film);
-		float wet=clamp(film*(.32+.68*puddle),.0,1.);
-		base=mix(stone,stone*pigment*2.15,.54);
-		ALBEDO=base*mix(.94,.56,wet);
-		ROUGHNESS=mix(clamp(.64+.22*arm.g,.67,.88),.14,wet);
-		AO=mix(.91,arm.r,.65);
-		SPECULAR=mix(.27,.53,wet);
+		// Wetness remains the actual retained climate film. Only its low
+		// points become mirror-like; broad raised stone stays matte.
+		float puddle=smoothstep(.62,.85,.57*grit(q*.58)+.43*grit(q*1.7)+.12*film);
+		float wet=clamp(film*(.20+.80*puddle),.0,1.);
+		vec2 tile=q/vec2(.72,.47);
+		tile.x+=.5*mod(floor(tile.y),2.);
+		vec2 margin=min(fract(tile),1.-fract(tile));
+		float grout=float(paving)*(1.-smoothstep(.009,.034,min(margin.x,margin.y)));
+		float bevel=float(paving)*(1.-smoothstep(.037,.065,min(margin.x,margin.y)))*(1.-grout);
+		float block_tone=paving?(.89+.21*cell_noise(floor(tile))):1.;
+		wet*=1.-.69*grout;
+		base=mix(stone,stone*pigment*2.15,.54)*block_tone;
+		ALBEDO=base*mix(.94,.57,wet)*(1.-.28*grout+.05*bevel);
+		ROUGHNESS=max(mix(clamp(.64+.22*arm.g,.67,.88),.155,wet),.78*grout);
+		AO=mix(.91,arm.r,.65)*(1.-.20*grout);
+		SPECULAR=mix(.27,.50,wet);
 		NORMAL_MAP=paving?texture(tile_nor_gl,uv).rgb:texture(stone_nor_gl,uv).rgb;
-		NORMAL_MAP_DEPTH=mix(.7,.23,wet);
+		NORMAL_MAP_DEPTH=mix(.73,.34,wet);
 	} else if(material_kind==1.) {
 		METALLIC=.72;
 		ROUGHNESS=.41;

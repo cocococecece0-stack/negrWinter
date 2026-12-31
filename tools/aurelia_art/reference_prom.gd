@@ -58,6 +58,7 @@ func run():
 		["pier",Vector3(6954.6,1.61,252.8),Vector3(6955.5,1.8,298.)],
 		["water",Vector3(6955.1,1.64,315.),Vector3(6920.,2.,343.)],
 		["cafe",Vector3(8371.2,1.55,9.8),Vector3(8373.4,2.6,26.)]]:
+		if "--pier-only" in OS.get_cmdline_user_args() and angle[0]!="pier": continue
 		camera.fov=55.
 		demo.player.position=angle[1]-camera.position
 		city.stream(demo.player.position)
