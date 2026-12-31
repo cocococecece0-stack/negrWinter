@@ -38,7 +38,7 @@ vec3 dial(vec2 p,float value,float warm,float fuel_dial){
 	result+=hub*vec3(.14,.13,.11);
 	// The little reservoir gauge is real fuel fraction, not invented RPM.
 	if(fuel_dial>0.5){
-		float level=step(p.x*0.5+0.5,value);
+		float level=step(clamp((p.x+.23)/.46,0.,1.),value);
 		result+=step(abs(p.y+0.38),0.035)*step(abs(p.x),0.23)*level*light*0.6;
 	}
 	return result;
@@ -121,7 +121,7 @@ void fragment(){
 				float panel=(1.-smoothstep(14.5,17.5,abs(s.x)))*(1.-smoothstep(12.,14.,abs(s.y)));
 				int speed=int(clamp(kmh,0.,999.));
 				vec2 at=vec2(s.x/5.,s.y/7.);
-				float readout=max(digit(at-vec2(1.6,0.),speed/100)*step(100.,kmh),max(digit(at,speed/10%10)*step(10.,kmh),digit(at+vec2(1.6,0.),speed%10)));
+				float readout=max(digit(at+vec2(1.6,0.),speed/100)*step(100.,kmh),max(digit(at,speed/10%10)*step(10.,kmh),digit(at-vec2(1.6,0.),speed%10)));
 				ALBEDO=mix(ALBEDO,vec3(.018,.024,.027),panel);
 				EMISSION+=vec3(.73,.70,.58)*readout*panel*.54;
 			}
