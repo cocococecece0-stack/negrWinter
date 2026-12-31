@@ -239,7 +239,11 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 	var rain:float=air.y
 	var snow:float=air.z
 	if d.climate:
-		rain=maxf(rain*(.79 if window else .34),rain-d.climate.rainfall)
+		# Native subpixel drops fade against the night backdrop. In a
+		# heavy open-air shower, reuse more of the *existing* near pool.
+		# No new emitter, particles, draw calls or indoor exceptions.
+		var near_share:=lerpf(.34,.76,smoothstep(.60,.96,rain))
+		rain=maxf(rain*(.79 if window else near_share),rain-d.climate.rainfall)
 		snow=maxf(snow*(.79 if window else .0),snow-d.climate.snowfall)
 		if driving and car.cockpit and not car.coach.covered: snow=maxf(snow,m.air.z*.91)
 	else: rain*=1.-m.above
