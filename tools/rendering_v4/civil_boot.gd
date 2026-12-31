@@ -10,6 +10,10 @@ func until(test:Callable)->bool:
 	var end:=Time.get_ticks_msec()+45000
 	while Time.get_ticks_msec()<end:
 		if test.call():return true
+		# BootShell waits for a presented frame on graphical drivers. Sparse
+		# raster instrumentation still needs to honour both handoff fences.
+		if live and not RenderingServer.render_loop_enabled and Engine.get_process_frames()%12==0:
+			RenderingServer.force_draw(false)
 		OS.delay_msec(1)
 		await process_frame
 	return false

@@ -37,7 +37,14 @@ var held_front:=false
 func air_sample()->Dictionary:
 	var m:Dictionary=light.mix_state
 	if m.is_empty():return {}
-	return {"region_id":zone,"wind_mps":Vector3(light.wind.x,0.,light.wind.y),
+	var chart=climate.forecast if climate else light.atlas_air
+	var band:int=climate.state.local_band if climate else 5
+	var forecast:Dictionary=chart.outlook(band)
+	return {"preset":light.chosen,"outlook":forecast,"hour":chart.hour(light.source.visual_tick),
+		"wetness":m.wet,"snow_cover":m.snow,"rain":m.air.y,"snow":m.air.z,
+		"glaze_mm":climate.state.ice_mm if climate else 0.,"flash":m.pulse,"aurora":m.aurora,
+		"chrono_stop":fx.hold,"manual":climate.automatic_id=="" if climate else light.atlas_override==chart.serial,
+		"region_id":zone,"wind_mps":Vector3(light.wind.x,0.,light.wind.y),
 		"gust":m.gust,"cloud":m.cloud,"above":m.above,"deck_local_y":light.camera_height,
 		"shelter":shelter,"ice":m.ice,"visual_only":photo.token!=0 or light.forecast!="" or light.returning>0.}
 
@@ -45,11 +52,11 @@ func _precipitation():
 	var active:bool=bool(preload("res://native/interface/options.gd").values.atmosphere) and omit!="particles"
 	var m:Dictionary=light.mix_state
 	if climate:
-		climate.showers.render(active,fx.hold,m.above)
-		climate.spray.visible=active and not fx.hold and m.above<.93
+		climate.showers.render(active and m.air.y>.006,fx.hold,m.above)
+		climate.spray.visible=active and not fx.hold and m.above<.93 and (m.air.y>.006 or m.wet>.13 or m.snow>.06)
 		if climate.state.region==0:
 			var flakes:GPUParticles3D=climate.weather.snowfall.particles
-			flakes.visible=active and m.above<=.97 and climate.showers.exposed_snow
+			flakes.visible=active and m.air.z>.006 and m.above<=.97 and climate.showers.exposed_snow
 	else:
 		if fx.hold!=stopping:
 			if fx.hold:sky_speed=host.rain.speed_scale
@@ -108,6 +115,18 @@ func _signals():
 				if m.gold>.08:
 					cue("inspect",day.source,day.source)
 		edge=day.flash_edge
+	elif light.atlas_owned:
+		# Atlas has no expedition Daylight node. Expose the same delayed
+		# cue to subscribers, without adding another audio player.
+		if m.pulse>.07 and not edge:
+			var origin:Vector3=view().global_position
+			var away:=Vector3(light.wind.x,0.,light.wind.y).normalized()
+			if away.is_zero_approx():away=Vector3.FORWARD
+			var radius:float=465.+float(light.atlas_air.cells[5].roll%251)
+			var bolt:=origin-away*radius
+			thunder_strike.emit(radius/343.,bolt+light.source.offset)
+			if not muted:cue("fork",bolt+Vector3.UP*88.,bolt)
+		edge=m.pulse>.07
 
 var fx
 var muted:=false
@@ -242,6 +261,9 @@ func _process(dt:float):
 		if p.is_on_floor(): foot=Vector4(at.x,at.y-.81,at.z,1.)
 	if omit!="materials":
 		if not fx.hold and not get_tree().paused and not photo.token:library.surface_clock+=dt
+		var origin:Vector3=light.source.address-cam.global_position
+		var uv:Vector2=Vector2(origin.x,origin.z)*.00076-sea.flow*.60
+		library.sheet=Vector4(uv.x,uv.y,light.camera_height,light.mix_state.deck)
 		library.update(light,foot,rewind,light.ice)
 	else: library.queued.clear()
 	fx.advance(dt,self)

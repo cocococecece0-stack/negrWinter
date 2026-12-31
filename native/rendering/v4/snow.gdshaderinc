@@ -21,3 +21,11 @@ vec3 rv_slope=normalize(rv_n+vec3(NORMAL_MAP.x-.5,0.,NORMAL_MAP.y-.5)*.35);
 vec3 rv_reflect=reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),rv_slope);
 float rv_glint=smoothstep(.986,.999,clamp(dot(rv_reflect,rv_sun),0.,1.));
 SPECULAR+=rv_glint*rv_powder*rv_near*(1.-CityLightPhase)*.132;
+
+// Compacted hollows retain the icy sky. Snow grains break up that image.
+if(rv_crust*rv_near>.012 && rv_reflect.y>.015) {
+	vec3 sheen=rv_cloud_return(rv_p,rv_reflect,.24+.24*rv_grit);
+	float glaze=rv_crust*rv_near*(1.-.61*rv_grit);
+	RADIANCE=mix(RADIANCE,vec4(sheen*.74,.63),glaze);
+	ROUGHNESS=mix(ROUGHNESS,.125+.081*rv_grit,glaze);
+}

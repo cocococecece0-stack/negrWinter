@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,specular_schlick_ggx;
 #include "res://native/rendering/v4/inputs.gdshaderinc"
 #include "res://native/rendering/wave4/sky/aurora.gdshaderinc"
+#include "res://native/rendering/v4/cloud_return.gdshaderinc"
 uniform vec3 coat:source_color;
 varying vec3 coach_coord;
 void vertex(){coach_coord=VERTEX;}
@@ -24,6 +25,10 @@ void fragment(){
 	CLEARCOAT=.183+.072*film-.083*roof;
 	CLEARCOAT_ROUGHNESS=.27-.066*film+.119*roof;
 	METALLIC=.31;
+	// Keep the local probe on shaded body panels. Only replace part of
+	// the sky-facing lobe, particularly on a wet bonnet.
+	float open_sky=smoothstep(.12,.73,up.y)*smoothstep(.03,.41,ray.y)*(1.-skirt);
+	RADIANCE=vec4(rv_cloud_return(surface,ray,ROUGHNESS)*.70,open_sky*(.21+film*.31)*(1.-.55*roof));
 	SPECULAR=.365;
 	EMISSION=polar_light(ray,rv_seconds,rv_aurora)*(.164+.38*pow(1.-facing,3.))*(1.-skirt);
 	EMISSION+=rv_return(surface,ray,.061)*film*.12;

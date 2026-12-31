@@ -1,6 +1,9 @@
 extends RefCounted
 ## Derive a local ShaderMaterial only on opted-in surfaces. The original
 ## Material, Mesh, Texture and shared ShaderInclude are never written.
+const REFLECT = preload("cloud_return.gdshaderinc")
+const LOFT = preload("../wave4/clouds/relief.png")
+var sheet:=Vector4.ZERO
 const COAT=preload("../wave4/shaders/coach.gdshader")
 const PLANE=preload("../wave4/shaders/windscreen.gdshaderinc")
 const AURORA=preload("../wave4/sky/aurora.gdshaderinc")
@@ -139,6 +142,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	var last:=code.rfind("}")
 	if start<0 or last<start or code.find("void light",start)!=-1: return null
 	var head:String=COMMON.code
+	if domain in ["water","snow"]:head+="\n"+REFLECT.code+"\n"
 	var tail:=SPACE
 	match domain:
 		"sail":
@@ -268,6 +272,10 @@ func derive(src:Shader, domain:String) -> Shader:
 			# small circular rain impacts pause with the airborne droplets.
 			code=code.replace("world_film.x","rv_air.y").replace("TIME*1.38","rv_seconds*1.38")
 			code=code.replace("dot(world_wind,","dot(WindVector,").replace("length(world_wind)","length(WindVector)")
+			# Replace just the analytic off-screen sky before mixing the
+			# projected bank, vessels and screen hits into the incident ray.
+			code=code.replace("aperture * mix(horizon,zenith,smoothstep(.015,.71,ray.y))",
+				"aperture * mix(mix(horizon,zenith,smoothstep(.015,.71,ray.y)),rv_cloud_return(vec3(p.x,0.,p.y),ray,.16),.59)")
 			tail+=WATER.code
 		"delta": tail+="ROUGHNESS=mix(.158,.28,rv_air.y); ALBEDO=mix(ALBEDO,vec3(.27,.36,.4),rv_ice*.58); NORMAL_MAP_DEPTH*=1.-rv_ice*.79;"
 		"foliage":
@@ -419,6 +427,7 @@ func _make(n:Node,src:Material) -> Dictionary:
 		domain=("coat" if dst.shader==COAT else "glass") if dst is ShaderMaterial else "trim"
 		if domain=="coat": dst.set_shader_parameter("rv_debug",debug)
 	else: return {}
+	if domain in ["water","snow","coat"]:dst.set_shader_parameter("rv_loft",LOFT)
 	counts[domain]=counts.get(domain,0)+1
 	return {"src":src,"mat":dst,"domain":domain,"refs":0,"old":{}}
 
@@ -476,6 +485,7 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			support=Vector4(car.spec.track,car.spec.front,car.spec.rear,car.spec.extent.z)
 	for rec in entries.values():
 		var src:Material=rec.src
+		if rec.domain in ["water","snow","coat"]:send(rec,"rv_sheet",sheet)
 		if rec.domain=="coat": send(rec,"coat",src.albedo_color)
 		if rec.domain=="screen" and gt and car.blades.size()==2:
 			var a:Vector3=car.blades[0].get_parent().position
