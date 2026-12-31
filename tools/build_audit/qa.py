@@ -2,6 +2,7 @@
 import argparse, os, subprocess, tempfile, re
 from pathlib import Path
 CASES={
+    'slots':('build_audit/slots','PASS slot',60),
     'boot':('perf/boot_and_stream_v4/contracts','PASS blocked slots',60),
     'budget':('perf/boot_and_stream_v4/budget','PASS',60),
     'packs':('build_audit/packs','failed=0',60),
@@ -23,7 +24,7 @@ def run():
     for name in a.cases:
         file,marker,hz=CASES[name]
         with tempfile.TemporaryDirectory(prefix='w4-fixture-campaign-') as user:
-            env=dict(os.environ,XDG_DATA_HOME=user,XDG_CONFIG_HOME=user,BOOT_FIXTURE=user)
+            env=dict(os.environ,W4_SHA=subprocess.check_output(['git','rev-parse','HEAD'],cwd=Path(__file__).resolve().parent,text=True).strip(),XDG_DATA_HOME=user,XDG_CONFIG_HOME=user,BOOT_FIXTURE=user)
             cmd=['godot','--headless','--rendering-method','mobile','--fixed-fps',str(hz),'--audio-driver','Dummy','--resolution','2436x1125',
                  '--script','tools/'+file+'.gd','--','--touch',*(['--cine-test'] if name in ('film','mix') else []),'--disposable','--release-qa']
             try:

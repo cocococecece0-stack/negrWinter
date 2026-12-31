@@ -44,6 +44,12 @@ var waiting:=false
 var ready_slot:=""
 var selected:=""
 var fallback:=true
+var preview_only:=false
+var finale_label:=""
+var hand_device:=-1
+signal subtitle(speaker_id:String, speaker:String, text:String)
+signal scene_done(event_id:String, reason:String)
+const SPEAKERS={"Курьер":"courier","Эхо":"echo","Семён":"semyon","Телефон":"phone","Радио":"radio","Эфир":"broadcast"}
 var releases:=0
 var previous_space:=[]
 var old_zone:=-1
@@ -58,13 +64,38 @@ var licence:=ConfigFile.new()
 var bound_node:Node
 var bound:=false
 var motion_parts:=[]
-const VIEW_ORDER:=["","morozov","m1","aurelia","xinhai","spire","",""]
+const VIEW_ORDER:=["","morozov","m1","aurelia","xinhai","spire","atlas",""]
 var credit_views:={}
 var setting:=false
 var action_clock:=0.
 var start_fov:=60.
 var moving:={}
 var start_pos:=Vector3.INF
+
+# №6 sends an already committed cue with a live POI. Do not infer it from the hero position.
+func present(cue_id:String, marker:Node3D, event_id:String, token:int, who=null) -> bool:
+	if not valid(token) or mode!="" or event_id.is_empty() or event_id.length()>100: return false
+	if not is_instance_valid(marker) or not marker.is_inside_tree() or not game.is_ancestor_of(marker) or marker.is_queued_for_deletion(): return false
+	if who!=null and (not is_instance_valid(who) or not game.is_ancestor_of(who)): return false
+	if not story and game.ui.menu!="": return false
+	var id:String=Tracks.CUES.get(cue_id,cue_id if cue_id in Tracks.FINALS else "")
+	if id.is_empty(): return false
+	var point:=marker.global_position
+	preview_only=true
+	if not start(id,event_id,point,token,"",who,"",0,marker):
+		preview_only=false
+		return false
+	if id in Tracks.FINALS:
+		finale_label=Tracks.FINALS[id][0]
+		if id=="echo_loop": audio.call_cue("echo.tomorrow",event_id)
+	return true
+
+func after_credits(token:int) -> bool:
+	if not valid(token) or mode!="" or (story and not story.opened.is_empty()): return false
+	if not borrow("credits"): return false
+	preview_only=true
+	origin=lens.camera.global_transform
+	return true
 
 func _ready():
 	name="CutsceneDirector"
@@ -243,7 +274,7 @@ func borrow(next:String) -> bool:
 	return true
 
 func _suspend(n:Node):
-	if n==self: return
+	if n==self or n.is_in_group("causal_v4") or n.name in [&"MotionV2",&"MediaBudget"]: return
 	var visible_layer:bool=n is CanvasLayer and n.visible
 	var bits:=int(n.is_processing())+2*int(n.is_physics_processing())+4*int(n.is_processing_input())+8*int(n.is_processing_unhandled_input())+16*int(visible_layer)
 	if bits:
@@ -259,6 +290,7 @@ func _restore(reason:String):
 	if mode=="": return
 	var prior:=mode
 	var id:=key
+	var finished_event:=event
 	mode=""
 	key=""
 	waiting=false
@@ -307,16 +339,18 @@ func _restore(reason:String):
 	audio.silence(0.)
 	audio.space(previous_space[0],previous_space[1])
 	audio.duck=previous_space[2]
-	if prior=="credits" and is_instance_valid(story):
-		if reason in ["complete","skip"] and story.opened.get("event")=="credits":
-			if not story.answer(0): story.cancel()
-		else: story.cancel()
+	# Presentation never answers the campaign or saves, including credit skips.
+	preview_only=false
+	hand_device=-1
+	audio.end_call()
+	if prior=="credits": finale_label=""
 	releases+=1
 	released.emit(id if id!="" else prior,reason)
+	if finished_event!="": scene_done.emit(finished_event,reason)
 
 func stop(reason:="abort"):
 	if mode=="": return
-	if mode=="scene" and reason in ["complete","skip"]:
+	if not preview_only and mode=="scene" and reason in ["complete","skip"]:
 		memory.finish(witness_id,game.world if story else null)
 	_restore(reason)
 
@@ -326,7 +360,7 @@ func start(id:String, event_id:String, point:Vector3, token:int, qualifier:="", 
 	var data:=Tracks.build(id,qualifier,ending,choice)
 	if data.is_empty(): return false
 	var unique:=id+"/"+ending+"/"+qualifier
-	if memory.played.has(unique) and qualifier not in ["echo","macro"]: return false
+	if not preview_only and memory.played.has(unique) and qualifier not in ["echo","macro"]: return false
 	if not borrow("scene"): return false
 	key=id
 	event=event_id
@@ -341,9 +375,9 @@ func start(id:String, event_id:String, point:Vector3, token:int, qualifier:="", 
 	actor=who
 	if not ports.rig and is_instance_valid(actor) and actor is Walker: actor_restore=[actor.looking,actor.gesture,actor.speaking]
 	fired.clear()
-	if key=="arrival": audio.space("street")
+	if key=="arrival": audio.space("cabin" if preview_only else "street")
 	if key=="answer": audio.silence(1.)
-	if not story and (id=="guardian" or (id=="gate" and not ports.rig)):
+	if not preview_only and not story and (id=="guardian" or (id=="gate" and not ports.rig)):
 		var parts:Array=game.hero.frames+game.hero.tips if id=="gate" else game.boss.get_children()
 		for part in parts:
 			if part is Node3D: motion_parts.append([part,part.transform,part.visible])
@@ -360,7 +394,7 @@ func seek(seconds:float):
 
 func _render():
 	var target:Vector3=anchor
-	if key=="gate" and not story and t>=10.: target=game.hero.global_position+Vector3.UP*1.2
+	if key=="gate" and not preview_only and not story and t>=10.: target=game.hero.global_position+Vector3.UP*1.2
 	_animate_props()
 	lens.frame(track.shots,target,track.duration)
 	screen.line=""
@@ -375,10 +409,11 @@ func _render():
 		if fired.has(i): continue
 		fired[i]=true
 		var id:=event+"/"+str(i)
+		if row[2]!="": subtitle.emit(SPEAKERS.get(row[1],"caption"),row[1],row[2])
 		if row[3]!="": audio.critical(row[3],anchor,.83,id)
 		light_cue.emit(track.anchor,row[4],id)
 		if row[5]!="":
-			var socket:String={"blink":"blink","turn":"head","aim":"aim","gesture":"gesture","wings":"wing"}.get(row[5],"pose")
+			var socket:String={"blink":"blink","turn":"head","aim":"aim","gesture":"gesture","wings":"wing","letter":"hand_r"}.get(row[5],"pose")
 			pose.emit(1,row[5],socket,1.,id)
 			if row[5]=="gesture": pose.emit(1,"speak","jaw",.55,id+"/jaw")
 			if not ports.rig and is_instance_valid(actor) and actor is Walker:
@@ -386,11 +421,20 @@ func _render():
 				actor.gesture=1. if row[5]=="gesture" else .23
 				actor.speaking=row[5]=="gesture"
 	var motion:=0. if lens.reduced else t
+	if preview_only and key=="arrival":
+		audio.space("cabin" if t<6. else "street")
+		if t>=.75 and not fired.has("wiper"):
+			fired["wiper"]=true
+			audio.critical("wiper",anchor,.72,event+"/wiper")
+	if key in ["memory_price","seam","gate"] and preview_only:
+		var fade:float={"memory_price":1.-smoothstep(4.,10.,t),"seam":1.-smoothstep(1.,5.,t),"gate":smoothstep(6.,10.,t)}[key]
+		audio.silence(fade)
+	if key=="warm_morning": intensity+=.39*smoothstep(.1,6.,t)
 	if key=="arrival":
 		headlight.visible=t<8.
-		headlight.global_position=Vector3(1.26,1.08,18.7)
+		headlight.global_position=anchor+Vector3(1.26,.24,8.) if preview_only else Vector3(1.26,1.08,18.7)
 		headlight.light_energy=(.75 if lens.reduced else 3.4)*(1.-smoothstep(5.,8.,t))
-		var focus:=Vector3(0,.96,12).lerp(anchor,smoothstep(0.,5.,motion))
+		var focus:=anchor if preview_only else Vector3(0,.96,12).lerp(anchor,smoothstep(0.,5.,motion))
 		headlight.look_at(focus)
 	if key=="signal" and t>5.55 and t<6.65:
 		headlight.visible=true
@@ -432,7 +476,7 @@ func _history(action:StringName,item:Dictionary):
 		stop("rollback")
 		serial+=1
 		audio.action_impact("rewind",game.player.position,.76,"undo/"+str(serial))
-		if action==&"sector" and story.memory.flag("under"):
+		if fallback and action==&"sector" and story.memory.flag("under"):
 			committed.call_deferred("macro",0,null,generation)
 	elif action==&"record":
 		var id:String=item.get("object_id","")
@@ -492,6 +536,7 @@ func _credits_camera():
 	lens.camera.fov=clampf(focal*(1.-.12*(index%3)-.055*u),12.,150.)
 
 func ending_label() -> String:
+	if not finale_label.is_empty(): return finale_label
 	return {"stay":"ОСТАТЬСЯ","depart":"ОТПРАВЛЕНИЕ","chorus":"ТРЕТЬЯ ЧАСТОТА"}.get(story.memory.ending(),"22:37") if story else "22:37"
 
 func _process(dt):
@@ -506,9 +551,10 @@ func _process(dt):
 		return
 	if screen.manual or frozen: return
 	if mode=="scene":
-		if (story and (game.leaving or old_zone!=game.districts.district)) or (bound and (not is_instance_valid(bound_node) or not bound_node.is_inside_tree())):
+		if (story and (game.leaving or old_zone!=game.districts.district)) or (bound and (not is_instance_valid(bound_node) or not bound_node.is_inside_tree() or bound_node.is_queued_for_deletion())):
 			stop("sector")
 			return
+		if preview_only and bound: anchor=bound_node.global_position
 		if hand>=0:
 			hold+=dt
 			if hold>=.55:
@@ -540,11 +586,11 @@ func _live(dt:float):
 	ambience-=dt
 	if not story:
 		if game.ui.menu!="" or not game.ready_to_play: return
-		if game.seals.size()>gate_count:
+		if fallback and game.seals.size()>gate_count:
 			gate_count=game.seals.size()
 			start("gate","seal/"+str(gate_count),game.city.gates[int(game.seals[-1])]+Vector3.UP*2.5,generation)
 			return
-		if game.stage==3 and game.hero.position.distance_to(game.boss.position)<94. and game.boss.visible:
+		if fallback and game.stage==3 and game.hero.position.distance_to(game.boss.position)<94. and game.boss.visible:
 			if start("guardian","forge",game.boss.global_position,generation,"",null,"",0,game.boss): return
 		if not ports.has_wings and flying!=game.flying:
 			flying=game.flying
@@ -564,7 +610,7 @@ func _live(dt:float):
 		if game.car.swinging:
 			aperture=absf(game.car.leaves[game.car.swinging].rotation.y)
 		audio.space("cabin" if game.car.occupied else "street",aperture)
-		if not ports.has_contacts and game.grounded and not game.car.occupied and game.hero.legs.size()==2:
+		if not ports.has_contacts and game.grounded and not game.car.occupied and "legs" in game.hero and game.hero.legs.size()==2:
 			for i in 2:
 				var point:Vector3=game.hero.legs[i][2].global_position
 				var low:bool=point.y-game.hero.global_position.y<.16
@@ -583,7 +629,9 @@ func _live(dt:float):
 		var dark:bool=c.chapter.night if c.aurelia else (c.line.sky.mode!=0 if c.xinhai else (true if c.night_city else game.get_node("Weather").mode==1))
 		audio.environment(3 if c.night_city else (2 if c.xinhai else (1 if c.aurelia else 0)),
 			dark,cl.rainfall,cl.gust,cl.wetness,cl.state.mist)
-		audio.space("hall" if cl.indoors else ("cabin" if story.aisle.active else "street"))
+		var riding:bool=story.aisle.active or is_instance_valid(c.journey.cabin) or (c.active and c.country.driving())
+		audio.space("hall" if cl.indoors else ("cabin" if riding else "street"))
+	if not fallback: return
 	if c.aurelia and story.aisle.active and story.aisle.sitting:
 		_mini("07",game.player.global_position,"rail","07   ·   Стекло дрожит")
 	if c.xinhai:
@@ -645,6 +693,16 @@ func _button(id:String):
 
 func _input(e):
 	if mode=="": return
+	if e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B]:
+		get_viewport().set_input_as_handled()
+		if e.pressed and hand<0:
+			hand=102+e.button_index
+			hand_device=e.device
+			if mode=="credits" or mode=="descent": stop("skip")
+		elif not e.pressed and e.device==hand_device and hand==102+e.button_index:
+			hold=0.
+			hand=-1
+		return
 	if screen.manual and e is InputEventScreenDrag:
 		screen.reader.get_v_scroll_bar().value-=e.relative.y
 		get_viewport().set_input_as_handled()
@@ -672,6 +730,7 @@ func _input(e):
 		elif mode=="intro": _menu()
 		elif mode=="credits": stop("skip")
 		else: stop("cancel")
+	elif mode=="descent": stop("skip")
 	elif mode=="intro": _menu()
 	elif mode=="scene":
 		if k==KEY_P: stop("pause")

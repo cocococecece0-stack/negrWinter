@@ -1,5 +1,6 @@
 extends Control
 ## Connect on SceneTree.node_added, before the first draw. Never owns a save.
+signal progress(dto:Dictionary)
 signal first_frame
 signal interactive_ready(world: Node)
 signal intro_requested(world: Node)
@@ -9,6 +10,7 @@ const Entry = preload("entry.gd")
 const MAX_PENDING := 2
 const TIMEOUT_MS := 60000
 enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR }
+var access:=preload("res://native/core/packs/access.gd").new()
 var phase := Phase.PAINT
 var generation := 0
 var suspended := false
@@ -64,6 +66,7 @@ func _notification(what):
 
 func _reset():
 	generation += 1
+	access.cancel()
 	phase = Phase.PAINT
 	main_script = null
 	loaded.clear()
@@ -87,6 +90,8 @@ func _fail(code: int):
 		status.text = "Сохранение из более новой версии. Обновите игру."
 	elif code == ERR_FILE_CORRUPT:
 		status.text = "Сохранение повреждено. Файл оставлен на месте."
+	elif code in [ERR_UNAVAILABLE,ERR_FILE_NOT_FOUND]:
+		status.text = "Нет данных региона. Повторите после установки. Слот сохранён."
 	elif code == ERR_TIMEOUT:
 		status.text = "Загрузка заняла слишком много времени."
 	retry.show()
@@ -107,7 +112,17 @@ func _process(_dt):
 			if header.error != OK:
 				_fail(header.error)
 				return
-			_mark("save_header",{"source":header.source})
+			var dto:=access.request(header,"boot")
+			progress.emit(dto)
+			if phase!=Phase.HEADER or suspended: return
+			if not dto.allowed:
+				_fail(ERR_UNAVAILABLE)
+				return
+			_mark("save_header",{"source":header.source,"slot":header.slot,"region":dto.region})
+			for item in Entry.REQUIRED:
+				if not ResourceLoader.exists(item):
+					_fail(ERR_FILE_NOT_FOUND)
+					return
 			phase = Phase.STREAM
 			status.text = "Загрузка мира"
 		Phase.STREAM:
@@ -166,6 +181,7 @@ func _poll():
 			_fail(ERR_CANT_OPEN)
 			return
 		loaded[path] = item
+		progress.emit({"state":"preparing","loaded":loaded.size(),"total":Entry.REQUIRED.size(),"ready":false})
 		status.text = "Ресурсы   %d / %d" % [loaded.size(),Entry.REQUIRED.size()]
 		_mark("resource_ready",{"path":path})
 
@@ -174,6 +190,7 @@ func _activate():
 	_mark("activation_start")
 	var tree := get_tree()
 	world.set_meta("boot_stamp",header)
+	world.set_meta("pack_access",access)
 	tree.root.add_child(world)
 	tree.current_scene = world
 	main_script = null
@@ -198,6 +215,7 @@ func _activate():
 			await tree.process_frame
 	if is_instance_valid(world) and tree.current_scene == world and world.is_physics_processing() and world.ui.menu == "" and not tree.paused:
 		_mark("interactive_ready")
+		progress.emit({"state":"active","ready":true})
 		interactive_ready.emit(world)
 		if opt_in and not skip: intro_requested.emit(world)
 	queue_free()

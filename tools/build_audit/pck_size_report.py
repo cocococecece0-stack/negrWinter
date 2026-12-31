@@ -114,7 +114,7 @@ def run():
             params=source(name+'.import').read_text()
             for fmt,path in re.findall(r'^path(?:\.(\w+))?="res://([^"]+)"',params,re.M):
                 dest=(pro/path).resolve()
-                if not dest.is_relative_to(pro/'.godot/imported') or not dest.is_file():
+                if not dest.is_relative_to((pro/'.godot/imported').resolve()) or not dest.is_file():
                     issues.append('missing import '+path)
                 else: sizes[fmt or 'all']=dest.stat().st_size
             if f.suffix in IMAGE:

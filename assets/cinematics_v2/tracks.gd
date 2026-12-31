@@ -52,7 +52,7 @@ const PRICE={"depart":"Лика осталась. У города остался
 const ANCHORS={"depart":"exchange/rider","stay":"morozov/flat01","chorus":"tower/receiver"}
 
 static func build(key:String, qualifier:String, ending:String, decision:int) -> Dictionary:
-	if not CARDS.has(key): return {}
+	if not CARDS.has(key): return wave(key)
 	var track: Dictionary=CARDS[key].duplicate(true)
 	if key=="answer":
 		if not PRICE.has(ending): return {}
@@ -69,3 +69,43 @@ static func build(key:String, qualifier:String, ending:String, decision:int) -> 
 		track.shots=[track.shots[0]]
 		track.cues=[[.1,"Эхо" if qualifier=="echo" else "Откат",PRICE.get(ending,"След остался."),"rewind",.65,"turn"]]
 	return track
+
+# Presentation IDs only. No relation flag, quest reduction or ending selection.
+# Each camera path is an offset from the live anchor supplied by the caller.
+const CUES = {
+	"winter_entry":"arrival", "door_14":"door", "blizzard_stop":"signal",
+	"cloud_gate":"gate", "titan_forge":"guardian", "first_rewind":"seam"
+}
+const FINALS = {
+	"warm_morning":["Тёплое утро","home", "heat","Дом","На стекле проступает солнце.", "Курьер","Поставлю чайник."],
+	"memory_price":["Цена памяти","keepsake","stone_echo","Курьер","Я помню эту царапину.", "Курьер","А кто держал её в руках?"],
+	"city_shadow":["Свой человек в тени","window","train","Улица","Шум последнего поезда.", "Курьер","В окне напротив уже темно."],
+	"cold_truth":["Холодная правда","table","knock","Курьер","Я расскажу, как всё было.", "Комната","Стук остывающей батареи."],
+	"echo_loop":["Петля Эхо","receiver","rewind","Телефон","Новое сообщение. Завтра, 07:10.", "Эхо","Северная. У окна ещё горит свет."]
+}
+const INSERTS = {
+	"door":{"title":"Северная, 12 · Квартира 14","anchor":"door14","duration":12.,
+		"shots":[[0,37,[-1,.2,1.8],[-.9,.25,1.25],[-.55,.1,.87],[0,.13,0],[0,-.18,0]],
+			[5,57,[.34,-.02,.55],[.28,-.05,.52],[.22,.02,.48],[0,0,0],[0,.07,0]]],
+		"cues":[[.2,"Подъезд","Дверь № 14","door",.2,"turn"],[4.2,"Курьер","На конверте моё имя.","",.36,"letter"],
+			[7.6,"Щиток","Щелчок реле","switch",.7,"blink"],[9.3,"Курьер","Свет ещё есть.","",.18,""]]},
+	"seam":{"title":"Первый Откат","anchor":"seam","duration":9.,
+		"shots":[[0,38,[1,.5,2],[.7,.34,1.5],[.55,.2,1.1],[0,0,0],[0,.1,0]],
+			[3.7,50,[-.38,.1,.95],[-.6,.2,1.2],[-.8,.3,1.6],[0,0,0],[0,.1,0]]],
+		"cues":[[.3,"Откат","Звук обрывается","rewind",.8,"blink"],[2.8,"Курьер","Только что здесь…","",.1,"turn"],
+			[5.8,"Откат","Звук возвращается","stone_echo",.35,"gesture"]]}
+}
+
+static func wave(id:String) -> Dictionary:
+	if id in INSERTS: return INSERTS[id].duplicate(true)
+	if id not in FINALS: return {}
+	var card:Array=FINALS[id]
+	var index:=FINALS.keys().find(id)
+	var height:float=[.52,.11,.05,.24,.18][index]
+	var side:float=[1.,-.5,-1.3,.84,-.38][index]
+	var end:float=[2.5,.53,3.2,1.63,.64][index]
+	return {"title":card[0],"anchor":card[1],"duration":14.,
+		"shots":[[0,32,[side*1.55,height+.3,2.8],[side*1.17,height,1.9],[side,height,1.3],[0,0,0],[0,.11,0]],
+			[6,57,[-side*.61,height,1.13],[-side*.54,.14,1.25],[-side*.42,.07,end],[0,0,0],[.06,0,0]]],
+		"cues":[[.2,card[0],"", "",.15,""],[2.3,card[3],card[4],card[2],.36,"turn"],
+			[7.4,card[5],card[6],"",.16,"blink"],[11.4,"","","",.04,""]]}

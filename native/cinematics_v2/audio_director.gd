@@ -43,6 +43,7 @@ var thunder_left:=-1.
 var thunder_at:=Vector3.ZERO
 var media_available:=true
 var media_missing:=false
+var pressure:=0
 var started := 0
 var rejected := 0
 var rng := RandomNumberGenerator.new()
@@ -206,7 +207,7 @@ func _drop(key):
 func environment(region: int, dark: bool, rain: float, wind: float, wetness: float, fog:=0.):
 	if region<0 or region>=4: return
 	if wind_override>=0.: wind=wind_override
-	if weather_owner: rain=1. if weather_id in ["rain","storm","thunderstorm"] else 0.
+	if weather_owner: rain=1. if weather_id in ["rain","storm","thunderstorm","sunshower","chrono_storm","held_rain"] else 0.
 	# Climate already owns the district's diffuse wind/rain beds.
 	if is_instance_valid(climate): rain=0.; wind=0.
 	if zone!=region:
@@ -336,7 +337,7 @@ func _process(dt):
 		else: p.volume_db=linear_to_db(maxf(gain,.0001))
 	detail-=dt
 	var lens=get_viewport().get_camera_3d()
-	if detail<=0. and zone>=0 and lens:
+	if pressure==0 and detail<=0. and zone>=0 and lens:
 		serial+=1
 		detail=rng.randf_range(6.,11.)
 		var index:=serial%2
@@ -457,3 +458,14 @@ func reset_external():
 	wind_override=-1.
 	thunder_left=-1.
 	end_call()
+
+
+func memory_pressure(level:int):
+	pressure=level
+	if level<=0: return
+	for p in pool:
+		if not p.playing or p.get_meta("priority",-1)==0:
+			p.stop()
+			p.stream=null
+	for k in loops.keys():
+		if targets[k]==0.: _drop(k)

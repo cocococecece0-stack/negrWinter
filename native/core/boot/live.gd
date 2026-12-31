@@ -10,11 +10,17 @@ static func mount(game:Node):
 	var field := game.has_node("Campaign")
 	if not field and (game.smoke or not game.ready_to_play): return
 	if field and (game.sandbox_run or game.replay): return
+	var guard:=preload("res://native/core/perf/runtime.gd").new()
+	guard.name="MediaBudget"
+	guard.mobile=OS.get_name()=="iOS" or OS.get_cmdline_user_args().has("--touch")
+	game.add_child(guard)
 	var script := load("res://native/cinematics_v2/cutscene_director.gd")
 	if not script or not script.can_instantiate(): return
 	var film = script.new()
 	film.fallback = false
 	game.add_child(film)
+	film.ports.attach_scene(film,game)
+	guard.pressure_changed.connect(film.audio.memory_pressure)
 	var at:Vector3 = game.player.global_position if field else game.hero.global_position
 	film.world_ready(film.selected,at,film.generation)
 	var probe := game.get_node_or_null("/root/BootProbe")
@@ -28,8 +34,17 @@ static func _page(page:String, game:Node):
 # Only the first unchanged title is eligible. Settings, expedition, new game,
 # another slot and any change on disk retain the stock selection / reload path.
 static func accept(hub,id:int,fresh:bool) -> bool:
-	if hub.field or fresh or hub.page!="title" or id!=Session.active: return false
 	var game=hub.game
+	var header:=Entry.slot_header(id)
+	if header.error!=OK or (fresh and header.state!="empty"):
+		hub.foot.text="Проверьте слот. Данные не изменены."
+		return true
+	if game.has_meta("pack_access"):
+		var access=game.get_meta("pack_access")
+		if not access.request(header,"slot").allowed:
+			hub.foot.text="Нужны файлы региона. Выберите доступный маршрут."
+			return true
+	if hub.field or fresh or hub.page!="title" or id!=Session.active: return false
 	if not game.has_meta("boot_stamp") or game.get_tree().current_scene!=game: return false
 	var stamp=game.get_meta("boot_stamp")
 	game.remove_meta("boot_stamp")

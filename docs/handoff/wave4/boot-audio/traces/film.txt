@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+NATIVE GRAPHICS Чётко scale=1.0 renderer=mobile
+RELEASE cloud_gate kind=1 t=3.13333343714476 event=story.test.0
+RELEASE titan_forge kind=2 t=3.13333343714476 event=story.test.1
+RELEASE winter_entry kind=0 t=3.13333343714476 event=story.test.2
+RELEASE door_14 kind=3 t=2.6 event=story.test.3
+RELEASE blizzard_stop kind=4 t=2.6 event=story.test.4
+RELEASE first_rewind kind=5 t=9.01333339512348 event=story.test.5
+RELEASE warm_morning kind=6 t=2.6 event=story.test.6
+RELEASE memory_price kind=0 t=3.13333343714476 event=story.test.7
+RELEASE city_shadow kind=1 t=3.13333343714476 event=story.test.8
+RELEASE cold_truth kind=2 t=3.13333343714476 event=story.test.9
+RELEASE echo_loop kind=3 t=2.6 event=story.test.10
+RELEASE echo_loop kind=5 t=14.0133337676525 event=story.test.11
+PASS presentation releases=13 subtitles=13 buses=1

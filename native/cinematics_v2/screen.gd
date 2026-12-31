@@ -10,7 +10,7 @@ const PAGES:=[
 	["Аурелия","Вера   ·   Биржа"],
 	["Синьхай","Цзюнь   ·   Канал"],
 	["Ноктис","Рута   ·   Венец"],
-	["После рейса","Четыре свидетеля ждут в городе"],
+	["Атлас","Над облаками"],
 	["negrWinter","Godot Engine   /   Спасибо за игру"]
 ]
 var host
@@ -51,6 +51,12 @@ func licenses():
 		reader.add_theme_color_override("default_color",PAPER)
 		var engine="Godot Engine "+Engine.get_version_info().string+"\nhttps://godotengine.org/license/\n\n"+Engine.get_license_text()
 		pages.append(["Godot Engine · MIT",engine])
+		for file in ["OFL.txt","CREDITS.md"]:
+			var path:="res://platform/ios_launch/"+str(file)
+			if FileAccess.file_exists(path): pages.append([file,FileAccess.get_file_as_string(path)])
+		pages.append(["Звуки поездки · CC0 1.0","negrWinter · авторские эффекты PR124. Без голоса игрока.\nhttps://creativecommons.org/publicdomain/zero/1.0/"])
+		var credits:="res://assets/environment_sfx/credits.json"
+		if FileAccess.file_exists(credits): pages.append(["Звуки среды",FileAccess.get_file_as_string(credits)])
 		var components:=""
 		for item in Engine.get_copyright_info():
 			components+=str(item.name)+"\n"

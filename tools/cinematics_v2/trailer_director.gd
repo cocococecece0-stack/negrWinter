@@ -2,6 +2,15 @@ extends Node
 ## Dev-only. Source must already be resident. There is no loader in the camera.
 signal weather_requested(region:int, condition:String, token:int)
 const SEED=223707
+const RAIL_VERSION=1
+const POI={"yard":"north.12.door14","bread":"morozov.bakery","noctis":"noctis.spire",
+	"bay":"aurelia.pier","ferry":"xinhai.ferry","canal":"xinhai.lock","beacon":"morozov.stop",
+	"wings":"atlas.gate.0","train":"aurelia.exchange","gate":"forge.guardian",
+	"hero":"courier.contact","cab":"corridors.axis.00"}
+signal finish_weather(token:int)
+var saved_reduced:=false
+var saved_portrait:=false
+var saved_attributes:CameraAttributes
 # id: sector (-1 Tide, -2 courtyard), weather request, speed, horizontal and vertical lenses.
 # The portrait paths use different camera height, offset, focus, drift and focal length.
 const SHOTS={
@@ -66,11 +75,20 @@ func _ready():
 func allowed() -> bool:
 	return OS.is_debug_build() and OS.get_cmdline_user_args().has("--cine-test") and OS.get_environment("XDG_DATA_HOME").contains("campaign-")
 
+func begin_anchor(owner,id:String,anchors:Dictionary,vertical:bool,seconds:float,sha:String) -> bool:
+	if not is_instance_valid(owner) or id not in POI: return false
+	var marker=anchors.get(POI[id])
+	if not marker is Node3D or not is_instance_valid(marker) or not marker.is_inside_tree(): return false
+	if not owner.game.is_ancestor_of(marker): return false
+	return begin(owner,id,marker.global_position,vertical,seconds,sha,marker)
+
 func begin(owner, id:String, location:Vector3, vertical:bool, seconds:float, sha:String, target=null) -> bool:
 	if not allowed() or active!="" or not SHOTS.has(id) or not location.is_finite() or seconds<=0. or seconds>40.: return false
 	if sha.length()!=40 or not sha.is_valid_hex_number() or not is_instance_valid(owner) or not owner.is_inside_tree(): return false
 	var sector:int=SHOTS[id][0]
-	if sector==-1:
+	if target!=null and id in ["wings","cab"] and owner.story:
+		if owner.game.leaving: return false
+	elif sector==-1:
 		if owner.story or not owner.game.ready_to_play: return false
 	elif not owner.story or owner.game.leaving: return false
 	elif sector>=0 and (owner.game.districts.district!=sector or owner.game.districts.tiles.size()!=25): return false
@@ -91,6 +109,9 @@ func begin(owner, id:String, location:Vector3, vertical:bool, seconds:float, sha
 	AudioServer.set_bus_mute(0,true)
 	Engine.time_scale=SHOTS[id][2]
 	lens=host.lens
+	saved_portrait=lens.portrait
+	saved_reduced=lens.reduced
+	saved_attributes=lens.camera.attributes
 	lens.portrait=portrait
 	lens.reduced=false
 	exposure=CameraAttributesPractical.new()
@@ -125,8 +146,12 @@ func _released(_id,_reason):
 	Engine.time_scale=original_scale
 	AudioServer.set_bus_mute(0,original_audio)
 	if is_instance_valid(lens):
-		lens.portrait=false
-		if is_instance_valid(lens.camera): lens.camera.attributes=null
+		lens.portrait=saved_portrait
+		lens.reduced=saved_reduced
+		if is_instance_valid(lens.camera): lens.camera.attributes=saved_attributes
+	finish_weather.emit(token)
+	exposure=null
+	saved_attributes=null
 	active=""
 	guard=null
 
