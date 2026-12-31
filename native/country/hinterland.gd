@@ -11,6 +11,12 @@ var previous:=-1
 var count:=0
 var radius:=0.
 var dome:MeshInstance3D
+var old_far:=-1.
+
+func required(depth:float,urban_clip:float) -> bool:
+	# Start within the existing country prefetch band. Avoid a bare seam
+	# between the last facade and the relief on long lenses.
+	return depth>=-minf(1590.,maxf(535.,urban_clip+72.)+(65. if visible else 0.))
 
 func _new_material() -> ShaderMaterial:
 	var m:=ShaderMaterial.new()
@@ -26,6 +32,7 @@ func _load(pc:bool):
 	dome.material_override=ground
 	ground.shader=preload("uplands.gdshader")
 	ground.set_shader_parameter("topography",ImageTexture.create_from_image(ridges.get_meta("land")))
+	ground.set_shader_parameter("divide",ImageTexture.create_from_image(ridges.get_meta("divide")))
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dome)
 	var prism:=PrismMesh.new()
@@ -50,7 +57,7 @@ func _load(pc:bool):
 func update_range(q:Vector2,reach,depth:float):
 	var active:int=reach.frame
 	var far:float=reach.city.horizon.radius
-	if depth< -535.:
+	if not required(depth,far):
 		visible=false
 		return
 	if not dome: _load(reach.pc)
@@ -63,7 +70,8 @@ func update_range(q:Vector2,reach,depth:float):
 	visible=true
 	radius=3380. if reach.pc else 2240.
 	reach.city.scene.player.camera.far=radius
-	if previous==active and q.distance_to(old)<155.: return
+	if previous==active and is_equal_approx(old_far,far) and q.distance_to(old)<155.: return
+	old_far=far
 	old=q
 	previous=active
 	var bags:=[]

@@ -5,6 +5,7 @@ varying vec3 at;
 varying vec3 half_size;
 varying vec3 face;
 uniform float metres;
+uniform bool alpine = false;
 uniform float profile = 1.;
 uniform bool world_relief=false;
 uniform float world_vertical=1.;
@@ -45,6 +46,14 @@ void vertex() {
 	vec3 ink = pow(COLOR.rgb,vec3(2.2))*(.93+.14*block_hash);
 	ink = mix(ink,pow(vec3(.85,.82,.75),vec3(2.2)), max(0.,face.y)*(.19+.16*float(world_relief)));
 	pigment = ink * (fill + sun * vec3(.97,.86,.73));
+	if (alpine) {
+		vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+		vec3 n=normalize(mat3(MODEL_MATRIX)*(NORMAL/max(dim*dim,vec3(.0001))));
+		float light=max(0.,dot(n,normalize(vec3(-.6,.62,-.41))));
+		float cap=smoothstep(.64,.97,n.y)*(1.-smoothstep(-780.,690.,p.z));
+		pigment=mix(vec3(.094,.135,.153),vec3(.63,.73,.78),cap)*(.47+.73*light);
+		half_size=vec3(0.);
+	}
 }
 void fragment() {
 	vec3 rgb = pigment;
