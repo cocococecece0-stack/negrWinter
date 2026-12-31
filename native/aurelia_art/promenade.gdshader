@@ -10,7 +10,7 @@ uniform sampler2D tile_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D tile_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
 varying flat float material_kind;
 varying vec3 plan;
-varying vec3 facet;
+varying vec2 metric_uv;
 float cell_noise(vec2 p) {
 	return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);
 }
@@ -23,9 +23,11 @@ float grit(vec2 p) {
 void vertex() {
 	material_kind=UV.x;
 	plan=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
-	facet=normalize(mat3(MODEL_MATRIX)*NORMAL);
 	TANGENT=abs(NORMAL.y)>.7?vec3(1,0,0):normalize(cross(vec3(0,1,0),NORMAL));
 	BINORMAL=normalize(cross(NORMAL,TANGENT));
+	// Metric UV axes exactly follow the generated tangent frame so the
+	// repository's OpenGL (+Y) normal maps need no ad-hoc inversion.
+	metric_uv=vec2(dot(plan,normalize(mat3(MODEL_MATRIX)*TANGENT)),dot(plan,normalize(mat3(MODEL_MATRIX)*BINORMAL)));
 }
 void fragment() {
 	vec3 pigment=pow(COLOR.rgb,vec3(2.2));
@@ -35,7 +37,7 @@ void fragment() {
 	SPECULAR=.31;
 	if (material_kind==0. || material_kind==9.) {
 		bool paving=material_kind==9.;
-		vec2 q=abs(facet.y)>.55?plan.xz:(abs(facet.x)>.5?plan.zy:plan.xy);
+		vec2 q=metric_uv;
 		vec2 uv=q*(paving?.53:.79);
 		vec3 stone=paving?texture(tile_diff,uv).rgb:texture(stone_diff,uv).rgb;
 		vec3 arm=paving?texture(tile_arm,uv).rgb:texture(stone_arm,uv).rgb;

@@ -112,9 +112,12 @@ static func frontage(m:K):
 		for lot in Parcel.survey(Vector2i(70,z)):
 			if lot.base.x>0. or lot.kind!=Parcel.Use.SOLID: continue
 			var p:Vector3=lot.position()
-			var x:=p.x-lot.extent.x*.5-.038
+			var x:=p.x-lot.extent.x*.5-.224
 			var span:=minf(13.,lot.extent.z-2.3)
 			var pane_w:=span/5.
+			# Stone sill and closed jamb return physically meet the lot's
+			# facade, even where its decorative near-profile projects.
+			m.box(Vector3(x+.111,1.72,p.z),Vector3(.21,2.72,span+.16),METAL,K.METAL)
 			for i in 5:
 				var centre:=Vector3(x,1.72,p.z+(i-2)*pane_w)
 				m.box(centre,Vector3(.033,2.55,pane_w-.11),Color("725b46" if (i+z)%3==0 else "34434a"),K.GLASS)
@@ -123,6 +126,16 @@ static func frontage(m:K):
 				m.box(centre+Vector3(-.055,0,pane_w*.5-.035),Vector3(.12,2.64,.084),METAL,K.METAL)
 				m.box(centre+Vector3(-.041,1.15,0),Vector3(.065,.041,pane_w*.68),GLOW.darkened(.22),K.LIGHT)
 			m.box(Vector3(x-.096,3.35,p.z),Vector3(.215,.15,span+.31),COPING,K.STONE)
+
+static func triangle(m:K,a:Vector3,b:Vector3,c:Vector3,color:Color,kind:int):
+	var first:=m.vertices.size()
+	var n:=(b-a).cross(c-a).normalized()
+	for q in [a,b,c]:
+		m.vertices.append(q)
+		m.normals.append(n)
+		m.colors.append(color)
+		m.finishes.append(Vector2(kind,0))
+	m.indices.append_array(PackedInt32Array([first,first+2,first+1]))
 
 static func hull(m:K,p:Vector3,trim:Color,variant:int):
 	# A compact 6 m wooden hull with actual deck, cabin, gunwale, seats,
@@ -142,7 +155,7 @@ static func hull(m:K,p:Vector3,trim:Color,variant:int):
 		var rim_a:=waterline+ia*.93+Vector3.UP*.455
 		var rim_b:=waterline+ib*.93+Vector3.UP*.455
 		m.face(top_a,rim_a,rim_b,top_b,COPING,K.PARQUET)
-		m.face(rim_a,waterline+Vector3.UP*.455,rim_b,rim_b,OAK,K.PARQUET)
+		triangle(m,rim_a,waterline+Vector3.UP*.455,rim_b,OAK,K.PARQUET)
 	m.box(waterline+Vector3.UP*.49,Vector3(1.39,.045,4.1),OAK,K.PARQUET)
 	for z in [-1.71,1.05]:
 		m.box(waterline+Vector3(0,.66,z),Vector3(1.25,.095,.41),COPING,K.PARQUET)
@@ -173,7 +186,10 @@ static func moor(m:K) -> Array:
 			var valid:=true
 			for dx in [-1.55,0.,1.55]:
 				for dz in [-3.75,0.,3.75]:
-					if G.height(G.xz(at+shift)+Vector2(dx,dz))>G.SEA-.56:
+					var world:=G.xz(at+shift)+Vector2(dx,dz)
+					# Check road decking as well as the surveyed bed, never
+					# let a painted hull appear through an actual bridge.
+					if G.surface(world)>G.SEA-.56 or G.floor_at(world)>G.SEA-.56:
 						valid=false
 			if not valid: continue
 			hull(m,at,[Color("42636d"),Color("687975"),Color("b5b6aa"),Color("596773")][i],i)
