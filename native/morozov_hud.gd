@@ -142,11 +142,14 @@ func _process(_delta: float) -> void:
 	var city = get_parent().districts
 	var pad=get_parent().get_node("TouchControls")
 	var handheld:bool=pad.enabled
-	var close:bool=not get_tree().paused and not finish.visible and not pad.finished and player.camera.current and not player.driver and not player.passenger
+	var stream=player.interior_world
+	var suppressed:bool=stream!=null and stream.prompts_suppressed()
+	var interior_owns_hint:bool=stream!=null and stream.inside and stream.hint!=null and stream.hint.is_visible_in_tree()
+	var close:bool=not suppressed and not get_tree().paused and not finish.visible and not pad.finished and player.camera.current and not player.driver and not player.passenger
 	close=close and (not player.shoulder or not player.shoulder.enabled) and player.ray.is_colliding()
 	crosshair.visible=close and player.camera.global_position.distance_squared_to(player.ray.get_collision_point())<=16. and not player.aimed_id().is_empty()
 	panel.visible = not handheld and not finish.visible
-	target_label.visible = panel.visible
+	target_label.visible = panel.visible and not suppressed and not interior_owns_hint
 	if city.active:
 		objective_label.text = city.status()
 		if failed: objective_label.text += "\nОшибка записи"

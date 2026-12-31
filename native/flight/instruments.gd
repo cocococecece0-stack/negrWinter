@@ -1,6 +1,7 @@
 extends RefCounted
 ## PR133 ribbon shared with the expedition overlay, in the same canvas coordinates.
 const Glass=preload("../mobile/skin.gd")
+static var plate:StyleBoxFlat
 const AIR:={"RUN":["POWER","run","Разгон"],"JUMP":["RISE","jump","Набор"],
 	"USE":["DIVE","down","Пикировать"],"LOW":["LAND","down","Посадка"],"BREAK":["RUSH","dash","Рывок"]}
 
@@ -35,11 +36,21 @@ static func draw(c:CanvasItem,flight,mid:Vector2,u:float):
 	label_at(c,mid+Vector2(-75.,98.)*u,flight.LABELS.get(flight.phase,""),150.*u,17)
 	for i in 2:
 		var x:float=mid.x+(-268. if i==0 else 148.)*u
-		label_at(c,Vector2(x,mid.y-17.*u),"Высота" if i==0 else "Скорость",120.*u,21)
-		label_at(c,Vector2(x,mid.y+13.*u),height_text if i==0 else ("%d км/ч"%roundi(flight.measured.length()*3.6)),120.*u,26)
+		# One small, soft graphite backing per metric; no screen copy/blur.
+		if plate==null:
+			plate=StyleBoxFlat.new()
+			plate.bg_color=Color("1c2833c9")
+			plate.border_color=Color("c2c8ca5c")
+			plate.set_border_width_all(1)
+			plate.set_corner_radius_all(9)
+			plate.shadow_color=Color("080c1259")
+			plate.shadow_size=3
+		c.draw_style_box(plate,Rect2(Vector2(x-5.*u,mid.y-35.*u),Vector2(130.,68.)*u))
+		label_at(c,Vector2(x,mid.y-17.*u),"Высота" if i==0 else "Скорость",120.*u,roundi(21.*u))
+		label_at(c,Vector2(x,mid.y+13.*u),height_text if i==0 else ("%d км/ч"%roundi(flight.measured.length()*3.6)),120.*u,roundi(27.*u))
 
 static func label_at(c:CanvasItem,at:Vector2,label:String,w:float,px:int):
 	var font:=ThemeDB.fallback_font
 	var p:=at+Vector2(0,px*.34)
-	c.draw_string_outline(font,p,label,HORIZONTAL_ALIGNMENT_CENTER,w,px,3,Color("162531d9"))
+	c.draw_string_outline(font,p,label,HORIZONTAL_ALIGNMENT_CENTER,w,px,4,Color("101923ed"))
 	c.draw_string(font,p,label,HORIZONTAL_ALIGNMENT_CENTER,w,px,Glass.PEARL)
