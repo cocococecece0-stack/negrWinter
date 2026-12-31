@@ -146,7 +146,7 @@ func _recenter(k:Vector2i,heading:Vector2):
 		water.visible=not desired.is_empty()
 		wakes.visible=water.visible
 
-func _pump():
+func _drain():
 	for k:Vector2i in jobs.keys():
 		var job=jobs[k]
 		if not WorkerThreadPool.is_task_completed(job.task): continue
@@ -154,6 +154,8 @@ func _pump():
 		jobs.erase(k)
 		if desired.get(k)==job.data.step and (not cells.has(k) or cells[k].step!=job.data.step):
 			_put(k,job.data)
+
+func _pump():
 	while jobs.size()<3 and not queue.is_empty():
 		var k:Vector2i=queue.pop_back()
 		if cells.has(k) and cells[k].step==desired[k]: continue
@@ -169,7 +171,7 @@ func load_around(p:Vector3,velocity:Vector3):
 	if k!=center and not Rect2(G.origin(center),Vector2.ONE*G.SIZE).grow(6.).has_point(q):
 		G.prepare()
 		_recenter(k,G.xz(velocity)*.04)
-	_pump()
+	_drain()
 	if not land: return
 	# A resumed slot or a fast jump cannot fall through a pending collider.
 	for x in [-60.,60.]:
@@ -179,6 +181,9 @@ func load_around(p:Vector3,velocity:Vector3):
 			var s:=Section.new()
 			s.build(n,5)
 			_put(n,s)
+	# Only dispatch the outer queue after settling the four wheel/foot
+	# candidates. Otherwise three cold workers rebuild the same collider.
+	_pump()
 	flora.update_visible(q,.91 if city.scene.get_node("Weather").mode==2 else .41)
 	var w:=float(city.basic.get_shader_parameter("rain_wetness"))
 	if city.scene.get_node("Weather").mode==2: w=maxf(w,.58)
@@ -266,7 +271,7 @@ func tick(dt:float) -> bool:
 	else:
 		if player.is_on_floor(): last_ground=p
 		if city.horizon.radius>0.: player.camera.far=city.horizon.radius
-	if depth> -535. or ridges.visible: ridges.update_range(q,self,depth)
+	if ridges.required(depth,city.horizon.radius) or ridges.visible: ridges.update_range(q,self,depth)
 	return outside
 
 # An additive sector field. Classic transfers and transport tickets still own

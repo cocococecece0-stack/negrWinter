@@ -4,25 +4,35 @@ render_mode cull_disabled, shadows_disabled, diffuse_lambert, specular_disabled;
 // by integer coordinate: a 200 m relocation changes neither phase nor height.
 uniform sampler2D topography : filter_nearest,repeat_disable;
 uniform vec2 centre;
+uniform sampler2D divide : filter_linear, repeat_disable;
+
+vec4 elevation(ivec2 c,ivec2 lim) {
+	vec4 core=texelFetch(topography,clamp(c,ivec2(0),lim),0);
+	ivec2 radius=abs(c-lim/2);
+	float rim=float(max(radius.x,radius.y)-240)*25.;
+	if (rim<550.) return core;
+	// 25 m shelf, centred on a 100 m survey. Overlap the two grids
+	// before reaching the last sample so no boundary texel is extruded.
+	vec2 atlas=(vec2(c-lim/2)*.25+vec2(100.5))/201.;
+	return mix(core,textureLod(divide,atlas,0.),smoothstep(550.,925.,rim));
+}
 varying vec3 cover;
 varying float span;
 void vertex(){
 	vec2 site=centre+VERTEX.xz;
 	ivec2 lim=textureSize(topography,0)-ivec2(1);
 	ivec2 cell=ivec2(round((site-vec2(-4950.,-2650.))/25.))+ivec2(38);
-	cell=clamp(cell,ivec2(0),lim);
-	vec4 survey=texelFetch(topography,cell,0);
+	vec4 survey=elevation(cell,lim);
 	span=length((MODEL_MATRIX*vec4(VERTEX,1.)).xz-CAMERA_POSITION_WORLD.xz);
 	// The streamed mesh also has a 25 m stride. Tuck the duplicate
 	// strip below it until its stitched outskirts are passed.
 	float settle=1.-smoothstep(940.,1240.,span);
 	VERTEX.y=survey.a-.35-2.1*settle;
 	// The source mesh is flat; this is the grade of the same 25 m survey
-	// that displaces it. One-sided differences keep the outermost row valid.
-	ivec2 lo=max(cell-ivec2(1),ivec2(0)), hi=min(cell+ivec2(1),lim);
-	float dx=texelFetch(topography,ivec2(hi.x,cell.y),0).a-texelFetch(topography,ivec2(lo.x,cell.y),0).a;
-	float dz=texelFetch(topography,ivec2(cell.x,hi.y),0).a-texelFetch(topography,ivec2(cell.x,lo.y),0).a;
-	NORMAL=normalize(vec3(-dx/(25.*float(max(hi.x-lo.x,1))),1.,-dz/(25.*float(max(hi.y-lo.y,1)))));
+	// that displaces it, including the overlap with the outer divide.
+	float dx=elevation(cell+ivec2(1,0),lim).a-elevation(cell-ivec2(1,0),lim).a;
+	float dz=elevation(cell+ivec2(0,1),lim).a-elevation(cell-ivec2(0,1),lim).a;
+	NORMAL=normalize(vec3(-dx,50.,-dz));
 	// shelf.gd baked a fixed northwest sun for the miniature map. The
 	// gameplay shell already sees a moving key; lift most of that baked
 	// shade instead of lighting the same mountainside a second time.
