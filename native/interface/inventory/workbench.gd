@@ -22,6 +22,8 @@ var preview
 var detail:RichTextLabel
 var drag_index:=-1
 var drag_info:=-1
+var deck_pointer:=-1
+var deck_accum:=0.
 var mouse_turn:=false
 var pending:=""
 var pending_id:=""
@@ -112,6 +114,8 @@ func build():
 	preview=null
 	drag_index=-1
 	drag_info=-1
+	deck_pointer=-1
+	deck_accum=0.
 	mouse_turn=false
 	h.background.color=Color("0b141ce0")
 	var r:=area.grow(-6)
@@ -122,7 +126,7 @@ func build():
 	fit("ИНВЕНТАРЬ И УЛИКИ",Rect2(x,y,w*.61,heading_h),36+2*O.values.text_scale)
 	# Expose only capacity/balance if supplied by the owner. The current
 	# version exposes no wallet or capacity; report a count of real entries.
-	var stats:="Записей: %d"%stream.size()
+	var stats:="Записей: %d"%ports.library(h,active).size()
 	if not ports.model.is_empty():
 		stats="Предметы: %d"%ports.records("pocket").size()
 		if ports.model.has("capacity") and ports.model.has("used"):
@@ -218,8 +222,10 @@ func inspector(r:Rect2):
 	plate(Rect2(header.x,header.y+59,body.size.x,1),Color("d8b46c67"),Color.TRANSPARENT,0,0)
 	var tag:="Выберите запись"
 	if entry:
-		tag="ХРОНО-ПОСТОЯННЫЙ • Сохраняется при Откате" if entry.get("pinned",false) or entry.get("chrono_persistent")==true else "Текущий виток • "+TABS[active]
-	text(tag,Rect2(header+Vector2(0,65),Vector2(body.size.x,50)),18,T.GOLD,true)
+		tag="ХРОНО-ПОСТОЯННЫЙ\nСохраняется при Откате" if entry.get("pinned",false) or entry.get("chrono_persistent")==true else "Текущий виток • "+TABS[active]
+	var badge:=text(tag,Rect2(header+Vector2(0,63),Vector2(body.size.x,53)),17,T.GOLD,true)
+	badge.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+	badge.max_lines_visible=2
 	var buttons_height:=158. if entry else 4.
 	var words:String=EMPTY[active] if entry.is_empty() else str(entry.get("body",""))
 	if entry.is_empty() and active=="trunk" and ports.model.get("near_trunk",false):words="В багажнике нет вещей."
@@ -243,8 +249,11 @@ func inspector(r:Rect2):
 		button("confirm","Подтвердить",Rect2(body.position.x,body.end.y-49,body.size.x,49),true)
 	else:
 		plate(Rect2(body.position.x,body.end.y-158,body.size.x,1),Color("d8b46c67"),Color.TRANSPARENT,0,0)
-		button("use",OPS.get(action,"Использовать"),Rect2(body.position.x,body.end.y-151,body.size.x,45),false,action!="")
-		button("anchor","Закрепить в Эхо",Rect2(body.position.x,body.end.y-99,body.size.x,45),false,anchor_id!="")
+		button("use",OPS.get(action,"Использовать · недоступно"),Rect2(body.position.x,body.end.y-151,body.size.x,45),false,action!="")
+		var anchor_text:="Закрепить в Эхо"
+		if entry.get("pinned",false) or entry.get("chrono_persistent")==true:anchor_text="Уже закреплено"
+		elif anchor_id=="":anchor_text="Закрепление недоступно"
+		button("anchor",anchor_text,Rect2(body.position.x,body.end.y-99,body.size.x,45),false,anchor_id!="")
 		button("inspect","Свернуть детали" if enlarged else "Изучить детали",Rect2(body.position.x,body.end.y-47,body.size.x,47),enlarged)
 
 func switch_tab(tab:String):
@@ -331,6 +340,9 @@ func handle(e:InputEvent)->bool:
 			return true
 	if e is InputEventScreenTouch:
 		if e.pressed and not e.canceled:
+			if stream.size()>slots and cards_rect.has_point(e.position):
+				deck_pointer=e.index
+				deck_accum=0.
 			if inspect_rect.has_point(e.position):
 				if drag_index<0:drag_index=e.index
 				return true
@@ -338,9 +350,18 @@ func handle(e:InputEvent)->bool:
 				if drag_info<0:drag_info=e.index
 				return true
 		else:
+			if e.index==deck_pointer:
+				deck_pointer=-1
+				if absf(deck_accum)>38.:
+					fingers.erase(e.index)
+					choose("next" if deck_accum<0. else "prev")
+					return true
 			if e.index==drag_index:drag_index=-1;return true
 			if e.index==drag_info:drag_info=-1;return true
 	elif e is InputEventScreenDrag:
+		if e.index==deck_pointer:
+			deck_accum+=e.relative.y
+			return super(e)
 		if e.index==drag_index:rotate(e.relative);return true
 		if e.index==drag_info:
 			if is_instance_valid(detail):detail.get_v_scroll_bar().value-=e.relative.y
@@ -361,4 +382,6 @@ func suspend():
 	super()
 	drag_index=-1
 	drag_info=-1
+	deck_pointer=-1
+	deck_accum=0.
 	mouse_turn=false

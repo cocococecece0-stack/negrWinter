@@ -3,7 +3,6 @@ extends TextureRect
 ## representations of live records, not items, and have no physics.
 var stage:SubViewport
 var object:Node3D
-var light:OmniLight3D
 var turn:=Vector2(-.38,-.12)
 var kind:=""
 var materials:={}
@@ -65,16 +64,16 @@ func make(rect:Rect2):
 	env.environment.background_color=Color("13191e")
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color=Color("bfcbd1")
-	env.environment.ambient_light_energy=.72
+	env.environment.ambient_light_energy=.44
 	stage.add_child(env)
 	var key:=DirectionalLight3D.new()
 	key.light_color=Color("ffe1b8")
-	key.light_energy=1.65
+	key.light_energy=1.12
 	key.rotation_degrees=Vector3(-48,-31,0)
 	stage.add_child(key)
 	var rim:=DirectionalLight3D.new()
 	rim.light_color=Color("91b9de")
-	rim.light_energy=.85
+	rim.light_energy=.71
 	rim.rotation_degrees=Vector3(-26,142,0)
 	stage.add_child(rim)
 	var eye:=Camera3D.new()
@@ -82,7 +81,7 @@ func make(rect:Rect2):
 	eye.position=Vector3(1.25,.86,3.25)
 	eye.look_at(Vector3(0,.08,0))
 	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
-	eye.size=2.53
+	eye.size=2.24
 	eye.make_current()
 	var base:=Node3D.new()
 	stage.add_child(base)
