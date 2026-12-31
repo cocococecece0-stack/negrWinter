@@ -35,6 +35,16 @@ func _load(pc:bool):
 	ground.set_shader_parameter("divide",ImageTexture.create_from_image(ridges.get_meta("divide")))
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dome)
+	# Same parent and SHIFT as the ground. A single batch for all
+	# distant roads, railways, bridges and their abutments.
+	var ways:=MeshInstance3D.new()
+	ways.name="WatershedWays"
+	ways.mesh=preload("wayshell.res")
+	ways.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var stone:=_new_material()
+	stone.set_shader_parameter("roadbed",true)
+	ways.material_override=stone
+	add_child(ways)
 	var prism:=PrismMesh.new()
 	var spire:=CylinderMesh.new()
 	spire.height=1.
@@ -88,4 +98,4 @@ func update_range(q:Vector2,reach,depth:float):
 		mm.instance_count=buf.size()/16
 		if not buf.is_empty(): mm.buffer=buf
 		count+=mm.instance_count
-		layers[i].material_override.set_shader_parameter("inner",far+12. if i%2 else 0.)
+		layers[i].material_override.set_shader_parameter("inner",far+76. if i%2 else 0.)

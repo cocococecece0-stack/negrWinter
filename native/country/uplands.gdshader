@@ -27,11 +27,18 @@ void vertex(){
 	// The streamed mesh also has a 25 m stride. Tuck the duplicate
 	// strip below it until its stitched outskirts are passed.
 	float settle=1.-smoothstep(940.,1240.,span);
-	VERTEX.y=survey.a-.35-2.1*settle;
+
 	// The source mesh is flat; this is the grade of the same 25 m survey
 	// that displaces it, including the overlap with the outer divide.
-	float dx=elevation(cell+ivec2(1,0),lim).a-elevation(cell-ivec2(1,0),lim).a;
-	float dz=elevation(cell+ivec2(0,1),lim).a-elevation(cell-ivec2(0,1),lim).a;
+	vec4 rim=vec4(elevation(cell+ivec2(1,0),lim).a,elevation(cell-ivec2(1,0),lim).a,
+		elevation(cell+ivec2(0,1),lim).a,elevation(cell-ivec2(0,1),lim).a);
+	float dx=rim.x-rim.y;
+	float dz=rim.z-rim.w;
+	// Relax high-frequency crest spikes only beyond the last physical
+	// ring. Never lift a valley into a road or move a water level.
+	float crest=clamp(survey.a-dot(rim,vec4(.25))-1.25,0.,11.);
+	float grade=smoothstep(1300.,1670.,span)*smoothstep(36.,120.,survey.a);
+	VERTEX.y=survey.a-.35-2.1*settle-crest*grade*.72;
 	NORMAL=normalize(vec3(-dx,50.,-dz));
 	// shelf.gd baked a fixed northwest sun for the miniature map. The
 	// gameplay shell already sees a moving key; lift most of that baked
