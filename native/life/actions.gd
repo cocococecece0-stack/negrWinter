@@ -9,6 +9,7 @@ var climate
 var scene
 var player
 var pool
+var dialogue
 var prompt := ""
 var reversible := false
 var until := 0.
@@ -31,10 +32,18 @@ func setup(node):
 	grip.setup(self)
 	citizens.setup(self)
 	encounters.setup(self)
+	var layer:=CanvasLayer.new()
+	layer.name="DialogueHUD"
+	layer.layer=20
+	add_child(layer)
+	dialogue=preload("res://native/interface/dialogue/wheel.gd").new()
+	layer.add_child(dialogue)
+	dialogue.attach(self)
 	scene.world.after_rewind.connect(_after)
 	scene.world.slot_loaded.connect(_reload)
 
 func _reload():
+	if is_instance_valid(dialogue): dialogue.close()
 	encounters.clear()
 	message = ""
 	prompt = ""
@@ -62,6 +71,7 @@ func free_hands() -> bool:
 func _physics_process(dt: float):
 	grip.update(dt)
 	if district!=climate.journal.sector():
+		if is_instance_valid(dialogue): dialogue.close()
 		encounters.clear()
 		citizens.clear()
 		district = climate.journal.sector()
