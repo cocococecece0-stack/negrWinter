@@ -48,9 +48,11 @@ var highlight:=""
 var crosshair:=false
 var chrome_zones: Array[Rect2]=[]
 var details:=true
+var event_sheet:=false
+var panel_page:=0
 static var atlas_styles:={}
-const FRAME:=Color("b9cbd553")
-const PANEL:=Color("18232bec")
+const FRAME:=Color("a8b8bf57")
+const PANEL:=Color("152128ee")
 const PALE:=Color("e8eff1")
 const DIM:=Color("bac6ca")
 const PORTAL:=Color("91d7ff")
@@ -571,7 +573,7 @@ func button(h,key:String,r:Rect2,value:String,active:=false,icon:=""):
 	pane(h,r,Glass.GOLD if active else Color("34434edf"),Glass.GOLD if active else FRAME,9)
 	var center:=r.get_center()
 	if icon=="search":
-		var q:=center+Vector2(-2,-3)
+		var q:=(Vector2(r.position.x+20,center.y) if value!="" else center)+Vector2(-2,-3)
 		h.draw_arc(q,8.5,0.,TAU,24,color,1.9,true)
 		h.draw_line(q+Vector2(6,6),q+Vector2(13,13),color,1.9,true)
 	elif icon=="center":
@@ -639,69 +641,154 @@ func scale_bar(h,r:Rect2,ppm:float):
 		var copy:="0" if i==0 else ("%.1f км"% (value/1000.) if value>=1000. and not is_equal_approx(fmod(value,1000.),0.) else ("%d км"%roundi(value/1000.) if value>=1000. else "%d м"%roundi(value)))
 		Glass.text(h,at-Vector2(38,18),copy,76,15,DIM,true)
 
+func distance_text(value:float) -> String:
+	if not is_finite(value): return ""
+	if value>=1000.: return "%.1f км"%(value*.001)
+	return "%d м"%roundi(value)
+
+func travel_allowed(h,c) -> bool:
+	return c!=null and h.scene.mission.completed and not c.aboard and not h.scene.districts.country.driving()
+
+func selected_world(h,c) -> Vector2:
+	if selected and chosen_city>=0:
+		return selected[1] if chosen_city==5 else selected[1]+Basin.xz(Basin.SHIFT[chosen_city])
+	if c:
+		if c.overland.destination.is_finite(): return c.overland.destination
+		if c.target.is_finite(): return c.target+Basin.xz(Basin.SHIFT[current])
+	return Vector2.INF
+
+func location_art(h,r:Rect2,target:Vector2):
+	# Crop an already-drawn atlas texture, not a fabricated photo or a
+	# second rendering viewport. This remains bounded by the current view.
+	if not target.is_finite(): return
+	var point:=board.screen(target-shift(),ink_height(target) if wide else (float(deck) if deck>=0 else 0.))
+	if not h.map_rect.has_point(point): return
+	var size:=Vector2(board.size)
+	var px:Vector2=(point-h.map_rect.position)/h.map_rect.size*size
+	var crop:=Vector2(r.size.x,r.size.y)*minf(1.,size.y/maxf(1.,r.size.y*2.))
+	var region:=Rect2((px-crop*.5).clamp(Vector2.ZERO,(size-crop).max(Vector2.ZERO)),crop)
+	h.draw_texture_rect_region(board.get_texture(),r,region)
+	h.draw_rect(r,Color("9db3bc55"),false,1.,true)
+	h.draw_rect(Rect2(r.position.x,r.end.y-24.,r.size.x,24.),Color("131e28de"))
+	Glass.text(h,Vector2(r.position.x+9.,r.end.y-12.),"Участок карты",r.size.x-18.,16,DIM)
+
 func atlas_detail(h,box:Rect2,c,active:bool):
-	pane(h,box,PANEL)
+	pane(h,box,PANEL,FRAME,12)
 	var origin:=box.position
 	var w:=box.size.x
 	var title:String=selected[0] if selected else (c.goal_name if c and c.goal_name else G.TITLES[city])
-	var mission_title:="Маршрут:" if selected or not c else "Сюжет:"
-	Glass.text(h,origin+Vector2(15,22),mission_title,w-72,17,Glass.GOLD)
-	button(h,"DETAIL",Rect2(box.end.x-45,origin.y+6,39,38),"×")
-	var lines:=title.split(" ")
+	var copy:="ВЫБРАННАЯ ТОЧКА" if selected else ("ТЕКУЩАЯ ЦЕЛЬ" if c else "ОБЗОР")
+	Glass.text(h,origin+Vector2(14,23),copy,w-66,16,Glass.GOLD)
+	button(h,"DETAIL",Rect2(box.end.x-38,origin.y+7,31,32),"×")
+	var target:=selected_world(h,c)
+	var image_h:=clampf(box.size.y-253.,0.,105.)
+	var picture:Vector2=target if target.is_finite() else Basin.CITY[city].get_center()
+	var content_y:=53.
+	if image_h>=62. and picture.is_finite() and h.map_rect.has_point(board.screen(picture-shift(),ink_height(picture) if wide else 0.)):
+		location_art(h,Rect2(origin+Vector2(12,46),Vector2(w-24,image_h)),picture)
+		content_y+=image_h+5.
 	var first:=""
 	var second:=""
-	for part in lines:
-		if second!="" or ThemeDB.fallback_font.get_string_size(first+" "+part,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>w-36.:
-			second+=(" " if second!="" else "")+part
-		else: first+=(" " if first!="" else "")+part
-	Glass.text(h,origin+Vector2(15,48),first,w-29,19,PALE)
-	if second!="": Glass.text(h,origin+Vector2(15,69),second,w-29,17,PALE)
-	var message:="Выберите место"
+	for word in title.split(" "):
+		if second!="" or ThemeDB.fallback_font.get_string_size(first+" "+word,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>w-29.:
+			second+=(" " if second!="" else "")+word
+		else: first+=(" " if first!="" else "")+word
+	Glass.text(h,origin+Vector2(14,content_y),first,w-28,21,PALE)
+	if second!="":
+		Glass.text(h,origin+Vector2(14,content_y+24.),second,w-28,18,PALE)
+		content_y+=24.
+	var message:="Выберите место на карте"
 	var metres_label:=""
 	if c:
-		if c.target.is_finite():
-			if c.route.is_empty(): metres_label="%d м"%roundi(c.eye.distance_to(c.target))
-			else: metres_label="%d м"%roundi(c.gps.metres)
-		if c.route.size()>1 or c.overland.world.size()>1: message="Маршрут построен"
+		if c.overland.destination.is_finite() and target.is_equal_approx(c.overland.destination):
+			if c.overland.world.size()>1: metres_label=distance_text(metres(c.overland.world))+" · по маршруту"
+		elif c.target.is_finite() and target.is_equal_approx(c.target+Basin.xz(Basin.SHIFT[current])) and c.route.size()>1:
+			metres_label=distance_text(c.gps.metres)+" · по маршруту"
+		if metres_label=="" and target.is_finite():
+			metres_label=distance_text(Basin.xz(h.scene.districts.country.current()).distance_to(target))+" · по прямой"
+		if (c.route.size()>1 or c.overland.world.size()>1) and notice=="": message="Маршрут построен"
 		elif c.gps.why: message=c.gps.why
 		if city==3 and not wide and not selected and (not active or not c.pin.is_finite()): message="Мосты  %d / 5"% (5-locks.size())
+	elif selected: message=G.TITLES[chosen_city] if chosen_city in [0,1,2,3] else "Межгород"
 	if notice: message=notice
 	if metres_label!="":
-		Glass.icon(h,"pin",origin+Vector2(24,97),20,Glass.GOLD)
-		Glass.text(h,origin+Vector2(40,98),metres_label,w-54,17,Glass.GOLD)
-	Glass.text(h,origin+Vector2(15,123),message,w-30,17,DIM)
-	var y:=box.end.y-104
-	if c and h.scene.mission.completed and not c.aboard and not h.scene.districts.country.driving():
-		button(h,"TRAVEL",Rect2(origin.x+12,y,w-24,43),"Быстрый переход",false,"rail")
-	elif selected:
-		button(h,"STAR",Rect2(origin.x+12,y,w-24,43),"Убрать из сохранённых" if selected in saved("fav") else "Сохранить место",false,"pin")
-	elif c and h.scene.districts.active and current!=3 and not h.scene.districts.country.driving():
-		button(h,"METHOD",Rect2(origin.x+12,y,w-24,43),["Пешком","Экспресс","Паром","Монорельс","На машине"][method]+"  ›")
+		Glass.icon(h,"pin",origin+Vector2(24,content_y+29),18,Glass.GOLD)
+		Glass.text(h,origin+Vector2(39,content_y+29),metres_label,w-52,17,Glass.GOLD)
+		content_y+=27.
+	Glass.text(h,origin+Vector2(14,content_y+29.),message,w-28,17,Glass.GOLD if notice else DIM)
+	var y:=box.end.y-89.
+	h.draw_line(Vector2(origin.x+12,y-8),Vector2(box.end.x-12,y-8),FRAME,1.,true)
+	if selected:
+		button(h,"STAR",Rect2(origin.x+12,y,w-24,36),"Убрать из сохранённых" if selected in saved("fav") else "Сохранить место",false,"pin")
+	elif c and travel_allowed(h,c):
+		button(h,"MAP_TRANSIT",Rect2(origin.x+12,y,w-24,36),"Направления")
+	elif c and h.scene.districts.active:
+		Glass.text(h,origin+Vector2(12,y+18.),"Способ пути: "+["Пешком","Экспресс","Паром","Монорельс","На машине"][method],w-24,16,DIM)
 	elif not c:
 		if not h.field and h.root_page!="title" and h.game.ready_to_play:
-			button(h,"LOCAL_ATLAS",Rect2(origin.x+12,y,w-24,43),"Локальный Атлас",false,"map")
-		else: button(h,"FIT",Rect2(origin.x+12,y,w-24,43),"Обзор всего мира")
+			button(h,"LOCAL_ATLAS",Rect2(origin.x+12,y,w-24,36),"Локальный Атлас",false,"map")
+		else: button(h,"MAP_OVERVIEW",Rect2(origin.x+12,y,w-24,36),"Обзор карты")
 	var ready:bool=c!=null and (c.route.size()>1 or c.overland.world.size()>1) and notice==""
 	if c:
-		# Returning to the mission never creates a fictional waypoint.
 		var key:="GO" if selected and not ready else "START"
-		button(h,key,Rect2(origin.x+12,y+51,w-24,43),"Маршрут" if key=="GO" else "К заданию",true)
-	else: button(h,"ATLAS_DONE",Rect2(origin.x+12,y+51,w-24,43),"К меню",true)
+		var action:="Маршрут" if key=="GO" else ("Следовать маршруту" if selected else "К заданию")
+		button(h,key,Rect2(origin.x+12,y+42,w-24,36),action,true)
+	else: button(h,"ATLAS_DONE",Rect2(origin.x+12,y+42,w-24,36),"К меню",true)
+
+func events(h,r:Rect2,c):
+	pane(h,r,PANEL)
+	Glass.text(h,r.position+Vector2(12,22),"СОБЫТИЯ МИРА",r.size.x-55,18,Glass.GOLD)
+	button(h,"EVENT_CLOSE",Rect2(r.end.x-40,r.position.y+6,33,35),"×")
+	var y:=r.position.y+53.
+	if c and c.goal_name:
+		Glass.text(h,Vector2(r.position.x+12,y),"Текущая цель",r.size.x-24,16,DIM)
+		Glass.text(h,Vector2(r.position.x+12,y+23),c.goal_name,r.size.x-24,19,PALE)
+		y+=62.
+	if not feed.closures.is_empty():
+		Glass.text(h,Vector2(r.position.x+12,y),"Ограничения на дорогах: %d"%feed.closures.size(),r.size.x-24,17,Glass.GOLD)
+		y+=31.
+	var rows:=maxi(1,int((r.end.y-y-54.)/37.))
+	panel_page=clampi(panel_page,0,maxi(0,ceili(float(feed.journal.size())/rows)-1))
+	for i in range(panel_page*rows,mini(feed.journal.size(),(panel_page+1)*rows)):
+		h.draw_line(Vector2(r.position.x+12,y-16),Vector2(r.end.x-12,y-16),FRAME,1.)
+		Glass.text(h,Vector2(r.position.x+12,y),str(feed.journal[i].title),r.size.x-24,17,PALE)
+		y+=37.
+	if feed.journal.is_empty() and feed.closures.is_empty():
+		Glass.text(h,Vector2(r.position.x+12,y),"Нет отмеченных событий",r.size.x-24,17,DIM)
+	if panel_page>0: button(h,"EVENT_PREV",Rect2(r.position.x+12,r.end.y-43,64,35),"‹")
+	if (panel_page+1)*rows<feed.journal.size(): button(h,"EVENT_NEXT",Rect2(r.end.x-76,r.end.y-43,64,35),"›")
+
+func legend(h,r:Rect2):
+	pane(h,r,Color("18242bdc"),FRAME,9)
+	var p:=r.position+Vector2(11,r.size.y*.5)
+	h.draw_line(p,p+Vector2(18,0),Glass.GOLD,3.,true)
+	Glass.text(h,p+Vector2(23,0),"Маршрут",r.size.x*.40-23,15,DIM)
+	p.x+=r.size.x*.43
+	gateway(h,p+Vector2(5,0),7.)
+	Glass.text(h,p+Vector2(15,0),"Врата",r.size.x*.28-11.,15,DIM)
+	p.x+=r.size.x*.29
+	h.draw_line(p-Vector2(0,5),p+Vector2(10,5),Color("ff9777"),2.,true)
+	h.draw_line(p+Vector2(0,5),p+Vector2(10,-5),Color("ff9777"),2.,true)
+	Glass.text(h,p+Vector2(15,0),"Закр.",r.size.x*.28-23.,15,DIM)
 
 func draw(h):
 	var rect:Rect2=h.safe
 	var q:=rect.position
 	var x:=rect.end.x
-	var head:=clampf(rect.size.y*.102,56.,73.)
+	var head:=clampf(rect.size.y*.113,56.,76.)
 	var top:=q.y+head
-	var bottom:=rect.end.y-53.
-	var rail_width:=clampf(rect.size.x*.194,204.,273.)
-	var rail:=Rect2(q.x+4.,top+18.,rail_width,minf(392.,rect.size.y*.59))
-	var card_width:=clampf(rect.size.x*.204,220.,286.)
-	var detail_box:=Rect2(x-card_width,rect.end.y-257.,card_width,249.)
-	var navigation:=Rect2(x-55,lerpf(top,bottom,.43)-48.,52,102)
-	var search_box:=Rect2(x-55,top+18.,52,48)
-	var scale_box:=Rect2(rail.position.x+179,rect.end.y-49,169,41)
+	var footer:=46.
+	var bottom:=rect.end.y-footer-6.
+	var rail_width:=clampf(rect.size.x*.217,213.,273.)
+	var rail:=Rect2(q.x+4.,top+12.,rail_width,mini(392,int(bottom-top-20.)))
+	var card_width:=clampf(rect.size.x*.252,249.,310.)
+	var detail_h:=minf(355.,bottom-top-20.)
+	var detail_box:=Rect2(x-card_width,bottom-detail_h,card_width,detail_h)
+	var navigation:=Rect2(x-48,top+15,45,86)
+	if navigation.grow(5).intersects(detail_box): navigation.position.x=detail_box.position.x-53.
+	var search_box:=Rect2(rail.position.x+9.,rail.position.y+9.,rail.size.x-18.,36.)
+	var scale_box:=Rect2(rail.position.x+134,rect.end.y-footer,125,40)
+	var legend_box:=Rect2(x-card_width,rect.end.y-footer,card_width,40)
 	var area:=Rect2(0.,top,h.size.x,maxf(1.,h.size.y-top))
 	var pose:=[area.size,board.flat,board.pitch,board.yaw]
 	if fitting and wide and pose!=fit_pose:
@@ -718,9 +805,9 @@ func draw(h):
 	query_hits.clear()
 	chrome_zones.clear()
 	chrome_zones.append_array([rail,navigation,search_box,Rect2(rect.position.x,rect.end.y-55,rect.size.x,50.)])
-	if details and not query: chrome_zones.append(detail_box)
-	var result_box:=Rect2(x-maxf(card_width+45.,310.),top+75,maxf(card_width+45.,310.),rect.end.y-top-82.)
-	if query: chrome_zones.append(result_box)
+	if details and not query and not event_sheet: chrome_zones.append(detail_box)
+	var result_box:=Rect2(x-maxf(card_width+44.,300.),top+12,maxf(card_width+44.,300.),bottom-top-12.)
+	if query or event_sheet: chrome_zones.append(result_box.grow(8.))
 	used.append_array(chrome_zones)
 	var accent:=Options.accent()
 	var active: bool=not wide and city==current
@@ -788,74 +875,103 @@ func draw(h):
 			for key in c.marks: label(h,key,c.marks[key],board.focus_y,false)
 		if active:
 			for box:Rect2 in feed.closures: mark(h,box.get_center(),"close",Color("ff9777"))
-	# UI floats above the miniature; no opaque side gutters.
-	h.draw_rect(Rect2(0,0,h.size.x,top),Color("202c36"))
-	h.draw_line(Vector2(0,top),Vector2(h.size.x,top),FRAME,1.3,true)
-	var rose_pos:=Vector2(rail.position.x+22,q.y+head*.49)
-	rose(h,rose_pos,22.,direction(0.))
-	var label_x:=rose_pos.x+36.
-	Glass.text(h,Vector2(label_x,q.y+head*.34),"МЕСТНАЯ КАРТА / negrWinter",rect.size.x-210,25,PALE)
-	var radius:="Обзор мира" if wide else ("Радиус %d м"%roundi(h.map_range) if h.map_range<1000. else "Радиус %.1f км"%(h.map_range/1000.))
-	Glass.text(h,Vector2(label_x,q.y+head*.72),G.TITLES[city]+"  ·  "+radius+("   •   Рельеф усилен" if wide and not board.flat else ""),rect.size.x-210,17,DIM)
-	button(h,"CLOSE",Rect2(x-128,q.y+(head-42.)*.5,128,42),"Назад",false,"back")
-	# Keep the uncluttered first-open reference. Show the existing bookmark
-	# action only after a player leaves a non-default view, not on the title sheet.
-	if not bookmark.is_empty() and current>=0 and rect.size.x>=720.:
-		button(h,"LAST",Rect2(x-285,q.y+(head-42.)*.5,146,42),"Прошлый вид")
+	# Graphite instrument panel. Every control uses the same live atlas state.
+	h.draw_rect(Rect2(0,0,h.size.x,top),Color("18242def"))
+	h.draw_line(Vector2(0,top),Vector2(h.size.x,top),FRAME,1.2,true)
+	var rose_pos:=Vector2(q.x+24,q.y+head*.51)
+	rose(h,rose_pos,20.,direction(0.))
+	var label_x:=rose_pos.x+32.
+	var left_w:=clampf(rect.size.x*.23,230.,286.)
+	Glass.text(h,Vector2(label_x,q.y+head*.32),"КАРТА МИРА",left_w-58.,25,PALE)
+	var radius:String="Общий обзор" if wide else G.TITLES[city]+" · "+distance_text(h.map_range)
+	Glass.text(h,Vector2(label_x,q.y+head*.73),radius,left_w-58.,16,DIM)
+	var back_w:=104.
+	button(h,"CLOSE",Rect2(x-back_w,q.y+(head-42.)*.5,back_w,42),"Назад",false,"back")
+	var bar_x:=q.x+left_w
+	var bar_w:=x-back_w-bar_x-10.
+	var transit_tab:Array=[["MAP_TRANSIT","Переходы"],["TRAVEL","Быстрый переход"]][int(travel_allowed(h,c))]
+	var tabs:=[["FIT","Обзор"],["MAP_ROUTES","Маршруты"],transit_tab,["EVENTS","События"]]
+	var cell:=bar_w/4.
+	for j in 4:
+		var key:String=tabs[j][0]
+		var chosen:bool=event_sheet if j==3 else (query and tab==1 if j==2 else (layer==1 and not query and not event_sheet if j==1 else layer!=1 and not query and not event_sheet))
+		var r:=Rect2(bar_x+j*cell,q.y+(head-42.)*.5,cell-5.,42)
+		button(h,key,r,tabs[j][1],chosen)
 
 	pane(h,rail,PANEL)
-	var stride:=clampf((rail.size.y-63.)*.187,35.,48.)
+	button(h,"FIND",search_box,"Найти место",query,"search")
+	var cities_y:=search_box.end.y+26.
+	Glass.text(h,Vector2(rail.position.x+12,cities_y-12.),"ГОРОДА",rail.size.x-24,16,Glass.GOLD)
+	if c: Glass.text(h,Vector2(rail.position.x+97,cities_y-12.),"до центра",rail.size.x-109,15,DIM,true)
+	var stride:=clampf((rail.size.y-205.)/4.,30.,40.)
+	var player_world:Vector2=Basin.xz(h.scene.districts.country.current()) if c else Vector2.INF
 	for i in 4:
-		var r:=Rect2(rail.position+Vector2(9,9+i*stride),Vector2(rail.size.x-18,stride-4))
+		var r:=Rect2(rail.position.x+8,cities_y+i*stride,rail.size.x-16,stride-3)
 		var key:="CITY"+str(i)
 		h.regions[key]=r
-		if i==city: pane(h,r,Color("76664670"),Glass.GOLD,8,2)
-		city_icon(h,r.position+Vector2(22,r.size.y*.5),i,Glass.GOLD)
-		Glass.text(h,r.position+Vector2(45,r.size.y*.5),G.TITLES[i],r.size.x-53,19,PALE)
-	var line_y:=rail.position.y+12+stride*4.
-	h.draw_line(Vector2(rail.position.x+12,line_y),Vector2(rail.end.x-12,line_y),FRAME,1.,true)
+		if i==city: pane(h,r,Color("625236b5"),Glass.GOLD,7,1)
+		elif i%2==0: h.draw_rect(r,Color("8da0aa0a"))
+		city_icon(h,Vector2(r.position.x+21,r.get_center().y),i,Glass.GOLD if i==city else DIM)
+		var has_distance:=player_world.is_finite()
+		Glass.text(h,Vector2(r.position.x+44,r.get_center().y),G.TITLES[i],r.size.x-46-(68 if has_distance else 0),19,PALE)
+		if has_distance:
+			Glass.text(h,Vector2(r.end.x-64,r.get_center().y),distance_text(player_world.distance_to(Basin.CITY[i].get_center())),60,16,Glass.GOLD if i==city else DIM,true)
+	var line_y:=cities_y+stride*4.+6.
+	h.draw_line(Vector2(rail.position.x+10,line_y),Vector2(rail.end.x-10,line_y),FRAME,1.,true)
 	var source:Node=h.game if current<0 else h.scene
 	var seals=source.get("seals") if is_instance_valid(source) else null
-	gateway(h,Vector2(rail.position.x+28,line_y+28),10.)
 	var gates:="Врата: %d / 6"%seals.size() if seals is Array else "Межгород"
-	Glass.text(h,Vector2(rail.position.x+48,line_y+25),gates,rail.size.x-59,18,PALE)
-	var list:=[["LOC7","Старый разъезд"],["LOC6","Маяк"],["LOC5","Волчий Клык"]]
-	var step:=clampf((rail.end.y-line_y-45.)/3.,19.,39.)
-	var px:=rail.position.x+28
-	h.draw_line(Vector2(px,line_y+42),Vector2(px,line_y+43+2*step),PORTAL.darkened(.38),1.4,true)
-	for j in 3:
-		var yy:=line_y+45+j*step
-		var r:=Rect2(rail.position.x+13,yy-10,rail.size.x-25,step)
-		h.regions[list[j][0]]=r
-		h.draw_circle(Vector2(px,yy+2),8.,Color("79c9ff35"),true,-1.,true)
-		h.draw_circle(Vector2(px,yy+2),4.,PORTAL,true,-1.,true)
-		Glass.text(h,Vector2(px+20,yy+2),list[j][1],rail.size.x-59,17,PALE)
-	button(h,"NORTH",Rect2(rail.position.x,rect.end.y-49.,49,41),"",false,"center")
-	button(h,"TOP",Rect2(rail.position.x+59.,rect.end.y-49.,49,41),"",false,"grid")
-	button(h,"LAYER",Rect2(rail.position.x+118.,rect.end.y-49.,49,41),"",layer!=0,"layers")
+	gateway(h,Vector2(rail.position.x+19,line_y+17),8.)
+	Glass.text(h,Vector2(rail.position.x+34,line_y+16),gates,rail.size.x-44,17,Glass.GOLD)
+	var places_left:=[["LOC0","М-1 · Солёный мост"],["LOC3","Змеиный перевал"],["LOC5","Волчий Клык"],["LOC6","Маяк"],["LOC7","Старый разъезд"]]
+	var row_y:=line_y+31.
+	var capacity:=maxi(0,int((rail.end.y-row_y-5.)/27.))
+	var n:=mini(places_left.size(),maxi(0,capacity-(1 if capacity<places_left.size() else 0)))
+	for i in n:
+		var r:=Rect2(rail.position.x+8,row_y+i*27.,rail.size.x-16,25.)
+		h.regions[places_left[i][0]]=r
+		h.draw_circle(Vector2(r.position.x+11,r.get_center().y),3.8,PORTAL)
+		Glass.text(h,Vector2(r.position.x+24,r.get_center().y),places_left[i][1],r.size.x-28,17,PALE)
+	if n<places_left.size() and capacity>n:
+		button(h,"NETWORK",Rect2(rail.position.x+9,row_y+n*27.,rail.size.x-18,26.),"Все направления  ›")
+	button(h,"NORTH",Rect2(rail.position.x,rect.end.y-footer,40,40),"",false,"center")
+	button(h,"TOP",Rect2(rail.position.x+44,rect.end.y-footer,40,40),"",board.flat,"grid")
+	button(h,"LAYER",Rect2(rail.position.x+88,rect.end.y-footer,40,40),"",layer!=0,"layers")
 	scale_bar(h,scale_box,h.map_ppm)
-	button(h,"FIND",search_box,"",query,"search")
-	button(h,"IN",Rect2(navigation.position,Vector2(52,50)),"+")
-	button(h,"OUT",Rect2(navigation.position+Vector2(0,51),Vector2(52,50)),"−")
+	if not query and not event_sheet:
+		button(h,"IN",Rect2(navigation.position,Vector2(45,41)),"+")
+		button(h,"OUT",Rect2(navigation.position+Vector2(0,45),Vector2(45,41)),"−")
+	legend(h,legend_box)
 	if query:
-		pane(h,result_box.grow(8),PANEL)
+		pane(h,result_box.grow(7),PANEL)
 		results(h,result_box)
+	elif event_sheet:
+		events(h,result_box,c)
 	else:
-		var controls:=[["FIT","Весь мир"],["ROT","↻ 30°"],["TILT","Угол"]]
-		if city==3 and not wide: controls.append(["DECK",deck_name(deck)])
-		if c: controls.append(["HOME","К себе"])
-		if c and c.pin.is_finite(): controls.append(["CLEAR","Снять пин"])
-		if c and wide and h.scene.mission.completed and h.scene.districts.active and current!=3 and not c.aboard and not h.scene.districts.country.driving(): controls.append(["GT","Вызвать GT"])
-		if pause_entry: controls.append(["SYSTEM","Пауза"])
-		var toolbar_w:=maxf(1.,x-card_width-scale_box.end.x-18.)
-		var count:=mini(controls.size(),maxi(3,int(toolbar_w/69.)))
-		var cell:=minf(119.,maxf(62.,toolbar_w/maxi(1,count)-5.))
-		for i in count:
-			var r:=Rect2(scale_box.end.x+10+i*(cell+5.),rect.end.y-49,cell,41)
-			button(h,controls[i][0],r,controls[i][1])
 		if details:
 			atlas_detail(h,detail_box,c,active)
-		else: button(h,"DETAIL",Rect2(x-135,rect.end.y-49,133,41),"Маршрут")
+		else: button(h,"DETAIL",Rect2(x-126,bottom-39,126,39),"Маршрут")
+	var controls:=[["ROT","Поворот"],["TILT","Угол"]]
+	if city==3 and not wide: controls.append(["DECK",deck_name(deck)])
+	if c: controls.append(["HOME","К себе"])
+	if c and (c.pin.is_finite() or c.overland.destination.is_finite()): controls.append(["CLEAR","Снять пин"])
+	if c and h.scene.districts.active and not c.aboard and not h.scene.districts.country.driving():
+		controls.append(["METHOD",["Пешком","Экспресс","Паром","Монорельс","На авто"][method]])
+
+	if c and wide and h.scene.mission.completed and h.scene.districts.active and current!=3 and not c.aboard and not h.scene.districts.country.driving(): controls.append(["GT","Вызвать GT"])
+	if not bookmark.is_empty() and c: controls.append(["LAST","Прошлый вид"])
+	if pause_entry: controls.append(["SYSTEM","Пауза"])
+	var mid_x:=scale_box.end.x+7.
+	var mid_w:=legend_box.position.x-mid_x-7.
+	var columns:=maxi(1,floori(mid_w/81.))
+	var rows:=ceili(float(controls.size())/columns)
+	var ww:=mid_w/minf(columns,controls.size())
+	for i in controls.size():
+		var r:=Rect2(mid_x+(i%columns)*ww,bottom,ww-4.,40.)
+		r.position.y=rect.end.y-footer-42.*(rows-1-floori(float(i)/columns))
+		chrome_zones.append(r)
+		button(h,controls[i][0],r,controls[i][1])
+
 	focus_ink(h)
 
 
@@ -1025,6 +1141,7 @@ func results(h,r:Rect2):
 func choose(h,key:String):
 	cancel_motion()
 	notice=""
+	if key!="EVENTS" and not key.begins_with("EVENT_"): event_sheet=false
 	if key.begins_with("CITY"):
 		city=int(key.right(1))
 		deck=-1
@@ -1058,6 +1175,25 @@ func choose(h,key:String):
 		navigate(h)
 	else:
 		match key:
+			"MAP_OVERVIEW":
+				query=false
+				layer=0
+				fit(h)
+			"MAP_ROUTES":
+				query=false
+				layer=1
+			"MAP_TRANSIT","NETWORK":
+				query=true
+				search.text=""
+				tab=1 if key=="MAP_TRANSIT" else 3
+				page=0
+			"EVENTS":
+				event_sheet=not event_sheet
+				query=false
+				panel_page=0
+			"EVENT_CLOSE": event_sheet=false
+			"EVENT_PREV": panel_page-=1
+			"EVENT_NEXT": panel_page+=1
 			"ATLAS_DONE":
 				if current<0: h.leave_map()
 				else: h.close()
@@ -1068,7 +1204,10 @@ func choose(h,key:String):
 					h.host.toggle("map")
 				return
 			"DETAIL": details=not details
-			"FIT": fit(h)
+			"FIT":
+				query=false
+				layer=0
+				fit(h)
 			"LAYER": layer=(layer+1)%3
 			"LAST": restore_view(h)
 			"NORTH": board.yaw=0.
@@ -1104,7 +1243,11 @@ func choose(h,key:String):
 					if h.chart.overland.destination.is_finite(): h.chart.overland.select(h.scene,Vector2.INF,"")
 					h.chart.place_pin(h.scene,Vector2.INF)
 					h.sync()
-			"FIND": query=not query
+			"FIND":
+				query=not query
+				if query:
+					tab=0
+					page=0
 			"TAB":
 				tab=(tab+1)%6
 				page=0
@@ -1134,7 +1277,7 @@ func choose(h,key:String):
 			"GO": navigate(h)
 	search.visible=query
 	if not query: cancel_focus()
-	elif key=="FIND": search.grab_focus()
+	elif key in ["FIND","MAP_TRANSIT","NETWORK"]: search.grab_focus()
 	limit(h)
 	h.queue_redraw()
 
