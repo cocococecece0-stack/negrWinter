@@ -82,7 +82,10 @@ func _make_room(origin: Vector3, label: String, tint: Color) -> void:
 		_box(room, Vector3(0, 3, -3.5), Vector3(8, 6, 0.25), tint, shell)
 	_box(room, Vector3(-4, 3, 0), Vector3(0.25, 6, 7), tint, shell)
 	_box(room, Vector3(4, 3, 0), Vector3(0.25, 6, 7), tint, shell)
-	_box(room, Vector3(-2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
+	if label=="Shop":
+		preload("res://native/interior_world/homes/bakery.gd").front(room,shell,tint)
+	else:
+		_box(room, Vector3(-2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
 	_box(room, Vector3(2.5, 3, 3.5), Vector3(3, 6, 0.25), tint, shell)
 	_box(room, Vector3(0, 3.15, 0), Vector3(8, .16, 7), tint, shell)
 	_box(room, Vector3(0, 4.3, 3.5), Vector3(2, 3.4, .25), tint, shell)
@@ -127,7 +130,7 @@ func _register_device(id: String, kind: String, position: Vector3, initial_on: b
 		lamp.distance_fade_length = 9.
 		lamp.light_color = Color("ffcc99")
 		if "/workshop/" in id: lamp.light_color = Color("dbe8f1")
-		if "/shop/" in id: lamp.light_color = Color("ffe6c4")
+		if "/shop/" in id: lamp.light_color = Color("ffa957") # approx. 2700 K at the pendant
 		if "/flat02/" in id: lamp.light_color = Color("ffbc80")
 		node.add_child(lamp)
 		visuals[id] = lamp
