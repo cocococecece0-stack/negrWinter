@@ -14,9 +14,12 @@ var lid_fitted:=false
 var wet := false
 var dark := false
 var fronts:=preload("res://native/world/wave4/frontages.gd").new()
+var facings:=preload("res://native/world/wave4/layer.gd").new()
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	facings.name="WorldFacings"
+	add_child(facings)
 	get_parent().ready.connect(_attach,CONNECT_ONE_SHOT)
 
 func _attach():
@@ -37,6 +40,7 @@ func _process(dt: float):
 	countdown = .16
 	var eye: Vector3 = game.player.global_position
 	fronts.sync(get_tree())
+	facings.sync(city,eye)
 	for r in Sites.ROWS:
 		var id: String = r[0]
 		var here := Sites.active(r,city,eye,306. if loaded.has(id) else 272.)
@@ -78,4 +82,4 @@ func _process(dt: float):
 	tick_us = Time.get_ticks_usec()-t
 
 func metrics() -> Dictionary:
-	return {"cells":loaded.keys(),"lid":lid_fitted,"detail_us":tick_us,"orders_installed":fronts.installed}
+	return {"cells":loaded.keys(),"lid":lid_fitted,"detail_us":tick_us,"orders_installed":fronts.installed,"zones":facings.zones.size()}

@@ -2,8 +2,8 @@ extends SceneTree
 const Kit=preload("res://native/world/details/kit.gd")
 func _initialize():
 	var node:=Kit.new()
-	node.configure("Probe",0,["supply","frontage","contact","tower","exchange","winter","wayside","lock"])
-	for key in ["Clay","Pail","Plywood","Granite","Shrine","Loggia","Lattice","Capstan","Canopy","ForgeRib","Oven","Coffee","Mile"]:
+	node.configure("Probe",0,["supply","frontage","contact","tower","exchange","winter","wayside","lock","restoration"])
+	for key in ["Clay","Pail","Plywood","Granite","Shrine","Loggia","Lattice","Capstan","Canopy","ForgeRib","Oven","Coffee","Mile","LanternChip","ParapetBreach","CabinetWorks","FloePatch"]:
 		assert(node.model.has(key) and node.model.has(key+"Far"),key)
 	var tris:=0
 	for key in node.model:

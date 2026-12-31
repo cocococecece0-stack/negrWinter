@@ -10,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/$dst" "$tmp/tools/architecture_identity" "$tmp/assets/architecture_identity" "$dst"
 cp tools/architecture_identity/build.py "$tmp/tools/architecture_identity/"
 sed '/run\/main_scene/d' project.godot >"$tmp/project.godot"
-if (($#==0)); then set -- winter exchange lock tower wayside contact frontage; fi
+if (($#==0)); then set -- winter exchange lock tower wayside contact frontage restoration; fi
 for group; do
     src="v4_$group"
     cat tools/urban_final/forge/common.py "$q/common.py" "$q/$group.py" >"$tmp/tools/architecture_identity/$src.py"
