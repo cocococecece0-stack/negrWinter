@@ -32,3 +32,38 @@ static func dress(body: Node3D, court: int):
 		var perch := base.translated_local(Vector3(x,10.32 if x==0. else 4.04,-1.86))
 		var lift := 1.55 if court==1 else (.66 if court==2 and x==0. else 1.)
 		kit.place(body,"Needle",perch.scaled_local(Vector3(1.,lift,1.)),170.)
+	clerestory(body,court)
+
+const Mason=preload("../noctis_masonry.gd")
+const Plan=preload("../horizon/parcel.gd")
+
+# These transverse ribs sit on pairs of existing pilasters. The rift omits
+# its broken bay on the same side as the original rose window.
+static func rise(court:int,side:int,bay:int) -> float:
+	if court==2 and bay==int(side>0): return 0.
+	return [2.1,4.9,3.35][court]+(.9 if bay==1 else 0.)
+
+static func clerestory(body:Node3D,court:int):
+	var m:=Mason.new()
+	for side in [-1,1]:
+		for bay in 3:
+			var lift:=rise(court,side,bay)
+			if not lift: continue
+			var h:=minf(Plan.pier(court,side,bay).extent.y,Plan.pier(court,side,bay+1).extent.y)
+			m.pose=Transform3D(Basis(Vector3.UP,-side*PI*.5),Vector3(side*16.3,h-2.37,10.5+bay*11.))
+			for hand in [-1.,1.]:
+				var prev:=Vector3(hand*4.1,0.,0.)
+				for j in range(1,7):
+					var phase:=j/6.
+					var p:=Vector3(hand*4.1*(1.-phase),lift*pow(phase,.54 if court!=1 else .81),0)
+					m.beam(prev,p,.56,.93,Mason.ASHLAR,Mason.STONE)
+					m.fine_detail=true
+					m.beam(prev+Vector3(0,.29,.47),p+Vector3(0,.29,.47),.16,.18,Mason.BRONZE)
+					if j%2==0 and j<6:
+						m.beam(p,p+Vector3.UP*.69,.2,.26,Mason.SLATE,Mason.STONE)
+					m.fine_detail=false
+					prev=p
+			var key:=Vector3.UP*lift
+			m.taper(key-Vector3.UP*.52,1.31,.43,.63,Mason.BONE,Mason.STONE,6)
+			m.taper(key+Vector3.UP*.79,.84+court,.69,.09,Mason.SLATE,Mason.ROOF,6)
+	Mason.place(body,m.bake(),"UpperTracery",334.)
