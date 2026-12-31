@@ -1,0 +1,6065 @@
+{
+  "abi": "nw.causal/4.1",
+  "aliases": {
+    "01": "encounter.01",
+    "02": "encounter.02",
+    "03": "encounter.03",
+    "04": "encounter.04",
+    "06": "encounter.06",
+    "09": "encounter.09",
+    "10": "encounter.10",
+    "13": "encounter.13",
+    "14": "encounter.14",
+    "15": "encounter.15",
+    "17": "encounter.17",
+    "19": "encounter.19",
+    "20": "encounter.20",
+    "22": "encounter.22",
+    "24": "encounter.24",
+    "25": "encounter.25",
+    "26": "encounter.26",
+    "28": "encounter.28",
+    "29": "encounter.29",
+    "30": "encounter.30",
+    "array_12": "corridors.array.599000.21800.409000",
+    "battered_wall_28": "corridors.battered_wall.101400.-2469.818200",
+    "battered_wall_30": "corridors.battered_wall.595600.21776.410700",
+    "battered_wall_34": "corridors.battered_wall.572200.722.264700",
+    "beacon_10": "corridors.beacon.105900.-2300.818000",
+    "cable_pit_33": "corridors.cable_pit.576700.713.262200",
+    "fish_stage_31": "corridors.fish_stage.16264.-3109.716000",
+    "fish_stage_32": "corridors.fish_stage.20450.-3107.719200",
+    "header_tank_23": "corridors.header_tank.-119100.-687.622000",
+    "inundated_5": "corridors.inundated.14800.-3412.718000",
+    "inundated_6": "corridors.inundated.14400.-3412.715800",
+    "inundated_7": "corridors.inundated.21400.-3412.716400",
+    "inundated_8": "corridors.inundated.22200.-3412.719400",
+    "inundated_9": "corridors.inundated.13100.-3412.721700",
+    "leaning_rail_24": "corridors.leaning_rail.-124500.-607.623600",
+    "leaning_rail_25": "corridors.leaning_rail.-121700.-612.628200",
+    "leaning_rail_26": "corridors.leaning_rail.-118600.-642.627600",
+    "morozov/north/demo/flat01/door": "north.flat01",
+    "morozov/north/demo/flat02/door": "north.flat02",
+    "morozov/north/demo/power/main": "north.breaker",
+    "morozov/north/demo/shop/door": "north.shop",
+    "morozov/north/demo/workshop/door": "north.workshop",
+    "relay_gallery_29": "corridors.relay_gallery.600300.21980.407100",
+    "shelter_15": "corridors.shelter.-229518.-10.606998",
+    "shelter_16": "corridors.shelter.325124.-3092.717581",
+    "shelter_17": "corridors.shelter.507023.6.259555",
+    "shelter_18": "corridors.shelter.378556.-3098.782616",
+    "signal_yard_27": "corridors.signal_yard.107700.-2236.816900",
+    "threshing_floor_22": "corridors.threshing_floor.-117300.-534.626400",
+    "vault_14": "corridors.vault.574600.700.263600",
+    "vault_19": "corridors.vault.534330.2682.284931",
+    "vault_20": "corridors.vault.534987.2767.284186",
+    "vault_21": "corridors.vault.535674.2850.283507",
+    "wayhouse_0": "corridors.wayhouse.-123400.-600.623200",
+    "wayhouse_1": "corridors.wayhouse.-120900.-600.622800",
+    "wayhouse_11": "corridors.wayhouse.103200.-2300.819700",
+    "wayhouse_13": "corridors.wayhouse.596700.21800.407500",
+    "wayhouse_2": "corridors.wayhouse.-118700.-600.624400",
+    "wayhouse_3": "corridors.wayhouse.-120200.-600.627400",
+    "wayhouse_4": "corridors.wayhouse.-123100.-600.627000"
+  },
+  "atlas_link": "NOCTIS",
+  "axes": [
+    {
+      "bridge_spans": [
+        [
+          59,
+          163
+        ]
+      ],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          -2000.0,
+          0.0,
+          6050.0
+        ],
+        [
+          -2000.0,
+          -32.0,
+          7050.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -32.0,
+        0.0
+      ],
+      "id": "corridors.axis.00",
+      "label": "Солёный мост",
+      "length_m": 1072.158,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.0769064609379787,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 214,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 14.0
+    },
+    {
+      "bridge_spans": [
+        [
+          148,
+          201
+        ]
+      ],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          5050.0,
+          0.0,
+          3000.0
+        ],
+        [
+          5950.0,
+          68.0,
+          3020.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        0.0,
+        68.0
+      ],
+      "id": "corridors.axis.01",
+      "label": "Волчий Клык",
+      "length_m": 1050.222,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.101671578109218,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 209,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 14.0
+    },
+    {
+      "bridge_spans": [
+        [
+          311,
+          377
+        ]
+      ],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          -1550.0,
+          -32.0,
+          7700.0
+        ],
+        [
+          3250.0,
+          -32.0,
+          7650.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -32.0,
+        -13.831000328064
+      ],
+      "id": "corridors.axis.02",
+      "label": "Протока",
+      "length_m": 5007.01,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.050750167796231,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 999,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 12.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          3750.0,
+          -32.0,
+          7650.0
+        ],
+        [
+          5520.0,
+          42.0,
+          2820.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -32.0,
+        181.285003662109
+      ],
+      "id": "corridors.axis.03",
+      "label": "Змеиный перевал",
+      "length_m": 6561.692,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.160914614432034,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 1297,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 12.0
+    },
+    {
+      "bridge_spans": [
+        [
+          57,
+          160
+        ]
+      ],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          3500.0,
+          0.0,
+          6050.0
+        ],
+        [
+          3500.0,
+          -32.0,
+          7200.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -32.0,
+        0.0
+      ],
+      "id": "corridors.axis.04",
+      "label": "Восточная дамба",
+      "length_m": 1188.309,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.059175079688688,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 238,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 12.0
+    },
+    {
+      "bridge_spans": [
+        [
+          0,
+          7
+        ]
+      ],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          5950.0,
+          68.0,
+          3020.0
+        ],
+        [
+          5982.0,
+          68.0,
+          3020.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        68.0,
+        68.0
+      ],
+      "id": "corridors.axis.05",
+      "label": "Врата",
+      "length_m": 32.0,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.0,
+      "mode": "walk",
+      "modes": [
+        "foot"
+      ],
+      "region": "CORRIDORS",
+      "samples": 8,
+      "stops": [],
+      "story": "NOCTIS",
+      "width_m": 5.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          880.0,
+          -17.0,
+          7490.0
+        ],
+        [
+          1040.0,
+          -23.0,
+          8180.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -23.0,
+        -16.5289993286133
+      ],
+      "id": "corridors.axis.06",
+      "label": "Маяк",
+      "length_m": 715.989,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.0188144405590807,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 144,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 6.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          -1900.0,
+          -5.0,
+          6270.0
+        ],
+        [
+          -1210.0,
+          -6.0,
+          6250.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -6.0,
+        -3.94400000572205
+      ],
+      "id": "corridors.axis.07",
+      "label": "Старый разъезд",
+      "length_m": 691.823,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.00939558853640207,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 140,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 6.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          5900.0,
+          161.0,
+          4380.0
+        ],
+        [
+          5970.0,
+          218.0,
+          4090.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        161.0,
+        218.0
+      ],
+      "id": "corridors.axis.08",
+      "label": "РЛС",
+      "length_m": 531.909,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.184362652324403,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 105,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 5.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          340.0,
+          -24.0,
+          7620.0
+        ],
+        [
+          180.0,
+          -31.0,
+          7160.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -31.0,
+        -24.0
+      ],
+      "id": "corridors.axis.09",
+      "label": "Затон",
+      "length_m": 490.349,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.0267791287920804,
+      "mode": "road",
+      "modes": [
+        "foot",
+        "road"
+      ],
+      "region": "CORRIDORS",
+      "samples": 99,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 5.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          5760.0,
+          64.0,
+          3020.0
+        ],
+        [
+          5730.0,
+          7.0,
+          2620.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        7.0,
+        64.0
+      ],
+      "id": "corridors.axis.10",
+      "label": "Тропа каменотёсов",
+      "length_m": 447.61,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.16677904306043,
+      "mode": "walk",
+      "modes": [
+        "foot"
+      ],
+      "region": "CORRIDORS",
+      "samples": 89,
+      "stops": [],
+      "story": "gate_at_chart",
+      "width_m": 3.0
+    },
+    {
+      "bridge_spans": [
+        [
+          52,
+          153
+        ],
+        [
+          223,
+          243
+        ],
+        [
+          544,
+          1085
+        ]
+      ],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          -2300.0,
+          0.0,
+          6050.0
+        ],
+        [
+          3260.0,
+          -31.0,
+          7190.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -31.0,
+        0.0
+      ],
+      "id": "corridors.axis.11",
+      "label": "Приморская",
+      "length_m": 6564.345,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.0441144024569257,
+      "mode": "rail",
+      "modes": [
+        "rail"
+      ],
+      "region": "CORRIDORS",
+      "samples": 1310,
+      "stops": [
+        [
+          -2299.958,
+          -0.101,
+          6070.002
+        ],
+        [
+          3248.036,
+          -30.918,
+          7179.354
+        ]
+      ],
+      "story": "XINHAI",
+      "width_m": 5.0
+    },
+    {
+      "bridge_spans": [],
+      "collision": "deck + ground",
+      "directions": "both",
+      "ends": [
+        [
+          5050.0,
+          0.0,
+          2600.0
+        ],
+        [
+          3770.0,
+          -31.0,
+          7820.0
+        ]
+      ],
+      "geometry": "res://native/country/basin.res",
+      "height_m": [
+        -31.0,
+        49.5260009765625
+      ],
+      "id": "corridors.axis.12",
+      "label": "Верхняя",
+      "length_m": 8241.227,
+      "lod": "5/10/25 m + L3",
+      "max_grade": 0.0297574580001526,
+      "mode": "rail",
+      "modes": [
+        "rail"
+      ],
+      "region": "CORRIDORS",
+      "samples": 1639,
+      "stops": [
+        [
+          5070.079,
+          0.063,
+          2600.324
+        ],
+        [
+          3786.001,
+          -30.98,
+          7821.399
+        ]
+      ],
+      "story": "XINHAI",
+      "width_m": 5.0
+    }
+  ],
+  "bounds": [
+    -4950.0,
+    -2650.0,
+    7050.0,
+    9350.0
+  ],
+  "built_lots": 24554,
+  "chart_shifts": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      -10600.0,
+      -32.0,
+      8100.0
+    ],
+    [
+      -8500.0,
+      -32.0,
+      7550.0
+    ],
+    [
+      -10000.0,
+      68.0,
+      3000.0
+    ]
+  ],
+  "layers": {
+    "height_water_and_rails": "res://native/country/basin.res",
+    "lots": "res://native/country/relief.res",
+    "terrain": "res://native/country/ridges.res"
+  },
+  "locations": [
+    {
+      "access": "host",
+      "chart": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.0.0.0",
+      "kind": "district",
+      "label": "Северный",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -12.0,
+        0.0,
+        30.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.-1200.0.3000",
+      "kind": "signal",
+      "label": "Ретранслятор · Северный",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        -12.0,
+        0.0,
+        30.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -2000.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.-200000.0.0",
+      "kind": "district",
+      "label": "Старый вокзал",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        -2000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1988.0,
+        0.0,
+        26.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.-198800.0.2600",
+      "kind": "signal",
+      "label": "Ретранслятор · Старый вокзал",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        -1988.0,
+        0.0,
+        26.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        2000.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.200000.0.0",
+      "kind": "district",
+      "label": "Сталелитейный",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        2000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        1989.0,
+        0.0,
+        22.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.198900.0.2200",
+      "kind": "signal",
+      "label": "Ретранслятор · Сталелитейный",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        1989.0,
+        0.0,
+        22.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        4000.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.400000.0.0",
+      "kind": "district",
+      "label": "Речной порт",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        4000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        4011.0,
+        0.0,
+        36.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.401100.0.3600",
+      "kind": "signal",
+      "label": "Ретранслятор · Речной порт",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        4011.0,
+        0.0,
+        36.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -2000.0,
+        0.0,
+        4000.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.-200000.0.400000",
+      "kind": "district",
+      "label": "Академгородок",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        -2000.0,
+        0.0,
+        4000.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -2011.0,
+        0.0,
+        4032.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.-201100.0.403200",
+      "kind": "signal",
+      "label": "Ретранслятор · Академгородок",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        -2011.0,
+        0.0,
+        4032.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        0.0,
+        0.0,
+        4000.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.0.0.400000",
+      "kind": "district",
+      "label": "Телецентр",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        0.0,
+        0.0,
+        4000.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        11.0,
+        0.0,
+        4022.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.1100.0.402200",
+      "kind": "signal",
+      "label": "Ретранслятор · Телецентр",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        11.0,
+        0.0,
+        4022.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        2000.0,
+        0.0,
+        4000.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.200000.0.400000",
+      "kind": "district",
+      "label": "ТЭЦ",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        2000.0,
+        0.0,
+        4000.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        1989.0,
+        0.0,
+        4036.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.198900.0.403600",
+      "kind": "signal",
+      "label": "Ретранслятор · ТЭЦ",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        1989.0,
+        0.0,
+        4036.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        4000.0,
+        0.0,
+        4000.0
+      ],
+      "collision": "host",
+      "id": "morozov.district.400000.0.400000",
+      "kind": "district",
+      "label": "Аэродром",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        4000.0,
+        0.0,
+        4000.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        4012.0,
+        0.0,
+        4028.0
+      ],
+      "collision": "host",
+      "id": "morozov.signal.401200.0.402800",
+      "kind": "signal",
+      "label": "Ретранслятор · Аэродром",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        4012.0,
+        0.0,
+        4028.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        0.0,
+        0.0,
+        -7.0
+      ],
+      "collision": "host",
+      "id": "morozov.place.0.0.-700",
+      "kind": "place",
+      "label": "Северная 12",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        0.0,
+        0.0,
+        -7.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        0.0,
+        0.0,
+        8.0
+      ],
+      "collision": "host",
+      "id": "morozov.stairs.0.0.800",
+      "kind": "stairs",
+      "label": "Лестница · Северная",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "MOROZOV",
+      "world": [
+        0.0,
+        0.0,
+        8.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8000.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "aurelia.district.800000.0.0",
+      "kind": "district",
+      "label": "Биржа",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2600.0,
+        -32.0,
+        8100.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7971.0,
+        0.0,
+        39.6
+      ],
+      "collision": "host",
+      "id": "aurelia.place.797100.0.3960",
+      "kind": "place",
+      "label": "Читальный зал · Биржа",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2629.0,
+        -32.0,
+        8139.6
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8400.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "aurelia.district.840000.0.0",
+      "kind": "district",
+      "label": "Медный квартал",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2200.0,
+        -32.0,
+        8100.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8371.0,
+        0.0,
+        39.6
+      ],
+      "collision": "host",
+      "id": "aurelia.place.837100.0.3960",
+      "kind": "place",
+      "label": "Кафе «Медь» · Медный квартал",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2229.0,
+        -32.0,
+        8139.6
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8000.0,
+        0.0,
+        400.0
+      ],
+      "collision": "host",
+      "id": "aurelia.district.800000.0.40000",
+      "kind": "district",
+      "label": "Сады Эстакады",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2600.0,
+        -32.0,
+        8500.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7971.0,
+        0.0,
+        439.6
+      ],
+      "collision": "host",
+      "id": "aurelia.place.797100.0.43960",
+      "kind": "place",
+      "label": "Зимний сад · Сады Эстакады",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2629.0,
+        -32.0,
+        8539.6
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8400.0,
+        0.0,
+        400.0
+      ],
+      "collision": "host",
+      "id": "aurelia.district.840000.0.40000",
+      "kind": "district",
+      "label": "Стеклянный мыс",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2200.0,
+        -32.0,
+        8500.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8371.0,
+        0.0,
+        439.6
+      ],
+      "collision": "host",
+      "id": "aurelia.place.837100.0.43960",
+      "kind": "place",
+      "label": "Метеостанция · Стеклянный мыс",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2229.0,
+        -32.0,
+        8539.6
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7986.75,
+        0.0,
+        36.96
+      ],
+      "collision": "host",
+      "id": "aurelia.train.798675.0.3696",
+      "kind": "train",
+      "label": "Монорельс",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2613.25,
+        -32.0,
+        8136.96
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8000.0,
+        0.0,
+        -94.0
+      ],
+      "collision": "host",
+      "id": "aurelia.lift.800000.0.-9400",
+      "kind": "lift",
+      "label": "Лифт",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2600.0,
+        -32.0,
+        8006.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8100.0,
+        48.0,
+        -100.0
+      ],
+      "collision": "host",
+      "id": "aurelia.place.810000.4800.-10000",
+      "kind": "place",
+      "label": "Архив",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2500.0,
+        16.0,
+        8000.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        -961.29
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.-96129",
+      "kind": "gallery",
+      "label": "Галерея 70·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        7138.71
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        -660.106
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.-66011",
+      "kind": "gallery",
+      "label": "Галерея 70·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        7439.895
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        -361.051
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.-36105",
+      "kind": "gallery",
+      "label": "Галерея 70·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        7738.949
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        -59.134
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.-5913",
+      "kind": "gallery",
+      "label": "Галерея 70·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        8040.866
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        182.307
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.18231",
+      "kind": "gallery",
+      "label": "Галерея 70·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        8282.307
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        481.604
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.48160",
+      "kind": "gallery",
+      "label": "Галерея 70·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        8581.604
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7029.0,
+        0.0,
+        780.974
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.702900.0.78097",
+      "kind": "gallery",
+      "label": "Галерея 70·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3571.0,
+        -32.0,
+        8880.975
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        -761.216
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.-76122",
+      "kind": "gallery",
+      "label": "Галерея 71·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        7338.784
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        -459.086
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.-45909",
+      "kind": "gallery",
+      "label": "Галерея 71·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        7640.914
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        -161.0
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.-16100",
+      "kind": "gallery",
+      "label": "Галерея 71·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        7939.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        140.339
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.14034",
+      "kind": "gallery",
+      "label": "Галерея 71·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        8240.339
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        383.71
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.38371",
+      "kind": "gallery",
+      "label": "Галерея 71·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        8483.71
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        683.48
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.68348",
+      "kind": "gallery",
+      "label": "Галерея 71·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        8783.48
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7129.0,
+        0.0,
+        980.523
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.712900.0.98052",
+      "kind": "gallery",
+      "label": "Галерея 71·10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3471.0,
+        -32.0,
+        9080.522
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        -858.091
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.-85809",
+      "kind": "gallery",
+      "label": "Галерея 72·-9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        7241.909
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        -560.65
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.-56065",
+      "kind": "gallery",
+      "label": "Галерея 72·-6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        7539.351
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        -260.299
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.-26030",
+      "kind": "gallery",
+      "label": "Галерея 72·-3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        7839.701
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        38.825
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.3882",
+      "kind": "gallery",
+      "label": "Галерея 72·0",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        8138.825
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        283.109
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.28311",
+      "kind": "gallery",
+      "label": "Галерея 72·3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        8383.109
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        583.489
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.58349",
+      "kind": "gallery",
+      "label": "Галерея 72·6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        8683.488
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7229.0,
+        0.0,
+        881.464
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.722900.0.88146",
+      "kind": "gallery",
+      "label": "Галерея 72·9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3371.0,
+        -32.0,
+        8981.465
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        -959.795
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.-95979",
+      "kind": "gallery",
+      "label": "Галерея 73·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        7140.205
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        -659.702
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.-65970",
+      "kind": "gallery",
+      "label": "Галерея 73·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        7440.298
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        -358.663
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.-35866",
+      "kind": "gallery",
+      "label": "Галерея 73·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        7741.336
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        -59.513
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.-5951",
+      "kind": "gallery",
+      "label": "Галерея 73·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        8040.487
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        181.982
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.18198",
+      "kind": "gallery",
+      "label": "Галерея 73·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        8281.982
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        483.565
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.48357",
+      "kind": "gallery",
+      "label": "Галерея 73·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        8583.565
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7329.0,
+        0.0,
+        781.72
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.732900.0.78172",
+      "kind": "gallery",
+      "label": "Галерея 73·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3271.0,
+        -32.0,
+        8881.72
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        -760.151
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.-76015",
+      "kind": "gallery",
+      "label": "Галерея 74·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        7339.85
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        -458.011
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.-45801",
+      "kind": "gallery",
+      "label": "Галерея 74·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        7641.989
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        -160.068
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.-16007",
+      "kind": "gallery",
+      "label": "Галерея 74·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        7939.932
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        141.249
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.14125",
+      "kind": "gallery",
+      "label": "Галерея 74·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        8241.249
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        382.595
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.38260",
+      "kind": "gallery",
+      "label": "Галерея 74·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        8482.596
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        680.815
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.68082",
+      "kind": "gallery",
+      "label": "Галерея 74·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        8780.815
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7429.0,
+        0.0,
+        980.919
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.742900.0.98092",
+      "kind": "gallery",
+      "label": "Галерея 74·10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3171.0,
+        -32.0,
+        9080.919
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        -860.969
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.-86097",
+      "kind": "gallery",
+      "label": "Галерея 75·-9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        7239.031
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        -558.878
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.-55888",
+      "kind": "gallery",
+      "label": "Галерея 75·-6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        7541.122
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        -260.443
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.-26044",
+      "kind": "gallery",
+      "label": "Галерея 75·-3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        7839.557
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        41.243
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.4124",
+      "kind": "gallery",
+      "label": "Галерея 75·0",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        8141.243
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        282.502
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.28250",
+      "kind": "gallery",
+      "label": "Галерея 75·3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        8382.502
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        583.031
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.58303",
+      "kind": "gallery",
+      "label": "Галерея 75·6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        8683.031
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7529.0,
+        0.0,
+        881.807
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.752900.0.88181",
+      "kind": "gallery",
+      "label": "Галерея 75·9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -3071.0,
+        -32.0,
+        8981.807
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        -959.432
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.-95943",
+      "kind": "gallery",
+      "label": "Галерея 76·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        7140.568
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        -660.149
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.-66015",
+      "kind": "gallery",
+      "label": "Галерея 76·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        7439.851
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        -360.685
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.-36069",
+      "kind": "gallery",
+      "label": "Галерея 76·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        7739.315
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        -58.116
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.-5812",
+      "kind": "gallery",
+      "label": "Галерея 76·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        8041.884
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        183.226
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.18323",
+      "kind": "gallery",
+      "label": "Галерея 76·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        8283.226
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        482.064
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.48206",
+      "kind": "gallery",
+      "label": "Галерея 76·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        8582.063
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7629.0,
+        0.0,
+        781.173
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.762900.0.78117",
+      "kind": "gallery",
+      "label": "Галерея 76·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2971.0,
+        -32.0,
+        8881.173
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        -759.223
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.-75922",
+      "kind": "gallery",
+      "label": "Галерея 77·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        7340.777
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        -459.089
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.-45909",
+      "kind": "gallery",
+      "label": "Галерея 77·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        7640.911
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        -158.019
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.-15802",
+      "kind": "gallery",
+      "label": "Галерея 77·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        7941.981
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        138.52
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.13852",
+      "kind": "gallery",
+      "label": "Галерея 77·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        8238.52
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        380.873
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.38087",
+      "kind": "gallery",
+      "label": "Галерея 77·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        8480.873
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        682.325
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.68232",
+      "kind": "gallery",
+      "label": "Галерея 77·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        8782.324
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7729.0,
+        0.0,
+        980.503
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.772900.0.98050",
+      "kind": "gallery",
+      "label": "Галерея 77·10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2871.0,
+        -32.0,
+        9080.504
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        -861.299
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.-86130",
+      "kind": "gallery",
+      "label": "Галерея 78·-9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        7238.701
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        -558.24
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.-55824",
+      "kind": "gallery",
+      "label": "Галерея 78·-6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        7541.76
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        -259.572
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.-25957",
+      "kind": "gallery",
+      "label": "Галерея 78·-3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        7840.429
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        38.606
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.3861",
+      "kind": "gallery",
+      "label": "Галерея 78·0",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        8138.606
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        282.893
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.28289",
+      "kind": "gallery",
+      "label": "Галерея 78·3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        8382.894
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        581.078
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.58108",
+      "kind": "gallery",
+      "label": "Галерея 78·6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        8681.078
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7829.0,
+        0.0,
+        882.616
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.782900.0.88262",
+      "kind": "gallery",
+      "label": "Галерея 78·9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2771.0,
+        -32.0,
+        8982.616
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        -960.762
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.-96076",
+      "kind": "gallery",
+      "label": "Галерея 79·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        7139.238
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        -659.004
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.-65900",
+      "kind": "gallery",
+      "label": "Галерея 79·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        7440.996
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        -360.287
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.-36029",
+      "kind": "gallery",
+      "label": "Галерея 79·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        7739.713
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        -60.91
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.-6091",
+      "kind": "gallery",
+      "label": "Галерея 79·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        8039.09
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        183.823
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.18382",
+      "kind": "gallery",
+      "label": "Галерея 79·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        8283.823
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        483.502
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.48350",
+      "kind": "gallery",
+      "label": "Галерея 79·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        8583.502
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7929.0,
+        0.0,
+        782.141
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.792900.0.78214",
+      "kind": "gallery",
+      "label": "Галерея 79·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2671.0,
+        -32.0,
+        8882.142
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        -758.237
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.-75824",
+      "kind": "gallery",
+      "label": "Галерея 80·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        7341.763
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        -459.261
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.-45926",
+      "kind": "gallery",
+      "label": "Галерея 80·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        7640.739
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        -160.126
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.-16013",
+      "kind": "gallery",
+      "label": "Галерея 80·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        7939.874
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        139.66
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.13966",
+      "kind": "gallery",
+      "label": "Галерея 80·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        8239.66
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        383.499
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.38350",
+      "kind": "gallery",
+      "label": "Галерея 80·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        8483.499
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        683.791
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.68379",
+      "kind": "gallery",
+      "label": "Галерея 80·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        8783.791
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8029.0,
+        0.0,
+        983.804
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.802900.0.98380",
+      "kind": "gallery",
+      "label": "Галерея 80·10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2571.0,
+        -32.0,
+        9083.804
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        -859.357
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.-85936",
+      "kind": "gallery",
+      "label": "Галерея 81·-9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        7240.643
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        -559.271
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.-55927",
+      "kind": "gallery",
+      "label": "Галерея 81·-6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        7540.729
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        -260.453
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.-26045",
+      "kind": "gallery",
+      "label": "Галерея 81·-3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        7839.547
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        40.917
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.4092",
+      "kind": "gallery",
+      "label": "Галерея 81·0",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        8140.917
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        280.545
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.28055",
+      "kind": "gallery",
+      "label": "Галерея 81·3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        8380.545
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        583.078
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.58308",
+      "kind": "gallery",
+      "label": "Галерея 81·6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        8683.078
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8129.0,
+        0.0,
+        880.58
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.812900.0.88058",
+      "kind": "gallery",
+      "label": "Галерея 81·9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2471.0,
+        -32.0,
+        8980.58
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        -960.541
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.-96054",
+      "kind": "gallery",
+      "label": "Галерея 82·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        7139.459
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        -659.152
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.-65915",
+      "kind": "gallery",
+      "label": "Галерея 82·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        7440.848
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        -358.171
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.-35817",
+      "kind": "gallery",
+      "label": "Галерея 82·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        7741.829
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        -58.94
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.-5894",
+      "kind": "gallery",
+      "label": "Галерея 82·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        8041.06
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        241.801
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.24180",
+      "kind": "gallery",
+      "label": "Галерея 82·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        8341.801
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        539.391
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.53939",
+      "kind": "gallery",
+      "label": "Галерея 82·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        8639.391
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8229.0,
+        0.0,
+        841.404
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.822900.0.84140",
+      "kind": "gallery",
+      "label": "Галерея 82·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2371.0,
+        -32.0,
+        8941.404
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8329.0,
+        0.0,
+        -760.433
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.832900.0.-76043",
+      "kind": "gallery",
+      "label": "Галерея 83·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2271.0,
+        -32.0,
+        7339.567
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8329.0,
+        0.0,
+        -459.94
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.832900.0.-45994",
+      "kind": "gallery",
+      "label": "Галерея 83·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2271.0,
+        -32.0,
+        7640.06
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8329.0,
+        0.0,
+        -161.479
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.832900.0.-16148",
+      "kind": "gallery",
+      "label": "Галерея 83·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2271.0,
+        -32.0,
+        7938.521
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8329.0,
+        0.0,
+        138.893
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.832900.0.13889",
+      "kind": "gallery",
+      "label": "Галерея 83·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2271.0,
+        -32.0,
+        8238.894
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8329.0,
+        0.0,
+        439.455
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.832900.0.43945",
+      "kind": "gallery",
+      "label": "Галерея 83·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2271.0,
+        -32.0,
+        8539.455
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8329.0,
+        0.0,
+        740.391
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.832900.0.74039",
+      "kind": "gallery",
+      "label": "Галерея 83·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2271.0,
+        -32.0,
+        8840.391
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        -860.255
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.-86025",
+      "kind": "gallery",
+      "label": "Галерея 84·-9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        7239.745
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        -558.835
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.-55883",
+      "kind": "gallery",
+      "label": "Галерея 84·-6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        7541.166
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        -259.27
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.-25927",
+      "kind": "gallery",
+      "label": "Галерея 84·-3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        7840.73
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        38.884
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.3888",
+      "kind": "gallery",
+      "label": "Галерея 84·0",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        8138.884
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        341.724
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.34172",
+      "kind": "gallery",
+      "label": "Галерея 84·3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        8441.724
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        639.666
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.63967",
+      "kind": "gallery",
+      "label": "Галерея 84·6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        8739.666
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8429.0,
+        0.0,
+        939.359
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.842900.0.93936",
+      "kind": "gallery",
+      "label": "Галерея 84·9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2171.0,
+        -32.0,
+        9039.359
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        -960.996
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.-96100",
+      "kind": "gallery",
+      "label": "Галерея 85·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        7139.003
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        -658.55
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.-65855",
+      "kind": "gallery",
+      "label": "Галерея 85·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        7441.45
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        -360.504
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.-36050",
+      "kind": "gallery",
+      "label": "Галерея 85·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        7739.496
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        -58.339
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.-5834",
+      "kind": "gallery",
+      "label": "Галерея 85·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        8041.662
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        239.699
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.23970",
+      "kind": "gallery",
+      "label": "Галерея 85·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        8339.699
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        541.94
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.54194",
+      "kind": "gallery",
+      "label": "Галерея 85·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        8641.94
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8529.0,
+        0.0,
+        839.467
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.852900.0.83947",
+      "kind": "gallery",
+      "label": "Галерея 85·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -2071.0,
+        -32.0,
+        8939.467
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8629.0,
+        0.0,
+        -758.493
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.862900.0.-75849",
+      "kind": "gallery",
+      "label": "Галерея 86·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1971.0,
+        -32.0,
+        7341.507
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8629.0,
+        0.0,
+        -458.419
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.862900.0.-45842",
+      "kind": "gallery",
+      "label": "Галерея 86·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1971.0,
+        -32.0,
+        7641.582
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8629.0,
+        0.0,
+        -160.062
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.862900.0.-16006",
+      "kind": "gallery",
+      "label": "Галерея 86·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1971.0,
+        -32.0,
+        7939.938
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8629.0,
+        0.0,
+        138.822
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.862900.0.13882",
+      "kind": "gallery",
+      "label": "Галерея 86·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1971.0,
+        -32.0,
+        8238.822
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8629.0,
+        0.0,
+        439.538
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.862900.0.43954",
+      "kind": "gallery",
+      "label": "Галерея 86·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1971.0,
+        -32.0,
+        8539.538
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8629.0,
+        0.0,
+        740.627
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.862900.0.74063",
+      "kind": "gallery",
+      "label": "Галерея 86·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1971.0,
+        -32.0,
+        8840.627
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        -858.863
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.-85886",
+      "kind": "gallery",
+      "label": "Галерея 87·-9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        7241.138
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        -561.012
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.-56101",
+      "kind": "gallery",
+      "label": "Галерея 87·-6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        7538.988
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        -261.442
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.-26144",
+      "kind": "gallery",
+      "label": "Галерея 87·-3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        7838.558
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        38.623
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.3862",
+      "kind": "gallery",
+      "label": "Галерея 87·0",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        8138.623
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        341.556
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.34156",
+      "kind": "gallery",
+      "label": "Галерея 87·3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        8441.556
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        641.51
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.64151",
+      "kind": "gallery",
+      "label": "Галерея 87·6",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        8741.511
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8729.0,
+        0.0,
+        938.707
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.872900.0.93871",
+      "kind": "gallery",
+      "label": "Галерея 87·9",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1871.0,
+        -32.0,
+        9038.707
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        -958.473
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.-95847",
+      "kind": "gallery",
+      "label": "Галерея 88·-10",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        7141.526
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        -661.258
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.-66126",
+      "kind": "gallery",
+      "label": "Галерея 88·-7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        7438.742
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        -361.417
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.-36142",
+      "kind": "gallery",
+      "label": "Галерея 88·-4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        7738.583
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        -58.66
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.-5866",
+      "kind": "gallery",
+      "label": "Галерея 88·-1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        8041.34
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        241.015
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.24102",
+      "kind": "gallery",
+      "label": "Галерея 88·2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        8341.016
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        541.128
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.54113",
+      "kind": "gallery",
+      "label": "Галерея 88·5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        8641.128
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8829.0,
+        0.0,
+        841.182
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.882900.0.84118",
+      "kind": "gallery",
+      "label": "Галерея 88·8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1771.0,
+        -32.0,
+        8941.182
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8929.0,
+        0.0,
+        -758.75
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.892900.0.-75875",
+      "kind": "gallery",
+      "label": "Галерея 89·-8",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1671.0,
+        -32.0,
+        7341.25
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8929.0,
+        0.0,
+        -460.033
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.892900.0.-46003",
+      "kind": "gallery",
+      "label": "Галерея 89·-5",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1671.0,
+        -32.0,
+        7639.967
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8929.0,
+        0.0,
+        -160.782
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.892900.0.-16078",
+      "kind": "gallery",
+      "label": "Галерея 89·-2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1671.0,
+        -32.0,
+        7939.218
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8929.0,
+        0.0,
+        140.441
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.892900.0.14044",
+      "kind": "gallery",
+      "label": "Галерея 89·1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1671.0,
+        -32.0,
+        8240.441
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8929.0,
+        0.0,
+        438.555
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.892900.0.43855",
+      "kind": "gallery",
+      "label": "Галерея 89·4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1671.0,
+        -32.0,
+        8538.555
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8929.0,
+        0.0,
+        740.148
+      ],
+      "collision": "host",
+      "id": "aurelia.gallery.892900.0.74015",
+      "kind": "gallery",
+      "label": "Галерея 89·7",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "AURELIA",
+      "world": [
+        -1671.0,
+        -32.0,
+        8840.147
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12004.6,
+        0.0,
+        -300.0
+      ],
+      "collision": "host",
+      "id": "xinhai.train.1200460.0.-30000",
+      "kind": "train",
+      "label": "Север · Сады",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3504.6,
+        -32.0,
+        7250.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11980.0,
+        0.0,
+        -300.0
+      ],
+      "collision": "host",
+      "id": "xinhai.signal.1198000.0.-30000",
+      "kind": "signal",
+      "label": "Подстанция · Север · Сады",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3480.0,
+        -32.0,
+        7250.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12004.6,
+        0.0,
+        32.0
+      ],
+      "collision": "host",
+      "id": "xinhai.train.1200460.0.3200",
+      "kind": "train",
+      "label": "Канал",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3504.6,
+        -32.0,
+        7582.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12008.0,
+        0.0,
+        32.0
+      ],
+      "collision": "host",
+      "id": "xinhai.signal.1200800.0.3200",
+      "kind": "signal",
+      "label": "Подстанция · Канал",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3508.0,
+        -32.0,
+        7582.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12004.6,
+        0.0,
+        300.0
+      ],
+      "collision": "host",
+      "id": "xinhai.train.1200460.0.30000",
+      "kind": "train",
+      "label": "Юг · Верфь",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3504.6,
+        -32.0,
+        7850.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11980.0,
+        0.0,
+        300.0
+      ],
+      "collision": "host",
+      "id": "xinhai.signal.1198000.0.30000",
+      "kind": "signal",
+      "label": "Подстанция · Юг · Верфь",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3480.0,
+        -32.0,
+        7850.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11926.0,
+        0.0,
+        -21.0
+      ],
+      "collision": "host",
+      "id": "xinhai.place.1192600.0.-2100",
+      "kind": "place",
+      "label": "Мастерская",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3426.0,
+        -32.0,
+        7529.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11926.0,
+        0.0,
+        -12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1192600.0.-1200",
+      "kind": "ferry",
+      "label": "Северный причал · 1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3426.0,
+        -32.0,
+        7538.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11926.0,
+        0.0,
+        12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1192600.0.1200",
+      "kind": "ferry",
+      "label": "Южный причал · 1",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3426.0,
+        -32.0,
+        7562.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12026.0,
+        0.0,
+        21.0
+      ],
+      "collision": "host",
+      "id": "xinhai.place.1202600.0.2100",
+      "kind": "place",
+      "label": "Фонари",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3526.0,
+        -32.0,
+        7571.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12026.0,
+        0.0,
+        -12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1202600.0.-1200",
+      "kind": "ferry",
+      "label": "Северный причал · 2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3526.0,
+        -32.0,
+        7538.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12026.0,
+        0.0,
+        12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1202600.0.1200",
+      "kind": "ferry",
+      "label": "Южный причал · 2",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3526.0,
+        -32.0,
+        7562.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12126.0,
+        0.0,
+        -21.0
+      ],
+      "collision": "host",
+      "id": "xinhai.place.1212600.0.-2100",
+      "kind": "place",
+      "label": "Обсерватория",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3626.0,
+        -32.0,
+        7529.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12126.0,
+        0.0,
+        -12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1212600.0.-1200",
+      "kind": "ferry",
+      "label": "Северный причал · 3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3626.0,
+        -32.0,
+        7538.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12126.0,
+        0.0,
+        12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1212600.0.1200",
+      "kind": "ferry",
+      "label": "Южный причал · 3",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3626.0,
+        -32.0,
+        7562.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12226.0,
+        0.0,
+        21.0
+      ],
+      "collision": "host",
+      "id": "xinhai.place.1222600.0.2100",
+      "kind": "place",
+      "label": "Турбины",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3726.0,
+        -32.0,
+        7571.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12226.0,
+        0.0,
+        -12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1222600.0.-1200",
+      "kind": "ferry",
+      "label": "Северный причал · 4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3726.0,
+        -32.0,
+        7538.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12226.0,
+        0.0,
+        12.0
+      ],
+      "collision": "host",
+      "id": "xinhai.ferry.1222600.0.1200",
+      "kind": "ferry",
+      "label": "Южный причал · 4",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3726.0,
+        -32.0,
+        7562.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11980.0,
+        0.0,
+        -303.0
+      ],
+      "collision": "host",
+      "id": "xinhai.place.1198000.0.-30300",
+      "kind": "place",
+      "label": "Чайный павильон",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3480.0,
+        -32.0,
+        7247.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        11980.0,
+        0.0,
+        300.0
+      ],
+      "collision": "host",
+      "id": "xinhai.place.1198000.0.30000",
+      "kind": "place",
+      "label": "Верфь · HX-07",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "XINHAI",
+      "world": [
+        3480.0,
+        -32.0,
+        7850.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16000.0,
+        0.0,
+        12.0
+      ],
+      "collision": "host",
+      "id": "noctis.district.1600000.0.1200",
+      "kind": "district",
+      "label": "Двор тишины",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6000.0,
+        68.0,
+        3012.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16000.0,
+        0.0,
+        84.0
+      ],
+      "collision": "host",
+      "id": "noctis.place.1600000.0.8400",
+      "kind": "place",
+      "label": "Фонарная",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6000.0,
+        68.0,
+        3084.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16000.0,
+        0.0,
+        -30.0
+      ],
+      "collision": "host",
+      "id": "noctis.gate.1600000.0.-3000",
+      "kind": "gate",
+      "label": "Врата · Двор тишины",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6000.0,
+        68.0,
+        2970.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16089.0,
+        0.0,
+        18.0
+      ],
+      "collision": "host",
+      "id": "noctis.district.1608900.0.1800",
+      "kind": "district",
+      "label": "Звонница",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6089.0,
+        68.0,
+        3018.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16100.0,
+        0.0,
+        84.0
+      ],
+      "collision": "host",
+      "id": "noctis.place.1610000.0.8400",
+      "kind": "place",
+      "label": "Часовая",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6100.0,
+        68.0,
+        3084.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16100.0,
+        0.0,
+        -30.0
+      ],
+      "collision": "host",
+      "id": "noctis.gate.1610000.0.-3000",
+      "kind": "gate",
+      "label": "Врата · Звонница",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6100.0,
+        68.0,
+        2970.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16211.0,
+        0.0,
+        10.0
+      ],
+      "collision": "host",
+      "id": "noctis.district.1621100.0.1000",
+      "kind": "district",
+      "label": "Разлом",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6211.0,
+        68.0,
+        3010.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16200.0,
+        0.0,
+        84.0
+      ],
+      "collision": "host",
+      "id": "noctis.place.1620000.0.8400",
+      "kind": "place",
+      "label": "Печатный двор",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6200.0,
+        68.0,
+        3084.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16200.0,
+        0.0,
+        -30.0
+      ],
+      "collision": "host",
+      "id": "noctis.gate.1620000.0.-3000",
+      "kind": "gate",
+      "label": "Врата · Разлом",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6200.0,
+        68.0,
+        2970.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16146.0,
+        0.0,
+        21.5
+      ],
+      "collision": "host",
+      "id": "noctis.lift.1614600.0.2150",
+      "kind": "lift",
+      "label": "Подъёмник",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6146.0,
+        68.0,
+        3021.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16150.0,
+        32.0,
+        -42.5
+      ],
+      "collision": "host",
+      "id": "noctis.place.1615000.3200.-4250",
+      "kind": "place",
+      "label": "Архив",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6150.0,
+        100.0,
+        2957.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16150.0,
+        32.0,
+        85.5
+      ],
+      "collision": "host",
+      "id": "noctis.place.1615000.3200.8550",
+      "kind": "place",
+      "label": "Обсерватория",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6150.0,
+        100.0,
+        3085.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16158.0,
+        32.0,
+        21.5
+      ],
+      "collision": "host",
+      "id": "noctis.place.1615800.3200.2150",
+      "kind": "place",
+      "label": "Колокол",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6158.0,
+        100.0,
+        3021.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16150.0,
+        64.0,
+        30.5
+      ],
+      "collision": "host",
+      "id": "noctis.gate.1615000.6400.3050",
+      "kind": "gate",
+      "label": "Венец",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6150.0,
+        132.0,
+        3030.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16142.0,
+        32.0,
+        21.5
+      ],
+      "collision": "host",
+      "id": "noctis.gate.1614200.3200.2150",
+      "kind": "gate",
+      "label": "Западная арка",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6142.0,
+        100.0,
+        3021.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16100.0,
+        0.0,
+        70.0
+      ],
+      "collision": "host",
+      "id": "noctis.place.1610000.0.7000",
+      "kind": "place",
+      "label": "Улица Фонарей",
+      "lod": "host",
+      "origin": "interface/geography",
+      "region": "NOCTIS",
+      "world": [
+        6100.0,
+        68.0,
+        3070.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        -1976.0,
+        -0.09,
+        4019.99
+      ],
+      "collision": "host",
+      "id": "encounter.06",
+      "kind": "encounter",
+      "label": "Голос в домофоне",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "MOROZOV",
+      "world": [
+        -1976.0,
+        -0.09,
+        4019.99
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        2019.0,
+        -0.09,
+        4014.7
+      ],
+      "collision": "host",
+      "id": "encounter.04",
+      "kind": "encounter",
+      "label": "Собачья свадьба",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "MOROZOV",
+      "world": [
+        2019.0,
+        -0.09,
+        4014.7
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        -1976.0,
+        -0.09,
+        13.32
+      ],
+      "collision": "host",
+      "id": "encounter.01",
+      "kind": "encounter",
+      "label": "Последний трамвай",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "MOROZOV",
+      "world": [
+        -1976.0,
+        -0.09,
+        13.32
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12.49,
+        0.0,
+        -2.92
+      ],
+      "collision": "host",
+      "id": "encounter.02",
+      "kind": "encounter",
+      "label": "Горячий хлеб в 03:40",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "MOROZOV",
+      "world": [
+        12.49,
+        0.0,
+        -2.92
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "encounter.03",
+      "kind": "encounter",
+      "label": "Сигнал с Северной, 12",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "MOROZOV",
+      "world": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8375.0,
+        -0.09,
+        413.0
+      ],
+      "collision": "host",
+      "id": "encounter.14",
+      "kind": "encounter",
+      "label": "Чайки и контрабандист",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "AURELIA",
+      "world": [
+        -2225.0,
+        -32.09,
+        8513.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8026.0,
+        -0.09,
+        19.64
+      ],
+      "collision": "host",
+      "id": "encounter.13",
+      "kind": "encounter",
+      "label": "Забытая вилла",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "AURELIA",
+      "world": [
+        -2574.0,
+        -32.09,
+        8119.64
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8422.0,
+        -0.09,
+        413.0
+      ],
+      "collision": "host",
+      "id": "encounter.10",
+      "kind": "encounter",
+      "label": "Регата из мусора",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "AURELIA",
+      "world": [
+        -2178.0,
+        -32.09,
+        8513.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        7972.074,
+        1.057,
+        431.5
+      ],
+      "collision": "host",
+      "id": "encounter.09",
+      "kind": "encounter",
+      "label": "Столик у воды",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "AURELIA",
+      "world": [
+        -2627.926,
+        -30.943,
+        8531.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        8375.45,
+        0.659,
+        29.45
+      ],
+      "collision": "host",
+      "id": "encounter.15",
+      "kind": "encounter",
+      "label": "Последнее письмо с причала",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "AURELIA",
+      "world": [
+        -2224.55,
+        -31.341,
+        8129.45
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12200.0,
+        -0.09,
+        18.0
+      ],
+      "collision": "host",
+      "id": "encounter.24",
+      "kind": "encounter",
+      "label": "Дождь вверх",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "XINHAI",
+      "world": [
+        3700.0,
+        -32.09,
+        7568.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12008.0,
+        -0.09,
+        -288.0
+      ],
+      "collision": "host",
+      "id": "encounter.22",
+      "kind": "encounter",
+      "label": "Кот с ключом от шлюза",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "XINHAI",
+      "world": [
+        3508.0,
+        -32.09,
+        7262.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12107.0,
+        -0.09,
+        10.2
+      ],
+      "collision": "host",
+      "id": "encounter.20",
+      "kind": "encounter",
+      "label": "Кухня на плаву",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "XINHAI",
+      "world": [
+        3607.0,
+        -32.09,
+        7560.2
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12000.0,
+        0.0,
+        0.0
+      ],
+      "collision": "host",
+      "id": "encounter.17",
+      "kind": "encounter",
+      "label": "Пагода под водой",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "XINHAI",
+      "world": [
+        3500.0,
+        -32.0,
+        7550.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        12032.0,
+        0.757,
+        -20.3
+      ],
+      "collision": "host",
+      "id": "encounter.19",
+      "kind": "encounter",
+      "label": "Кассета без конца",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "XINHAI",
+      "world": [
+        3532.0,
+        -31.243,
+        7529.7
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16200.0,
+        -0.1,
+        70.0
+      ],
+      "collision": "host",
+      "id": "encounter.30",
+      "kind": "encounter",
+      "label": "Похороны манекена",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "NOCTIS",
+      "world": [
+        6200.0,
+        67.9,
+        3070.0
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16156.0,
+        31.9,
+        26.5
+      ],
+      "collision": "host",
+      "id": "encounter.28",
+      "kind": "encounter",
+      "label": "Исповедь на колокольне",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "NOCTIS",
+      "world": [
+        6156.0,
+        99.9,
+        3026.5
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        15983.86,
+        -0.1,
+        79.85
+      ],
+      "collision": "host",
+      "id": "encounter.26",
+      "kind": "encounter",
+      "label": "Аукцион просроченных снов",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "NOCTIS",
+      "world": [
+        5983.86,
+        67.9,
+        3079.85
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16082.84,
+        1.086,
+        86.41
+      ],
+      "collision": "host",
+      "id": "encounter.25",
+      "kind": "encounter",
+      "label": "Часовая стрелка против хода",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "NOCTIS",
+      "world": [
+        6082.84,
+        69.086,
+        3086.41
+      ]
+    },
+    {
+      "access": "story",
+      "chart": [
+        16217.2,
+        1.086,
+        93.41
+      ],
+      "collision": "host",
+      "id": "encounter.29",
+      "kind": "encounter",
+      "label": "Картограф без лица",
+      "lod": "host",
+      "origin": "life/encounters",
+      "region": "NOCTIS",
+      "world": [
+        6217.2,
+        69.086,
+        3093.41
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1234.0,
+        -6.0,
+        6232.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.-123400.-600.623200",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1234.0,
+        -6.0,
+        6232.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1209.0,
+        -6.0,
+        6228.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.-120900.-600.622800",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1209.0,
+        -6.0,
+        6228.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1187.0,
+        -6.0,
+        6244.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.-118700.-600.624400",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1187.0,
+        -6.0,
+        6244.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1202.0,
+        -6.0,
+        6274.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.-120200.-600.627400",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1202.0,
+        -6.0,
+        6274.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1231.0,
+        -6.0,
+        6270.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.-123100.-600.627000",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1231.0,
+        -6.0,
+        6270.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        148.0,
+        -34.12,
+        7180.0
+      ],
+      "collision": "host",
+      "id": "corridors.inundated.14800.-3412.718000",
+      "kind": "outpost",
+      "label": "inundated",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        148.0,
+        -34.12,
+        7180.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        144.0,
+        -34.12,
+        7158.0
+      ],
+      "collision": "host",
+      "id": "corridors.inundated.14400.-3412.715800",
+      "kind": "outpost",
+      "label": "inundated",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        144.0,
+        -34.12,
+        7158.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        214.0,
+        -34.12,
+        7164.0
+      ],
+      "collision": "host",
+      "id": "corridors.inundated.21400.-3412.716400",
+      "kind": "outpost",
+      "label": "inundated",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        214.0,
+        -34.12,
+        7164.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        222.0,
+        -34.12,
+        7194.0
+      ],
+      "collision": "host",
+      "id": "corridors.inundated.22200.-3412.719400",
+      "kind": "outpost",
+      "label": "inundated",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        222.0,
+        -34.12,
+        7194.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        131.0,
+        -34.12,
+        7217.0
+      ],
+      "collision": "host",
+      "id": "corridors.inundated.13100.-3412.721700",
+      "kind": "outpost",
+      "label": "inundated",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        131.0,
+        -34.12,
+        7217.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        1059.0,
+        -23.0,
+        8180.0
+      ],
+      "collision": "host",
+      "id": "corridors.beacon.105900.-2300.818000",
+      "kind": "outpost",
+      "label": "beacon",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        1059.0,
+        -23.0,
+        8180.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        1032.0,
+        -23.0,
+        8197.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.103200.-2300.819700",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        1032.0,
+        -23.0,
+        8197.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5990.0,
+        218.0,
+        4090.0
+      ],
+      "collision": "host",
+      "id": "corridors.array.599000.21800.409000",
+      "kind": "outpost",
+      "label": "array",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5990.0,
+        218.0,
+        4090.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5967.0,
+        218.0,
+        4075.0
+      ],
+      "collision": "host",
+      "id": "corridors.wayhouse.596700.21800.407500",
+      "kind": "outpost",
+      "label": "wayhouse",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5967.0,
+        218.0,
+        4075.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5746.0,
+        7.0,
+        2636.0
+      ],
+      "collision": "host",
+      "id": "corridors.vault.574600.700.263600",
+      "kind": "outpost",
+      "label": "vault",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5746.0,
+        7.0,
+        2636.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -2295.178,
+        -0.101,
+        6069.983
+      ],
+      "collision": "host",
+      "id": "corridors.shelter.-229518.-10.606998",
+      "kind": "outpost",
+      "label": "shelter",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -2295.178,
+        -0.101,
+        6069.983
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        3251.24,
+        -30.918,
+        7175.807
+      ],
+      "collision": "host",
+      "id": "corridors.shelter.325124.-3092.717581",
+      "kind": "outpost",
+      "label": "shelter",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        3251.24,
+        -30.918,
+        7175.807
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5070.226,
+        0.063,
+        2595.546
+      ],
+      "collision": "host",
+      "id": "corridors.shelter.507023.6.259555",
+      "kind": "outpost",
+      "label": "shelter",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5070.226,
+        0.063,
+        2595.546
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        3785.558,
+        -30.98,
+        7826.158
+      ],
+      "collision": "host",
+      "id": "corridors.shelter.378556.-3098.782616",
+      "kind": "outpost",
+      "label": "shelter",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        3785.558,
+        -30.98,
+        7826.158
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5343.301,
+        26.82,
+        2849.312
+      ],
+      "collision": "host",
+      "id": "corridors.vault.534330.2682.284931",
+      "kind": "outpost",
+      "label": "vault",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5343.301,
+        26.82,
+        2849.312
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5349.866,
+        27.665,
+        2841.856
+      ],
+      "collision": "host",
+      "id": "corridors.vault.534987.2767.284186",
+      "kind": "outpost",
+      "label": "vault",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5349.866,
+        27.665,
+        2841.856
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5356.742,
+        28.505,
+        2835.07
+      ],
+      "collision": "host",
+      "id": "corridors.vault.535674.2850.283507",
+      "kind": "outpost",
+      "label": "vault",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5356.742,
+        28.505,
+        2835.07
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1173.0,
+        -5.34,
+        6264.0
+      ],
+      "collision": "host",
+      "id": "corridors.threshing_floor.-117300.-534.626400",
+      "kind": "outpost",
+      "label": "threshing_floor",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1173.0,
+        -5.34,
+        6264.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1191.0,
+        -6.87,
+        6220.0
+      ],
+      "collision": "host",
+      "id": "corridors.header_tank.-119100.-687.622000",
+      "kind": "outpost",
+      "label": "header_tank",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1191.0,
+        -6.87,
+        6220.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1245.0,
+        -6.07,
+        6236.0
+      ],
+      "collision": "host",
+      "id": "corridors.leaning_rail.-124500.-607.623600",
+      "kind": "outpost",
+      "label": "leaning_rail",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1245.0,
+        -6.07,
+        6236.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1217.0,
+        -6.12,
+        6282.0
+      ],
+      "collision": "host",
+      "id": "corridors.leaning_rail.-121700.-612.628200",
+      "kind": "outpost",
+      "label": "leaning_rail",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1217.0,
+        -6.12,
+        6282.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        -1186.0,
+        -6.42,
+        6276.0
+      ],
+      "collision": "host",
+      "id": "corridors.leaning_rail.-118600.-642.627600",
+      "kind": "outpost",
+      "label": "leaning_rail",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        -1186.0,
+        -6.42,
+        6276.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        1077.0,
+        -22.36,
+        8169.0
+      ],
+      "collision": "host",
+      "id": "corridors.signal_yard.107700.-2236.816900",
+      "kind": "outpost",
+      "label": "signal_yard",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        1077.0,
+        -22.36,
+        8169.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        1014.0,
+        -24.69,
+        8182.0
+      ],
+      "collision": "host",
+      "id": "corridors.battered_wall.101400.-2469.818200",
+      "kind": "outpost",
+      "label": "battered_wall",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        1014.0,
+        -24.69,
+        8182.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        6003.0,
+        219.8,
+        4071.0
+      ],
+      "collision": "host",
+      "id": "corridors.relay_gallery.600300.21980.407100",
+      "kind": "outpost",
+      "label": "relay_gallery",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        6003.0,
+        219.8,
+        4071.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5956.0,
+        217.76,
+        4107.0
+      ],
+      "collision": "host",
+      "id": "corridors.battered_wall.595600.21776.410700",
+      "kind": "outpost",
+      "label": "battered_wall",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5956.0,
+        217.76,
+        4107.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        162.64,
+        -31.09,
+        7160.0
+      ],
+      "collision": "host",
+      "id": "corridors.fish_stage.16264.-3109.716000",
+      "kind": "outpost",
+      "label": "fish_stage",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        162.64,
+        -31.09,
+        7160.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        204.5,
+        -31.07,
+        7192.0
+      ],
+      "collision": "host",
+      "id": "corridors.fish_stage.20450.-3107.719200",
+      "kind": "outpost",
+      "label": "fish_stage",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        204.5,
+        -31.07,
+        7192.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5767.0,
+        7.13,
+        2622.0
+      ],
+      "collision": "host",
+      "id": "corridors.cable_pit.576700.713.262200",
+      "kind": "outpost",
+      "label": "cable_pit",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5767.0,
+        7.13,
+        2622.0
+      ]
+    },
+    {
+      "access": "host",
+      "chart": [
+        5722.0,
+        7.22,
+        2647.0
+      ],
+      "collision": "host",
+      "id": "corridors.battered_wall.572200.722.264700",
+      "kind": "outpost",
+      "label": "battered_wall",
+      "lod": "host",
+      "origin": "country/places",
+      "region": "CORRIDORS",
+      "world": [
+        5722.0,
+        7.22,
+        2647.0
+      ]
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        0.0,
+        58.0,
+        80.0
+      ],
+      "collision": "host",
+      "id": "atlas.gate.0",
+      "kind": "flight",
+      "label": "atlas.gate.0",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        174.0,
+        79.0,
+        -103.0
+      ],
+      "collision": "host",
+      "id": "atlas.gate.1",
+      "kind": "flight",
+      "label": "atlas.gate.1",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        -198.0,
+        96.0,
+        172.0
+      ],
+      "collision": "host",
+      "id": "atlas.gate.2",
+      "kind": "flight",
+      "label": "atlas.gate.2",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        316.0,
+        120.0,
+        320.0
+      ],
+      "collision": "host",
+      "id": "atlas.gate.3",
+      "kind": "flight",
+      "label": "atlas.gate.3",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        -430.0,
+        107.0,
+        -285.0
+      ],
+      "collision": "host",
+      "id": "atlas.gate.4",
+      "kind": "flight",
+      "label": "atlas.gate.4",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        248.0,
+        83.0,
+        -425.0
+      ],
+      "collision": "host",
+      "id": "atlas.gate.5",
+      "kind": "flight",
+      "label": "atlas.gate.5",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        -84.0,
+        0.0,
+        -810.0
+      ],
+      "collision": "host",
+      "id": "atlas.site.0",
+      "kind": "arena",
+      "label": "atlas.site.0",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        806.0,
+        0.0,
+        -120.0
+      ],
+      "collision": "host",
+      "id": "atlas.site.1",
+      "kind": "arena",
+      "label": "atlas.site.1",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        -818.0,
+        0.0,
+        178.0
+      ],
+      "collision": "host",
+      "id": "atlas.site.2",
+      "kind": "arena",
+      "label": "atlas.site.2",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "separate_chart",
+      "chart": [
+        102.0,
+        0.0,
+        826.0
+      ],
+      "collision": "host",
+      "id": "atlas.site.3",
+      "kind": "arena",
+      "label": "atlas.site.3",
+      "lod": "host",
+      "origin": "regions_v4/registry",
+      "region": "ATLAS",
+      "world": null
+    },
+    {
+      "access": "door",
+      "chart": [
+        -15.0,
+        0.0,
+        -0.5
+      ],
+      "collision": "host",
+      "id": "north.flat01",
+      "kind": "room",
+      "label": "flat01",
+      "lod": "host",
+      "origin": "morozov_interiors",
+      "region": "MOROZOV",
+      "world": [
+        -15.0,
+        0.0,
+        -0.5
+      ]
+    },
+    {
+      "access": "door",
+      "chart": [
+        -15.0,
+        0.0,
+        8.5
+      ],
+      "collision": "host",
+      "id": "north.flat02",
+      "kind": "room",
+      "label": "flat02",
+      "lod": "host",
+      "origin": "morozov_interiors",
+      "region": "MOROZOV",
+      "world": [
+        -15.0,
+        0.0,
+        8.5
+      ]
+    },
+    {
+      "access": "door",
+      "chart": [
+        15.0,
+        0.0,
+        -0.5
+      ],
+      "collision": "host",
+      "id": "north.shop",
+      "kind": "room",
+      "label": "shop",
+      "lod": "host",
+      "origin": "morozov_interiors",
+      "region": "MOROZOV",
+      "world": [
+        15.0,
+        0.0,
+        -0.5
+      ]
+    },
+    {
+      "access": "door",
+      "chart": [
+        15.0,
+        0.0,
+        8.5
+      ],
+      "collision": "host",
+      "id": "north.workshop",
+      "kind": "room",
+      "label": "workshop",
+      "lod": "host",
+      "origin": "morozov_interiors",
+      "region": "MOROZOV",
+      "world": [
+        15.0,
+        0.0,
+        8.5
+      ]
+    },
+    {
+      "access": "approach",
+      "chart": [
+        -5.0,
+        1.0,
+        14.5
+      ],
+      "collision": "host",
+      "id": "north.breaker",
+      "kind": "panel",
+      "label": "ЩР 12",
+      "lod": "host",
+      "origin": "unified/north",
+      "region": "MOROZOV",
+      "world": [
+        -5.0,
+        1.0,
+        14.5
+      ]
+    }
+  ],
+  "lots": 28172,
+  "metres": 1,
+  "profiles": {
+    "airfield": 3444,
+    "belfry": 8,
+    "broadcast": 3280,
+    "campus": 3280,
+    "canal": 60,
+    "cape": 324,
+    "copper": 432,
+    "exchange": 576,
+    "gardens": 40,
+    "heat": 3280,
+    "north": 3200,
+    "rift": 8,
+    "river_port": 3360,
+    "shipyard": 40,
+    "silence": 8,
+    "station": 3200,
+    "steel": 3200,
+    "terraces": 432
+  },
+  "sea": -32.68,
+  "source": "6be39aba49f18e4ba886679530ed2fe960f28d13"
+}
