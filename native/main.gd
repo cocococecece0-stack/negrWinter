@@ -24,10 +24,14 @@ var camera_ready = false
 var causal
 var quality: int = 0 if mobile else 1
 var music = AudioStreamPlayer.new()
+# With no cleared stream, AudioStreamPlayer.stream_paused always reads false.
+# Persist the user's choice independently of a playing voice.
+var music_paused:=false
 var start = Vector3(0, 0, 20)
 
 
 func _ready():
+	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var world = WorldEnvironment.new()
 	world.environment = env
@@ -311,14 +315,12 @@ func setup():
 		for legacy in ["weapon","weapon_id"]:
 			if profile.has_section_key("run",legacy):profile.erase_section_key("run",legacy)
 	add_child(music)
-	# Local development may provide the optional track. Distribution requires clearance.
-	if ResourceLoader.exists("res://assets/second-sky.mp3"):
-		music.stream = load("res://assets/second-sky.mp3")
-		music.stream.loop = true
+	# No cleared music assigned for this mix.
 	music.volume_db = -10.
 	if music.stream and not smoke and not args.has("--mesh-inventory"):
 		music.play()
-		music.stream_paused = profile.get_value("audio", "paused", false) == true
+	music_paused = profile.get_value("audio", "paused", false) == true
+	music.stream_paused=music_paused
 	light = OmniLight3D.new()
 	add_child(light)
 	light.omni_range = 7.5
@@ -663,9 +665,11 @@ func command(key):
 			day = not day
 			atmosphere()
 		KEY_K:
-			music.stream_paused = not music.stream_paused
+			music_paused = not music_paused
+			music.stream_paused=music_paused
+			InterfaceOptions.apply_mix(self)
 			if not smoke:
-				profile.set_value("audio", "paused", music.stream_paused)
+				profile.set_value("audio", "paused", music_paused)
 				Profiles.write(profile)
 		KEY_F11:
 			var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -1195,7 +1199,7 @@ func _physics_process(dt):
 	kit.tick(self,dt)
 	if kit.can_lock(self):focus.tick(self,dt,Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F) or (mobile and ui.touch.held(KEY_F)))
 	move(dt)
-	retreat.tick(dt,hero.position,cam,music.stream_paused,smoke)
+	retreat.tick(dt,hero.position,cam,music_paused,smoke)
 	music.volume_db=move_toward(music.volume_db,-33. if retreat.inside and retreat.audio_available else -10.,dt*30.)
 	if not car.occupied and (
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)

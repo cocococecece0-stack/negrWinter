@@ -104,8 +104,15 @@ static func apply(scene,field:bool):
 	if is_instance_valid(sun):
 		sun.shadow_enabled=spec.shadow if values.shadow==0 else values.shadow==2
 		sun.directional_shadow_max_distance=spec.shadow_distance*float(values.range)*.01
-	for channel in ["music","effects","voices","radio"]:
-		var idx:=AudioServer.get_bus_index(channel.capitalize())
-		if idx>0:
-			AudioServer.set_bus_mute(idx,values[channel]==0)
-			AudioServer.set_bus_volume_db(idx,linear_to_db(maxf(.001,values[channel]*.01)))
+	apply_mix(scene)
+
+# UI saves its percentages once. Reapply them when a fresh scene installs its
+# buses. Keep cinematic ducking relative to these levels, including after skip.
+static func apply_mix(scene):
+	var film=scene.get_node_or_null("CutsceneDirector")
+	if not film or not film.audio:return
+	var paused:bool=scene.get("music_paused")==true
+	var levels={"Music":"music","Radio":"radio","Voice":"voices","PhoneCall":"voices","SFX":"effects","Ambient":"effects"}
+	for bus in levels:
+		var value:float=values[levels[bus]]*.01
+		film.audio.set_level(bus,0. if bus=="Music" and paused else value,false)

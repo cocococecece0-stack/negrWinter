@@ -1,0 +1,47 @@
+--- a/native/main.gd
++++ b/native/main.gd
+@@ -29,2 +29,3 @@
+ func _ready():
++	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
+ 	process_mode = Node.PROCESS_MODE_ALWAYS
+@@ -304,5 +305,3 @@
+ 	# Local development may provide the optional track. Distribution requires clearance.
+-	if ResourceLoader.exists("res://assets/second-sky.mp3"):
+-		music.stream = load("res://assets/second-sky.mp3")
+-		music.stream.loop = true
++	# No cleared music assigned for this mix.
+ 	music.volume_db = -10.
+--- a/native/morozov_destructible_demo.gd
++++ b/native/morozov_destructible_demo.gd
+@@ -24,2 +24,3 @@
+ func _ready() -> void:
++	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
+ 	world = preload("res://native/world_state.gd").new()
+@@ -29,3 +30,3 @@
+ 	world.transient = replay or sandbox_run
+-	if not world.transient and save_slot=="slot_01":
++	if not world.transient and save_slot=="slot_01" and not has_meta("explicit_journey_slot"):
+ 		save_slot = preload("res://native/campaign/slots.gd").current()
+--- a/native/interface/hub.gd
++++ b/native/interface/hub.gd
+@@ -419,2 +419,3 @@
+ func load_slot(id:int,new_game:=false):
++	if preload("res://native/core/boot/live.gd").accept(self,id,new_game): return
+ 	if not S.select(id):
+--- a/native/interface/session.gd
++++ b/native/interface/session.gd
+@@ -144,2 +144,3 @@
+ 	scene.save_slot=slot(active)
++	scene.set_meta("explicit_journey_slot",true)
+ 	arrival=inspect(active).region
+--- a/native/retreat.gd
++++ b/native/retreat.gd
+@@ -135,7 +135,3 @@
+ 	add_child(sound)
+-	if ResourceLoader.exists("res://assets/sauna-loop.mp3"):
+-		sound.stream=load("res://assets/sauna-loop.mp3")
+-		if sound.stream is AudioStreamMP3:
+-			sound.stream.loop=true
+-		audio_available=sound.stream!=null
++	audio_available=false
+ 	sound.volume_db=-55.

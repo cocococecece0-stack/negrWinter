@@ -1,0 +1,227 @@
+extends Control
+## Connect on SceneTree.node_added, before the first draw. Never owns a save.
+signal progress(dto:Dictionary)
+signal first_frame
+signal interactive_ready(world: Node)
+signal intro_requested(world: Node)
+signal skip_requested
+
+const Entry = preload("entry.gd")
+const MAX_PENDING := 2
+const TIMEOUT_MS := 60000
+enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR }
+var access:=preload("res://native/core/packs/access.gd").new()
+var phase := Phase.PAINT
+var generation := 0
+var suspended := false
+var painted := false
+var header := {}
+var deadline := 0
+var cursor := 0
+var pending := {}
+var loaded := {}
+var main_script: Script
+var world: Node
+var skip := false
+var opt_in := false
+var probe: Node
+@onready var status: Label = $Message/Status
+@onready var retry: Button = $Message/Retry
+
+func _ready():
+	# Do not pin the splash atlas through SceneTree's retained startup PackedScene.
+	$Compass.texture = ResourceLoader.load("res://platform/ios_launch/compass-768.png")
+	probe = get_node_or_null("/root/BootProbe")
+	retry.pressed.connect(restart)
+	_mark("shell_ready")
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+		_mark("shell_tick")
+	else:
+		await RenderingServer.frame_post_draw
+		_mark("shell_draw")
+		first_frame.emit()
+	painted = true
+	if not suspended: restart()
+
+func _mark(event: String, detail := {}):
+	if probe: probe.mark(event, detail)
+
+func request_intro():
+	opt_in = true
+
+func request_skip():
+	if skip: return
+	skip = true
+	skip_requested.emit()
+
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		suspended = true
+		if painted and phase < Phase.LIVE:
+			_reset()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		suspended = false
+		if painted and phase == Phase.PAINT: restart()
+
+func _reset():
+	generation += 1
+	access.cancel()
+	phase = Phase.PAINT
+	main_script = null
+	loaded.clear()
+	cursor = 0
+	if is_instance_valid(world) and not world.is_inside_tree(): world.free()
+	world = null
+
+func restart():
+	if phase == Phase.LIVE or not painted or suspended: return
+	_reset()
+	retry.hide()
+	status.text = "Проверка сохранения"
+	deadline = Time.get_ticks_msec() + TIMEOUT_MS
+	phase = Phase.HEADER
+
+func _fail(code: int):
+	_reset()
+	phase = Phase.ERROR
+	status.text = "Ошибка загрузки. Сохранение не изменено."
+	if code == ERR_FILE_UNRECOGNIZED:
+		status.text = "Сохранение из более новой версии. Обновите игру."
+	elif code == ERR_FILE_CORRUPT:
+		status.text = "Сохранение повреждено. Файл оставлен на месте."
+	elif code in [ERR_UNAVAILABLE,ERR_FILE_NOT_FOUND]:
+		status.text = "Нет данных региона. Повторите после установки. Слот сохранён."
+	elif code == ERR_TIMEOUT:
+		status.text = "Загрузка заняла слишком много времени."
+	retry.show()
+	retry.grab_focus()
+	_mark("blocked",{"error":code})
+
+func _process(_dt):
+	if suspended or not painted or phase == Phase.LIVE: return
+	# A superseded request still owns one loader token. Drain before reusing its path.
+	if not pending.is_empty(): _poll()
+	if phase == Phase.ERROR: return
+	if Time.get_ticks_msec() > deadline:
+		_fail(ERR_TIMEOUT)
+		return
+	match phase:
+		Phase.HEADER:
+			header = Entry.active_header()
+			if header.error != OK:
+				_fail(header.error)
+				return
+			var dto:=access.request(header,"boot")
+			progress.emit(dto)
+			if phase!=Phase.HEADER or suspended: return
+			if not dto.allowed:
+				_fail(ERR_UNAVAILABLE)
+				return
+			_mark("save_header",{"source":header.source,"slot":header.slot,"region":dto.region})
+			for item in Entry.REQUIRED:
+				if not ResourceLoader.exists(item):
+					_fail(ERR_FILE_NOT_FOUND)
+					return
+			phase = Phase.STREAM
+			status.text = "Загрузка мира"
+		Phase.STREAM:
+			while pending.size() < MAX_PENDING and cursor < Entry.REQUIRED.size():
+				var path: String = Entry.REQUIRED[cursor]
+				if pending.has(path): break
+				if path == Entry.WORLD:
+					if not pending.is_empty(): break
+					# In 4.7.2 parsing the full GDScript graph on a worker left
+					# 59 zero-ref ObjectDB entries in a fresh headless process.
+					_mark("link_start")
+					main_script = ResourceLoader.load("res://native/main.gd")
+					if not main_script or not main_script.can_instantiate():
+						_fail(ERR_CANT_CREATE)
+						return
+					_mark("link_end")
+				var err := ResourceLoader.load_threaded_request(path)
+				if err != OK:
+					_fail(err)
+					return
+				pending[path] = generation
+				cursor += 1
+				_mark("request",{"path":path})
+			if loaded.size() == Entry.REQUIRED.size():
+				phase = Phase.SPAWN
+				status.text = "Подготовка сцены"
+		Phase.SPAWN:
+			phase = Phase.ACTIVATE
+			status.text = "Проверка точки входа"
+		Phase.ACTIVATE:
+			if Entry.active_header() != header:
+				restart()
+				return
+			# The native root creates unparented child objects in _init. There
+			# must be no suspension point between instantiate and add_child.
+			_mark("instantiate_start")
+			world = (loaded[Entry.WORLD] as PackedScene).instantiate()
+			if not world:
+				_fail(ERR_CANT_CREATE)
+				return
+			_mark("instantiate_end")
+			_activate()
+
+func _poll():
+	for path in pending.keys():
+		var result := ResourceLoader.load_threaded_get_status(path)
+		if result == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		var token: int = pending[path]
+		pending.erase(path)
+		if result != ResourceLoader.THREAD_LOAD_LOADED:
+			if token == generation: _fail(ERR_CANT_OPEN)
+			continue
+		var item := ResourceLoader.load_threaded_get(path)
+		if token != generation: continue
+		if not item:
+			_fail(ERR_CANT_OPEN)
+			return
+		loaded[path] = item
+		progress.emit({"state":"preparing","loaded":loaded.size(),"total":Entry.REQUIRED.size(),"ready":false})
+		status.text = "Ресурсы   %d / %d" % [loaded.size(),Entry.REQUIRED.size()]
+		_mark("resource_ready",{"path":path})
+
+func _activate():
+	phase = Phase.LIVE
+	_mark("activation_start")
+	var tree := get_tree()
+	world.set_meta("boot_stamp",header)
+	world.set_meta("pack_access",access)
+	tree.root.add_child(world)
+	tree.current_scene = world
+	main_script = null
+	loaded.clear()
+	hide()
+	$Compass.texture = null
+	set_process(false)
+	_mark("activation_end")
+	if not is_instance_valid(world) or tree.current_scene != world:
+		queue_free()
+		return
+	if not world.ready_to_play or world.city.solids.is_empty() or tree.root.get_camera_3d() != world.cam:
+		push_error("Entry contract failed after main._ready")
+		queue_free()
+		return
+	_mark("collisions",{"solids":world.city.solids.size()})
+	if DisplayServer.get_name() == "headless": await tree.physics_frame
+	else: await RenderingServer.frame_post_draw
+	if is_instance_valid(world) and tree.current_scene==world and world.ui.menu=="hub":
+		_mark("title_ready")
+		while is_instance_valid(world) and tree.current_scene==world and world.ui.menu=="hub" and world.ui.hub.page!="loading":
+			await tree.process_frame
+	if is_instance_valid(world) and tree.current_scene == world and world.is_physics_processing() and world.ui.menu == "" and not tree.paused:
+		_mark("interactive_ready")
+		progress.emit({"state":"active","ready":true})
+		interactive_ready.emit(world)
+		if opt_in and not skip: intro_requested.emit(world)
+	queue_free()
+
+func _exit_tree():
+	if phase != Phase.LIVE: _reset()
+	for path in pending:
+		preload("drain.gd").finish(get_tree(),path)
+	pending.clear()

@@ -1,0 +1,51 @@
+extends SceneTree
+const Guard = preload("res://native/core/perf/runtime.gd")
+const Pool = preload("res://native/core/perf/cell_pool.gd")
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var guard := Guard.new()
+	root.add_child(guard)
+	guard.mobile = true
+	for i in 32: assert(guard.store(str(i),RefCounted.new(),1024,i==0,0))
+	assert(guard.acquire("1",true) and guard.acquire("2"))
+	assert(not guard.release("2",true))
+	assert(guard.sweep(9999)==0 and guard.sweep(10000)==4)
+	guard.notification(Node.NOTIFICATION_OS_MEMORY_WARNING)
+	assert(guard.pressure==1 and guard.records.size()==24 and not guard.can_prefetch())
+	guard.warn_memory(10100)
+	for i in 10: guard.maintain(10200+i*500)
+	assert(guard.pressure==2 and guard.records.size()==3 and guard.bytes==3072)
+	assert(guard.activate("0",false) and guard.release("1",true) and guard.release("2"))
+	guard.maintain(25200)
+	assert(guard.pressure==1 and guard.records.is_empty() and guard.bytes==0)
+	guard.maintain(40200)
+	assert(guard.pressure==0 and guard.can_prefetch())
+	guard.mobile = false
+	guard.notification(Node.NOTIFICATION_OS_MEMORY_WARNING)
+	assert(guard.pressure==0)
+	guard.profile.configure(0,true,30,.1,2.)
+	var scale := .8
+	for i in 30: scale = guard.profile.recommend(scale,52.,true)
+	assert(is_equal_approx(scale,.7) and guard.profile.recommend(1.,55.,false)==1.)
+	for i in 12: scale = guard.profile.recommend(scale,20.,true)
+	assert(is_equal_approx(scale,.72))
+	var pool := Pool.new(QuadMesh.new(),128,3)
+	var started := Time.get_ticks_usec()
+	for lap in 200:
+		var first := pool.spawn(Transform3D.IDENTITY,700,0)
+		for j in 127: assert(pool.spawn(Transform3D.IDENTITY,700,0)>=0)
+		assert(pool.spawn(Transform3D.IDENTITY,700,0)==-1)
+		assert(pool.release(first))
+		assert(pool.spawn(Transform3D.IDENTITY,700,0)!=first and not pool.release(first))
+		pool.tick(650,false)
+		pool.tick(700,false)
+		assert(pool.batch.visible_instance_count==128)
+		pool.tick(700,true)
+		assert(pool.batch.visible_instance_count==0)
+		pool.reset()
+	print("PASS 25800 leases us=",Time.get_ticks_usec()-started," evicted=",guard.relieved," scale=",scale)
+	guard.free()
+	quit()

@@ -23,12 +23,13 @@ var weather_environment: WorldEnvironment
 var weather_sun: DirectionalLight3D
 
 func _ready() -> void:
+	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
 	world = preload("res://native/world_state.gd").new()
 	if get_tree().has_meta("morozov_replay"):
 		replay = true
 		get_tree().remove_meta("morozov_replay")
 	world.transient = replay or sandbox_run
-	if not world.transient and save_slot=="slot_01":
+	if not world.transient and save_slot=="slot_01" and not has_meta("explicit_journey_slot"):
 		save_slot = preload("res://native/campaign/slots.gd").current()
 	world.save_slot = save_slot
 	preload("res://native/campaign/slots.gd").protect(world)

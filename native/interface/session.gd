@@ -142,6 +142,7 @@ static func recover(record:Dictionary) -> int:
 static func expedition(tree:SceneTree) -> Error:
 	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
 	scene.save_slot=slot(active)
+	scene.set_meta("explicit_journey_slot",true)
 	arrival=inspect(active).region
 	var prior:=tree.paused
 	tree.paused=false

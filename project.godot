@@ -4,8 +4,13 @@ config/version="1.0-rc.1"
 run/max_fps.ios=30
 config/name="negrWinter — Час прилива"
 config/icon="res://native/eclipse.svg"
-boot_splash/fullsize=true
-run/main_scene="res://native/main.tscn"
+boot_splash/show_image=true
+boot_splash/image="res://platform/ios_launch/compass-768.png"
+boot_splash/stretch_mode=1
+boot_splash/use_filter=true
+boot_splash/minimum_display_time=0
+boot_splash/bg_color=Color(0.098039216, 0.109803922, 0.133333333, 1)
+run/main_scene="res://native/core/boot/BootShell.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 [display]
 window/size/viewport_width=1280

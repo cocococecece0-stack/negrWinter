@@ -383,6 +383,7 @@ func _process(dt):
 			go("picture")
 
 func load_slot(id:int,new_game:=false):
+	if preload("res://native/core/boot/live.gd").accept(self,id,new_game): return
 	if not S.select(id):
 		foot.text=O.tr2("Ошибка записи","Write failed")
 		return

@@ -133,11 +133,7 @@ func configure(world):
 	add_child(steam)
 	steam.emitting=false
 	add_child(sound)
-	if ResourceLoader.exists("res://assets/sauna-loop.mp3"):
-		sound.stream=load("res://assets/sauna-loop.mp3")
-		if sound.stream is AudioStreamMP3:
-			sound.stream.loop=true
-		audio_available=sound.stream!=null
+	audio_available=false
 	sound.volume_db=-55.
 	# Genuine reflected scene, not a painted sky. The reflected camera
 	# shares the game world and excludes the mirror pane itself.
