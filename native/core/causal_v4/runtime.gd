@@ -251,6 +251,13 @@ func get_projection(domain:String,id:String)->Dictionary:
 func checkpoint():
 	world.create_checkpoint()
 
+func save_journey(cfg:ConfigFile)->bool:
+	if not atlas or not _writable() or world.save_slot!=Session.slot(Session.active): return false
+	if Session.cache.get("state","") in ["broken","backup","incompatible"]: return false
+	if not Session.Journey.commit(world,cfg,Session.path(Session.active)): return false
+	_has_sector=true
+	return true
+
 func flush()->bool:
 	# Never claim a vacant slot from an idle title. The first actual transfer
 	# must carry time even if the player has issued no causal commands yet.
