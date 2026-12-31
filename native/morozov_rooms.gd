@@ -84,6 +84,7 @@ func build(parent: Node3D, label: String):
 				var h := .22 + .045*((i*3+j)%5)
 				piece(Vector3(-3.22+i*.20,y+.03+h*.5,-2.72),Vector3(.16,h,.26),tint)
 			elif label == "Shop":
+				if j<3: continue # real bread display installed under Fittings below
 				piece(Vector3(-3.1+i*.41,y+.18,-2.74),Vector3(.24,.30,.24),tint,tin)
 				piece(Vector3(-3.1+i*.41,y+.18,-2.74),Vector3(.25,.10,.25),LINEN,tin)
 			else:
@@ -131,3 +132,5 @@ func build(parent: Node3D, label: String):
 	instance.material_override = instance.mesh.surface_get_material(0).duplicate()
 	var zone := ["Flat 01","Flat 02","Shop","Workshop"].find(label)+1
 	instance.material_override.set_shader_parameter("suite",float(zone))
+	if label=="Shop":
+		preload("res://native/morozov_reference/north_detail.gd").interior(instance,parent.get_parent().world)
