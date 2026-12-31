@@ -246,6 +246,9 @@ func go(next:String):
 		captured.clear()
 		for node in [title,sub,grid,foot]: node.hide()
 		surface=preload("settings/workbench.gd").new() if next=="settings" else preload("phone/handset.gd").new()
+		if next=="items":
+			surface.free()
+			surface=preload("inventory/workbench.gd").new()
 		surface.mount(self,"general" if next=="settings" else next)
 		queue_redraw()
 		screen_changed.emit(page)
