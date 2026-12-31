@@ -108,6 +108,7 @@ static func build(r):
 	r.light(Vector3(-1.3,1.79,6.35),3.23,.71,Color("ffbb89"))
 	if id=="depot":
 		garage(r,m)
+		parked(r)
 	elif not stone:
 		preload("washroom.gd").build(r,m)
 	if r.area==0: fridge(r,m)
@@ -173,7 +174,12 @@ static func garage(r,m:M):
 		var x:=4.55+i*.29
 		m.beam(Vector3(x,1.14,-.418),Vector3(x,1.49,-.418),.041,.052,M.GOLD)
 		for s in [-1.,1.]: m.beam(Vector3(x,1.46,-.42),Vector3(x+.055*s,1.57,-.42),.034,.049,M.GOLD)
-	r.light(Vector3(5.68,2.79,3.7),4.72,1.31,Color("cedeed"))
+	m.box(Vector3(3.9,1.11,-.576),Vector3(.18,.227,.14),M.IRON,M.METAL)
+	m.box(Vector3(3.9,1.11,-.487),Vector3(.111,.131,.057),M.RUSSET,M.PAINT)
+	for z in [1.46,3.68,5.92]:
+		m.box(Vector3(5.68,3.211,z),Vector3(1.97,.123,.198),M.IRON,M.METAL)
+		m.box(Vector3(5.68,3.133,z),Vector3(1.74,.049,.15),M.CREAM,M.PAINT)
+	r.bay_light=r.light(Vector3(4.33,2.86,2.74),4.7,1.47,Color("cedeed"))
 
 static func gramophone(r,m:M,radio:bool):
 	var origin:=Vector3(4.57,.92,5.13)
@@ -189,3 +195,31 @@ static func gramophone(r,m:M,radio:bool):
 		m.taper(origin+Vector3(0,.162,0),.004,.056,.056,M.RUSSET,M.PAINT,24)
 		m.beam(origin+Vector3(.261,.201,-.167),origin+Vector3(.11,.182,.04),.018,.019,M.GOLD)
 		m.box(origin+Vector3(.112,.18,.04),Vector3(.036,.026,.058),M.CREAM,M.PAINT)
+
+# Borrow only the authored service mesh. A parked job has no AI, driver,
+# traffic callbacks, engine loop or garage ledger row. See assets/transport/README.md.
+static func parked(r):
+	var tier:="mobile" if preload("res://native/morozov_visual_profile.gd").mobile() else "pc"
+	var instance:Node=load("res://assets/transport/service_%s.glb"%tier).instantiate()
+	var body:=instance as MeshInstance3D
+	if not body: body=instance.find_children("*","MeshInstance3D",true,false)[0]
+	var van:=M.place(r,body.mesh,"OvernightService",0.)
+	instance.free()
+	var finish:=ShaderMaterial.new()
+	finish.shader=preload("res://native/transport/service.gdshader")
+	finish.set_shader_parameter("panel",load("res://assets/transport/service.png"))
+	finish.set_shader_parameter("grain",load("res://assets/blue_metal_plate_nor_gl_1k.jpg"))
+	finish.set_shader_parameter("orm",load("res://assets/architecture/blue_metal_plate_arm_1k.jpg"))
+	finish.set_shader_parameter("paint",Color("437066"))
+	finish.set_shader_parameter("snow",.08)
+	van.material_override=finish
+	var box:=van.mesh.get_aabb()
+	var center:=Vector3(5.717,box.size.y*.5+.011,3.407)
+	van.position=center-box.get_center()
+	r.solid(center,box.size-Vector3(.064,.002,.03))
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(box.size.x+.49,box.size.z+.32)
+	var contact:=ShaderMaterial.new()
+	contact.shader=preload("res://native/aurelia_art/contact.gdshader")
+	plane.material=contact
+	M.place(r,plane,"InspectionPad",0.).position=Vector3(center.x,.026,center.z)

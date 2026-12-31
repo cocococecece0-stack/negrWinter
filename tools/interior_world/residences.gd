@@ -5,6 +5,7 @@ const Suite=preload("res://native/interior_world/homes/suite.gd")
 var resident
 var counts:=[]
 var visited_homes:=0
+var slow:=false
 var measure:bool="--measure" in OS.get_cmdline_user_args()
 
 func sample(tag:String):
@@ -15,22 +16,22 @@ func sample(tag:String):
 	for j in 3:
 		RenderingServer.force_draw(false)
 		RenderingServer.force_sync()
-	var stat:={}
-	for line in FileAccess.get_file_as_string("/proc/self/status").split("\n"):
-		if line.begins_with("VmRSS:") or line.begins_with("VmHWM:"):
-			stat[line.split(":")[0]]=line.split(":")[1].strip_edges()
+	var stat:=[]
+	if OS.get_name()=="Linux": OS.execute("ps",["-o","rss=","-p",str(OS.get_process_id())],stat)
 	var calls:=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 	check(calls>0,"render "+tag)
 	print("METER ",tag," ",p.camera.global_position," ",-p.camera.global_basis.z," ",p.camera.fov,
 		" draws=",calls," visible=",root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
 		" shadow=",root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
-		" video=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)," ",stat)
+		" video=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)," rss_KiB=",str(stat[0]).strip_edges() if stat else "NA")
 
 
 func _run():
 	if not OS.is_debug_build() or "--disposable" not in OS.get_cmdline_user_args() or not OS.get_environment("XDG_DATA_HOME").contains("w4-fixture-"):
 		quit(2)
 		return
+	slow="--30hz" in OS.get_cmdline_user_args()
+	Engine.physics_ticks_per_second=30 if slow else 60
 	seed(16407)
 	if measure: print("DEVICE ",Engine.get_version_info().string," ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name()," ",root.size)
 	demo=Demo.instantiate()
@@ -62,7 +63,7 @@ func _run():
 			if n==10: city.night_city.visit(2 if id=="attic" else 0)
 			await visit(id)
 		counts.append([Performance.get_monitor(Performance.OBJECT_NODE_COUNT),Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),OS.get_static_memory_usage()])
-	print("RESIDENCES visits=",visited_homes," checks=",checks," samples=",counts," issues=",issues)
+	print("RESIDENCES Hz=",Engine.physics_ticks_per_second," visits=",visited_homes," checks=",checks," samples=",counts," issues=",issues)
 	demo.free()
 	quit(int(not issues.is_empty() or visited_homes==0))
 
@@ -110,29 +111,66 @@ func visit(id:String):
 	reverse()
 	await ticks(4)
 	check(r.lounge.visible,"rewind "+id)
+	if id=="depot":
+		var vehicle=r.get_node("OvernightService")
+		check(absf((vehicle.transform*vehicle.mesh.get_aabb()).position.y-.011)<.003,"tyre bearing")
+		await go(r.to_global(Vector3(3.78,0,4.39)))
+		await go(r.to_global(Vector3(3.84,0,.88)))
+		aim_at(r.to_global(r.point(6)))
+		await interact()
+		check(not r.bay_light.visible,"inspection light")
+		reverse()
+		await ticks(4)
+		check(r.bay_light.visible,"garage circuit restored")
+		await go(r.to_global(Vector3(3.81,0,4.76)))
 	if r.door:
 		await go(r.to_global(Vector3(3.81,0,4.15)))
 		await go(r.to_global(Vector3(3.62,0,1.64)))
+		aim_at(r.to_global(r.point(4)))
+		await interact()
+		check(r.bath.visible,"independent bathroom circuit")
+		reverse()
+		await ticks(5)
+		check(not r.bath.visible,"bathroom circuit rewind")
 		aim_at(r.to_global(r.point(2)))
 		await interact()
 		await ticks(47)
 		check(r.slide==1.,"door opened "+id)
 		if r.slide==1.:
+			if id=="studio":
+				await go(r.to_global(Vector3(4.424,0,1.608)))
+				aim_at(r.to_global(r.point(2)))
+				await interact()
+				await ticks(48)
+				check(not r.on(2) and r.slide>0.,"hold while occupied")
+				check(p.is_on_floor() and absf(r.to_local(p.global_position).x-4.424)<.22,"no push")
+				aim_at(r.to_global(r.point(2)))
+				await ticks(2)
+				reverse()
+				await ticks(48)
+				check(r.slide==1.,"cancel closure")
 			await go(r.to_global(Vector3(5.72,0,1.608)))
 			aim_at(r.to_global(r.point(3)))
 			if id=="bay": sample("basin")
 			await interact()
 			await ticks(16)
-			check(r.fog>0.,"tap "+id)
+			check(r.fog>0. and r.running.visible,"tap "+id)
 			reverse()
 			await ticks(3)
-			check(not r.on(3),"tap rewind")
+			check(not r.on(3) and not r.running.visible,"tap rewind")
 			await go(r.to_global(Vector3(3.59,0,1.616)))
 			aim_at(r.to_global(r.point(2)))
 			await interact()
 			await ticks(47)
 			check(r.slide==0.,"close slider")
 		await go(r.to_global(Vector3(3.80,0,4.66)))
+	if id in ["attic","studio"]:
+		keyboard(KEY_X)
+		await ticks(21)
+		check(p.shoulder.enabled and r.contains(p.shoulder.view.global_position),"shoulder remains in room")
+		keyboard(KEY_X)
+		await ticks(5)
+		check(p.camera.current,"eye restored")
 	await go(r.to_global(Vector3(2.58,0,6.01)))
 	aim_at(r.to_global(r.EXIT))
 	var ref:WeakRef=weakref(r)

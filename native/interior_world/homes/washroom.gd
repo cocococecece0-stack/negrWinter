@@ -9,7 +9,9 @@ const STEEL=Color("bbc1bd")
 
 static func build(r,m:M):
 	r.fixed(m,Vector3(6,1.65,3.43),Vector3(3.27,3.3,.16),STONE,M.STONE)
-	r.fixed(m,Vector3(4.43,1.65,.135),Vector3(.14,3.30,1.57),STONE,M.STONE)
+	# Split the facing around the leaf. The front stop leaves an exposed pull.
+	for side in [-1.,1.]:
+		r.fixed(m,Vector3(4.424+side*.068,1.65,.135),Vector3(.028,3.30,1.57),STONE,M.STONE)
 	r.fixed(m,Vector3(4.43,1.65,2.788),Vector3(.14,3.30,1.124),STONE,M.STONE)
 	r.fixed(m,Vector3(4.43,2.782,1.57),Vector3(.14,1.036,1.31),STONE,M.STONE)
 	m.box(Vector3(6,.008,1.35),Vector3(3,.016,4),Color("a39c8d"),M.TILE)
@@ -28,13 +30,17 @@ static func build(r,m:M):
 	leaf.box(Vector3.ZERO,Vector3(.058,2.252,1.33),M.JADE,M.ASH)
 	for sign_x in [-1.,1.]:
 		for i in 14: leaf.box(Vector3(sign_x*.032,0,i*.092-.60),Vector3(.014,2.08,.028),Color("52736c"),M.ASH)
-		leaf.box(Vector3(sign_x*.051,.037,.471),Vector3(.023,.274,.084),M.GOLD,M.METAL)
+		leaf.box(Vector3(sign_x*.051,.037,.567),Vector3(.023,.274,.084),M.GOLD,M.METAL)
 	M.place(r.door,leaf.bake(),"ReededOak",0.)
 	r.door.position=DOOR
 	# Basin, trap, swan-neck spout and two colour-coded brushes.
 	r.fixed(m,Vector3(6.168,.492,3.018),Vector3(1.85,.79,.628),M.DARK,M.ASH)
 	m.jamb(Vector3(6.168,.921,3.01),Vector3(1.94,.083,.66),M.CREAM,M.STONE)
 	m.turn(Vector3(6.18,.962,2.952),[Vector2(.126,0),Vector2(.224,.102),Vector2(.245,.162),Vector2(.226,.17),Vector2(.188,.101),Vector2(.049,.025)],Color("dfded1"),M.PAINT,32)
+	var water:=M.new()
+	water.taper(Vector3(6.184,.991,3.004),.185,.013,.009,Color("88bfd5"),M.GLASS,12)
+	r.running=M.place(r,water.bake(),"BasinFlow",9.)
+	r.running.hide()
 	m.taper(Vector3(6.18,.977,2.952),.016,.053,.053,STEEL,M.METAL)
 	m.taper(Vector3(6.18,.958,3.241),.216,.033,.031,STEEL,M.METAL,16)
 	for i in 14:

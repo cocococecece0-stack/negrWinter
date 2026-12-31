@@ -6,7 +6,7 @@ const Bath=preload("washroom.gd")
 const Stock=preload("../stockroom.gd")
 const EXIT=Rooms.EXIT+Vector3(0,1.37,-.09)
 const LAMP=Vector3(3.15,1.56,3.92)
-const ACTIONS=["exit","reading","partition","tap","bath_light","seat"]
+const ACTIONS=["exit","reading","partition","tap","bath_light","seat","bay_light"]
 var id:String
 var area:int
 var counter:=false
@@ -19,6 +19,8 @@ var windows:Array[ShaderMaterial]=[]
 var door:AnimatableBody3D
 var bath:OmniLight3D
 var lounge:OmniLight3D
+var bay_light:OmniLight3D
+var running:MeshInstance3D
 var mirror:ShaderMaterial
 var slide:=0.
 var fog:=0.
@@ -40,6 +42,7 @@ func build(data:Dictionary,persistence,_far:bool):
 	Rooms.build(self)
 	add_child(stock)
 	stock.install(data,world,false)
+	if bay_light and world.states.has(prefix+ACTIONS[6]): register(6)
 	for index in range(1,5):
 		if index>1 and not door: continue
 		if world.states.has(prefix+ACTIONS[index]): register(index)
@@ -111,9 +114,10 @@ func point(i:int)->Vector3:
 	match i:
 		0: return EXIT
 		1: return LAMP
-		2: return door.position+Vector3(0,.037,.471)
+		2: return door.position+Vector3(0,.037,.567)
 		3: return Bath.MIXER
 		4: return Bath.SWITCH
+		6: return Vector3(3.90,1.11,-.469)
 		_: return stock.extra.position
 
 func prompt(i:int)->String:
@@ -122,15 +126,23 @@ func prompt(i:int)->String:
 		1: return "Зажечь торшер" if on(i) else "Погасить торшер"
 		2: return "Закрыть дверь ванной" if on(i) else "Открыть ванную"
 		3: return "Закрыть кран" if on(i) else "Пустить тёплую воду"
+		6: return "Включить свет над фургоном" if on(i) else "Погасить свет над фургоном"
 		4: return "Погасить свет в ванной" if on(i) else "Включить свет в ванной"
 		_: return "Встать" if stock.extra.sitting else "Сесть у окна"
 
 func aim(player)->int:
 	if stock.seating(player): return 5
+	if bay_light and A.aimed(player,to_global(point(6)),.18): return 6
 	for i in range(5 if door else 2):
 		var target:=to_global(point(i))
 		if i==1: target+=target.direction_to(player.ray.global_position)*.14
+		if i==2: target+=global_basis.x*signf(to_local(player.global_position).x-Bath.DOOR.x)*.062
 		if A.aimed(player,target,[.43,.28,.27,.215,.14][i]): return i
+		# Seen edge-on from inside the opening, the leaf itself hides the
+		# brass pull. Allow that edge, never another collider or the jamb.
+		if i==2 and player.ray.get_collider()==door:
+			var hit:Vector3=player.ray.get_collision_point()
+			if hit.distance_squared_to(target)<.054 and hit.distance_squared_to(player.ray.global_position)<6.15: return i
 	return -1
 
 func contains(at:Vector3)->bool:
@@ -138,7 +150,7 @@ func contains(at:Vector3)->bool:
 	return q.x>=-2.6 and q.x<=7.6 and q.z>=-.75 and q.z<=7.45 and q.y>-.05 and q.y<3.36
 
 func leaf_at(value:float)->Vector3:
-	return Bath.DOOR-Vector3.BACK*1.30*smoothstep(0.,1.,value)
+	return Bath.DOOR-Vector3.BACK*1.10*smoothstep(0.,1.,value)
 
 func tick(player,dt:float,supplied:bool):
 	if mains!=supplied:
@@ -146,7 +158,9 @@ func tick(player,dt:float,supplied:bool):
 		for node in get_children():
 			if node is OmniLight3D: node.visible=mains
 	lounge.visible=supplied and not on(1)
+	if bay_light: bay_light.visible=supplied and not on(6)
 	if door:
+		running.visible=on(3)
 		bath.visible=supplied and on(4)
 		if slide!=float(on(2)):
 			var next:=move_toward(slide,float(on(2)),dt/.68)

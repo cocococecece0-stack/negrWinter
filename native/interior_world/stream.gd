@@ -271,12 +271,19 @@ func _resume_visit():
 	var city=demo.districts
 	var district:int=[0,8,9,10][Address.city(key)]
 	if district>0 and not demo.mission.completed: return
-	if key=="attic" and book.get("noctis_seals",0) not in [2,3,4]: return
+	if key=="attic":
+		# JSON returns 4.0, which fails membership of an integer Array.
+		var seals=book.get("noctis_seals",0)
+		if not (seals is int or seals is float) or not (seals==2 or seals==3 or seals==4): return
 	if demo.mission.completed and (not city.active or city.district!=district):
 		if not city.travel(district): return
 		demo.get_node("MissionHUD").explore()
 		if not demo.transit.opened: demo.transit.toggle()
 		if demo.transit.opened: demo.transit.toggle()
+	if district==10 and city.night_city:
+		var court:=2 if key=="attic" else 0
+		if city.night_city.court!=court: city.night_city.visit(court)
+		if city.night_city.court!=court: return
 	var at:Vector3=Address.LANDINGS[key]
 	if city.active: city.stream(at)
 	var lobby:=Layout.locate(demo,at)
@@ -291,5 +298,5 @@ func residence_action()->Dictionary:
 	if active is Suite:
 		var i:int=active.aim(player)
 		if i>=0:
-			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i in [1,2,3,4] else ""}
+			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i in [1,2,3,4,6] else ""}
 	return {}

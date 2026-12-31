@@ -1,28 +1,19 @@
-extends "res://tools/living_v4/towns.gd"
-## Reuse the original four-town family, offer, cat, age and call assertions.
-## Only the street approach has moved. Public rooms must no longer grant a home.
+extends RefCounted
+## Keep the old family and market assertions, approach the real upstairs door.
 const A=preload("res://native/interior_world/homes/addresses.gd")
-func arrive_room(zone:String,point:Vector3):
-	if zone=="morozov/flat01":
-		await super.arrive_room(zone,point)
-		return
-	if zone=="xinhai/tea":
-		await spawn(point)
-		await ticks(35)
-		check(stream.zone==zone and not manager.context().home,"tea court is public")
-		zone="xinhai/1"
+
+static func enter(route,zone:String,position_in_lobby:=true)->bool:
 	var id:String=A.DOORS[zone]
-	await spawn(A.LANDINGS[id]-Vector3.UP*.93)
-	await ticks(35)
-	check(stream.zone==zone and not manager.context().home,"correct landing "+zone)
+	if position_in_lobby:
+		await route.spawn(A.LANDINGS[id]-Vector3.UP*.93)
+		await route.ticks(35)
+	route.check(route.stream.zone==zone and not route.manager.context().home,"public approach "+zone)
+	if not route.stream.active: return false
 	var door:=A.entrance(id)
-	var fixture=stream.active
-	await go(fixture.to_global(door+Vector3.BACK*1.94))
-	aim_at(fixture.to_global(door+Vector3(0,1.38,.12)))
-	tap("USE")
-	await ticks(34)
-	check(stream.zone=="home/"+id,"private entry "+zone)
-	if stream.zone!="home/"+id: return
-	await super.arrive_room(stream.zone,stream.active.to_global(Vector3(2.58,0,6.04)))
-	if id=="canal" and not family.is_empty():
-		check(manager.kitchen.art.visible,"family photo follows move")
+	var fixture=route.stream.active
+	await route.go(fixture.to_global(door+Vector3.BACK*1.94))
+	route.aim_at(fixture.to_global(door+Vector3(0,1.38,.12)))
+	route.tap("USE")
+	await route.ticks(34)
+	route.check(route.stream.zone=="home/"+id,"private entry "+zone)
+	return route.stream.zone=="home/"+id
