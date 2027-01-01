@@ -34,36 +34,71 @@ static func ladder(m:K,at:Vector3,side:float):
 		var p:=at+Vector3(0,.06-i*.303,.31*side)
 		m.box(p,Vector3(.541,.05,.118),IRON,K.METAL)
 
+const STRAND=11
+const RIPRAP=12
+
+# Each cell uses the exact b-c diagonal of Geo.floor_at. The first course is
+# set 7 mm above grade so it passes under the landing, never above the deck.
+static func grade(pier:Vector3,x:float,z:float)->Vector3:
+	var lift:=lerpf(.007,.027,smoothstep(0.,6.,-x))
+	return Vector3(x,bed(pier,x,z)+lift,z)
+
+static func boulder(m:K,at:Vector3,r:float,seed:int):
+	# Broken, tilted beds of granite with a bevel between two uneven rings.
+	var foot:=PackedVector3Array()
+	var bevel:=PackedVector3Array()
+	var top:=PackedVector3Array()
+	var hue:=Color("645d52").lerp(Color("909898"),float(seed%19)/19.)
+	var rise:=.16+.129*r+.037*(seed%5)
+	var centre:=at+Vector3(.068,rise,-.059)
+	for j in 8:
+		var a:=j*TAU/8.+seed*.29
+		var ray:=Vector3(sin(a)*.79,0.,cos(a))*r*(.92+.12*sin(seed+3.7*j))
+		foot.append(at+ray-Vector3.UP*.172)
+		bevel.append(centre+ray*.86-Vector3.UP*(.111+ray.x*.041))
+		top.append(centre+ray*.67-Vector3.UP*ray.x*.073)
+	for j in 8:
+		var k:=(j+1)%8
+		m.face(foot[j],foot[k],bevel[k],bevel[j],hue.darkened(.13),RIPRAP)
+		m.face(bevel[j],bevel[k],top[k],top[j],hue,RIPRAP)
+	for j in [1,3,5]:
+		m.face(top[0],top[j],top[j+1],top[j+2],hue,RIPRAP)
+
 static func beach(m:K,pier:Vector3):
-	# Granite wave breaks aligned with the actual depth contour. Leave a
-	# broad channel on either side of each slip and both street ends.
-	for i in 75:
-		var z:=250.+1.97*i-pier.z
-		if absf(z)<5.4 or absf(wrapf(z+pier.z,-50.,50.))<6.: continue
+	for row in range(245,410,5):
+		var z:=float(row)-pier.z
+		for col in 5:
+			var x:=-5.*col
+			m.face(grade(pier,x-5.,z+5.),grade(pier,x,z+5.),
+				grade(pier,x,z),grade(pier,x-5.,z),STONE,STRAND)
+	# Short re-entrant breakwaters with minor stones at the foot. The
+	# carriageways, all slipways, landing and bollard approaches stay clear.
+	for i in 69:
+		var z:=249.+2.28*i-pier.z
+		if absf(z)<4.2 or absf(wrapf(z+pier.z,-50.,50.))<8.8: continue
 		var reserve:=false
 		for slip:float in SLIPS:
-			if absf(slip-pier.z-z)<3.16: reserve=true
+			if absf(slip-pier.z-z)<4.13: reserve=true
 		if reserve: continue
-		var seed:=posmod(i*37,29)
-		var x:=-16.9-.136*seed+sin(z*.144)*1.48
-		var p:=Vector3(x,bed(pier,x,z)-.21,z)
-		var tint:=Color("675e54").lerp(Color("849193"),seed/30.)
-		var w:=.97+seed*.025
-		var height:=.31+.09*(seed%4)
-		var top:=p+Vector3(.128,height,-.084)
-		for j in 6:
-			var a:=j*TAU/6.+seed
-			var b:=a+TAU/6.
-			var u:=Vector3(w*sin(a),0,1.46*cos(a))
-			var v:=Vector3(w*sin(b),0,1.46*cos(b))
-			m.face(p+u,p+v,top+v*.49,top+u*.49,tint,K.STONE)
-		# Two quads close the asymmetric hexagonal crown without an open fan.
-		var rim:=PackedVector3Array()
-		for j in 6:
-			var angle:=j*TAU/6.+seed
-			rim.append(top+Vector3(w*sin(angle),0,1.46*cos(angle))*.49)
-		m.face(rim[0],rim[1],rim[2],rim[3],tint,K.STONE)
-		m.face(rim[3],rim[4],rim[5],rim[0],tint,K.STONE)
+		# The city end is dressed stone. Short tongues of broad, splintered
+		# armour interrupt the slope, with tide-worn gravel between them.
+		var pocket:=.5+.5*sin(z*.16+.72*cos(z*.29))
+		if pocket>.29:
+			for j in 4:
+				var inner:=-6.41-2.05*j+sin(z*.41+j)*.56
+				var across:=z+.49*sin(float(i)+j*1.28)
+				var root:=bed(pier,inner,across)-.232+.16*pocket
+				boulder(m,Vector3(inner,root,across),.48+.94*pocket+.119*j,i*9+j)
+				if j%2==1:
+					var chip:=Vector3(inner+.78,root+.025,across-.675)
+					boulder(m,chip,.624,i*14+j)
+		var key:=posmod(73*i,31)
+		var x:=-17.12-1.67*sin(z*.194)-key*.077
+		boulder(m,Vector3(x,bed(pier,x,z),z),1.19+.012*key,key)
+		for j in (1+key%3):
+			var off:=x+1.48+.69*j
+			var dz:=z+.72*cos(j*2.3+i)
+			boulder(m,Vector3(off,bed(pier,off,dz),dz),.49+.14*((j+i)%4),i+3*j)
 
 static func terrace(m:K,owner:StaticBody3D,pier:Vector3,z:float,i:int):
 	# Continuous survey-fitted stone slips. Vertical risers can arrest the

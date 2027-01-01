@@ -343,6 +343,20 @@ void fragment(){
 			rough = mix(rough,.44+vein*.32,grit);
 			occlusion *= 1.-.17*grit;
 		}
+		// Compressed wheel pairs leave polished centres and rough ribs of
+		// expelled slush. Fade at crossings, never stain a crosswalk or court.
+		if (kind>.5 && kind<1.5 && gutter<6. && !canal && !obsidian && world.x<6000.) {
+			vec2 along=edge_xy.x<edge_xy.y ? world.zx : world.xz;
+			float binder=textureLod(ruts_arm,along*vec2(.073,.39),clamp(log2(max(1.,distance_m*.19)),0.,6.)).g;
+			float band=smoothstep(8.,14.,max(edge_xy.x,edge_xy.y))*(1.-smoothstep(48.,83.,distance_m));
+			float axle=abs(abs(gutter-3.41+(binder-.5)*.29)-.864);
+			float polish=(1.-smoothstep(.065,.224,axle))*band;
+			float bank=(1.-smoothstep(.04,.32,abs(axle-.36)))*smoothstep(.31,.83,binder)*band;
+			colour=mix(colour,vec3(.185,.168,.144),bank*.44);
+			colour*=1.-.32*polish;
+			rough=mix(rough,.79,bank*.83);
+			rough=mix(rough,.39+.19*binder,polish*.78);
+		}
 		// Static footplate positions match StreetStream.layout(), including
 		// the absent inner posts in the starter cell.
 		if (distance_m<26.) {

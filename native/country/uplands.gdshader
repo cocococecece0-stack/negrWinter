@@ -55,6 +55,12 @@ void vertex(){
 	float strata=.5+.5*sin(survey.a*.092+site.x*.007-site.y*.004);
 	vec3 stone=mix(vec3(.82,.84,.87),vec3(1.14,1.057,.94),strata);
 	cover*=mix(vec3(1.),mix(vec3(1.),stone,scree)*mix(vec3(1.),vec3(.77,.86,.9),lee*.52),range);
+	// Tint only, downstream of the height and normal solve. Follow drainage
+	// and the loaded survey instead of repeating a synthetic mountain band.
+	float shoulder=smoothstep(.16,.6,1.-NORMAL.y);
+	float windward=clamp(dot(NORMAL.xz,vec2(.84,-.49))+.27,0.,1.);
+	vec3 strata_tint=mix(vec3(.62,.76,.89),vec3(1.16,1.05,.89),windward);
+	cover*=mix(vec3(1.),strata_tint,range*shoulder*(.48+.44*lee));
 }
 void fragment(){
 	if(span<875.)discard;

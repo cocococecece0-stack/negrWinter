@@ -13,9 +13,19 @@ uniform float load_snow = .36;
 varying vec3 st;
 varying float top;
 uniform bool country_stand=false;
+#include "res://native/vegetation/stands.gdshaderinc"
 varying flat vec3 stand;
+varying flat vec3 form_mask;
+varying float branch_height;
 void vertex() {
+	branch_height=VERTEX.y;
 	stand=INSTANCE_CUSTOM.yzw;
+	float woods=country_stand ? open_country(MODEL_MATRIX[3].xz) : 0.;
+	vec3 crown=cone_family(stand,INSTANCE_CUSTOM.x,woods);
+	form_mask=vec3(woods,crown.yz);
+	// Leave the trunk and first 44 cm of each branch on the same root.
+	float reach=smoothstep(.44,1.83,length(VERTEX.xz));
+	VERTEX.xz*=mix(1.,crown.x,reach);
 	vec3 world = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	st = vec3(world.xz+world.y*vec2(.38,.21),world.y);
 	top = abs(normalize(mat3(MODEL_MATRIX)*NORMAL).y);
@@ -48,6 +58,9 @@ void fragment() {
 		float high=smoothstep(.12,.94,top*.57+tip*.28+crust*.32);
 		cover*=mix(.09,1.,stand.x)*mix(.61,1.,high);
 		green*=mix(vec3(1.03,1.01,.93),vec3(.77,1.11,1.09),stand.y)*(.89+.34*stand.z);
+		float height=smoothstep(.08,6.21,branch_height);
+		cover*=mix(1.,form_mask.y*(.66+.34*height),form_mask.x);
+		green=needles_in_shade(green,stand,height,form_mask.x)*form_mask.z;
 		storm*=.45+.55*stand.x;
 	}
 	// Cold diffuse skylight, not emissive snow or an overall scene grade.

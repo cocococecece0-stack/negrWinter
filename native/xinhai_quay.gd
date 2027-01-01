@@ -18,7 +18,7 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 	var m := Kit.new()
 	m.lod_error = .13
 	preload("res://native/xinhai_craft.gd").waterfront(m)
-	var paint: Color = Color("775a48") if lock else [RED,JADE,INK][variant]
+	var paint: Color = Color("75523c") if lock else [Color("784638"),Color("3b6863"),INK][variant]
 	for side in [-1.,1.]:
 		var x: float = side*4.12
 		preload("res://native/world/streets/river_craft.gd").dock(m,x,side)
@@ -109,7 +109,7 @@ func _terrace(roof) -> ArrayMesh:
 		preload("res://native/world/streets/river_craft.gd").gallery(m,edge)
 		for j in 5:
 			var foot := Vector3(-9.6+j*4.8,-.09,edge*1.77)
-			m.taper(foot,3.36,.195,.16,RED,Kit.PAINT,6)
+			m.taper(foot,3.36,.195,.16,TEA if j%3 else Color("784337"),Kit.ASH,8)
 			m.taper(foot,.43,.34,.23,PEARL,Kit.STONE,6)
 			m.beam(foot+Vector3.UP*2.47,foot+Vector3(.84 if j<4 else -.84,3.4,0),.14,.16,BRASS)
 		for y in [3.73,4.52]:
@@ -148,7 +148,7 @@ func place(city, body, index: int):
 			Kit.place(edge,bridges[rail],"CastRail",0.)
 		body.set_meta("bund",[edge])
 		lock.plant(city,body)
-		preload("res://native/xinhai_quay_ref.gd").boats(body)
+	preload("res://native/xinhai_quay_ref.gd").boats(body,index)
 	Kit.place(body,bridges[key],"TiedArch",182.)
 	if not deck: deck = _terrace(city.canal.roofs)
 	var bank := 1. if index%2==0 else -1.

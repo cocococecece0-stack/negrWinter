@@ -198,9 +198,29 @@ void fragment(){
 		glass+=cloth*screen*(1.-fresnel)*(.36-.28*night);
 		lamps*=mix(.71,1.,sill)*(1.-.39*screen);
 		colour*=1.-lod*stripe*(.16+.13*(1.-orm.r));
+		// Some tenants span a full double storey. A satin spandrel and
+		// paired vertical reveals break the curtain wall in long views.
+		float tier=mod(cell.y+floor(6.*seed),area==3 ? 7. : 5.);
+		float fin=1.-smoothstep(.046,.149+px.x,abs(edge.x));
+		float ledge=(1.-smoothstep(.26,.47+px.y,borders.y))*float(tier<1.);
+		float satin=max(.68*fin,ledge)*float(!masonry && !lobby)*(1.-smoothstep(.52,1.32,px.y));
+		if (lobby) {
+			// Recessed shop plinth, lit return below the awning, grouped
+			// displays instead of identical closed blinds in every bay.
+			float group=lot_hash(vec2(floor(cell.x*.5),seed));
+			vec3 linen=mix(vec3(.52,.34,.18),vec3(.23,.37,.39),step(.59,group));
+			float fascia=smoothstep(.81,.85,uv.y);
+			float plinth=1.-smoothstep(.043,.073,uv.y);
+			float spill=smoothstep(.55,.83,inset.y)*(1.-fascia);
+			glass=mix(glass,linen*.27,(fascia+plinth)*.87);
+			content=mix(content,suite_volume(suites,vec2(inset.x,1.-inset.y),slope*vec2(-.87,.78),floor(8.*group),1.5),.62*lod);
+			lamps=lamps*(1.-.88*max(fascia,plinth))+linen*(.092+spill*.71)*lod;
+		}
+		glass=mix(glass,mix(vec3(.082,.14,.161),vec3(.29,.22,.136),seed),satin);
+		lamps*=1.-.86*satin;
 		colour = mix(colour,glass,pane);
 		lit = (lamps*content*(.26+1.31*night)*(1.-.74*fresnel)+reflection)*pane;
-		rough = mix(rough,mix(.102+.063*density,.067+.03*density,moisture),pane);
+		rough = mix(rough,mix(.12+.082*density,.078+.04*density,moisture)+.26*satin,pane);
 		metal = mix(metal,.052,pane);
 		normal = mix(normal,vec3(.5,.5,1.),pane);
 		orm.r = mix(orm.r,.57+.43*smoothstep(.0,.085,depth),pane);

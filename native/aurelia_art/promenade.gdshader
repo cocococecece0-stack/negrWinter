@@ -38,7 +38,38 @@ void fragment() {
 	ALBEDO=base;
 	ROUGHNESS=.78;
 	SPECULAR=.31;
-	if (material_kind==0. || material_kind==9.) {
+	if(material_kind==11. || material_kind==12.){
+		// Landward cut ashlar dissolves into broken intertidal granite.
+		// Height is in the original Aurelia chart, mean water at -0.68 m.
+		float slab=float(material_kind==11.);
+		vec2 q=metric_uv;
+		vec2 uv=q*.47;
+		vec3 stone=texture(stone_diff,uv).rgb;
+		vec3 orm=texture(stone_arm,uv).rgb;
+		float shore=6950.-plan.x;
+		float cut=slab*(1.-smoothstep(5.5,12.,shore+stone.g*2.5));
+		vec2 bond=vec2(plan.z*.598,shore*.96);
+		bond.x+=.5*mod(floor(bond.y),2.);
+		vec2 gap=abs(fract(bond+.5)-.5);
+		float footprint=clamp(length(fwidth(bond)),.001,.19);
+		float joint=cut*(1.-smoothstep(.006,.024+footprint,min(gap.x,gap.y)))*(.03/(.03+footprint));
+		float spray=grit(plan.xz*vec2(.18,.33))-.5;
+		float tide=-plan.y+.16*spray+.10*(stone.g-.24);
+		float wash=smoothstep(.085,.64,tide);
+		float brine=1.-smoothstep(.012,.079,abs(tide-.425));
+		float run=grit(vec2(plan.z*.48,shore*.136))+stone.g*.47;
+		float rivulet=smoothstep(.61,.91,run);
+		float damp=clamp(.36+.48*wash+.18*spray+.44*world_film.y+.12*joint+.25*rivulet,0.,1.);
+		vec3 rock=mix(stone,texture(tile_diff,uv*.91).rgb,cut*.79);
+		rock*=mix(vec3(.58,.70,.77),.42+1.38*pigment,slab*.24);
+		rock=mix(rock,vec3(dot(rock,vec3(.21,.72,.07)))*vec3(.66,.81,.84),.63);
+		rock*=mix(vec3(1.),vec3(.28,.41,.39),damp);
+		ALBEDO=rock*(1.-.51*joint)+vec3(.065,.055,.043)*brine*orm.r;
+		ROUGHNESS=mix(.66+.24*orm.g,.22+.29*orm.g,damp);
+		AO=orm.r*(1.-.31*joint);
+		NORMAL_MAP=mix(texture(stone_nor_gl,uv).rgb,texture(tile_nor_gl,uv*.91).rgb,cut*.79);
+		NORMAL_MAP_DEPTH=mix(1.08,.72,damp);
+	} else if (material_kind==0. || material_kind==9.) {
 		bool paving=material_kind==9.;
 		vec2 q=metric_uv;
 		vec2 uv=q*(paving?.53:.79);
@@ -99,7 +130,9 @@ void fragment() {
 		vec3 oak=textureGrad(oak_diff,st,dx,dy).rgb;
 		vec3 orm=textureGrad(oak_arm,st,dx,dy).rgb;
 		float spray=1.-smoothstep(-.55,.03,plan.y);
-		float wet=clamp(.73*world_film.y+.58*spray,0.,1.);
+		float rim=smoothstep(1.06,1.68,abs(plan.z-304.5));
+		float deck=(1.-step(6950.,plan.x))*(1.-smoothstep(1.69,1.75,abs(plan.z-304.5)));
+		float wet=clamp(.73*world_film.y+.58*spray+deck*(.23+.34*rim+.21*orm.g),0.,1.);
 		ALBEDO=mix(oak,base*(.62+2.4*oak.r),.52)*(1.-wet*.27);
 		NORMAL_MAP=textureGrad(oak_nor_gl,st,dx,dy).rgb;
 		NORMAL_MAP_DEPTH=.86*(1.-smoothstep(34.,78.,length(VERTEX)));

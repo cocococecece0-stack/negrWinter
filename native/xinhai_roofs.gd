@@ -66,7 +66,7 @@ static func _roof(m: Kit):
 
 static func _lantern(m: Kit, p: Vector3):
 	m.taper(p,.16,.18,.37,RED,Kit.LIGHT)
-	m.taper(p+Vector3.UP*.16,.64,.37,.37,Color("ef6134"),Kit.LIGHT)
+	m.taper(p+Vector3.UP*.16,.64,.37,.37,Color("cf713b"),Kit.LIGHT)
 	m.taper(p+Vector3.UP*.8,.16,.37,.18,RED,Kit.LIGHT)
 	for y in [0.,.89]:
 		m.taper(p+Vector3.UP*y,.09,.23,.23,GOLD,Kit.METAL)
@@ -91,7 +91,12 @@ func span(body: Node3D):
 					var b: float = (i-2.)*side/3.
 					shadow.face(_point(a,0.,side),_point(a,1.,side),_point(b,1.,side),_point(b,0.,side),TILE,Kit.PAINT)
 				m.taper(p,.54,.55,.41,IVORY)
-				m.taper(p+Vector3.UP*.54,4.06,.41,.39,RED,Kit.PAINT)
+				var timber:=Color("735039") if bank<0. else Color("824638")
+				m.taper(p+Vector3.UP*.54,4.06,.41,.39,timber,Kit.ASH)
+				m.taper(p+Vector3.UP*.62,.21,.423,.417,TILE,Kit.METAL)
+				for j in 2:
+					var foot:=p+Vector3(0,3.21+j*.42,.18*bank)
+					m.beam(foot,foot+Vector3(-side*(.96+.47*j),.82,0),.144,.19,timber,Kit.ASH)
 				m.fine_detail = true
 				for y in [.54,3.66,4.36]:
 					m.taper(p+Vector3.UP*y,.12,.45,.45,GOLD,Kit.METAL)
