@@ -34,6 +34,7 @@ var focus_on_entry:=false
 var live:Dictionary={}
 var selected:Dictionary={}
 var generation:=""
+var now:=0
 var echo_count:=0
 
 func reset_tab():
@@ -59,6 +60,7 @@ func read(s):
 		if not row is Dictionary or not row.has("id") or str(row.get("body","")).begins_with("Познакомиться"): continue
 		var id:String=str(row.id)
 		if id.is_empty() or used.has(id): continue
+		if id.begins_with("life.") and not id.ends_with(".contact"): continue
 		used[id]=true
 		contacts.append(row.duplicate(true))
 	if not contacts.is_empty() and not contacts.any(func(v):return v.id==selected_contact):
@@ -77,6 +79,7 @@ func read(s):
 	if not is_instance_valid(ledger) or not s.ports.current_scope() or not ledger.db: return
 	var db=ledger.db
 	generation=str(db.generation)
+	now=db.tick
 	echo_count=0
 	# Scan the bounded authoritative ledger in reverse, filtering BEFORE
 	# applying the visible-row cap. A burst of private background events
@@ -87,7 +90,7 @@ func read(s):
 		if not visible_event(row,s.ports.scope.region_id): continue
 		chronology.append(row.duplicate(true))
 		known[row.event_id]=true
-		if db.effective.has(row.event_id): live[row.event_id]=true
+		if db.effective.has(row.event_id): live[row.event_id]=db.effective[row.event_id]
 
 	for i in range(db.archive.size()-1,-1,-1):
 		var memory:Dictionary=db.archive[i].duplicate(true)
@@ -107,11 +110,12 @@ func read(s):
 		if index_by_id.has(id):anchors[id]=ref
 	# Build both directions only through known copies. Do not leak even
 	# the identifiers of private or out-of-scope neighbours.
-	for e in chronology:
+	for e in chronology+archive:
 		var safe:=[]
 		for id in e.get("causes",[]):
 			if not index_by_id.has(id):continue
 			safe.append(id)
+			if e.get("status")=="archived":continue
 			if not links.has(id):links[id]=[]
 			links[id].append(e.event_id)
 		e.causes=safe
@@ -123,14 +127,21 @@ static func when(e:Dictionary)->String:
 func status(e:Dictionary)->String:
 	if anchors.has(e.get("event_id")): return "Якорь"
 	if e.get("status") in ["undone","archived"]: return "Отменено" if e.status=="undone" else "Эхо · архив"
-	return "Активно" if live.has(e.get("event_id","")) else "Не активно"
+	if live.has(e.get("event_id","")):return "Активно"
+	if e.get("duration",0)>0 and e.tick+e.duration<=now:return "Завершено"
+	return "Нет условий"
 
 static func event_title(e:Dictionary)->String:
 	return when(e)+" · "+P.LABELS.get(e.get("region_id",""),"Регион")+" · "+KIND.get(e.get("kind",""),"Событие")
 
 func page_buttons(s,r:Rect2,page:int,total:int,prefix:String):
 	var count:=maxi(1,total)
-	var bw:=68.
+	var fast:=count>=6 and r.size.x>=272 and prefix=="events"
+	var bw:=48. if fast else 68.
+	if fast:
+		s.phone_button("journal/jump/first","«",Rect2(r.position,Vector2(bw,46))).disabled=page==0
+		s.phone_button("journal/jump/last","»",Rect2(r.end.x-bw,r.position.y,bw,46)).disabled=page>=count-1
+		r=r.grow_individual(-bw-4.,0.,-bw-4.,0.)
 	var prev:Button=s.phone_button("journal/"+prefix+"/prev","‹",Rect2(r.position,Vector2(bw,46)))
 	prev.disabled=page<=0
 	var next:Button=s.phone_button("journal/"+prefix+"/next","›",Rect2(r.end.x-bw,r.position.y,bw,46))
@@ -231,13 +242,13 @@ func center_panel(s,r:Rect2):
 		var note:String="Нет доступных откликов в текущем районе." if s.active=="seams" else "Архив пока пуст." if s.active=="archive" else "Записанных публичных или личных событий пока нет."
 		s.text(note,Rect2(x,y+45,w,90),18,T.MUTED,true)
 		return
-	if s.active!="seams":
-		if not entries.any(func(e):return e.get("event_id")==selected_event): selected_event=str(entries[0].event_id)
-		for e in entries:
-			if e.event_id==selected_event: selected=e;break
 	var slots:=maxi(1,floori((r.size.y-93.)/78.))
 	var total:=maxi(1,ceili(entries.size()/float(slots)))
 	event_page=clampi(event_page,0,total-1)
+	var page:=entries.slice(event_page*slots,(event_page+1)*slots)
+	if not page.any(func(e):return e.event_id==selected_event):selected_event=page[0].event_id
+	for row in page:
+		if row.event_id==selected_event:selected=row;break
 	for i in slots:
 		var index:=event_page*slots+i
 		if index>=entries.size(): break
@@ -262,11 +273,27 @@ static func subject(e:Dictionary)->String:
 		if Book.PEOPLE.has(who):return Book.PEOPLE[who][0]+" · "+ACTION.get(op,"История")
 	return KIND.get(e.get("kind",""),"Запись")+" · "+P.LABELS.get(e.get("region_id",""),"Город")
 
+static func context_line(e:Dictionary)->String:
+	var ref:String=e.target_ref
+	if ref.begins_with("life."):
+		if ref.ends_with(".visit") and e.get("amount")==2:return "По телефону"
+		if ref.ends_with(".inv") and e.get("amount")==0:return "Перенос"
+		return P.LABELS.get(e.region_id,"")
+	if e.kind=="order" and e.get("participants",[]):
+		return preload("res://native/core/causal_v4/pulse.gd").LABELS.get(e.participants[0],"Служба")
+	if e.kind=="delay" and e.has("amount"):return "%d с"%e.amount
+	if e.kind=="witness" and "player" in e.get("participants",[]):return "Вы видели"
+	if ref.begins_with("atlas.gate."):return "Врата №%d"%(int(ref.get_slice(".",2))+1)
+	if ref.begins_with("atlas.site."):return "Площадка №%d"%(int(ref.get_slice(".",2))+1)
+	if e.kind=="closure":return "Маршрут"
+	if e.kind=="item" and e.has("amount"):return "Получен" if e.amount>0 else "Передан"
+	return "День %d"%(1+(int(e.tick)+21600)/43200)
+
 func details(s,e:Dictionary,r:Rect2):
 	var link_count:int=links.get(e.event_id,[]).size()
 	var title:String=subject(e)
 	s.text(title,Rect2(r.position,Vector2(r.size.x,38)),20,T.GOLD)
-	s.text(event_title(e)+"  ·  "+status(e),Rect2(r.position+Vector2(0,40),Vector2(r.size.x,36)),16,T.PAPER)
+	s.text(when(e)+"  ·  "+status(e)+"  ·  "+context_line(e),Rect2(r.position+Vector2(0,40),Vector2(r.size.x,36)),16,T.PAPER)
 	s.text("Причины  %d     Следствия  %d"%[e.get("causes",[]).size(),link_count],Rect2(r.position+Vector2(0,79),Vector2(r.size.x,32)),16,T.MUTED)
 
 func cause_panel(s,rect:Rect2):
@@ -288,6 +315,17 @@ func cause_panel(s,rect:Rect2):
 	if s.ports.current_scope() and r.size.y>=340.:
 		photos(s,Rect2(r.position+Vector2(0,194),r.size-Vector2(0,194)),e)
 
+static func album_frame(raw:PackedByteArray)->bool:
+	# Only PhotoOS single-frame VP8, VP8L or VP8X. Bound decode dimensions
+	# before passing a possibly truncated user:// file to the image loader.
+	if raw.size()<30 or raw.decode_u32(4)+8!=raw.size():return false
+	if raw.slice(0,4).get_string_from_ascii()!="RIFF" or raw.slice(8,12).get_string_from_ascii()!="WEBP":return false
+	match raw.slice(12,16).get_string_from_ascii():
+		"VP8 ":return raw.decode_u16(26)==512 and raw.decode_u16(28)==288
+		"VP8L":return raw[20]==47 and (raw.decode_u32(21)&0xfffffff)==511+(287<<14)
+		"VP8X":return not (raw[20]&2) and raw[26]==0 and raw[29]==0 and raw.decode_u16(24)==511 and raw.decode_u16(27)==287
+	return false
+
 func photos(s,r:Rect2,e:Dictionary):
 	# A photo from the region and loop is context only. It does not certify
 	# the selected incident or a relationship. Never start the camera here.
@@ -302,12 +340,18 @@ func photos(s,r:Rect2,e:Dictionary):
 	if not s.album.folder.ends_with("/"+slot+"/"):return
 	var region:String=e.get("region_id",scope.region_id)
 	var loop:String=str(e.get("timeline_id",scope.timeline_id))
+	if not e.is_empty() and not e.has("timeline_id"):
+		# Harvest omits the timeline column. The contract keeps its tN.eM ID.
+		var token:String=e.get("event_id","").get_slice(".",0)
+		loop=token.substr(1) if token.begins_with("t") and token.substr(1).is_valid_int() else ""
 	photo_names=[]
 	for file in s.album.files:
 		if not photo_cache.has(file):photo_cache[file]=s.album.metadata(file)
 		var tags:Dictionary=photo_cache[file]
-		if tags.get("region_id")==region and str(tags.get("timeline_id",""))==loop:photo_names.append(file)
+		if loop!="" and tags.get("region_id")==region and str(tags.get("timeline_id",""))==loop:photo_names.append(file)
 	if not photo_names:
+		photo_texture=null
+		photo_key=""
 		s.text("В этом витке нет снимков отсюда.",Rect2(r.position,Vector2(r.size.x,56)),16,T.MUTED,true)
 		return
 	photo_index=clampi(photo_index,0,photo_names.size()-1)
@@ -323,7 +367,7 @@ func photos(s,r:Rect2,e:Dictionary):
 				var raw:=f.get_buffer(f.get_length())
 				# The slot album writes only its bounded 512 x 288 WebP.
 				var img:=Image.new()
-				if raw.size()>20 and raw.slice(8,12).get_string_from_ascii()=="WEBP" and img.load_webp_from_buffer(raw)==OK and img.get_size()==Vector2i(512,288):
+				if album_frame(raw) and img.load_webp_from_buffer(raw)==OK and img.get_size()==Vector2i(512,288):
 					photo_texture=ImageTexture.create_from_image(img)
 	var caption:String=P.LABELS.get(region,"Альбом")+"  ·  "+str(tags.get("clock",""))+"  "+str(tags.get("weather",""))
 	s.text(caption,Rect2(r.position,Vector2(r.size.x,30)),16,T.GOLD)
@@ -379,7 +423,7 @@ func seams(s,list:Rect2,r:Rect2):
 	var right:Array=links.get(selected_event,[])
 	var width:=r.size.x*.288
 	var mid:=r.get_center()
-	var detail:=Rect2(mid-Vector2(width*.5,77),Vector2(width,154))
+	var detail:=Rect2(mid-Vector2(width*.5,85),Vector2(width,170))
 	s.rectangle(detail,Color("453b2be8"),10)
 	details(s,selected,detail.grow(-10))
 	var mode:String={"all":"Все условия","any":"Любая причина","max":"Наибольший вклад","min":"Наименьший вклад","sum":"Сумма вкладов"}.get(selected.get("mode",""),"")
@@ -466,6 +510,10 @@ func choose(s,id:String):
 		"photo":photo_index+=1 if arg=="next" else -1
 		"links":link_page+=1 if arg=="next" else -1
 		"contacts":contact_page+=1 if arg=="next" else -1
+		"jump":
+			event_page=0 if arg=="first" else 99999 # clamped against this filter on rebuild
+			selected_event=""
+			photo_index=0
 		"events":
 			event_page+=1 if arg=="next" else -1
 			selected_event=""
