@@ -53,12 +53,13 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 	var blue_hour:=(1.-day)*smoothstep(-.33,-.125,elevation)
 	var dense:=smoothstep(.42,.98,air.x)
 	var dusk:=rim*(1.-air.x*.57)
-	var level:=sqrt(elevation*elevation+.0016)-.04
-	var key_y:=.047+level*cos(latitude)
+	var key_y:=asin(sqrt(disc.y*disc.y+.0016))
 	# Spread the azimuth handoff over the low-angle arc. Both transitions
 	# rotate in the same direction, crossing midnight modulo one turn.
-	var dawn:=smoothstep(-.68,.68,theta)
-	var sunset:=smoothstep(PI-.68,PI+.68,theta)
+	# Bias the interpolated arc towards dark hours, so lit façades
+	# still cast in the direction of the visible afternoon disc.
+	var dawn:=smoothstep(-1.13,.17,theta)
+	var sunset:=smoothstep(PI-.17,PI+1.18,theta)
 	var heading:=atan2(disc.z,disc.x)+(PI-.19)*(1.-dawn)-(PI+.19)*sunset
 	var toward:=Vector3(cos(heading)*cos(key_y),sin(key_y),sin(heading)*cos(key_y))
 	var blue:Color=LOW[area].lerp(SKY[area],day)
@@ -250,7 +251,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 			var w:=minf(value,1.)
 			total+=w
 			var local:=solar(star_hour,i,air,wet,snow)
-			for k in ["top","edge","ambient","lamp","key","sun"]:
+			for k in ["top","edge","ambient","lamp","key","sun","disc","lunar"]:
 				result[k]=lerp(result[k],local[k],w/total)
 		result.sun=result.sun.normalized()
 	var dark:float=result.phase
@@ -269,7 +270,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var cleared:float=above*(1.-.73*dark)+golden*dark*.73
 	if golden>.001 and dark>.5:
 		var lifted:Vector3=Vector3(result.sun.x,maxf(.164,result.sun.y),result.sun.z).normalized()
-		result.disc=result.disc.lerp(lifted,golden*dark)
+		result.disc=Vector3(result.disc).normalized().slerp(lifted,golden*dark)
 	result.key=result.key.lerp(gold,golden*.41)
 	result.edge=result.edge.lerp(Color("ffc079"),golden*(.37+.32*uplight+.2*twilight))
 	result.top=result.top.lerp(Color("7298cb"),golden*.55)

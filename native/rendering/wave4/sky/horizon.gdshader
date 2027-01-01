@@ -82,7 +82,7 @@ void fragment(){
 	vec2 axis=normalize(mix(disc.xz,moon_dir.xz,smoothstep(.32,.72,night))+vec2(.0001));
 	float pillar=abs(dot(d.xz,vec2(axis.y,-axis.x)));
 	sky+=vec3(.29,.208,.121)*exp(-pillar*194.)*exp(-crystal*5.)*optics.x;
-	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-sun+vec3(.002,0.,0.))));
+	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-disc+vec3(.002,0.,0.))));
 	sky+=rare.y*vec3(.89,.68,.46)*exp(-abs(radius-.019)*216.)*.77;
 	sky+=(vec3(1.,.715,.363)*((solar)*(.38*exp(-radius*9.)+2.5*disk*disc_factor)+halo*.38));
 	float lunar_disc=1.-smoothstep(.016+.038*rare.z,.023+.039*rare.z,lunar_radius);

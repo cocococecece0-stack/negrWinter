@@ -252,6 +252,10 @@ func flight():
 	cam=game.cam
 	attach()
 	var crosses:=[]
+	var immersed:=false
+	var cleared:=false
+	var min_depth:=INF
+	var max_density:=0.
 	if director:
 		director.present(17.7,"breakthrough",true)
 		director.cloud_layer_crossed.connect(func(up): crosses.append(up))
@@ -271,11 +275,24 @@ func flight():
 			key(KEY_Z,true)
 		await wait(4)
 		peak=maxf(peak,cam.global_position.y)
+		if director:
+			var mix_state:Dictionary=director.light.mix_state
+			max_density=maxf(max_density,mix_state.cloud)
+			min_depth=minf(min_depth,game.env.fog_depth_end)
+			if mix_state.cloud>.86 and game.env.fog_enabled and game.env.fog_depth_end<120.:
+				immersed=true
+			if immersed and mix_state.above>.97 and mix_state.cloud<.05 and game.env.fog_depth_end>240.:
+				assert(director.sea.towers.visible and director.sea.bank.visible)
+				assert(not director.precipitation.visible)
+				cleared=true
 		if i%int(arg("stride","1"))==0: emit_row("flight",i,"breakthrough",17.7,game.vel.length())
 	key(KEY_Z,false)
 	print("FLIGHT ",peak," ",cam.global_position," ",crosses)
 	assert(peak>120. and cam.global_position.y<82.)
-	if director: assert(crosses==[true,false])
+	if director:
+		assert(crosses==[true,false])
+		print("DECK max_density=",max_density," min_depth=",min_depth," returned=",director.light.mix_state.above)
+		assert(immersed and cleared and director.light.mix_state.above<.01)
 
 func gates():
 	game=load("res://native/main.tscn").instantiate()

@@ -13,6 +13,7 @@ uniform float sampling;
 varying flat vec4 drop;
 varying flat vec3 pigment;
 varying flat vec2 packet;
+varying flat vec2 slant;
 
 void vertex(){
 	vec3 eye=INV_VIEW_MATRIX[3].xyz;
@@ -80,31 +81,33 @@ void vertex(){
 	// Bundles are bounded world-space parcels, aligned to relative wind
 	// at independent depths. Their physical width never follows the lens.
 	packet=vec2(f,seed.z);
+	slant=axis;
 	if(band>=8. && band<14.){
-		float span=rad*mix(.16,.239,seed.y);
+		// Limit the angular footprint as the camera travels through a
+		// packet. Pack the same 28 flecks closer on a smaller rectangle.
+		float span=min(dist*.228,rad*mix(.112,.165,seed.y))*sampling;
 		w=span;
 		h=span*.92;
-		opacity=(.38+.31*f)*(.44+.56*wall)*(1.-.41*outer);
-		// Avoid an axial flip in updrafts and a shower across the cabin.
-		if(speed<1. || snow>.3){
-			along=up;
-			across=right;
-		}
+		opacity=(.44+.37*f)*(.44+.56*wall)*(1.-.41*outer);
+		// Turn the individual streaks, not their lattice. When the
+		// vertical velocity reverses this preserves every bead's centre.
+		along=up;
+		across=right;
 	}
 	if(band<5.)opacity*=1.26;
 	if(ground_hit>.5){
 		across=right;
 		along=up;
-		w=mix(.065+.153*splash_time,1.22+1.31*f,snow);
-		h=mix(.095+.088*splash_time,.46+.25*f,snow);
+		w=mix(.065+.153*splash_time,min(.93+.91*f,.41*dist),snow);
+		h=mix(.095+.088*splash_time,.31+.18*f,snow);
 		opacity=mix(.63*(1.-splash_time),.22,snow)*wall*(1.-frame.y);
 	}
 	if(dust>.5){
 		across=right;
 		along=up;
-		w=rad*mix(.21,.38,snow);
-		h=rad*mix(.39,.106,snow);
-		opacity=(.19+.11*air.w)*wall*(1.-frame.y);
+		w=min(.34*dist,rad*mix(.145,.248,snow));
+		h=min(.41*dist,rad*mix(.268,.078,snow));
+		opacity=(.235+.115*air.w)*wall*(1.-frame.y);
 	}
 	vec3 colour=mix(tint,vec3(.69,.79,.87),.54)*(.82+.21*snow-.21*sky.x);
 	colour+=vec3(.77,.80,.95)*sky.y+vec3(.25,.101,.019)*sky.z;
@@ -135,10 +138,11 @@ void fragment(){
 		random+=dot(random,random.yzx+15.31);
 		vec2 noise=fract((random.xy+random.yz)*random.zx);
 		vec2 q=fract(cells)-.5+.46*(noise-.5);
-		float radius=mix(.071,.149,drop.w)*(.78+.53*noise.x);
+		float radius=mix(.096,.191,drop.w)*(.78+.53*noise.x);
 		float width=max(radius,.47*fwidth(cells.x));
-		float tail=mix(.365,.079,drop.w);
-		float d=length(q/vec2(width,max(tail,.46*fwidth(cells.y))));
+		float tail=mix(.398,.119,drop.w);
+		vec2 oriented=vec2(dot(q,vec2(slant.y,slant.x)),dot(q,vec2(slant.x,-slant.y)));
+		float d=length(oriented/vec2(width,max(tail,.46*fwidth(cells.y))));
 		float coverage=1.-smoothstep(.13,1.,d);
 		mask=(1.-smoothstep(.39,1.,r))*coverage*(.56+.44*noise.y);
 	}else if(drop.y==15. || (drop.y==14. && air.y>.16)){
