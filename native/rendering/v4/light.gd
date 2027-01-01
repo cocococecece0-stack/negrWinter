@@ -321,6 +321,10 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 		"under":float(source.projection.get("underwater",false)==true)})
 	return result
 
+const CROSSING_FIELDS=["deck","above","cloud","pulse"]
+const CLOCK_FIELDS=["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]
+const CLOUD_FIELDS=["sun","disc","key","energy","top","edge","fill","phase","exposure","air"]
+
 func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictionary):
 	seconds+=dt
 	roof=move_toward(roof,1. if climate and climate.indoors else 0.,dt*.88)
@@ -340,13 +344,15 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		next_sky=0.
 		instant=false
 	else:
+		var across_layer:bool=data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01
+		var free_wind:bool=not forecast and not source.front
 		for k in data:
 			# The envelope is already a smooth function of distance in metres.
 			# A second weather tween makes a fast crossing trail the camera.
-			if k in ["deck","above","cloud","pulse"]:
+			if k in CROSSING_FIELDS:
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=(civil and k in ["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["sun","disc","key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
+			var rapid:bool=k=="under" or (civil and k in CLOCK_FIELDS) or (across_layer and k in CLOUD_FIELDS) or (free_wind and (k=="wind" or k=="gust"))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
@@ -362,39 +368,44 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	sun.light_color=m.key.lerp(Color("dde9ff"),minf(1.,flash*2.))
 	sun.light_energy=m.energy+flash
 	sun.light_specular=.69+.15*m.wet
-	sun.shadow_bias=.032
-	sun.shadow_normal_bias=.58
-	sun.shadow_blur=1.22
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality.cascades==2 or preload("res://native/interface/options.gd").values.shadow_grade<2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_split_1=.25 if quality.cascades==2 else .104
-	sun.directional_shadow_split_2=.32
-	sun.directional_shadow_split_3=.65
-	sun.directional_shadow_blend_splits=quality.cascades==4
-	sun.directional_shadow_max_distance=minf(sun.directional_shadow_max_distance,quality.shadow_metres)
-	env.tonemap_mode=Environment.TONE_MAPPER_ACES if RenderingServer.get_current_rendering_method()=="gl_compatibility" else Environment.TONE_MAPPER_AGX
-	env.tonemap_agx_white=12.
+	# Reapply on profile changes or when a city reconfigures its light.
+	# Rewriting an identical light parameter can invalidate shadow caches.
+	if not is_equal_approx(sun.shadow_bias,.032):sun.shadow_bias=.032
+	if not is_equal_approx(sun.shadow_normal_bias,.58):sun.shadow_normal_bias=.58
+	if not is_equal_approx(sun.shadow_blur,1.22):sun.shadow_blur=1.22
+	var two:bool=quality.cascades==2 or preload("res://native/interface/options.gd").values.shadow_grade<2
+	var split:=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if two else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	if sun.directional_shadow_mode!=split:sun.directional_shadow_mode=split
+	var near_split:=.25 if quality.cascades==2 else .104
+	if not is_equal_approx(sun.directional_shadow_split_1,near_split):sun.directional_shadow_split_1=near_split
+	if not is_equal_approx(sun.directional_shadow_split_2,.32):sun.directional_shadow_split_2=.32
+	if not is_equal_approx(sun.directional_shadow_split_3,.65):sun.directional_shadow_split_3=.65
+	if sun.directional_shadow_blend_splits!=(quality.cascades==4):sun.directional_shadow_blend_splits=quality.cascades==4
+	if sun.directional_shadow_max_distance>quality.shadow_metres:sun.directional_shadow_max_distance=quality.shadow_metres
+	var tone:=Environment.TONE_MAPPER_ACES if RenderingServer.get_current_rendering_method()=="gl_compatibility" else Environment.TONE_MAPPER_AGX
+	if env.tonemap_mode!=tone:env.tonemap_mode=tone
+	if env.tonemap_agx_white!=12.:env.tonemap_agx_white=12.
 	env.tonemap_exposure=m.exposure
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	if env.ambient_light_source!=Environment.AMBIENT_SOURCE_COLOR:env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=m.ambient
 	env.ambient_light_energy=m.fill+flash*.23
 	env.fog_enabled=bool(preload("res://native/interface/options.gd").values.haze)
-	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin=lerpf(52.,28.,m.air.w)
-	env.fog_depth_end=quality.horizon_metres*lerpf(1.,.6,m.air.w)*(1.-.43*m.milk-.105*m.coastal)
+	if env.fog_mode!=Environment.FOG_MODE_DEPTH:env.fog_mode=Environment.FOG_MODE_DEPTH
+	var start_depth:=lerpf(52.,28.,m.air.w)
+	var far_depth:float=quality.horizon_metres*lerpf(1.,.6,m.air.w)*(1.-.43*m.milk-.105*m.coastal)
 	# Extinction grows faster than drizzle rate. Preserve nearby road edges.
 	var squall:float=smoothstep(.48,.99,maxf(m.air.y,m.air.z))*(1.-m.above)*(1.-.72*roof)
 	var whiteout:float=squall*m.air.z
-	env.fog_depth_begin=lerpf(env.fog_depth_begin,9.8-4.2*whiteout,squall)
-	env.fog_depth_end=lerpf(env.fog_depth_end,168.-63.*whiteout,squall)
+	start_depth=lerpf(start_depth,9.8-4.2*whiteout,squall)
+	far_depth=lerpf(far_depth,168.-63.*whiteout,squall)
 	env.fog_depth_curve=lerpf(1.62,1.11,squall)
-	env.fog_sky_affect=.19
-	env.fog_density=(.36+.31*m.air.w+.21*m.milk+.085*m.coastal)*(1.-.38*m.above)
-	env.fog_light_color=m.edge
+	if not is_equal_approx(env.fog_sky_affect,.19):env.fog_sky_affect=.19
+	var base_density:float=(.36+.31*m.air.w+.21*m.milk+.085*m.coastal)*(1.-.38*m.above)
 	env.fog_light_energy=.69+.1*m.coastal
-	env.fog_sun_scatter=.035
-	env.fog_depth_begin=lerpf(env.fog_depth_begin,1.,maxf(m.cloud,m.under))
-	env.fog_depth_end=lerpf(env.fog_depth_end,34.,maxf(m.cloud,m.under))
-	env.fog_density=lerpf(lerpf(env.fog_density,.815+.08*whiteout,squall),.96,maxf(m.cloud,m.under))
+	if not is_equal_approx(env.fog_sun_scatter,.035):env.fog_sun_scatter=.035
+	env.fog_depth_begin=lerpf(start_depth,1.,maxf(m.cloud,m.under))
+	env.fog_depth_end=lerpf(far_depth,34.,maxf(m.cloud,m.under))
+	env.fog_density=lerpf(lerpf(base_density,.815+.08*whiteout,squall),.96,maxf(m.cloud,m.under))
 	var mist:Color=m.edge.lerp(m.top,.2*m.above).lerp(m.ambient,.20*squall+.12*whiteout)
 	# Keep wind-blown crystals luminous in the middle distance without
 	# changing the geometric depth ramp, the haze switch or the far clip.
@@ -405,8 +416,8 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	var sat:=clampf(m.saturation,.25,1.4)
 	env.adjustment_enabled=original_adjustment.on or absf(sat-1.)>.005
 	env.adjustment_saturation=original_adjustment.sat*sat if absf(sat-1.)>.005 else original_adjustment.sat
-	env.glow_intensity=.16
-	env.glow_bloom=.003
+	if not is_equal_approx(env.glow_intensity,.16):env.glow_intensity=.16
+	if not is_equal_approx(env.glow_bloom,.003):env.glow_bloom=.003
 	if quality.occlusion and env.ssao_enabled:
 		env.ssao_radius=.86
 		env.ssao_intensity=.69
