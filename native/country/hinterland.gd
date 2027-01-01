@@ -12,6 +12,7 @@ var count:=0
 var radius:=0.
 var dome:MeshInstance3D
 var old_far:=-1.
+var rift:Node3D
 
 func required(depth:float,urban_clip:float) -> bool:
 	# Start within the existing country prefetch band. Avoid a bare seam
@@ -64,10 +65,27 @@ func _load(pc:bool):
 			add_child(part)
 			layers.append(part)
 
+func _noctis(q:Vector2,active:int):
+	# The Noctis chart has no Section ground. Its replacement must also
+	# be present before the chart hand-off, while approaching from M-2.
+	var distance:=G.margin(q,3)
+	if not rift and distance<radius+160.:
+		rift=preload("../noctis_rift/rift.gd").new()
+		add_child(rift)
+		var c:Rect2=G.CITY[3]
+		ground.set_shader_parameter("rift_bounds",Vector4(c.position.x,c.position.y,c.end.x,c.end.y))
+	if rift:
+		if distance>radius+375.:
+			rift.queue_free()
+			rift=null
+			ground.set_shader_parameter("rift_bounds",Vector4.ZERO)
+		else: rift.sync(active==3)
+
 func update_range(q:Vector2,reach,depth:float):
 	var active:int=reach.frame
 	var far:float=reach.city.horizon.radius
 	if not required(depth,far):
+		if rift: _noctis(q,active)
 		visible=false
 		return
 	if not dome: _load(reach.pc)
@@ -80,6 +98,7 @@ func update_range(q:Vector2,reach,depth:float):
 	visible=true
 	radius=3380. if reach.pc else 2240.
 	reach.city.scene.player.camera.far=radius
+	_noctis(q,active)
 	if previous==active and is_equal_approx(old_far,far) and q.distance_to(old)<155.: return
 	old_far=far
 	old=q

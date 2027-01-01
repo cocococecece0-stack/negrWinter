@@ -4,6 +4,8 @@ render_mode cull_disabled, shadows_disabled, diffuse_lambert, specular_disabled;
 // by integer coordinate: a 200 m relocation changes neither phase nor height.
 uniform sampler2D topography : filter_nearest,repeat_disable;
 uniform vec2 centre;
+uniform vec4 rift_bounds;
+varying vec2 station;
 uniform sampler2D divide : filter_linear, repeat_disable;
 
 vec4 elevation(ivec2 c,ivec2 lim) {
@@ -20,6 +22,7 @@ varying vec3 cover;
 varying float span;
 void vertex(){
 	vec2 site=centre+VERTEX.xz;
+	station=site;
 	ivec2 lim=textureSize(topography,0)-ivec2(1);
 	ivec2 cell=ivec2(round((site-vec2(-4950.,-2650.))/25.))+ivec2(38);
 	vec4 survey=elevation(cell,lim);
@@ -48,6 +51,8 @@ void vertex(){
 }
 void fragment(){
 	if(span<875.)discard;
+	// Only the live Noctis inset replaces the flat 25 m city samples.
+	if(all(greaterThanEqual(station,rift_bounds.xy)) && all(lessThan(station,rift_bounds.zw))) discard;
 	ALBEDO=cover;
 	ROUGHNESS=.94;
 }
