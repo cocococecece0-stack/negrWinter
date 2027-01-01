@@ -38,6 +38,7 @@ func install(fixture):
 	var fitted:=M.place(self,m.bake(),"BakeryService",14.)
 	lighting=preload("finishes.gd").bind(fixture.area)
 	lighting.set_shader_parameter("daylight",0.)
+	lighting.set_shader_parameter("bakery",true)
 	fitted.material_override=lighting
 	button=Node3D.new()
 	button.name="GroupSwitch"
@@ -162,7 +163,12 @@ func casework(m:M):
 		m.turn(Vector3(x,2.202,.978),[Vector2(.217,0),Vector2(.216,.016)],COPPER,M.METAL,24)
 
 func mug(m:M,at:Vector3,tone:Color):
+	var first:=m.vertices.size()
 	m.turn(at,[Vector2(.027,0),Vector2(.035,.012),Vector2(.043,.072),Vector2(.042,.078),Vector2(.038,.078),Vector2(.026,.011),Vector2(.001,.01)],tone,13,20)
+	# Subtle foot and inner glaze occlusion on the existing rings only.
+	for i in range(first,m.vertices.size()):
+		var h:=m.vertices[i].y-at.y
+		if h<.013:m.colors[i]=tone.darkened(.27 if h<.003 else .105)
 	for i in 10:
 		var a:=i*PI/10.
 		var b:=a+PI/10.

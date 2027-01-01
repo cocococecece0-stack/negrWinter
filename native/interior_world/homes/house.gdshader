@@ -19,6 +19,9 @@ uniform float reading = 1.;
 uniform float work = 0.;
 uniform float daylight = 1.;
 uniform int region = 0;
+uniform vec4 place=vec4(0.);
+uniform float top=-1.;
+uniform bool bakery=false;
 uniform int seals = -1; // -1 outside the leased attic
 uniform vec2 settle = vec2(1.474, 3.72);
 uniform vec2 tea = vec2(0.704, 2.063);
@@ -66,7 +69,16 @@ void fragment() {
 		}
 		vec3 ar=texture(timber_arm,st).rgb;
 		vec3 oak=texture(timber_diffuse,st).rgb;
-		dye*=clamp(vec3(.39)+oak*3.8,vec3(.28),vec3(1.75))*(1.-gap*.72);
+		if(kind==8.){
+			// Keep the measured grain and plank joints. Applying a second
+			// saturated red stain to the scan clipped the sunlit boards.
+			float value=dot(oak,vec3(.29,.58,.13));
+			oak=mix(vec3(value),oak,.34);
+			dye*=clamp(.46+oak*(OUTPUT_IS_SRGB?1.28:2.65),vec3(.38),vec3(1.35));
+		}else{
+			dye*=clamp(vec3(.39)+oak*3.8,vec3(.28),vec3(1.75));
+		}
+		dye*=1.-gap*.72;
 		ao=ar.r*(1.-gap*.56);
 		rough=clamp(ar.g*.77+.13+gap*.28,.36,.86);
 		bump=texture(timber_nor_gl,st).rgb;
@@ -109,6 +121,22 @@ void fragment() {
 		ao=mix(1.,ar.r,detail);
 		rough=clamp(ar.g,.62,.93);
 		strength=detail;
+	}
+	// Only on the actual horizontal receiver. No floor decals, extra
+	// transparency or baked silhouette left behind by a moving item.
+	if(kind==7. && abs(room.y-top)<.0006 && place.z>0.){
+		vec2 q=(room.xz-place.xy)/place.zw;
+		float touch=1.-smoothstep(.48,1.94,dot(q,q));
+		if(region==2){
+			vec2 cup=vec2(abs(room.x-.695)-.155,room.z-.221);
+			touch=max(touch,1.-smoothstep(.00095,.00395,dot(cup,cup)));
+		}
+		dye*=1.-.39*touch;
+		ao*=1.-.52*touch;
+	}
+	if(bakery && kind==7. && abs(room.y-.9695)<.0006){
+		vec2 q=vec2(mod(room.x-1.106+.38,.76)-.38,room.z+2.347);
+		dye*=.56+.44*smoothstep(.0018,.0053,dot(q,q));
 	}
 	// Contact on the actual 10 x 8 m floor, including the shower threshold.
 	// No kitchen shadow in the vehicle bay or in the merchant galleries.

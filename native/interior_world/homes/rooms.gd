@@ -4,6 +4,16 @@ const Rest=preload("repose.gd")
 const Address=preload("addresses.gd")
 const EXIT=Vector3(2.58,0,7.29)
 const TABLE=Vector3(0,.80,0)
+const TOP=TABLE.y+.052
+# Local contact footprints of scanned Craft 06/30/39/51 at room scale.
+const PLACE=[Vector4(.69,-.04,.112,.103),Vector4(.76,-.04,.054,.079),
+	Vector4(.74,-.099,.081,.081),Vector4(.71,.02,.098,.098)]
+const TEA_Z=.221
+const WOOD=[Color("947b63"),Color("b7a28a"),Color("92694c"),Color("776050")]
+
+static func on_table(region:int)->Vector3:
+	var spot:Vector4=PLACE[region]
+	return Vector3(spot.x,TOP,spot.y)
 const DYES=[Color("486a68"),Color("47535c"),Color("668887"),Color("506177"),Color("785242"),Color("456260"),Color("775840"),Color("574953")]
 
 static func furnish(s,id:String):
@@ -22,7 +32,7 @@ static func furnish(s,id:String):
 	match id:
 		"panel","depot":
 			s.chair(0,Vector3(-1.45,0,1.98),-.68,.95,.47)
-			s.put(6,Vector3(.69,.854,-.04),-.75,.85)
+			s.put(6,on_table(0),-.75,.85)
 			if id=="panel":
 				s.put(1,Vector3(1.474,0,3.72),PI,.856)
 				s.put(5,Vector3(6.207,.931,6.963),.61,1.)
@@ -36,7 +46,7 @@ static func furnish(s,id:String):
 			s.put(27,Vector3(.03,2.335,.06),0.,1.)
 			s.put(24 if id=="studio" else 25,Vector3(3.68,0,.03),.25,.89,true)
 			s.chair(16,Vector3(-1.37,0,1.92),-.79,.93,.43)
-			s.put(30,Vector3(.76,.853,-.04),-.37,.91)
+			s.put(30,on_table(1),-.37,.91)
 			if id=="studio":
 				s.put(21,Vector3(5.41,0,6.11),.1,.97,true)
 				s.put(29,Vector3(6.99,.915,4.17),.2,.82)
@@ -47,7 +57,7 @@ static func furnish(s,id:String):
 			s.put(28,desk+Vector3(0,0,-.63),PI*.5,.93,true)
 		"canal","workshop":
 			s.chair(32,Vector3(-1.42,0,1.95),-.72,.85,.51)
-			s.put(39,Vector3(.74,.854,-.099),-.27,.75)
+			s.put(39,on_table(2),-.27,.75)
 			var top:float=s.put(36,Rest.TEA,0.,.86,true)
 			s.put(37,Rest.TEA+Vector3.UP*top,.045,.685)
 			if id=="workshop":
@@ -65,7 +75,7 @@ static func furnish(s,id:String):
 			s.bindery(Vector3.ZERO,1.)
 			var shelves:=Transform3D(Basis(Vector3.UP,PI),Vector3(5.67,0,6.91))
 			for j in s.volumes.size(): s.volumes[j]=shelves*s.volumes[j]
-			s.put(51,Vector3(.71,.854,.02),.27,.91)
+			s.put(51,on_table(3),.27,.91)
 			s.put(63,Vector3(1.18,0,2.036),.02,.73,true)
 			s.put(54,Vector3(6.97,0,.0),-PI*.5,.85,true)
 			s.put(53,Vector3(4.979,.921,5.145),-.052,.85)
@@ -81,7 +91,7 @@ static func build(r):
 	var material:=M.STONE if stone else M.PAINT
 	var floor_finish:=M.TILE if id in ["cell","depot"] else M.PARQUET
 	# Shell datum is the kitchen table. 10 x 8 m net between the four linings.
-	r.fixed(m,Vector3(2.5,-.099,3.35),Vector3(10.32,.198,8.32),Color("b28763"),floor_finish)
+	r.fixed(m,Vector3(2.5,-.099,3.35),Vector3(10.32,.198,8.32),WOOD[r.area],floor_finish)
 	r.fixed(m,Vector3(2.5,1.65,7.43),Vector3(10.32,3.30,.16),wall,material)
 	for x in [-2.58,7.58]:
 		r.fixed(m,Vector3(x,1.65,3.35),Vector3(.16,3.3,8.),wall,material)
@@ -126,10 +136,12 @@ static func build(r):
 	m.threshold(EXIT,PI,dye)
 	M.sign_at(r,EXIT+Vector3(0,1.61,-.089),PI,"НА ЛЕСТНИЦУ")
 	# The kitchen projection owns the cups and household actors. Respect its layout.
+	r.finish.set_shader_parameter("place",PLACE[r.area])
+	r.finish.set_shader_parameter("top",TOP)
 	m.box(TABLE,Vector3(1.98,.104,.80),Color("a7754a"),M.ASH)
 	for x in [-.87,.87]:
 		for z in [-.31,.31]: m.box(Vector3(x,.398,z),Vector3(.084,.796,.084),M.DARK,M.ASH)
-	r.solid(Vector3(0,.426,0),Vector3(1.97,.852,.793))
+	r.solid(Vector3(0,TOP*.5,0),Vector3(1.97,TOP,.793))
 	Rest.furnish(r,m,dye)
 	m.bed(Vector3(-1.32,0,6.012),dye,r.area)
 	r.solid(Vector3(-1.32,.407,6.012),Vector3(1.78,.814,2.15))
@@ -179,8 +191,8 @@ static func build(r):
 		for j in 11:
 			m.box(Vector3(-1.41+j*.51,2.59,-.56),Vector3(.023,.41,.026),M.GOLD,M.METAL)
 		for x in [.54,.85]:
-			m.turn(Vector3(x,.853,.221),[Vector2(.038,0),Vector2(.039,.015),Vector2(.072,.064),Vector2(.071,.071),Vector2(.066,.071),Vector2(.031,.016)],M.CREAM,M.PAINT)
-			m.taper(Vector3(x,.909,.221),.002,.058,.061,Color("864621"),M.GLASS,24)
+			m.turn(Vector3(x,TOP,TEA_Z),[Vector2(.038,0),Vector2(.039,.015),Vector2(.072,.064),Vector2(.071,.071),Vector2(.066,.071),Vector2(.031,.016)],M.CREAM,M.PAINT)
+			m.taper(Vector3(x,TOP+.056,TEA_Z),.002,.058,.061,Color("864621"),M.GLASS,24)
 	r.shell=M.place(r,m.bake(),"JoineryAndShell",0.)
 	r.shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
