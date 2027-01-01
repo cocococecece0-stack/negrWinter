@@ -9,7 +9,7 @@ const GT={
 	"key":"pacific","name":"Pacific GT","root":Root,
 	"track":.814,"front":-1.475,"rear":1.227,"radius":.328,
 	"hinge":Vector3(.875,.69,-.823),"width":1.29,
-	"column":Vector3(-.379,.891,-.403),"eye":Vector3(-.379,1.156,.069),
+	"column":Vector3(-.379,.874,-.425),"eye":Vector3(-.379,1.128,-.013),
 	"blade":Vector3(.31,.981,-.893),"slope":1.042,
 	"nose":Vector3(.66,.66,-2.10),"seat":Vector3(-.379,.228,.064),
 	"extent":Vector3(1.075,1.52,2.25),"mass":1580.,"drive":.28,"power":1.
@@ -39,6 +39,18 @@ func _read(far: bool):
 		parts[key] = kit[key]
 	for p: MeshInstance3D in donor.find_children("*","MeshInstance3D",true,false):
 		parts[str(p.name)]=p.mesh
+		if spec.key=="pacific" and p.name==&"Steer":
+			# Keep the grip solver, render mesh and dashboard in one frame.
+			# No edits to shared imported surfaces or vehicle colliders.
+			var rim:=ArrayMesh.new()
+			for i in p.mesh.get_surface_count():
+				var buffers:Array=p.mesh.surface_get_arrays(i)
+				var vertices:PackedVector3Array=buffers[Mesh.ARRAY_VERTEX]
+				for j in vertices.size():vertices[j]*=.925
+				buffers[Mesh.ARRAY_VERTEX]=vertices
+				rim.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,buffers)
+				rim.surface_set_material(i,p.mesh.surface_get_material(i))
+			parts.Steer=rim
 	donor.free()
 
 func _part(label: String,finish: Material,owner_node: Node3D):
@@ -77,13 +89,7 @@ func set_far(value: bool):
 			m.get_parent().get_child(1).position.y = m.position.y
 	for group in car.blades+car.pedals+[car.gauge]: group.visible=not value
 
-func build(vehicle,model: Dictionary):
-	car=vehicle
-	spec=model
-	live=Node3D.new()
-	live.name="Chassis"
-	add_child(live)
-	_read(false)
+func _palette():
 	var mount: Array = MOUNTS[spec.key]
 	var dial:=Color(mount[4])
 	if spec.key=="pacific":dial=Color("eee3cc")
@@ -95,6 +101,16 @@ func build(vehicle,model: Dictionary):
 		cockpit_finish.set_shader_parameter("profile",1 if spec.key=="saloon" else 2)
 		lining=cockpit_finish
 	_maps(false)
+	if spec.has("trim_atlas"): lining=fabric
+
+func build(vehicle,model: Dictionary):
+	car=vehicle
+	spec=model
+	live=Node3D.new()
+	live.name="Chassis"
+	add_child(live)
+	_read(false)
+	_palette()
 	screen.shader = preload("res://assets/transport/road/fittings/rain.gdshader")
 	screen.set_shader_parameter("slope",spec.slope)
 	screen.set_shader_parameter("phase",0.)
@@ -168,6 +184,25 @@ func build(vehicle,model: Dictionary):
 	_part("Steer",cockpit_finish if cockpit_finish else car.rubber,car.column)
 	_instruments()
 	if spec.key=="courier": _hold()
+	# At initial construction the host has not installed its slot yet.
+	# A model switch creates a new visual coach, never a second controller.
+	_bind_appearance.call_deferred()
+
+func _bind_appearance():
+	if not is_inside_tree() or not is_instance_valid(car):return
+	var host:Node=car.get_parent()
+	while host and not host.get("causal"):host=host.get_parent()
+	if not host:return
+	var world=host.get("causal").world
+	var update:=_read_appearance.bind(world)
+	if not world.timeline_loaded.is_connected(update):world.timeline_loaded.connect(update)
+	_read_appearance(world)
+
+func _read_appearance(world):
+	if not is_inside_tree() or not is_instance_valid(world):return
+	var store=load("res://native/interface/equipment/appearance.gd")
+	var row:Dictionary=store.read(world).get("vehicles",{}).get(spec.key,store.Options.DEFAULT)
+	store.Options.apply(self,row)
 
 # Calibrated against the top of the centre stack, light lens and wheel
 # barrel of each donor. Offsets relative to steering column except optics.
@@ -176,7 +211,7 @@ const MOUNTS := {
 	"livery":[Vector3(.332,.12,-.159),Vector3(.565,.682,-2.534),-.37,"524643","ffc466"],
 	"porter":[Vector3(.315,.105,-.256),Vector3(.607,.88,-2.122),-.07,"435765","ffe797"],
 	"vector":[Vector3(.339,.108,-.109),Vector3(.706,.829,-2.071),-.57,"5e4755","ffca86"],
-	"pacific":[Vector3(.43,.141,-.244),Vector3(.655,.666,-2.005),-.62,"4b696c","ffbc69"],
+	"pacific":[Vector3(.43,.158,-.222),Vector3(.655,.666,-2.005),-.62,"4b696c","ffbc69"],
 	"saloon":[Vector3(.436,.088,-.363),Vector3(.659,.681,-2.196),-.7,"69534a","ffdb9c"],
 	"courier":[Vector3(.445,.15,-.263),Vector3(.722,.876,-2.616),-.19,"476783","bdedca"],
 	"country":[Vector3(.43,.224,-.257),Vector3(.789,.892,-1.894),-.62,"6b533f","ffb782"]
@@ -236,7 +271,7 @@ func _maps(far: bool):
 # Pad drop from seated hips, projection forward of column, lateral knee pole.
 # Measured against each Trim, in metres except the dimensionless pole.
 const FOOTWELL:={
-	"pacific":Vector3(.108,.56,.58), "saloon":Vector3(.064,.46,.67),
+	"pacific":Vector3(.108,.538,.58), "saloon":Vector3(.064,.46,.67),
 	"courier":Vector3(.306,.22,.58), "country":Vector3(.126,.50,.58),
 	"swiftlet":Vector3(.162,.10,.58), "livery":Vector3(.048,.26,1.),
 	"porter":Vector3(.064,.36,1.), "vector":Vector3(.048,.28,1.),

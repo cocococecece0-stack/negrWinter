@@ -206,6 +206,12 @@ func zoom(f:float):
 	if not pose():distance=previous
 
 func handle(e:InputEvent)->bool:
+	# A button over the live image (for example, the cabin switch) owns
+	# its touch before orbit starts, including the matching cancellation.
+	if e is InputEventScreenTouch and fingers.has(e.index):return super(e)
+	if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed:
+		for b in items.values():
+			if b.get_global_rect().has_point(e.position):return super(e)
 	if e is InputEventScreenTouch:
 		if e.pressed and not e.canceled and inspect_rect.has_point(e.position) and leased:
 			if orbit_fingers.size()<2:orbit_fingers[e.index]=e.position
