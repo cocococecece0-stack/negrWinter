@@ -36,11 +36,13 @@ var direct_entry:=false
 var departure:=-1
 var field_scene:PackedScene
 var back:Button
+var plate_deadline:=0
 var fresh_entry:=false
 var title_mode:=false
 
 func show_title():
 	phase=Phase.LINK_TITLE
+	plate_deadline=0
 	linker.begin(Linker.Order.TITLE)
 	Trail.mark("title_link")
 
@@ -50,6 +52,11 @@ func _title_step():
 	if result!=OK:
 		_fail(result)
 		return
+	# Only a tiny verified-format pair can feed this scene. A slow disk,
+	# a missing key or a large v2 library must never gate the bundled title.
+	if delivery.store.state=="verify" and delivery.store.candidate.get("plates",false):
+		if not plate_deadline:plate_deadline=Time.get_ticks_msec()+85
+		if Time.get_ticks_msec()<plate_deadline:return
 	phase=Phase.MENU
 	$Graphite.hide()
 	$Compass.hide()

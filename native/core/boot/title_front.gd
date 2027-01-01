@@ -38,6 +38,8 @@ func _ready():
         # the startup PackedScene closure and no dependency on gameplay.
         preview_world=load("res://native/core/boot/title_preview.gd").new()
         preview_world.name="TitleScenicSet"
+        if shell and shell.delivery:
+            preview_world.plates=preload("../packs/plates.gd").pair(shell.delivery.store)
         add_child(preview_world)
     background=ColorRect.new()
     background.color=Color.TRANSPARENT

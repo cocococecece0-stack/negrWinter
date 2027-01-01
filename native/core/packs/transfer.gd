@@ -57,7 +57,8 @@ func queue(root:String,verified:Dictionary) -> bool:
 	if FileAccess.file_exists(target):
 		if _length(target)!=row.bytes: return fail("damaged_cache")
 		return _verify(target)
-	etag=FileAccess.get_file_as_string(part+".etag") if FileAccess.file_exists(part+".etag") else ""
+	var tag_file:=part+".etag"
+	etag=FileAccess.get_file_as_string(tag_file) if FileAccess.file_exists(tag_file) and _length(tag_file)<=128 else ""
 	received=_length(part)
 	if received>row.bytes or not _strong(etag):
 		received=0
