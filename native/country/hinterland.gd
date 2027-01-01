@@ -13,6 +13,10 @@ var radius:=0.
 var dome:MeshInstance3D
 var old_far:=-1.
 var rift:Node3D
+var rift_profile:=preload("../noctis_rift/profile.gd").new()
+
+func _exit_tree():
+	rift_profile.collect(true)
 
 func required(depth:float,urban_clip:float) -> bool:
 	# Start within the existing country prefetch band. Avoid a bare seam
@@ -69,6 +73,9 @@ func _noctis(q:Vector2,reach):
 	# The Noctis chart has no Section ground. Its replacement must also
 	# be present before the chart hand-off, while approaching from M-2.
 	var distance:=G.margin(q,3)
+	if not rift and distance<radius+580. and distance>=radius+160. and reach.land:
+		rift_profile.prefetch()
+	rift_profile.collect(distance<radius+160.)
 	if not rift and distance<radius+160. and reach.land:
 		rift=preload("../noctis_rift/rift.gd").new()
 		# Keep Section and the inset on one set of scans, shift and weather.

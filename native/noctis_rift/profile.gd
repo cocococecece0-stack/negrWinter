@@ -11,11 +11,33 @@ const NZ:=100
 const ROW:=NX+1
 static var _cache:ArrayMesh
 
+# On the overland approach do the shaping on a worker before the rift
+# enters the camera range. Only packed arrays cross the thread boundary.
+var _task:=-1
+var _result:Array
+
+func _prepare(data:Array):
+	_result=arrays(data)
+
+func prefetch():
+	if _cache or _task>=0: return
+	G.prepare()
+	var source:=load(SEED_MESH) as ArrayMesh
+	_task=WorkerThreadPool.add_task(_prepare.bind(source.surface_get_arrays(0)),false,"Noctis rock profile")
+
+func collect(block:bool):
+	if _task<0 or (not block and not WorkerThreadPool.is_task_completed(_task)): return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task=-1
+	if not _cache: _cache=upload(_result)
+	_result.clear()
+
+
 static func mesh()->ArrayMesh:
 	if not _cache:
 		G.prepare()
 		var source:=load(SEED_MESH) as ArrayMesh
-		_cache=build(source.surface_get_arrays(0))
+		_cache=upload(arrays(source.surface_get_arrays(0)))
 	return _cache
 
 # An oblique outcrop fades along its strike, rather than extruding a
@@ -87,7 +109,7 @@ static func boundary(q:Vector2)->Vector3:
 	if q.y!=v: return (grade(u,v)+grade(u,v+5)).normalized()
 	return grade(u,v)
 
-static func build(data:Array)->ArrayMesh:
+static func arrays(data:Array)->Array:
 	var points:PackedVector3Array=data[Mesh.ARRAY_VERTEX].duplicate()
 	var normals:PackedVector3Array=data[Mesh.ARRAY_NORMAL]
 	var codes:PackedColorArray=data[Mesh.ARRAY_COLOR]
@@ -117,7 +139,7 @@ static func build(data:Array)->ArrayMesh:
 	# Erode isolated spurs left by the intersection of the two beds.
 	# Relax only moved vertices; never resample the abutments or slots.
 	var original:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
-	for pass_index in 4:
+	for _pass in 4:
 		var prev:=points.duplicate()
 		for j in range(2,NZ-1):
 			for i in range(2,NX-1):
@@ -139,8 +161,11 @@ static func build(data:Array)->ArrayMesh:
 	data[Mesh.ARRAY_COLOR]=codes
 	data[Mesh.ARRAY_TEX_UV]=uv
 	data[Mesh.ARRAY_NORMAL]=normals
+	return [data,{1.75:coarse(points,2),5.5:coarse(points,4)}]
+
+static func upload(buffers:Array)->ArrayMesh:
 	var result:=ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{1.75:coarse(points,2),5.5:coarse(points,4)})
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,buffers[0],[],buffers[1])
 	return result
 
 static func coarse(points:PackedVector3Array,step:int)->PackedInt32Array:

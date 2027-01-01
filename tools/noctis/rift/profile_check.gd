@@ -63,6 +63,10 @@ func level(index:PackedInt32Array):
 func _initialize():
 	G.prepare()
 	var start:=Time.get_ticks_usec()
+	var job:=P.new()
+	job.prefetch()
+	job.collect(true)
+	assert(job._task==-1 and P._cache!=null)
 	var result:=P.mesh()
 	var cold:=Time.get_ticks_usec()-start
 	assert(P.mesh()==result)
@@ -97,11 +101,17 @@ func _initialize():
 	for step in [2,4]: level(P.coarse(points,step))
 	level(data[Mesh.ARRAY_INDEX])
 	print("N8_BANK changed=",changed," rim=",rim.size()," grade_error=",crease," max_rise=",steepest," cold_us=",cold)
-	assert(P.build(seed_data)._surfaces==result._surfaces)
+	assert(P.upload(P.arrays(seed_data))._surfaces==result._surfaces)
+	var digest:=HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(var_to_bytes(result._surfaces))
+	print("N8_PROFILE_SURFACES ",digest.finish().hex_encode())
 	var out:=OS.get_environment("PROFILE_OUT")
 	if out:
 		assert(out.is_absolute_path() and out.ends_with(".res") and not ProjectSettings.localize_path(out).begins_with("res://"))
 		assert(ResourceSaver.save(result,out,ResourceSaver.FLAG_COMPRESS)==OK)
+		var stored:=ResourceLoader.load(out,"",ResourceLoader.CACHE_MODE_IGNORE) as ArrayMesh
+		assert(stored._surfaces==result._surfaces)
 		print("N8_BAKED sha256=",FileAccess.get_sha256(out)," bytes=",FileAccess.get_file_as_bytes(out).size())
 	print("N8_PROFILE_PASS")
 	quit()
