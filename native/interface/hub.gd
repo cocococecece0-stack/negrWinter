@@ -69,7 +69,7 @@ func _ready():
 	hide()
 	O.load_once()
 	O.Diagnostics.mark("field_ui" if field else "atlas_ui")
-	if field: O.prepare_field(get_viewport())
+	if field: O.prepare_mobile(get_viewport())
 	theme=preload("theme/graphite.gd").make(O.values.contrast,O.values.text_scale)
 	background=ColorRect.new()
 	background.color=Color("121417ee")

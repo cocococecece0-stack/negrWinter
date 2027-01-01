@@ -66,6 +66,7 @@ func start_game(resume:bool):
 	await wait_for(func():return shell.front and shell.phase==shell.Phase.MENU)
 	var front=shell.front
 	print("BOOT record=",front.active_record.state," root=",root.size," canvas=",root.get_visible_rect().size)
+	check_balance()
 	if "--settings-check" in flags: await settings(front)
 	if resume:
 		assert(front.active_record.state=="ok")
@@ -97,7 +98,7 @@ func run():
 	point("init")
 	var resume:bool="--resume" in flags
 	await start_game(resume)
-	if scene.scene_file_path!="res://native/morozov_destructible_demo.tscn":
+	if scene.scene_file_path!=FIELD:
 		point("atlas")
 		check_balance()
 		var pad=scene.ui.touch

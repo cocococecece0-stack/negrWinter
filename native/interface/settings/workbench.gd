@@ -487,6 +487,7 @@ func save() -> bool:
 		return false
 	saved=draft.duplicate()
 	h.apply()
+	if boot_only(): O.prepare_mobile(get_viewport())
 	previous_scale=get_viewport().scaling_3d_scale
 	status="Сохранено"
 	return true

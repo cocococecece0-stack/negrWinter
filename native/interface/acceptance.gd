@@ -2,7 +2,7 @@ extends RefCounted
 ## Local release diagnostics. No gameplay saves, device identifiers or log text.
 ## The SceneTree owns callbacks. A second Hub or a sector swap cannot add a sampler.
 const JOURNAL := "user://startup-v1."
-const STAGES := ["ui_start","shell_ready","shell_tick","shell_draw","scenic_title_ready",
+const STAGES := ["ui_start","title_frame","shell_ready","shell_tick","shell_draw","scenic_title_ready",
 	"save_header","request","resource_ready","instantiate_start","instantiate_end",
 	"activation_start","activation_end","interactive_ready","blocked","field_request",
 	"field_load_start","field_loaded","field_instantiated","field_mount","field_failed",
@@ -30,6 +30,11 @@ static var profile := ""
 static var data := [[], [], []]
 static var index := 0
 static var estimated_peak := 0
+static var near_peak := 0
+static var last_boot := ""
+static var last_sample := 0
+static var last_calls := 0
+static var paused := false
 
 class Counter extends Logger:
 	var guard := Mutex.new()
@@ -73,9 +78,32 @@ static func start():
 		RenderingServer.frame_post_draw.connect(_drawn)
 		sampled=true
 	mark("ui_start")
+	_watch_shell()
+	tree.scene_changed.connect(_watch_shell)
+
+static func _watch_shell():
+	var scene:Node=(Engine.get_main_loop() as SceneTree).current_scene
+	if not scene or scene.scene_file_path!="res://native/core/boot/BootShell.tscn": return
+	if not scene.is_connected("progress",_progress):
+		last_boot=""
+		if sampled: pending="title_frame"
+		scene.connect("progress",_progress)
+		scene.connect("interactive_ready",_interactive)
+
+static func _interactive(_scene:Node):
+	mark("interactive_ready")
+
+static func _progress(dto:Dictionary):
+	# Use state only. Do not persist the header, URL, location, slot or path.
+	var stage:String={"preparing":"request","failed":"blocked","error":"blocked"}.get(dto.get("state",""),"")
+	if dto.has("allowed"): stage="save_header" if dto.allowed else "blocked"
+	if stage!="" and stage!=last_boot:
+		last_boot=stage
+		mark(stage)
 
 static func mark(stage:String):
 	if stage not in STAGES: return
+	if running and stage in ["interactive_ready","request"] and stages and stages.back().get_slice(" ",1)==stage: return
 	if not running:
 		start()
 		if stage=="ui_start": return
@@ -83,7 +111,9 @@ static func mark(stage:String):
 	if stages.size()>=20: stages.pop_front()
 	stages.append("%d %s %d" % [Time.get_ticks_msec(),stage,OS.get_static_memory_peak_usage()])
 	if stage in ["field_request","field_failed","blocked","suspend","shutdown"]: pending=""
-	if stage in ["resume","suspend"]: last_us=0 # exclude time spent in the background
+	if stage in ["resume","suspend"]:
+		paused=stage=="suspend"
+		last_us=0
 	_write(stage)
 
 static func applied(field:bool,quality:int,sun:DirectionalLight3D,flakes:Node3D):
@@ -104,7 +134,13 @@ static func _drawn():
 		mark(done)
 
 static func _tick():
+	if paused: return
 	var now:=Time.get_ticks_usec()
+	if sampled and now>=last_sample:
+		last_sample=now+500000
+		near_peak=maxi(near_peak,OS.get_static_memory_usage())
+		last_calls=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		estimated_peak=maxi(estimated_peak,int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)))
 	if last_us:
 		var gap:=now-last_us
 		peak_us=maxi(peak_us,gap)
@@ -146,7 +182,8 @@ static func _warnings() -> String:
 		var late:=samples.filter(func(x):return x>budget*1.05).size()
 		if late>samples.size()*.05:
 			warnings.append(["цикл","CPU","GPU"][k]+" вне бюджета +5%")
-	if OS.get_static_memory_peak_usage()>536870912: warnings.append("Godot >512 МиБ")
+	if last_calls>450: warnings.append("отрисовок >450")
+	if max(OS.get_static_memory_peak_usage(),near_peak)>536870912: warnings.append("Godot >512 МиБ")
 	return "Пороги · "+(", ".join(warnings) if warnings else "без превышений в доступных данных")
 
 static func _bytes(value:int) -> String:
@@ -157,6 +194,11 @@ static func _snapshot() -> String:
 	var counts:=errors.snapshot()
 	var video:=int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 	estimated_peak=maxi(estimated_peak,video)
+	var graphics:="Данные отрисовки недоступны"
+	if sampled:
+		graphics="Примитивы %d · вызовы %d · компиляции при отрисовке %d"%[
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),last_calls,
+			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))]
 	var engine:=Engine.get_version_info()
 	var renderer:="headless" if not sampled else RenderingServer.get_current_rendering_method()
 	var mode:=" · fixed step" if "--fixed-fps" in OS.get_cmdline_args() or "--fixed-step-test" in OS.get_cmdline_user_args() else ""
@@ -168,8 +210,8 @@ static func _snapshot() -> String:
 		"Главный цикл   "+_stats(0),
 		"Рендер CPU   "+_stats(1)+"   GPU   "+_stats(2),
 		"Бюджет %.1f мс · пауз ≥100 мс %d · максимум %.1f мс"%[1000./(60 if Engine.max_fps==60 else 30),slow,peak_us*.001],
-		_warnings(),
-		"Godot байт %s · пик %s"%[_bytes(OS.get_static_memory_usage()),_bytes(OS.get_static_memory_peak_usage())],
+		graphics,_warnings(),
+		"Godot байт %s · пик %s"%[_bytes(OS.get_static_memory_usage()),_bytes(maxi(OS.get_static_memory_peak_usage(),near_peak))],
 		"Видео, оценка байт %s · пик выборки %s"%[str(video) if video else "н/д",str(estimated_peak) if estimated_peak else "н/д"],
 		"Память процесса и температура не измерены.",
 		"Ошибки %d · предупреждения %d · скрипт %d · шейдер %d"%counts,

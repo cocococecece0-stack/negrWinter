@@ -45,6 +45,12 @@ static func load_once():
 		if values.fps==0 and values.render==0 and values.shadow==0 and values.shadow_grade==1:
 			preset(values,0)
 			values.quality=-1
+	# The scenic title calls load_once before building its 3D set. Apply the
+	# mobile draw buffer now, not after entering the first playable scene.
+	var tree:=Engine.get_main_loop() as SceneTree
+	if tree and tree.root and Profile.mobile():
+		prepare_mobile(tree.root)
+		if values.fps!=0: Engine.max_fps=RATE[values.fps]
 	if (have or legacy) and cfg.get_value("ui","schema",0)!=2:
 		if not persist(): push_warning("Настройки доступны до закрытия игры")
 
@@ -106,7 +112,7 @@ static func apply_buffer(viewport:Viewport,quality:int,spec:Dictionary):
 	viewport.msaa_3d=Viewport.MSAA_DISABLED if Profile.mobile() and quality==QUALITY.SHARP else spec.msaa
 	viewport.scaling_3d_scale=float(spec.scale)*RES[values.render]
 
-static func prepare_field(viewport:Viewport):
+static func prepare_mobile(viewport:Viewport):
 	if not Profile.mobile(): return
 	var quality:int=Profile.selected() if values.quality<0 else values.quality
 	apply_buffer(viewport,quality,QUALITY.new().preset(quality,true,RenderingServer.get_current_rendering_method()))

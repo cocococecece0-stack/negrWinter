@@ -75,6 +75,10 @@ def main():
                 for required in ["ENTRY field_live","ENTRY exit"]+(["W9S7_SETTINGS_PASS"] if "--settings-check" in extra else []):
                     if required not in content and result["status"]=="pass":
                         result["status"]="missing "+required
+            # Capture only our bounded numeric marker, including on timeout.
+            for snap in Path(home).rglob("startup-v1.[01]"):
+                if not snap.is_symlink() and snap.stat().st_size<=8192:
+                    (out/(name+"-"+snap.name+".json")).write_bytes(snap.read_bytes())
             summary["runs"].append(result)
             (out/"entry.json").write_text(json.dumps(summary,indent=2)+"\n")
             print(name,result["status"],result["exit"],result["seconds"],flush=True)
