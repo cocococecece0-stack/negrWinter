@@ -41,6 +41,17 @@ func build(area: int, arcade: bool, variant: int) -> Mesh:
 		preload("res://native/urban_art/downtown.gd").portico(m,area,style,head,arcade)
 		Profile.course(m,head+.34,10.04,.48,trim,Kit.METAL)
 		m.jamb(Vector3(0,head,.18),Vector3(20.,.62,.41),RAIL,Kit.METAL)
+		# Recessed light coves in the four retail orders. They sit high in
+		# the existing arcade and leave the moving entrance leaves alone.
+		m.fine_detail=true
+		var offset:=4.94 if style%2 else -4.94
+		var count:=4 if area==2 else 3
+		for j in count:
+			var at:=Vector3(offset+(j-(count-1)*.5)*1.37,head-.247,.681)
+			m.jamb(at,Vector3(1.32,.14,.871),RAIL,Kit.METAL)
+			m.box(at+Vector3(0,-.076,.23),Vector3(1.13,.018,.27),LAMP,Kit.LIGHT)
+			m.jamb(at+Vector3(0,.032,.457),Vector3(1.315,.038,.07),trim,Kit.METAL)
+		m.fine_detail=false
 		var width := 4. if style==1 else 2.86
 		var center := (style%3-1)*4.62
 		if not arcade:

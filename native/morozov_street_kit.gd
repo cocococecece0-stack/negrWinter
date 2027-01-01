@@ -62,6 +62,9 @@ static func station(body: Node3D, origin: Vector3, district: int, enamel: Color)
 	for s in [-1.,1.]:
 		m.beam(Vector3(3.29*s,3.146,-2.98),Vector3(3.29*s,3.146,3.28),.093,.085,IRON)
 	m.fine_detail = false
+	m.fine_detail = true
+	preload("res://native/world/streets/north.gd").shelter(m,district,enamel)
+	m.fine_detail = false
 	var node := Kit.place(body,m.bake(),"WaitingRoom",78.)
 	node.transform = Transform3D(Basis(Vector3.UP,-side*PI*.5),origin)
 	preload("res://native/morozov_props/transit.gd").waiting(node,district)

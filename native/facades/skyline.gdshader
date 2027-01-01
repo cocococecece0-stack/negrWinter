@@ -22,7 +22,12 @@ void fragment() {
 	if(abs(outward.y)>.5) masonry = vec3(.115,.143,.146);
 	if(opening.x==0.) masonry = vec3(.079,.095,.109);
 	float aspect = clamp(dot(outward,vec3(-.23,.37,.17))+.54,.22,.9);
-	vec3 glow = lamp_tint(light.y)*mix(.32,light.x,resolve);
+	// Keep a coherent run of rooms along each office or workshop floor
+	// when the near timber bays collapse to their projected apertures.
+	float row = fract(floor(bay.y)*.618+lot*13.);
+	float lintel = (1.-smoothstep(.034,.12,abs(fract(bay.y)-.91)))*resolve;
+	masonry *= (1.-.24*lintel)*mix(.92,1.056,row);
+	vec3 glow = lamp_tint(light.y)*mix(.275,light.x,resolve)*(.68+.36*row);
 	if (resolve>.08 && light.x>.025 && night && area>.01) {
 		float layer = 8.+floor(7.99*fract(light.y*7.14+lot));
 		vec2 st = (fract(bay)-vec2(.5,.536))*vec2(.412,-.386)/max(opening,vec2(.06))+.5;

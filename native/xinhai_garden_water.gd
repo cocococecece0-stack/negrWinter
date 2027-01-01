@@ -57,6 +57,16 @@ func _bridge(x: float, z: float):
 		fine_detail = false
 	for s: float in [-1.,1.]:
 		var q := p+Vector3(.79*s,0,0)
+		# Planked returns fastened along the outside of the existing planters.
+		# Keep the full .94 m central route clear.
+		box(q+Vector3(0,.855,0),Vector3(.157,.085,3.32),TEAK,ASH)
+		fine_detail=true
+		for j in 4:
+			var foot:=q+Vector3(0,.893,(j-1.5)*.767)
+			for hand:float in [-1.,1.]:
+				beam(foot+Vector3(0,0,.186*hand),foot+Vector3(0,.149,0),.042,.042,VERMILION,ASH)
+				beam(foot+Vector3(0,.148,0),foot+Vector3(0,.152,.266*hand),.046,.046,TEAK,ASH)
+		fine_detail=false
 		for j in 5:
 			var at := q+Vector3(0,.846,(j-2)*.767)
 			taper(at,.42,.084,.073,MIST,STONE,6)

@@ -21,6 +21,8 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 	var paint: Color = Color("775a48") if lock else [RED,JADE,INK][variant]
 	for side in [-1.,1.]:
 		var x: float = side*4.12
+		preload("res://native/world/streets/river_craft.gd").dock(m,x,side)
+		preload("res://native/world/streets/river_craft.gd").spandrel(m,x,side,lock or variant==1)
 		# Short bronze returns tie each parapet to the quay across the
 		# 120 x 200 mm offset. Stay on the outside of the clear span.
 		for end: float in [-1.,1.]:
@@ -39,7 +41,15 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 			if lock:
 				m.strip(root+Vector3(.22*side,0,0),tip+Vector3(.22*side,0,0),.088,Vector3.RIGHT*side,BRASS.darkened(.27),Kit.METAL)
 				if k in [4,8,12]: preload("res://native/xinhai_quay_ref.gd").lantern(m,root+Vector3(side*.23,-.69,0),k==8,.81)
-			else: m.strip(root+Vector3(.22*side,0,0),tip+Vector3(.22*side,0,0),.088,Vector3.RIGHT*side,LAMP,Kit.LIGHT)
+			else:
+				# Timber wraps on the market and pavilion spans, bronze in the port.
+				var offset:=Vector3(.221*side,0,0)
+				m.strip(root+offset,tip+offset,.139,Vector3.RIGHT*side,
+					TEA if variant!=1 else BRASS.darkened(.21),Kit.ASH if variant!=1 else Kit.METAL)
+				if k%4==2:
+					var mid:=(root+tip)*.5+offset*1.06
+					var dash:=(tip-root).normalized()*.126
+					m.strip(mid-dash,mid+dash,.052,Vector3.RIGHT*side,LAMP,Kit.LIGHT)
 			m.fine_detail = true
 			# Flanged hangers follow the curve. Close bolts remain outside the walk.
 			var plate := root+Vector3(side*.208,0,0)
@@ -96,6 +106,7 @@ func _terrace(roof) -> ArrayMesh:
 	m.box(Vector3(0,3.35,0),Vector3(20,.32,4),JADE,Kit.PAINT)
 	m.box(Vector3(0,3.52,0),Vector3(20,.045,4),TEA,Kit.ASH)
 	for edge in [-1.,1.]:
+		preload("res://native/world/streets/river_craft.gd").gallery(m,edge)
 		for j in 5:
 			var foot := Vector3(-9.6+j*4.8,-.09,edge*1.77)
 			m.taper(foot,3.36,.195,.16,RED,Kit.PAINT,6)

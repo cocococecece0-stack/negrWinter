@@ -29,6 +29,19 @@ static func fit(r:P.Lot,key:Vector2i) -> Array:
 	var scale_y:=(r.extent.y-5.57)/30.
 	return [9+zone,Transform3D(basis.scaled_local(Vector3(span/20.,scale_y,1.)),seat)]
 
+# Close the glazed gables with single, outward-facing triangles.
+static func gable(m:K,a:Vector3,b:Vector3,c:Vector3):
+	var start:=m.vertices.size()
+	var normal:=(m.pose.basis*(b-a).cross(c-a)).normalized()
+	for pt:Vector3 in [a,b,c]:
+		m.vertices.append(m.pose*pt)
+		m.normals.append(normal)
+		m.colors.append(BLUE)
+		m.finishes.append(Vector2(K.GLASS,0.))
+	var tri:=PackedInt32Array([start,start+2,start+1])
+	m.indices.append_array(tri)
+	if m.lod_error>0. and not m.fine_detail: m.distant.append_array(tri)
+
 static func mesh(m:K,zone:int,lod:int):
 	var trim:Color=[BRONZE,PATINA,SAND,NICKEL][zone]
 	var mantle:Color=[Color("78828b"),Color("975946"),Color("728c81"),BLUE][zone]
@@ -44,7 +57,12 @@ static func mesh(m:K,zone:int,lod:int):
 		if zone==3: height+=[8.,4.5,.8][i]
 		var thick:=.6 if zone==0 else .32
 		if zone!=2 or i in [0,bays]:
-			m.box(Vector3(x,height*.5,reach*.43),Vector3(thick,height,reach),mantle,12 if zone==1 else K.METAL)
+			# Fins below the cornice have a solid wall on the fourth side.
+			# Keep a cap on the projecting end, even at roof level.
+			if zone in [1,2]:
+				m.jamb(Vector3(x,height*.5,reach*.43),Vector3(thick,height,reach),mantle,12 if zone==1 else K.METAL)
+			else:
+				m.box(Vector3(x,height*.5,reach*.43),Vector3(thick,height,reach),mantle,K.METAL)
 		if lod==2: continue
 		if zone in [0,3]:
 			var edge:=x+signf(x)*.42
@@ -70,6 +88,42 @@ static func mesh(m:K,zone:int,lod:int):
 		elif zone==2:
 			m.beam(Vector3(x,.18,.17),Vector3(x+1.51,3.95,1.37),.2,.29,trim)
 			m.beam(Vector3(x+width,.18,.17),Vector3(x+width-1.51,3.95,1.37),.2,.29,trim)
+	# Raised ventilation monitors and a recessed crown, modelled on all
+	# three cuts. No per-lot light, shadow draw, pole or roof trigger.
+	if zone==1:
+		for side:float in [-1.,1.]:
+			var end:=Vector3(side*5.38,31.22,-.91)
+			m.box(end,Vector3(3.91,2.61,1.87),mantle,12)
+			m.box(end+Vector3.UP*1.35,Vector3(4.09,.21,2.07),SAND,13)
+			if lod<2:
+				m.jamb(end+Vector3.BACK*.94,Vector3(3.09,1.63,.21),FRAME,K.METAL)
+				for i in (5 if not lod else 2):
+					m.jamb(end+Vector3(0,.63-i*(.31 if not lod else 1.21),1.095),Vector3(3.15,.126,.32),PATINA,K.METAL)
+	elif zone==2:
+		# Roof conservatory behind the third garden terrace.
+		var a:=Vector3(-5.7,30.,-2.03)
+		var b:=a+Vector3(0,2.94,.08)
+		var c:=a+Vector3(0,1.08,2.15)
+		var run:=Vector3.RIGHT*11.4
+		gable(m,a,c,b)
+		gable(m,a+run,b+run,c+run)
+		for q in [b,c]:
+			var above:Vector3=q+Vector3.RIGHT*11.4
+			if q==b: m.face(q,above,a+run,a,FRAME,K.METAL)
+			else: m.face(a,a+Vector3.RIGHT*11.4,above,q,BLUE,K.GLASS)
+		m.face(c,c+Vector3.RIGHT*11.4,b+Vector3.RIGHT*11.4,b,BLUE,K.GLASS)
+		if lod<2:
+			for i in 7:
+				var shift:=Vector3.RIGHT*1.90*i
+				m.beam(c+shift,b+shift,.124,.149,PATINA)
+	elif zone==3:
+		m.beam(Vector3(-8.98,37.8,1.),Vector3(8.96,30.62,1.),.54,.72,NICKEL)
+		if lod<2:
+			m.beam(Vector3(-9.,30.3,.6),Vector3(-.18,34.16,.6),.29,.32,FRAME)
+	elif lod<2:
+		for side:float in [-1.,1.]:
+			var start:=Vector3(3.04*side,35.12,.7)
+			m.beam(start,start+Vector3(5.91*side,-4.18,0),.39,.49,BRONZE)
 	if zone in [0,3]:
 		var base:=3.6 if zone==0 else 6.
 		var x:float=0. if zone==0 else -5.4
