@@ -1,5 +1,6 @@
 extends Resource
 ## Visual-only candidate factory. Each attachment shares its owner's skeleton.
+const FollowThrough = preload("res://native/human_v3/follow_through.gd")
 const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
 const SKINS = "res://assets/skins/v4/"
 const BODY = "res://assets/characters/hero_v4/"
@@ -70,6 +71,10 @@ func _add_piece(skeleton: Skeleton3D, path: String, atlas: ShaderMaterial, tier:
 	var donor = load(path+".glb").instantiate()
 	for piece in donor.find_children("*","MeshInstance3D",true,false):
 		_dress(piece,atlas,tier)
+		# The existing transfer reparents just the meshes. Install after that
+		# transfer, once per live rig. Inventory previews have no driver.
+		if tier!="far" and piece.name==&"Gloves":
+			piece.tree_entered.connect(FollowThrough.install.bind(weakref(piece)),CONNECT_DEFERRED)
 		piece.owner=null
 		piece.get_parent().remove_child(piece)
 		skeleton.add_child(piece)
