@@ -41,7 +41,7 @@ static func read(cfg: ConfigFile, path := RUN) -> Error:
 		var text := FileAccess.get_file_as_string(candidate)
 		if _future(text): return ERR_FILE_UNRECOGNIZED
 		if not _valid(text): continue
-		if suffix==".tmp" and DirAccess.rename_absolute(candidate,path)!=OK:
+		if suffix==".tmp" and Atomic.promote_verified(path)!=OK:
 			return ERR_FILE_CANT_WRITE
 		cfg.clear()
 		return cfg.parse(text)

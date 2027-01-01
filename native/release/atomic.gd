@@ -43,3 +43,16 @@ static func store(path: String, text: String, previous: String, observer := Call
 	err = DirAccess.rename_absolute(path + ".tmp", path)
 	if err==OK and observer.is_valid(): observer.call("commit")
 	return err
+
+# Only after the caller has rejected both predecessors and validated the temp.
+# Retain one forensic copy of the damaged primary, including non-text bytes.
+static func promote_verified(path:String)->Error:
+	if FileAccess.file_exists(path) and not FileAccess.file_exists(path+".damaged"):
+		var copy:=path+".damaged.tmp"
+		var result:=DirAccess.copy_absolute(path,copy)
+		if result!=OK: return result
+		var digest:=FileAccess.get_sha256(path)
+		if digest.is_empty() or FileAccess.get_sha256(copy)!=digest: return ERR_FILE_CORRUPT
+		result=DirAccess.rename_absolute(copy,path+".damaged")
+		if result!=OK: return result
+	return DirAccess.rename_absolute(path+".tmp",path)

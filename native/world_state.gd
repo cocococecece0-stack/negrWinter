@@ -317,7 +317,7 @@ func load_world() -> bool:
 		recovered_backup = not parsed.is_empty()
 	if parsed.is_empty() and not incompatible_slot:
 		parsed = _read_valid_save(path+".tmp",validated)
-		if not parsed.is_empty() and (FileAccess.file_exists(path) or DirAccess.rename_absolute(path+".tmp",path)!=OK):
+		if not parsed.is_empty() and Atomic.promote_verified(path)!=OK:
 			save_failed = true
 			return false
 	if parsed.is_empty(): return false
