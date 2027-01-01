@@ -42,14 +42,35 @@ static func sign_at(parent,at:Vector3,yaw:float,text:String,width:=.80):
 	parent.add_child(label)
 
 # Closed annular profiles with rolled lips. All coordinates are in metres.
+# Reuse one unit rim per resolution. The closing spoke is bit-identical
+# to the first. Round pottery keeps a sharp lip and smooth radial sides.
+static var rims:={}
 func turn(at:Vector3,rings:Array,dye:Color,kind:int,n:=20):
+	if not rims.has(n):
+		var circle:=PackedVector3Array()
+		for i in n:circle.append(Vector3(cos(TAU*i/n),0,sin(TAU*i/n)))
+		circle.append(circle[0])
+		rims[n]=circle
+	var spokes:PackedVector3Array=rims[n]
+	var ceramic:=kind==13 or kind==PAINT
 	for j in rings.size()-1:
 		var a:Vector2=rings[j]
 		var b:Vector2=rings[j+1]
+		var slope:=(b-a).normalized()
+		var rounded:=ceramic and absf(slope.y)>.14 and n>=12
+		var y0:=at+Vector3.UP*a.y
+		var y1:=at+Vector3.UP*b.y
 		for i in n:
-			var u:=Vector3(cos(TAU*i/n),0,sin(TAU*i/n))
-			var v:=Vector3(cos(TAU*(i+1)/n),0,sin(TAU*(i+1)/n))
-			face(at+u*a.x+Vector3.UP*a.y,at+u*b.x+Vector3.UP*b.y,at+v*b.x+Vector3.UP*b.y,at+v*a.x+Vector3.UP*a.y,dye,kind)
+			var u:=spokes[i]
+			var v:=spokes[i+1]
+			face(y0+u*a.x,y1+u*b.x,y1+v*b.x,y0+v*a.x,dye,kind)
+			if rounded:
+				var left:=pose.basis*(u*slope.y-Vector3.UP*slope.x)
+				var right:=pose.basis*(v*slope.y-Vector3.UP*slope.x)
+				normals[-4]=left
+				normals[-3]=left
+				normals[-2]=right
+				normals[-1]=right
 
 # Superelliptic upholstery. Avoid UV poles with tiny end rings.
 func cushion(at:Vector3,size:Vector3,dye:Color,tilt:=0.):

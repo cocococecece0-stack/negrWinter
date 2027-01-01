@@ -6,6 +6,7 @@ uniform float vapour = 0.;
 uniform float sky_fill = 1.;
 uniform float circuit = 0.;
 uniform float slide = 0.;
+uniform float shower = 0.;
 uniform bool bay_window = false;
 uniform sampler2D tile : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 eye;
@@ -27,7 +28,10 @@ void fragment() {
 	vec2 u=(t.z<=hit ? p.xy : (t.x<=hit ? p.zy : p.xz));
 	float blur=.008+.058*vapour;
 	vec2 seams=abs(fract(u*2.5+.5)-.5);
-	float lines=smoothstep(.002,.016+blur,min(seams.x,seams.y));
+	vec2 footprint=max(fwidth(u)*2.5,vec2(.002));
+	vec2 lines_uv=1.-smoothstep(vec2(.002),.016+blur+footprint,seams);
+	lines_uv*=.022/(.022+footprint);
+	float lines=1.-max(lines_uv.x,lines_uv.y);
 	vec3 wall=(vec3(.20,.18,.155)+.23*texture(tile,u*.68,vapour*3.).rgb)*(.79+.21*lines);
 	if (hit==t.z && bay_window) {
 		vec2 w=p.xy-vec2(6.04,1.90);
@@ -53,7 +57,14 @@ void fragment() {
 	float lamp=exp(-fade.x*15.);
 	float bevel=1.-smoothstep(.001,.009,min(fade.x,fade.y));
 	wall=mix(wall,vec3(.50,.57,.51),.39*bevel);
+	// The real shower rail, lit strip and hot spray feed this room-space
+	// approximation. No second camera, scene texture or reflection atlas.
+	if(shower>.0 && rail.y<2.13 && rail.y>.01 && abs(rail.x-6.921)<.33){
+		float jet=1.-smoothstep(.035,.245+.04*(2.13-rail.y),abs(rail.x-6.921));
+		wall=mix(wall,vec3(.42,.51,.53),jet*(.14+.046*sin(TIME*15.+rail.y*19.)));
+	}
 	float fog=vapour*(.31+.19*texture(tile,m*.93).r+.31*smoothstep(0.,.46,-m.y));
+	fog*=1.-.46*lamp;
 	vec3 silver=wall*(vec3(.54,.61,.65)+circuit*vec3(.66,.52,.36));
 	ALBEDO=mix(silver,vec3(.48,.50,.46),fog)+vec3(1.,.84,.65)*lamp*(.034+.22*circuit);
 }

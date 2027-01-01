@@ -32,19 +32,26 @@ func bind(owner:Node3D,p):
 	if p:
 		if not p.shoulder:
 			p.shoulder=preload("res://native/living/shoulder.gd").new()
+			p.shoulder.actor.bind_direct=true
 			p.add_child(p.shoulder)
 		actor=p.shoulder.actor
 		actor.reparent(parent)
 	else:
 		actor=Walker.new()
 		actor.is_player=true
+		actor.bind_direct=true
 		actor.setup(Color("46515a"),16,"Winter")
 		parent.add_child(actor)
 	actor.set_meta("driven_v4",true)
 	actor.scale=Vector3.ONE
 	actor.set_process(false)
 	tier="mobile" if actor.mobile else "pc"
-	change("frost" if p else "aviator",{})
+	if not change("frost" if p else "aviator",{}):
+		actor._lod("mobile",true)
+		mapped=actor.joints
+		parts=[actor.garment]
+		lower=actor.garment
+		failed=true
 
 func change(key:String,changes:Dictionary)->bool:
 	if not Looks.Catalog.outfits.has(key):return false
