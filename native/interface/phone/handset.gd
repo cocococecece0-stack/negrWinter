@@ -124,8 +124,30 @@ func portrait_label(copy:String,r:Rect2,px:int,tint:=T.PAPER,center:=false)->Lab
 	if center: line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	return line
 
+# Original handset-specific solid pictograms. Cache the seven small textures
+# once, without adding an asset import or a second viewport.
+const APP_GLYPHS:={
+	"messages":'<path d="M12 3C6.5 3 2 6.5 2 11s4.5 8 10 8c1.2 0 2.3-.2 3.3-.5L20 21l-1-4.2c1.9-1.5 3-3.5 3-5.8C22 6.5 17.5 3 12 3Z"/>',
+	"spark":'<path d="M13.8 1.5 3 14h8l-1 8.5L21 10h-8l.8-8.5Z"/><path d="M20 1v5m-2.5-2.5h5" stroke="white" stroke-width="1.6" stroke-linecap="round"/>',
+	"gallery":'<path fill-rule="evenodd" d="M3 6h4l2-3h6l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm9 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/><circle cx="12" cy="14" r="3.5"/>',
+	"nav":'<path d="M2 10 22 2 15 22l-4.4-8L2 10Z"/>',
+	"radio":'<path d="m5 6 13-4" stroke="white" stroke-width="1.6" stroke-linecap="round"/><path fill-rule="evenodd" d="M3 7h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm5.5 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm6 1v2h6v-2h-6Zm0 5v2h2v-2h-2Zm4 0v2h2v-2h-2Z"/><path d="M6 13h5m-5 2h5" stroke="white" stroke-width=".9"/>',
+	"notes":'<path fill-rule="evenodd" d="M5 3h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm1 6v1.5h12V9H6Zm0 4v1.5h12V13H6Zm0 4v1.5h9V17H6Z"/><path d="M7 1v4m5-4v4m5-4v4" stroke="white" stroke-width="1.6" stroke-linecap="round"/>',
+	"echo":'<circle cx="12" cy="12" r="3.2"/><path fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" d="M7.5 6.6a8.5 8.5 0 0 0 0 10.8m9-10.8a8.5 8.5 0 0 1 0 10.8M4.4 3.6a12 12 0 0 0 0 16.8m15.2-16.8a12 12 0 0 1 0 16.8"/>'
+}
+static var app_glyph_cache:={}
+
+static func handset_icon(key:String)->Texture2D:
+	if not APP_GLYPHS.has(key): return preload("../symbols.gd").get_icon(key)
+	if not app_glyph_cache.has(key):
+		var img:=Image.new()
+		var svg:String='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64"><g fill="white">'+APP_GLYPHS[key]+'</g></svg>'
+		if img.load_svg_from_string(svg)!=OK: return preload("../symbols.gd").get_icon(key)
+		app_glyph_cache[key]=ImageTexture.create_from_image(img)
+	return app_glyph_cache[key]
+
 func portrait_icon(parent:Control,key:String,r:Rect2,colour:=T.GOLD):
-	var glyph:=preload("../symbols.gd").get_icon(key)
+	var glyph:=handset_icon(key)
 	if not glyph: return
 	var icon:=TextureRect.new()
 	icon.texture=glyph
@@ -137,24 +159,53 @@ func portrait_icon(parent:Control,key:String,r:Rect2,colour:=T.GOLD):
 	icon.position=r.position
 	icon.size=r.size
 
+# A generous hit region surrounds each compact app icon. The rounded tile is
+# a child decoration, not a separate input target, so the real phone touch
+# projection and the existing app IDs stay intact.
 func phone_tile(id:String,caption:String,r:Rect2,key:String,golden:=false)->Button:
-	var tile:=phone_button(id,"",r,golden)
+	var tile:=phone_button(id,"",r,false)
 	tile.accessibility_name=caption
 	tile.tooltip_text=caption
-	portrait_icon(tile,key,Rect2(Vector2(r.size.x*.5-25,17),Vector2(50,50)),T.GOLD if golden else T.PAPER)
-	var title:=T.label(tile,caption,23+O.values.text_scale,T.GOLD if golden else T.PAPER)
-	title.position=Vector2(5,72)
-	title.size=Vector2(r.size.x-10,r.size.y-76)
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var fill:=Color.TRANSPARENT if state=="normal" else Color("ffffff0e") if state=="hover" else Color("d8b46c17")
+		tile.add_theme_stylebox_override(state,T.box(fill,Color.TRANSPARENT,16,0))
+	var side:=78. if golden else 72.
+	var pane:=Panel.new()
+	pane.mouse_filter=MOUSE_FILTER_IGNORE
+	var style:=T.box(Color("ad8746") if golden else Color("34414c"),Color("f5d996") if golden else Color("84919b66"),19,2 if golden else 1)
+	style.shadow_color=Color("d8b46c55") if golden else Color("00000055")
+	style.shadow_size=11 if golden else 3
+	style.shadow_offset=Vector2(0,1 if golden else 2)
+	pane.add_theme_stylebox_override("panel",style)
+	tile.add_child(pane)
+	pane.position=Vector2((r.size.x-side)*.5,7)
+	pane.size=Vector2.ONE*side
+	portrait_icon(pane,key,Rect2(Vector2(15,15),Vector2.ONE*(side-30.)),Color("fff2d6") if golden else Color("e9e2d4"))
+	var title:=T.label(tile,caption,19+O.values.text_scale,T.GOLD if golden else T.PAPER)
+	title.position=Vector2(1,side+11.)
+	title.size=Vector2(r.size.x-2.,r.size.y-side-12.)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var px:int=23+O.values.text_scale
+	var px:int=19+O.values.text_scale
 	var font:=title.get_theme_font("font")
-	while px>15 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>title.size.x: px-=1
+	while px>13 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>title.size.x: px-=1
 	title.add_theme_font_size_override("font_size",px)
 	return tile
 
 func online_label()->String:
 	if not ports.model.has("online"): return "Связь —"
-	return "Сеть" if ports.model.online else "Нет сети"
+	return "В сети" if ports.model.online else "Нет сети"
+
+func portrait_footer(x:float,bottom:float,inner:float):
+	# Retain the same broad touch targets, while making the navigation read
+	# like the handset's system bar rather than two giant app cards.
+	rectangle(Rect2(x,bottom+1,inner,1),Color("7787944b"),0)
+	var back_button:=phone_button("back","Убрать" if active=="phone" else "Назад",Rect2(x,bottom+6,inner*.48,93),false,"back",19)
+	var full_button:=phone_button("full","Развернуть",Rect2(x+inner*.52,bottom+6,inner*.48,93),false,"res",19)
+	for bar in [back_button,full_button]:
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			var fill:=Color.TRANSPARENT if state=="normal" else Color("ffffff0c") if state=="hover" else Color("d8b46c16")
+			bar.add_theme_stylebox_override(state,T.box(fill,Color.TRANSPARENT,13,0))
+		bar.add_theme_font_size_override("font_size",17+O.values.text_scale)
 
 func portrait():
 	area=Rect2(Vector2.ZERO,size)
@@ -162,58 +213,74 @@ func portrait():
 	var ht:=area.size.y
 	var x:=18.
 	var inner:=w-2.*x
-	rectangle(area,Color("11191f"),0)
-	# Expose actual weather/time/connection inputs; battery is not currently
-	# simulated. No fabricated 100%, contact, unread count or generation.
-	portrait_label(str(ports.model.get("clock","—:—")),Rect2(x,3,inner*.48,65),39,T.PAPER)
-	portrait_label(online_label(),Rect2(w-174,5,105,32),19,T.MUTED,true)
-	rectangle(Rect2(w-59,12,35,17),Color("25313a"),3)
-	portrait_label("—",Rect2(w-58,7,32,27),18,T.GOLD,true)
-	portrait_label(P.LABELS.get(ports.scope.region_id,""),Rect2(x,55,inner,33),21,T.GOLD)
+	rectangle(area,Color("202a33"),0)
+	# Time and network are actual game data. Never fabricate a battery level.
+	portrait_label(str(ports.model.get("clock","—:—")),Rect2(x+4,7,inner*.46,41),30,T.PAPER)
+	var connected:bool=ports.model.get("online",false)
+	var status:=portrait_label(online_label(),Rect2(w-154,10,inner*.31,35),18,T.MUTED)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	if ports.model.has("online"):
+		rectangle(Rect2(w-27,22,8,8),Color("93b49a") if connected else Color("b39277"),4)
+	portrait_label(P.LABELS.get(ports.scope.region_id,""),Rect2(x+4,46,inner-8.,25),17,T.MUTED)
 	var bottom:=ht-111.
 	if active=="phone":
-		portrait_launcher(x,94.,inner,bottom-94.)
+		portrait_launcher(x,84.,inner,bottom-84.)
 	else:
-		# Reader body and actions stay within a portrait viewport rather
-		# than scaling a desktop landscape layout into unreadable text.
-		var label:String=series.get(active,"Камера")
+		var label:String=PHONE_LABELS[PHONE_APPS.find(active)] if active in PHONE_APPS else series.get(active,"Камера")
 		if active=="echo": label="ЭХО · ОТМЕНЁННЫЕ ВИТКИ"
-		portrait_label(label,Rect2(x,87,inner,43),24 if active!="echo" else 21,T.GOLD)
-		box=Rect2(x,137,inner,bottom-145.)
+		portrait_label(label,Rect2(x,80,inner,45),27 if active!="echo" else 23,T.GOLD)
+		rectangle(Rect2(x,127,inner,1),Color("d8b46c66"),0)
+		box=Rect2(x,140,inner,bottom-147.)
 		if active=="nav": navigation()
 		elif active=="gallery": gallery()
 		else: reader()
-		if note!="": text(note,Rect2(box.position.x,box.end.y-265,box.size.x,56),17,T.GOLD,true)
-	phone_button("back","Убрать" if active=="phone" else "Назад",Rect2(x,bottom+6,inner*.48,99),false,"back",22)
-	phone_button("full","Развернуть",Rect2(x+inner*.52,bottom+6,inner*.48,99),false,"res",22)
+		if note!="":
+			var note_y:=box.end.y-62.
+			if is_instance_valid(scroll_body): note_y=scroll_body.position.y+scroll_body.size.y+2.
+			text(note,Rect2(box.position.x,note_y,box.size.x,54),17,T.GOLD,true)
+	portrait_footer(x,bottom,inner)
 
 func portrait_launcher(x:float,y:float,w:float,available:float):
 	var contact:Array=ports.records("messages")
 	var unread:int=ports.model.get("unread",0)
-	var notification:=Rect2(x,y,w,107)
-	var notice:=phone_button("notice/messages","",notification)
+	var notice:=phone_button("notice/messages","",Rect2(x,y,w,107))
 	notice.accessibility_name="Открыть сообщения"
-	portrait_icon(notice,"messages",Rect2(12,12,39,39))
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var shade:=Color("53606b") if state=="normal" else Color("606c76") if state=="hover" else Color("404c57")
+		notice.add_theme_stylebox_override(state,T.box(shade,Color("bac5ce55"),17,1))
+	portrait_icon(notice,"messages",Rect2(14,16,32,32),Color("e6decd"))
 	var caption:String="Сообщения" if contact.is_empty() else str(contact[0].get("title","Сообщения"))
 	if unread>0: caption+=" · "+str(unread)
-	var title:=T.label(notice,caption,22,T.GOLD); title.position=Vector2(62,8); title.size=Vector2(w-74,35)
-	var body:=T.label(notice,"Новых записей нет" if contact.is_empty() else str(contact[0].get("body","")),19,T.MUTED)
-	body.position=Vector2(62,46)
-	body.size=Vector2(w-74,52)
+	var title:=T.label(notice,caption,22,T.PAPER); title.position=Vector2(55,7); title.size=Vector2(w-68,35)
+	var body:=T.label(notice,"Новых записей нет" if contact.is_empty() else str(contact[0].get("body","")),19,Color("f2f2ef"))
+	body.position=Vector2(55,44)
+	body.size=Vector2(w-68,54)
 	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.clip_text=true
 	body.max_lines_visible=2
-	var gap:=10.
-	var row:=(available-107.-113.-4.*gap)/3.
+	# Three columns by two rows like the physical handset reference; no
+	# full-card framing or arbitrary application count. Echo remains distinct.
+	var gap:=8.
+	var width:=(w-gap*2.)/3.
+	var row:=120.
+	var top:=y+maxf(132.,available*.285)
 	for i in PHONE_APPS.size():
 		var key:String=PHONE_APPS[i]
-		var label:String=PHONE_LABELS[i]
-		if key=="messages" and unread>0: label+=" · "+str(unread)
-		var tile:=Rect2(x+i%2*(w+gap)*.5,y+117+floori(i/2.)*(row+gap),(w-gap)*.5,row)
-		phone_tile("app/"+key,label,tile,key)
-	var echo:=Rect2(x,y+available-108,w,108)
-	var echo_button:=phone_button("app/echo","Эхо",echo,true,"echo",36)
-	echo_button.add_theme_font_size_override("font_size",29)
+		var caption_app:String=PHONE_LABELS[i]
+		var tile:=Rect2(x+(i%3)*(width+gap),top+floori(i/3.)*(row+8.),width,row)
+		var icon_button:=phone_tile("app/"+key,caption_app,tile,key)
+		if key=="messages" and unread>0:
+			var badge:=Label.new()
+			badge.text=str(mini(unread,99))+("+" if unread>99 else "")
+			badge.add_theme_font_size_override("font_size",15)
+			badge.add_theme_color_override("font_color",Color("fff5da"))
+			badge.add_theme_stylebox_override("normal",T.box(Color("8a5739"),Color("f0cc8eaa"),10,1))
+			badge.mouse_filter=MOUSE_FILTER_IGNORE
+			badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			icon_button.add_child(badge)
+			badge.position=Vector2(width*.5+18.,0)
+			badge.size=Vector2(30,24)
+	phone_tile("app/echo","Эхо",Rect2(x+(w-122.)*.5,y+available-125.,122,120),"echo",true)
 
 func refresh_physical()->bool:
 	if not physical or busy: return false
@@ -302,7 +369,7 @@ func paragraph(copy:String):
 	scroll_body.accessibility_name="Полный текст записи"
 	add_child(scroll_body)
 	scroll_body.position=box.position+Vector2(0,145 if physical else 117)
-	scroll_body.size=Vector2(box.size.x,maxf(50.,box.size.y-(416. if physical else 238.)))
+	scroll_body.size=Vector2(box.size.x,maxf(50.,box.size.y-(160. if physical else 238.)-(56. if physical and note!="" else 0.)))
 
 func action_strip(actions:Dictionary):
 	if physical:
@@ -311,6 +378,9 @@ func action_strip(actions:Dictionary):
 		var rows_n:=ceili(count/2.)
 		var cell:=box.size.x if count==1 else (box.size.x-8.)*.5
 		var pad:=100.
+		if is_instance_valid(scroll_body):
+			var body_end:=box.end.y-rows_n*pad-12.-(56. if note!="" else 0.)
+			scroll_body.size.y=maxf(50.,body_end-scroll_body.position.y)
 		for i in count:
 			var id:String=actions.keys()[i]
 			var r:=Rect2(box.position.x+(i%2)*(cell+8.),box.end.y-rows_n*pad+floori(i/2.)*pad,cell,pad-7.)
