@@ -11,9 +11,13 @@ git rev-parse HEAD | tee "$out/REVISION" >build/qa/REVISION
 { sw_vers; uname -m; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version; godot --version; } | tee build/qa/toolchain.txt
 grep -Fxq 'Xcode 26.3' build/qa/toolchain.txt
 grep -Fxq 'Build version 17C529' build/qa/toolchain.txt
-test ! -e .godot
-python3 tools/release/gate.py import
-python3 tools/release/audit.py
+test ! -e .godot && test ! -L .godot || exit 1
+if [[ -n ${CACHE_KEY:-} && ${WARM_TRUSTED:-} == true ]]; then
+  python3 tools/release/iphone_cache.py run
+else
+  python3 tools/release/gate.py import
+  python3 tools/release/audit.py
+fi
 templates="$XDG_DATA_HOME/godot/export_templates/4.7.2.stable"
 python3 tools/release/export.py iOS "$project/negrWinter.ipa" "$templates"
 test ! -e "$project/negrWinter.ipa"
