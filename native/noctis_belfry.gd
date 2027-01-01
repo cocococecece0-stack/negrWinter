@@ -131,9 +131,6 @@ func _hall(side: int):
 			var at := Vector3(edge*11.8,6,k*5-10)
 			_stone(body,a,at,Vector3(1.,13.,1.3),INK)
 			a.append([at+Vector3(-edge*.56,0,0),Vector3(.18,10,.3),BRASS,3])
-			# Flanking towers descend below the upper walkways.
-			var h := 26.+k*6.
-			a.append([Vector3(edge*(19.+k*2.),-h*.5+6.,k*7.-14.),Vector3(6.,h,6.),INK,4])
 	Spire.hall(body,side)
 	_stone(body,a,Vector3(0,.48,2*side),Vector3(2,1.16,1),BRASS)
 	var trim := []
@@ -461,16 +458,7 @@ func _roof():
 		[ROOF+Vector3(0,-.09,9),Vector3(4.,.05,3.),Color.WHITE]],roof_light)
 	add_child(skyline)
 	skyline.position = ROOF
-	var district := []
-	for i in 24:
-		var phi := TAU*i/24.
-		var axis := Vector3(sin(phi),0,cos(phi))
-		var anchor := axis*(44.+(i%3)*8.)
-		var h := 6.+float((7*i)%11)
-		var sign_y := 1. if i%2 else -1.
-		district.append([anchor+Vector3.UP*sign_y*(h*.5+4.),Vector3(5,h,5),INK,4])
 	Spire.crown(body,skyline)
-	Finishes.batch(city,skyline,district)
 
 func roof_open() -> bool:
 	return night.progress==4 and (bits & 7)==7
