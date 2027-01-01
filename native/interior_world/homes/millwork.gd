@@ -72,7 +72,7 @@ static func _quilt(i:int,j:int,size:Vector3)->Vector3:
 	var v:=Vector3(cos(t)*cos(a),sin(a),sin(t)*cos(a))
 	return v.sign()*Vector3(pow(absf(v.x),.36),pow(absf(v.y),.36),pow(absf(v.z),.36))*size*.5
 
-func linen(from:Vector3,width:float,section:Array,dye:Color):
+func linen(from:Vector3,width:float,section:Array,dye:Color,back_from:=0):
 	for i in 26:
 		for j in section.size()-1:
 			var p:PackedVector3Array=[]
@@ -82,7 +82,8 @@ func linen(from:Vector3,width:float,section:Array,dye:Color):
 				var fold:float=sin(26.*t+.5*v.y)*.014+.01*sin(53.*t)
 				p.append(from+Vector3(width*t,b.x+fold,b.y+fold))
 			var hue:=CREAM if i in [1,3,22,24] else dye
-			face(p[3],p[2],p[1],p[0],hue,CLOTH)
+			# Only the free hem needs a reverse face on a backed throw.
+			if j>=back_from: face(p[3],p[2],p[1],p[0],hue,CLOTH)
 			face(p[0],p[1],p[2],p[3],hue,CLOTH)
 
 # The headboard faces the feet (-Z). Pillows have a compressed centre and a
@@ -97,16 +98,18 @@ func bed(at:Vector3,dye:Color,area:int):
 	if area==1:
 		for j in 6: cushion(Vector3((j-2.5)*.294,.854,.979),Vector3(.29,.741,.118),dye)
 	else:
-		for j in 12: box(Vector3((j-5.5)*.139,.873,.985),Vector3(.123,.589,.032),dye,ASH)
+		# Front and sides of the battens. Run the ends into the two rails.
+		pose=pose.rotated_local(Vector3.UP,PI)
+		for j in 12: jamb(Vector3((j-5.5)*.139,.883,-.985),Vector3(.123,.63,.032),dye,ASH)
+		pose=old.translated_local(at)
 		box(Vector3(0,1.23,1.032),Vector3(1.855,.067,.145),DARK,ASH)
 	cushion(Vector3(0,.454,0),Vector3(1.735,.268,2.02),CREAM)
 	for side in [-1.,1.]:
 		var basis:=pose
 		pose=pose*Transform3D(Basis(Vector3.UP,.063*side),Vector3(.409*side,.676,.653+.041*side))
 		cushion(Vector3.ZERO,Vector3(.736,.221,.496),CREAM,-.14)
-		for j in 12:
-			var a:=-.33+j*.055
-			beam(Vector3(a,.032,-.242),Vector3(a+.055,.032,-.242),.006,.007,dye,CLOTH)
+		# A continuous welt, without 11 pairs of internal end caps.
+		beam(Vector3(-.33,.032,-.242),Vector3(.33,.032,-.242),.006,.007,dye,CLOTH)
 		pose=basis
 	var rows:=PackedVector3Array()
 	for i in 35:
@@ -123,5 +126,5 @@ func bed(at:Vector3,dye:Color,area:int):
 			var start:=i*20+j
 			var tone:=CREAM if j==17 or i in [2,31] else dye
 			face(rows[start],rows[start+1],rows[start+21],rows[start+20],tone,CLOTH)
-	linen(Vector3(-.862,0,0),1.724,[Vector2(.711,-.53),Vector2(.712,-.68),Vector2(.719,-1.02),Vector2(.604,-1.087),Vector2(.262,-1.111)],GOLD if area!=1 else JADE)
+	linen(Vector3(-.862,0,0),1.724,[Vector2(.711,-.53),Vector2(.712,-.68),Vector2(.719,-1.02),Vector2(.604,-1.087),Vector2(.262,-1.111)],GOLD if area!=1 else JADE,3)
 	pose=old
