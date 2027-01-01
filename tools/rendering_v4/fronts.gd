@@ -60,6 +60,9 @@ func door():
 			await wait(12)
 			print("DOOR ",i," ",p.position," ",p.interior_world.inside," ",c.canopy.blocked," ",fx.visible_drops)
 			assert(p.interior_world.inside==enter and c.canopy.blocked==enter)
+			var field=director.precipitation
+			assert(field.visible!=enter and field.is_physics_processing()!=enter)
+			assert((field.multimesh.visible_instance_count==0)==enter)
 			if enter:
 				assert(not c.weather.snowfall.particles.visible)
 				for j in fx.limit:
@@ -149,6 +152,7 @@ func storm():
 	Options.values.atmosphere=0
 	Options.values.haze=0
 	await wait(5)
+	assert(not director.precipitation.visible and not director.precipitation.is_physics_processing())
 	assert(not rain.visible and not fx.dust.visible and not game.weather_environment.environment.fog_enabled)
 	Options.values.atmosphere=1
 	Options.values.haze=1
@@ -164,13 +168,20 @@ func storm():
 	var position:Vector3=fx.positions[j]
 	var speed:float=rain.speed_scale
 	var when:float=c.clock.seconds
+	var field=director.precipitation
+	assert(field.visible and field.multimesh.visible_instance_count==field.capacity)
 	director.hold_rain(1.5)
-	await wait(32)
+	await wait(6)
+	var frozen:Vector3=field.drops
+	await wait(26)
+	assert(field.suspended and frozen==field.drops)
 	assert(fx.hold and fx.caught>0 and fx.positions[j]==position and rain.speed_scale==0. and c.clock.seconds>when)
 	await wait(20)
+	assert(not field.suspended and field.bearing.y>0. and field.drops.y>frozen.y)
 	assert(not fx.hold and fx.positions[j].y>position.y and rain.speed_scale==speed)
 	await wait(17)
 	assert(fx.momentum[j].y<0.)
+	assert(field.bearing.y<0.)
 	c.state.age=33.6
 	await wait(95)
 	print("MONSOON ",fx.caught," drops ",wind_count," wind events ",strikes," strikes ",echoes," thunder")
@@ -187,9 +198,13 @@ func cabin():
 	await wait(20)
 	assert(city.country.call_car())
 	assert(p.interact_aimed() and city.country.driving())
+	var car=city.country.tour.car
+	# The garage can remember either initial view. Assert both transitions.
+	if car.cockpit:
+		p.toggle_view()
+		assert(not car.cockpit)
 	p.toggle_view()
 	director.present(23.55,"blizzard",true)
-	var car=city.country.tour.car
 	await wait(34)
 	var wiper:ShaderMaterial
 	for rec in director.library.entries.values():

@@ -143,6 +143,7 @@ func start(kind:StringName,a:Vector3,b:Vector3)->bool:
 	age[idx]=0.
 	duration[idx]=LIFE[id]
 	n.material_override.set_shader_parameter("motif",id)
+	n.material_override.set_shader_parameter("ion",float(get_parent().light.mix_state.get("gold",0.)))
 	n.material_override.set_shader_parameter("age",0.)
 	n.material_override.set_shader_parameter("gain",gain)
 	n.material_override.set_shader_parameter("end_point",b-origin)

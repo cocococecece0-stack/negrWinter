@@ -4,6 +4,9 @@ uniform sampler2D detail: repeat_enable,filter_linear_mipmap;
 uniform vec3 apex:source_color;
 uniform vec3 rim:source_color;
 uniform vec3 sun;
+uniform vec3 disc;
+uniform vec3 moon_dir;
+uniform vec2 chrono_bend;
 uniform vec4 weather; // cloud, night, density, city spill
 uniform vec4 rare; // aurora, eclipse, lunar disc, streaks
 uniform vec2 optics; // halo, bow
@@ -38,6 +41,14 @@ vec3 bow(float angle, float start, float signum){
 }
 void fragment(){
 	vec3 d=normalize(direction);
+	// The temporal fault shears adjacent cloud pieces and starlight.
+	// No scene copy or screen-space distortion is required.
+	float lock=max(chrono_bend.x,chrono_bend.y);
+	if(lock>.001){
+		float gap=d.y-.16-.11*dot(d.xz,bearing);
+		float ripple=sin(gap*53.-chrono_bend.y*6.28)*exp(-abs(gap)*18.);
+		d=normalize(d+vec3(bearing.x,.32,bearing.y)*ripple*.028*lock);
+	}
 	float alt=max(0.,d.y);
 	vec3 sky=mix(rim,apex,smoothstep(.0,.84,sqrt(alt)));
 	float night=weather.y;
@@ -52,20 +63,36 @@ void fragment(){
 	vec2 tail=d.xy-head;
 	sky+=rare.w*dark*vec3(1.2,.94,.78)*smoothstep(-.123,.0,tail.x)*step(tail.x,0.)*exp(-800.*abs(tail.y+.45*tail.x))*sin(shooting*PI);
 	sky+=polar_light(d,moment,rare.x);
-	float radius=length(d-sun);
+	float radius=length(d-disc);
+	float lunar_radius=length(d-moon_dir);
+	float solar=smoothstep(-.03,.043,disc.y)*(1.-night);
+	float dusk=exp(-abs(disc.y)*4.2);
+	float toward=pow(max(0.,dot(d,disc)),4.);
+	vec3 peach=mix(vec3(.59,.27,.14),vec3(1.,.56,.235),toward);
+	float horizon_band=exp(-alt*6.)*dusk;
+	sky=mix(sky,peach,horizon_band*(.20+.54*toward)*(1.-weather.x*.62));
+	sky+=vec3(.31,.17,.055)*toward*solar*exp(-radius*4.)*(1.-rare.y);
+	float banding=exp(-abs(alt-.108)*18.);
+	sky+=vec3(.097,.035,.077)*(1.-toward)*dusk*banding*(1.-weather.x);
 	float disk=1.-smoothstep(.012,.022,radius);
-	float halo=exp(-abs(radius-.38)*110.)*optics.x;
-	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-sun+vec3(.002,0.,0.))));
+	float crystal=mix(radius,lunar_radius,night);
+	float halo=exp(-abs(crystal-.382)*74.)*optics.x;
+	float frost=exp(-abs(crystal-.365)*160.)*optics.x;
+	sky+=vec3(.143,.066,.028)*frost;
+	vec2 axis=normalize(mix(disc.xz,moon_dir.xz,smoothstep(.32,.72,night))+vec2(.0001));
+	float pillar=abs(dot(d.xz,vec2(axis.y,-axis.x)));
+	sky+=vec3(.29,.208,.121)*exp(-pillar*194.)*exp(-crystal*5.)*optics.x;
+	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-disc+vec3(.002,0.,0.))));
 	sky+=rare.y*vec3(.89,.68,.46)*exp(-abs(radius-.019)*216.)*.77;
-	sky+=(vec3(1.,.715,.363)*((1.-night)*(.38*exp(-radius*9.)+2.5*disk*disc_factor)+halo*.38));
-	float lunar_disc=1.-smoothstep(.016+.038*rare.z,.023+.039*rare.z,radius);
+	sky+=(vec3(1.,.715,.363)*((solar)*(.38*exp(-radius*9.)+2.5*disk*disc_factor)+halo*.38));
+	float lunar_disc=1.-smoothstep(.016+.038*rare.z,.023+.039*rare.z,lunar_radius);
 	if (night>.001 && lunar_disc>0.) {
-		vec2 craters=(d.xy-sun.xy)/(.038+.076*rare.z);
+		vec2 craters=(d.xy-moon_dir.xy)/(.038+.076*rare.z);
 		float maria=textureLod(detail,craters*.51,1.).r;
-		float limb=1.-smoothstep(.08,1.,radius/(.021+.039*rare.z));
+		float limb=1.-smoothstep(.08,1.,lunar_radius/(.021+.039*rare.z));
 		sky+=vec3(.77,.88,1.)*night*mix(.32,1.08,rare.z)*lunar_disc*(.43+.52*maria+.49*limb);
 	}
-	sky+=vec3(.49,.605,.8)*night*rare.z*exp(-radius*13.)*.23;
+	sky+=vec3(.49,.605,.8)*night*rare.z*exp(-lunar_radius*13.)*.23;
 	// The occulting disc must also shade the surrounding bright sky.
 	sky=mix(sky,vec3(.008,.013,.024),(1.-disc_factor)*.96);
 	sky+=rare.y*vec3(1.28,.54,.16)*exp(-abs(radius-.018)*516.);
@@ -84,7 +111,7 @@ void fragment(){
 	float cloud=smoothstep(base-.065,base+.172,h);
 	float sunlight=texture(detail,q+sun.xz*.016,1.15).r;
 	float shade=clamp(.473+(low-sunlight)*1.14+.29*(h-base),.14,.93);
-	float back=(1.-night)*exp(-radius*3.4);
+	float back=solar*exp(-radius*3.4)+night*.28*exp(-lunar_radius*5.);
 	float silver=cloud*(1.-smoothstep(base+.033,base+.208,h));
 	vec3 body=mix(apex*.41+rim*.155,rim*1.13,shade);
 	body+=vec3(1.,.592,.285)*back*(.136+.31*shade+.59*silver);
@@ -97,19 +124,28 @@ void fragment(){
 	float roll=front.x*(1.-smoothstep(.009,.123,abs(alt-bank_edge)));
 	sky=mix(sky,mix(apex*.32,rim*.66,smoothstep(.21,.88,mid)),roll*(1.-high));
 	sky+=vec3(.53,.702,.92)*front.y*cloud*(.12+.45*high_air);
-	if(front.z>.001){
-		// Brief suspended seam near the head of the canal, in world space.
-		float fold=abs(d.y-.13-.08*d.x-.06*(high_air-.5));
-		sky+=vec3(.184,.293,.315)*(1.-smoothstep(.001,.008+fwidth(fold),fold))*front.z;
+	// Silver rims and a break in the overcast project towards the
+	// true solar bearing. Three existing frequencies, no screen pass.
+	float rays=pow(max(.0,1.-cloud),2.)*smoothstep(.445,.74,sunlight+.27*mid);
+	sky+=vec3(1.,.68,.37)*rays*(.38+.51*dusk)*back*cirrus*(1.-rare.y);
+	if(lock>.001){
+		float fold=d.y-.16-.11*dot(d.xz,bearing)-.034*(high_air-.5);
+		float glass=exp(-abs(fold)*84.)*lock;
+		sky=mix(sky,sky.bgr+vec3(.087,.166,.17),glass);
 	}
 	if(chrono>.002){
-		float vein=abs(low+.23*mid-.612+.04*sin(moment*.49));
-		float trace=(1.-smoothstep(.0,.007+fwidth(vein),vein));
-		float ember=.65+.35*sin(moment*1.87+4.*p.x);
-		sky+=vec3(.75,.396,.112)*chrono*cloud*trace*ember*smoothstep(.03,.32,alt);
+		// Light inside three separated storm heights, not a solid contour.
+		float cavity=smoothstep(.36,.67,low)*smoothstep(.33,.77,1.-mid+.18*high_air);
+		float distance_light=.55+.45*cos(1.03*moment+12.*mid+4.*p.x);
+		float flash=front.y*(.35+.65*distance_light);
+		float gap=clamp(.38+.62*cloud-.36*veil,.0,1.);
+		float amber=cavity*chrono*gap*smoothstep(.035,.29,alt);
+		sky=mix(sky,sky*vec3(.84,.80,1.16),chrono*cloud*.6);
+		sky+=mix(vec3(.56,.246,.086),vec3(1.2,.87,.43),flash)*amber*(.23+.37*distance_light+flash);
+		sky+=vec3(.41,.22,.072)*chrono*silver*flash;
 	}
 	// Suppress the darker band between primary and inverted secondary.
-	float arc=acos(clamp(dot(-sun,d),-1.,1.));
+	float arc=acos(clamp(dot(-disc,d),-1.,1.));
 	sky*=1.-.133*optics.y*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
 	sky+=optics.y*.67*(bow(arc,.741,-1.)+.44*bow(arc,.884,1.))*smoothstep(.002,.095,alt);
 	ALBEDO=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));

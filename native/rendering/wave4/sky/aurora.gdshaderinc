@@ -11,5 +11,15 @@ vec3 polar_light(vec3 ray,float seconds,float weight){
 	float fade=smoothstep(.022,.16,ray.y)*(.61+.39*smoothstep(-.9,.7,v));
 	float seam=smoothstep(-.026,.014,h)*exp(-max(h,0.)*(9.+2.*v));
 	float veil=smoothstep(-.02,.045,h-.11)*exp(-max(h-.11,0.)*12.);
-	return weight*fade*(vec3(.059,.427,.261)*seam*filaments+vec3(.108,.128,.268)*veil*(.35+.45*filaments));
+	// Behind the first fold a higher, displaced curtain opens in gaps.
+	// The violet hem is narrow, with softer oxygen light above it.
+	float weave=u*.91-v*.37+.088*sin(6.*v+1.74*t);
+	float pleat=sin(11.*weave-t+1.13*sin(6.3*v-t*.8));
+	float hem=ray.y-(.415+.165*cos(4.6*weave+.71*t)+.044*pleat);
+	float shaft=smoothstep(-.015,.026,hem)*exp(-7.*max(hem,.0));
+	float fringe=exp(-abs(hem+.007)*72.);
+	float rays=.59+.29*sin(83.*weave+.64*t+pleat)+.12*cos(153.*weave-1.2*t);
+	float fold=(.55+.45*pleat)*(.78-.47*seam)*rays;
+	vec3 back=fold*(vec3(.079,.479,.408)*shaft+vec3(.298,.078,.221)*fringe);
+	return weight*fade*(back+vec3(.059,.427,.261)*seam*filaments+vec3(.108,.128,.268)*veil*(.35+.45*filaments));
 }
