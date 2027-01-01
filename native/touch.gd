@@ -366,6 +366,7 @@ func handle(e):
 			elif action==KEY_F:
 				game.command(KEY_F)
 			elif action != KEY_R and action != KEY_Z:
+				if action==KEY_8 and ui.menu=="map": O.Diagnostics.mark("field_request")
 				game.command(action)
 			update_state()
 			queue_redraw()

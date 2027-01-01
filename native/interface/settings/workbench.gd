@@ -9,6 +9,10 @@ var saved:={}
 var draft:={}
 var status:=""
 var preview:=false
+var reporting:=false
+var report_scroll:RichTextLabel
+var scroll_id:=-1
+var report_text:=""
 var confirm:=""
 var destination:=""
 var main:=Rect2()
@@ -23,7 +27,7 @@ var compass_at:=Vector2.ZERO
 var slider_labels:={}
 var thumb:Texture2D
 var glass_shader:Shader
-var detailed_graphics:=false
+var detailed_graphics:=true
 
 func boot_only()->bool:
 	return is_instance_valid(h) and h.has_method("_active")
@@ -49,6 +53,26 @@ func build():
 	var height:=area.size.y
 	left=clampf(w*.235,226.,325.)
 	main=Rect2(x+20,y+108,w-40,height-198)
+	if reporting:
+		var panel:=Rect2(x+18,y+18,w-36,height-103)
+		glass_card(panel)
+		var body:=RichTextLabel.new()
+		report_scroll=body
+		scroll_id=-1
+		body.position=panel.position+Vector2(16,12)
+		body.size=panel.size-Vector2(32,24)
+		body.add_theme_color_override("default_color",T.PAPER)
+		body.add_theme_font_size_override("normal_font_size",20+O.values.text_scale)
+		body.text=report_text
+		body.selection_enabled=true
+		add_child(body)
+		var bottom:=area.end.y-70
+		skin_button("report_close","Назад",Rect2(x+20,bottom,142,52))
+		skin_button("refresh_report","Обновить",Rect2(x+174,bottom,160,52))
+		if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+			skin_button("copy_report","Копировать отчёт",Rect2(area.end.x-275,bottom,255,52),true)
+		message=text(status,Rect2(x+346,bottom,w-635,52),18,T.GOLD)
+		return
 	if confirm!="":
 		var r:=Rect2(area.get_center()-Vector2(353,129),Vector2(706,258))
 		glass_card(r)
@@ -112,8 +136,10 @@ func build():
 			var apply_btn:=skin_button("apply","Применить",Rect2(bx+cell+8,area.end.y-60,cell,49),draft!=saved)
 			apply_btn.disabled=draft==saved
 			skin_button("undo","Вернуть",Rect2(bx+2*(cell+8),area.end.y-60,cell,49))
+			if active=="general":
+				skin_button("diagnostics","Отчёт",Rect2(bx+3*(cell+8),area.end.y-60,cell,49))
 			if active=="picture":
-				skin_button("graphics_more","Основные" if detailed_graphics else "Тени / масштаб",Rect2(bx+3*(cell+8),area.end.y-60,cell,49))
+				skin_button("graphics_more","Пресеты" if detailed_graphics else "Тени / масштаб",Rect2(bx+3*(cell+8),area.end.y-60,cell,49))
 			var resume:=skin_button("resume","В меню" if h.root_page=="title" else "Продолжить",Rect2(area.end.x-cell-8,area.end.y-60,cell,49),false,true)
 			fit_caption(resume,20+O.values.text_scale,0)
 	else:
@@ -310,7 +336,7 @@ func graphics_cards():
 		glyph.position=p.position+Vector2(18,15)
 		glyph.size=Vector2(36,32)
 		var heading:=text(title_copy,Rect2(p.position.x+18,p.position.y+49,cw-36,35),22,T.GOLD if q==id else T.PAPER)
-		var caption:String=["Упрощённые тени и рендер","Сбалансированный профиль","Высокое качество света и текстур"][i]
+		var caption:String=["80% · без теней","85% · лимит 30" if O.Profile.mobile() else "100% · MSAA 2×","100% · MSAA 4×"][i]
 		text(caption,Rect2(p.position.x+18,p.end.y-63,cw-36,55),17,T.MUTED,true)
 	for i in range(3,6):glass_card(cards[i])
 	var distance:Rect2=cards[3]
@@ -320,7 +346,7 @@ func graphics_cards():
 	var fps:Rect2=cards[4]
 	text("Кадры 30 / 60",Rect2(fps.position+Vector2(13,8),Vector2(cw-26,42)),20)
 	var rate:int=int(ProjectSettings.get_setting_with_override("application/run/max_fps")) if draft.fps==0 else O.RATE[draft.fps]
-	segmented(Rect2(fps.position.x+12,fps.end.y-61,cw-24,46),["fps1","fps2"],["30","60"],[30,60].find(rate))
+	segmented(Rect2(fps.position.x+12,fps.end.y-66,cw-24,55),["fps1","fps2"],["30","60"],[30,60].find(rate))
 	text("Лимит: "+(str(rate)+" FPS" if rate>0 else "Системный"),Rect2(fps.position.x+13,fps.position.y+49,cw-26,29),16,T.MUTED)
 	var weather:Rect2=cards[5]
 	text("Погода и дымка",Rect2(weather.position+Vector2(13,8),Vector2(cw-26,42)),20)
@@ -349,7 +375,7 @@ func graphics():
 	var rate:int=Engine.max_fps if draft.fps==0 else O.RATE[draft.fps]
 	segmented(Rect2(fps.position.x+18,fps.end.y-69,fps.size.x-36,60),["fps1","fps2"],["30 FPS","60 FPS"],[30,60].find(rate))
 	var shadow:Rect2=cards[3]
-	segmented(Rect2(shadow.position.x+18,shadow.end.y-69,shadow.size.x-36,60),["shadow0","shadow1","shadow2"],["Низкое","Среднее","Высокое"],draft.shadow_grade)
+	segmented(Rect2(shadow.position.x+6,shadow.end.y-69,shadow.size.x-12,60),["no_shadow","shadow0","shadow1","shadow2"],["Выкл","Низкое","Среднее","Высокое"],0 if draft.shadow==1 or (draft.shadow==0 and q==2) else draft.shadow_grade+1)
 	var render:Rect2=cards[4]
 	horizontal_rail("render_slider",Rect2(render.position.x+22,render.end.y-62,render.size.x-148,49),roundi(O.RES[draft.render]*100),70,100,5,"Масштаб рендера")
 	var percent:=skin_button("render","%d%%"%roundi(O.RES[draft.render]*100),Rect2(render.end.x-112,render.end.y-62,94,49))
@@ -426,12 +452,18 @@ func _draw():
 			draw_dashed_line(a,b,tint,2.,9.)
 		Glass.text(self,at-Vector2(125,132),("Движение" if at==origin else "Действие")+"   ·   %d %%"%draft.button_scale,250,18,T.GOLD,true)
 
+func preview_scale() -> void:
+	var chosen:int=draft.quality
+	if chosen<0: chosen=O.Profile.selected() if h.field else h.game.quality
+	var factor:=1. if boot_only() or chosen!=O.QUALITY.FAST else .8
+	get_viewport().scaling_3d_scale=factor*O.RES[draft.render]
+
 func slide(key:String,value:float):
 	if key=="render_slider":
 		draft.render=render_index(value)
 		if rails.has(key):
 			rails[key].set_value_no_signal(roundi(O.RES[draft.render]*100))
-		get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
+		preview_scale()
 		if slider_labels.has("render"): slider_labels.render.text="%d%%"%roundi(O.RES[draft.render]*100)
 	elif key=="range":
 		draft.range=roundi(value)
@@ -475,8 +507,31 @@ func leave(next:String):
 	elif next=="back": close()
 	else: select(next)
 
+func handle(e:InputEvent)->bool:
+	if reporting and is_instance_valid(report_scroll):
+		if e is InputEventScreenTouch:
+			if e.index==scroll_id and (not e.pressed or e.canceled):
+				scroll_id=-1
+				return true
+			if scroll_id<0 and e.pressed and not e.canceled and report_scroll.get_global_rect().has_point(e.position):
+				scroll_id=e.index
+				return true
+		elif e is InputEventScreenDrag and e.index==scroll_id:
+			report_scroll.get_v_scroll_bar().value-=e.relative.y
+			return true
+	return super.handle(e)
+
+func suspend():
+	scroll_id=-1
+	super.suspend()
+
 func back():
-	if confirm!="":
+	if reporting:
+		reporting=false
+		report_text=""
+		status=""
+		rebuild()
+	elif confirm!="":
 		confirm=""
 		rebuild()
 	elif preview:
@@ -487,6 +542,17 @@ func back():
 
 func choose(key:String):
 	status=""
+	if key in ["diagnostics","refresh_report"]:
+		reporting=true
+		report_text=O.Diagnostics.report()
+		rebuild()
+		return
+	if reporting:
+		if key=="copy_report" and DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+			DisplayServer.clipboard_set(report_text)
+			message.text="Скопировано"
+		else: back()
+		return
 	if key=="back" and (preview or active!="general" or confirm!=""):
 		back()
 		return
@@ -510,12 +576,14 @@ func choose(key:String):
 		"undo": undo()
 		"stay","keep": confirm=""
 		"reset":
-			for k in AREA[active]: draft[k]=O.DEFAULT[k]
+			var initial:=O.defaults()
+			for k in AREA[active]: draft[k]=initial[k]
 			if active=="picture":
-				get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
+				preview_scale()
 			if active=="controls":
 				for k in ["x","y","invert","camera_sense"]: O.values[k]=draft[k]
 			status="Стандартные значения до применения"
+		"no_shadow": draft.shadow=1
 		"graphics_more": detailed_graphics=not detailed_graphics
 		"preview":
 			if not boot_only():preview=not preview
@@ -539,12 +607,14 @@ func choose(key:String):
 		"quality":
 			var q:int=draft.quality
 			if q<0: q=preload("../../morozov_visual_profile.gd").selected() if h.field else h.game.quality
-			draft.quality=(q+1)%3
+			O.preset(draft,(q+1)%3)
 		"render":
 			draft.render=(draft.render+1)%O.RES.size()
-			get_viewport().scaling_3d_scale=previous_scale*O.RES[draft.render]/O.RES[saved.render]
+			preview_scale()
 		_:
-			if key.begins_with("quality") and key.length()==8: draft.quality=key.right(1).to_int()
+			if key.begins_with("quality") and key.length()==8:
+				O.preset(draft,key.right(1).to_int())
+				preview_scale()
 			elif key.begins_with("fps") and key.length()==4: draft.fps=key.right(1).to_int()
 			elif key.begins_with("shadow") and key.length()==7:
 				draft.shadow_grade=key.right(1).to_int()

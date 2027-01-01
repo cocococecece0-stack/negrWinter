@@ -68,6 +68,8 @@ func _ready():
 	mouse_filter=MOUSE_FILTER_STOP
 	hide()
 	O.load_once()
+	O.Diagnostics.mark("field_ui" if field else "atlas_ui")
+	if field: O.prepare_field(get_viewport())
 	theme=preload("theme/graphite.gd").make(O.values.contrast,O.values.text_scale)
 	background=ColorRect.new()
 	background.color=Color("121417ee")
@@ -598,6 +600,8 @@ func _input(event):
 	get_viewport().set_input_as_handled()
 
 func _notification(what):
+	if is_inside_tree() and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_RESUMED]:
+		O.Diagnostics.mark("suspend" if what==NOTIFICATION_APPLICATION_PAUSED else "resume")
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		captured.clear()
 		if physical_phone and physical_phone.shown: physical_phone.clear_input()

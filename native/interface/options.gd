@@ -1,4 +1,6 @@
 extends RefCounted
+const Diagnostics=preload("acceptance.gd")
+const Profile=preload("../morozov_visual_profile.gd")
 const QUALITY=preload("../quality.gd")
 const FILE="user://interface.cfg"
 const INPUT="user://touch_controls.cfg"
@@ -12,7 +14,22 @@ static var values:=DEFAULT.duplicate()
 static var loaded:=false
 static var serial:=0
 
+static func preset(target:Dictionary,id:int):
+	target.quality=id
+	target.shadow=0
+	target.shadow_grade=[0,1,0][id] if Profile.mobile() else 1
+	target.render=4 if id==0 and Profile.mobile() else 0
+	if Profile.mobile(): target.fps=1
+
+static func defaults() -> Dictionary:
+	var result:=DEFAULT.duplicate()
+	if Profile.mobile():
+		preset(result,0)
+		result.quality=-1
+	return result
+
 static func load_once():
+	Diagnostics.start()
 	if loaded: return
 	loaded=true
 	var cfg:=ConfigFile.new()
@@ -20,6 +37,14 @@ static func load_once():
 	var have:=cfg.load(FILE)==OK
 	var legacy:=Disk.read(old,INPUT)==OK
 	values=decode(cfg,old)
+	# Preserve manual and legacy profile choices, including an explicit 60 Hz.
+	if Profile.mobile() and values.quality==-1 and Profile.selected()==QUALITY.SHARP:
+		var basic:=defaults()
+		for k in ["fps","render","shadow_grade"]:
+			if not cfg.has_section_key("ui",k): values[k]=basic[k]
+		if values.fps==0 and values.render==0 and values.shadow==0 and values.shadow_grade==1:
+			preset(values,0)
+			values.quality=-1
 	if (have or legacy) and cfg.get_value("ui","schema",0)!=2:
 		if not persist(): push_warning("Настройки доступны до закрытия игры")
 
@@ -77,6 +102,15 @@ static func feedback():
 static func tr2(a:String,b:String) -> String: return b if values.language else a
 static func accent() -> Color: return ACCENTS[values.accent]
 
+static func apply_buffer(viewport:Viewport,quality:int,spec:Dictionary):
+	viewport.msaa_3d=Viewport.MSAA_DISABLED if Profile.mobile() and quality==QUALITY.SHARP else spec.msaa
+	viewport.scaling_3d_scale=float(spec.scale)*RES[values.render]
+
+static func prepare_field(viewport:Viewport):
+	if not Profile.mobile(): return
+	var quality:int=Profile.selected() if values.quality<0 else values.quality
+	apply_buffer(viewport,quality,QUALITY.new().preset(quality,true,RenderingServer.get_current_rendering_method()))
+
 static func apply(scene,field:bool):
 	load_once()
 	Engine.max_fps=int(ProjectSettings.get_setting_with_override("application/run/max_fps")) if values.fps==0 else RATE[values.fps]
@@ -92,11 +126,10 @@ static func apply(scene,field:bool):
 			scene.apply_quality()
 		if scene.ui.touch: scene.ui.touch.radar.heading_up=bool(values.heading)
 	else:
-		viewport.msaa_3d=spec.msaa
 		if is_instance_valid(scene.get("weather_sun")):
 			scene.weather_sun.shadow_enabled=spec.shadow
 			scene.weather_sun.directional_shadow_max_distance=spec.shadow_distance
-	viewport.scaling_3d_scale=float(spec.scale)*RES[values.render]
+	apply_buffer(viewport,quality,spec)
 
 	var flakes:Node3D=scene.get_node_or_null("Snowfall") if field else scene.rain
 	if is_instance_valid(flakes): flakes.visible=bool(values.atmosphere)
@@ -120,7 +153,11 @@ static func apply(scene,field:bool):
 		if scene.districts.country.outside:
 			scene.player.camera.far=(1460. if horizon.pc else 1080.)*far_factor
 		elif horizon.initialized:
-			horizon.move(horizon.center,true)
+			# The streamer already used this range when it built the initial ring.
+			var radius:float=horizon.clip(horizon.family,horizon.pc)*far_factor
+			if not is_equal_approx(radius,horizon.radius):
+				horizon.move(horizon.center,true)
+			else: scene.player.camera.far=horizon.radius
 		else:
 			var camera=scene.player.camera
 			if not camera.has_meta("gui_far"): camera.set_meta("gui_far",camera.far)
@@ -128,6 +165,7 @@ static func apply(scene,field:bool):
 	elif not field:
 		scene.cam.far=4200.*far_factor
 	apply_mix(scene)
+	Diagnostics.applied(field,quality,sun,flakes)
 
 # UI saves its percentages once. Reapply them when a fresh scene installs its
 # buses. Keep cinematic ducking relative to these levels, including after skip.
