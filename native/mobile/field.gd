@@ -127,6 +127,10 @@ func available(key: String) -> bool:
 func sync(arrival := false):
 	if not scene or scene.mission==null or not scene.districts: return
 	chart.sync(scene,book)
+	if controller.player.flight.enabled:
+		book.action=""
+		book.tip=""
+		case_box=Rect2()
 	var city=scene.districts
 	if city.bus.riding:
 		chart.aboard=true
@@ -224,7 +228,7 @@ func _draw():
 	var suppress:bool=stream!=null and stream.prompts_suppressed()
 	var interior_owns_hint:bool=stream!=null and stream.inside and stream.hint!=null and stream.hint.is_visible_in_tree()
 	var interior_action:bool=stream!=null and stream.inside and (interior_owns_hint or not chart.door.is_empty())
-	if not suppress and not interior_action and not book.tip.is_empty():
+	if not controller.player.flight.enabled and not suppress and not interior_action and not book.tip.is_empty():
 		case_box = Rect2(safe.end-Vector2(293,319)*hud_unit(),Vector2(286,51)*hud_unit())
 		if mirror: case_box.position.x=safe.position.x+4
 		Glass.field_card(self,case_box,6,true)

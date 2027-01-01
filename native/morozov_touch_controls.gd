@@ -110,7 +110,7 @@ func _press(index: int, pos: Vector2, screen: Vector2) -> void:
 		if hud.city_label.get_global_rect().has_point(pos):
 			scene.call_deferred("return_to_city")
 		return
-	if overlay.case_box.has_point(pos) and not overlay.book.action.is_empty():
+	if not player.flight.enabled and overlay.case_box.has_point(pos) and not overlay.book.action.is_empty():
 		touches[index]="CASE"
 		menu_presses[index]=pos
 		return
