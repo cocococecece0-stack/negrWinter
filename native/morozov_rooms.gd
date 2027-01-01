@@ -7,7 +7,7 @@ const LINEN = Color("d6cdb6")
 const TEAL = Color("3e706d")
 const RED = Color("a04936")
 const Kit = preload("res://native/architecture_mesh.gd")
-var m := Kit.new()
+var m := preload("res://native/interior_world/homes/millwork.gd").new()
 var cube := BoxMesh.new()
 var cushion := SphereMesh.new()
 var tin := CylinderMesh.new()
@@ -95,15 +95,14 @@ func build(parent: Node3D, label: String):
 		for s in [-1,1]:
 			piece(Vector3(1.9,.052,-.7+s*1.58),Vector3(3,.005,.056),LINEN)
 		var bed := label == "Flat 02"
-		var depth := 1.86 if bed else .91
-		# Study seating is the streamed Poly Haven settee in this exact footprint.
 		if bed:
-			piece(Vector3(2,.26,-1.8),Vector3(2.68,.4,depth),EDGE)
-			piece(Vector3(2,.57,-1.8),Vector3(2.7,.29,depth),LINEN if bed else accent)
-			piece(Vector3(2,.82,-1.8-depth*.47),Vector3(2.72,.96,.18),OAK if bed else accent)
-			for s in [-1,1]:
-				piece(Vector3(2+s*.68,.82,-1.8-depth*.24),Vector3(.89,.32,.52),LINEN,cushion)
-		solid(Vector3(2,.38,-1.8),Vector3(2.7,.76,depth))
+			m.pose=Transform3D(Basis(Vector3.UP,PI),Vector3(2.03,0,-1.892))
+			m.bed(Vector3.ZERO,accent,0)
+			m.pose=Transform3D.IDENTITY
+			solid(Vector3(2.03,.361,-1.892),Vector3(1.789,.722,2.135))
+		else:
+			# The settee in the study is 2.45 x .79 m before fitting.
+			solid(Vector3(2,.38,-1.8),Vector3(2.596,.76,.838))
 		table(-2.25,.74,1.76,.78)
 		piece(Vector3(-2.42,.85,.71),Vector3(.50,.04,.34),LINEN)
 		piece(Vector3(-1.75,.91,.7),Vector3(.16,.18,.16),accent,tin)

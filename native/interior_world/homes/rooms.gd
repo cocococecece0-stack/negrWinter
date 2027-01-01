@@ -137,9 +137,10 @@ static func build(r):
 		m.turn(Vector3(x,1.46,3.92),[Vector2(.26,0),Vector2(.263,.036),Vector2(.168,.42),Vector2(.157,.42),Vector2(.246,.01)],M.CREAM,12)
 		r.solid(Vector3(x,.87,3.92),Vector3(.226,1.74,.226))
 	r.lounge=r.light(Vector3(3.12,1.59,3.68),3.35,1.19,Color("ffbc81"))
-	r.bounce=[.81,.92,.68,.39][r.area]
-	r.sky_fill=r.light(Vector3(.5,2.57,-.04),4.74,r.bounce,[Color("adcef6"),Color("b1d6ed"),Color("94d5d2"),Color("8b96cb")][r.area])
-	r.light(Vector3(-1.3,1.79,6.35),3.23,.71,Color("ffbb89"))
+	r.sky_base=[.81,.92,.68,.39][r.area]
+	r.sky_fill=r.light(Vector3(.5,2.57,-.04),4.74,r.sky_base,[Color("adcef6"),Color("b1d6ed"),Color("94d5d2"),Color("8b96cb")][r.area])
+	r.light(Vector3(-1.929,1.751,6.031),2.845,.81,Color("ffbb89"))
+	preload("keepsakes.gd").fit(r,m,dye)
 	if id=="depot":
 		garage(r,m)
 		parked(r)

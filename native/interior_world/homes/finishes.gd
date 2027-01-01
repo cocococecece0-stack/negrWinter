@@ -81,9 +81,14 @@ static func sync(r,dt:float):
 		r.finish.set_shader_parameter("reading",float(r.lounge.visible))
 		r.finish.set_shader_parameter("work",float(bool(levels&4)))
 		if r.task_light: r.task_light.visible=bool(levels&4)
-	if dt==0. or r.extension!=float(r.on(9)):
+	# Sample the published scene lighting. Never advance the weather clock.
+	var sun:DirectionalLight3D=r.air.scene.weather_sun
+	var incident:=clampf(sun.light_energy*.55+.40,.41,1.21)
+	var multiplier:=snappedf(incident*(1.-.16*clampf(r.air.state.cloud,0.,1.)),.02)
+	if dt==0. or r.bounce!=r.sky_base*multiplier or r.extension!=float(r.on(9)):
+		r.bounce=r.sky_base*multiplier
 		r.extension=move_toward(r.extension,float(r.on(9)),dt/.86) if dt else float(r.on(9))
 		var amount:=smoothstep(0.,1.,r.extension)
 		r.blind.scale.y=.068+.932*amount
 		r.sky_fill.light_energy=r.bounce*(1.-.84*amount)
-		r.finish.set_shader_parameter("daylight",1.-.83*amount)
+		r.finish.set_shader_parameter("daylight",multiplier*(1.-.83*amount))

@@ -49,6 +49,7 @@ var task_light:OmniLight3D
 var blind:MeshInstance3D
 var cord:Vector3
 var sky_fill:OmniLight3D
+var sky_base:=.76
 var bounce:=.76
 var circuit:=-1
 var extension:=0.

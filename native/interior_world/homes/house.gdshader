@@ -93,7 +93,7 @@ void fragment() {
 		glow=dye*(kind==14. ? work : (kind==15. ? reading : power))*1.36;
 		rough=.32;
 	} else {
-		vec2 st=metres/(region==3 ? 2.5 : 1.85);
+		vec2 st=metres/(region==3 ? 2.0 : 1.85);
 		vec3 ar=texture(grain,st).rgb;
 		bump=texture(relief,st).rgb;
 		float detail=kind==0. ? .96 : .32;
