@@ -6,7 +6,7 @@ const Bath=preload("washroom.gd")
 const Stock=preload("../stockroom.gd")
 const EXIT=Rooms.EXIT+Vector3(0,1.37,-.09)
 const LAMP=Vector3(3.15,1.56,3.92)
-const ACTIONS=["exit","reading","partition","tap","bath_light","seat","bay_light"]
+const ACTIONS=["exit","reading","partition","tap","bath_light","seat","bay_light","shower"]
 var id:String
 var area:int
 var counter:=false
@@ -22,6 +22,16 @@ var lounge:OmniLight3D
 var bay_light:OmniLight3D
 var running:MeshInstance3D
 var mirror:ShaderMaterial
+var screen:ShaderMaterial
+var strip:MeshInstance3D
+var lever:MeshInstance3D
+var spray:MeshInstance3D
+var film:MeshInstance3D
+var flow:ShaderMaterial
+var rain_finish:ShaderMaterial
+var tray:=0.
+var damp:=0.
+var spray_on:=-1.
 var slide:=0.
 var fog:=0.
 var prefix:String
@@ -49,8 +59,10 @@ func build(data:Dictionary,persistence,_far:bool):
 	if door:
 		slide=float(on(2))
 		door.position=leaf_at(slide)
-		fog=float(on(3))
-		mirror.set_shader_parameter("vapour",fog)
+		if world.states.has(prefix+ACTIONS[7]): register(7)
+		bath.visible=on(4)
+		mirror.set_shader_parameter("slide",slide)
+		Bath.update(self,0.)
 
 func solid(at:Vector3,size:Vector3,parent:Node3D=solids):
 	var shape:=CollisionShape3D.new()
@@ -117,6 +129,7 @@ func point(i:int)->Vector3:
 		2: return door.position+Vector3(0,.037,.567)
 		3: return Bath.MIXER
 		4: return Bath.SWITCH
+		7: return Bath.SHOWER
 		6: return Vector3(3.90,1.11,-.469)
 		_: return stock.extra.position
 
@@ -126,6 +139,7 @@ func prompt(i:int)->String:
 		1: return "Зажечь торшер" if on(i) else "Погасить торшер"
 		2: return "Закрыть дверь ванной" if on(i) else "Открыть ванную"
 		3: return "Закрыть кран" if on(i) else "Пустить тёплую воду"
+		7: return "Выключить душ" if on(i) else "Включить душ"
 		6: return "Включить свет над фургоном" if on(i) else "Погасить свет над фургоном"
 		4: return "Погасить свет в ванной" if on(i) else "Включить свет в ванной"
 		_: return "Встать" if stock.extra.sitting else "Сесть у окна"
@@ -143,6 +157,7 @@ func aim(player)->int:
 		if i==2 and player.ray.get_collider()==door:
 			var hit:Vector3=player.ray.get_collision_point()
 			if hit.distance_squared_to(target)<.054 and hit.distance_squared_to(player.ray.global_position)<6.15: return i
+	if door and A.aimed(player,to_global(Bath.SHOWER),.16,1.95): return 7
 	return -1
 
 func contains(at:Vector3)->bool:
@@ -160,7 +175,6 @@ func tick(player,dt:float,supplied:bool):
 	lounge.visible=supplied and not on(1)
 	if bay_light: bay_light.visible=supplied and not on(6)
 	if door:
-		running.visible=on(3)
 		bath.visible=supplied and on(4)
 		if slide!=float(on(2)):
 			var next:=move_toward(slide,float(on(2)),dt/.68)
@@ -169,9 +183,8 @@ func tick(player,dt:float,supplied:bool):
 			if absf(d.x)>.448 or absf(d.z)>1.085:
 				slide=next
 				door.position=proposed
-		if fog!=float(on(3)):
-			fog=move_toward(fog,float(on(3)),dt*(.27 if on(3) else .095))
-			mirror.set_shader_parameter("vapour",fog)
+				mirror.set_shader_parameter("slide",smoothstep(0.,1.,slide))
+		Bath.update(self,dt)
 	var rain:=snappedf(air.rainfall,.04)
 	if wet!=rain:
 		wet=rain

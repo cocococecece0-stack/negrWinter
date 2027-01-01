@@ -313,5 +313,5 @@ func residence_action()->Dictionary:
 	if active is Suite:
 		var i:int=active.aim(player)
 		if i>=0:
-			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i in [1,2,3,4,6] else ""}
+			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i not in [0,5] else ""}
 	return {}
