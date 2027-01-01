@@ -48,7 +48,7 @@ static func _gallery(m: M, district: int, s: int):
 	m.box(Vector3(0,floor_y-.38,0),Vector3(38,.76,3.4),M.SLATE)
 	for k in 4:
 		var x := k*11.-16.5
-		m.taper(Vector3(x,-15,0),floor_y+15,.25,2.18,M.BASALT,M.STONE,6)
+		m.taper(Vector3(x,-1.3,0),floor_y+1.3,2.13,1.77,M.BASALT,M.STONE,6)
 		m.taper(Vector3(x,floor_y,0),9.,1.1,.72,M.SLATE,M.STONE,6)
 		m.pinnacle(Vector3(x,floor_y+9,0),1.22,5.+posmod(k+s,3))
 		m.beam(Vector3(x,floor_y+1,0),Vector3(x,floor_y+5,3.8),.72,.82,M.ASHLAR,M.STONE)
@@ -78,10 +78,10 @@ static func _gallery(m: M, district: int, s: int):
 			m.box(p,Vector3(10,7.,.5),M.BASALT)
 			for i in 3:
 				m.lancet(p+Vector3((i-1)*2.6,-2.9,.28),2.,5.+float(i==1),tint)
-	# The elevated landing is slung from the inverted neighbours.
+	# The landing springs from the stair tower into the newel house.
 	m.box(Vector3(17,floor_y+16.18,-6.4),Vector3(3.,.65,13.),M.SLATE)
 	for dx: int in [-1,1]:
-		m.beam(Vector3(17+dx,floor_y+16.5,-3),Vector3(17+dx,33,-12),.12,.12,M.BRONZE)
+		m.beam(Vector3(17+dx,floor_y+15.92,-1),Vector3(17+dx,floor_y+9.,-10),.71,.94,M.ASHLAR,M.STONE)
 
 static func _sanctum(m: M, district: int):
 	# A fan of chapels, an open bell lantern and the broken astrolabe.
@@ -90,7 +90,7 @@ static func _sanctum(m: M, district: int):
 	for s: int in [-1,1]:
 		var h := 16.+district*4.+(7. if district==2 and s>0 else 0.)
 		var foot := Vector3(s*6.7,-11,-43)
-		m.taper(foot,11.,.36,2.82,M.BASALT)
+		m.taper(foot,11.,3.61,3.42,M.BASALT)
 		m.box(foot+Vector3.UP*(11.+h*.5),Vector3(5.1,h,5.),M.SLATE)
 		m.pinnacle(foot+Vector3.UP*(11.+h),3.9,9.+district*2.)
 		for x: int in [-1,1]:
@@ -153,7 +153,7 @@ static func span(m: M, length: float, half: float, top: float, suspended: bool):
 				if suspended: m.beam(line,cable,.114,.114,M.BRONZE)
 			if j==0 or j==bays:
 				var foot := Vector3(x,-depth-4.6,0)
-				m.taper(foot,depth+4.,.18,.92,M.SLATE,M.STONE,6)
+				m.taper(foot,depth+4.,1.19,.92,M.SLATE,M.STONE,6)
 				if suspended:
 					m.taper(Vector3(x,-.71,0),5.74,.41,.215,M.SLATE,M.STONE,6)
 					m.pinnacle(line if j==0 else cable,.48,2.04)
@@ -187,7 +187,7 @@ static func deck(body: Node3D, length: float, half: float, at: Vector3, across :
 	M.place(body,m.bake(),"Suspension",116.)
 
 static func _distant(body: Node3D, district: int):
-	# Keep the court's open bays, inverted skyline and the portal silhouette.
+	# Keep the court's open bays, stepped skyline and the portal silhouette.
 	var m := M.new()
 	for s: int in [-1,1]:
 		for j in 4:
@@ -195,15 +195,17 @@ static func _distant(body: Node3D, district: int):
 			var p := Vector3(s*17.,h,5.+11.*j)
 			m.taper(p-Vector3.UP*.48,.97,2.74,2.8,M.ASHLAR,M.STONE,6)
 			m.taper(p+Vector3.UP*.49,7.91,2.8,.03,M.BASALT,M.STONE,6)
-			var q := Vector3(34*s,17,p.z)
-			m.taper(q,18.4,.025,6.44,M.BASALT,M.STONE,6)
-			m.taper(q+Vector3.UP*18.4,3.04,6.44,.024,M.SLATE,M.STONE,6)
 		m.pose = Transform3D(Basis(Vector3.UP,-s*PI*.5),Vector3(s*17.,0,21.5))
 		for j in 3:
 			var crown := Vector3(j*11.-11.,12.6,0)
 			for side: int in [-1,1]:
 				m.beam(crown+Vector3(side*4.1,-6.8,0),crown,.89,2.5,M.SLATE,M.STONE)
-		m.box(Vector3(0,6.6 if district==1 and s>0 else 3.6,-4),Vector3(38.,.76,3.4),M.SLATE)
+		var rise:=7. if district==1 and s>0 else 4.
+		m.box(Vector3(0,rise-.38,-4),Vector3(38.,.76,3.4),M.SLATE)
+		for k in 4:
+			m.taper(Vector3(k*11.-16.5,-1.3,-4),rise+1.3,2.13,1.77,M.BASALT,M.STONE,6)
+		m.beam(Vector3(-16.5,rise,-4),Vector3(16.5,rise+16.2,-4),1.12,2.68,M.SLATE,M.STONE)
+		m.box(Vector3(17,rise+16.18,-10.4),Vector3(3,.65,13.),M.SLATE)
 		m.pose = Transform3D.IDENTITY
 		var h := 16.+district*4.+(7. if district==2 and s>0 else 0.)
 		var foot := Vector3(s*6.7,0,-43)

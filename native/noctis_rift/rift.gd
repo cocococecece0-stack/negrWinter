@@ -6,7 +6,12 @@ const BASE=G.SHIFT[3]+Hub
 const M=preload("res://native/noctis_masonry.gd")
 const ROCK="res://assets/country/biomes/aerial_rocks_02_"
 var ground:MeshInstance3D
+const Works=preload("masonry.gd")
 var rock_body:StaticBody3D
+var walls:MeshInstance3D
+var wall_body:StaticBody3D
+var approach:MeshInstance3D
+var belfry:MeshInstance3D
 
 func _ready():
 	name="NoctisRift"
@@ -25,6 +30,8 @@ func _ready():
 	ground=M.place(self,load("res://native/noctis_rift/bed.res"),"Strata",0.)
 	ground.material_override=material
 	_edge()
+	walls=M.place(self,Works.terrace(),"RetainingWalls",0.)
+	belfry=M.place(self,Works.tower_shell(),"WestBelfry",0.)
 
 func _edge():
 	# Close the overlap with the distant survey. Its settled surface
@@ -37,7 +44,7 @@ func _edge():
 	for i in 4:
 		var p:=Vector3(path[i].x,0,path[i].y)
 		var q:=Vector3(path[i+1].x,0,path[i+1].y)
-		m.face(p,q,q+Vector3.DOWN*3.,p+Vector3.DOWN*3.,M.BASALT,M.STONE)
+		m.face(q,p,p+Vector3.DOWN*3.,q+Vector3.DOWN*3.,M.BASALT,M.STONE)
 	M.place(self,m.bake(),"SurveyJoint",0.)
 
 func solid(rendered:MeshInstance3D)->StaticBody3D:
@@ -50,9 +57,15 @@ func solid(rendered:MeshInstance3D)->StaticBody3D:
 	rendered.add_child(body)
 	return body
 
-func sync(active:bool):
+func sync(active:bool,night):
+	if not active and not approach: approach=M.place(self,Works.city_shell(),"GateApproach",0.)
+	if approach: approach.visible=not active
+	belfry.visible=not (active and night.tower and night.tower.visible)
 	if active and not rock_body:
 		rock_body=solid(ground)
+		wall_body=solid(walls)
 	elif not active and rock_body:
 		rock_body.queue_free()
 		rock_body=null
+		wall_body.queue_free()
+		wall_body=null

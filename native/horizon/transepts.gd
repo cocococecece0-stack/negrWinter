@@ -112,11 +112,7 @@ static func chapter(body: Node3D, side: int):
 			m.taper(Vector3.UP*(13.5+sin(a)*11.),(sin(b)-sin(a))*11.,13.7*cos(a),maxf(.05,13.7*cos(b)),M.SLATE if j%2 else M.BASALT,M.METAL,10)
 		m.taper(Vector3.UP*24.,5.4,2.03,.04,M.BRONZE,M.METAL,6)
 	for s: int in [-1,1]:
-		for k in 5:
-			var p := Vector3(s*(19.+k*2.),6.,k*7.-14.)
-			m.taper(p,8.+posmod(k+side,3)*3.64,4.54,.03,M.BASALT,M.STONE,5)
-			m.taper(p-Vector3.UP*(34.+k*6.),8.,.07,4.32,M.BASALT,M.STONE,4)
-			m.beam(p,Vector3(s*13.8,12.5,p.z*.83),1.14,1.42,M.ASHLAR,M.STONE)
+		apsides(m,s,archive,true)
 		# Follow the actual suspended walkway, never bridge a missing span.
 		var start := Vector3(2.15*s,-.72,-side*14.)
 		for k in 6:
@@ -126,3 +122,18 @@ static func chapter(body: Node3D, side: int):
 			m.beam(a,a+Vector3.UP*(.92+3.82*sin(PI*k/6.)),.29,.39,M.SLATE,M.STONE)
 	var hall := body.get_node("Scriptorium" if archive else "Orrery")
 	m.cluster(body,"HallProfile",[hall,body.get_node("Underbridge")],109.,0.)
+
+# Chapels sit against the walls of the hall and its lower drum. Keep
+# the same solid buttress lines at both ends of the HLOD transition.
+static func apsides(m:M,s:int,archive:bool,far:bool):
+	for i in 3:
+		var p:=Vector3(s*14.15,0,(i-1)*9.)
+		var y:=15.25 if i==1 else 12.8
+		var rise:=9.2 if archive else 6.45
+		m.taper(p-Vector3.UP*3.62,y+3.62,2.68,1.82,M.SLATE,M.STONE,6)
+		m.taper(p+Vector3.UP*y,rise,2.42,.04,M.BASALT,M.ROOF,6)
+		m.beam(p-Vector3.UP*3.,p+Vector3(-s*5.,-10,0),1.73,2.2,M.SLATE,M.STONE)
+		if not far:
+			for q in [1.22,8.5,y-.47]:
+				m.taper(p+Vector3.UP*q,.55,2.42,2.57,M.ASHLAR,M.STONE,6)
+			m.beam(p+Vector3.UP*y,p+Vector3(-s*2.7,12.9,0),.66,.73,M.BONE,M.STONE)

@@ -89,10 +89,6 @@ static func court(body: Node3D, index: int):
 			m.taper(foot+Vector3.UP*(h-.7),1.,2.39,2.88,ROCK)
 			m.taper(foot+Vector3.UP*(h+.3),.32,2.91,2.63,GOLD,Kit.METAL)
 			Guilds.pier(m,shadow,foot+Vector3.UP*(h+.62),index,posmod(j+int(side>0.)+index,3))
-			var inverted := foot+Vector3(side*17.,17.,0)
-			m.taper(inverted,19.,.04,6.45,INK)
-			m.taper(inverted+Vector3.UP*18.,.43,6.12,6.64,GOLD,Kit.METAL)
-			m.taper(inverted+Vector3.UP*18.43,3.,6.64,.02,ROCK)
 		m.pose = Transform3D(Basis(Vector3.UP,-PI*.5*side),Vector3(17.*side,0,0))
 		shadow.pose = m.pose
 		for j in 3:
@@ -126,10 +122,16 @@ static func court(body: Node3D, index: int):
 	_skyline(body,index)
 
 static func _skyline(body: Node3D, index: int):
-	# Beyond the chasm, suspended silhouettes frame the path through the gate.
-	# Keep the distant cluster out of the two directional shadow cascades.
+	# Keep the legacy node name for the atlas and the court contract.
 	var m := Kit.new()
+	ridge(m,index)
+	Kit.place(body,m.bake(),"HangingCitadel",0.)
+
+static func ridge(m: Kit, index: int):
+	# Unequal groups of houses leave the saddle visible. The lowest
+	# course keys into the northern shelf even below a narrow side cut.
 	for j in 13:
+		if j in [[1,5,6,9],[2,3,9,12],[0,4,7,11]][index]: continue
 		var h := 9.+posmod(17*j+index*5,31)
 		# Low central saddle behind the rose, stepped choir and a split ridge.
 		match index:
@@ -137,11 +139,11 @@ static func _skyline(body: Node3D, index: int):
 			1: h += (6.-absf(j-6))*4.2
 			2: h += 22. if j in [2,3,9,10] else -4.
 		var r := 2.4+posmod(3*j+index,4)
-		var foot := Vector3(7.*(j-6),-13.,-54.-posmod(13*j+index*7,34))
-		m.taper(foot-Vector3.UP*18.,18.,.05,r,INK,Kit.STONE,6)
+		var foot := Vector3(7.*(j-6),-13.,-57.-posmod(13*j+index*7,23))
+		m.taper(foot-Vector3.UP*45.,45.,r+2.8,r,INK,Kit.STONE,8)
 		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
 		var crown := foot+Vector3.UP*(h+10.)
-		# Keep all 13 suspended foundations and window slits. Redistribute
+		# Step the rear roofs around a lower or divided centre. Split
 		# the same two roof courses into broad hips, bell drums or clefts.
 		var flare: float = [1.19,1.06,1.26][index]
 		var shoulder: float = [1.07,1.86,.67][index]
@@ -171,7 +173,6 @@ static func _skyline(body: Node3D, index: int):
 			var x := Vector3.RIGHT*.12
 			var y := Vector3(0.,1.,-slope)*(1.65-absf(k)*.5)
 			m.face(slit-x-y,slit+x-y,slit+x+y,slit-x+y,Color("cc813e"),Kit.LIGHT)
-	Kit.place(body,m.bake(),"HangingCitadel",0.)
 
 static func workshop(body: Node3D, guild: int):
 	var m := Kit.new()

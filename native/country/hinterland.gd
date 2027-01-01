@@ -65,7 +65,7 @@ func _load(pc:bool):
 			add_child(part)
 			layers.append(part)
 
-func _noctis(q:Vector2,active:int):
+func _noctis(q:Vector2,reach):
 	# The Noctis chart has no Section ground. Its replacement must also
 	# be present before the chart hand-off, while approaching from M-2.
 	var distance:=G.margin(q,3)
@@ -79,13 +79,13 @@ func _noctis(q:Vector2,active:int):
 			rift.queue_free()
 			rift=null
 			ground.set_shader_parameter("rift_bounds",Vector4.ZERO)
-		else: rift.sync(active==3)
+		else: rift.sync(reach.frame==3 and reach.city.night_city!=null,reach.city.night_city)
 
 func update_range(q:Vector2,reach,depth:float):
 	var active:int=reach.frame
 	var far:float=reach.city.horizon.radius
 	if not required(depth,far):
-		if rift: _noctis(q,active)
+		if rift: _noctis(q,reach)
 		visible=false
 		return
 	if not dome: _load(reach.pc)
@@ -98,7 +98,7 @@ func update_range(q:Vector2,reach,depth:float):
 	visible=true
 	radius=3380. if reach.pc else 2240.
 	reach.city.scene.player.camera.far=radius
-	_noctis(q,active)
+	_noctis(q,reach)
 	if previous==active and is_equal_approx(old_far,far) and q.distance_to(old)<155.: return
 	old_far=far
 	old=q
@@ -106,6 +106,7 @@ func update_range(q:Vector2,reach,depth:float):
 	var bags:=[]
 	for i in 6: bags.append(PackedFloat32Array())
 	for key:Vector3i in towns:
+		if key.x==3: continue # the rift owns both sides of this hand-off
 		var d:=q.distance_to(Vector2(400*key.y+200,400*key.z+200))
 		if d>radius+485. or (key.x==active and d<far-472.): continue
 		for kind in 3:
