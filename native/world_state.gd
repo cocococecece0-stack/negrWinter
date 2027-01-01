@@ -17,6 +17,10 @@ const CausalDisk = Sector.Disk
 var save_generation := 0
 var _bound_path := ""
 var _saving := false
+var _loading := false
+# Only generations of already validated bytes, never mutable payloads or live ledgers.
+var _verified := {}
+var _committed_digest := ""
 var causal := CausalDisk.Ledger.new()
 var causal_enabled:=false
 signal timeline_loaded
@@ -184,7 +188,7 @@ func rewind_sector() -> bool:
 	return true
 
 func save_world(observer:=Callable()) -> bool:
-	if _saving: return false
+	if _saving or _loading: return false
 	if transient or batch_depth > 0:
 		return true
 	_saving=true
@@ -207,41 +211,58 @@ func _write_world(observer:Callable) -> bool:
 	if causal_enabled:
 		payload[CausalDisk.FIELD]=CausalDisk.encode(causal)
 	var text := Sector.encode(payload,save_generation+1) if causal_enabled else JSON.stringify(payload)
-	if _decode(text).is_empty(): return false
+	if _generation(text)<0: return false
 	# A valid primary does not authorise replacing another build's generations.
 	for ext in [".bak",".tmp",".bak.tmp",".original.tmp"]:
-		var sibling:=_read_valid_save(path+ext)
-		if ext==".bak" and int(sibling.get("save_generation",0))>save_generation: return false
-		if ext==".tmp" and not sibling.is_empty() and not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"): return false
+		if not FileAccess.file_exists(path+ext): continue
+		var sibling:=_generation(FileAccess.get_file_as_string(path+ext))
+		if ext==".bak" and sibling>save_generation: return false
+		if ext==".tmp" and sibling>=0 and not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"): return false
 		if incompatible_slot: return false
 	var previous := ""
 	if FileAccess.file_exists(path):
 		previous = FileAccess.get_file_as_string(path)
-		var current:=_decode(previous)
-		if int(current.get("save_generation",0))>save_generation: return false
-		if current.is_empty():
+		var current:=_generation(previous)
+		if current>save_generation: return false
+		if current>0 and current==save_generation and _committed_digest!="" and previous.sha256_text()!=_committed_digest:
+			return false # same generation, different writer or restored branch
+		if current<0:
 			if incompatible_slot or not FileAccess.file_exists(path+".bak"): return false
 			var backup := FileAccess.get_file_as_string(path+".bak")
-			var fallback:=_decode(backup)
-			if fallback.is_empty() or int(fallback.get("save_generation",0))>save_generation: return false
+			var fallback:=_generation(backup)
+			if fallback<0 or fallback>save_generation: return false
 			if Atomic.preserve(path,backup)!=OK: return false
 			previous = ""
 	if Atomic.store(path, text, previous,observer)!=OK: return false
 	_bound_path=path
+	_committed_digest=text.sha256_text()
 	if causal_enabled: save_generation+=1
 	recovered_backup = false
 	return true
 
-func _read_valid_save(path: String) -> Dictionary:
+func _generation(text:String)->int:
+	# Re-read the files on every commit. Coarse filesystem timestamps cannot
+	# identify a stale writer, and a different slot may reuse a generation.
+	var digest:=text.sha256_text()
+	var key:=sector_id+":"+digest
+	if _verified.has(key): return _verified[key]
+	var parsed:=_decode(text)
+	if parsed.is_empty(): return -1
+	var n:=int(parsed.get("save_generation",0))
+	if _verified.size()>=3: _verified.erase(_verified.keys()[0])
+	_verified[key]=n
+	return n
+
+func _read_valid_save(path: String, output:=[]) -> Dictionary:
 	if not FileAccess.file_exists(path): return {}
-	return _decode(FileAccess.get_file_as_string(path))
+	return _decode(FileAccess.get_file_as_string(path),output)
 
 func _valid_state(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	var health = value.get("health",100.)
 	return (health is int or health is float) and is_finite(health) and value.get("destroyed",false) is bool
 
-func _decode(text: String) -> Dictionary:
+func _decode(text: String, output:=[]) -> Dictionary:
 	var parser := JSON.new()
 	if parser.parse(text) != OK:
 		return {}
@@ -278,26 +299,30 @@ func _decode(text: String) -> Dictionary:
 		if not _valid_state(event.get("after")):
 			return {}
 	if parsed.get("save_version")==Sector.VERSION and not Sector.linked(parsed.events,decoded,int(counter)): return {}
+	output.assign([decoded,text.sha256_text()])
 	return parsed
 
 func load_world() -> bool:
-	if _saving or transient:
+	if _saving or _loading or transient:
 		return false
 	var path := _save_path()
 	incompatible_slot = false
-	var parsed = _read_valid_save(path)
+	var validated:=[]
+	var parsed = _read_valid_save(path,validated)
 	recovered_backup = false
 	if parsed.is_empty() and not incompatible_slot:
-		parsed = _read_valid_save(path + ".bak")
+		parsed = _read_valid_save(path + ".bak",validated)
 		recovered_backup = not parsed.is_empty()
 	if parsed.is_empty() and not incompatible_slot:
-		parsed = _read_valid_save(path+".tmp")
-		if not parsed.is_empty() and DirAccess.rename_absolute(path+".tmp",path)!=OK:
+		parsed = _read_valid_save(path+".tmp",validated)
+		if not parsed.is_empty() and (FileAccess.file_exists(path) or DirAccess.rename_absolute(path+".tmp",path)!=OK):
 			save_failed = true
 			return false
 	if parsed.is_empty(): return false
+	_loading=true
+	_committed_digest=validated[1]
 	if parsed.has(CausalDisk.FIELD):
-		causal=CausalDisk.decode(parsed[CausalDisk.FIELD])
+		causal=validated[0]
 		causal_enabled=true
 	elif causal_enabled:
 		causal=CausalDisk.Ledger.new()
@@ -332,4 +357,5 @@ func load_world() -> bool:
 	for object_id in objects:
 		_apply(object_id)
 	slot_loaded.emit()
+	_loading=false
 	return true
