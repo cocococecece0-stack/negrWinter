@@ -6,7 +6,10 @@ const A=preload("addresses.gd")
 const Power=preload("res://native/morozov_reference/north_detail.gd")
 const KEY="interior_v1/morozov/shop/espresso"
 const SWITCH=Vector3(-2.943,1.372,2.968)
-const CUP=Vector3(-2.943,1.101,3.053)
+# Brass shelf at 1.020, top of drip grille .075 + .009/2 above it.
+const CUP=Vector3(-2.943,1.0995,3.053)
+const SHELF=.26
+const BACK_TOP=.9525
 const IVORY=Color("e4d9bd")
 const COPPER=Color("b47b49")
 const CAFE=Color("623a29")
@@ -108,18 +111,29 @@ func casework(m:M):
 		m.box(Vector3(x,1.003,-2.412),Vector3(.023,1.62,.026),COPPER,M.METAL)
 	m.box(Vector3(-2.27,1.824,-2.747),Vector3(2.39,.065,.589),M.DARK,M.ASH)
 	m.box(Vector3(-2.27,1.874,-2.493),Vector3(2.34,.108,.062),M.JADE,M.PAINT)
-	m.lettering("СВЕЖАЯ ВЫПЕЧКА",Vector3(-2.27,1.872,-2.459),1.383,.083,IVORY,M.PAINT)
+	m.lettering("03:40    СВЕЖАЯ ВЫПЕЧКА",Vector3(-2.27,1.872,-2.459),1.78,.084,IVORY,M.PAINT)
+	for side in [-1.,1.]:
+		var x:float=-2.27+side*1.019
+		m.box(Vector3(x,1.872,-2.452),Vector3(.056,.056,.011),M.GOLD,M.METAL,Basis(Vector3.BACK,PI*.25))
 	for j in 3:
-		var y:=.24+j*.5
+		var y:=SHELF-.02+j*.5
 		m.box(Vector3(-2.27,y,-2.456),Vector3(2.264,.058,.059),COPPER,M.METAL)
 		m.box(Vector3(-2.27,y+.449,-2.506),Vector3(2.206,.019,.031),Color("ffbb6d"),M.LIGHT)
 		# One transparent surface, three distinct panes.
 		glass.face(Vector3(-3.39,y+.028,-2.431),Vector3(-1.15,y+.028,-2.431),Vector3(-1.15,y+.476,-2.489),Vector3(-3.39,y+.476,-2.489),IVORY,M.GLASS)
+		# Baked croissants already sit directly on 260/760/1260 mm shelves.
+		# Keep the timber contact and fold only the edges of the liners.
 		for i in 5:
 			var x:float=-3.10+i*.41
-			m.box(Vector3(x,y+.027,-2.755),Vector3(.372,.009,.338),Color("b88753"),M.ASH)
-			m.box(Vector3(x,y+.056,-2.424),Vector3(.177,.063,.011),IVORY,M.PAINT)
-			m.lettering(["Слойка","Круассан","Булочка"][j],Vector3(x,y+.058,-2.417),.15,.029,CAFE,M.PAINT)
+			for side in [-1.,1.]:
+				m.box(Vector3(x,y+.029,-2.74+.126*side),Vector3(.382,.018,.013),Color("c7975f"),M.ASH)
+		# One pull and one enamel ticket per opening, rather than fifteen
+		# tessellated labels giving three different names to the same scan.
+		m.box(Vector3(-2.27,y+.051,-2.421),Vector3(.471,.088,.017),M.JADE,M.PAINT)
+		m.lettering("КРУАССАНЫ",Vector3(-2.27,y+.052,-2.411),.398,.049,IVORY,M.PAINT)
+		for x in [-1.376,-1.55]:
+			m.beam(Vector3(x,y+.099,-2.448),Vector3(x,y+.099,-2.385),.015,.013,COPPER)
+		m.beam(Vector3(-1.376,y+.099,-2.385),Vector3(-1.55,y+.099,-2.385),.019,.018,COPPER)
 	var skin:=StandardMaterial3D.new()
 	skin.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	skin.albedo_color=Color(.64,.84,.87,.109)
@@ -182,6 +196,23 @@ func espresso(m:M):
 	plume.material=steam
 	rising=M.place(self,plume,"WarmCup",5.)
 	rising.rotation.y=PI
+	# A cold return on the inside of the sash. Recessed putty, transom
+	# and stop are part of this lease, clear of the actual window opening.
+	for x in [-3.459,-2.792,-2.688,-1.562]:
+		m.box(Vector3(x,1.74,3.354),Vector3(.019,1.419,.038),Color("815941"),M.ASH)
+	for y in [1.071,2.09,2.185,2.404]:
+		m.box(Vector3(-2.5,y,3.36),Vector3(1.864,.016,.045),Color("815941"),M.ASH)
+	m.box(Vector3(-1.634,1.68,3.347),Vector3(.048,.116,.018),COPPER,M.METAL)
+	m.beam(Vector3(-1.634,1.705,3.35),Vector3(-1.634,1.705,3.286),.021,.022,COPPER)
+	m.beam(Vector3(-1.634,1.705,3.286),Vector3(-1.747,1.705,3.286),.018,.019,COPPER)
+	# Tapered milk pitcher next to the mill, behind the server's towel.
+	var pitcher:=Vector3(-2.094,1.02,3.145)
+	m.turn(pitcher,[Vector2(.057,0),Vector2(.066,.012),Vector2(.051,.142),Vector2(.048,.142),Vector2(.046,.018),Vector2(.001,.018)],IVORY,M.METAL,20)
+	for i in 9:
+		var a:=PI*i/9.
+		var b:=PI*(i+1)/9.
+		var grip:=pitcher+Vector3(-.053,.079,0)
+		m.beam(grip+Vector3(-.042*sin(a),.047*cos(a),0),grip+Vector3(-.042*sin(b),.047*cos(b),0),.011,.014,COPPER)
 	# Stack porcelain saucers on the bar where the barista can reach them.
 	for i in 5:
 		m.turn(Vector3(-2.375,1.02+i*.018,3.11),[Vector2(.042,0),Vector2(.082,.017),Vector2(.083,.024),Vector2(.001,.008)],IVORY,13,18)
@@ -190,9 +221,9 @@ func espresso(m:M):
 func table(m:M):
 	# Racks and tongs on the existing back counter, clear of the seating.
 	for i in 3:
-		var at:=Vector3(.896+.76*i,.952,-2.347)
+		var at:=Vector3(.956+.76*i,BACK_TOP+.0085,-2.347)
 		m.box(at,Vector3(.508,.017,.317),M.DARK,M.ASH)
 		for j in 4:
 			m.box(at+Vector3(.046*j-.081,.014,.009),Vector3(.033,.012,.267),M.CREAM,M.ASH)
-		m.turn(at+Vector3(.15,.022,0),[Vector2(.052,0),Vector2(.054,.072),Vector2(.043,.074),Vector2(.037,.009)],IVORY,13,16)
+		m.turn(at+Vector3(.15,.0085,0),[Vector2(.052,0),Vector2(.054,.072),Vector2(.043,.074),Vector2(.037,.009)],IVORY,13,16)
 		m.beam(at+Vector3(-.165,.031,.055),at+Vector3(.12,.031,.038),.018,.019,COPPER)
