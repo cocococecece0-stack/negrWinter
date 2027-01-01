@@ -29,8 +29,6 @@ for model in args[2:]:
             continue
         mesh = obj.data
         # Exclude alpha cards from the colourless check on both sides.
-        mesh.materials.clear()
-        mesh.materials.append(clay)
         import bmesh
         bm = bmesh.new()
         bm.from_mesh(mesh)
@@ -41,7 +39,11 @@ for model in args[2:]:
                     obj.name in ('PartnerLocks','Resident','North12') and 4 <= face.loops[0][uv].uv.x < 6):
                 cut.append(face)
         bmesh.ops.delete(bm, geom=cut, context='FACES')
+        for face in bm.faces:
+            face.material_index = 0
         bm.to_mesh(mesh)
+        mesh.materials.clear()
+        mesh.materials.append(clay)
         bm.free()
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 3

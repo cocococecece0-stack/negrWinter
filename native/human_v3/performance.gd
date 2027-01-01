@@ -38,7 +38,10 @@ func identity(w):
 	if mesh_id==outfit_mesh and partner==named: return
 	outfit_mesh=mesh_id
 	named=partner
-	var profile: Vector4 = Vector4.ZERO if named else PROFILES[posmod(index+w.person_id*3,PROFILES.size())]
+	# The look selector already takes index modulo three. Advance every
+	# three seeds to avoid aliasing each cut to just two profiles.
+	var variant := posmod(floori(index/3.)+int(w.person_id)*5,PROFILES.size())
+	var profile: Vector4 = Vector4.ZERO if named else PROFILES[variant]
 	w.garment.set_instance_shader_parameter(&"variation",profile)
 	for part in w.rig.get_children():
 		if part.name==&"PartnerLocks":
