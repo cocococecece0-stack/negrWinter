@@ -3,6 +3,36 @@ extends "res://tools/qa/world_detail_v4/routes.gd"
 ## capsule, normal ground motion, flight controller and camera stay live.
 const Beach=preload("res://native/world/streets/foreshore.gd")
 
+var bindings:=0
+
+func maps(mat:ShaderMaterial,keys:Array):
+	assert(mat and mat.shader)
+	for name:String in keys:
+		var tex:=mat.get_shader_parameter(name) as Texture2D
+		assert(tex and tex.get_width()>=512 and tex.get_height()>=512,str([name,tex]))
+		bindings+=1
+		print("BOUND ",name," ",tex.get_width(),"x",tex.get_height()," ",tex.resource_path)
+
+func inspect():
+	for stop in [[0,Vector3(0,1,-42)],[8,Vector3(6955,1,304.5)],[9,Vector3(11954,1,14)]]:
+		await arrive(stop[0],stop[1])
+		var batch=city.horizon
+		for i in 90:
+			if batch.skin: break
+			await process_frame
+		maps(batch.skin,["colour_plate","normal_plate","orm_plate","finish_base","finish_normal","finish_orm"])
+		if stop[0]==8:
+			var deck:MeshInstance3D=demo.find_child("Breakwater",true,false)
+			assert(deck and deck.mesh.get_surface_count()==1)
+			maps(deck.get_active_material(0),["stone_diff","stone_nor_gl","stone_arm","tile_diff","tile_nor_gl","tile_arm","oak_diff","oak_nor_gl","oak_arm"])
+		elif stop[0]==9:
+			var arch:MeshInstance3D=demo.find_child("TiedArch",true,false)
+			assert(arch and arch.mesh.get_surface_count()==1)
+			maps(arch.get_active_material(0),["timber","timber_n","timber_arm","brick","brick_n","brick_arm"])
+	maps(city.country.formation,["street","street_n","street_arm","gravel","gravel_n","gravel_arm","mud","mud_n","mud_arm","drift"])
+	assert(bindings==43)
+	print("BOUND_PASS ",bindings)
+
 func key_event(code:Key,down:bool):
 	var e:=InputEventKey.new()
 	e.keycode=code
@@ -135,7 +165,9 @@ func _run():
 	await _select(0)
 	var args:=OS.get_cmdline_user_args()
 	if "--30" in args: Engine.physics_ticks_per_second=30
-	if "--drive" in args:
+	if "--bindings" in args:
+		await inspect()
+	elif "--drive" in args:
 		await motorway()
 	elif "--shore" in args:
 		await shoreline()
