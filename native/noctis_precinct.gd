@@ -184,7 +184,31 @@ static func deck(body: Node3D, length: float, half: float, at: Vector3, across :
 	var m := M.new()
 	m.pose = Transform3D(Basis(Vector3.UP,PI*.5 if across else 0.),at)
 	span(m,length,half,1.4 if across else .98,true)
-	M.place(body,m.bake(),"Suspension",116.)
+	var detail:=M.place(body,m.bake(),"Suspension",116.)
+	# The thin deck used to lose both spandrels at 116 m. The new
+	# silhouette is a child of the *moving* bridge, never of the bed.
+	var far:=M.new()
+	far.pose=m.pose
+	var depth:=minf(8.,length*.26)
+	for side:int in [-1,1]:
+		var x:=Vector3.RIGHT*half*side
+		var outward:=Vector3.RIGHT*side
+		var last:=x+Vector3(0,-1.04-depth,-length*.5)
+		var line:=x+Vector3(0,5.,-length*.5)
+		for j in 9:
+			var t:=j*.25-1.
+			var z:=length*.5*t
+			var p:=x+Vector3(0,-1.04-depth*(1.-sqrt(maxf(0.,1.-t*t))),z)
+			var cable:=x+Vector3(0,2.+3.*t*t,z)
+			if j:
+				far.strip(last,p,.91,outward,M.SLATE,M.STONE)
+				far.strip(line,cable,.25,outward,M.BRONZE)
+			if j==0 or j==8:
+				far.taper(p-Vector3.UP*3.,depth+9.15,1.28,.39,M.SLATE,M.STONE,5)
+			elif absf(t)>.4: far.strip(p,cable,.37,outward,M.ASHLAR,M.STONE)
+			last=p
+			line=cable
+	far.cluster(body,"SpanProfile",[detail],94.,0.)
 
 static func _distant(body: Node3D, district: int):
 	# Keep the court's open bays, stepped skyline and the portal silhouette.

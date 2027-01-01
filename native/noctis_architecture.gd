@@ -128,51 +128,24 @@ static func _skyline(body: Node3D, index: int):
 	Kit.place(body,m.bake(),"HangingCitadel",0.)
 
 static func ridge(m: Kit, index: int):
-	# Unequal groups of houses leave the saddle visible. The lowest
-	# course keys into the northern shelf even below a narrow side cut.
-	for j in 13:
-		if j in [[1,5,6,9],[2,3,9,12],[0,4,7,11]][index]: continue
-		var h := 9.+posmod(17*j+index*5,31)
-		# Low central saddle behind the rose, stepped choir and a split ridge.
-		match index:
-			0: h += absf(j-6)*2.4
-			1: h += (6.-absf(j-6))*4.2
-			2: h += 22. if j in [2,3,9,10] else -4.
-		var r := 2.4+posmod(3*j+index,4)
-		var foot := Vector3(7.*(j-6),-13.,-57.-posmod(13*j+index*7,23))
-		m.taper(foot-Vector3.UP*45.,45.,r+2.8,r,INK,Kit.STONE,8)
-		m.taper(foot,h+10.,r,r*.81,ROCK if j%2 else INK)
-		var crown := foot+Vector3.UP*(h+10.)
-		# Step the rear roofs around a lower or divided centre. Split
-		# the same two roof courses into broad hips, bell drums or clefts.
-		var flare: float = [1.19,1.06,1.26][index]
-		var shoulder: float = [1.07,1.86,.67][index]
-		m.taper(crown,shoulder,r*.9,r*flare,Kit.BRONZE if index!=1 else ROCK,Kit.METAL if index!=1 else Kit.STONE,6)
-		var rise := r*(2.1+posmod(j+index,4))+.83-shoulder
-		var head := crown+Vector3.UP*shoulder
-		if index==2 and j%2:
-			for hand in [-1.,1.]:
-				m.taper(head+Vector3.RIGHT*r*.43*hand,rise*(.76+hand*.24),r*.64,.074,INK,Kit.ROOF,5)
-		else:
-			var skirt: float = rise*[.21,.51,.67][index]
-			var neck: float = r*[.37,.81,.49][index]
-			var offset := r*(.34 if j%2 else -.27) if index==2 else 0.
-			var apex := head+Vector3(offset,skirt,0.)
-			for k in 6:
-				var a := (k+.5)*PI/3.
-				var b := a+PI/3.
-				var u := Vector3(cos(a),0,sin(a))
-				var v := Vector3(cos(b),0,sin(b))
-				m.face(head+u*r*flare,apex+u*neck,apex+v*neck,head+v*r*flare,
-						ROCK if index==1 and k%2==0 else INK,Kit.STONE if index==1 else Kit.ROOF)
-			m.taper(apex,rise-skirt,neck,.081,ROCK if j%2 else INK,Kit.ROOF,6)
-		for k in [-1.,0.,1.]:
-			# Follow the sloped face even on the shortest towers.
-			var slope := r*.19*cos(PI/8.)/(h+10.)
-			var slit := crown+Vector3(r*.27*k,-3.4,r*.81*cos(PI/8.)+3.4*slope+.028)
-			var x := Vector3.RIGHT*.12
-			var y := Vector3(0.,1.,-slope)*(1.65-absf(k)*.5)
-			m.face(slit-x-y,slit+x-y,slit+x+y,slit-x+y,Color("cc813e"),Kit.LIGHT)
+	const Abbey=preload("res://native/noctis_rift/abbeys.gd")
+	var group:Array=Abbey.HOUSES[index]
+	for house in group: Abbey.house(m,house,index)
+	for keep in Abbey.KEEPS[index]: Abbey.keep(m,keep,index)
+	# Two masonry passages key into the sides of neighbouring houses.
+	# This ridge is north of the campaign gate and its moving bridge.
+	for i in 2:
+		var a:Array=group[i]
+		var b:Array=group[i+1]
+		var left:float=a[0]+a[2]-1.
+		var right:float=b[0]-b[2]+1.
+		var span:=(right-left)*.5
+		var start:=Vector3((left+right)*.5,3.,(a[1]+b[1])*.5)
+		_rib(m,start,span,6.1,1.14,4.,Kit.SLATE,Kit.STONE,4)
+		m.box(start+Vector3.UP*6.88,Vector3(span*2.,1.21,4.35),Kit.ASHLAR)
+		for s:float in [-1.,1.]:
+			var p:=start+Vector3.RIGHT*s*span
+			m.beam(p+Vector3.UP*1.8,start+Vector3(2.1*s,6.68,0),.64,4.1,Kit.BASALT,Kit.STONE)
 
 static func workshop(body: Node3D, guild: int):
 	var m := Kit.new()

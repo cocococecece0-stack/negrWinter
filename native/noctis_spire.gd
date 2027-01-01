@@ -79,17 +79,7 @@ static func hall(body: Node3D, side: int):
 		for j in 7:
 			m.pinnacle(Vector3(0,23.82,j*4.7-14),.68,2.+(j%3)*1.35)
 	else:
-		for k in 5:
-			var a := k*PI*.1
-			var b := a+PI*.1
-			m.taper(Vector3.UP*(13.5+sin(a)*11.),(sin(b)-sin(a))*11.,13.7*cos(a),maxf(.05,13.7*cos(b)),M.SLATE if k%2 else M.BASALT,M.METAL,16)
-		for k in 12:
-			var axis := Vector3(sin(k*PI/6.),0,cos(k*PI/6.))
-			for j in 4:
-				var a := j*PI/8.
-				var b := a+PI/8.
-				m.beam(axis*13.81*cos(a)+Vector3.UP*(13.5+sin(a)*11.),axis*13.81*cos(b)+Vector3.UP*(13.5+sin(b)*11.),.24,.24,M.BRASS)
-		m.pinnacle(Vector3.UP*24.,2.03,5.2)
+		preload("res://native/noctis_rift/cupola.gd").build(m,true)
 	shade.taper(Vector3.UP*13.5,10.,17.,2.,M.BASALT,M.STONE,8 if not archive else 4)
 	for edge: int in [-1,1]:
 		preload("res://native/horizon/transepts.gd").apsides(m,edge,archive,false)
