@@ -245,7 +245,13 @@ func space(where: String, door:=0.):
 func once(id: String) -> bool:
 	if id.is_empty() or seen.has(id): return false
 	seen[id]=true
-	if seen.size()>512: seen.erase(seen.keys()[0])
+	if seen.size()>512:
+		# Iteration is insertion-ordered; avoid copying all 513 keys per new cue.
+		var oldest := ""
+		for key: String in seen:
+			oldest = key
+			break
+		seen.erase(oldest)
 	return true
 
 func footstep(surface: String, foot: String, world_position: Vector3, intensity: float, event_id: String):
