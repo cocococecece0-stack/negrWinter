@@ -80,7 +80,9 @@ static func inbox(life,m:Dictionary,ctx:Dictionary,w:String,reply:Dictionary):
 		else:
 			var topic:=int(options(life,w,ctx).back())
 			if rows[topic][0]=="photo": topic=now/1800%12
-			life.card(m,"contacts",w,"call","answer","Разговор с "+Threads.NAMES[w][4],rows[topic][1],"call",topic,[reply],{"button":"Позвонить","turn":call.get("seq",0)})
+			# Contacts is now a read-only journal. Dispatch the same offer once
+			# in the existing conversation, where PhoneOS exposes its answer button.
+			life.card(m,"messages",w,"call","answer","Разговор с "+Threads.NAMES[w][4],rows[topic][1],"call",topic,[reply],{"button":"Позвонить","turn":call.get("seq",0)})
 	var trip:Array=TRIPS[w]
 	var plan:Dictionary=life.event(w,"plan")
 	var outing:Dictionary=life.event(w,"outing")
