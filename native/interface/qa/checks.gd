@@ -115,19 +115,35 @@ func stretch():
 	field.choose("FIT")
 	await frames()
 
+# Controller sliders now commit through the settings sheet.
 func field_actions():
-	# PAUSE now lands on the map. Exercise the actual second sheet rather
-	# than assuming the settings are still on the first screen.
 	await tap(pad.ACTIONS.PAUSE*field.size)
 	assert(paused and field.atlas.wide)
 	await click(field.regions.SYSTEM.get_center())
 	assert(paused and not field.atlas and field.sheet=="PAUSE")
-	var old:=[field.mirror,field.scale_id,field.sense,field.alpha_id]
-	for key in ["LEFT","SIZE","SENSE","ALPHA"]:
-		await click(field.regions[key].get_center())
-	assert(field.mirror!=old[0] and field.scale_id!=old[1] and field.sense!=old[2] and field.alpha_id!=old[3])
-	await close_atlas()
-	print("PAUSE_PASS touch / map / controls / resume")
+	await click(field.regions.OPTIONS.get_center())
+	var settings=field.hub.surface
+	assert(field.hub.visible and paused and settings)
+	await click(settings.items.controls.get_global_rect().get_center())
+	var old:Dictionary=settings.saved.duplicate(true)
+	await click(settings.items.left.get_global_rect().get_center())
+	for key in ["button_scale","camera_sense","opacity"]:
+		var bar:HSlider=settings.rails[key]
+		var start:=bar.get_global_rect().get_center()
+		var delta:=Vector2(bar.size.x*.24,0.)
+		touch(9,start,true)
+		drag(9,start+delta,delta)
+		touch(9,start+delta,false)
+		await frames()
+		assert(settings.draft[key]!=old[key],key)
+	assert(settings.draft.left!=old.left)
+	var changed:Dictionary=settings.draft.duplicate(true)
+	await click(settings.items.apply.get_global_rect().get_center())
+	for key in ["left","button_scale","camera_sense","opacity"]:
+		assert(O.values[key]==changed[key] and old[key]!=changed[key])
+	await click(settings.items.resume.get_global_rect().get_center())
+	assert(not paused and not field.atlas and not field.hub.visible and pad.touches.is_empty())
+	print("PAUSE_PASS touch / map / controls / apply / resume")
 
 func off_course():
 	# Intentionally move away from the selected approach on the open road.

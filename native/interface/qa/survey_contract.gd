@@ -5,11 +5,20 @@ const PLATE:="res://native/interface/survey.res"
 const MESH:="res://native/country/relief.res"
 const BASIN:="res://native/country/basin.res"
 const LOTS:="res://native/interface/cities.res"
-const SCHEMA:=4
-const ALGORITHM:="basin-ink.4.1"
+const RIFT:="res://native/noctis_rift/bed.res"
+const BELFRY:="res://native/interface/noctis_miniature.res"
+const SCHEMA:=5
+const ALGORITHM:="basin-ink.5.0"
 const EDGE:=1536
 const SOURCES:=[
-	BASIN,MESH,LOTS,
+	BASIN,MESH,LOTS,RIFT,BELFRY,
+	"res://native/noctis_rift/profile.gd","res://native/noctis_rift/rift.gd",
+	"res://native/noctis_rift/masonry.gd","res://native/noctis_rift/abbeys.gd",
+	"res://native/noctis_rift/cupola.gd","res://native/noctis_architecture.gd",
+	"res://native/noctis_precinct.gd","res://native/noctis_belfry.gd",
+	"res://native/noctis_spire.gd","res://native/noctis_market.gd",
+	"res://native/noctis_masonry.gd","res://native/interface/qa/bake_map_belfry.gd",
+	"res://tools/country/shelf.gd","res://tools/noctis/rift/strata.gd",
 	"res://native/country/geo.gd","res://native/country/section.gd",
 	"res://native/country/woodland.gd","res://native/country/path.gd",
 	"res://native/horizon/parcel.gd","res://native/aurelia_skyline.gd",
@@ -71,7 +80,7 @@ static func compare(info:Dictionary,actual:Dictionary,exported:=false) -> String
 	for path in actual:
 		# An exported PCK can remap GDScript or omit authoring scripts.
 		# The actual binary geography must always match.
-		if exported and path not in [BASIN,MESH,LOTS]: continue
+		if exported and path not in [BASIN,MESH,LOTS,RIFT,BELFRY]: continue
 		if actual[path]=="" or stored.get(path,"")!=actual[path]:
 			return "stale input %s expected %s actual %s"%[path,stored.get(path,"missing"),actual[path]]
 	if not exported and names.size()!=actual.size(): return "input set changed"
