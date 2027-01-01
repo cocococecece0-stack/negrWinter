@@ -4,6 +4,7 @@ uniform sampler2D detail: repeat_enable,filter_linear_mipmap;
 uniform vec3 apex:source_color;
 uniform vec3 rim:source_color;
 uniform vec3 sun;
+uniform float immersion;
 uniform vec3 disc;
 uniform vec3 moon_dir;
 uniform vec2 chrono_bend;
@@ -148,5 +149,10 @@ void fragment(){
 	float arc=acos(clamp(dot(-disc,d),-1.,1.));
 	sky*=1.-.133*optics.y*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
 	sky+=optics.y*.67*(bow(arc,.741,-1.)+.44*bow(arc,.884,1.))*smoothstep(.002,.095,alt);
-	ALBEDO=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));
+	// Only the sky radiance changes. Never draw in front of the terrain.
+	vec3 airglow=mix(vec3(.94,.534,.25),vec3(1.,.728,.36),toward);
+	sky=mix(sky,airglow,high*dusk*exp(-alt*4.4)*(.34+.29*toward));
+	vec3 radiance=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));
+	vec3 vapour=mix(rim,apex,.24)*(.79+.28*mid+.23*high_air)+vec3(.16,.106,.06)*toward;
+	ALBEDO=mix(radiance,vapour,.91*immersion);
 }

@@ -285,11 +285,18 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	# azimuth. The high Noctis shelf alone has perpetual warm uplight.
 	var golden:float=above if source.region=="NOCTIS" or id=="breakthrough" else above*(1.-dark)
 	var cleared:float=above*(1.-.73*dark)+golden*dark*.73
-	if golden>.001 and dark>.5:
-		var lifted:Vector3=Vector3(result.sun.x,maxf(.164,result.sun.y),result.sun.z).normalized()
+	# The elevated Noctis horizon is lit at a grazing angle. Rotate the
+	# visible source and the one shadow caster together about that bearing.
+	var crown:float=golden*dark if source.region=="NOCTIS" else 0.
+	if crown>.0:
+		var low:Vector3=Vector3(result.sun.x,.135,result.sun.z).normalized()
+		result.sun=Vector3(result.sun).slerp(low,crown)
+	if golden>.0 and dark>.0:
+		var lifted:Vector3=Vector3(result.sun.x,maxf(.127,result.sun.y),result.sun.z).normalized()
 		result.disc=Vector3(result.disc).normalized().slerp(lifted,golden*dark)
-	result.key=result.key.lerp(gold,golden*.41)
+	result.key=result.key.lerp(gold,golden*.41+.38*crown)
 	result.edge=result.edge.lerp(Color("ffc079"),golden*(.37+.32*uplight+.2*twilight))
+	result.edge=result.edge.lerp(Color("ffba70"),crown*.83)
 	result.top=result.top.lerp(Color("7298cb"),golden*.55)
 	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.18,cleared)
 	result.phase=dark*(1.-golden)
@@ -335,7 +342,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 			if k in ["deck","above","cloud","pulse"]:
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=(civil and k in ["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
+			var rapid:bool=(civil and k in ["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["sun","disc","key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice

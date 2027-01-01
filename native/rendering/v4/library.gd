@@ -464,6 +464,14 @@ func _make(n:Node,src:Material) -> Dictionary:
 		dst.set_shader_parameter("patina",src.orm_texture)
 		dst.set_shader_parameter("rv_debug",debug)
 		domain="enamel"
+	elif src is StandardMaterial3D and n.name in [&"ReefL",&"ReefR",&"Slipstream"] and skip!="sail":
+		if not (src.normal_texture and src.ao_texture and src.vertex_color_use_as_albedo):return {}
+		if src.normal_texture.resource_path!="res://assets/denim_fabric_nor_gl_1k.jpg":return {}
+		dst=ShaderMaterial.new()
+		dst.shader=preload("membrane.gdshader")
+		dst.set_shader_parameter("threads",src.normal_texture)
+		dst.set_shader_parameter("fabric_arm",src.ao_texture)
+		domain="membrane"
 	elif src is StandardMaterial3D:
 		dst=automotive(n,src)
 		if not dst: return {}
@@ -553,6 +561,11 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			send(rec,"rv_aurora",data.aurora)
 			send(rec,"rv_seconds",surface_clock)
 			send(rec,"rv_under",data.under)
+		if rec.domain=="membrane":
+			send(rec,"key_ray",data.sun)
+			send(rec,"beam",data.key)
+			send(rec,"shelter",Vector4(data.energy,data.cloud,data.above,maxf(data.air.y,data.air.z)))
+			continue
 		if rec.domain=="trim":
 			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
 			continue

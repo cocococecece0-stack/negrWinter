@@ -72,6 +72,7 @@ func build(ultra:bool):
 	sheet.subdivide_depth=sheet.subdivide_width
 	bank=_piece(sheet,Bank)
 	bank.material_override.set_shader_parameter("loft", RELIEF)
+	bank.material_override.set_shader_parameter("detailed",ultra)
 	# The plane has no native Y thickness: keep displaced crests in the frustum.
 	bank.custom_aabb=AABB(Vector3(-1200,-100,-1200),Vector3(2400,195,2400))
 	bank.hide()
@@ -127,6 +128,12 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	s.set_shader_parameter("bearing",l.wind.normalized() if l.wind.length_squared()>.002 else Vector2.RIGHT)
 	s.set_shader_parameter("cirrus",.23+.77*m.air.x)
 	s.set_shader_parameter("star_gain",m.stars)
+	# The dome itself must also enter the cloud. Depth fog does not affect
+	# these unshaded materials. Respect the existing haze switch.
+	var inside:float=m.cloud if preload("res://native/interface/options.gd").values.haze and bank.visible else 0.
+	s.set_shader_parameter("immersion",inside)
+	if bank.visible:bank.material_override.set_shader_parameter("immersion",inside)
+	if towers.visible:volume.set_shader_parameter("immersion",inside)
 	s.set_shader_parameter("disc",m.disc.normalized())
 	s.set_shader_parameter("moon_dir",m.lunar.normalized())
 	s.set_shader_parameter("chrono_bend",Vector2(d.precipitation.softness,d.precipitation.release))
