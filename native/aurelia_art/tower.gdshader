@@ -187,9 +187,40 @@ void fragment(){
 		float runoff = moisture*lod*(.17+.53*windward+.26*(1.-orm.r));
 		colour *= 1.-.32*runoff;
 		rough = mix(rough,rough*.62,runoff);
+		// One shade height per tenant run, broken at a real mullion.
+		// Screen the desk below the head and retain the moving skyline.
+		float suite_id=lot_hash(vec2(floor(cell.x*.33),cell.y)+seed*37.);
+		float lowered=step(.49,suite_id)*(1.-float(masonry));
+		float sill=smoothstep(.06,.21,inset.y);
+		float screen=lowered*smoothstep(.38+.42*density,.43+.42*density,inset.y)*lod;
+		float stripe=1.-smoothstep(.015,.067,min(borders.x,borders.y));
+		vec3 cloth=mix(vec3(.13,.105,.074),vec3(.12,.162,.18),step(.76,suite_id));
+		glass+=cloth*screen*(1.-fresnel)*(.36-.28*night);
+		lamps*=mix(.71,1.,sill)*(1.-.39*screen);
+		colour*=1.-lod*stripe*(.16+.13*(1.-orm.r));
+		// Some tenants span a full double storey. A satin spandrel and
+		// paired vertical reveals break the curtain wall in long views.
+		float tier=mod(cell.y+floor(6.*seed),area==3 ? 7. : 5.);
+		float fin=1.-smoothstep(.046,.149+px.x,abs(edge.x));
+		float ledge=(1.-smoothstep(.26,.47+px.y,borders.y))*float(tier<1.);
+		float satin=max(.68*fin,ledge)*float(!masonry && !lobby)*(1.-smoothstep(.52,1.32,px.y));
+		if (lobby) {
+			// Recessed shop plinth, lit return below the awning, grouped
+			// displays instead of identical closed blinds in every bay.
+			float group=lot_hash(vec2(floor(cell.x*.5),seed));
+			vec3 linen=mix(vec3(.52,.34,.18),vec3(.23,.37,.39),step(.59,group));
+			float fascia=smoothstep(.81,.85,uv.y);
+			float plinth=1.-smoothstep(.043,.073,uv.y);
+			float spill=smoothstep(.55,.83,inset.y)*(1.-fascia);
+			glass=mix(glass,linen*.27,(fascia+plinth)*.87);
+			content=mix(content,suite_volume(suites,vec2(inset.x,1.-inset.y),slope*vec2(-.87,.78),floor(8.*group),1.5),.62*lod);
+			lamps=lamps*(1.-.88*max(fascia,plinth))+linen*(.092+spill*.71)*lod;
+		}
+		glass=mix(glass,mix(vec3(.082,.14,.161),vec3(.29,.22,.136),seed),satin);
+		lamps*=1.-.86*satin;
 		colour = mix(colour,glass,pane);
 		lit = (lamps*content*(.26+1.31*night)*(1.-.74*fresnel)+reflection)*pane;
-		rough = mix(rough,mix(.102+.063*density,.067+.03*density,moisture),pane);
+		rough = mix(rough,mix(.12+.082*density,.078+.04*density,moisture)+.26*satin,pane);
 		metal = mix(metal,.052,pane);
 		normal = mix(normal,vec3(.5,.5,1.),pane);
 		orm.r = mix(orm.r,.57+.43*smoothstep(.0,.085,depth),pane);

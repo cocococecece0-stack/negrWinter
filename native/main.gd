@@ -702,9 +702,11 @@ func command(key):
 				burst(hero.position, city.aqua)
 		KEY_P:
 			weather = (weather + 1) % 3
+			causal.time_director.select_atlas_sky(causal.world,self)
 			atmosphere()
 		KEY_T:
 			day = not day
+			causal.time_director.select_atlas_sky(causal.world,self)
 			atmosphere()
 		KEY_K:
 			music_paused = not music_paused

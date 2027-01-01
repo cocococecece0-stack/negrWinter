@@ -68,7 +68,7 @@ func _ready():
 # Intercept only the two original irreversible terminal actions, while
 # their matching story scene is live. Keep USE and REWIND elsewhere intact.
 func _input(event):
-	if not opened.is_empty() or get_tree().paused or game.transit.opened:
+	if p.flight.enabled or not opened.is_empty() or get_tree().paused or game.transit.opened:
 		press_id=-1
 		return
 	if event is InputEventScreenDrag and event.index==press_id:
@@ -129,6 +129,8 @@ func _goal(label: String, marker:=Vector3.INF):
 	cached.marker = marker
 
 func _give(event: String, label: String, line: String="", who=null):
+	# Keep the objective and marker, but never arm a ground interaction in flight.
+	if p.flight.enabled: return
 	cached.event = event
 	cached.label = label
 	cached.line = line if line!="" else event

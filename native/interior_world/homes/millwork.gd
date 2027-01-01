@@ -6,6 +6,7 @@ const CREAM=Color("e6dac0")
 const IRON=Color("39414a")
 const JADE=Color("436765")
 const RUSSET=Color("9b553d")
+const WELT_ORDER=[0,1,21,20]
 
 func threshold(at:Vector3,yaw:float,dye:Color):
 	var old:=pose
@@ -56,7 +57,14 @@ func cushion(at:Vector3,size:Vector3,dye:Color,tilt:=0.):
 	pose=pose*Transform3D(Basis(Vector3.RIGHT,tilt),at)
 	for j in 8:
 		for i in 20:
+			var start:=vertices.size()
 			face(_quilt(i,j,size),_quilt(i,j+1,size),_quilt(i+1,j+1,size),_quilt(i+1,j,size),dye,CLOTH)
+			# Gradient of the same superellipsoid. Keep positional seams closed
+			# and the soft silhouette independent of the flat joinery normals.
+			for k in range(start,start+4):
+				var n:Vector3=(pose.affine_inverse()*vertices[k])*2./size
+				var power:=Vector3(pow(absf(n.x),4.55556),pow(absf(n.y),4.55556),pow(absf(n.z),4.55556))
+				normals[k]=pose.basis*(n.sign()*power/size).normalized()
 	pose=old
 
 static func _quilt(i:int,j:int,size:Vector3)->Vector3:
@@ -65,7 +73,7 @@ static func _quilt(i:int,j:int,size:Vector3)->Vector3:
 	var v:=Vector3(cos(t)*cos(a),sin(a),sin(t)*cos(a))
 	return v.sign()*Vector3(pow(absf(v.x),.36),pow(absf(v.y),.36),pow(absf(v.z),.36))*size*.5
 
-func linen(from:Vector3,width:float,section:Array,dye:Color):
+func linen(from:Vector3,width:float,section:Array,dye:Color,back_from:=0):
 	for i in 26:
 		for j in section.size()-1:
 			var p:PackedVector3Array=[]
@@ -75,25 +83,58 @@ func linen(from:Vector3,width:float,section:Array,dye:Color):
 				var fold:float=sin(26.*t+.5*v.y)*.014+.01*sin(53.*t)
 				p.append(from+Vector3(width*t,b.x+fold,b.y+fold))
 			var hue:=CREAM if i in [1,3,22,24] else dye
-			face(p[3],p[2],p[1],p[0],hue,CLOTH)
+			# Only the free hem needs a reverse face on a backed throw.
+			if j>=back_from: face(p[3],p[2],p[1],p[0],hue,CLOTH)
 			face(p[0],p[1],p[2],p[3],hue,CLOTH)
 
-func couch(at:Vector3,dye:Color):
+# The headboard faces the feet (-Z). Pillows have a compressed centre and a
+# double-welt edge. The quilt drops over each side separately from the throw.
+func bed(at:Vector3,dye:Color,area:int):
 	var old:=pose
 	pose=pose.translated_local(at)
-	box(Vector3(0,.205,0),Vector3(2.14,.196,.795),DARK,ASH)
-	for x in [-1.,1.]:
-		for z in [-.32,.32]: taper(Vector3(x*.91,0,z),.167,.034,.049,GOLD,METAL)
-		cushion(Vector3(x*1.006,.437,0),Vector3(.198,.519,.86),dye)
-		cushion(Vector3(x*.45,.393,-.074),Vector3(.926,.205,.698),dye.lightened(.065))
-		cushion(Vector3(x*.46,.69,.31),Vector3(.944,.67,.24),dye,.123)
-	linen(Vector3(-.81,0,0),.63,[Vector2(.69,.467),Vector2(1.034,.424),Vector2(1.049,.246),Vector2(.566,.137),Vector2(.509,-.018),Vector2(.503,-.454),Vector2(.174,-.488)],RUSSET)
+	for x in [-.717,.717]:
+		for z in [-.898,.898]: taper(Vector3(x,0,z),.223,.04,.047,DARK,ASH)
+	box(Vector3(0,.259,0),Vector3(1.71,.187,2.10),DARK,ASH)
+	box(Vector3(0,.64,1.035),Vector3(1.82,1.15,.078),dye.darkened(.21),ASH)
+	if area==1:
+		for j in 6: cushion(Vector3((j-2.5)*.294,.854,.979),Vector3(.29,.741,.118),dye)
+	else:
+		# Front and sides of the battens. Run the ends into the two rails.
+		pose=pose.rotated_local(Vector3.UP,PI)
+		for j in 12: jamb(Vector3((j-5.5)*.139,.883,-.985),Vector3(.123,.63,.032),dye,ASH)
+		pose=old.translated_local(at)
+		box(Vector3(0,1.23,1.032),Vector3(1.855,.067,.145),DARK,ASH)
+	cushion(Vector3(0,.454,0),Vector3(1.735,.268,2.02),CREAM)
+	for side in [-1.,1.]:
+		var basis:=pose
+		pose=pose*Transform3D(Basis(Vector3.UP,.063*side),Vector3(.409*side,.676,.653+.041*side))
+		cushion(Vector3.ZERO,Vector3(.736,.221,.496),CREAM,-.14)
+		# A continuous welt, without 11 pairs of internal end caps.
+		beam(Vector3(-.33,.032,-.242),Vector3(.33,.032,-.242),.006,.007,dye,CLOTH)
+		pose=basis
+	var rows:=PackedVector3Array()
+	for i in 35:
+		for j in 20:
+			var u:float=(i-17)/17.
+			var v:float=j/19.
+			var drop:=smoothstep(.89,1.,absf(u))
+			var roll:=.052*exp(-pow((v-.931)*24.,2.))
+			var seam:=.021*pow(absf(cos(u*PI*4.)),12.)+.012*pow(absf(cos(v*PI*6.)),14.)
+			var fold:=.014*sin(19.*u+4.*v)+.008*cos(46.*u-6.*v)
+			rows.append(Vector3(u*.961-drop*signf(u)*.049,.677+roll+fold-seam-drop*.34,-1.041+v*1.485+v*.032*sin(u*7.)))
+	for i in 34:
+		for j in 19:
+			var start:=i*20+j
+			var tone:=CREAM if j==17 or i in [2,31] else dye
+			# Keep the full quilt grid. Work soft contact into the four shared
+			# colour samples under the pillow edge and the turned-down runner.
+			var first:=colors.size()
+			face(rows[start],rows[start+1],rows[start+21],rows[start+20],tone,CLOTH)
+			for k in 4:
+				var p:=rows[start+WELT_ORDER[k]]
+				var cushion_edge:=smoothstep(.259,.462,p.z)*(.92-smoothstep(.62,.88,absf(p.x)))
+				var hem:=1.-smoothstep(.0,.106,absf(p.z+.53))
+				var shade:=.25*cushion_edge+.17*hem+.18*(1.-smoothstep(.34,.665,p.y))
+				colors[first+k]=tone.darkened(shade)
+	linen(Vector3(-.862,0,0),1.724,[Vector2(.711,-.53),Vector2(.712,-.68),Vector2(.719,-1.02),Vector2(.604,-1.087),Vector2(.262,-1.111)],GOLD if area!=1 else JADE,3)
 	pose=old
-
-func bed(at:Vector3,dye:Color):
-	box(at+Vector3(0,.236,0),Vector3(1.71,.34,2.10),DARK,ASH)
-	jamb(at+Vector3(0,.62,1.012),Vector3(1.82,1.18,.087),dye,ASH)
-	cushion(at+Vector3(0,.465,0),Vector3(1.735,.26,2.02),CREAM)
-	for x in [-.408,.408]: cushion(at+Vector3(x,.683,.645),Vector3(.73,.213,.471),CREAM,.08)
-	cushion(at+Vector3(0,.597,-.30),Vector3(1.781,.153,1.47),dye)
-	linen(at+Vector3(-.87,0,0),1.74,[Vector2(.7,-.36),Vector2(.72,-.47),Vector2(.684,-1.),Vector2(.6,-1.09),Vector2(.22,-1.11)],GOLD)

@@ -25,7 +25,19 @@ func stamp(q:Vector2,extent:Vector2,col:Color):
 	var r:=Rect2i(a,(b-a).max(Vector2i.ONE)).intersection(Rect2i(0,0,N,N))
 	if r.has_area(): ink.fill_rect(r,col)
 
+const Rift=preload("../../noctis_rift/profile.gd")
+var bed:PackedVector3Array
+
+func height(p:Vector2)->float:
+	if not G.CITY[3].has_point(p): return G.height(p)
+	var uv:Vector2=(p-G.CITY[3].position)/Rift.CELL
+	var k:=floori(uv.x)+floori(uv.y)*Rift.ROW
+	var f:=uv-uv.floor()
+	return Rift.BASE.y+lerpf(lerpf(bed[k].y,bed[k+1].y,f.x),
+		lerpf(bed[k+Rift.ROW].y,bed[k+Rift.ROW+1].y,f.x),f.y)
+
 func relief():
+	bed=Rift.mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var cold:=Color("73948b")
 	var warm:=Color("386456")
 	var valley:=Color("ad8857")
@@ -35,16 +47,16 @@ func relief():
 		for i in N:
 			var x:=G.WORLD.position.x+(i+.5)/scale
 			var p:=Vector2(x,z)
-			var h:=G.height(p)
-			var u:=G.height(p-Vector2(13,0))-G.height(p+Vector2(13,0))
-			var v:=G.height(p-Vector2(0,13))-G.height(p+Vector2(0,13))
+			var h:=height(p)
+			var u:=height(p-Vector2(13,0))-height(p+Vector2(13,0))
+			var v:=height(p-Vector2(0,13))-height(p+Vector2(0,13))
 			var lit:=Vector3(u,11.,v).normalized().dot(Vector3(-.56,.58,-.59))
 			var pigment:=warm.lerp(cold,1.-smoothstep(5900,7500,z-1.45*h))
 			pigment=pigment.lerp(valley,.8*smoothstep(42,161,h)).lerp(peak,smoothstep(161,285,h))
 			var slope:=sqrt(u*u+v*v)
 			var ridge:float=1.-smoothstep(0.,clampf(slope*.28,.45,3.),absf(wrapf(h,-12.5,12.5)))
-			var shadow:=smoothstep(4.,36.,G.height(p-Vector2(70,66))-h)
-			var form:=G.height(p-Vector2(123,118))-G.height(p+Vector2(123,118))
+			var shadow:=smoothstep(4.,36.,height(p-Vector2(70,66))-h)
+			var form:=height(p-Vector2(123,118))-height(p+Vector2(123,118))
 			var ridge_sun:=clampf(form/126.,-.44,.46)
 			var shoulder:=smoothstep(0.,56.,h)
 			pigment=pigment.lerp(Color("46555d"),.44*smoothstep(7.,19.,slope))
@@ -156,7 +168,9 @@ func stop(message:String):
 func negative(plate:Texture2D,mesh:Mesh) -> bool:
 	var info:Dictionary=plate.get_meta("manifest")
 	var real:Dictionary=info.inputs
-	for key in [Contract.MESH,Contract.BASIN,"res://native/interface/navigation.gd","res://native/country/woodland.gd"]:
+	for key in [Contract.MESH,Contract.BASIN,Contract.RIFT,Contract.BELFRY,
+			"res://native/noctis_rift/profile.gd","res://native/country/section.gd",
+			"res://native/interface/navigation.gd","res://native/country/woodland.gd"]:
 		var single:=real.duplicate()
 		single[key]="0".repeat(64)
 		if key not in Contract.compare(info,single): return false

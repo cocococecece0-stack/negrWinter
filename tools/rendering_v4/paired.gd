@@ -93,7 +93,8 @@ func _run():
 		await wait(20)
 		assert(city.country.call_car())
 		assert(p.interact_aimed() and city.country.driving())
-		p.toggle_view()
+		if not city.country.tour.car.cockpit:p.toggle_view()
+		assert(city.country.tour.car.cockpit)
 		cam=city.country.tour.camera
 		assert(cam==root.get_camera_3d())
 		await wait(32)

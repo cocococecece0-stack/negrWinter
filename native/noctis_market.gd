@@ -260,6 +260,7 @@ static func square(body: Node3D, i: int):
 
 static func _roof(m: M, i: int, far := false):
 	# Workshop local +Z faces the market. Each guild has a different roof.
+	preload("res://native/noctis_rift/guild.gd").returns(m,i,far)
 	for s: int in [-1,1]:
 		m.face(Vector3(13*s,8.22,-11*s-10),Vector3(.04*s,14.,-11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(13*s,8.22,11*s-10),M.SLATE,M.ROOF)
 		m.face(Vector3(-13*s,8.22,11*s-10),Vector3(13*s,8.22,11*s-10),Vector3(.04*s,14.,11*s-10),Vector3(-.04*s,14.,11*s-10),M.BASALT,M.STONE)
@@ -477,6 +478,11 @@ static func distant(body: Node3D, i: int):
 		for j in 3:
 			var x := side*(4.36+3.*j)
 			m.panel(Vector3(x,3.46,-.51),1.42,3.28,Color("ab723a"),M.LIGHT)
+			var seat:=Vector3(19.*side,0,1.-8.*j)
+			m.box(seat+Vector3.UP*.44,Vector3(4.,1.08,5.8),WALNUT,M.ASH)
+			for s in [-1,1]:
+				m.box(seat+Vector3(side*1.92*s,2.34,2.71),Vector3(.24,4.+.89*s,.27),OAK,M.ASH)
+				m.box(seat+Vector3(side*1.92*s,2.34,-2.71),Vector3(.24,4.+.89*s,.27),OAK,M.ASH)
 			m.box(Vector3(19.*side,4.32,1.-8.*j),Vector3(5.46,.14,6.72),MARKET_CLOTH[j],M.CLOTH,Basis(Vector3.BACK,side*.23))
 	m.cluster(body,"DistantGuild",[body.get_node("MerchantRows0"),body.get_node("MerchantRows1"),body.get_node("MerchantRows2"),body.get_node("GuildFront"),body.get_node("LanternHall")],61.,0.)
 

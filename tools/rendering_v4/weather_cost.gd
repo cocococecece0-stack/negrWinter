@@ -9,7 +9,7 @@ func record(label:String,h:float,preset:String):
 	var env:Environment=game.weather_environment.environment if c else game.env
 	if director.quality==director.HIGH:
 		assert(not (env.ssr_enabled or env.ssao_enabled or env.sdfgi_enabled or env.volumetric_fog_enabled))
-	var nodes:Array=[director.fx.dust,director.fx.pillars,director.sea.bank]
+	var nodes:Array=[director.precipitation,director.fx.dust,director.fx.pillars,director.sea.bank,director.sea.towers]
 	if c:
 		nodes.append_array([c.showers.current,c.spray])
 		if c.state.region==0:nodes.append(c.weather.snowfall.particles)
@@ -20,7 +20,7 @@ func record(label:String,h:float,preset:String):
 		if is_instance_valid(n) and n.visible and not shown.has(n):
 			shown.append(n)
 			if n is GPUParticles3D:capacity+=n.amount
-	print("STACK ",label," ",preset," layers=",shown.size()," gpu_capacity=",capacity," near=",director.fx.visible_drops)
+	print("STACK ",label," ",preset," layers=",shown.size()," gpu_capacity=",capacity," near=",director.fx.visible_drops," field=",director.precipitation.multimesh.visible_instance_count)
 	if not live:return
 	RenderingServer.force_draw(false)
 	RenderingServer.force_sync()

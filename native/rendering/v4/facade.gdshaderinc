@@ -23,10 +23,18 @@ if(rv_lum>.0003) {
     // Lit floors largely share a color, with vacancies and dark sections.
     float rv_use = smoothstep(.20,.73,rv_tenant);
     float rv_room = mix(.28,.92,rv_use);
-    float rv_light = mix(.40,.98,CityLightPhase)*rv_room;
+    // Stagger warm-up by dwelling rather than switching a whole facade.
+    float rv_start=.09+.54*rv_suite;
+    float rv_lit=smoothstep(rv_start,rv_start+.32,CityLightPhase);
+    float rv_light = mix(.23,1.27,rv_lit)*rv_room;
     vec3 rv_hue = mix(vec3(.83,.95,1.22),vec3(1.06,.89,.70),smoothstep(.24,.68,rv_floor));
-    if(rv_city==0) rv_light*=mix(.69,1.,rv_use);
+    if(rv_city==0) {
+        float rv_bounce=rv_lit*rv_use*rv_use;
+        rv_light*=mix(.76,1.12,rv_use);
+        rv_hue=mix(rv_hue,vec3(1.42,1.00,.59),rv_bounce);
+    }
     if(rv_city==3) rv_light*=.86;
+    rv_hue=mix(rv_hue,vec3(1.20,.85,.57),rv_lit*(.18+.44*rv_use));
     EMISSION *= mix(vec3(.92),rv_hue*rv_light,rv_interior);
     EMISSION /= 1.+.51*max(EMISSION.r,max(EMISSION.g,EMISSION.b));
 }

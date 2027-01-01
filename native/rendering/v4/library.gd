@@ -164,13 +164,19 @@ func derive(src:Shader, domain:String) -> Shader:
 		"screen":
 			head+="""
 				uniform vec4 rv_joints;
+				uniform vec4 rv_profile;
+				uniform vec4 rv_curve;
+				uniform bool rv_roof;
 				uniform float rv_frost;
 				uniform bool rv_inside;"""
 			# Keep the coach's exact swept() stroke and calibrated plane.
 			# Replace only the old stationary bead layer, never double draw it.
-			var start_beads:=code.find("if(wet>.001")
+			var start_beads:=code.find("if(max(wet,max(residue,frost))")
+			var salted:=start_beads>=0
+			if not salted:start_beads=code.find("if(wet>.001")
 			if start_beads<0 or not code.contains("float swept("):return null
 			code=code.left(start_beads)+"\n}"
+			if not salted:tail+="\nfloat residue=0.; float frost=0.;\n"
 			tail+=PLANE.code
 		"cabin":
 			tail+="""
@@ -195,9 +201,9 @@ func derive(src:Shader, domain:String) -> Shader:
 					AO_LIGHT_AFFECT=.37;
 					SPECULAR=cloth ? .195 : .282;
 					// Broad diffuse spill from the instrument panel only at arm's length.
-					EMISSION+=ALBEDO*rv_tint*CityLightPhase*closeTrim*.158;
+					EMISSION+=ALBEDO*rv_tint*CityLightPhase*closeTrim*.32;
 				}
-				if(code>=10) EMISSION*=vec3(1.36,.69,.204);
+				if(code>=10) EMISSION*=vec3(1.61,.86,.283);
 				EMISSION/=1.+.252*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
 		"grass":
 			tail+="ROUGHNESS=mix(ROUGHNESS,.59,WorldWetness*.64); ALBEDO=mix(ALBEDO,vec3(.68,.715,.78),SnowCover*.31);"
@@ -270,7 +276,21 @@ func derive(src:Shader, domain:String) -> Shader:
 			# MSAA-safe, fast and traced paths share the same wave phase.
 			# Keep vessel/contact motion on the simulation clock. Only the
 			# small circular rain impacts pause with the airborne droplets.
-			code=code.replace("world_film.x","rv_air.y").replace("TIME*1.38","rv_seconds*1.38")
+			# Interleave shorter, wind-offset rings only in nearby exposed
+			# water. Both populations freeze on the same presentation clock.
+			code=code.replace("impact(p*1.23, TIME*1.38)", "rv_showers(p,rv_seconds,pixel)")
+			code=code.replace("world_film.x","rv_air.y")
+			code=code.replace("vec3 wind_swell","""
+vec2 rv_showers(vec2 xy,float seconds,float metres) {
+	vec2 wave=impact(xy*1.23,seconds*1.38);
+	if (rv_air.y>.47 && metres<.04) {
+		vec2 delta=xy*1.94+vec2(3.7,1.8)-.012*WindVector;
+		float extra=smoothstep(.47,.94,rv_air.y)*(1.-smoothstep(.012,.04,metres));
+		wave+=impact(delta,seconds*1.79+.27)*(.82*extra);
+	}
+	return wave;
+}
+vec3 wind_swell""")
 			code=code.replace("dot(world_wind,","dot(WindVector,").replace("length(world_wind)","length(WindVector)")
 			# Replace just the analytic off-screen sky before mixing the
 			# projected bank, vessels and screen hits into the incident ray.
@@ -365,7 +385,7 @@ func derive(src:Shader, domain:String) -> Shader:
 			output=output.replace("rv_n*.5+.5","vec3(NORMAL_MAP.xy,sqrt(max(0.,1.-dot(NORMAL_MAP.xy*2.-1.,NORMAL_MAP.xy*2.-1.)))*.5+.5)")
 		tail+="\n"+output
 	# Insert before vertex() for variants that consume wind there.
-	var pos:=code.find("vec3 wind_swell") if domain=="water" else code.find("void vertex")
+	var pos:=code.find("vec2 rv_showers(") if domain=="water" else code.find("void vertex")
 	if pos<0: pos=code.find("void fragment")
 	code=code.insert(code.rfind("}"),"\n"+tail+"\n").insert(pos,head+"\n")
 	var built:=Shader.new()
@@ -376,7 +396,7 @@ func derive(src:Shader, domain:String) -> Shader:
 	if not keys.has("WorldWetness"): return null
 	var params:=[]
 	for prop in src.get_shader_uniform_list():
-		if prop.name in ["centre","shift","beacon","press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
+		if prop.name in ["centre","shift","beacon","press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","deposits","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
 			params.append(prop.name)
 	cache_keys[src]=params
 	variants[src]=built
@@ -444,6 +464,14 @@ func _make(n:Node,src:Material) -> Dictionary:
 		dst.set_shader_parameter("patina",src.orm_texture)
 		dst.set_shader_parameter("rv_debug",debug)
 		domain="enamel"
+	elif src is StandardMaterial3D and n.name in [&"ReefL",&"ReefR",&"Slipstream"] and skip!="sail":
+		if not (src.normal_texture and src.ao_texture and src.vertex_color_use_as_albedo):return {}
+		if src.normal_texture.resource_path!="res://assets/denim_fabric_nor_gl_1k.jpg":return {}
+		dst=ShaderMaterial.new()
+		dst.shader=preload("membrane.gdshader")
+		dst.set_shader_parameter("threads",src.normal_texture)
+		dst.set_shader_parameter("fabric_arm",src.ao_texture)
+		domain="membrane"
 	elif src is StandardMaterial3D:
 		dst=automotive(n,src)
 		if not dst: return {}
@@ -516,6 +544,11 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			var centre:float=(a.x+b.x)*.5
 			send(rec,"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
 			send(rec,"rv_inside",car.cockpit)
+			send(rec,"rv_roof",car.coach.covered)
+			if car.spec.has("key") and car.coach.GLASS.has(car.spec.key):
+				var fit:Array=car.coach.GLASS[car.spec.key]
+				send(rec,"rv_profile",fit[0])
+				send(rec,"rv_curve",fit[1])
 			send(rec,"rv_frost",(1.-smoothstep(-18.,1.,data.temp))*(.81 if car.occupied else 1.))
 		if rec.domain=="cabin":
 			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
@@ -528,6 +561,11 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			send(rec,"rv_aurora",data.aurora)
 			send(rec,"rv_seconds",surface_clock)
 			send(rec,"rv_under",data.under)
+		if rec.domain=="membrane":
+			send(rec,"key_ray",data.sun)
+			send(rec,"beam",data.key)
+			send(rec,"shelter",Vector4(data.energy,data.cloud,data.above,maxf(data.air.y,data.air.z)))
+			continue
 		if rec.domain=="trim":
 			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
 			continue

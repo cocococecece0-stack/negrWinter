@@ -93,7 +93,17 @@ static func lantern(body: Node3D):
 		m.box(Vector3(0,44.65,13.86),Vector3(28.,.46,.85),M.ASHLAR)
 		for s: int in [-1,1]:
 			m.beam(Vector3(11.85*s,32,11.85),Vector3(0,43.5,11.85),1.11,1.4,M.ASHLAR,M.STONE)
-			for j in 4: m.panel(Vector3(5.87*s,8.+j*9.,13.18),2.57,5.6,M.PANES[1],M.GLASS)
+			for j in 4:
+				var p0:=Vector3(5.87*s,6.12+j*9.,13.13)
+				var shaft:=Vector3.UP*5.78
+				var x:=Vector3.RIGHT*1.51
+				var crown:=p0+Vector3.UP*7.97
+				var dye:=Color("90503d") if j%2 else Color("b77a49")
+				m.face(p0-x,p0+x,p0+x+shaft,p0-x+shaft,dye,M.GLASS)
+				m.face(p0-x+shaft,p0+x+shaft,crown+x*.04,crown-x*.04,dye,M.GLASS)
+				m.strip(p0+Vector3.BACK*.07,crown+Vector3.BACK*.07,.38,Vector3.BACK,M.IRON)
+				for u:int in [-1,1]:
+					m.strip(p0+shaft+x*u,crown,.56,Vector3.BACK,M.ASHLAR,M.STONE)
 	preload("res://native/world/streets/choir.gd").soundboard(m,true)
 	m.cluster(body,"LanternProfile",[body.get_node("BellLantern")],118.,0.)
 
@@ -106,17 +116,9 @@ static func chapter(body: Node3D, side: int):
 			m.face(Vector3(-15*s,13.5,15*s),Vector3(15*s,13.5,15*s),Vector3(.06*s,24.,15*s),Vector3(-.06*s,24.,15*s),M.BASALT,M.STONE)
 			m.wheel(Vector3(0,17.8,15.1*s),3.72,.66,M.BRONZE,M.METAL,10)
 	else:
-		for j in 3:
-			var a := j*PI/6.
-			var b := (j+1)*PI/6.
-			m.taper(Vector3.UP*(13.5+sin(a)*11.),(sin(b)-sin(a))*11.,13.7*cos(a),maxf(.05,13.7*cos(b)),M.SLATE if j%2 else M.BASALT,M.METAL,10)
-		m.taper(Vector3.UP*24.,5.4,2.03,.04,M.BRONZE,M.METAL,6)
+		preload("res://native/noctis_rift/cupola.gd").build(m,false)
 	for s: int in [-1,1]:
-		for k in 5:
-			var p := Vector3(s*(19.+k*2.),6.,k*7.-14.)
-			m.taper(p,8.+posmod(k+side,3)*3.64,4.54,.03,M.BASALT,M.STONE,5)
-			m.taper(p-Vector3.UP*(34.+k*6.),8.,.07,4.32,M.BASALT,M.STONE,4)
-			m.beam(p,Vector3(s*13.8,12.5,p.z*.83),1.14,1.42,M.ASHLAR,M.STONE)
+		apsides(m,s,archive,true)
 		# Follow the actual suspended walkway, never bridge a missing span.
 		var start := Vector3(2.15*s,-.72,-side*14.)
 		for k in 6:
@@ -126,3 +128,18 @@ static func chapter(body: Node3D, side: int):
 			m.beam(a,a+Vector3.UP*(.92+3.82*sin(PI*k/6.)),.29,.39,M.SLATE,M.STONE)
 	var hall := body.get_node("Scriptorium" if archive else "Orrery")
 	m.cluster(body,"HallProfile",[hall,body.get_node("Underbridge")],109.,0.)
+
+# Chapels sit against the walls of the hall and its lower drum. Keep
+# the same solid buttress lines at both ends of the HLOD transition.
+static func apsides(m:M,s:int,archive:bool,far:bool):
+	for i in 3:
+		var p:=Vector3(s*14.15,0,(i-1)*9.)
+		var y:=15.25 if i==1 else 12.8
+		var rise:=9.2 if archive else 6.45
+		m.taper(p-Vector3.UP*3.62,y+3.62,2.68,1.82,M.SLATE,M.STONE,6)
+		m.taper(p+Vector3.UP*y,rise,2.42,.04,M.BASALT,M.ROOF,6)
+		m.beam(p-Vector3.UP*3.,p+Vector3(-s*5.,-10,0),1.73,2.2,M.SLATE,M.STONE)
+		if not far:
+			for q in [1.22,8.5,y-.47]:
+				m.taper(p+Vector3.UP*q,.55,2.42,2.57,M.ASHLAR,M.STONE,6)
+			m.beam(p+Vector3.UP*y,p+Vector3(-s*2.7,12.9,0),.66,.73,M.BONE,M.STONE)

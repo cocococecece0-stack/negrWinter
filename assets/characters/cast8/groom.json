@@ -1,0 +1,85 @@
+{
+  "archive": {
+    "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "catalog": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "sha256": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
+    "author": "MakeHuman system artists, Data Collection AB, Joel Palmius, Jonas Hauquier",
+    "selection": "All indexed subdirectories except the two following patterns"
+  },
+  "license": "CC0-1.0",
+  "sources": [
+    {
+      "tile": 0,
+      "source": "hair/short04/short04_diffuse.png",
+      "sha256": "0bef7fc0e403db5a40fabb2111ebfa6f7e8158e204c6e56b8da98e9ef527846e",
+      "material": "hair/short04/short04.mhmat",
+      "license_sha256": "7a3ac74db8478aa0afdb8a596c6fe3997d1a8a09d12211d70e8f1e9f0b7e0e97"
+    },
+    {
+      "tile": 1,
+      "source": "hair/bob02/bob02_diffuse.png",
+      "sha256": "38c88e6f71631356591f09b1f17a1bb5a99c3bb095b1a29003f1dc3d3e839b0d",
+      "material": "hair/bob02/bob02.mhmat",
+      "license_sha256": "32c1712308159f4f5b3775a633352070245bf1ea8b6f837ab4f4ba82b5e9fccd"
+    },
+    {
+      "tile": 2,
+      "source": "hair/short01/short01_diffuse.png",
+      "sha256": "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949",
+      "material": "hair/short01/short01.mhmat",
+      "license_sha256": "01e2e12ce3f3d3c859225456660acadcdd27d4f4b4d888bcbd6f11998cadd975"
+    },
+    {
+      "tile": 3,
+      "source": "hair/short02/short02_diffuse.png",
+      "sha256": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+      "material": "hair/short02/short02.mhmat",
+      "license_sha256": "2ed04c8aad9c1a35d858ca72091525d32b1da3b61b5a031634dd528fd8530f6d"
+    },
+    {
+      "tile": 4,
+      "source": "hair/afro01/afro_diffuse.png",
+      "sha256": "dc0db7dd8a13802f02303ca7e49844b219e09db134471b7061538a8af8f7c7fb",
+      "material": "hair/afro01/afro01.mhmat",
+      "license_sha256": "6da1c6778df2450b135009274ed0145dc2dffbc5d8e287fc1d4c69ba539b483c"
+    },
+    {
+      "tile": 5,
+      "source": "hair/ponytail01/ponytail01_diffuse.png",
+      "sha256": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97",
+      "material": "hair/ponytail01/ponytail01.mhmat",
+      "license_sha256": "b145f5a7c9606859ad523f5113482a1cf989cf0e26dccc2ea95c377cb1c2557f"
+    },
+    {
+      "tile": 6,
+      "source": "hair/braid01/braid01_diffuse.png",
+      "sha256": "24c0d2a639f04704734c3e38af97d110777c1b203e5a10c66a5c89563643a018",
+      "material": "hair/braid01/braid01.mhmat",
+      "license_sha256": "c8fdc8452c94715e9bf8fc194c82dc1e53124475b0665058d31b142bf0f3f762"
+    },
+    {
+      "tile": 7,
+      "source": "hair/bob01/bob01_diffuse.png",
+      "sha256": "2b38bc7a028e06e8e633accb7fe2dd1b2bacbb9d32463df73f39f82e63ef9009",
+      "material": "hair/bob01/bob01.mhmat",
+      "license_sha256": "9c3015044a832fb9a72a5d2f28218914ebfbdf6725cfd237cc53a3d95f054e3b"
+    },
+    {
+      "tile": 8,
+      "source": "eyebrows/eyebrow001/eyebrow001.png",
+      "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "material": "eyebrows/eyebrow001/eyebrow001.mhmat",
+      "license_sha256": "976e5f4f1d3922d7a11c6e2db233f8b4584b068d00619d5749687e81c92d61fc"
+    },
+    {
+      "tile": 9,
+      "source": "eyebrows/eyebrow002/eyebrow002.png",
+      "sha256": "1de4e4cb69b3f4324390219ffbeb17a0b2555104d3211d1ac667655b69b64038",
+      "material": "eyebrows/eyebrow002/eyebrow002.mhmat",
+      "license_sha256": "57fc4d1f089be90b2ab4774bdc7c077b5a519f33a293e57ee74762c7714a3b34"
+    }
+  ],
+  "boot_tiles": "assets/human_v3/maps/details.png",
+  "boot_hash": "0218026c1b500d87847acb052a54eb997bba486e9803a685c74c6eee63b5c182",
+  "output": "47ea7c9c8db07292a37a5070b98e50d40f069cce12dd8cbe4ae60f5193a3f530"
+}

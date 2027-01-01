@@ -1,6 +1,9 @@
 // Authored GLB coordinates are metres in a common chassis frame: doors, carry
 // gates and split luggage lids keep their source vertices as they articulate.
 uniform vec4 enamel : source_color = vec4(0.32, 0.44, 0.45, 1.0);
+// Optional per-model tint survives fuel/service and dirt updates.
+uniform vec4 custom_enamel : source_color = vec4(0.);
+uniform int finish_type = 0;
 uniform vec4 road_dust : source_color = vec4(0.36, 0.32, 0.27, 1.0);
 uniform vec4 road_salt : source_color = vec4(0.68, 0.65, 0.59, 1.0);
 uniform vec2 axles = vec2(-1.475, 1.227);
@@ -53,10 +56,18 @@ void fragment() {
 		brine = residue.y*min(0.86, low*(0.14+0.34*trail)+0.40*tide*(0.30+0.70*swath)+low*(0.16*smoothstep(0.40,0.83,mineral)-0.045));
 	}
 	float film = clamp(mud+brine,0.0,1.0);
-	ALBEDO = mix(mix(enamel.rgb,road_dust.rgb,mud),road_salt.rgb,brine*(1.0-0.25*rain));
+	vec3 basecoat=mix(enamel.rgb,custom_enamel.rgb,custom_enamel.a);
+	ALBEDO = mix(mix(basecoat,road_dust.rgb,mud),road_salt.rgb,brine*(1.0-0.25*rain));
 	ROUGHNESS = mix(mix(0.245,0.193,rain),mix(0.78,0.50,rain),film);
 	METALLIC = mix(0.32,0.015,film);
 	SPECULAR = 0.36;
 	CLEARCOAT = mix(0.12,0.012,film);
 	CLEARCOAT_ROUGHNESS = mix(mix(0.19,0.116,rain),0.54,film);
+	if(finish_type==1){
+		ROUGHNESS+=.19*(1.-film)*(1.-.65*rain);
+		CLEARCOAT*=.42;
+	}else if(finish_type==2){
+		METALLIC+=.28*(1.-film);
+		CLEARCOAT+=.12*(1.-film);
+	}
 }

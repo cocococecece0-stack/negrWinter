@@ -79,25 +79,10 @@ static func hall(body: Node3D, side: int):
 		for j in 7:
 			m.pinnacle(Vector3(0,23.82,j*4.7-14),.68,2.+(j%3)*1.35)
 	else:
-		for k in 5:
-			var a := k*PI*.1
-			var b := a+PI*.1
-			m.taper(Vector3.UP*(13.5+sin(a)*11.),(sin(b)-sin(a))*11.,13.7*cos(a),maxf(.05,13.7*cos(b)),M.SLATE if k%2 else M.BASALT,M.METAL,16)
-		for k in 12:
-			var axis := Vector3(sin(k*PI/6.),0,cos(k*PI/6.))
-			for j in 4:
-				var a := j*PI/8.
-				var b := a+PI/8.
-				m.beam(axis*13.81*cos(a)+Vector3.UP*(13.5+sin(a)*11.),axis*13.81*cos(b)+Vector3.UP*(13.5+sin(b)*11.),.24,.24,M.BRASS)
-		m.pinnacle(Vector3.UP*24.,2.03,5.2)
+		preload("res://native/noctis_rift/cupola.gd").build(m,true)
 	shade.taper(Vector3.UP*13.5,10.,17.,2.,M.BASALT,M.STONE,8 if not archive else 4)
 	for edge: int in [-1,1]:
-		for k in 5:
-			var h := 26.+k*6.
-			var p := Vector3(edge*(19.+k*2.),6.,k*7.-14.)
-			m.pinnacle(p,4.71,8.+posmod(k+side,3)*3.64)
-			m.taper(p-Vector3.UP*(h+8.),8.,.07,4.32,M.BASALT,M.STONE,4)
-			m.beam(p,Vector3(edge*13.8,12.5,p.z*.83),1.14,1.42,M.ASHLAR,M.STONE)
+		preload("res://native/horizon/transepts.gd").apsides(m,edge,archive,false)
 		m.pose = Transform3D(Basis(Vector3.UP,-edge*PI*.5),Vector3(edge*13,0,0))
 		for j in 4:
 			var p := Vector3(j*5.-7.5,.65,.08)
@@ -162,24 +147,27 @@ static func crown(body: Node3D, sky: Node3D):
 		var end := ray*(5. if i%2 else 2.3)
 		m.strip(ray*.82,end,.12,Vector3.BACK,M.PANES[1],M.GLASS)
 	M.place(body,m.bake(),"CrownParapet",69.)
-	# Revolve with the puzzle instead of advancing a second animation clock.
-	var city := M.new()
-	for i in 24:
-		var sign_y := 1. if i%2 else -1.
-		var phi := TAU*i/24.
-		var axis := Vector3(sin(phi),0,cos(phi))
-		var h := 6.+float((7*i)%11)
-		var rot := Basis(Vector3.UP,phi+PI)*Basis(Vector3.BACK,0. if sign_y>0 else PI)
-		city.pose = Transform3D(rot,axis*(44.+(i%3)*8.))
-		city.pinnacle(Vector3.UP*(4.+h),4.31,6.+i%5)
-		city.box(Vector3.UP*(h+4.),Vector3(5.51,.43,5.51),M.ASHLAR)
-		city.box(Vector3.UP*4.,Vector3(5.3,.39,5.3),M.BRONZE,M.METAL)
-		city.taper(Vector3.UP*-2.,6.,.11,3.58,M.SLATE,M.STONE,4)
-		for s: int in [-1,1]:
-			city.lancet(Vector3(s*1.18,4.54,2.6),1.4,h-.98,M.PANES[i%3])
-	M.place(sky,city.bake(),"InvertedChoir",190.)
+	# Four fixed bearing guides keyed into the stone parapet. The
+	# existing puzzle still drives the turn and the full +/-2 m travel.
+	var iron := M.new()
+	for j in 4:
+		iron.pose=Transform3D(Basis(Vector3.UP,PI*.5*j),Vector3.ZERO)
+		iron.beam(Vector3(11,4,11),Vector3(14.55,6.5,14.55),.91,.68,M.SLATE,M.STONE)
+		iron.taper(Vector3(14.55,6.3,14.55),10.,.48,.36,M.BRONZE,M.METAL)
+		iron.beam(Vector3(14.55,16,14.55),Vector3(11,11,11),.51,.42,M.BRONZE)
+	M.place(body,iron.bake(),"ClockBearings",0.)
+	var ring := M.new()
+	for i in 48:
+		var a:=Basis(Vector3.UP,TAU*i/48.)*Vector3.BACK*21.27
+		var b:=Basis(Vector3.UP,TAU*(i+1)/48.)*Vector3.BACK*21.27
+		for h in [9.6,12.4]:
+			ring.beam(a+Vector3.UP*h,b+Vector3.UP*h,.55,.66,M.BRONZE)
+		ring.beam(a+Vector3.UP*9.6,a+Vector3.UP*12.4,.23,.36,M.BRASS)
+		ring.beam(a+Vector3.UP*9.6,b+Vector3.UP*12.4,.14,.21,M.IRON)
+		if not i%4:
+			ring.taper(a+Vector3.UP*12.55,2.5,.61,.025,M.BRONZE,M.METAL,6)
+	M.place(sky,ring.bake(),"InvertedChoir",0.)
 
-# The tread, rails and canopy move together on the existing 32 m car.
 static func carriage(lift: Node3D):
 	var m := M.new()
 	m.box(Vector3(0,-.24,0),Vector3(3.6,.27,3.6),M.IRON,M.METAL)

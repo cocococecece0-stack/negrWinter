@@ -28,6 +28,11 @@ var leased:=false
 func mount(hub,initial:String):
 	motion=hub.game.get_node_or_null("MotionV2")
 	super(hub,initial)
+	# One short reveal per entry. Do not restart on tab changes or animate
+	# the global camera. The modal stays responsive even when the game pauses.
+	if not O.values.calm:
+		modulate.a=.68
+		create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true).tween_property(self,"modulate:a",1.,.115).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func plate(r:Rect2,bg:=Color("1b242ce9"),edge:=Color("aeb8bf3e"),rad:=8,line:=1):
 	var panel:=Panel.new()
@@ -177,7 +182,8 @@ func unlease():
 		if is_instance_valid(item[0]):item[0].visible=item[1]
 	hidden_nodes.clear()
 	if is_instance_valid(camera):
-		camera.free()
+		# The parent can already be removing its children during scene teardown.
+		camera.queue_free()
 		camera=null
 	if is_instance_valid(motion):motion.release_camera(LEASE)
 	if is_instance_valid(prior) and prior.is_inside_tree():prior.make_current()
@@ -205,6 +211,12 @@ func zoom(f:float):
 	if not pose():distance=previous
 
 func handle(e:InputEvent)->bool:
+	# A button over the live image (for example, the cabin switch) owns
+	# its touch before orbit starts, including the matching cancellation.
+	if e is InputEventScreenTouch and fingers.has(e.index):return super(e)
+	if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed:
+		for b in items.values():
+			if b.get_global_rect().has_point(e.position):return super(e)
 	if e is InputEventScreenTouch:
 		if e.pressed and not e.canceled and inspect_rect.has_point(e.position) and leased:
 			if orbit_fingers.size()<2:orbit_fingers[e.index]=e.position

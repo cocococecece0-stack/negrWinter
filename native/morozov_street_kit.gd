@@ -44,6 +44,13 @@ static func station(body: Node3D, origin: Vector3, district: int, enamel: Color)
 		var width := Vector3.RIGHT*6.84
 		m.face(a,a+width,b+width,b,IRON if i<3 else enamel,Kit.METAL)
 	m.fine_detail = true
+	# Amber transom sits above head height, inside the rolled rim.
+	for bay in 5:
+		var pane:=Vector3((bay-2)*1.12,2.892,3.237)
+		m.box(pane,Vector3(1.104,.419,.049),Color("986846") if district%2 else Color("8d7259"),Kit.GLASS)
+		m.box(pane+Vector3(0,.143,-.054),Vector3(.97,.062,.058),LAMP,Kit.LIGHT)
+		m.box(pane+Vector3(-.556,0,0),Vector3(.042,.48,.104),IRON,Kit.METAL)
+	m.box(Vector3(0,2.664,3.235),Vector3(5.68,.064,.139),enamel,Kit.PAINT)
 	# Service feed, porcelain cable stays and two spring clips supporting
 	# the fixture under the canopy. Fold into the near canopy surface.
 	var x := 2.25*side
@@ -61,6 +68,9 @@ static func station(body: Node3D, origin: Vector3, district: int, enamel: Color)
 		m.beam(p,p+Vector3(0,.036,.632),.058,.046,IRON)
 	for s in [-1.,1.]:
 		m.beam(Vector3(3.29*s,3.146,-2.98),Vector3(3.29*s,3.146,3.28),.093,.085,IRON)
+	m.fine_detail = false
+	m.fine_detail = true
+	preload("res://native/world/streets/north.gd").shelter(m,district,enamel)
 	m.fine_detail = false
 	var node := Kit.place(body,m.bake(),"WaitingRoom",78.)
 	node.transform = Transform3D(Basis(Vector3.UP,-side*PI*.5),origin)

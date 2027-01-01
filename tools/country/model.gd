@@ -21,6 +21,58 @@ func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,tone:Color):
 	for p in [a,b,c,d]: vertex(p,tone)
 	join(s,s+1,s+2,s+3)
 
+# Keep the 50 m continent and its town buffers. Replace only the 35 cells
+# under Noctis with the actual rift sampled every 5 m. Adjacent triangles
+# fan out to the same vertex IDs along the four sides, without skirts.
+const Rift=preload("res://native/noctis_rift/profile.gd")
+const PITCH:=5
+var rim_cells:Array[PackedInt32Array]=[]
+
+func rift_patch(stride:int,first:Vector2):
+	var box:Rect2=G.CITY[3]
+	var origin:=Vector2i((box.position-first)/50.)
+	var grid:=Vector2i(box.size/PITCH)
+	var points:PackedVector3Array=Rift.mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var rows:=PackedInt32Array()
+	var rim:={}
+	var step:=int(PITCH/Rift.CELL)
+	var ratio:=50/PITCH
+	for z in grid.y+1:
+		for x in grid.x+1:
+			var p:=points[(z*Rift.ROW+x)*step]+Rift.BASE
+			var id:=(origin.y+z/ratio)*stride+origin.x+x/ratio
+			if x%ratio==0 and z%ratio==0:
+				assert(G.xz(xyz[id]).is_equal_approx(G.xz(p)))
+				xyz[id]=p
+			else:
+				colors.append(colors[id])
+				id=xyz.size()
+				xyz.append(p)
+			rows.append(id)
+			if x==0 or z==0 or x==grid.x or z==grid.y:
+				rim[Vector2i(G.xz(p))]=id
+			if x and z:
+				var k:=rows.size()-1
+				join(rows[k-grid.x-2],rows[k-grid.x-1],rows[k-1],id)
+	for corners in rim_cells:
+		var center:=xyz.size()
+		xyz.append((xyz[corners[0]]+xyz[corners[1]]+xyz[corners[2]]+xyz[corners[3]])*.25)
+		colors.append(colors[corners[0]])
+		for j in 4:
+			var a:=corners[j]
+			var b:=corners[(j+1)%4]
+			var start:=Vector2i(G.xz(xyz[a]))
+			var end:=Vector2i(G.xz(xyz[b]))
+			if rim.has(start) and rim.has(end):
+				var delta:Vector2i=(end-start)/ratio
+				for n in range(1,ratio):
+					var next:int=rim[start+n*delta]
+					indices.append_array(PackedInt32Array([center,a,next]))
+					a=next
+			indices.append_array(PackedInt32Array([center,a,b]))
+	assert(rim_cells.size()==2*(grid.x+grid.y)/ratio)
+	print("RIFT_SURVEY samples=",rows.size()," stitched=",rim.size()," fans=",rim_cells.size())
+
 func bake():
 	G.prepare()
 	board=B.new()
@@ -49,7 +101,13 @@ func bake():
 			colors.append(tone)
 			if x and z:
 				var i:=xyz.size()-1
-				join(i-GRID-1,i-GRID,i-1,i)
+				var center:=Vector2(a-25,b-25)
+				var box:Rect2=G.CITY[3]
+				if box.has_point(center): continue
+				if center.distance_squared_to(center.clamp(box.position,box.end))==625.:
+					rim_cells.append(PackedInt32Array([i-GRID-1,i-GRID,i,i-1]))
+				else: join(i-GRID-1,i-GRID,i-1,i)
+	rift_patch(GRID,G.xz(xyz[0]))
 	for j in G.tracks.size():
 		var path:=G.tracks[j]
 		var rail:=j>=11

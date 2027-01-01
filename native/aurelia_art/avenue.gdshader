@@ -197,7 +197,13 @@ void fragment(){
 				base = mix(base,paint*.69,wear);
 			}
 			n.xy += (aerial.xy-.53)*.74;
-			rough = mix(clamp(arm.g,.54,.88),.225+.14*arm.g,water);
+			// A narrow repair bed beside the ironwork. Keep the aggregate
+			// porous until the separate pool test below actually fills a low.
+			float joint=smoothstep(.22,.46,grate)*(1.-smoothstep(.48,.56,grate));
+			float tar=detail*joint*smoothstep(.04,.32,crack+grit*.47);
+			base*=1.-.34*tar;
+			rough = mix(clamp(arm.g,.62,.91),.43+.21*arm.g,water)-.105*tar;
+			if(line) rough=mix(rough,.55+.23*chips,.72*(1.-tire));
 			ao = arm.r*(1.-.28*crack);
 		} else {
 			vec3 stone = texture(slab_diff,uv).rgb;

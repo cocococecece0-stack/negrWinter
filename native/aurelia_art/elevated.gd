@@ -130,6 +130,20 @@ static func station() -> Mesh:
 	for z in [-2.97,2.97]:
 		m.taper(Vector3(z,-.09,-.67),3.344,.113,.091,ZINC,K.METAL)
 		m.beam(Vector3(z,2.24,-.67),Vector3(z,3.2,0),.087,.09,ZINC)
+	# Suspended ribs over the accessible street entrance. +Z faces the
+	# plaza. The lowest edge is 2.96 m clear of the pavement.
+	for j in 7:
+		var x:=j*1.04-3.12
+		m.beam(Vector3(x,3.08,-.66),Vector3(x,3.29,1.54),.073,.11,ZINC)
+		if j==6: break
+		var a:=Vector3(x+.04,3.11,-.66)
+		var b:=a+Vector3.RIGHT*.962
+		var rise:=Vector3(0,.21,2.20)
+		m.face(a,a+rise,b+rise,b,Color("526979"),K.GLASS)
+		m.face(a,b,b+rise,a+rise,Color("647575"),K.GLASS)
+	m.box(Vector3(0,3.286,1.538),Vector3(6.4,.133,.126),BRASS,K.METAL)
+	for side:float in [-1.,1.]:
+		m.box(Vector3(2.32*side,3.022,.48),Vector3(.063,.085,1.41),COOL,K.LIGHT)
 	m.pose = Transform3D(Basis.IDENTITY,Vector3(-13.34,0,26))
 	m.box(Vector3(0,8.234,0),Vector3(2.38,.43,19.6),STONE,K.STONE)
 	m.box(Vector3(1.,8.458,0),Vector3(.202,.019,19.59),BRASS,K.PAINT)

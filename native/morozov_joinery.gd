@@ -66,12 +66,6 @@ static func _flat(m: Kit, bedroom: bool, accent: Color):
 	for j in 5:
 		m.box(Vector3(1.9,.054+j*.00035,.75-j*.077),Vector3(2.94,.004,.042),CREAM if j%2 else tint,Kit.CLOTH)
 	if bedroom:
-		# Folded wool runner over the mattress and its hanging front edge.
-		m.box(Vector3(2.,.749,-1.21),Vector3(2.74,.071,.69),accent,Kit.CLOTH)
-		m.box(Vector3(2.,.563,-.859),Vector3(2.74,.385,.05),accent,Kit.CLOTH)
-		for s in [-1.,1.]:
-			m.box(Vector3(2.+s*1.11,.567,-.826),Vector3(.067,.363,.024),CREAM,Kit.CLOTH)
-			m.box(Vector3(2.+s*1.11,.79,-1.21),Vector3(.067,.018,.72),CREAM,Kit.CLOTH)
 		# Sewing machine on the writing desk, with flywheel and needle.
 		m.box(Vector3(-2.55,.916,.72),Vector3(.93,.084,.48),IRON,Kit.METAL)
 		m.box(Vector3(-2.28,1.135,.72),Vector3(.187,.47,.24),GLASS,Kit.PAINT)

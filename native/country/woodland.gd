@@ -43,6 +43,7 @@ func _species(f:int):
 		leaves.set_shader_parameter("needle_n",load(src+"_nor_gl.jpg"))
 		leaves.set_shader_parameter("needle_arm",load(src+"_arm.jpg"))
 		preload("res://assets/pbr_library/catalog.gd").bind(leaves,"powder","snow")
+		leaves.set_shader_parameter("country_stand",true)
 		crown=leaves
 	else:
 		leaves.shader=preload("../aurelia_canopy.gdshader")
@@ -223,11 +224,18 @@ static func sow(section,k:Vector2i):
 		section.stems.append(Vector4(q.x,at.y,q.y,size if niche<evergreen else -size))
 		# Godot MultiMesh 3 × 4 row layout followed by custom RGBA.
 		# Facing is resolved in the card shader, keep the actual Y scale.
+		# Edges on a windward slope carry less powder than a sheltered
+		# hollow. Pack the same exposure for the needle mesh and atlas.
+		var rime:=env.r
+		var spread:=1.
+		if G.margin(q,3)>450.:
+			rime*=clampf(.49+.42*lee+.23*stand-.14*salt,.29,1.)
+			spread=lerpf(.82,1.07,stand)*lerpf(1.04,.89,alpine)
 		var page:PackedFloat32Array=section.canopies[0 if niche<evergreen else 1]
 		page.append_array(PackedFloat32Array([
-			size*(.83+.31*absf(sin(q.x))),0.,0.,at.x,
-			0.,size,0.,at.y,0.,0.,size*(.86+.29*absf(cos(q.y))),at.z,
-			variant,env.r,env.g,vigor]))
+			size*spread*(.83+.31*absf(sin(q.x))),0.,0.,at.x,
+			0.,size,0.,at.y,0.,0.,size*spread*(.86+.29*absf(cos(q.y))),at.z,
+			variant,rime,env.g,vigor]))
 		if section.step!=5: continue
 		section.duff(q,clampf(size*4.6,2.8,5.))
 		var radius:=.205*size

@@ -25,7 +25,33 @@ const HOUR:=30*Ledger.HZ
 const DAY:=24*HOUR
 const FRONT:=8*HOUR
 const CLOCK_KEY:="calendar_checkpoint_v6"
-const SURFACE_KEYS:=["climate_v2","living_time_v1","weather","aurelia_night","aurelia_day","aurelia_rain","front_seed"]
+const SKY_KEY:="atlas_manual_v1"
+const SYNOPTIC=preload("../../environment/synoptic.gd")
+const SURFACE_KEYS:=[SKY_KEY,"climate_v2","living_time_v1","weather","aurelia_night","aurelia_day","aurelia_rain","front_seed"]
+
+# Manual choices belong to the current synoptic window, not the longer
+# regional pulse epoch. Only gameplay commands write this checkpoint field.
+func select_atlas_sky(world,host):
+	world.progress[SKY_KEY]={"tick":source.tick,"day":host.day,"weather":host.weather}
+	bind_atlas_sky(world,host,host.get_node("RenderV4").light)
+
+func bind_atlas_sky(world,host,light):
+	var row=world.progress.get(SKY_KEY)
+	if host.stage==7 or not row is Dictionary or not row.get("day") is bool: return
+	var stamp=row.get("tick")
+	var weather=row.get("weather")
+	if typeof(stamp) not in [TYPE_INT,TYPE_FLOAT] or stamp<0 or stamp>source.tick or stamp!=floor(stamp): return
+	if typeof(weather) not in [TYPE_INT,TYPE_FLOAT] or not (weather==0 or weather==1 or weather==2): return
+	var window:=int(SYNOPTIC.WINDOW*Ledger.HZ)
+	var serial:int=source.tick/window
+	if int(stamp)/window!=serial: return
+	light.atlas_override=serial
+	light.atlas_command=int(weather)
+	light.atlas_day=row.day
+	if host.day!=row.day or host.weather!=int(weather):
+		host.day=row.day
+		host.weather=int(weather)
+		host.atmosphere()
 
 func hour()->float:
 	return float(posmod(source.tick+12*HOUR,DAY))/HOUR

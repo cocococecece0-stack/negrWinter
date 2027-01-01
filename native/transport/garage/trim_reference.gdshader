@@ -6,6 +6,7 @@ uniform sampler2D liner_orm : filter_linear_mipmap_anisotropic;
 uniform int profile=1; // 1 Meridian S, 2 Pacific GT
 uniform float kmh=0.0;
 uniform float fuel=1.0;
+uniform vec4 seat_tint : source_color = vec4(0.);
 uniform bool close_detail=true;
 varying vec3 cabin_point;
 varying float mirror_plane;
@@ -78,8 +79,11 @@ void fragment(){
 		vec3 p=cabin_point;
 		// Keep the genuine donor colours and etched controls. Only the
 		// dielectric finish changes; metallic accents retain their material.
-		float rough_target=mix(.74,.86,classic);
+		float rough_target=mix(.69,.86,classic);
 		ALBEDO=pigment*(.96+.08*orm.r);
+		// Leave gauges, glass, hard switches and the brightwork intact.
+		float textile=matte*smoothstep(.37,.74,orm.g)*seat_tint.a;
+		ALBEDO=mix(ALBEDO,seat_tint.rgb*(.19+.81*dot(pigment,vec3(.21,.72,.07))),textile*.68);
 		METALLIC=mix(metal,.85,smoothstep(.38,.89,metal)*.8);
 		ROUGHNESS=mix(clamp(orm.g,.24,.91),rough_target,matte*.86);
 		SPECULAR=mix(.36,.28,matte);
@@ -100,7 +104,7 @@ void fragment(){
 			float seam=fade_line(p.y-seam_y,.0019,aa);
 			float thread=fade_line(p.y-seam_y-.004,.0011,aa)*(1.-smoothstep(.30,.42,abs(fract(p.x*90.)-.5)));
 			ALBEDO=mix(ALBEDO,vec3(.012,.015,.017),seam*.74);
-			ALBEDO=mix(ALBEDO,vec3(.23,.25,.25),thread*.78);
+			ALBEDO=mix(ALBEDO,vec3(.23,.25,.25),thread*.86);
 		}
 		// The source cluster UV islands are calibrated from the production
 		// mobile and PC trims, not a screen overlay or backdrop. Replacing
@@ -120,7 +124,7 @@ void fragment(){
 			vec3 lamp=dial(a,kmh/240.,classic,0.)*da+dial(b,fuel,classic,1.)*db;
 			float mask=max(da,db);
 			ALBEDO=mix(ALBEDO,vec3(.016,.019,.022)+lamp*.25,mask);
-			EMISSION+=lamp*.58*mask;
+			EMISSION+=lamp*(profile==2?.83:.58)*mask;
 			ROUGHNESS=mix(ROUGHNESS,.44,mask);
 			METALLIC*=1.-mask;
 			if(profile==2){
@@ -130,14 +134,19 @@ void fragment(){
 				vec2 at=vec2(s.x/5.,s.y/7.);
 				float readout=max(digit(at+vec2(1.6,0.),speed/100)*step(100.,kmh),max(digit(at,speed/10%10)*step(10.,kmh),digit(at-vec2(1.6,0.),speed%10)));
 				ALBEDO=mix(ALBEDO,vec3(.018,.024,.027),panel);
-				EMISSION+=vec3(.73,.70,.58)*readout*panel*.54;
+				EMISSION+=vec3(.73,.70,.58)*readout*panel*.79;
 			}
 		}
 		if(mirror_plane>.01){
 			float lens=smoothstep(.06,.85,mirror_plane);
-			ALBEDO=mix(ALBEDO,vec3(.35,.404,.433),lens);
-			METALLIC=mix(METALLIC,.82,lens);
-			ROUGHNESS=mix(ROUGHNESS,.103,lens);
+			// Existing sky / reflection probes supply the environment.
+			// Rake the outer edge. There is no second camera or baked street.
+			float grazing=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),4.);
+			float border=smoothstep(.046,.067,abs(p.y-(profile==2?1.008:1.048)));
+			vec3 glass=mix(vec3(.32,.375,.422),vec3(.52,.575,.61),grazing);
+			ALBEDO=mix(ALBEDO,glass*(1.-.42*border),lens);
+			METALLIC=mix(METALLIC,.9,lens);
+			ROUGHNESS=mix(ROUGHNESS,.072+.08*border,lens);
 			NORMAL_MAP_DEPTH*=1.-lens;
 		}
 	}

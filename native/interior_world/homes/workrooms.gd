@@ -116,6 +116,10 @@ func fit(parent,data:Dictionary):
 					m.box(o+rad*.244,Vector3(.026,.071,.027),M.GOLD,M.METAL,Basis(Vector3.BACK,angle))
 					if j%3==0: m.beam(o+rad*.056,o+rad*.223,.014,.019,M.CREAM)
 				m.beam(o-Vector3(.141,.153,0),o+Vector3(.14,.15,0),.026,.026,M.RUSSET)
+	if key in ["morozov/flat01","morozov/flat02"]:
+		preload("keepsakes.gd").windowsill(m,key=="morozov/flat01")
+	if key in ["noctis/0","noctis/1","noctis/2"]:
+		preload("keepsakes.gd").trade(m,form)
 	piece=M.place(parent,m.bake(),"Trades_"+form,14.)
 	skin=piece.mesh.surface_get_material(0).duplicate()
 	skin.set_shader_parameter("service_power",0.)

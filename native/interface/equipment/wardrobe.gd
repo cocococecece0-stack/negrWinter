@@ -10,6 +10,12 @@ const OUTFITS={
 }
 const CATEGORIES={"outfits":"Одежда","shoes":"Обувь","extras":"Аксессуары"}
 const ACCESS={"visor":"Визор","gloves":"Перчатки","scarf":"Шарф","pack":"Рюкзак"}
+const Appearance=preload("appearance.gd")
+var confirmed:=""
+var preferred:=""
+var attachments:={}
+var fitting:=false
+var poses:=[]
 var selected:=""
 var first:=0
 var records:Array=[]
@@ -27,6 +33,14 @@ func mount(hub,_initial:String):
 	view_fov=41.
 	bias=.10
 	pivot_height=.91
+	var director=hub.game.get_node_or_null("MotionV2")
+	if director and director.body.actor:
+		Appearance.attach(director)
+		confirmed=director.body.outfit
+		preferred=director.body.chosen
+		attachments=director.body.slots.duplicate()
+		var skeleton:Skeleton3D=director.body.actor.rig
+		for i in skeleton.get_bone_count(): poses.append(skeleton.get_bone_pose(i))
 	super(hub,"outfits")
 	if available():
 		var owner:Node=hub.game.player if hub.field else hub.game.hero
@@ -43,9 +57,9 @@ func available()->bool:
 
 func current_plan()->Dictionary:
 	if not is_instance_valid(motion):return {}
-	var slots:Dictionary=motion.body.slots.duplicate()
+	var slots:Dictionary=attachments.duplicate()
 	if not slots.has("scarf"):slots.scarf="scarf0"
-	return Catalog.resolve(motion.body.outfit,slots)
+	return Catalog.resolve(confirmed,slots)
 
 func listing()->Array:
 	var rows:Array=[]
@@ -60,14 +74,16 @@ func listing()->Array:
 		rows.append({"id":"lower","name":"Базовые ботинки","detail":"Общая нижняя модель Курьера","icon":"shoe","color":Color("4a4b48"),"worn":true,"allowed":false})
 	else:
 		for slot in Catalog.SLOTS:
-			for variant in 2:
-				var id:String=slot+str(variant)
-				var changes:Dictionary=motion.body.slots.duplicate() if is_instance_valid(motion) else {}
+			for variant in (2 if slot=="gloves" else 3):
+				var id:String=slot+str(variant) if variant!=2 else ""
+				var changes:Dictionary=attachments.duplicate()
 				changes[slot]=id
-				var permitted:bool=Catalog.resolve(outfit,changes).get(slot,"")==id
+				var permitted:bool=Catalog.resolve(outfit,changes).get(slot,"")==id and (id!="" or plan.has(slot))
 				var color:=tint.lightened(.15) if variant==1 else tint.darkened(.15)
 				if slot=="scarf":color=Color("ad373b") if variant==0 else Color("a88250")
-				rows.append({"id":id,"slot":slot,"name":ACCESS[slot]+" "+str(variant+1),"detail":"Вариант из каталога","icon":slot,"color":color,"worn":plan.get(slot,"")==id,"allowed":permitted})
+				if id=="" and not permitted:continue
+				var label:String=ACCESS[slot]+" "+str(variant+1) if id!="" else {"pack":"Без рюкзака","scarf":"Без шарфа","visor":"Без визора"}[slot]
+				rows.append({"id":id if id!="" else "off_"+slot,"item":id,"slot":slot,"name":label,"detail":OUTFITS[outfit][0],"icon":slot,"color":color,"worn":plan.get(slot,"")==id,"allowed":permitted})
 	return rows
 
 func refresh_selection():
@@ -77,7 +93,7 @@ func refresh_selection():
 		if records[i].id==selected:
 			idx=i
 			break
-		elif records[i].worn and selected=="":idx=i
+		elif records[i].worn and selected=="" and active=="outfits":idx=i
 	selected_row=records[idx] if not records.is_empty() else {}
 	selected=selected_row.get("id","")
 	first=clampi(first,0,maxi(0,2*ceili(float(records.size()-6)/2.)))
@@ -114,14 +130,14 @@ func build():
 		var row:Dictionary=records[first+i]
 		var b:=cell("card/"+str(first+i),"",tile,selected==row.id)
 		b.accessibility_name=row.name
-		picture(Art.icon(row.icon,row.color),Rect2(tile.position+Vector2(6,6),Vector2(tile.size.x-12,maxf(10.,tile.size.y-39.))),Color.WHITE if row.allowed or row.worn else Color("a5a5a5"))
+		picture(Art.wearable(row.id) if not row.id.begins_with("off_") else Art.icon(row.icon,row.color),Rect2(tile.position+Vector2(6,6),Vector2(tile.size.x-12,maxf(10.,tile.size.y-39.))),Color.WHITE if row.allowed or row.worn else Color("a5a5a5"))
 		fit(row.name,Rect2(tile.position.x+5,tile.end.y-31,tile.size.x-10,27),20,T.PAPER,true)
 		if row.worn:fit("✓",Rect2(tile.end.x-31,tile.position.y+2,24,22),17,T.GOLD,true)
 		elif not row.allowed:fit("×",Rect2(tile.end.x-31,tile.position.y+2,24,22),16,T.MUTED,true)
 	if records.size()>6:
-		cell("prev","‹",Rect2(l.position.x,l.end.y-34,44,34),false,first>0)
-		cell("next","›",Rect2(l.end.x-44,l.end.y-34,44,34),false,first+6<records.size())
-	fit("%d %s"%[records.size(),"комплектов" if active=="outfits" else "вариантов"],Rect2(l.position.x+48,l.end.y-34,l.size.x-96,34),16,T.MUTED,true)
+		cell("prev","‹",Rect2(l.position.x,l.end.y-40,48,44),false,first>0)
+		cell("next","›",Rect2(l.end.x-48,l.end.y-40,48,44),false,first+6<records.size())
+	fit("%d–%d из %d"%[first+1,mini(first+6,records.size()),records.size()],Rect2(l.position.x+48,l.end.y-34,l.size.x-96,34),16,T.MUTED,true)
 	var d:=right.grow(-13)
 	var name_copy:String=selected_row.get("name","Нет выбора")
 	fit(name_copy.to_upper(),Rect2(d.position,Vector2(d.size.x,53)),24,T.GOLD)
@@ -130,18 +146,22 @@ func build():
 	fit(status,Rect2(d.position+Vector2(0,61),Vector2(d.size.x,34)),17,T.GOLD)
 	var copy:String=selected_row.get("detail","")
 	if active=="outfits":
-		copy+="\n\nФасон из действующего каталога. Без вымышленных бонусов и цен."
+		copy+="\n"+{"frost":"Шарф и походный рюкзак","harbor":"Лёгкая куртка с рюкзаком","monsoon":"Капюшон вместо визора","vesper":"Пальто без рюкзака","aviator":"Место для крыльев"}[selected]
 	elif active=="shoes":
-		copy+="\n\nОтдельная смена обуви пока не подключена."
+		copy="Ботинки входят в каждый комплект."
+	elif not selected_row.get("allowed",false):
+		copy="Не подходит к этому комплекту"
 	else:
-		copy+="\n\nНе все аксессуары совместимы с каждым фасоном."
-	copy+="\n\nВыбор одежды действует в текущем сеансе. Постоянное сохранение ещё не подключено."
-	if not notice.is_empty():copy=notice+"\n\n"+copy
-	var detail:=text(copy,Rect2(d.position+Vector2(0,104),Vector2(d.size.x,maxf(55.,d.size.y-174.))),19,T.PAPER,true)
+		copy+=" · "+ACCESS[selected_row.slot]
+	if not notice.is_empty():copy=notice
+	var can_auto:bool=active=="outfits" and not preferred.is_empty() and not fitting
+	var cap:=d.end.y-(108 if can_auto else 58)
+	var detail:=text(copy,Rect2(d.position+Vector2(0,97),Vector2(d.size.x,maxf(32.,cap-d.position.y-98.))),17,T.PAPER,true)
 	detail.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	detail.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
-	cell("wear","НАДЕТЬ",Rect2(d.position.x,d.end.y-56,d.size.x,54.),false,available() and selected_row.get("allowed",false) and not selected_row.get("worn",false),true)
-	if leased:fit("Текущий облик",Rect2(inspect_rect.position.x,inspect_rect.end.y-35,inspect_rect.size.x,33),19,T.PAPER,true)
+	if can_auto:cell("auto","По региону",Rect2(d.position.x,d.end.y-103,d.size.x,46),false,leased)
+	var pin_current:bool=active=="outfits" and preferred=="" and selected_row.get("worn",false)
+	cell("wear","ЗАКРЕПИТЬ" if pin_current else "НАДЕТЬ",Rect2(d.position.x,d.end.y-52,d.size.x,52.),false,leased and available() and (fitting or pin_current),true)
+	if leased:fit("Примерка" if fitting else "По региону" if preferred=="" else "На Курьере",Rect2(inspect_rect.position.x,inspect_rect.end.y-35,inspect_rect.size.x,33),19,T.PAPER,true)
 	else:
 		plate(inspect_rect,Color("172127bf"),Color("8b9ca53a"),8)
 		fit("Примерка недоступна",Rect2(inspect_rect.position.x,inspect_rect.get_center().y-22,inspect_rect.size.x,44),24,T.MUTED,true)
@@ -149,30 +169,97 @@ func build():
 	plate(footer,Color("141d24e9"),Color("9faab33c"),7)
 	fit("Смахните для поворота  ·  Щипок для приближения  ·  Esc — назад",footer.grow(-6),18,T.MUTED,true)
 
+func show_look(key:String,slots:Dictionary)->bool:
+	if not is_instance_valid(motion) or not is_instance_valid(motion.body.actor):return false
+	if not motion.wardrobe(key,slots):return false
+	var skeleton:Skeleton3D=motion.body.actor.rig
+	if poses.size()==skeleton.get_bone_count():
+		for i in poses.size():skeleton.set_bone_pose(i,poses[i])
+	# During a menu the physics clock is stopped. Sample the existing
+	# folded-wing pose once, even when this is the first Aviator fitting.
+	if motion.body.outfit=="aviator":
+		motion.body.secondary({"velocity":Vector3.ZERO},motion.motion,0.)
+	elif motion.body.wings:motion.body.wings.hide()
+	if leased:expose_actor()
+	return true
+
+func revert():
+	if not fitting:return
+	fitting=false
+	if is_instance_valid(motion) and motion.is_inside_tree() and is_instance_valid(camera) and camera.is_inside_tree():
+		show_look(confirmed,attachments)
+		motion.body.chosen=preferred
+
+func preview():
+	refresh_selection()
+	if not leased or not available() or not selected_row.get("allowed",false) or selected_row.worn:
+		revert()
+		return
+	var target:=confirmed
+	var slots:=attachments.duplicate()
+	if active=="outfits":
+		target=selected
+		slots={}
+		# Respect the authored scarf choice over MotionV2's generic default.
+		if Catalog.resolve(target).has("scarf"):slots.scarf=Catalog.resolve(target).scarf
+	else:slots[selected_row.slot]=selected_row.item
+	if show_look(target,slots):fitting=true
+	else:
+		revert()
+		notice="Комплект сейчас недоступен"
+
+func accept(auto:bool):
+	if not leased or not available() or not Appearance.writable(h.game):
+		notice="Сейчас слот недоступен"
+		revert()
+		return
+	if auto:
+		if not show_look("",{}):return
+		fitting=true
+	elif not fitting and not (active=="outfits" and selected_row.worn and preferred==""):return
+	var data:=Appearance.read(h.game.causal.world)
+	data.equipped_outfit_id="" if auto else motion.body.outfit
+	data.slots=motion.body.slots.duplicate()
+	if not Appearance.commit(h.game,data):
+		notice="Не удалось сохранить выбор"
+		revert()
+		return
+	preferred=data.equipped_outfit_id
+	motion.body.chosen=preferred
+	confirmed=motion.body.outfit
+	attachments=data.slots.duplicate()
+	fitting=false
+	if auto:selected=confirmed
+	notice="Сохранено в этом слоте"
+
 func choose(id:String):
 	if id=="back":back();return
+	notice=""
 	if id.begins_with("category/"):
+		revert()
 		active=id.substr(9)
 		selected=""
 		first=0
-		notice=""
 	elif id.begins_with("card/"):
 		var i:=int(id.substr(5))
-		if i>=0 and i<records.size():selected=records[i].id
-		notice=""
+		if i<0 or i>=records.size():return
+		selected=records[i].id
+		preview()
 	elif id=="prev" or id=="next":
+		revert()
 		first=clampi(first+(6 if id=="next" else -6),0,maxi(0,2*ceili(float(records.size()-6)/2.)))
-		if first<records.size():selected=records[first].id
-	elif id=="wear" and available() and selected_row.get("allowed",false) and not selected_row.get("worn",false):
-		var ok:bool=false
-		if active=="outfits":ok=motion.wardrobe(selected,{})
-		elif active=="extras":
-			var new_slots:Dictionary=motion.body.slots.duplicate()
-			new_slots[selected_row.slot]=selected
-			ok=motion.wardrobe(motion.body.outfit,new_slots)
-		notice="Надето • текущий сеанс" if ok else "Примерка отклонена владельцем модели"
-		if ok and leased:expose_actor()
+		selected=records[first].id
+		preview()
+	elif id=="wear" or id=="auto":accept(id=="auto")
 	rebuild()
+
+func unlease():
+	revert()
+	super()
+
+func suspend():
+	deck_finger=-1
+	super()
 
 func handle(e:InputEvent)->bool:
 	if e is InputEventScreenTouch:
