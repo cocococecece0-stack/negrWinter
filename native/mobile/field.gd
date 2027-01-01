@@ -182,16 +182,26 @@ static func marker_title(label:String,point:Vector2,deck:int,world_space:bool,re
 static func metric(m:float) -> String:
 	return ("%d м"%roundi(m)) if m<1000. else ("%.1f км"%(m*.001)).replace(".",",")
 
+var _marker_cache_key:Array = []
+var _marker_cache_title:String = ""
+
+func _cached_marker_title(label:String,point:Vector2,deck:int,world_space:bool,region:int) -> String:
+	var key:Array = [label,point,deck,world_space,region]
+	if key!=_marker_cache_key:
+		_marker_cache_key = key
+		_marker_cache_title = marker_title(label,point,deck,world_space,region)
+	return _marker_cache_title
+
 func goal_readout() -> Dictionary:
 	var label:String=chart.goal_name
 	var marker:bool=chart.pin.is_finite() or chart.overland.destination.is_finite()
 	var metres:float=chart.eye.distance_to(chart.target) if chart.target.is_finite() else INF
 	if chart.overland.destination.is_finite():
 		var point:Vector2=chart.overland.destination
-		label=marker_title(chart.overland.title,point,0,true,chart.region)
+		label=_cached_marker_title(chart.overland.title,point,0,true,chart.region)
 		metres=Geo.xz(scene.districts.country.current()).distance_to(point)
 	elif chart.pin.is_finite():
-		label=marker_title("",chart.pin,chart.gps.floor_y,false,chart.region)
+		label=_cached_marker_title("",chart.pin,chart.gps.floor_y,false,chart.region)
 		metres=chart.eye.distance_to(chart.pin)
 	var distance:=""
 	if not chart.route.is_empty(): distance=metric(chart.gps.metres)

@@ -126,10 +126,12 @@ static func speed_style(kmh:int,u:float,width:float)->Dictionary:
 	return {"value":value,"units":units,"digit_w":digit_w,"unit_w":unit_w,"space":space,"width":digit_w+unit_w+space}
 
 static func telemetry(car)->Dictionary:
+	if car==null or car.handling==null:
+		return {"rpm":0,"gear_label":"—","motor_on":false}
 	var h=car.handling
 	var gear:=int(h.gear)
-	var gear_label:="R" if gear==-1 else "N" if gear==0 else str(gear) if gear in [1,2,3,4,5] else "—"
-	var electric:bool=car.spec.key=="vector"
+	var gear_label:="R" if gear==-1 else "N" if gear==0 else str(gear) if gear>0 else "—"
+	var electric:bool=car.spec!=null and (bool(car.spec.get("electric")) or car.spec.key=="vector")
 	if electric: gear_label="EV "+gear_label
 	if not h.motor_on: gear_label+=" · выкл."
 	return {"rpm":roundi(h.rpm),"gear_label":gear_label,"motor_on":h.motor_on}
@@ -149,6 +151,7 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 	c.draw_circle(p,r,INK,true,-1,true)
 	c.draw_arc(p,r,0.,TAU,64,LINE,1.3*u,true)
 	var kmh:=absf(car.velocity)*3.6
+	var speed_kmh:=roundi(kmh)
 	# Arc remains calibrated for road speed (0..100 km/h). The text
 	# independently shows the live motor RPM and actual gear.
 	c.draw_arc(p,r*.88,start,start+sweep,64,Color("aeb7b953"),4.*u,true)
@@ -159,11 +162,11 @@ static func draw(c:CanvasItem,layout_:Dictionary,radar,car,state:Dictionary):
 	if kmh>.05: c.draw_arc(p,r*.88,start,start+sweep*clampf(kmh/100.,.001,1.),64,GOLD,4.*u,true)
 	var instruments:=telemetry(car)
 	caption(c,p+Vector2(0,-47)*u,"%d об/мин"%instruments.rpm,r*1.55,15.*u,TEXT if instruments.motor_on else Color("aeb7b9"))
-	var speed:=speed_style(roundi(kmh),u,r*1.75)
+	var speed:=speed_style(speed_kmh,u,r*1.75)
 	var font:=ThemeDB.fallback_font
 	var left:float=p.x-speed.width*.5
 	var value_baseline:float=p.y+(font.get_ascent(speed.value)-font.get_descent(speed.value))*.5
-	c.draw_string(font,Vector2(left,value_baseline),str(roundi(kmh)),HORIZONTAL_ALIGNMENT_LEFT,-1,speed.value,GOLD)
+	c.draw_string(font,Vector2(left,value_baseline),str(speed_kmh),HORIZONTAL_ALIGNMENT_LEFT,-1,speed.value,GOLD)
 	c.draw_string(font,Vector2(left+speed.digit_w+speed.space,value_baseline),"км/ч",HORIZONTAL_ALIGNMENT_LEFT,-1,speed.units,TEXT)
 	caption(c,p+Vector2(0,45)*u,instruments.gear_label,r*1.55,15.*u,GOLD if instruments.motor_on else Color("aeb7b9"))
 	var strip:Rect2=layout_.strip

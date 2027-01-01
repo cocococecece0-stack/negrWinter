@@ -85,7 +85,7 @@ func _apply_front(zone:int,observed:int)->int:
 	# A district's own enter() restores its default before our first tick.
 	# A non-default selection made in that same frame is already player input.
 	if arrived and observed!=0:
-		if zone==0 and observed!=int(entry.mode):commanded=true
+		if zone in [0,1,3] and observed!=int(entry.get("mode",0)):commanded=true
 		# Canal enter starts in mode zero. A non-default request between
 		# travel and our first frame can match the inactive forecast. Do
 		# not confuse it with a journal load (fresh air object).
