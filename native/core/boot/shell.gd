@@ -190,7 +190,9 @@ func _fail(code: int):
 func _process(_dt):
 	if suspended or not painted or phase in [Phase.LIVE,Phase.MENU]: return
 	# A superseded request still owns one loader token. Drain before reusing its path.
+	var run:=generation
 	if not pending.is_empty(): _poll()
+	if generation!=run or suspended: return
 	if phase == Phase.ERROR: return
 	if Time.get_ticks_msec() > deadline:
 		_fail(ERR_TIMEOUT)
@@ -206,7 +208,7 @@ func _process(_dt):
 				return
 			var dto:=access.request(header,"boot")
 			progress.emit(dto)
-			if phase!=Phase.HEADER or suspended: return
+			if phase!=Phase.HEADER or suspended or generation!=run: return
 			if not dto.allowed:
 				_fail(ERR_UNAVAILABLE)
 				return
@@ -281,6 +283,9 @@ func _poll():
 			return
 		loaded[path] = item
 		progress.emit({"state":"preparing","loaded":loaded.size(),"total":Entry.REQUIRED.size(),"ready":false})
+		# A progress subscriber can synchronously suspend and restart us.
+		# Its new request owns the status label and the remaining loader tokens.
+		if token!=generation or suspended or phase!=Phase.STREAM: return
 		status.text = "Ресурсы   %d / %d" % [loaded.size(),Entry.REQUIRED.size()]
 		_mark("resource_ready",{"path":path})
 

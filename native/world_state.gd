@@ -4,6 +4,7 @@ extends Node
 signal before_rewind(kind: StringName, ids: Array)
 signal after_rewind(kind: StringName, ids: Array)
 signal slot_loaded
+signal sampling
 var in_scope: Callable
 var clearance: Callable
 signal state_changed(object_id: String, state: Dictionary)
@@ -200,6 +201,7 @@ func _write_world(observer:Callable) -> bool:
 	if _bound_path!="" and _bound_path!=_save_path(): return false
 	var district = get_parent().get_node_or_null("Districts") if get_parent() else null
 	if district and district.get("country"): district.country.snapshot()
+	sampling.emit()
 	var path := _save_path()
 	var err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if err != OK:

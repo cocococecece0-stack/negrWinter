@@ -12,11 +12,13 @@ static var fresh:=false
 static var cache:={}
 static var error:=""
 static var started:=false
+static var _handoff:WeakRef
 
 static func slot(id:int) -> String: return "slot_%02d"%(id+1)
 static func path(id:int) -> String: return "user://tide.cfg" if id==0 else "user://tide_%02d.cfg"%(id+1)
 
 static func select(id:int) -> bool:
+	if _handoff and _handoff.get_ref(): return false
 	if id<0 or id>=MAX_SLOTS: return false
 	var file:=ConfigFile.new()
 	file.load(INDEX)
@@ -134,6 +136,11 @@ static func inspect(id:int) -> Dictionary:
 				var meta:=ConfigFile.new()
 				meta.load(INDEX)
 				var region=meta.get_value(slot(id),"region",-1)
+				var footing=data.get("footing_v7")
+				if footing is Dictionary and World.CausalDisk.Ledger.integer(footing.get("region"),0,10):
+					var hint:=int(footing.region)
+					var resume=preload("../core/save_v4/footing.gd")
+					if not resume.dedicated(progress) and resume.point(footing,resume.Geo.chart(hint)).is_finite(): region=hint
 				var road=progress.get("open_road_v1")
 				if road is Dictionary and road.get("version")==1 and typeof(road.get("frame")) in [TYPE_INT,TYPE_FLOAT]:
 					if road.frame in [0.,1.,2.,3.]: region=int(road.frame)+7 if road.frame>0 else 0
@@ -224,7 +231,9 @@ static func recover(record:Dictionary) -> int:
 	return id if inspect(id).state=="ok" else -1
 
 static func expedition(tree:SceneTree) -> Error:
-	if tree.current_scene==null: return ERR_BUSY
+	# SceneTree temporarily clears current_scene between remove and attach.
+	# A cold launch may also legitimately start without any current scene.
+	if _handoff and _handoff.get_ref(): return ERR_BUSY
 	var record:=inspect(active)
 	if record.state in ["incompatible","broken","backup"]: return ERR_FILE_CORRUPT
 	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
@@ -233,9 +242,16 @@ static func expedition(tree:SceneTree) -> Error:
 	arrival=record.region
 	var prior:=tree.paused
 	tree.paused=false
+	_handoff=weakref(scene)
 	var result:=tree.change_scene_to_node(scene)
 	if result!=OK:
 		tree.paused=prior
 		arrival=-1
+		_handoff=null
 		scene.free()
+	else:
+		tree.scene_changed.connect(_landed,CONNECT_ONE_SHOT)
 	return result
+
+static func _landed():
+	_handoff=null
