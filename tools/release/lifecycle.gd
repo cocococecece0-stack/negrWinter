@@ -59,7 +59,11 @@ func run():
 		var pos := point(pad,[pad.GAS,KEY_LEFT,KEY_SPACE,KEY_C,KEY_RIGHT][id]) if id<5 else Vector2(pad.size)*.5
 		pad.simulate(id,pos,true)
 		assert(pad.hands.size()==id+1)
-	assert(pad.held(KEY_SPACE) and pad.held(pad.GAS) and game.car.cockpit!=old_view)
+	# Driving view is a tap. Six holds must coexist until a valid release.
+	assert(pad.held(KEY_SPACE) and pad.held(pad.GAS) and game.car.cockpit==old_view and pad.taps.has(3))
+	pad.simulate(3,point(pad,KEY_C),false)
+	assert(game.car.cockpit!=old_view and not pad.taps.has(3) and pad.hands.size()==5)
+	pad.simulate(3,point(pad,KEY_C),true)
 	pad.simulate(4,Vector2.ZERO,false)
 	assert(pad.pad.x<-.9 and pad.pad.y<-.9)
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -68,6 +72,7 @@ func run():
 	var at: Vector3 = game.car.position
 	for id in [4,0,2,1,5,3]: pad.simulate(id,Vector2.ZERO,false)
 	for tick in 5: await physics_frame
+	assert(game.car.cockpit!=old_view and pad.taps.is_empty())
 	assert(at==game.car.position and FileAccess.file_exists("user://tide.cfg"))
 	game.command(KEY_ESCAPE)
 	assert(not game.ui.hub.visible)
