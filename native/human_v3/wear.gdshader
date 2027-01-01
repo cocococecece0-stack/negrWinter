@@ -16,9 +16,11 @@ uniform sampler2D fibre_gl : hint_normal,filter_linear_mipmap_anisotropic,repeat
 uniform sampler2D fibre_orm : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D irises : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec2 iris_cell;
-// One optional instance parameter. Named cast and previews use the neutral default.
+// Per-actor values. The LOD material and its shared textures stay immutable.
 instance uniform vec4 variation = vec4(0.);
 instance uniform vec4 expression = vec4(0.);
+instance uniform float powder : instance_index(2) = 0.;
+instance uniform float emphasis : instance_index(3) = 0.;
 uniform vec3 dye : source_color;
 uniform vec3 piping : source_color;
 uniform float grey;
@@ -71,6 +73,14 @@ void vertex(){
 	lane=int(floor(UV.x*.5));
 	if(lane==1 && COLOR.a<.5 && !distant){
 		VERTEX+=NORMAL*(COLOR.g*variation.x+COLOR.b*variation.y);
+		// A is a fitted, asymmetric commissure mask. The existing clip
+		// and UV2 path still own jaw opening, gaze and eyelid closure.
+		VERTEX.y+=COLOR.a*.0031*emphasis;
+		VERTEX+=NORMAL*(COLOR.a*.0013*emphasis);
+	}
+	if(lane==2 && UV.y>.75 && !distant){
+		// A short lift on phrase accents, tapering at the outer tail.
+		VERTEX.y+=.00135*emphasis*(1.-smoothstep(.016,.052,abs(VERTEX.x)));
 	}
 	// Imported TEXCOORD_1 is already in glTF orientation. Unused islands
 	// have zero X. Lids and lower face use disjoint ranges on the skin.
@@ -94,6 +104,10 @@ void fragment(){
 	if(lane==0){
 		rgb=distant?atlas(cells.x,st).rgb:texture(cloth,st).rgb;
 		float light=dot(rgb,vec3(.23,.68,.09));
+		if(close_page && !workshirt){
+			// Roll off the white cotton collar in hot light.
+			rgb*=1.-.26*smoothstep(.39,.93,light);
+		}
 		if(workshirt){
 			// Dye the white cotton insert and leave worn blue bibs visible.
 			float cotton=smoothstep(.35,.8,light)*(1.-smoothstep(.06,.27,abs(rgb.b-rgb.r)));
@@ -113,6 +127,12 @@ void fragment(){
 		if(!distant){
 			arm=texture(cloth_orm,st).rgb;
 			n=texture(cloth_gl,st).rgb;
+			if(powder>.0){
+				float up=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+				float frost=powder*smoothstep(.51,.96,up)*smoothstep(.01,.24,abs(n.x-.5)+abs(n.y-.5));
+				rgb=mix(rgb,vec3(.56,.63,.73),.48*frost);
+				arm.g=mix(arm.g,.93,frost);
+			}
 			arm.g=clamp(.67+.83*(arm.g-.67)+variation.z*.045,.64,.93);
 			// Fine grain lives on the real cloth pattern, not in screen space.
 			if(length(VERTEX)<4.5){
