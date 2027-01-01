@@ -6,7 +6,7 @@ const Light=preload("finishes.gd")
 const Bath=preload("washroom.gd")
 const Stock=preload("../stockroom.gd")
 const EXIT=Rooms.EXIT+Vector3(0,1.37,-.09)
-const LAMP=Vector3(3.15,1.56,3.92)
+var LAMP:=Vector3(3.15,1.56,3.92)
 const ACTIONS=["exit","reading","partition","tap","bath_light","seat","bay_light","shower","worktop","shade","sofa","storage","kitchen_tap"]
 var id:String
 var area:int

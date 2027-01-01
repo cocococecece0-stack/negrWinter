@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 // Silvered plane, one room in metres. Reflect the fitted envelope, not an
 // arbitrary sky cube. This deliberately cannot show people or loose props.
 uniform float vapour = 0.;
+uniform float sky_fill = 1.;
 uniform float circuit = 0.;
 uniform float slide = 0.;
 uniform bool bay_window = false;
@@ -32,11 +33,16 @@ void fragment() {
 		vec2 w=p.xy-vec2(6.04,1.90);
 		float frame=border(w,vec2(.9,.902),blur);
 		float bars=smoothstep(.023,.036+blur,min(abs(w.x),abs(w.y-.485)));
-		wall=mix(wall,mix(vec3(.061,.05,.047),vec3(.46,.63,.78)*(.67+.38*w.y),bars),frame);
+		wall=mix(wall,mix(vec3(.061,.05,.047),vec3(.46,.63,.78)*(.67+.38*w.y)*sky_fill,bars),frame);
 	}
 	if (hit==t.x && p.x<5.) {
-		float door=border(p.zy-vec2(1.578-1.10*slide,1.13),vec2(.665,1.13),blur);
-		wall=mix(wall,vec3(.047,.086,.084),door);
+		float opening=border(p.zy-vec2(1.578,1.13),vec2(.648,1.13),blur);
+		float leaf=p.z-1.578+1.10*slide;
+		float door=border(vec2(leaf,p.y-1.13),vec2(.665,1.13),blur);
+		float flute=.74+.18*cos(68.3*leaf);
+		float pull=border(vec2(leaf-.567,p.y-1.17),vec2(.04,.138),blur);
+		vec3 lacquer=mix(vec3(.079,.17,.155)*flute,vec3(.54,.35,.15),pull);
+		wall=mix(wall,mix(vec3(.19,.129,.091)*(.57+.43*sky_fill),lacquer,door),opening);
 	}
 	vec3 rail=o+r*((-.025-o.z)/r.z);
 	float stem=border(rail.xy-vec2(7.362,1.549),vec2(.019,.625),blur);
@@ -44,7 +50,9 @@ void fragment() {
 	float arm=border(rail.xy-vec2(7.145,2.17),vec2(.22,.022),blur);
 	wall=mix(wall,vec3(.061,.082,.079)+.36*exp(-abs(rail.x-7.35)*120.),max(stem,max(head,arm)));
 	vec2 fade=vec2(.74,.475)-abs(m);
-	float lamp=exp(-min(fade.x,fade.y)*15.);
+	float lamp=exp(-fade.x*15.);
+	float bevel=1.-smoothstep(.001,.009,min(fade.x,fade.y));
+	wall=mix(wall,vec3(.50,.57,.51),.39*bevel);
 	float fog=vapour*(.31+.19*texture(tile,m*.93).r+.31*smoothstep(0.,.46,-m.y));
 	vec3 silver=wall*(vec3(.54,.61,.65)+circuit*vec3(.66,.52,.36));
 	ALBEDO=mix(silver,vec3(.48,.50,.46),fog)+vec3(1.,.84,.65)*lamp*(.034+.22*circuit);

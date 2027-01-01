@@ -16,7 +16,9 @@ const SLOT="interior_visit_v1"
 # The two port residences occupy the water side of the landing, not the
 # high-rise behind the ferry office. Positive local Z points back into the room.
 const FLATS={
-	"panel":[Vector3(1.622,0,-.50),Vector3(-15,6.26,-4),PI],
+	# WinterFronts service box tops out at 7.565. The 198 mm slab starts
+	# at 7.602. Continue and entry both resolve this datum by address.
+	"panel":[Vector3(1.622,0,-.50),Vector3(-15,7.80,-4),PI],
 	"depot":[Vector3(-2.54,0,-.50),Vector3(15,6.26,5),0.],
 	"studio":[Vector3(-2.79,0,-.99),Vector3(8371,22.22,30),PI],
 	"bay":[Vector3(2.87,0,-.49),Vector3(8371,50.62,429),PI],

@@ -5,6 +5,9 @@ const DOOR=Vector3(4.424,1.134,1.578)
 const MIXER=Vector3(6.233,1.117,2.978)
 const SWITCH=Vector3(4.33,1.253,2.52)
 const SHOWER=Vector3(7.295,1.044,.308)
+# One centreline for the ceramic profile, drain, wet film, outlet and jet.
+const DRAIN=Vector3(6.18,.985,2.952)
+const SPOUT=Vector3(6.18,1.164,2.952)
 const STONE=Color("968e80")
 const STEEL=Color("bbc1bd")
 
@@ -38,26 +41,35 @@ static func build(r,m:M):
 	r.fixed(m,Vector3(6.168,.492,3.018),Vector3(1.85,.79,.628),M.DARK,M.ASH)
 	m.box(Vector3(6.168,.921,3.01),Vector3(1.94,.083,.66),M.CREAM,11)
 	m.turn(Vector3(6.18,.962,2.952),[Vector2(.126,0),Vector2(.224,.102),Vector2(.245,.162),Vector2(.226,.17),Vector2(.188,.101),Vector2(.049,.025)],Color("dfded1"),M.PAINT,32)
-	# Recessed waste and a return on the lip. A single surface follows the bowl.
-	m.turn(Vector3(6.18,.962,2.952),[Vector2(.049,.025),Vector2(.033,.019),Vector2(.016,.019)],M.IRON,M.METAL,24)
+	# Rolled chrome rim, plug and a thin wet return following the
+	# inside of the bowl. The spray crown ends inside this profile.
+	m.turn(DRAIN,[Vector2(.049,.002),Vector2(.033,-.004),Vector2(.018,-.004)],M.IRON,M.METAL,24)
+	m.turn(DRAIN,[Vector2(.021,-.004),Vector2(.022,.001),Vector2(.001,.002)],STEEL,M.METAL,20)
 	var wet:=M.new()
-	wet.turn(Vector3(6.18,.964,2.952),[Vector2(.224,.17),Vector2(.186,.101),Vector2(.048,.025),Vector2(.001,.025)],M.CREAM,1,24)
+	wet.turn(DRAIN,[Vector2(.224,.149),Vector2(.186,.08),Vector2(.048,.004),Vector2(.024,.003)],M.CREAM,1,32)
 	var water:=M.new()
-	water.turn(Vector3(6.18,.995,3.007),[Vector2(.013,0),Vector2(.006,.011),Vector2(.007,.073),Vector2(.009,.173)],M.CREAM,0,12)
-	water.turn(Vector3(6.18,.996,3.007),[Vector2(.001,0),Vector2(.025,.002),Vector2(.041,.005)],M.CREAM,3,20)
-	r.flow=water_finish(Vector3(6.18,.994,3.007))
+	var height:=SPOUT.y-DRAIN.y
+	water.turn(DRAIN,[Vector2(.013,.002),Vector2(.007,.013),Vector2(.007,.058),Vector2(.010,height)],M.CREAM,0,14)
+	water.turn(DRAIN,[Vector2(.006,.009),Vector2(.019,.012),Vector2(.034,.006),Vector2(.048,.005)],M.CREAM,3,24)
+	r.flow=water_finish(DRAIN)
+	r.flow.set_shader_parameter("basin",true)
 	r.running=surface(r,water,r.flow,"BasinFlow")
 	r.running.hide()
 	r.film=surface(r,wet,r.flow,"BasinFilm")
 	r.film.hide()
-	m.taper(Vector3(6.18,.977,2.952),.016,.053,.053,STEEL,M.METAL)
+	# Continuous round arch with shared ring positions instead of square
+	# segments. Match the inlet on the counter and the spout over the plug.
 	m.taper(Vector3(6.18,.958,3.241),.216,.033,.031,STEEL,M.METAL,16)
-	for i in 14:
-		var a:=PI*i/14.
-		var b:=PI*(i+1)/14.
-		var p:=Vector3(6.18,1.173,3.124)
-		m.beam(p+.117*Vector3(0,sin(a),cos(a)),p+.117*Vector3(0,sin(b),cos(b)),.024,.029,STEEL)
-	m.taper(Vector3(6.18,1.164,3.007),.025,.015,.015,STEEL,M.METAL,16)
+	var radius:=(3.241-SPOUT.z)*.5
+	var center:=SPOUT+Vector3(0,.009,radius)
+	for i in 16:
+		var a:=Basis(Vector3.LEFT,PI*i/16.)
+		var b:=Basis(Vector3.LEFT,PI*(i+1)/16.)
+		for j in 10:
+			var u:=Vector3(.014*cos(TAU*j/10.),0,radius+.014*sin(TAU*j/10.))
+			var v:=Vector3(.014*cos(TAU*(j+1)/10.),0,radius+.014*sin(TAU*(j+1)/10.))
+			m.face(center+a*u,center+b*u,center+b*v,center+a*v,STEEL,M.METAL)
+	m.turn(SPOUT,[Vector2(.009,0),Vector2(.017,0),Vector2(.017,.009),Vector2(.015,.013)],STEEL,M.METAL,16)
 	var handle:=M.new()
 	handle.beam(Vector3.ZERO,Vector3(.102,.028,-.114),.023,.028,M.GOLD)
 	handle.taper(Vector3(.102,.014,-.114),.034,.019,.019,M.RUSSET,M.PAINT,12)
