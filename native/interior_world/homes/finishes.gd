@@ -91,4 +91,5 @@ static func sync(r,dt:float):
 		var amount:=smoothstep(0.,1.,r.extension)
 		r.blind.scale.y=.068+.932*amount
 		r.sky_fill.light_energy=r.bounce*(1.-.84*amount)
+		if r.mirror: r.mirror.set_shader_parameter("sky_fill",multiplier)
 		r.finish.set_shader_parameter("daylight",multiplier*(1.-.83*amount))
