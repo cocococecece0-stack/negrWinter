@@ -23,13 +23,15 @@ void fragment(){
 	// Two strands and a softer knitted valley. Fade the procedural ribs
 	// before they become subpixel instead of aliasing in a moving crowd.
 	float width=max(length(fwidth(cell)),.001);
-	float detail=1.-smoothstep(.24,.82,width);
+	float detail=1.-smoothstep(.19,.64,width);
 	// Alternating loops meet in a knitted wale. The derivative mask
 	// also removes the seam thread when it no longer covers a pixel.
 	float loop=abs(fract(cell.x)-.5)*.68;
 	float rib=cos(TAU*cell.x);
 	float yarn=cos(TAU*(cell.y+loop));
-	float pattern=(rib*.12+yarn*.046)*detail*knit;
+	// Break repeating rows with the existing fibre scan; the folded
+	// edge gets contact shade, not a bright outline at grazing angles.
+	float pattern=(rib*.077+yarn*.054)*detail*knit*(.66+.58*grain);
 	float stitch=0.;
 	float welt=0.;
 	if(facing){
@@ -55,7 +57,7 @@ void fragment(){
 	}
 	float rim=1.-abs(dot(VIEW,NORMAL));
 	float nap=knit*rim*rim;
-	ALBEDO=tint*(.76+.52*grain+pattern+.23*nap+.54*stitch-.15*welt);
+	ALBEDO=tint*(.72+.65*grain+pattern+.13*nap+.42*stitch-.21*welt);
 	ROUGHNESS=clamp(response.x+.19*(orm_value.g-.5)+.06*pattern+.06*stitch,.43,.97);
 	AO=(.86+.14*orm_value.r)*(1.-.23*welt);
 	SPECULAR=response.y;
