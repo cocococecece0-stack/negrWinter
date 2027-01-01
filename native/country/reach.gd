@@ -2,7 +2,8 @@ extends Node3D
 ## Only one interactive chart owns the actors. Canonical terrain and its
 ## bodies translate together on a chart change before the next physics step.
 const G=preload("geo.gd")
-const Section=preload("section.gd")
+const SECTION_PATH:="res://native/country/section.gd"
+var section_source:Script
 const Session=preload("res://native/interface/session.gd")
 const SLOT="open_road_v1"
 var city
@@ -14,7 +15,7 @@ var cells:={}
 var desired:={}
 var queue:Array[Vector2i]=[]
 var jobs:={}
-var flora:=preload("woodland.gd").new()
+var flora
 var ridges:=preload("hinterland.gd").new()
 var rail:=preload("service.gd").new()
 var sites:=preload("places.gd").new()
@@ -34,11 +35,21 @@ func setup(districts):
 	city=districts
 	name="Watershed"
 	city.add_child(self)
-	add_child(flora)
 	add_child(sites)
 	add_child(rail)
 	add_child(ridges)
 	pc=city.horizon.pc
+
+# No formation or vegetation script in the cold Field preload closure.
+# Streaming moves into this band before country L0 is required. A resume
+# directly on a bridge must still have its deck in the same physics step.
+func _builders():
+	if section_source: return
+	# Loading GDScript dependencies with load_threaded_request left
+	# zero-ref objects at shutdown on 4.7.2. Only section data runs in workers.
+	section_source=load(SECTION_PATH)
+	flora=load("res://native/country/woodland.gd").new()
+	add_child(flora)
 
 func _exit_tree():
 	for job in jobs.values(): WorkerThreadPool.wait_for_task_completion(job.task)
@@ -100,11 +111,11 @@ func _materials():
 	wakes=flora.group(decal,poses,0.)
 	add_child(wakes)
 
-func _put(k:Vector2i,s:Section):
+func _put(k:Vector2i,s):
 	var start:=Time.get_ticks_usec()
 	if cells.has(k): _drop(k)
 	flora.plant(k,s)
-	var root:=s.create(land,formation)
+	var root:Node3D=s.create(land,formation)
 	add_child(root)
 	cells[k]={"node":root,"step":s.step}
 	uploads+=1
@@ -142,12 +153,17 @@ func _recenter(k:Vector2i,heading:Vector2):
 		if not desired.has(old): _drop(old)
 	var focus:=Vector2(k)+heading.limit_length(.85)
 	queue.sort_custom(func(a,b): return Vector2(a).distance_squared_to(focus)>Vector2(b).distance_squared_to(focus))
-	if not land and not desired.is_empty(): _materials()
+	if not land and not desired.is_empty():
+		_builders()
+		_materials()
 	if water:
 		water.visible=not desired.is_empty()
 		wakes.visible=water.visible
 
 func _drain():
+	# Bound promotion bursts; the immediate wheel/foot set below bypasses
+	# the budget. Stale tasks can be retired without touching the SceneTree.
+	var start:=Time.get_ticks_usec()
 	for k:Vector2i in jobs.keys():
 		var job=jobs[k]
 		if not WorkerThreadPool.is_task_completed(job.task): continue
@@ -155,6 +171,7 @@ func _drain():
 		jobs.erase(k)
 		if desired.get(k)==job.data.step and (not cells.has(k) or cells[k].step!=job.data.step):
 			_put(k,job.data)
+			if Time.get_ticks_usec()-start>=1450: break
 
 func _pump():
 	while jobs.size()<3 and not queue.is_empty():
@@ -163,8 +180,8 @@ func _pump():
 		if jobs.has(k):
 			queue.push_front(k)
 			break
-		var job:=Section.new()
-		jobs[k]={"task":WorkerThreadPool.add_task(job.build.bind(k,desired[k])),"data":job}
+		var job=section_source.new()
+		jobs[k]={"task":WorkerThreadPool.add_task(job.build.bind(k,desired[k])),"data":job,"lod":desired[k]}
 
 func load_around(p:Vector3,velocity:Vector3):
 	var q:=G.xz(p)
@@ -179,7 +196,15 @@ func load_around(p:Vector3,velocity:Vector3):
 		for z in [-60.,60.]:
 			var n:=G.key(q+Vector2(x,z))
 			if desired.get(n)!=5 or (cells.has(n) and cells[n].step==5): continue
-			var s:=Section.new()
+			# Reuse an in-flight L0 job rather than duplicating a full cell
+			# on the physics thread during an accelerated approach.
+			if jobs.has(n) and jobs[n].lod==5:
+				var ready=jobs[n]
+				WorkerThreadPool.wait_for_task_completion(ready.task)
+				jobs.erase(n)
+				_put(n,ready.data)
+				continue
+			var s=section_source.new()
 			s.build(n,5)
 			_put(n,s)
 	# Only dispatch the outer queue after settling the four wheel/foot
@@ -258,6 +283,7 @@ func tick(dt:float) -> bool:
 	var edge:=q.clamp(b.position,Vector2(minf(6890,b.end.x),b.end.y))
 	if edge!=q:
 		player.position+=Vector3(edge.x-q.x,0,edge.y-q.y)
+	if depth>-1940. and not section_source: _builders()
 	if not sites.scene and depth>-1670.: sites.setup(city)
 	sites.update(p,dt,wet)
 	if depth>-1670. or not cells.is_empty() or not jobs.is_empty():
