@@ -35,6 +35,7 @@ func mount(hub,_initial:String):
 	pivot_height=.91
 	var director=hub.game.get_node_or_null("MotionV2")
 	if director and director.body.actor:
+		Appearance.attach(director)
 		confirmed=director.body.outfit
 		preferred=director.body.chosen
 		attachments=director.body.slots.duplicate()
@@ -129,7 +130,7 @@ func build():
 		var row:Dictionary=records[first+i]
 		var b:=cell("card/"+str(first+i),"",tile,selected==row.id)
 		b.accessibility_name=row.name
-		picture(Art.icon(row.icon,row.color),Rect2(tile.position+Vector2(6,6),Vector2(tile.size.x-12,maxf(10.,tile.size.y-39.))),Color.WHITE if row.allowed or row.worn else Color("a5a5a5"))
+		picture(Art.wearable(row.id) if not row.id.begins_with("off_") else Art.icon(row.icon,row.color),Rect2(tile.position+Vector2(6,6),Vector2(tile.size.x-12,maxf(10.,tile.size.y-39.))),Color.WHITE if row.allowed or row.worn else Color("a5a5a5"))
 		fit(row.name,Rect2(tile.position.x+5,tile.end.y-31,tile.size.x-10,27),20,T.PAPER,true)
 		if row.worn:fit("✓",Rect2(tile.end.x-31,tile.position.y+2,24,22),17,T.GOLD,true)
 		elif not row.allowed:fit("×",Rect2(tile.end.x-31,tile.position.y+2,24,22),16,T.MUTED,true)

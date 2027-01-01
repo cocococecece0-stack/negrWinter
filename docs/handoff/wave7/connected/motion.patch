@@ -1,11 +1,6 @@
 --- a/native/animation_v2/director.gd
 +++ b/native/animation_v2/director.gd
-@@ -47,6 +47,8 @@
- 		body.bind(self,null)
- 		guardian.bind(game,body.tier)
- 		motion.feet.edges.bind_city(game.city)
-+
+@@ -51 +51,3 @@
 +	preload("res://native/interface/equipment/appearance.gd").attach(self)
- 
++
  func _history(action:StringName,_record:Dictionary):
- 	if action in [&"object",&"sector",&"restore"]: _release_view()
