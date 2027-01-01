@@ -77,7 +77,9 @@ func wear():
 		for i in 5:
 			await tap("card/"+str(i))
 			assert(motion.body.outfit==hub.surface.records[i].id and actor==motion.body.actor)
+		assert(motion.body.wings and motion.body.wings.visible)
 		await tap("card/1")
+		assert(not motion.body.wings.visible)
 		if j==0:
 			assert(motion.body.outfit=="harbor" and Ap.read(w).equipped_outfit_id=="")
 			hub.close()

@@ -175,7 +175,11 @@ func show_look(key:String,slots:Dictionary)->bool:
 	var skeleton:Skeleton3D=motion.body.actor.rig
 	if poses.size()==skeleton.get_bone_count():
 		for i in poses.size():skeleton.set_bone_pose(i,poses[i])
-	if motion.body.wings:motion.body.wings.visible=motion.body.outfit=="aviator"
+	# During a menu the physics clock is stopped. Sample the existing
+	# folded-wing pose once, even when this is the first Aviator fitting.
+	if motion.body.outfit=="aviator":
+		motion.body.secondary({"velocity":Vector3.ZERO},motion.motion,0.)
+	elif motion.body.wings:motion.body.wings.hide()
 	if leased:expose_actor()
 	return true
 
