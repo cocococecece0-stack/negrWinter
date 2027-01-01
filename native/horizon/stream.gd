@@ -84,7 +84,10 @@ class Sector:
 			if detail: put(Orders.START+3*detail[0],detail[1])
 			var profile:=Bays.bay(key,r.id.z,r.kind,p,size)
 			if profile: put(BAY+profile[0],profile[1])
-			if area<8: _winter(r,p,size)
+			if area<8:
+				var wing:=preload("res://native/world/streets/returns.gd").fit(r,detail)
+				if wing: put(Orders.START+3*wing[0],wing[1])
+				_winter(r,p,size)
 			elif area==8: _exchange(r,p,size)
 			else: _bund(r,p,size)
 			if area<9:
