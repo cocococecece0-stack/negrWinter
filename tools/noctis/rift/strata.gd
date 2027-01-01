@@ -59,6 +59,17 @@ func height(x:float,z:float)->float:
 	h+=smoothstep(240.,282.,x)*(15.+11.*fold+3.*sin(.14*z))
 	var shelf:=h+.121*x-.044*z
 	h+=1.6*(smoothstep(.25,.77,fposmod(shelf,7.8)/7.8)-.5)+.87*chip
+	# Erosion leaves rock toes at BOTH ends of each retracting span.
+	# The launch apron is below the court's -2.5 recovery plane, but
+	# close enough for an ordinary misstep not to register as a long
+	# free fall. Keep a deep open slot between the two shoulders.
+	for i in 3:
+		var u:=x-i*100.
+		var launch:=absf(u)-4.4
+		var mouth:=maxf(launch,minf(absf(z+2.5),absf(z+20.5))-3.2)
+		var ramp:=maxf(absf(z-70.)-4.,absf(absf(u)-30.)-4.)
+		var shoulder:=minf(mouth,ramp)
+		h=maxf(h,-5.85+.54*chip-1.9*maxf(0.,shoulder))
 	h=minf(-3.72,h)
 	# The country mesh supplies a separate 5 m wide, 32 m long deck.
 	# Stay under its underside and retain its west lip at X=-50.
@@ -80,9 +91,9 @@ func build():
 			var y:=height(x,z)
 			bed.append(Vector3(x,y,z))
 			var layer:=sin(.098*x+.39*y-.012*z+rock.get_noise_2d(x*.7,z*.7)*1.6)
-			var c:=Color("cfbeb3").lerp(Color("818aa1"),smoothstep(-.78,.86,layer))
+			var c:=Color("9caac4").lerp(Color("617fa6"),smoothstep(-.78,.86,layer))
 			var moisture:=1.-smoothstep(-60.,-10.,y)
-			c=c.lerp(Color("416063"),moisture*.61)
+			c=c.lerp(Color("30455d"),moisture*.61)
 			tint.append(c)
 
 func faces(step:int)->PackedInt32Array:

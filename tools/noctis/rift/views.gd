@@ -45,9 +45,11 @@ func run():
 		cam.look_at(v[2])
 		city.stream(player.position)
 		director.present(hour,"clear",true)
-		for j in 260:
+		for j in 1400:
 			await process_frame
 			if j>12 and not city.country.queue.size() and not city.country.jobs.size(): break
+			if j%4==0: OS.delay_msec(2)
+		assert(not city.country.queue and not city.country.jobs, "country not settled")
 		assert(cam.current and cam.global_position.distance_to(v[1])<.02 and city.country.frame==3)
 		var space:=cam.get_world_3d().direct_space_state
 		var hit_count:=0
@@ -68,14 +70,15 @@ func run():
 		print("TERRAIN ",JSON.stringify(record))
 		if render:
 			var samples:=[]
-			for k in 4:
+			var loops:=1 if args.has("--single") else 4
+			for k in loops:
 				await process_frame
 				var t:=Time.get_ticks_usec()
 				RenderingServer.force_draw(false)
 				RenderingServer.force_sync()
-				if k>0: samples.append((Time.get_ticks_usec()-t)*.001)
+				if k>0 or loops==1: samples.append((Time.get_ticks_usec()-t)*.001)
 			samples.sort()
-			record["host_sync_ms"]=samples[1]
+			record["host_sync_ms"]=samples[samples.size()/2] if loops>1 else null
 			record["visible"]=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 			record["calls"]=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 			record["shadow"]=root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)

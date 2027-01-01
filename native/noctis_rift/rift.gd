@@ -26,7 +26,7 @@ func _ready():
 	material.uv1_scale=Vector3.ONE*.143
 	material.vertex_color_use_as_albedo=true
 	material.vertex_color_is_srgb=true
-	material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ground=M.place(self,load("res://native/noctis_rift/bed.res"),"Strata",0.)
 	ground.material_override=material
 	_edge()
