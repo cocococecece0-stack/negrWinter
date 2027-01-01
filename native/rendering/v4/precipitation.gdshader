@@ -68,7 +68,7 @@ void vertex(){
 	vec3 across=axis.y*right-axis.x*up;
 	// Preserve pixel coverage on low-resolution screens instead of flickering
 	// between a clipped needle and a solid white segment.
-	float px=2.*dist/max(1.,VIEWPORT_SIZE.y*PROJECTION_MATRIX[1][1]);
+	float px=min(.007*dist,2.*dist/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])));
 	float spot=mix(.009,.022,icy)*(.69+.76*f);
 	float roundness=max(icy,frame.y);
 	float streak=mix(.042,.36,wall)*clamp(speed/14.,.31,1.7);

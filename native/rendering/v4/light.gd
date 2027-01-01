@@ -41,24 +41,40 @@ var atlas_owned:=false
 func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Dictionary:
 	var theta := TAU*(hours-6.)/24.
 	var elevation := sin(theta)
-	var day := smoothstep(-.115,.36,elevation)
-	var dusk := (1.-smoothstep(.03,.42,absf(elevation)))*(1.-air.x*.63)
-	var night := 1.-smoothstep(-.19,.22,elevation)
-	# Both discs graze the horizon at the civil terminator. Avoid a
-	# sudden 180 degree light swap when the moon becomes the key.
-	var arc:=sqrt(elevation*elevation+.0016)-.04
-	var y := .074+arc*lerpf(.61,float([.48,1.04,1.19,.73][area]),day)
-	var az := theta+float([.23,.77,1.04,-.43][area])
-	var toward := Vector3(cos(az),y,sin(az)).normalized()
+	# Equinox arc in local east/north axes. The disc crosses the horizon,
+	# while the single shadow caster hands over to the moon at twilight.
+	var latitude:float=[1.02,.63,.48,.83][area]
+	var meridian:float=[.23,.77,1.04,-.43][area]
+	var disc:=Vector3(cos(theta),elevation*cos(latitude),elevation*sin(latitude)).rotated(Vector3.UP,-meridian)
+	var lunar:Vector3=(-disc).rotated(Vector3.UP,.19)
+	var night:=1.-smoothstep(-.215,.114,elevation)
+	var day:=smoothstep(-.066,.38,elevation)
+	var rim:=smoothstep(-.157,.035,elevation)*(1.-smoothstep(.045,.44,elevation))
+	var blue_hour:=(1.-day)*smoothstep(-.33,-.125,elevation)
+	var dense:=smoothstep(.42,.98,air.x)
+	var dusk:=rim*(1.-air.x*.57)
+	var level:=sqrt(elevation*elevation+.0016)-.04
+	var key_y:=.047+level*cos(latitude)
+	# Spread the azimuth handoff over the low-angle arc. Both transitions
+	# rotate in the same direction, crossing midnight modulo one turn.
+	var dawn:=smoothstep(-.68,.68,theta)
+	var sunset:=smoothstep(PI-.68,PI+.68,theta)
+	var heading:=atan2(disc.z,disc.x)+(PI-.19)*(1.-dawn)-(PI+.19)*sunset
+	var toward:=Vector3(cos(heading)*cos(key_y),sin(key_y),sin(heading)*cos(key_y))
 	var blue:Color=LOW[area].lerp(SKY[area],day)
 	var edge:Color=NIGHT[area].lerp(RIM[area],day)
-	edge=edge.lerp(DUSK[area],dusk*.73)
+	var evening:=hours>12.
+	var honey:=Color("ffb369") if evening else Color("ffcf9b")
+	edge=edge.lerp(Color("707fb3"),blue_hour*.50)
+	edge=edge.lerp(DUSK[area].lerp(honey,.43),dusk*.9)
 	blue=blue.lerp(edge,air.x*.27)
-	var key:Color=Color("aac5ed").lerp(Color("ffedce"),day).lerp(AMBER[area],dusk)
-	var fill:Color=FILL[area].lerp(edge,.27)
-	return {"sun":toward,"energy":(.205+1.39*day+.21*dusk)*(1.-air.x*.55),
-		"key":key.lerp(FILL[area],air.x*.49),"top":blue,"edge":edge,"ambient":fill,
-		"fill":.305+day*.225+air.x*.088,"exposure":1.027-.087*day-.037*snow,
+	var key:Color=Color("a0bce8").lerp(Color("fff0d6"),day).lerp(honey,dusk)
+	var fill:Color=FILL[area].lerp(edge,.29).lerp(Color("6884b5"),blue_hour*.26)
+	var direct:=.218*night+1.51*day+.53*dusk
+	return {"sun":toward,"disc":disc,"lunar":lunar,
+		"energy":(.048+direct)*(1.-air.x*.49-.13*dense),
+		"key":key.lerp(FILL[area],air.x*.42),"top":blue,"edge":edge,"ambient":fill,
+		"fill":.322+day*.231+air.x*.09,"exposure":1.031-.086*day-.036*snow,
 		"air":air,"phase":night,"wet":wet,"snow":snow,"lamp":AMBER[area]}
 
 # A visual interpretation of the existing reservoirs. Resolve rare windows from
@@ -166,8 +182,8 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	chosen=id
 	var cloud_height:=deck_level()
 	var mountain:bool=source.region!=""
-	var deck:=smoothstep(cloud_height-49.,cloud_height-12.,eye.y) if mountain else 0.
-	var low_lid:=.86*smoothstep(.68,.965,air.x)*(1.-smoothstep(0.,.85,air.z))
+	var deck:=smoothstep(cloud_height-92.,cloud_height-18.,eye.y) if mountain else 0.
+	var low_lid:=(.21+.66*smoothstep(.37,.93,air.x))*(1.-.48*air.z)
 	var shelf:=0.
 	var pulse:=0.
 	if not custom and photo.is_empty():
@@ -182,7 +198,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	deck=maxf(deck,low_lid)
 	var above:=smoothstep(cloud_height-9.,cloud_height+16.,eye.y) if mountain else 0.
 	camera_height=cloud_height
-	var near_cloud:float=deck*(1.-smoothstep(0.,15.,absf(eye.y-cloud_height)))
+	var near_cloud:float=deck*(1.-smoothstep(1.,23.,absf(eye.y-cloud_height)))
 	air=air.lerp(Vector4(.18,0.,0.,.086),above)
 	var result:=solar(star_hour,region,air,wet,snow)
 	# Complementary local colour at the two solar shoulders. It evolves
@@ -219,7 +235,8 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.fill*=lerpf(.92,1.02,air.x)
 	# Keep a coloured diffuse bounce at night. A near-black skyline alone
 	# loses wool, tyres and door reveals in sheltered areas on GLES.
-	result.fill+=.132*result.phase
+	var bounce:float=[.038+.103*snow,.057*wet,.095*wet,.036][region]
+	result.fill+=(.134+bounce)*result.phase
 	result.ambient=result.ambient.lerp(Color("b4bed0"),.22*result.phase)
 	result.exposure+=.044*result.phase
 	result.energy*=lerpf(.935,.89,air.x)
@@ -246,13 +263,18 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var aurora:float=event_weight*clear if event=="aurora" else 0.
 	var rainbow:float=event_weight*twilight*smoothstep(.05,.31,air.y) if event=="rainbow" else 0.
 	var gold:=Color("ffcd82")
-	result.key=result.key.lerp(gold,above*.44)
-	if mountain:
-		result.sun=result.sun.lerp(Vector3(-.36,.184,-.92).normalized(),above).normalized()
-	result.edge=result.edge.lerp(Color("ffc079"),above*(.59+.27*uplight))
-	result.top=result.top.lerp(Color("749fc9"),above*.67)
-	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.07,above)
-	result.phase=dark*(1.-above)
+	# Clear the direct beam above the deck without replacing the sun's
+	# azimuth. The high Noctis shelf alone has perpetual warm uplight.
+	var golden:float=above if source.region=="NOCTIS" or id=="breakthrough" else above*(1.-dark)
+	var cleared:float=above*(1.-.73*dark)+golden*dark*.73
+	if golden>.001 and dark>.5:
+		var lifted:Vector3=Vector3(result.sun.x,maxf(.164,result.sun.y),result.sun.z).normalized()
+		result.disc=result.disc.lerp(lifted,golden*dark)
+	result.key=result.key.lerp(gold,golden*.41)
+	result.edge=result.edge.lerp(Color("ffc079"),golden*(.37+.32*uplight+.2*twilight))
+	result.top=result.top.lerp(Color("7298cb"),golden*.55)
+	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.18,cleared)
+	result.phase=dark*(1.-golden)
 	result.stars=1.86 if id in ["stars","shower"] else .83
 	result.milk=event_weight if id=="fog" else 0.
 	result.coastal=event_weight if id in ["salt","surge"] else 0.
@@ -295,7 +317,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 			if k in ["deck","above","cloud","pulse"]:
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=(civil and k in ["sun","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
+			var rapid:bool=(civil and k in ["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
@@ -330,7 +352,12 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.fog_mode=Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin=lerpf(52.,28.,m.air.w)
 	env.fog_depth_end=quality.horizon_metres*lerpf(1.,.6,m.air.w)*(1.-.43*m.milk-.105*m.coastal)
-	env.fog_depth_curve=1.62
+	# Extinction grows faster than drizzle rate. Preserve nearby road edges.
+	var squall:float=smoothstep(.48,.99,maxf(m.air.y,m.air.z))*(1.-m.above)*(1.-.72*roof)
+	var whiteout:float=squall*m.air.z
+	env.fog_depth_begin=lerpf(env.fog_depth_begin,9.8-4.2*whiteout,squall)
+	env.fog_depth_end=lerpf(env.fog_depth_end,168.-63.*whiteout,squall)
+	env.fog_depth_curve=lerpf(1.62,1.11,squall)
 	env.fog_sky_affect=.19
 	env.fog_density=(.36+.31*m.air.w+.21*m.milk+.085*m.coastal)*(1.-.38*m.above)
 	env.fog_light_color=m.edge
@@ -338,8 +365,9 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.fog_sun_scatter=.035
 	env.fog_depth_begin=lerpf(env.fog_depth_begin,1.,maxf(m.cloud,m.under))
 	env.fog_depth_end=lerpf(env.fog_depth_end,34.,maxf(m.cloud,m.under))
-	env.fog_density=lerpf(env.fog_density,.94,maxf(m.cloud,m.under))
-	env.fog_light_color=m.edge.lerp(m.top,.2*m.above).lerp(Color("387687"),m.under)
+	env.fog_density=lerpf(lerpf(env.fog_density,.815+.08*whiteout,squall),.96,maxf(m.cloud,m.under))
+	var mist:Color=m.edge.lerp(m.top,.2*m.above).lerp(m.ambient,.22*squall+.15*whiteout)
+	env.fog_light_color=mist.lerp(Color("387687"),m.under)
 	if original_adjustment.is_empty(): original_adjustment={"on":env.adjustment_enabled,"sat":env.adjustment_saturation}
 	var sat:=clampf(m.saturation,.25,1.4)
 	env.adjustment_enabled=original_adjustment.on or absf(sat-1.)>.005
