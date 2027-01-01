@@ -5,6 +5,8 @@ uniform float load_snow = 0.;
 uniform bool fir = true;
 varying vec3 habitat;
 varying float v;
+#include "res://native/vegetation/stands.gdshaderinc"
+varying flat vec3 form_mask;
 
 void vertex(){
 	// Four 384 px bakes per species. Guard each mip against neighbouring
@@ -19,6 +21,10 @@ void vertex(){
 	vec3 side=INV_VIEW_MATRIX[0].xyz;
 	side=normalize(vec3(side.x,0.,side.z));
 	vec3 centre=MODEL_MATRIX[3].xyz;
+	float woods=fir ? open_country(centre.xz) : 0.;
+	vec3 crown=cone_family(habitat,INSTANCE_CUSTOM.x,woods);
+	form_mask=vec3(woods,crown.yz);
+	u*=crown.x;
 	float distance_xz=length(centre.xz-CAMERA_POSITION_WORLD.xz);
 	float interior=mix(.61,1.,smoothstep(29.,87.,distance_xz));
 	vec3 point=centre+side*(13.4*u*length(MODEL_MATRIX[0].xyz)*interior);
@@ -33,6 +39,8 @@ void fragment(){
 	float rime=smoothstep(.024,.15,c.g)*smoothstep(.12,.48,1.-v);
 	float snow=(fir?load_snow:.07)*rime*habitat.x;
 	vec3 leaf=c.rgb*mix(vec3(1.03,1.01,.93),vec3(.77,1.11,1.09),habitat.y)*(.89+.34*habitat.z);
+	leaf=needles_in_shade(leaf,habitat,1.-v,form_mask.x)*form_mask.z;
+	snow*=mix(1.,form_mask.y*(.66+.34*(1.-v)),form_mask.x);
 	ALBEDO=mix(leaf,vec3(.51,.58,.64),snow*.83);
 	ROUGHNESS=.84;
 }

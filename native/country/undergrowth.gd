@@ -154,6 +154,16 @@ static func colony(section,q:Vector2,y:float,slope:Vector2,env:Color,r:float,pad
 		for j in 3:
 			var fan:=q-slope.normalized()*float(1+j)+Vector2.from_angle(angle+j*1.71)*.98
 			if G.inside(fan)<0: deposit(section,SHARD,fan,angle+j,.26+.27*fract(s+j*.732),env,.38)
+	# Windrows of frost-shattered chips below the cut. Never put a rock
+	# on the inside of the shoulder. Only sub-collider shards, limited to
+	# one asymmetric pair per selected glade on the 5 m tier.
+	var roadside:=margin>3.5 and margin<13. and pad>10. and G.margin(q,3)>450.
+	if roadside and crag>.073 and r>.64 and r<.8:
+		var cross_slope:=slope.orthogonal().normalized()
+		for j in 2:
+			var flake:=q+cross_slope*(.9+j*.67)
+			if G.inside(flake)<0 and G.shoulder(flake,section.soil(flake))>2.6:
+				deposit(section,SHARD,flake,angle+.31*j,.21+.18*s-.068*j,env,.43,-.18)
 	var damp:=shore>.15 or env.g>.54
 	if (damp and r<.78) or r<.49+env.b*.22 or margin<6.:
 		var n:=7 if damp else 5
@@ -163,7 +173,10 @@ static func colony(section,q:Vector2,y:float,slope:Vector2,env:Color,r:float,pad
 			if margin<o.length()+.73 or G.inside(spot)>=0: continue
 			var f:=fract(s+j*.618)
 			if section.soil(spot)<G.SEA-.12: continue
-			if damp and (shore>.1 or f>.55):
+			if roadside and not damp and env.b>.17 and j==2 and env.r<.54:
+				# A broad leaf breaks the grass line at the edge of clearings.
+				deposit(section,FERN,spot,angle+s,1.47+.57*f,env,.041)
+			elif damp and (shore>.1 or f>.55):
 				deposit(section,REED,spot,angle+j,1.87+2.41*f,env,.024)
 			elif env.b>.3 and f>.53 and env.r<.69:
 				deposit(section,FERN,spot,angle+j,.99+1.52*f,env,.027)

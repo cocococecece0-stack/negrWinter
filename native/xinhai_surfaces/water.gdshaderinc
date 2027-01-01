@@ -139,4 +139,27 @@ void fragment() {
 	// Supply incident radiance to the BRDF, leaving specular highlights,
 	// directional shadows and the environment's exposure in the engine.
 	RADIANCE = vec4(incident, 1.);
+#ifndef XH_TRACE
+	// Fast path has no depth or colour copy. Intersect this moving
+	// reflection ray with one real lamp in the near bank (LockIronwork /
+	// TiedArch). The rail modules share the same four stations per side.
+	if(dist<42. && abs(ray.z)>.055 && ray.y>.004){
+		float t=(sign(ray.z)*9.71-p.y)/ray.z;
+		float hit=p.x+ray.x*t;
+		float bay=floor(hit*.01+.5);
+		float local_x=hit-100.*bay;
+		float station=sign(local_x)*(10.+11.*clamp(round((abs(local_x)-10.)/11.),0.,3.));
+		vec2 offset=vec2(local_x-station,canal.y+ray.y*t-1.54);
+		float radius=.235+min(.39,.021*t);
+		float glint=1.-smoothstep(radius*.16,radius,dot(abs(offset),vec2(.60,.82)));
+		float clear_span=step(0.,t)*(1.-smoothstep(16.,31.,t))*step(abs(bay),2.);
+		clear_span*=step(4.2,(p.x-bay*100.)*sign(local_x));
+		glint*=clear_span*open_water*(1.-smoothstep(25.,42.,dist));
+		EMISSION+=vec3(.81,.437,.157)*fresnel*glint*(night ? .92 : .32);
+	}
+	// Low reflected sky gain on the mobile/GL fallback. Keep the main
+	// specular term for traced surfaces and avoid a second world render.
+	float facet=smoothstep(.0,.14,ray.y);
+	EMISSION+=incident*vec3(.42,.76,.81)*fresnel*(.09+.23*facet)*near_wave;
+#endif
 }

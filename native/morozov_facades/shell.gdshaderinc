@@ -228,6 +228,16 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		vec2 diag = mat2(vec2(.8,.6),vec2(-.6,.8))*run_m;
 		vec3 pores = plate_colour(masonry_diffuse,plate_uv(diag*.73+parcel.w,2));
 		float chips = (1.-smoothstep(.105,.238,pores.g+.083*patch)) * wear * near;
+		// Replacement panels follow the precast joints. The old seal is left
+		// visible, and the capillary line follows the photo's own porosity.
+		if (panel && !deck && !setback) {
+			float repair = smoothstep(.72,.87,room)*outside*near*(1.-joint);
+			float wash = smoothstep(.16,.53,patch+.45*pores.b);
+			surface.colour = mix(surface.colour,surface.colour*vec3(.81,.93,1.02)+vec3(.022,.025,.018),repair);
+			float seep = (1.-smoothstep(.015,.098+w,abs(edges.x-.072)))*wash;
+			surface.rough = mix(surface.rough,.67,repair*.54);
+			surface.colour *= 1.-.17*seep*outside*near;
+		}
 		float broken_edge = min(1.,base+.72*leak+.65*streak+joint);
 		float loss = chips*broken_edge;
 		// Chipped render exposes a different scanned substrate. Derive the
@@ -422,6 +432,20 @@ Front winter_wall(vec3 eye, float incidence, float depth) {
 		surface.colour = mix(surface.colour,pier,pilaster*.78);
 		surface.colour *= 1.-.55*flange;
 		surface.normal.x = mix(surface.normal.x,.5+.34*sign(local.x),flange*near);
+	}
+	// Repointed full bays, splashback along the footing and two narrow
+	// runoff fans below each sill. Respect openings and the scanned relief.
+	if (!setback && !loading && !entry && depth<116.) {
+		float exposed=outside*(1.-smoothstep(65.,116.,depth));
+		float patch=step(.81,room)*exposed*(1.-smoothstep(.0,.15,w));
+		float drip=1.-smoothstep(.03,.13+w,abs(abs(local.x)-opening.x*.9));
+		float trail=drip*smoothstep(-1.59,-.75,local.y)*step(local.y,-opening.y)*wear;
+		float splash=1.-smoothstep(.18,.65+.45*room,run_m.y);
+		float mortar=exposed*min(.81,splash*.69+trail*.55);
+		surface.colour=mix(surface.colour,surface.colour*vec3(1.24,1.14,.98),patch);
+		surface.colour*=vec3(1.)-mortar*vec3(.47,.54,.59);
+		surface.rough=mix(surface.rough,.84-.19*splash,max(patch*.59,mortar));
+		surface.ao*=1.-.13*mortar;
 	}
 	return surface;
 }

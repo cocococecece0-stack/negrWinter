@@ -18,8 +18,8 @@ const PLATE:="res://assets/streets/"
 static func material() -> ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	mat.shader=preload("promenade.gdshader")
-	for slot in ["stone","tile"]:
-		var base:="concrete_slab_wall_02" if slot=="stone" else "stone_pavers"
+	for slot in ["stone","tile","oak"]:
+		var base:="concrete_slab_wall_02" if slot=="stone" else ("dark_wood" if slot=="oak" else "stone_pavers")
 		for channel in ["diff","arm","nor_gl"]:
 			mat.set_shader_parameter(slot+"_"+channel,load(PLATE+base+"_"+channel+"_1k.jpg"))
 	return mat

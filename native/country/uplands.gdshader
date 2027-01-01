@@ -48,6 +48,22 @@ void vertex(){
 	// shade instead of lighting the same mountainside a second time.
 	float stamp=.48+.52*max(dot(NORMAL,normalize(vec3(-.7,.75,.45))),0.);
 	cover=min(vec3(.9),survey.rgb*mix(1.,1./max(.18,pow(stamp,2.2)),.76));
+	// Broad bedding on exposed ridges, cooler debris at the feet. Use
+	// the survey Laplacian already fetched, never displace the horizon.
+	float outside=smoothstep(600.,1050.,length(site-vec2(6125.,3025.)));
+	float range=outside*smoothstep(980.,1550.,span)*smoothstep(28.,96.,survey.a);
+	float relief=survey.a-dot(rim,vec4(.25));
+	float lee=1.-smoothstep(-3.4,1.,relief);
+	float scree=smoothstep(.15,.63,1.-NORMAL.y);
+	float strata=.5+.5*sin(survey.a*.092+site.x*.007-site.y*.004);
+	vec3 stone=mix(vec3(.82,.84,.87),vec3(1.14,1.057,.94),strata);
+	cover*=mix(vec3(1.),mix(vec3(1.),stone,scree)*mix(vec3(1.),vec3(.77,.86,.9),lee*.52),range);
+	// Tint only, downstream of the height and normal solve. Follow drainage
+	// and the loaded survey instead of repeating a synthetic mountain band.
+	float shoulder=smoothstep(.16,.6,1.-NORMAL.y);
+	float windward=clamp(dot(NORMAL.xz,vec2(.84,-.49))+.27,0.,1.);
+	vec3 strata_tint=mix(vec3(.62,.76,.89),vec3(1.16,1.05,.89),windward);
+	cover*=mix(vec3(1.),strata_tint,range*shoulder*(.48+.44*lee));
 }
 void fragment(){
 	if(span<875.)discard;

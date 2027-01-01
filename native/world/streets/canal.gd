@@ -4,6 +4,7 @@ extends RefCounted
 const P=preload("res://native/horizon/parcel.gd")
 const K=preload("res://native/architecture_mesh.gd")
 const Bays=preload("res://native/urban_art/bays.gd")
+const Join=preload("river_craft.gd")
 const RUBY=Color("813d33")
 const PLASTER=Color("c7b896")
 const TEAK=Color("664535")
@@ -104,6 +105,9 @@ static func shade(m:K,y:float,z:float,lod:int):
 static func mesh(m:K,style:int,lod:int):
 	if style==15:
 		shade(m,4.82,0.,lod)
+		if lod==0:
+			for x in [-9.46,-4.8,0.,4.8,9.46]:
+				Join.bracket(m,Vector3(x,4.71,.36),style)
 		if lod<2:
 			for j in 5:
 				var t:=Vector3(-8.+j*4.,4.54,.13)
@@ -113,6 +117,11 @@ static func mesh(m:K,style:int,lod:int):
 		return
 	if style==16:
 		m.box(Vector3(0,6.1,.69),Vector3(21.,1.67,1.52),SALT,K.METAL)
+		m.box(Vector3(0,7.01,.88),Vector3(21.37,.167,2.24),DARK,K.OXIDE)
+		if lod==0:
+			for j in 7:
+				m.jamb(Vector3(3.*j-9.,5.319,1.58),Vector3(2.82,.133,.183),RUBY,K.OXIDE)
+				m.box(Vector3(3.*j-9.,6.886,1.61),Vector3(.782,.076,.19),PLASTER,K.PAINT)
 		if lod<2:
 			for j in 7:
 				var p:=Vector3(j*3.-9.,6.12,1.47)
@@ -126,7 +135,12 @@ static func mesh(m:K,style:int,lod:int):
 	var h:=PITCH*n
 	m.box(Vector3(0,h*.5,DEPTH*.5),Vector3(WIDTH,h,DEPTH),PLASTER if n==2 else SALT,13)
 	eave(m,h+.04,WIDTH*.5,DEPTH+.84,lod)
-	if lod==2: return
+	if lod==2:
+		# Return visible timber bands on the previous blank far end wall.
+		for i in n:
+			m.jamb(Vector3(0,1.77+PITCH*i,DEPTH),Vector3(17.4,1.54,.21),DARK,K.GLASS)
+		return
+	Join.ridge(m,h,WIDTH*.5,lod)
 	shade(m,3.08,DEPTH,lod)
 	m.jamb(Vector3(0,.265,DEPTH),Vector3(WIDTH+.21,.53,.37),SALT,K.STONE)
 	for level in n:
@@ -143,6 +157,10 @@ static func mesh(m:K,style:int,lod:int):
 					m.jamb(p+Vector3(dx,0,.12),Vector3(.058,1.96,.14),TEAK,K.ASH)
 				for dy in [-1.,.61]:
 					m.jamb(p+Vector3(0,dy,.15),Vector3(2.78,.081,.21),TEAK,K.ASH)
+				if level==0 and j in [1,4]:
+					Join.lattice(m,p+Vector3(0,.23,.218),.381)
+				if level==n-1 and j%2==0:
+					Join.bracket(m,Vector3(x,y+2.59,DEPTH+.29),j+n)
 				if level>0 and j%2==0:
 					m.box(p+Vector3(0,-.77,.45),Vector3(2.89,.46,.15),RUBY,K.ASH)
 					m.box(p+Vector3(0,-.5,.45),Vector3(2.94,.081,.22),TEAK,K.ASH)
@@ -151,6 +169,57 @@ static func mesh(m:K,style:int,lod:int):
 # opening is above the live 14 m crossing, not the fixed roadway at X=0.
 const Joinery=preload("res://native/xinhai_joinery.gd")
 const Pier=preload("res://native/xinhai_port.gd")
+# The optical table and collision still describe the same six stepped
+# plates. Street-facing tiers follow the actual canal setback and lot height.
+static func terraces(r:P.Lot,key:Vector2i)->Array:
+	if r.kind!=P.Use.SOLID or key==P.CENTERS[9]: return []
+	var row:=absi(key.y)
+	var style:=21 if row==0 else (22 if row==1 or (row==2 and r.floors<15) else 23)
+	var side:=-signf(r.base.z)
+	if row>0: side=-signf(key.y)
+	var yaw:=Basis(Vector3.UP,PI if side<0 else 0.)
+	var at:=r.position()+Vector3(0,r.extent.y-.09,side*9.82)
+	return [style,Transform3D(yaw,at)]
+
+static func sky_court(m:K,style:int,lod:int):
+	# River cornices turn up at each end, then flatten into shaded
+	# balconies and the staggered copper sunbreaks of the outer range.
+	var jade:=Color("426462")
+	var bronze:=Color("ab8059")
+	if style==21:
+		for level in 2:
+			var h:=-2.12-level*9.45
+			eave(m,h,12.67,2.05,lod)
+			m.box(Vector3(0,h-.47,.35),Vector3(25.55,.86,1.),TEAK,K.ASH)
+			if lod==2: continue
+			for j in 7:
+				var foot:=Vector3(j*4.-12.,h-.91,.71)
+				m.beam(foot,foot+Vector3(0,.68,1.24),.21,.25,RUBY,K.ASH)
+				if not lod: Join.bracket(m,foot,level)
+				if j%3==1: m.jamb(foot+Vector3(0,-.07,.53),Vector3(1.86,.12,.18),bronze,K.METAL)
+		return
+	var count:=3 if style==22 else 2
+	for i in count:
+		var h:=-.19-i*6.3
+		var x:=(1. if i%2==0 else -1.)*(2.48 if style==22 else 5.18)
+		var width:=19.6 if style==22 else 14.2
+		var end:=Vector3(x,h,.8)
+		m.box(end,Vector3(width,.49,2.13),jade if style==22 else bronze,K.METAL)
+		m.jamb(end+Vector3(0,.77,.82),Vector3(width-.27,1.18,.16),DARK if style==22 else SEA,K.GLASS)
+		if lod==2: continue
+		m.box(end+Vector3(0,1.42,.85),Vector3(width+.11,.093,.28),bronze,K.METAL)
+		for j in 6:
+			if lod==1 and j in [1,3]: continue
+			var p:=end+Vector3(width*(j*.2-.5),.0,.88)
+			m.jamb(p+Vector3.UP*.74,Vector3(.113,1.36,.21),TEAK if style==22 else DARK,K.METAL)
+			if style==22 and not lod: m.beam(p,p+Vector3(.0,-.95,-1.64),.155,.19,TEAK,K.ASH)
+	if style==23:
+		for i in 3:
+			var root:=Vector3(8.8-1.53*i,-13.2,.47)
+			var high:=Vector3.UP*(17.96-1.78*i)
+			m.box(root+high*.5,Vector3(.58,high.y,1.24),jade,K.METAL)
+			m.beam(root+high,root+high+Vector3(-2.21,-.74,-2.75),.42,.54,bronze)
+
 static func gate(body:StaticBody3D,port:int,axis:float):
 	var m:=Joinery.new()
 	m.lod_error=.092

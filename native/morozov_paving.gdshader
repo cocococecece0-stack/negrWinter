@@ -325,6 +325,38 @@ void fragment(){
 			occlusion *= 1.-shadow;
 			rough = mix(rough,.86,shadow);
 		}
+		// Thaw cuts the windrow on the *road* side of the actual 7 m curb.
+		// The existing scanned rut plate breaks up salt without rotating the normal.
+		vec2 edge_xy = abs(mod(world.xz+50.,100.)-50.);
+		float gutter = min(edge_xy.x,edge_xy.y);
+		if (gutter>5.2 && gutter<7.46 && world.x<6000. && !canal && !obsidian) {
+			vec2 bed = edge_xy.x<edge_xy.y ? world.zx : world.xz;
+			vec2 grit_uv = bed*vec2(.149,.52);
+			vec3 grains = textureLod(ruts,grit_uv,clamp(log2(max(1.,distance_m*.21)),0.,6.)).rgb;
+			float lapse = smoothstep(7.6,11.,max(edge_xy.x,edge_xy.y))*(1.-smoothstep(38.,73.,distance_m));
+			float vein = smoothstep(.05,.69,grains.g);
+			float strip = 1.-smoothstep(.14,.84,abs(gutter-6.42+vein*.33));
+			float grit = lapse*strip*(1.-.66*vein);
+			float rim = lapse*(1.-smoothstep(.045,.27,abs(gutter-6.88+.36*(vein-.5))));
+			colour *= 1.-vec3(.29,.36,.45)*grit;
+			colour = mix(colour,grains*vec3(.81,.83,.87),rim*.51);
+			rough = mix(rough,.44+vein*.32,grit);
+			occlusion *= 1.-.17*grit;
+		}
+		// Compressed wheel pairs leave polished centres and rough ribs of
+		// expelled slush. Fade at crossings, never stain a crosswalk or court.
+		if (kind>.5 && kind<1.5 && gutter<6. && !canal && !obsidian && world.x<6000.) {
+			vec2 along=edge_xy.x<edge_xy.y ? world.zx : world.xz;
+			float binder=textureLod(ruts_arm,along*vec2(.073,.39),clamp(log2(max(1.,distance_m*.19)),0.,6.)).g;
+			float band=smoothstep(8.,14.,max(edge_xy.x,edge_xy.y))*(1.-smoothstep(48.,83.,distance_m));
+			float axle=abs(abs(gutter-3.41+(binder-.5)*.29)-.864);
+			float polish=(1.-smoothstep(.065,.224,axle))*band;
+			float bank=(1.-smoothstep(.04,.32,abs(axle-.36)))*smoothstep(.31,.83,binder)*band;
+			colour=mix(colour,vec3(.185,.168,.144),bank*.44);
+			colour*=1.-.32*polish;
+			rough=mix(rough,.79,bank*.83);
+			rough=mix(rough,.39+.19*binder,polish*.78);
+		}
 		// Static footplate positions match StreetStream.layout(), including
 		// the absent inner posts in the starter cell.
 		if (distance_m<26.) {

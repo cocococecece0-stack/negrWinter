@@ -39,8 +39,11 @@ void fragment(){
 	bool timber = finish==7;
 	bool snow = finish==4;
 	bool brick = finish==12;
-	float rough = metal ? (paint ? .26 : .38) : (tile ? .34 : .81);
-	float shine = metal && !paint ? .64 : 0.;
+	float rough = metal ? (paint ? .49 : .38) : (tile ? .39 : (timber ? .61 : .81));
+	// Stable per bearing, independent of batching / approach distance.
+	float age=fract(dot(mod(address,vec2(89.,83.)),vec2(.417,.163)));
+	SPECULAR=metal ? .46 : .31;
+	float shine = metal && !paint ? (oxide ? .27 : .64) : 0.;
 	float occlusion = recess;
 	vec3 bump = vec3(.5,.5,1.);
 	float amount = 0.;
@@ -98,17 +101,25 @@ void fragment(){
 			float rust = oxide ? smoothstep(.046,.23,base.r-base.b) : 0.;
 			pigment = mix(pigment,base,rust*.72);
 			shine = mix(shine,paint ? .025 : max(arm.b,.74)*(1.-rust),close);
-			response = mix(clamp(arm.g*.56,paint ? .17 : .23,paint ? .30 : .49),.87,rust);
+			float chalk=smoothstep(.12,.85,age+.38*(1.-arm.r)-.19*lum);
+			if(paint){
+				// Powder-coated frames, salt bloom on old seams. No car clearcoat.
+				pigment=mix(pigment,vec3(.29,.28,.24),chalk*(1.-arm.r)*.26);
+				response=clamp(.26+arm.g*.26+chalk*.22,.36,.76);
+			} else {
+				response=mix(clamp(arm.g*.61,.26,.56),.87,rust);
+			}
 		} else if(snow){
 			pigment = tint*(.73+.38*lum);
 			response = clamp(arm.g,.82,.96);
 		} else if(tile || timber){
-			response = clamp(arm.g*.71,tile ? .24 : .40,tile ? .51 : .60);
+			response=tile ? clamp(arm.g*.69+.08*age,.26,.59) :
+				clamp(arm.g*(district==2?.74:.93)+.12*age,.38,.82);
 		}
 		tint = mix(tint,pigment,close);
 		rough = mix(rough,response,close);
 		occlusion *= mix(1.,arm.r,close);
-		amount = close*(1.-fade)*(metal ? .48 : .79);
+		amount = close*(1.-fade)*(metal ? .65 : (snow ? .83 : 1.04));
 		bump = detail;
 	}
 	ALBEDO = min(vec3(.84),tint);

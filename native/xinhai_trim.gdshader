@@ -83,7 +83,9 @@ void fragment(){
 			arm.g = rough;
 		} else if (night && bay>.63) glow += vec3(.41,.19,.068)*(1.-edge)*.55;
 	} else if(finish==3.){
-		glow = base*(night ? 2.24 : 1.16);
+		float rib=.89+.11*cos(uv_m.y*53.)*detail;
+		glow = mix(base,vec3(.61,.264,.077),.20)*(night ? 1.23 : .38)*rib;
+		albedo *= .78;
 		rough = .27;
 	} else if(finish==1.){
 		rough = .39;
@@ -99,10 +101,13 @@ void fragment(){
 		vec3 wood = texture(timber,st).rgb;
 		// Retain lacquer and hull colours in the far index buffer.
 		albedo = mix(base,wood*mix(vec3(.77),base*3.,.41),detail*.86);
-		rough = .54;
+		rough = .67;
 		if(detail>0.) {
 			n = texture(timber_n,st).rgb;
 			arm = texture(timber_arm,st).rg;
+			float wax = smoothstep(.09,.27,base.r-base.g);
+			rough = mix(.41+.47*arm.g,.22+.24*arm.g,wax);
+			albedo *= .83+.17*arm.r;
 		}
 	} else if(finish==8.){
 		vec2 st = uv_m*.34;
@@ -188,6 +193,14 @@ void fragment(){
 		albedo *= 1.-.31*coat;
 		rough = mix(rough,min(rough,target),coat);
 		arm.g = mix(arm.g,min(arm.g,target),coat);
+	}
+	// Rain reaches the stone lip and the hull from below as well as above.
+	if (abs(world_pos.z)<10.6 && world_pos.y<.48 && (finish==7. || finish==0. || finish==9.)) {
+		float waterline=1.-smoothstep(-.48,.48,world_pos.y+.21*(arm.g-.5));
+		float damp=waterline*detail;
+		albedo*=mix(vec3(1.),vec3(.43,.55,.52),damp);
+		arm.g=mix(arm.g,.31+.18*arm.g,damp);
+		rough=mix(rough,.43,damp);
 	}
 	ALBEDO = albedo;
 	EMISSION = glow;

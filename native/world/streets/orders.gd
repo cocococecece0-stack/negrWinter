@@ -5,6 +5,7 @@ const K=preload("res://native/architecture_mesh.gd")
 const Plan=preload("res://native/horizon/parcel.gd")
 const START=192
 const Waterfront=preload("waterfront.gd")
+const North=preload("north.gd")
 const SLATE=Color("404b53")
 const REVEAL=Color("353e43")
 const GLASS=Color("476576")
@@ -67,7 +68,17 @@ static func winter(m:K,style:int,lod:int):
 	var tint:Color={0:Color("afafa1"),1:Color("975f50"),4:Color("938365"),5:Color("617986"),8:Color("76908e")}[style]
 	var roof:=3.15*(count+1)-.16
 	if lod==2:
-		m.box(Vector3(0,(3.15+roof)*.5,d*.45),Vector3(w,roof-3.15,d*.94),tint)
+		# The roof closes the top, the shell the back. One visible soffit.
+		m.jamb(Vector3(0,(3.15+roof)*.5,d*.45),Vector3(w,roof-3.15,d*.94),tint)
+		var side:=Vector3.RIGHT*w*.5
+		var foot:=Vector3.UP*3.15
+		var lip:=foot+Vector3.BACK*(d*.92)
+		m.face(foot-side,foot+side,lip+side,lip-side,tint,K.STONE)
+		# Keep the deep cut and the snow apron as full 3D forms at distance.
+		var light:=Vector3(0,roof-1.61,d*.92+.012)
+		var reveal:=side*.84
+		var edge:=Vector3.UP*.74
+		m.face(light-reveal-edge,light+reveal-edge,light+reveal+edge,light-reveal+edge,GLASS,K.GLASS)
 		m.box(Vector3(0,roof,d*.52),Vector3(w+.39,.32,d*1.13),SNOW,K.SNOW)
 		return
 	for floor_no in count:
@@ -84,6 +95,7 @@ static func winter(m:K,style:int,lod:int):
 		var pane:=depth-.24 if enclosed else .18
 		m.jamb(p+Vector3(0,1.62,pane),Vector3(w-.26,2.79,.11),GLASS,K.GLASS)
 		if lod==0:
+			North.sash(m,p,w,depth,enclosed,style,floor_no)
 			for i in (6 if deep else 4):
 				var x:=w*(float(i)/(5. if deep else 3.)-.5)
 				m.jamb(p+Vector3(x,2.09,pane+.086),Vector3(.068,1.93,.088),SLATE,K.PAINT)
@@ -97,6 +109,7 @@ static func winter(m:K,style:int,lod:int):
 	slab(m,Vector3(0,roof,0),w+.45,d+.25,.19,SLATE,K.METAL)
 	slab(m,Vector3(.027,roof+.185,.025),w+.33,d+.15,.094,SNOW,K.SNOW)
 	if lod==0:
+		North.entrance(m,w,style)
 		var x:=w*.5+.16
 		var pipe:=Vector3(x,0,.23)
 		m.taper(pipe+Vector3.UP*.32,roof-.33,.065,.065,SLATE,K.METAL,7)
@@ -114,6 +127,8 @@ static func mill(m:K,style:int,lod:int):
 	var height:=6.34 if style!=6 else 7.15
 	if lod==2:
 		m.box(Vector3(0,height,.77),Vector3(length,2.4,1.6),c,K.METAL)
+		m.box(Vector3(0,height+1.34,.95),Vector3(length+.46,.19,1.98),SNOW,K.SNOW)
+		m.jamb(Vector3(0,height,1.63),Vector3(length-.24,1.38,.13),GLASS,K.GLASS)
 		return
 	m.jamb(Vector3(0,height,.79),Vector3(length,2.53,1.62),c,K.PAINT)
 	for i in count:
@@ -126,6 +141,7 @@ static func mill(m:K,style:int,lod:int):
 			m.beam(Vector3(x,height-2.2,0),Vector3(x,height-1.3,1.54),.15,.18,SLATE)
 	slab(m,Vector3(0,height+1.24,0),length+.46,1.97,.19,SNOW,K.SNOW)
 	slab(m,Vector3(0,height-1.41,0),length+.34,2.16,.16,SLATE,K.OXIDE)
+	North.rack(m,height,length,style,lod)
 	if style in [2,6]:
 		for i in (3 if style==6 else 1):
 			var p:=Vector3(-4.82+i*.44,0,.38)
@@ -140,7 +156,9 @@ static func mesh(slot:int) -> ArrayMesh:
 	var m:=K.new()
 	var kind:=slot/3
 	var lod:=slot%3
-	if kind>=13: preload("canal.gd").mesh(m,kind,lod)
+	if kind>=21: preload("canal.gd").sky_court(m,kind,lod)
+	elif kind>=17: preload("returns.gd").mesh(m,kind,lod)
+	elif kind>=13: preload("canal.gd").mesh(m,kind,lod)
 	elif kind>=9: Waterfront.mesh(m,kind-9,lod)
 	elif kind in [2,3,6,7]: mill(m,kind,lod)
 	else: winter(m,kind,lod)
