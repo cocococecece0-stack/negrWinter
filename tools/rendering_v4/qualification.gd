@@ -34,7 +34,7 @@ func _run():
 	var p=game.player
 	cam=p.camera
 	var batch:=arg("point","four")
-	if batch in ["four","snow","winter","hours","rare"]:
+	if batch in ["four","snow","winter","hours","rare","fixtures"]:
 		assert(city.travel(0))
 		if batch in ["four","snow","winter"]:
 			game.get_node("Weather").set_weather(2)
@@ -42,10 +42,10 @@ func _run():
 			if batch=="winter":
 				for id in ["snow","sleet","glaze","fog"]:
 					await lens(id,17.12,id)
-		if batch=="rare":
+		if batch in ["rare","fixtures"]:
 			game.get_node("Weather").set_weather(0)
 			await fixed("pillars",VIEWS.lamps[1],Vector3(-7.,6.,-4.),23.6,"pillars")
-			await fixed("curtains",Vector3(110,1.69,-91.4),Vector3(134,20,-79),23.6,"aurora")
+			if batch=="rare":await fixed("curtains",Vector3(110,1.69,-91.4),Vector3(134,20,-79),23.6,"aurora")
 		if batch=="hours":
 			game.get_node("Weather").set_weather(0)
 			await fixed("warm",VIEWS.north[1],VIEWS.north[2],17.+7./60.,"clear")
@@ -113,9 +113,11 @@ func _run():
 		city.country.resume({"version":1,"x":spot.x,"z":spot.z,"frame":0,"yaw":PI})
 		assert(city.country.outside)
 		p.rotation=Vector3.ZERO
-		cam.rotation=Vector3(.65,.35,0.)
+		# Centre the galactic band from outside the RLS corridor lights.
+		cam.rotation=Vector3(.65,2.2748,0.)
 		await wait(16)
 		await lens("remote",.4,"stars")
+		assert(absf(cam.global_basis.z.dot(Vector3(.46,-.39,1.).normalized()))<.07)
 	assert(marks>0 and (batch!="four" or marks==4))
 	unload_current_scene()
 	await wait(12)
@@ -176,3 +178,30 @@ func lens(label:String,h:float,preset:String):
 	var average:=s/n
 	var gray:=average.dot(Vector3(.2126,.7152,.0722))
 	print("RASTER ",label," mean=",gray*255.," sigma=",sqrt(maxf(.0,squares/n-gray*gray))*255.," rgb=",average*255.," highlight=",float(bright)/n," texture_bytes=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED))
+
+	if label=="pillars" or ("--layers" in args and label in ["north","canal","sunward","inside"]):
+		var fx=director.fx
+		var subset:=[director.precipitation]
+		if label=="pillars":subset=[fx.pillars]
+		if label=="sunward":subset=[director.sea.bank,director.sea.towers]
+		if label=="inside":subset=[fx.dash,car.coach.cabin.steam]
+		var visible:=[]
+		for part in subset:
+			if part.is_visible_in_tree():
+				visible.append(part)
+				part.hide()
+		emit_row(label,1,preset+"_off",h)
+		var off:=root.get_texture().get_image()
+		for part in visible:part.show()
+		assert(Engine.get_physics_frames()==tick and not visible.is_empty())
+		var hits:=0
+		var strong:=0
+		var peak:=0.
+		for y in pixels.get_height():
+			for x in pixels.get_width():
+				var step:=absf(pixels.get_pixel(x,y).get_luminance()-off.get_pixel(x,y).get_luminance())
+				peak=maxf(peak,step)
+				if step>8./255.:hits+=1
+				if step>.16:strong+=1
+		print("VISIBLE ",label," pixels=",hits," strong=",strong," fraction=",float(hits)/(pixels.get_width()*pixels.get_height())," peak=",peak)
+		assert(peak>8./255. and hits>20,"isolated layer not visible on this renderer")
