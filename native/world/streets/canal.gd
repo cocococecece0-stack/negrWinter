@@ -209,6 +209,7 @@ static func sky_court(m:K,style:int,lod:int):
 		if lod==2: continue
 		m.box(end+Vector3(0,1.42,.85),Vector3(width+.11,.093,.28),bronze,K.METAL)
 		for j in 6:
+			if lod==1 and j in [1,3]: continue
 			var p:=end+Vector3(width*(j*.2-.5),.0,.88)
 			m.jamb(p+Vector3.UP*.74,Vector3(.113,1.36,.21),TEAK if style==22 else DARK,K.METAL)
 			if style==22 and not lod: m.beam(p,p+Vector3(.0,-.95,-1.64),.155,.19,TEAK,K.ASH)

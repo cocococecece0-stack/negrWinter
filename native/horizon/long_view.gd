@@ -11,9 +11,12 @@ var survey:Dictionary
 var previous:=Transform3D.IDENTITY
 var extent:=Vector3.ZERO
 var night:=-1.
+var rim:=Color.TRANSPARENT
 var view:Camera3D
 var old_far:=0.
 var assigned:=0.
+var road_centre:=Vector2.INF
+var road_inner:=-1.
 
 func restore():
 	if is_instance_valid(view) and is_equal_approx(view.far,assigned):
@@ -30,7 +33,9 @@ func clear(retiring:=false):
 	finishes.clear()
 	survey={}
 	night=-1.
+	rim=Color.TRANSPARENT
 	extent=Vector3.ZERO
+	road_centre=Vector2.INF
 	if is_instance_valid(group) and not retiring: group.free()
 	group=null
 
@@ -45,6 +50,20 @@ func _batch(shape:Mesh,finish:Material):
 	part.multimesh=mesh
 	group.add_child(part)
 
+# An opaque cuboid seen from outside has at most three visible faces.
+# Submit the positive half, select the absolute sides in the vertex shader.
+# The survey's data, shadow settings and the country meshes remain unmodified.
+static func outer_faces()->ArrayMesh:
+	var data:=BoxMesh.new().get_mesh_arrays()
+	var visible:=PackedInt32Array()
+	for i in data[Mesh.ARRAY_INDEX]:
+		if data[Mesh.ARRAY_NORMAL][i].dot(Vector3.ONE)>.5: visible.append(i)
+	assert(visible.size()==18)
+	data[Mesh.ARRAY_INDEX]=visible
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
+
 func _deep(stream):
 	group=Node3D.new()
 	group.name="SurveyDepth"
@@ -52,7 +71,10 @@ func _deep(stream):
 	stream.add_child(group)
 	var source:Mesh=load("res://native/country/relief.res")
 	survey=source.get_meta("towns")
-	_batch(BoxMesh.new(),finishes[1])
+	var walls:ShaderMaterial=finishes[1].duplicate()
+	walls.set_shader_parameter("select_faces",true)
+	finishes.append(walls)
+	_batch(outer_faces(),walls)
 	_batch(PrismMesh.new(),finishes[1])
 	var roads:=ShaderMaterial.new()
 	roads.shader=preload("roads.gdshader")
@@ -78,9 +100,14 @@ func sync(stream,cam:Camera3D):
 	if absf(phase-night)>.004:
 		night=phase
 		for finish in finishes: finish.set_shader_parameter("night",night)
+	if director:
+		var next:Color=director.light.mix_state.get("edge",Color.TRANSPARENT)
+		if absf(next.r-rim.r)+absf(next.g-rim.g)+absf(next.b-rim.b)>.024:
+			rim=next
+			for finish in finishes: finish.set_shader_parameter("sky_edge",rim)
 	var inner:float=stream.radius+76.
 	if not is_equal_approx(float(finishes[1].get_shader_parameter("inner")),inner):
-		finishes[1].set_shader_parameter("inner",inner)
+		for i in range(1,finishes.size()): finishes[i].set_shader_parameter("inner",inner)
 	if ridge.visible and ridge.layers.size()>=2:
 		# Replace just the two box streams, leave roads, terrain and spires to their owners.
 		if saved.is_empty():
@@ -115,7 +142,7 @@ func _rebuild(cam:Camera3D,family:int,inner:float,limit:float):
 	var planes:=cam.get_frustum()
 	var offset:Vector3=G.SHIFT[family]
 	var q:=G.xz(previous.origin+offset)
-	var bags:=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
+	var bags:=[PackedFloat32Array(),PackedFloat32Array()]
 	for key:Vector3i in survey:
 		if key.x!=family: continue
 		var c:=Vector2(400*key.y+200,400*key.z+200)
@@ -124,6 +151,10 @@ func _rebuild(cam:Camera3D,family:int,inner:float,limit:float):
 		# Padding covers travel plus angular hysteresis. Don't cull crowns separately.
 		if Business.outside(planes,Vector3(c.x,45.,c.y)-offset,Vector3(540.,394.,540.)): continue
 		for kind in 2: bags[kind].append_array(survey[key][kind])
+	for i in 2: _upload(group.get_child(i).multimesh,bags[i])
+	if road_centre.distance_to(q)<98. and is_equal_approx(road_inner,inner): return
+	road_centre=q
+	road_inner=inner
 	# Fill only surveyed urban blocks, never a large skirt across the coast.
 	var rect:Rect2=G.CITY[family]
 	var lo:=rect.position+Vector2(50.,50.)
@@ -134,10 +165,10 @@ func _rebuild(cam:Camera3D,family:int,inner:float,limit:float):
 			var d:=q.distance_to(Vector2(x,z))
 			if d>limit+170. or d<inner-100.: continue
 			ground.append_array(PackedFloat32Array([100,0,0,x,0,1,0,offset.y-.14,0,0,100,z,1,1,1,1]))
-	bags[2]=ground
 	group.get_child(2).material_override.set_shader_parameter("inner",inner)
-	for i in 3:
-		var mm:MultiMesh=group.get_child(i).multimesh
-		var buffer:PackedFloat32Array=bags[i]
-		mm.instance_count=buffer.size()/16
-		if not buffer.is_empty(): mm.buffer=buffer
+	_upload(group.get_child(2).multimesh,ground)
+
+func _upload(mm:MultiMesh,buffer:PackedFloat32Array):
+	var size:=buffer.size()/16
+	if mm.instance_count!=size: mm.instance_count=size
+	if size: mm.buffer=buffer

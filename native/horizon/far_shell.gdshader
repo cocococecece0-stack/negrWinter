@@ -4,6 +4,8 @@ render_mode cull_disabled, shadows_disabled, diffuse_lambert, specular_disabled;
 uniform vec2 chart_shift;
 uniform float inner;
 uniform float night;
+uniform vec3 sky_edge : source_color = vec3(.46,.55,.63);
+uniform bool select_faces = false;
 varying vec3 base;
 varying vec2 elev;
 varying flat vec4 parcel;
@@ -17,6 +19,16 @@ float lot(vec2 v) {
 void vertex(){
 	vec2 anchor=MODEL_MATRIX[3].xz;
 	bool owned=inner>0. && length(round(anchor*.01)*100.-CAMERA_POSITION_WORLD.xz)<=inner;
+	if(select_faces){
+		vec3 axis=mat3(MODEL_MATRIX)*NORMAL;
+		float side=dot(axis,CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz);
+		owned=owned || abs(side)<=.5*dot(axis,axis);
+		if(side<0.){
+			// A half turn preserves the winding of the selected face.
+			VERTEX*=NORMAL.y>.5 ? vec3(-1.,-1.,1.) : vec3(-1.,1.,-1.);
+			NORMAL=-NORMAL;
+		}
+	}
 	POSITION=owned ? vec4(-2.,-2.,-2.,1.) : PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.);
 	base=pow(COLOR.rgb,vec3(2.2));
 	vec2 q=anchor+chart_shift;
@@ -56,7 +68,12 @@ void fragment(){
 			tone=mix(tone,mix(vec3(.10,.13,.14),vec3(.46,.5,.54),north),cap*.64);
 			float occ=step(.81,lot(floor(uv)+parcel.z*93.));
 			occ=mix(occ,.05+.18*parcel.z,smoothstep(.3,.85,max(span.x,span.y)));
-			glow=mix(vec3(.54,.291,.108),vec3(.32,.42,.48),office*step(.4,parcel.z))*panes*occ*night;
+			// At long range the bands survive the floor pattern. Reflect a
+			// fraction of the director's current horizon on the outward glazing.
+			float grazing=1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.);
+			float side_light=.051+.27*grazing*grazing;
+			vec3 rim=sky_edge*side_light*(.52+.48*shaft)*(.58+.42*parcel.z);
+			glow=panes*rim+mix(vec3(.54,.291,.108),vec3(.32,.42,.48),office*step(.4,parcel.z))*panes*occ*night;
 		}
 	}
 	ALBEDO=tone;

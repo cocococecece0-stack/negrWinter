@@ -47,7 +47,7 @@ void fragment() {
 		vec3 stone=texture(stone_diff,uv).rgb;
 		vec3 orm=texture(stone_arm,uv).rgb;
 		float shore=6950.-plan.x;
-		float cut=slab*(1.-smoothstep(9.,14.,shore+stone.g*2.5));
+		float cut=slab*(1.-smoothstep(5.5,12.,shore+stone.g*2.5));
 		vec2 bond=vec2(plan.z*.598,shore*.96);
 		bond.x+=.5*mod(floor(bond.y),2.);
 		vec2 gap=abs(fract(bond+.5)-.5);
@@ -57,12 +57,15 @@ void fragment() {
 		float tide=-plan.y+.16*spray+.10*(stone.g-.24);
 		float wash=smoothstep(.085,.64,tide);
 		float brine=1.-smoothstep(.012,.079,abs(tide-.425));
-		float damp=clamp(.22+.58*wash+.22*spray+.44*world_film.y+.12*joint,0.,1.);
+		float run=grit(vec2(plan.z*.48,shore*.136))+stone.g*.47;
+		float rivulet=smoothstep(.61,.91,run);
+		float damp=clamp(.36+.48*wash+.18*spray+.44*world_film.y+.12*joint+.25*rivulet,0.,1.);
 		vec3 rock=mix(stone,texture(tile_diff,uv*.91).rgb,cut*.79);
-		rock*=mix(vec3(.65,.69,.69),.54+1.8*pigment,slab*.41);
+		rock*=mix(vec3(.58,.70,.77),.42+1.38*pigment,slab*.24);
+		rock=mix(rock,vec3(dot(rock,vec3(.21,.72,.07)))*vec3(.66,.81,.84),.63);
 		rock*=mix(vec3(1.),vec3(.28,.41,.39),damp);
 		ALBEDO=rock*(1.-.51*joint)+vec3(.065,.055,.043)*brine*orm.r;
-		ROUGHNESS=mix(.69+.19*orm.g,.30+.29*orm.g,damp);
+		ROUGHNESS=mix(.66+.24*orm.g,.22+.29*orm.g,damp);
 		AO=orm.r*(1.-.31*joint);
 		NORMAL_MAP=mix(texture(stone_nor_gl,uv).rgb,texture(tile_nor_gl,uv*.91).rgb,cut*.79);
 		NORMAL_MAP_DEPTH=mix(1.08,.72,damp);

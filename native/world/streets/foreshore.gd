@@ -80,6 +80,18 @@ static func beach(m:K,pier:Vector3):
 		for slip:float in SLIPS:
 			if absf(slip-pier.z-z)<4.13: reserve=true
 		if reserve: continue
+		# The city end is dressed stone. Short tongues of broad, splintered
+		# armour interrupt the slope, with tide-worn gravel between them.
+		var pocket:=.5+.5*sin(z*.16+.72*cos(z*.29))
+		if pocket>.29:
+			for j in 4:
+				var inner:=-6.41-2.05*j+sin(z*.41+j)*.56
+				var across:=z+.49*sin(float(i)+j*1.28)
+				var root:=bed(pier,inner,across)-.232+.16*pocket
+				boulder(m,Vector3(inner,root,across),.48+.94*pocket+.119*j,i*9+j)
+				if j%2==1:
+					var chip:=Vector3(inner+.78,root+.025,across-.675)
+					boulder(m,chip,.624,i*14+j)
 		var key:=posmod(73*i,31)
 		var x:=-17.12-1.67*sin(z*.194)-key*.077
 		boulder(m,Vector3(x,bed(pier,x,z),z),1.19+.012*key,key)
