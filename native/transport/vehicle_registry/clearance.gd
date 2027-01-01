@@ -45,7 +45,8 @@ func test(body,p:Vector3,yaw:float,spec:Dictionary,from:Vector3,sweep:bool)->boo
 	p.y=up
 	var tilt:=axes*Basis(Vector3.RIGHT,grade)*Basis(Vector3.BACK,bank)
 	lift=(extent.y+.205)*.5
-	shape.size=Vector3(2.*extent.x,extent.y-.205,2.*extent.z)
+	var dimensions:=Vector3(2.*extent.x,extent.y-.205,2.*extent.z)
+	if shape.size!=dimensions: shape.size=dimensions
 	var space:PhysicsDirectSpaceState3D=body.get_world_3d().direct_space_state
 	cast.transform=Transform3D(tilt,p+tilt.y*lift)
 	cast.motion=Vector3.ZERO
