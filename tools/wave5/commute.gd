@@ -90,10 +90,13 @@ func trip(i:int):
 	tap("VIEW")
 	assert(ride.car.cockpit!=cabin)
 	var screen:=root.get_visible_rect().size
-	finger(1,touch.stick_center(screen)+Vector2.UP*touch.stick_radius(screen)*.8,true)
+	var boxes:Dictionary=overlay.drive_layout.boxes
+	finger(1,boxes.GAS.get_center(),true)
 	finger(2,screen*Vector2(.64,.44),true)
-	finger(3,screen*touch.ACTIONS.JUMP,true)
-	assert(touch.stick_index==1 and touch.look_index==2 and touch.touches.get(3)=="JUMP")
+	finger(3,boxes.BRAKE.get_center(),true)
+	finger(5,boxes.LEFT.get_center(),true)
+	assert(touch.touches.get(1)=="DRIVE_GAS" and touch.look_index==2 and touch.touches.get(3)=="JUMP")
+	assert(touch.touches.get(5)=="DRIVE_LEFT" and p.touch_move==Vector2(-1,-1))
 	tap("ATLAS")
 	await idle(2)
 	assert(paused and overlay.atlas and overlay.sheet=="ATLAS" and touch.touches.is_empty())
@@ -119,7 +122,7 @@ func trip(i:int):
 	assert(looking_through(p.camera) and not p.shoulder.enabled)
 	finger(7,overlay.phone_rect.get_center(),true)
 	finger(7,overlay.phone_rect.get_center(),false)
-	assert(overlay.hub.visible and overlay.hub.page=="phone" and paused)
+	assert(overlay.hub.visible and overlay.hub.page=="phone" and paused!=overlay.hub.phone_live)
 	key(KEY_ESCAPE)
 	await idle(2)
 	free_input()
@@ -188,7 +191,8 @@ func _run():
 	climate._process(.31)
 	climate._process(.27)
 	assert(core.db.tick==now and is_equal_approx(climate.clock.seconds,float(now)/60.))
-	for i in 10:
+	var laps:=20 if "--long" in args else 10
+	for i in laps:
 		await trip(i)
 		assert(done==i+1)
 	assert(issues.is_empty() and not demo.world.save_failed)
@@ -196,5 +200,5 @@ func _run():
 	unload_current_scene()
 	await idle(10)
 	assert(get_nodes_in_group("causal_v4").is_empty() and get_node_count()==1)
-	print("W5_COMMUTE_PASS hz=",hz," cycles=10")
+	print("W5_COMMUTE_PASS hz=",hz," cycles=",done)
 	quit()

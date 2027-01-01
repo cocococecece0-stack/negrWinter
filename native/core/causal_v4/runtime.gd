@@ -6,6 +6,8 @@ const G=R.Geo
 const Zone=preload("zone.gd")
 const Pulse=preload("pulse.gd")
 const Slots=preload("../../campaign/slots.gd")
+const Footing=preload("../save_v4/footing.gd")
+var _resume=null
 const Session=preload("../../interface/session.gd")
 const Disk=preload("../save_v4/codec.gd")
 const Ledger=Disk.Ledger
@@ -76,6 +78,7 @@ func install(scene,arena:bool):
 			if civil is Dictionary and typeof(civil.get("seconds")) in [TYPE_INT,TYPE_FLOAT] and is_finite(civil.seconds):
 				world.causal.tick=roundi(clampf(civil.seconds,0.,1.e9)*Ledger.HZ)
 		world.extra_fields["resume_scene_v5"]="ATLAS"
+		Footing.resume_arena(host)
 		network.atlas(host.city)
 	else:
 		world=host.world
@@ -85,6 +88,9 @@ func install(scene,arena:bool):
 		var civil=host.get_node("Climate").clock
 		if not _has_sector: world.causal.tick=roundi(civil.seconds*Ledger.HZ)
 		world.history_step.connect(_legacy)
+		if host.has_meta("explicit_journey_slot") and not world.transient:
+			_resume=world.extra_fields.get(Footing.KEY)
+			world.sampling.connect(_sample_pose)
 	world.causal_enabled=true
 	world.timeline_loaded.connect(_bind)
 	_bind()
@@ -243,6 +249,7 @@ func checkpoint():
 func save_journey(cfg:ConfigFile)->bool:
 	if not atlas or not _writable() or world.save_slot!=Session.slot(Session.active): return false
 	if Session.cache.get("state","") in ["broken","backup","incompatible"]: return false
+	Footing.capture_arena(host,cfg)
 	if not Session.Journey.commit(world,cfg,Session.path(Session.active)): return false
 	_has_sector=true
 	return true
@@ -533,6 +540,9 @@ func _clock(dt:float):
 		vehicle.position=pos+live[id].position-row.point
 		if along.length_squared()>.0001: vehicle.rotation.y=atan2(-along.x,-along.z)
 
+func _sample_pose():
+	if _resume==null and is_instance_valid(host) and host.is_inside_tree(): Footing.capture_street(host)
+
 func _physics_process(dt:float):
 	if not db: return
 	if atlas:
@@ -540,7 +550,12 @@ func _physics_process(dt:float):
 		var hub=host.ui.hub if is_instance_valid(host.ui) else null
 		var live_phone:bool=is_instance_valid(hub) and hub.visible and hub.phone_live and hub.page=="phone" and not get_tree().paused
 		if host.ready_to_play and not host.smoke and (host.ui.menu=="" or live_phone) and not host.entering_morozov: _clock(dt)
-	elif not host.transit.opened and not host.leaving: _clock(dt)
+	elif not host.transit.opened and not host.leaving:
+		if _resume!=null and Session.arrival<0:
+			var row=_resume
+			_resume=null
+			Footing.resume_street(host,row)
+		_clock(dt)
 
 func refresh():
 	var player:=eye()

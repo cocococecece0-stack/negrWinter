@@ -41,7 +41,7 @@ static func read(cfg: ConfigFile, path := RUN) -> Error:
 		var text := FileAccess.get_file_as_string(candidate)
 		if _future(text): return ERR_FILE_UNRECOGNIZED
 		if not _valid(text): continue
-		if suffix==".tmp" and DirAccess.rename_absolute(candidate,path)!=OK:
+		if suffix==".tmp" and Atomic.promote_verified(path)!=OK:
 			return ERR_FILE_CANT_WRITE
 		cfg.clear()
 		return cfg.parse(text)
@@ -52,7 +52,7 @@ static func write(cfg: ConfigFile, path := RUN, observer := Callable()) -> Error
 
 static func check(path:String)->Error:
 	# Check before stage() can truncate a newer writer's .tmp or rotate .bak.
-	for ext in [".bak",".tmp",".bak.tmp",".original.tmp"]:
+	for ext in [".bak",".tmp",".bak.tmp",".original.tmp",".journey",".journey.tmp"]:
 		var other: String = path+ext
 		if FileAccess.file_exists(other) and _future(FileAccess.get_file_as_string(other)):
 			return ERR_FILE_UNRECOGNIZED

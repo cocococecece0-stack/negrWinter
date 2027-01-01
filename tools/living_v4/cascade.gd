@@ -132,12 +132,15 @@ func drive():
 	var tour=reach.tour
 	core.db.advance(float(posmod(2*1800-core.db.tick,43200))/60.)
 	await ticks(8)
-	hub.open("people")
+	hub.open("phone")
 	var phone=hub.surface
+	assert(phone.items.has("app/messages"))
+	phone.choose("app/messages")
 	for i in phone.stream.size():
 		if phone.entry.id.begins_with("life.alina.call."): break
 		phone.choose("next")
 	assert(phone.entry.id.begins_with("life.alina.call."))
+	assert(phone.items.has("do/answer"))
 	phone.choose("do/answer")
 	assert(not paused and reach.driving())
 	var start:float=tour.metres
