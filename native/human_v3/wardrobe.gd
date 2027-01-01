@@ -4,6 +4,13 @@ extends RefCounted
 const PATH = "res://assets/human_v3/"
 const PEOPLE = "res://assets/people_v4/"
 const PORTRAITS = {0:"north12",6:"gallery",10:"dispatch",14:"archive",16:"courier"}
+# Diffuse exposure, cheek vascularity, brow density and iris lift. The
+# accepted iris lookup and eye colour are independent from these controls.
+const PORTRAIT_RESPONSE = {
+	0: Vector4(.765,.24,.53,.16), 6: Vector4(1.035,.09,.78,.45),
+	10: Vector4(.86,.13,.58,.18), 14: Vector4(.835,.17,.64,.12),
+	16: Vector4(.87,.15,.71,.12)
+}
 const EYES = [1,2,0,3,0,2,3,1,0,0,3,0,1,3,0,2,0]
 const START = {"Winter":0,"Office":4,"Dock":8,"Guild":12}
 const CUT = [0,1,2,0,8,1,4,5,6,5,1,4,5,7,2,3,0]
@@ -49,7 +56,8 @@ static func acquire(profile: String, id: int):
 
 static func _maps(mat: ShaderMaterial, parameter: String, stem: String):
 	var base := PATH+"maps/"+stem
-	mat.set_shader_parameter(parameter,load(base+(".png" if stem=="details" else ".jpg")))
+	var colour := "res://assets/characters/cast8/groom.png" if stem=="details" else base+".jpg"
+	mat.set_shader_parameter(parameter,load(colour))
 	mat.set_shader_parameter(parameter+"_gl",load(base+"_gl.jpg"))
 	mat.set_shader_parameter(parameter+"_orm",load(base+"_orm.jpg"))
 
@@ -79,6 +87,7 @@ static func material(id: int, profile: String, colour: Color, fitted := false) -
 			for channel in ["","_gl","_orm"]:
 				mat.set_shader_parameter("portrait"+channel,load(base+channel+".png"))
 			mat.set_shader_parameter("close_page",true)
+			mat.set_shader_parameter("response",PORTRAIT_RESPONSE[id])
 		_maps(mat,"details","details")
 		mat.set_shader_parameter("irises",load(PEOPLE+"irises.jpg"))
 		# The existing atlas cell 0 is a saturated red-brown; the fitted

@@ -36,10 +36,10 @@ const FINISH := {
 	"KnitCap":Vector2(.94,.18), "Wool":Vector2(.95,.16)
 }
 
-func _fabric(finish: StandardMaterial3D) -> Material:
+func _fabric(finish: StandardMaterial3D, hood: bool=false) -> Material:
 	var name: String=finish.resource_name
 	if name in DRAPE or name in ["Wool","KnitCap","KnitScarf","Webbing"]:
-		var cache_key := name+finish.albedo_color.to_html()
+		var cache_key := name+finish.albedo_color.to_html()+("hood" if hood else "")
 		if swatches.has(cache_key):
 			var retained:Material=swatches[cache_key].get_ref()
 			if retained:return retained
@@ -54,6 +54,9 @@ func _fabric(finish: StandardMaterial3D) -> Material:
 		textile.set_shader_parameter("threads",Vector2(52,34) if name=="KnitCap" else Vector2(42,78) if name=="Webbing" else Vector2(36,38))
 		textile.set_shader_parameter("knit",.18 if name in DRAPE and name not in ["Fold","Wrap"] else .5 if name=="Webbing" else 1.)
 		textile.set_shader_parameter("grain_scale",2.8)
+		textile.set_shader_parameter("millinery",hood or name=="KnitCap")
+		if hood:
+			textile.set_shader_parameter("knit",.61)
 		textile.set_shader_parameter("response",FINISH.get(name,Vector2(.87,.20)))
 		textile.set_shader_parameter("facing",name in ["Binding6","Field","Oilskin","Braid","Utility"])
 		swatches[cache_key]=weakref(textile)
@@ -83,7 +86,7 @@ func _dress(piece: MeshInstance3D, atlas: ShaderMaterial, tier: String):
 		if finish.resource_name=="Wardrobe":
 			piece.set_surface_override_material(s,atlas)
 		elif tier!="far" and (finish.resource_name in DRAPE or finish.resource_name in ["Canvas","Wool","Outer","Twill","Binding","Heather","KnitCap","KnitScarf","Webbing","RainShell","Welt"]):
-			piece.set_surface_override_material(s,_fabric(finish))
+			piece.set_surface_override_material(s,_fabric(finish,piece.name==&"Brim" and finish.resource_name=="KnitScarf"))
 
 func _add_piece(skeleton: Skeleton3D, path: String, atlas: ShaderMaterial, tier: String):
 	var donor = load(path+".glb").instantiate()

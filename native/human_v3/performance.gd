@@ -21,6 +21,8 @@ var braced := 0.
 var outfit_mesh := 0
 var named := false
 var articulation := 0.
+var accent_step := -1
+var powder_step := -1
 var stance_shift := 0.
 # Signed jaw and cheek offsets in metres, textile warmth, grey fraction.
 # A passing resident can share the named neighbour's pattern without
@@ -37,6 +39,8 @@ func identity(w):
 	var partner: bool = w.has_meta(&"partner_id")
 	if mesh_id==outfit_mesh and partner==named: return
 	outfit_mesh=mesh_id
+	accent_step=-1
+	powder_step=-1
 	named=partner
 	# The look selector already takes index modulo three. Advance every
 	# three seeds to avoid aliasing each cut to just two profiles.
@@ -46,6 +50,22 @@ func identity(w):
 	for part in w.rig.get_children():
 		if part.name==&"PartnerLocks":
 			part.set_instance_shader_parameter(&"variation",profile)
+
+# Independent of Expression.sample, which already owns Blink, AA and
+# fixation. Reuse the bracing/exposure supplied by the local weather actor.
+func response(w):
+	var accent:=articulation*(.59+.28*sin(elapsed*4.47+float(index))+.13*cos(elapsed*6.71))
+	var beat:=roundi(accent*32.)
+	if beat!=accent_step:
+		accent_step=beat
+		w.garment.set_instance_shader_parameter(&"emphasis",beat/32.)
+	var flakes:=roundi(clampf(braced,0.,1.)*16.)
+	if flakes==powder_step:return
+	powder_step=flakes
+	w.garment.set_instance_shader_parameter(&"powder",flakes/16.)
+	for part in w.rig.get_children():
+		if part.name in [&"Brim",&"PartnerScarf",&"Workwear"]:
+			part.set_instance_shader_parameter(&"powder",flakes/16.)
 
 func bearing(w,pose:Array,sit:float,dt:float):
 	if w.dormant or w.is_player or reversing or hold: return
@@ -61,6 +81,7 @@ func bearing(w,pose:Array,sit:float,dt:float):
 	pose[2]=Quaternion(Vector3.BACK,-.68*stance_shift)*pose[2]
 	var talking:bool=w.speaking and action in [&"chat",&"talk",&"nod"]
 	articulation=lerpf(articulation,float(talking),1.-exp(-8.*dt))
+	response(w)
 	if articulation>.005:
 		var phrase:=sin(elapsed*4.47+float(index))*.034+sin(elapsed*7.62)*.014
 		pose[2]=Quaternion(Vector3.RIGHT,articulation*phrase)*pose[2]

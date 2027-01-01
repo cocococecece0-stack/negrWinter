@@ -16,9 +16,11 @@ uniform sampler2D fibre_gl : hint_normal,filter_linear_mipmap_anisotropic,repeat
 uniform sampler2D fibre_orm : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D irises : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec2 iris_cell;
-// One optional instance parameter. Named cast and previews use the neutral default.
+// Per-actor values. The LOD material and its shared textures stay immutable.
 instance uniform vec4 variation = vec4(0.);
 instance uniform vec4 expression = vec4(0.);
+instance uniform float powder : instance_index(2) = 0.;
+instance uniform float emphasis : instance_index(3) = 0.;
 uniform vec3 dye : source_color;
 uniform vec3 piping : source_color;
 uniform float grey;
@@ -29,6 +31,25 @@ uniform bool workshirt=false;
 uniform bool guild;
 uniform bool distant;
 uniform bool close_page=false;
+uniform vec4 response=vec4(1.,.08,.77,.09);
+
+// The two rows of hair now occupy full 512px squares. Below them are
+// the cropped brows and the four original shoe islands. Only the colour
+// lookup changes. The normal/ORM fields keep the original hm08 mapping.
+vec2 groom_uv(vec2 st){
+	vec2 tile=floor(st*4.);
+	if(tile.y==2.) return vec2(.5+.5*st.x,.8+.2*(4.*st.y-2.));
+	vec2 local=clamp((st*4.-tile-.0175)/.965,vec2(.002),vec2(.998));
+	if(tile.y>2.){
+		local.y=clamp((local.y-.25)*1.6,.004,.996);
+		return vec2((tile.x+local.x)*.25,.8+.2*local.y);
+	}
+	return (tile+local)*vec2(.25,.4);
+}
+float zone(vec2 at,vec2 centre,vec2 radius){
+	vec2 q=(at-centre)/radius;
+	return max(0.,1.-dot(q,q));
+}
 
 // Same UV for every hm08 island. Invert the continuous two-axis packing
 // from cast7/source/skin.py. The face window keeps its 2048 texels/UV.
@@ -52,6 +73,14 @@ void vertex(){
 	lane=int(floor(UV.x*.5));
 	if(lane==1 && COLOR.a<.5 && !distant){
 		VERTEX+=NORMAL*(COLOR.g*variation.x+COLOR.b*variation.y);
+		// A is a fitted, asymmetric commissure mask. The existing clip
+		// and UV2 path still own jaw opening, gaze and eyelid closure.
+		VERTEX.y+=COLOR.a*.0031*emphasis;
+		VERTEX+=NORMAL*(COLOR.a*.0013*emphasis);
+	}
+	if(lane==2 && UV.y>.75 && !distant){
+		// A short lift on phrase accents, tapering at the outer tail.
+		VERTEX.y+=.00135*emphasis*(1.-smoothstep(.016,.052,abs(VERTEX.x)));
 	}
 	// Imported TEXCOORD_1 is already in glTF orientation. Unused islands
 	// have zero X. Lids and lower face use disjoint ranges on the skin.
@@ -63,7 +92,7 @@ void vertex(){
 	pattern=vec2((mod(UV.x,2.)-.05)/.9,UV.y);
 }
 void fragment(){
-	if(!FRONT_FACING) NORMAL=-NORMAL;
+	// Godot 4.7.2 cull_disabled already orients the back face normal.
 	// Textiles, skin and uncoated leather are dielectrics; reserve hard
 	// highlights for the actual hardware and cornea.
 	SPECULAR=.27;
@@ -75,6 +104,10 @@ void fragment(){
 	if(lane==0){
 		rgb=distant?atlas(cells.x,st).rgb:texture(cloth,st).rgb;
 		float light=dot(rgb,vec3(.23,.68,.09));
+		if(close_page && !workshirt){
+			// Roll off the white cotton collar in hot light.
+			rgb*=1.-.26*smoothstep(.39,.93,light);
+		}
 		if(workshirt){
 			// Dye the white cotton insert and leave worn blue bibs visible.
 			float cotton=smoothstep(.35,.8,light)*(1.-smoothstep(.06,.27,abs(rgb.b-rgb.r)));
@@ -94,6 +127,12 @@ void fragment(){
 		if(!distant){
 			arm=texture(cloth_orm,st).rgb;
 			n=texture(cloth_gl,st).rgb;
+			if(powder>.0){
+				float up=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+				float frost=powder*smoothstep(.51,.96,up)*smoothstep(.01,.24,abs(n.x-.5)+abs(n.y-.5));
+				rgb=mix(rgb,vec3(.56,.63,.73),.48*frost);
+				arm.g=mix(arm.g,.93,frost);
+			}
 			arm.g=clamp(.67+.83*(arm.g-.67)+variation.z*.045,.64,.93);
 			// Fine grain lives on the real cloth pattern, not in screen space.
 			if(length(VERTEX)<4.5){
@@ -114,33 +153,49 @@ void fragment(){
 		// The skin atlas has the same UV islands for these original heads.
 		// A very soft warm cheek tint is kept in the skin response, not a
 		// glossy full-face overlay or additional subsurface render pass.
-		vec2 cheek0=(st-vec2(.868,.468))*vec2(28.,35.);
-		vec2 cheek1=(st-vec2(.868,.549))*vec2(28.,35.);
-		float warm=max(exp(-dot(cheek0,cheek0)),exp(-dot(cheek1,cheek1)))*cheek_flush;
-		rgb=mix(rgb,rgb*vec3(1.14,.85,.83),warm);
+		vec2 side=vec2(st.x,abs(st.y-.5165));
+		float blush=zone(side,vec2(.869,.046),vec2(.034,.034));
+		rgb*=1.+vec3(.17,-.19,-.14)*blush*cheek_flush;
 		arm.g=.62;
 		SPECULAR=.22;
 		if(!distant){
 			arm=texture(portrait_orm,page).rgb;
-			if(!close_page){
+			if(close_page){
+				// Use the portrait-wide correction on the neck and hands
+				// too. Local colour fields die before the edge of the island.
+				float tear=zone(side,vec2(.848,.034),vec2(.012,.025));
+				float lips=zone(side,vec2(.913,0.),vec2(.012,.024));
+				float orbit=zone(side,vec2(.834,.033),vec2(.016,.031));
+				float nose=zone(side,vec2(.871,.004),vec2(.018,.013));
+				rgb*=response.x*(1.-.087*over);
+				rgb*=1.+vec3(.026,-.25,-.18)*response.y*(blush+.71*nose);
+				rgb*=1.-vec3(.079,.098,.065)*tear;
+				rgb*=1.-vec3(.118,.151,.122)*orbit;
+				float tone=dot(rgb,vec3(.29,.54,.17));
+				rgb=mix(rgb,vec3(tone)*vec3(1.24,.76,.74),.27*lips);
+				arm.g=clamp(arm.g-.067*nose-.068*lips+.032*tear,.34,.8);
+				arm.r*=1.-.12*orbit;
+			}else{
 				arm.g=clamp(.62+(arm.g-.533)*2.35,.48,.79);
 			}
 			// A warm diffuse edge from incident light. No emissive fill,
 			// transmission buffer or dependence on a PC renderer.
 			float rim=1.-clamp(dot(NORMAL,VIEW),0.,1.);
 			rgb*=1.+vec3(.13,.018,-.021)*rim*rim;
-			normal_strength=close_page?1.18:1.12;
+			normal_strength=close_page?1.34:1.12;
 			n=texture(portrait_gl,page).rgb;
 		}
 	}else if(lane>=2 && lane<=4){
-		vec4 sample_kit=distant?atlas(15.,st):texture(details,st);
+		vec4 sample_kit=distant?atlas(15.,st):(lane==4?vec4(1.):texture(details,groom_uv(st)));
 		rgb=sample_kit.rgb;
 		if(!distant){
 			n=texture(details_gl,st).rgb;
 			arm=texture(details_orm,st).rgb;
 		}
 		if(lane==2){
-			if(sample_kit.a<.39) discard;
+			// Opaque cutout. Preserve flyaway coverage through the mip transition.
+			float threshold=mix(.38,.285,smoothstep(2.,8.,length(VERTEX)));
+			if(sample_kit.a<threshold) discard;
 			// Hair atlas rows 0-1 are cuts, row 3 contains eyebrows.
 			// Studio shine is baked into the dark cuts. Roll it off
 			// without flattening blond and copper hair or silver dye.
@@ -156,8 +211,12 @@ void fragment(){
 				// Keep strand separation at the dark end of the dye range.
 				rgb+=vec3(.004,.0024,.0018)+vec3(.045,.031,.025)*sqrt(value);
 			} else if(cell.y==3.) {
-				// A softer brow, still alpha-tested like the scalp.
-				rgb=max(rgb,vec3(.034,.019,.014));
+				// A translucent-looking strand edge without sorting layers.
+				vec3 base=max(rgb,vec3(.027,.014,.010));
+				vec3 edge=vec3(.24,.126,.074);
+				if(close_page && response.w>.3) edge=vec3(.068,.032,.019);
+				float density=response.z*smoothstep(.26,.91,sample_kit.a);
+				rgb=mix(edge,base,.23+.77*density);
 			}
 			if(cell.y<2.){
 				float peak=max(rgb.r,max(rgb.g,rgb.b));
@@ -171,8 +230,10 @@ void fragment(){
 			arm.g=clamp(arm.g-.085,.54,.81);
 			if(!distant && cell.y<2.){
 				// Fibre grazing reflection with the actual card tangent.
-				float graze=1.-abs(dot(VIEW,NORMAL));
-				rgb+=vec3(.041,.035,.031)*graze*graze*sample_kit.a;
+				float graze=1.-min(1.,abs(dot(VIEW,NORMAL)));
+				float strand=dot(sample_kit.rgb,vec3(.3,.58,.12));
+				rgb+=vec3(.022,.017,.014)*graze*graze*sample_kit.a;
+				arm.g=clamp(arm.g-.11*sqrt(strand),.49,.82);
 			}
 			SPECULAR=.19;
 			normal_strength=.85;
@@ -187,26 +248,31 @@ void fragment(){
 				// their limbus, pupil and wet surface on the same moving UV.
 				vec2 centre=eye.x>eye.y?vec2(.705,.295):vec2(.295,.705);
 				float radius=length(eye-centre);
-				float iris=1.-smoothstep(.090,.106,radius);
+				float iris=1.-smoothstep(.098,.117,radius);
 				float pupil=1.-smoothstep(.030,.045,radius);
-				float rim=smoothstep(.073,.094,radius)*(1.-smoothstep(.094,.115,radius));
-				rgb*=mix(vec3(.74,.68,.63),mix(vec3(1.),iris_tone,.68),iris);
-				rgb*=1.-.34*rim;
+				float rim=smoothstep(.092,.107,radius)*(1.-smoothstep(.107,.12,radius));
+				// Lift the source fibres locally. Keep the limbus and pupil dark.
+				vec3 sclera=rgb*vec3(.81,.756,.712);
+				vec3 pigment=rgb*mix(vec3(1.),iris_tone,.64);
+				pigment+=response.w*sqrt(rgb)*vec3(.33,.24,.21);
+				// The source hazel cell is amber. Keep a sombre, warm brown.
+				if(close_page && response.w>.3) pigment*=vec3(.70,.48,.69);
+				rgb=mix(sclera,pigment,iris)*(1.-.245*rim);
 				rgb=mix(rgb,vec3(.009,.006,.005),pupil*.81);
 				// A corneal bulge under moving light, no white disc or emission.
 				float lens=1.-smoothstep(.05,.145,radius);
-				rgb*=1.-.24*smoothstep(.06,.174,radius);
+				rgb*=1.-.14*smoothstep(.127,.236,radius);
 				rgb*=1.+.13*iris*(1.-pupil);
 				// Moisture changes the lobe, not the albedo of a painted glint.
-				n=vec3(vec2(.5)+(eye-centre)*vec2(.34,-.34)*lens,1.);
-				arm=vec3(.91,mix(.28,.128,iris),0.);
+				n=vec3(vec2(.5)+(eye-centre)*vec2(1.08,-1.08)*lens,1.);
+				arm=vec3(.97,mix(.31,.167,iris),0.);
 				SPECULAR=mix(.27,.43,iris);
 			}else{arm.g=.40;SPECULAR=.30;}
 		}
 	}else if(lane==9){
 		// Tapered lash roots / wet inner rim share the resident draw.
 		bool margin=st.y>.5;
-		rgb=margin?vec3(.23,.094,.063):vec3(.021,.012,.009);
+		rgb=margin?vec3(.28,.125,.098):vec3(.048,.024,.019);
 		arm.g=margin?.21:.69;
 	}else{
 		vec2 seam=st*vec2(2.8,1.25);
