@@ -156,7 +156,8 @@ static func mesh(slot:int) -> ArrayMesh:
 	var m:=K.new()
 	var kind:=slot/3
 	var lod:=slot%3
-	if kind>=17: preload("returns.gd").mesh(m,kind,lod)
+	if kind>=21: preload("canal.gd").sky_court(m,kind,lod)
+	elif kind>=17: preload("returns.gd").mesh(m,kind,lod)
 	elif kind>=13: preload("canal.gd").mesh(m,kind,lod)
 	elif kind>=9: Waterfront.mesh(m,kind-9,lod)
 	elif kind in [2,3,6,7]: mill(m,kind,lod)

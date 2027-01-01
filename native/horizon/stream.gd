@@ -143,6 +143,8 @@ class Sector:
 
 	func _bund(r: Plan.Lot, p: Vector3, size: Vector3):
 		var region := Bund.zone(address.y)
+		var cornice:=preload("res://native/world/streets/canal.gd").terraces(r,address)
+		if cornice: put(Orders.START+3*cornice[0],cornice[1])
 		# This corner retains its authored folded clerestory. The other
 		# 34 cells accept a parapet on the outer edge of the main plate.
 		if address!=Plan.CENTERS[9]:

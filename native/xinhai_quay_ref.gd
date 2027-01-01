@@ -168,7 +168,7 @@ static func service(body:Node3D,tables:Array[Transform3D]):
 	item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_steam(body,tables[1]*Vector3(-.30,.846,-.06))
 
-static func sampan(m:Kit,at:Vector3,heading:float):
+static func sampan(m:Kit,at:Vector3,heading:float,working:=false):
 	m.pose=Transform3D(Basis(Vector3.UP,heading),at)
 	var stations:=[Vector2(-2.86,.12),Vector2(-2.38,.55),Vector2(-1.5,.77),Vector2(0,.83),Vector2(1.5,.77),Vector2(2.38,.55),Vector2(2.86,.12)]
 	# Three plank courses curve around the prow rather than floating boxes.
@@ -192,6 +192,14 @@ static func sampan(m:Kit,at:Vector3,heading:float):
 		m.face(Vector3(a.x,.13,-a.y*.84),Vector3(a.x,.13,a.y*.84),Vector3(b.x,.13,b.y*.84),Vector3(b.x,.13,-b.y*.84),WOOD.lightened(.11),Kit.ASH)
 	for x in [-1.88,-.82,.48,1.88]:
 		m.box(Vector3(x,.34,0),Vector3(.26,.09,1.32 if absf(x)<1. else .98),EDGE,Kit.ASH)
+	if working:
+		for i in 3:
+			var foot:=Vector3(-1.39+i*.68,.155,.13 if i%2 else -.19)
+			m.taper(foot,.46,.241,.31,Color("9c764e"),Kit.ASH,9)
+			for y in [.13,.44]:
+				m.taper(foot+Vector3.UP*y,.041,.32 if y>.4 else .28,.32 if y>.4 else .28,EDGE,Kit.ASH,9)
+		m.beam(Vector3(-2.26,.32,.41),Vector3(1.9,.56,-.31),.068,.073,WOOD,Kit.ASH)
+		m.pose=m.pose*Transform3D(Basis.from_scale(Vector3(.41,.81,.84)),Vector3(1.27,0,0))
 	for x in [-1.35,1.45]:
 		for s in [-1.,1.]:
 			m.beam(Vector3(x,.27,s*.67),Vector3(x,1.43,s*.67),.055,.062,EDGE,Kit.ASH)
@@ -211,11 +219,13 @@ static func sampan(m:Kit,at:Vector3,heading:float):
 	lantern(m,Vector3(1.38,1.16,0),false,.65)
 	m.pose=Transform3D.IDENTITY
 
-static func boats(body:Node3D):
+static func boats(body:Node3D,index:=0):
 	var m:=Kit.new()
 	m.lod_error=.072
 	for side in [-1.,1.]:
-		var at:=Vector3(-25. if side<0 else -36.,-.53,side*7.68)
+		if index!=0 and side!=(1. if index%2==0 else -1.): continue
+		var x:float=(-25. if side<0 else -36.) if index==0 else -32.+index*3.
+		var at:=Vector3(x,-.53,side*7.68)
 		var heading:float=.037*side
 		sampan(m,at,heading)
 		var prow:=at+Basis(Vector3.UP,heading)*Vector3(2.69,.26,side*.10)
@@ -223,5 +233,21 @@ static func boats(body:Node3D):
 		var sag:=prow.lerp(mooring,.53)+Vector3.DOWN*.10
 		m.beam(prow,sag,.031,.031,Color("93836d"),Kit.CLOTH)
 		m.beam(sag,mooring,.031,.031,Color("93836d"),Kit.CLOTH)
-	var boat:=Kit.place(body,m.bake(),"MooredSampans",88.)
+		# Hand-hewn landing piles with lashing bands. The ferry doors and
+		# the four moving ferries are on the positive-X side of each bay.
+		for dx:float in [-2.85,2.93]:
+			var base:=Vector3(at.x+dx,-.84,side*9.42)
+			m.taper(base,1.12,.132,.109,EDGE,Kit.ASH,7)
+			m.taper(base+Vector3.UP*.81,.16,.134,.13,Color("9c8462"),Kit.CLOTH,7)
+	# One workboat at the lock, another at the west end. Its lower open
+	# silhouette and short forward shelter differ from the passenger launch.
+	if index==0 or index==-2:
+		var origin:=Vector3(-14.36,-.54,7.69)
+		sampan(m,origin,-.052,true)
+		for sign_x:float in [-1.,1.]:
+			var p:=origin+Vector3(sign_x*2.25,.29,.42)
+			var q:=Vector3(origin.x+sign_x*3.12,.08,9.78)
+			m.taper(q-Vector3.UP*.97,1.21,.15,.125,WOOD,Kit.ASH,8)
+			m.beam(p,q,.046,.039,Color("b29e7a"),Kit.CLOTH)
+	var boat:=Kit.place(body,m.bake(),"MooredSampans",112.)
 	boat.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
