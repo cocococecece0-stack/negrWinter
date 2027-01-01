@@ -69,8 +69,10 @@ func _noctis(q:Vector2,reach):
 	# The Noctis chart has no Section ground. Its replacement must also
 	# be present before the chart hand-off, while approaching from M-2.
 	var distance:=G.margin(q,3)
-	if not rift and distance<radius+160.:
+	if not rift and distance<radius+160. and reach.land:
 		rift=preload("../noctis_rift/rift.gd").new()
+		# Keep Section and the inset on one set of scans, shift and weather.
+		rift.terrain=reach.land
 		add_child(rift)
 		var c:Rect2=G.CITY[3]
 		ground.set_shader_parameter("rift_bounds",Vector4(c.position.x,c.position.y,c.end.x,c.end.y))
