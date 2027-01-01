@@ -48,6 +48,36 @@ static func mesh(m:K,zone:int,lod:int):
 	var bays:int=[3,5,3,2][zone]
 	var width:=18./bays
 	var reach:float=[1.05,.78,1.84,1.44][zone]
+	# A second, offset mass behind the cornice. Keep it within the building
+	# footprint, with the glazed upper floor set back from the street.
+	var roof_hand:float=-1. if zone in [0,2] else 1.
+	var width_m:float=[7.9,5.73,8.14,9.57][zone]
+	var base_at:=Vector3(roof_hand*(9.-width_m*.5),30.,-4.36)
+	var lift:float=[2.65,1.38,2.41,4.83][zone]
+	m.box(base_at+Vector3.UP*lift*.5,Vector3(width_m,lift,3.31),BLUE if zone!=1 else mantle,K.GLASS if zone!=1 else 12)
+	m.box(base_at+Vector3.UP*(lift+.098),Vector3(width_m+.6,.196,3.76),trim,K.METAL)
+	if zone==0 or zone==3:
+		var roof:=base_at+Vector3(-roof_hand*1.42,lift+.196,-.16)
+		m.box(roof+Vector3.UP*.61,Vector3(width_m-.72,1.22,2.73),FRAME,K.METAL)
+		m.box(roof+Vector3(-roof_hand*1.87,1.76,0.),Vector3(width_m*.46,1.09,2.12),mantle,K.METAL)
+	elif zone==1:
+		for j in 2:
+			m.taper(base_at+Vector3(1.48-2.86*j,lift,-.27),1.74,.39,.35,BRONZE,K.OXIDE,6)
+	if lod<2:
+		for j in 5:
+			var mullion_at:=base_at+Vector3((j*.25-.5)*width_m,lift*.5,1.73)
+			m.jamb(mullion_at,Vector3(.121,lift,.27),trim,K.METAL)
+		# Projecting transoms above the existing arcade, never across
+		# the colonnade footprint. No lit patch over a usable doorway.
+		var shelf:=Vector3(0,.41,reach+.19)
+		m.box(shelf,Vector3(18.96,.19,1.03),FRAME,K.METAL)
+		for i in bays:
+			var mullion_at:=shelf+Vector3(-9.+width*(i+.5),.56,.35)
+			m.jamb(mullion_at,Vector3(width-.17,.93,.17),BLUE if i%2==0 else mantle,K.GLASS)
+			m.box(mullion_at+Vector3(0,.49,.093),Vector3(width-.12,.083,.37),trim,K.METAL)
+			if lod==0:
+				m.beam(mullion_at+Vector3(.32*width,-.356,-.23),mullion_at+Vector3(.32*width,.42,-.88),.105,.128,trim)
+				m.jamb(mullion_at+Vector3(0,-.19,.104),Vector3(width*.72,.048,.065),SAND,K.LIGHT)
 	# Inverted U stone arcade, ribbed stock exchange and paired sail
 	# fins deliberately leave large areas of the original windows visible.
 	for i in bays+1:
