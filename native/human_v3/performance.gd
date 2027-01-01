@@ -18,9 +18,62 @@ var hold := false
 var late := false
 var exposure := 0.
 var braced := 0.
+var outfit_mesh := 0
+var named := false
+var articulation := 0.
+var stance_shift := 0.
+# Signed jaw and cheek offsets in metres, textile warmth, grey fraction.
+# A passing resident can share the named neighbour's pattern without
+# inheriting her exact proportions. No per-character material allocation.
+const PROFILES := [
+	Vector4(.0027,-.0011,.86,.19), Vector4(-.0018,.0022,-.7,.015),
+	Vector4(.0014,.0028,.45,.05), Vector4(-.0025,-.0011,-.93,.26),
+	Vector4(.0033,.0003,-.3,.03), Vector4(-.0009,.0015,.68,.11)
+]
+
+func identity(w):
+	if w.is_player or not w.garment.mesh: return
+	var mesh_id: int = w.garment.mesh.get_instance_id()
+	var partner: bool = w.has_meta(&"partner_id")
+	if mesh_id==outfit_mesh and partner==named: return
+	outfit_mesh=mesh_id
+	named=partner
+	# The look selector already takes index modulo three. Advance every
+	# three seeds to avoid aliasing each cut to just two profiles.
+	var variant := posmod(floori(index/3.)+int(w.person_id)*5,PROFILES.size())
+	var profile: Vector4 = Vector4.ZERO if named else PROFILES[variant]
+	w.garment.set_instance_shader_parameter(&"variation",profile)
+	for part in w.rig.get_children():
+		if part.name==&"PartnerLocks":
+			part.set_instance_shader_parameter(&"variation",profile)
+
+func bearing(w,pose:Array,sit:float,dt:float):
+	if w.dormant or w.is_player or reversing or hold: return
+	var free:float=(1.-sit)*(1.-w.work)*(1.-braced)
+	var step:float=w.blend*free
+	var phase:float=w.cycle*TAU
+	var running:float=smoothstep(2.,5.4,w.pace)
+	# The pelvis and foot locks retain the sampled chain. Carry the weight
+	# through the thorax with different attack and release at a stop.
+	var follow:=sin(phase-.45)*step*(.028+.018*running)
+	stance_shift=lerpf(stance_shift,follow,1.-exp(-13.*dt))
+	pose[1]=Quaternion(Vector3.BACK,stance_shift)*pose[1]
+	pose[2]=Quaternion(Vector3.BACK,-.68*stance_shift)*pose[2]
+	var talking:bool=w.speaking and action in [&"chat",&"talk",&"nod"]
+	articulation=lerpf(articulation,float(talking),1.-exp(-8.*dt))
+	if articulation>.005:
+		var phrase:=sin(elapsed*4.47+float(index))*.034+sin(elapsed*7.62)*.014
+		pose[2]=Quaternion(Vector3.RIGHT,articulation*phrase)*pose[2]
+	if step>.01 and w.life_action==&"" and not (w.busy or w.engaged or w.speaking):
+		var settle:=cos(phase-.61)*step*(.022+.027*running)
+		pose[10]=Quaternion(Vector3.RIGHT,settle)*pose[10]
+		pose[12]=Quaternion(Vector3.RIGHT,-settle)*pose[12]
 
 func seed(id: int):
 	index = id
+	outfit_mesh=0
+	articulation=0.
+	stance_shift=0.
 	rate = .91+.034*posmod(id*5,7)
 	elapsed = fposmod(1.711*id,19.)
 
@@ -35,6 +88,7 @@ func arms(w, pose: Array, sit: float, dt: float):
 	elapsed += (-dt if reversing else dt)*rate
 	if absf(sit-previous_sit)>.0001: rising = sit<previous_sit
 	previous_sit = sit
+	identity(w)
 	if w.current_lod=="mobile_far": return
 	var close: bool = absf(w.looking)>.14 or w.engaged or w.speaking
 	braced = lerpf(braced,exposure if sit==0. else 0.,1.-exp(-3.*dt))
@@ -84,6 +138,7 @@ func arms(w, pose: Array, sit: float, dt: float):
 			pose[1] = Quaternion(Vector3.RIGHT,.012*sin(elapsed*1.68)*rest)*pose[1]
 			pose[2] = Quaternion(Vector3.UP,.043*sin(elapsed*.83)*rest)*pose[2]
 			pose[13].x+=.009*sin(elapsed*.94)*rest*(1.-sit)
+	bearing(w,pose,sit,dt)
 	# Gaze leads the turn, then the torso follows it. Both are additive.
 	pose[1] = Quaternion(Vector3.UP,.21*w.looking-.19*w.lag)*pose[1]
 	if braced>.001:

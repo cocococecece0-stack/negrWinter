@@ -3,6 +3,7 @@ extends RefCounted
 ## Weak entries share active skinned resources, a small LRU absorbs LOD changes.
 const PATH = "res://assets/human_v3/"
 const PEOPLE = "res://assets/people_v4/"
+const PORTRAITS = {0:"north12",6:"gallery",10:"dispatch",14:"archive",16:"courier"}
 const EYES = [1,2,0,3,0,2,3,1,0,0,3,0,1,3,0,2,0]
 const START = {"Winter":0,"Office":4,"Dock":8,"Guild":12}
 const CUT = [0,1,2,0,8,1,4,5,6,5,1,4,5,7,2,3,0]
@@ -70,11 +71,14 @@ static func material(id: int, profile: String, colour: Color, fitted := false) -
 		mat.set_shader_parameter("cells",Vector2(cut,9+skin))
 	else:
 		_maps(mat,"cloth","look"+str(cut)+suffix)
-		_maps(mat,"portrait","skin"+str(skin))
-		if fitted:
-			var head:String={0:"north12",6:"gallery",14:"archive"}.get(id,"")
-			if head!="":
-				mat.set_shader_parameter("portrait",load("res://assets/characters/hero_v4/skin6/"+head+".jpg"))
+		var head:String = PORTRAITS.get(id,"") if fitted or id==16 else ""
+		if head.is_empty():
+			_maps(mat,"portrait","skin"+str(skin))
+		else:
+			var base := "res://assets/characters/cast7/dermis/"+head
+			for channel in ["","_gl","_orm"]:
+				mat.set_shader_parameter("portrait"+channel,load(base+channel+".png"))
+			mat.set_shader_parameter("close_page",true)
 		_maps(mat,"details","details")
 		mat.set_shader_parameter("irises",load(PEOPLE+"irises.jpg"))
 		# The existing atlas cell 0 is a saturated red-brown; the fitted
