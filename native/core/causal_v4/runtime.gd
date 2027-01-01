@@ -622,6 +622,7 @@ func bind_visuals(layer,render):
 	facings=layer
 	# The existing rendering port still owns photo overrides and local night.
 	render.light.clock_source=time_director.hour
+	if atlas: time_director.bind_atlas_sky(world,host,render.light)
 	if not layer.bind(self): push_error("Wave 4 projection contract mismatch")
 	inspection.connect(func(info:Dictionary):
 		if info.has("id") and has_zone(info.id): render.echo_inspect(visual_for(info.id).global_position))
