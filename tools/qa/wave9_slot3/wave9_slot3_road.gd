@@ -74,6 +74,23 @@ func brake():
 	assert(step_max<20./hz and min_gap>3.8)
 	assert(is_finite(max_rpm) and max_rpm>0.)
 
+func post():
+	await super.post()
+	for value in args:
+		if not value.begins_with("--at-gap="): continue
+		# Wait for an actual following driver, never set their position.
+		var gap:float=value.trim_prefix("--at-gap=").to_float()
+		var ahead:=forward_at_bay()
+		for i in hz*115:
+			for van in w.coast_traffic.vans:
+				if not van.visible or -van.basis.z.dot(ahead)<.85: continue
+				var m:float=(w.tour.position-van.position).dot(ahead)
+				if m<=gap and m>=gap-1.:
+					print("MERGE_START gap=",m," wait_s=",float(i)/hz)
+					return
+			await physics_frame
+		assert(false,"no vehicle reached the merge window")
+
 func go():
 	seed(7301)
 	await super.go()

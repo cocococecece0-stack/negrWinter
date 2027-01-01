@@ -20,12 +20,16 @@ var pitch:=-.21
 var metres:=0.
 var riding:=false
 var camera:=Camera3D.new()
+var contact_ray:=PhysicsRayQueryParameters3D.new()
+var stationary_tick:=-1
 var return_shoulder:=false
 
 func setup(owner_world):
 	reach=owner_world
 	name="Touring"
 	clearance.configure(self)
+	contact_ray.collision_mask=1
+	contact_ray.exclude=[get_rid()]
 	panel.shape=hull
 	add_child(panel)
 	set_physics_process(false)
@@ -111,8 +115,9 @@ func select_model(key:String)->bool:
 	return ok
 
 func ray(a:Vector3,b:Vector3) -> Dictionary:
-	var query:=PhysicsRayQueryParameters3D.create(a,b,1,[get_rid()])
-	return get_world_3d().direct_space_state.intersect_ray(query)
+	contact_ray.from=a
+	contact_ray.to=b
+	return get_world_3d().direct_space_state.intersect_ray(contact_ray)
 
 func contact(p:Vector3) -> float:
 	var result:=ray(p+Vector3.UP*.81,p-Vector3.UP*1.4)
@@ -120,19 +125,28 @@ func contact(p:Vector3) -> float:
 	return result.position.y
 
 func _advance(motion:Vector3,yaw:float) -> bool:
+	# 30 Hz executes two 60 Hz substeps. Once at rest they ask the same
+	# four tyres and hull about the same physics space, including on ice.
+	var still:bool=riding and motion==Vector3.ZERO and yaw==car.heading
+	if still and stationary_tick==Engine.get_physics_frames(): return true
+	stationary_tick=-1
 	var p:=global_position+motion
 	var q:=G.xz(p+G.SHIFT[reach.frame])
 	if not G.WORLD.grow(-16.).has_point(q) or q.x>6885. or G.margin(q,3)<12.: return false
 	for f in [1,2]:
 		if G.margin(q,f)<10. and not reach.allowed(f): return false
+	if riding and not still and reach.coast_traffic and reach.coast_traffic.blocks_merge(position,position+motion):
+		car.handling.yielding=true
+		return false
 	if not clearance.test(self,p,yaw,car.spec,global_position,not motion.is_zero_approx()): return false
+	if still: stationary_tick=Engine.get_physics_frames()
 	metres+=motion.length()
 	global_position=Vector3(p.x,clearance.up,p.z)
 	var spring:=car.handling.suspension
 	spring.slope=clearance.grade
 	spring.bank=clearance.bank
 	spring.heave=clearance.up
-	spring.floor_y=clearance.floor_y.duplicate()
+	for i in 4: spring.floor_y[i]=clearance.floor_y[i]
 	return true
 
 func _align():
@@ -223,6 +237,7 @@ func board() -> bool:
 	car.occupied=true
 	car.cockpit=car.preferred_view
 	car.handling.pose(car)
+	stationary_tick=-1
 	riding=true
 	collision_layer=4
 	orbit=0.
@@ -315,7 +330,7 @@ func drive(dt:float):
 	axes.x+=float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A))
 	axes.y+=float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W))
 	var pad=reach.city.scene.get_node("TouchControls")
-	var stop:bool=Input.is_key_pressed(KEY_SPACE) or "JUMP" in pad.touches.values()
+	var stop:bool=Input.is_key_pressed(KEY_SPACE) or pad.touches.find_key("JUMP")!=null
 	car.surface=car.Handling.Road.SNOW if position.z<6400 and reach.frame==0 else car.Handling.Road.ASPHALT
 	car.step(dt,Vector3(axes.x,0,axes.y),stop,p.touch_sprint or Input.is_key_pressed(KEY_SHIFT),reach.wet>.15)
 	car.registry.mark(car,position)

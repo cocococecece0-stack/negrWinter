@@ -76,6 +76,20 @@ func gap_to(frame:Transform3D,body:Vector3,radius:float,half_length:float)->floa
 	if absf(offset.dot(frame.basis.x))>1.34+radius: return INF
 	return maxf(0.,along-half_length-4.5)
 
+# A car already alongside keeps its lane. The player waits on the shoulder
+# until the rear bumper clears. Query two successive canonical positions,
+# not the chart-local camera (which changes at the Aurelia seam).
+func blocks_merge(before:Vector3,after:Vector3)->bool:
+	for i in vans.size():
+		if not vans[i].visible: continue
+		var frame:=poses[i]
+		var delta:=after-frame.origin
+		if delta.length_squared()>81. or absf(delta.dot(frame.basis.y))>2.6: continue
+		var side:=absf(delta.dot(frame.basis.x))
+		if side>=3.94 or absf((before-frame.origin).dot(frame.basis.x))<3.94: continue
+		if absf(delta.dot(frame.basis.z))<6.2: return true
+	return false
+
 func advance(dt:float,eye:Vector3,gt,wet:bool):
 	var parked:bool=gt!=null and gt.visible
 	var walking:bool=not parked or not gt.riding
@@ -103,7 +117,15 @@ func advance(dt:float,eye:Vector3,gt,wet:bool):
 			var c:=absf(axis.x.dot(pose.basis.x))
 			var s:=absf(axis.z.dot(pose.basis.x))
 			var width:=c*size.x+s*size.z+(1.12 if gt.car.passage_side else 0.)
-			gap=gap_to(pose,gt.position,width,c*size.z+s*size.x)
+			var length:=c*size.z+s*size.x
+			var relative:Vector3=gt.position-pose.origin
+			var lead:float=-relative.dot(pose.basis.z)
+			# Reserve a merge as the driver accelerates out of the lay-by.
+			# A parked car must not stop its lane. A passing car already
+			# within one vehicle length clears before blocks_merge releases.
+			if gt.riding and gt.car.velocity>.12 and lead>=6.2 and axis.z.dot(pose.basis.z)>.72:
+				width=maxf(width,3.52)
+			gap=gap_to(pose,gt.position,width,length)
 		if walking and not distant:gap=minf(gap,gap_to(pose,eye,.55,.55))
 		if gap<speed[i]*1.2+speed[i]*speed[i]*.12+1.:braking_for_player+=1
 		var next_index:=(i+1)%vans.size()
@@ -127,7 +149,12 @@ func advance(dt:float,eye:Vector3,gt,wet:bool):
 				age[i]=0.
 			continue
 		var move:=sample(candidate) if step>0. else pose
-		if (parked and Boulevard.touches(move,gt.position,axis.x,axis.z,size.x+.08,size.z+.08)) or (walking and Boulevard.touches(move,eye,Vector3.RIGHT,Vector3.BACK,.49,.49)):
+		var blocked:=false
+		if parked and Boulevard.touches(move,gt.position,axis.x,axis.z,size.x+.08,size.z+.08):
+			# The safety envelopes can already intersect after the player
+			# turns. Never lock both vehicles by rejecting separation.
+			blocked=move.origin.distance_squared_to(gt.position)<=pose.origin.distance_squared_to(gt.position) or not Boulevard.touches(pose,gt.position,axis.x,axis.z,size.x+.08,size.z+.08)
+		if blocked or (walking and Boulevard.touches(move,eye,Vector3.RIGHT,Vector3.BACK,.49,.49)):
 			move=pose
 			candidate=at
 			step=0.
