@@ -71,11 +71,15 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 	blue=blue.lerp(edge,air.x*.27)
 	var key:Color=Color("a0bce8").lerp(Color("fff0d6"),day).lerp(honey,dusk)
 	var fill:Color=FILL[area].lerp(edge,.29).lerp(Color("6884b5"),blue_hour*.26)
-	var direct:=.218*night+1.51*day+.53*dusk
+	# Bias clear skies towards the directional key. Keep skylight in overcast
+	# weather and leave the permanent Noctis night palette alone.
+	var clear_key:=day*(1.-smoothstep(.16,.78,air.x)) if area!=3 else 0.
+	fill=fill.lerp(Color("9ebde2"),.13*clear_key)
+	var direct:=.218*night+1.51*day+.53*dusk+.145*clear_key
 	return {"sun":toward,"disc":disc,"lunar":lunar,
 		"energy":(.048+direct)*(1.-air.x*.49-.13*dense),
 		"key":key.lerp(FILL[area],air.x*.42),"top":blue,"edge":edge,"ambient":fill,
-		"fill":.322+day*.231+air.x*.09,"exposure":1.031-.086*day-.036*snow,
+		"fill":.322+day*.231+air.x*.09-.07*clear_key,"exposure":1.031-.086*day-.036*snow,
 		"air":air,"phase":night,"wet":wet,"snow":snow,"lamp":AMBER[area]}
 
 # A visual interpretation of the existing reservoirs. Resolve rare windows from

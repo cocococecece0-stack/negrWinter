@@ -42,7 +42,9 @@ var mist:FogVolume
 var passage:=0
 var flow:=Vector2.ZERO
 var last_region:=""
-var grain:Texture2D
+# Immutable and identical across Atlas and Expedition. Keep only the mipmapped
+# tile, never a scene, material, environment or noise generator.
+static var grain:Texture2D
 
 func _piece(mesh:Mesh,program:Shader)->MeshInstance3D:
 	var node:=MeshInstance3D.new()
@@ -56,13 +58,14 @@ func _piece(mesh:Mesh,program:Shader)->MeshInstance3D:
 	return node
 
 func build(ultra:bool):
-	var noise:=FastNoiseLite.new()
-	noise.seed=38337
-	noise.frequency=.045
-	noise.fractal_octaves=5
-	var image:=noise.get_seamless_image(256,256)
-	image.generate_mipmaps()
-	grain=ImageTexture.create_from_image(image)
+	if not grain:
+		var noise:=FastNoiseLite.new()
+		noise.seed=38337
+		noise.frequency=.045
+		noise.fractal_octaves=5
+		var image:=noise.get_seamless_image(256,256)
+		image.generate_mipmaps()
+		grain=ImageTexture.create_from_image(image)
 	var sphere:=SphereMesh.new()
 	sphere.radial_segments=32
 	sphere.rings=16
