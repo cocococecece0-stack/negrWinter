@@ -2,7 +2,7 @@ extends "../theme/sheet.gd"
 const P=preload("ports.gd")
 const Album=preload("album.gd")
 const S=preload("../session.gd")
-const APPS:={"messages":"Сообщения","spark":"Искра","gallery":"Камера","nav":"Навигатор","radio":"Радио","notes":"Досье","echo":"Эхо"}
+const APPS:={"messages":"Сообщения","spark":"Искра","gallery":"Камера","nav":"Навигатор","radio":"Радио","notes":"Заметки","echo":"Эхо"}
 const BAG:={"pocket":"При себе","clues":"Улики и письма","clothing":"Одежда","trunk":"Багажник"}
 const LOG:={"contacts":"Люди","events":"Хронология","notes":"Записи"}
 const LABEL:={"answer":"Позвонить","end_call":"Закончить","read":"Прочитать","reply":"Ответить","invite":"Предложить встречу","decline":"Отказаться","stop_contact":"Прервать контакт","use":"Использовать","equip":"Надеть","play":"Слушать","stop":"Стоп","favourite":"В избранное","restore":"Восстановить","replay":"Повторить голос","talk":"Поговорить","help":"Помочь","ride":"Подвезти","share":"Поделиться"}
@@ -215,13 +215,20 @@ func portrait_launcher(x:float,y:float,w:float,available:float):
 	var echo_button:=phone_button("app/echo","Эхо",echo,true,"echo",36)
 	echo_button.add_theme_font_size_override("font_size",29)
 
+func _notice_state() -> Array:
+	# Compare only what the launcher draws. Never stringify private conversations.
+	var rows:Array=ports.records("messages")
+	var first:Dictionary={} if rows.is_empty() else rows[0]
+	return [ports.scope.duplicate(),ports.model.get("clock"),ports.model.get("online"),
+		ports.model.get("unread"),first.get("title"),first.get("body")]
+
 func refresh_physical()->bool:
 	if not physical or busy: return false
-	var was:=str([ports.scope,ports.model.get("clock"),ports.model.get("online"),ports.model.get("unread"),ports.records("messages").slice(0,1)])
+	var was:=_notice_state()
 	var old_scope:Dictionary=ports.scope.duplicate()
 	if active=="phone" or not ports.current_scope():
 		ports.refresh(h)
-		var now:=str([ports.scope,ports.model.get("clock"),ports.model.get("online"),ports.model.get("unread"),ports.records("messages").slice(0,1)])
+		var now:=_notice_state()
 		if was!=now:
 			if old_scope!=ports.scope:
 				pending=""

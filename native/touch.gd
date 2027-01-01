@@ -99,6 +99,7 @@ func add(key, text, x, y, w, h, tint = Color.WHITE):
 
 
 func car_action() -> String:
+	if game.flying: return ""
 	if not game.has_method("car_near") or not is_instance_valid(game.car):
 		return ""
 	if game.car.swinging: return ""
@@ -185,7 +186,8 @@ func refresh():
 				if game.kit.can_lock(game) and (is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked)):
 					add_disc(LOCK,"Захват",base-Vector2(260,37)*k,57.*k)
 				if game.wall_near(): add_disc(KEY_G,"Стена",base-Vector2(311,151)*k,58.*k)
-			if not car_action().is_empty(): add(KEY_E,car_action(),right-445.*k,bottom-91.*k,138.*k,49.*k)
+			var available_car:=car_action()
+			if not available_car.is_empty(): add(KEY_E,available_car,right-445.*k,bottom-91.*k,138.*k,49.*k)
 		if O.values.layout:
 			for i in range(first,buttons.size()):
 				var rect:Rect2=buttons[i][0]
@@ -255,7 +257,8 @@ func task():
 func update_state():
 	var state = [not driving or absf(game.car.velocity)<=.12,ui.menu, game.weapon, game.flying, game.stage, is_instance_valid(game.car) and game.car.occupied, car_action(), game.wall_near(), game.wallwalk.active,is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked)]
 	if state != last_state:
-		if not last_state.is_empty() and last_state[1] != ui.menu:
+		if not last_state.is_empty() and (last_state[1]!=ui.menu or last_state[3]!=game.flying):
+			# Jump and dive share a key. A held finger must not cross a mode boundary.
 			reset()
 		last_state = state
 		refresh()
@@ -331,6 +334,8 @@ func handle(e):
 			if not b[0].has_point(e.position):
 				continue
 			var action = b[1]
+			if action in [KEY_C,RADIO,KEY_E,KEY_L,GEAR,PARK,KEY_V,KEY_8] and hands.values().has(action):
+				return # one owner per toggle, pedals and stick remain independent
 			O.feedback()
 			hands[e.index] = action
 			if action in [WORLD_MAP,KEY_N,KEY_I,KEY_J,KEY_F2,STORY,ENDING] or driving and action in [KEY_C,RADIO,KEY_E]:
