@@ -187,6 +187,17 @@ void fragment(){
 		float runoff = moisture*lod*(.17+.53*windward+.26*(1.-orm.r));
 		colour *= 1.-.32*runoff;
 		rough = mix(rough,rough*.62,runoff);
+		// One shade height per tenant run, broken at a real mullion.
+		// Screen the desk below the head and retain the moving skyline.
+		float suite_id=lot_hash(vec2(floor(cell.x*.33),cell.y)+seed*37.);
+		float lowered=step(.49,suite_id)*(1.-float(masonry));
+		float sill=smoothstep(.06,.21,inset.y);
+		float screen=lowered*smoothstep(.38+.42*density,.43+.42*density,inset.y)*lod;
+		float stripe=1.-smoothstep(.015,.067,min(borders.x,borders.y));
+		vec3 cloth=mix(vec3(.13,.105,.074),vec3(.12,.162,.18),step(.76,suite_id));
+		glass+=cloth*screen*(1.-fresnel)*(.36-.28*night);
+		lamps*=mix(.71,1.,sill)*(1.-.39*screen);
+		colour*=1.-lod*stripe*(.16+.13*(1.-orm.r));
 		colour = mix(colour,glass,pane);
 		lit = (lamps*content*(.26+1.31*night)*(1.-.74*fresnel)+reflection)*pane;
 		rough = mix(rough,mix(.102+.063*density,.067+.03*density,moisture),pane);

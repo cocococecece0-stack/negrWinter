@@ -33,7 +33,7 @@ func run():
 	demo.get_node("MissionHUD").hide()
 	demo.get_node("TouchControls").hide()
 	for j in [0,1,2,3,4,5,6,7,19,20,9,10,11,12,21]: cases.append(V.POINTS[j])
-	cases.append(["quay",8,Vector3(-1044,1.65,258),Vector3(-1051,1.4,280),0])
+	cases.append(["quay",8,Vector3(-1045,1.65,304.5),Vector3(-1088,.36,301),0])
 	for j in [13,14,15,22]: cases.append(V.POINTS[j])
 	cases.append(["canal-air",9,Vector3(-139,62,126),Vector3(19,1,-7),0])
 	cases.append(["yard-air",9,Vector3(98,52,276),Vector3(-62,3,308),0])
@@ -76,6 +76,9 @@ func point(row):
 	cam.look_at(base+row[3])
 	if not country: city.stream(p.position)
 	for i in 28: await physics_frame
+	for i in 160:
+		if city.horizon.pending.is_empty(): break
+		await process_frame
 	var w=city.country
 	if country or not w.jobs.is_empty():
 		for i in 400:
@@ -87,6 +90,8 @@ func point(row):
 		failed=true
 		push_error("camera "+str(row[0])+" "+str(cam.global_position))
 	var result={"point":row[0],"eye":str(cam.global_position),"target":str(base+row[3]),"far":cam.far,"fov":cam.fov,"tiles":city.tiles.size(),"terrain":w.cells.size(),"jobs":w.jobs.size(),"clock":row[4],"scale":root.scaling_3d_scale}
+	for field in ["pending","resident","outer","shells","far_anchor_m"]:
+		result[field]=city.horizon.report()[field]
 	if rendered:
 		for i in 3:
 			RenderingServer.force_draw(false)
@@ -96,7 +101,7 @@ func point(row):
 		result.shadow=root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 		result.video=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)
 		if result.draws==0: failed=true
-		if args.has("--inspect"):
+		if args.has("--inspect="+row[0]):
 			root.get_texture().get_image().save_png("user://"+row[0]+".png")
 	result.static_bytes=OS.get_static_memory_usage()
 	var stat:=[]

@@ -67,4 +67,5 @@ static func install(site:Node3D):
 	for j in 149:
 		m.face(Vector3(-.28*j,.002,-1.69),Vector3(-.28*j-.014,.002,-1.69),Vector3(-.28*j-.014,.002,1.69),Vector3(-.28*j,.002,1.69),IRON,K.PARQUET)
 	m.fine_detail=false
+	preload("foreshore.gd").install(pier,m)
 	Quay.finish(pier,m,"Breakwater",Quay.material())

@@ -8,6 +8,9 @@ uniform sampler2D stone_nor_gl : hint_normal, filter_linear_mipmap, repeat_enabl
 uniform sampler2D tile_diff : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tile_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D tile_nor_gl : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D oak_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D oak_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D oak_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat float material_kind;
 varying vec3 plan;
 varying vec2 metric_uv;
@@ -86,9 +89,22 @@ void fragment() {
 		ALBEDO=base*(.86+.10*grit(plan.xz*9.)+.04*weave.x*weave.y);
 		ROUGHNESS=.91;
 	} else if(material_kind==8.) {
-		float grain=grit(vec2(plan.x*42.,plan.z*3.));
-		ALBEDO=base*(.66+.53*grain);
-		ROUGHNESS=.76;
+		// Dark Wood, 2 m. Translate each plank in the grain direction.
+		vec2 st=metric_uv*.5;
+		vec2 dx=dFdx(st),dy=dFdy(st);
+		if(plan.x<6950.){
+			float course=floor((6950.-plan.x)/.28);
+			st.y+=fract(course*.618)*.84;
+		}
+		vec3 oak=textureGrad(oak_diff,st,dx,dy).rgb;
+		vec3 orm=textureGrad(oak_arm,st,dx,dy).rgb;
+		float spray=1.-smoothstep(-.55,.03,plan.y);
+		float wet=clamp(.73*world_film.y+.58*spray,0.,1.);
+		ALBEDO=mix(oak,base*(.62+2.4*oak.r),.52)*(1.-wet*.27);
+		NORMAL_MAP=textureGrad(oak_nor_gl,st,dx,dy).rgb;
+		NORMAL_MAP_DEPTH=.86*(1.-smoothstep(34.,78.,length(VERTEX)));
+		AO=orm.r;
+		ROUGHNESS=mix(clamp(orm.g,.64,.91),.34+.24*orm.g,wet);
 	} else {
 		ROUGHNESS=.59;
 		ALBEDO=base*(.88+.15*grit(plan.xz*38.));
