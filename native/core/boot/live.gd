@@ -10,7 +10,7 @@ static func mount(game:Node):
 	var field := game.has_node("Campaign")
 	if not field and (game.smoke or not game.ready_to_play): return
 	if field and (game.sandbox_run or game.replay): return
-	if field:
+	if field and game.has_meta("stream_arrival"):
 		var trail=preload("startup.gd")
 		trail.mark("field_attached")
 		_field_frame(game,trail.sequence)
@@ -40,7 +40,14 @@ static func _field_frame(game:Node,sequence:int):
 	if headless:await tree.physics_frame
 	else:await RenderingServer.frame_post_draw
 	if sequence==trail.sequence and is_instance_valid(game) and tree.current_scene==game:
-		trail.mark("field_tick" if headless else "field_draw",OK,true)
+		trail.mark("field_tick" if headless else "field_draw")
+		await tree.physics_frame
+		if sequence!=trail.sequence or not is_instance_valid(game) or tree.current_scene!=game:return
+		trail.mark("field_physics")
+		while not game.districts.outer_arrival.is_empty():
+			await tree.process_frame
+			if sequence!=trail.sequence or not is_instance_valid(game) or tree.current_scene!=game:return
+		trail.mark("field_stream_ready",OK,true)
 
 static func _page(page:String, game:Node):
 	if page!="title" and game.has_meta("boot_stamp"): game.remove_meta("boot_stamp")

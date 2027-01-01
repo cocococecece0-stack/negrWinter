@@ -9,7 +9,7 @@ var last:=0
 var begin:=0
 var frames:Array[int]=[]
 var errors:=[]
-var current:=""
+var media_paths:=PackedStringArray()
 class Probe extends Node:
 	func mark(tag:String,_detail:={}):
 		get_tree().stage("boot."+tag)
@@ -79,6 +79,7 @@ func journey(fresh:bool)->bool:
 		if not await wait_for(func():return settled(ATLAS) and current_scene.ready_to_play and current_scene.ui.menu==""):return false
 		for i in 6:await physics_frame
 		stage("atlas")
+		inventory("atlas")
 		stats("boot_atlas")
 		current_scene.ui.touch.press(KEY_M)
 		check(current_scene.ui.menu=="map","native travel menu")
@@ -104,6 +105,7 @@ func journey(fresh:bool)->bool:
 func counts():
 	var meshes:={}
 	var draws:=0
+	var groups:={}
 	for node in current_scene.find_children("*","GeometryInstance3D",true,false):
 		var mesh:Mesh
 		if node is MeshInstance3D:mesh=node.mesh
@@ -111,7 +113,32 @@ func counts():
 		if mesh:
 			meshes[mesh.get_instance_id()]=true
 			draws+=1
+			var part=node
+			while part.get_parent()!=current_scene:part=part.get_parent()
+			groups[part.name]=groups.get(part.name,0)+1
+	print("MESH_GROUPS ",groups)
+	inventory("field")
 	print("FIELD_COUNTS meshes=",meshes.size()," instances=",draws," tiles=",current_scene.districts.tiles.size()," physics=",current_scene.find_children("*","CollisionObject3D",true,false).size()," navigation=",current_scene.find_children("*","NavigationRegion3D",true,false).size()," terrain=",current_scene.districts.country.cells.size())
+
+func gather(path:String):
+	for file in ResourceLoader.list_directory(path):
+		if file.ends_with("/"):gather(path+file)
+		elif file.get_extension() in ["jpg","png","hdr","webp","glb","res","tres","ogg"]:media_paths.append(path+file)
+
+func inventory(tag:String):
+	if media_paths.is_empty():return
+	var totals:={}
+	var texture_count:=0
+	var texels:=0
+	for path in media_paths:
+		if not ResourceLoader.has_cached(path):continue
+		var item=ResourceLoader.get_cached_ref(path)
+		if item is Texture2D:
+			texture_count+=1
+			texels+=item.get_width()*item.get_height()
+		var folder=path.get_base_dir().trim_prefix("res://")
+		totals[folder]=totals.get(folder,0)+1
+	print("INVENTORY ",tag," textures=",texture_count," texels=",texels," scanned=",media_paths.size()," groups=",totals)
 
 func run():
 	if not OS.is_debug_build() or "--disposable" not in args or not OS.get_environment("XDG_DATA_HOME").contains("w4-fixture-"):
@@ -119,6 +146,9 @@ func run():
 		return
 	Engine.physics_ticks_per_second=30 if "--30hz" in args else 60
 	seed(14019)
+	if "--inventory" in args:
+		gather("res://assets/")
+		gather("res://native/")
 	var probe:=Probe.new()
 	probe.name="BootProbe"
 	root.add_child(probe)
@@ -132,5 +162,6 @@ func run():
 	if current_scene:unload_current_scene()
 	for i in 12:await process_frame
 	stage("drained")
+	inventory("drained")
 	print("W9_EXIT ",errors)
 	quit(int(not errors.is_empty()))
