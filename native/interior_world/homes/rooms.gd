@@ -1,5 +1,6 @@
 extends RefCounted
 const M=preload("millwork.gd")
+const Rest=preload("repose.gd")
 const Address=preload("addresses.gd")
 const EXIT=Vector3(2.58,0,7.29)
 const TABLE=Vector3(0,.80,0)
@@ -47,7 +48,8 @@ static func furnish(s,id:String):
 		"canal","workshop":
 			s.chair(32,Vector3(-1.42,0,1.95),-.72,.85,.51)
 			s.put(39,Vector3(.74,.854,-.099),-.27,.75)
-			s.put(36,Vector3(1.54,0,2.25),0.,.86,true)
+			var top:float=s.put(36,Rest.TEA,0.,.86,true)
+			s.put(37,Rest.TEA+Vector3.UP*top,.045,.685)
 			if id=="workshop":
 				s.put(42,Vector3(5.26,0,6.68),PI,.97,true)
 				s.put(45,Vector3(6.75,0,6.54),.15,.86,true)
@@ -55,7 +57,7 @@ static func furnish(s,id:String):
 				s.put(44,Vector3(5.244,1.943,7.14),PI,.92)
 			else:
 				s.put(34,Vector3(-1.98,0,3.34),PI*.5,.84,true)
-				s.put(37,Vector3(5.826,.768,6.988),PI,.84)
+				s.put(38,Vector3(5.826,.765,6.988),PI,.76)
 				s.put(40,Vector3(-1.979,.553,3.79),-.23,.907)
 		"cell","attic":
 			s.chair(55,Vector3(-1.33,0,1.96),.22,.84,.48)
@@ -128,15 +130,30 @@ static func build(r):
 	for x in [-.87,.87]:
 		for z in [-.31,.31]: m.box(Vector3(x,.398,z),Vector3(.084,.796,.084),M.DARK,M.ASH)
 	r.solid(Vector3(0,.426,0),Vector3(1.97,.852,.793))
-	preload("repose.gd").furnish(r,m,dye)
+	Rest.furnish(r,m,dye)
 	m.bed(Vector3(-1.32,0,6.012),dye,r.area)
 	r.solid(Vector3(-1.32,.407,6.012),Vector3(1.78,.814,2.15))
-	for x in [3.15]:
+	if r.area==2:
+		# A reading lantern fastened to the high post, out of the walking line.
+		# Its real contact, light source, housing and post move together.
+		r.LAMP=Rest.SETTLE+Vector3(.977,1.56,.343)
+		var base:Vector3=r.LAMP-Vector3.UP*.625
+		m.taper(base,.49,.025,.019,M.GOLD,M.METAL,12)
+		m.turn(base,[Vector2(.047,0),Vector2(.061,.06),Vector2(.023,.096)],M.DARK,M.ASH,12)
+		m.turn(base+Vector3.UP*.427,[Vector2(.044,0),Vector2(.138,.043),Vector2(.152,.264),Vector2(.119,.325),Vector2(.05,.337)],Color("ffbb78"),15,16)
+		for y in [.447,.741]: m.taper(base+Vector3.UP*y,.024,.135,.135,M.DARK,M.ASH,16)
+		for i in 8:
+			var rib:=Vector3(cos(i*PI*.25),0,sin(i*PI*.25))
+			m.beam(base+rib*.14+Vector3.UP*.47,base+rib*.152+Vector3.UP*.69,.01,.012,M.DARK,M.ASH)
+		r.solid(base+Vector3.UP*.37,Vector3(.058,.74,.058))
+		r.lounge=r.light(r.LAMP+Vector3(-.15,.06,-.23),3.31,1.11,Color("ffb575"))
+	else:
+		var x:float=r.LAMP.x
 		m.taper(Vector3(x,0,3.92),.046,.23,.18,M.GOLD,M.METAL,20)
 		m.taper(Vector3(x,.034,3.92),1.493,.024,.017,M.GOLD,M.METAL,12)
 		m.turn(Vector3(x,1.46,3.92),[Vector2(.26,0),Vector2(.263,.036),Vector2(.168,.42),Vector2(.157,.42),Vector2(.246,.01)],M.CREAM,12)
 		r.solid(Vector3(x,.87,3.92),Vector3(.226,1.74,.226))
-	r.lounge=r.light(Vector3(3.12,1.59,3.68),3.35,1.19,Color("ffbc81"))
+		r.lounge=r.light(Vector3(3.12,1.59,3.68),3.35,1.19,Color("ffbc81"))
 	r.sky_base=[.81,.92,.68,.39][r.area]
 	r.sky_fill=r.light(Vector3(.5,2.57,-.04),4.74,r.sky_base,[Color("adcef6"),Color("b1d6ed"),Color("94d5d2"),Color("8b96cb")][r.area])
 	r.light(Vector3(-1.929,1.751,6.031),2.845,.81,Color("ffbb89"))

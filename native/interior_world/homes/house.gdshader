@@ -19,6 +19,8 @@ uniform float reading = 1.;
 uniform float work = 0.;
 uniform float daylight = 1.;
 uniform int region = 0;
+uniform vec2 settle = vec2(1.474, 3.72);
+uniform vec2 tea = vec2(0.704, 2.063);
 uniform bool workshop = false;
 varying vec3 room;
 varying vec2 metres;
@@ -108,7 +110,8 @@ void fragment() {
 	float wall_distance=min(edge.x,edge.y);
 	if(room.y>=-.005 && room.y<.035 && (kind==8. || kind==9. || kind==10.)) {
 		float support=max(contact(vec2(-1.32,6.012),vec2(.812,.989),.26),
-			contact(vec2(1.474,3.72),vec2(.93,.325),.32));
+			contact(settle,vec2(.93,.325),.32));
+		if (region==2) support=max(support,.92*contact(tea,vec2(.295,.29),.21));
 		support=max(support,.55*contact(vec2(0.),vec2(.93,.29),.3));
 		if (!workshop && region!=3) support=max(support,contact(vec2(6.17,3.02),vec2(.89,.281),.23));
 		float shade=(1.-.50*support)*(.56+.44*smoothstep(.0,.34,wall_distance));

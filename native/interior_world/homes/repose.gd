@@ -4,6 +4,10 @@ extends RefCounted
 const M=preload("millwork.gd")
 const Seat=preload("../seat.gd")
 const CENTER=Vector3(1.474,0,3.72)
+# Both canal homes share a clear axis between stair and blind. Bind the
+# visible rail, support hull, sitting position and carpet to the same datum.
+const SETTLE=Vector3(.94,0,3.72)
+const TEA=Vector3(.704,0,2.063)
 
 static func furnish(r,m:M,dye:Color):
 	var wide:bool=r.id=="panel"
@@ -11,7 +15,10 @@ static func furnish(r,m:M,dye:Color):
 	var canal:bool=r.area==2
 	var gothic:bool=r.area==3
 	var old:=m.pose
-	m.pose=old.translated_local(CENTER)
+	var center:=SETTLE if canal else CENTER
+	m.pose=old.translated_local(center)
+	r.finish.set_shader_parameter("settle",Vector2(center.x,center.z))
+	if canal: r.finish.set_shader_parameter("tea",Vector2(TEA.x,TEA.z))
 	var size:=Vector3(2.16,.875,.817)
 	var cushion:=.48
 	if city or wide:
@@ -59,20 +66,21 @@ static func furnish(r,m:M,dye:Color):
 	r.add_child(r.sofa)
 	r.sofa.install(r.area,0)
 	r.sofa.name="RestingSeat"
-	r.sofa.position=CENTER+Vector3(.474,0,-.099)
+	r.sofa.position=center+Vector3(.65 if canal else .474,0,-.099)
 	r.sofa.drop=.825-cushion
 	r.sofa.clearance=.808
 	var body:=r.sofa.get_child(1) as CollisionShape3D
 	var box:=BoxShape3D.new()
 	box.size=size-Vector3(.016,.003,.018)
 	body.shape=box
-	body.position=CENTER-r.sofa.position+Vector3.UP*size.y*.5
+	body.position=center-r.sofa.position+Vector3.UP*size.y*.5
 	rug(m,r.id,r.area,dye)
 
 static func rug(m:M,id:String,area:int,dye:Color):
 	var tone:=dye.darkened(.22) if area!=0 else Color("853f32")
 	var center:=Vector3(1.391,.004,2.715)
 	var half:=Vector3(1.41,0,1.19)
+	if area==2: center.x=SETTLE.x-.083
 	if id in ["bay","cell"]: half.x=1.218
 	m.box(center,Vector3(half.x*2.,.007,half.z*2.),tone,M.CLOTH)
 	for side in [-1.,1.]:
