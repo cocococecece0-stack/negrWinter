@@ -112,8 +112,6 @@ func _signals():
 			thunder_strike.emit(maxf(0.,day.thunder_left),day.source+light.source.offset)
 			if not muted:
 				cue("fork",day.source+Vector3.UP*63.,day.source)
-				if m.gold>.08:
-					cue("inspect",day.source,day.source)
 		edge=day.flash_edge
 	elif light.atlas_owned:
 		# Atlas has no expedition Daylight node. Expose the same delayed
@@ -129,6 +127,7 @@ func _signals():
 		edge=m.pulse>.07
 
 var fx
+var precipitation:=preload("precipitation.gd").new()
 var muted:=false
 
 func _ready():
@@ -155,6 +154,8 @@ func _ready():
 	fx=preload("effects.gd").new()
 	add_child(fx)
 	fx.build(quality)
+	add_child(precipitation)
+	precipitation.build(quality==ULTRA)
 	if climate:
 		host.world.history_step.connect(_history)
 		climate.contact.footfall.connect(_step)
@@ -221,6 +222,7 @@ func _process(dt:float):
 		if not light.mix_state.is_empty():
 			var on:bool=bool(preload("res://native/interface/options.gd").values.atmosphere)
 			fx.dust.visible=on and fx.visible_drops>0
+			precipitation.sync(self,cam,0.,on and omit!="particles")
 			var env:Environment=host.weather_environment.environment if climate else host.env
 			if omit!="light":env.fog_enabled=bool(preload("res://native/interface/options.gd").values.haze)
 			_precipitation()
@@ -267,6 +269,8 @@ func _process(dt:float):
 		library.update(light,foot,rewind,light.ice)
 	else: library.queued.clear()
 	fx.advance(dt,self)
+	if jump:precipitation.clear_field()
+	precipitation.sync(self,cam,dt,omit!="particles" and bool(preload("res://native/interface/options.gd").values.atmosphere))
 	_precipitation()
 
 func report()->Dictionary:

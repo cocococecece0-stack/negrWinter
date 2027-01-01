@@ -35,28 +35,51 @@ var mist_clock:=0.
 var diverted:=0
 var pillars=preload("../wave4/vfx/fixtures.gd").new()
 
+var vapor:=ShaderMaterial.new()
+var cup_steam:CPUParticles3D
+var prior_surface:Material
+
+func _steam(source:CPUParticles3D):
+	if is_instance_valid(cup_steam) and source==cup_steam:return
+	if is_instance_valid(cup_steam) and cup_steam.material_override==vapor:
+		cup_steam.material_override=prior_surface
+	prior_surface=null
+	cup_steam=source
+	if is_instance_valid(source):
+		prior_surface=source.material_override
+		source.material_override=vapor
+
+func _exit_tree():
+	_steam(null)
+
 func _instrument_light(d,dt:float):
 	var car=d.library.car
 	var active:bool=is_instance_valid(car) and car.is_inside_tree() and car.occupied and car.cockpit and d.omit!="dash"
 	dash.visible=active
+	if active and is_instance_valid(car.coach.cabin.steam):
+		_steam(car.coach.cabin.steam)
+		vapor.set_shader_parameter("drift",d.library.surface_clock)
+	elif is_instance_valid(cup_steam):
+		_steam(null)
 	if not active:
 		dash.light_energy=0.
 		return
 	# Follow the actual column, independent of the touring camera's hard point.
 	dash.global_position=car.to_global(car.spec.column+Vector3(.18,.202,.256))
 	dash.global_basis=car.global_basis*Basis.looking_at(Vector3(-.27,-.9,-.76),Vector3.UP)
-	dash.light_energy=move_toward(dash.light_energy,.13+.48*d.light.mix_state.phase,dt*1.85)
+	dash.light_energy=move_toward(dash.light_energy,.165+.61*d.light.mix_state.phase,dt*1.85)
 
 
 
 func build(quality):
+	vapor.shader=preload("condensation.gdshader")
 	dash.shadow_enabled=false
 	dash.spot_range=1.26
 	dash.spot_attenuation=1.08
 	dash.spot_angle=73.
 	dash.spot_angle_attenuation=.67
 	add_child(pillars)
-	dash.light_color=Color("ffc384")
+	dash.light_color=Color("ffb573")
 	dash.light_energy=0.
 	dash.light_specular=.14
 	dash.hide()
@@ -99,6 +122,7 @@ func build(quality):
 	particles.resize(limit)
 
 func stop_all():
+	_steam(null)
 	dash.hide()
 	for n in strips: n.hide()
 	duration.fill(0.)
@@ -143,6 +167,7 @@ func start(kind:StringName,a:Vector3,b:Vector3)->bool:
 	age[idx]=0.
 	duration[idx]=LIFE[id]
 	n.material_override.set_shader_parameter("motif",id)
+	n.material_override.set_shader_parameter("ion",float(get_parent().light.mix_state.get("gold",0.)))
 	n.material_override.set_shader_parameter("age",0.)
 	n.material_override.set_shader_parameter("gain",gain)
 	n.material_override.set_shader_parameter("end_point",b-origin)
@@ -215,7 +240,7 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		diverted=0
 		for j in limit:
 			if particles[j].y==5. and particles[j].w>0.:
-				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
+				particles[j]=Vector4(.18,7,.029+fposmod(.019*j,.023),.90)
 				momentum[j]=Vector3.ZERO
 				caught+=1
 		var goal:=mini(limit-8,roundi(lerpf(16.,32.,air.y)))
@@ -227,7 +252,7 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 				extra-=1
 				var z:=1.3+fposmod(.618034*j,1.)*5.9
 				positions[j]=eye+cam.global_basis*Vector3((fposmod(.754877*j+.35,1.)-.5)*z*1.93,(fposmod(.537378*j+.14,1.)-.5)*z*.98,-z)
-				particles[j]=Vector4(.18,7,.035+fposmod(.019*j,.032),.81)
+				particles[j]=Vector4(.18,7,.029+fposmod(.019*j,.023),.90)
 				momentum[j]=Vector3.ZERO
 		if d.omit!="effects": start("inspect",origin,origin)
 	if hold and (not freeze or not outdoor or eye.distance_squared_to(origin)>144.):
@@ -313,6 +338,12 @@ func advance(dt:float,d):
 	release_time=maxf(0.,release_time-dt)
 	var eye:=cam.global_position
 	dust.global_position=eye
+	if dust.visible or front>0. or hold:
+		var mat:ShaderMaterial=dust.material_override
+		mat.set_shader_parameter("rain_wind",d.light.wind)
+		mat.set_shader_parameter("sky_tint",d.light.mix_state.ambient)
+		mat.set_shader_parameter("lamps",d.library.sockets)
+		mat.set_shader_parameter("colours",d.library.spectra)
 	visible_drops=0
 	for i in limit:
 		var q:=particles[i]
@@ -332,7 +363,7 @@ func advance(dt:float,d):
 				# Lift, hang briefly, then arc back down in world space.
 				var rise:=smoothstep(.38,.9,release_time)
 				q.x+=dt*.58
-				momentum[i]=Vector3(d.light.wind.x*.063,lerpf(-5.2,3.05,rise),d.light.wind.y*.063)
+				momentum[i]=Vector3(d.light.wind.x*.063,lerpf(-5.2,3.05,rise),d.light.wind.y*.063)*smoothstep(0.,.127,.94-release_time)
 		else:
 			q.x+=dt*(2.2 if q.y==5. else (.59 if q.y==6. else 1.43))
 		if q.x>=1.:
