@@ -106,6 +106,7 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 			var speed:=lerpf(10.+7.*rain,1.18+1.67*snow,snow/maxf(.001,rain+snow))
 			bearing=Vector3(draft.x,0.,draft.y)*lerpf(.55,.89,snow)*(1.+.18*m.gust)
 			bearing.y=lerpf(-speed,3.6,lift)
+			bearing*=smoothstep(.0,.127,1.-release)
 			drops+=bearing*step
 	previous=eye
 	suspended=closed

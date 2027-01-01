@@ -80,11 +80,11 @@ void vertex(){
 	float px=min(.007*dist,2.*dist/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])));
 	float spot=mix(.009,.022,icy)*(.69+.76*f);
 	float roundness=max(icy,frame.y);
-	float streak=mix(.033,.264,wall)*clamp(speed/14.,.31,1.53)*(1.-.34*glazing);
-	float w=max(px*(1.48+icy*.97)*sampling,spot*(1.02+.89*icy)+frame.y*.013);
+	float streak=mix(.033,.276,wall)*clamp(speed/14.,.31,1.53)*(1.-.34*glazing);
+	float w=max(px*(1.69+icy*.76)*sampling,spot*(1.02+.89*icy)+frame.y*.013);
 	float h=w+(1.-roundness)*min(.119*dist,streak*(.48+.81*seed.x))+flake*min(.088,speed*.004);
 	w*=1.-.23*glazing;
-	float opacity=mix(.44,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
+	float opacity=mix(.565,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
 	opacity*=mix(1.,.87,mid)*mix(1.,.71,outer);
 	// Bundles are bounded world-space parcels, aligned to relative wind
 	// at independent depths. Their physical width never follows the lens.
@@ -96,7 +96,7 @@ void vertex(){
 		float span=min(dist*.228,rad*mix(.112,.165,seed.y))*sampling;
 		w=span;
 		h=span*.92;
-		opacity=(.44+.37*f)*(.44+.56*wall)*(1.-.41*outer);
+		opacity=(.57+.36*f)*(.44+.56*wall)*(1.-.41*outer);
 		// Turn the individual streaks, not their lattice. When the
 		// vertical velocity reverses this preserves every bead's centre.
 		along=up;
@@ -121,7 +121,7 @@ void vertex(){
 		h=min(.41*dist,rad*mix(.268,.078,snow));
 		opacity=(.235+.115*air.w)*wall*(1.-frame.y);
 	}
-	vec3 colour=mix(tint,vec3(.77,.808,.834),.49)*(.89+.18*flake-.29*sky.x);
+	vec3 colour=mix(tint,vec3(.77,.808,.834),.49)*(.94+.13*flake-(.156+.134*flake)*sky.x);
 	colour*=.79+.37*seed.y;
 	colour+=vec3(.20,.23,.28)*glazing*step(.74,f);
 	colour+=vec3(.77,.80,.95)*sky.y+vec3(.25,.101,.019)*sky.z;
@@ -140,6 +140,7 @@ void vertex(){
 	vec3 point=center+across*VERTEX.x*w+along*VERTEX.y*h;
 	POSITION=drop.x>.003 ? PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.) : vec4(2.,2.,2.,1.);
 }
+#include "res://native/rendering/v4/drop.gdshaderinc"
 void fragment(){
 	vec2 st=UV*2.-1.;
 	float r=dot(st,st);
@@ -156,9 +157,9 @@ void fragment(){
 		vec2 noise=fract((random.xy+random.yz)*random.zx);
 		vec2 q=fract(cells)-.5+.57*(noise-.5);
 		q.x-=q.y*.49;
-		float radius=mix(.076,.167,drop.w)*(.74+.61*noise.x);
+		float radius=mix(.092,.167,drop.w)*(.74+.61*noise.x);
 		float width=max(radius,.38*fwidth(cells.x-.49*cells.y));
-		float tail=mix(.343,.127,drop.w)*(.62+.64*noise.y);
+		float tail=mix(.395,.127,drop.w)*(.62+.64*noise.y);
 		vec2 oriented=vec2(dot(q,vec2(slant.y,slant.x)),dot(q,vec2(slant.x,-slant.y)));
 		float d=length(oriented/vec2(width,max(tail,.46*fwidth(cells.y))));
 		float coverage=1.-smoothstep(.13,1.,d);
@@ -174,12 +175,12 @@ void fragment(){
 		float crown=st.y-.41+.57*sin(3.14*drop.z);
 		mask=core*(exp(-76.*jet*jet-16.*crown*crown)+.24*exp(-52.*(st.y-.42)*(st.y-.42)));
 	}else if(frame.y>.01){
-		float glint=exp(-19.*dot(st+vec2(.26,.33),st+vec2(.26,.33)));
-		hue+=vec3(.98,.76,.42)*glint*frame.y;
-		mask=mix(mask,core*.52+glint*.55,frame.y);
+		vec4 lens=lens_sample(st,hue);
+		hue=mix(hue,lens.rgb,frame.y);
+		mask=mix(mask,lens.a,frame.y);
 	}else{
 		float shine=exp(-18.*dot(st+vec2(.17,.29),st+vec2(.17,.29)));
-		mask*=.67+.36*shine+.22*drop.w;
+		mask*=.89+.26*shine+.015*drop.w;
 		hue+=vec3(.18,.16,.12)*shine;
 	}
 	ALBEDO=hue;
