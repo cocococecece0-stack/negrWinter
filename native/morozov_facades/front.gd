@@ -55,7 +55,11 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 				_grid(m,x,y,frame,district)
 			else:
 				parts.stamp(m,mobile or row>0,"reveal",Vector3(x,y,0),casing,row>=2)
-			m.box(Vector3(x,y+.765,.16),Vector3(2.49,.07,.4),SNOW,Kit.SNOW)
+			# Wind-scoured end of the sill. No joint through the glass.
+			var drift:=(bay*3+variant+row*7)%5
+			var span:=2.41-.14*drift
+			m.box(Vector3(x+(2.41-span)*(.47 if variant&1 else -.47),y+.766,.16),
+				Vector3(span,.058+.013*drift,.388),SNOW,Kit.SNOW,Basis(Vector3.RIGHT,.074))
 			if row>0 and bay in [1,4] and (district==0 or (district==1 and variant==1 and bay==1)):
 				_balcony(m,parts,mobile or row>=2,x,y,accent,(row+bay+variant)%3==1)
 		if factory and row==0:
@@ -85,6 +89,9 @@ static func build(m: Kit, fronts, rows: int, district: int, scheme: int, face: i
 		var slot := service+Vector3(-.03,.075+.034*j,.142)
 		m.strip(slot-Vector3.RIGHT*.101,slot+Vector3.RIGHT*.101,.013,Vector3.BACK,STEEL,Kit.METAL)
 	m.fine_detail = false
+	m.fine_detail=true
+	preload("res://native/world/streets/north.gd").shopfront(m,variant,shop or office,accent)
+	m.fine_detail=false
 	Parts.tag(m,start,Parts.STREET)
 	if shop:
 		# A deep display return and a brass perimeter bead inside the
