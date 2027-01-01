@@ -38,6 +38,7 @@ class Sector:
 	var area: int
 	var boxes := {} # batch -> PackedFloat32Array
 	var lots: Array[Plan.Lot]
+	var anchors := PackedVector3Array()
 	var simple := false
 	var order_lod:=2
 	var cluster: WeakRef
@@ -82,6 +83,7 @@ class Sector:
 				continue
 			if not r.built(): continue
 			var size := r.extent
+			anchors.append(p+Vector3.UP*size.y*.72)
 			box(WALL,p+Vector3.UP*(size.y*.5-.09),size,r.finish)
 			var detail:=Orders.target(r)
 			if detail: put(Orders.START+3*detail[0],detail[1])
@@ -199,6 +201,48 @@ class Sector:
 			for roof in geometry: roof.visible = not low
 			simple = low
 
+# Workers own detached records only. No SceneTree, GPU or live parcel
+# references cross this boundary. Keep the queue intact until promotion.
+class SurveyPage:
+	var keys: Array[Vector2i]
+	var sectors: Array[Sector] = []
+	var generation: int
+	var task: int
+
+	func build():
+		for i in range(keys.size()-1,-1,-1):
+			var sector := Sector.new()
+			sector.make(keys[i],null)
+			sectors.append(sector)
+
+var page: SurveyPage
+var generation := 0
+var pages_committed := 0
+
+func _retire_page(wait: bool):
+	if not page: return
+	if not wait and not WorkerThreadPool.is_task_completed(page.task): return
+	WorkerThreadPool.wait_for_task_completion(page.task)
+	if generation==page.generation and not wait:
+		var start := Time.get_ticks_usec()
+		for sector in page.sectors:
+			var key: Vector2i = pending.pop_back()
+			assert(key==sector.address)
+			residents[key] = sector
+		serviced += page.sectors.size()
+		pages_committed += 1
+		dirty = true
+		build_peak_us = maxi(build_peak_us,Time.get_ticks_usec()-start)
+	page = null
+
+func _dispatch():
+	if page or pending.is_empty(): return
+	var count := mini(pending.size(),32 if pc else 20)
+	page = SurveyPage.new()
+	page.generation = generation
+	page.keys = pending.slice(pending.size()-count)
+	page.task = WorkerThreadPool.add_task(page.build,false,"Morozov skyline")
+
 var long_view=preload("long_view.gd").new()
 var city
 var family := -1
@@ -248,6 +292,7 @@ func _unload():
 	serviced = 0
 
 func _exit_tree():
+	_retire_page(true)
 	long_view.clear(true)
 	city = null
 
@@ -260,6 +305,7 @@ func _valid(key: Vector2i) -> bool:
 
 func move(next: Vector2i,force:=false):
 	if next==center and not force: return
+	generation += 1
 	var new_family := maxi(0,Plan.district(next)-7)
 	var jump := new_family!=family or next.distance_squared_to(center)>32
 	if new_family!=family: _unload()
@@ -268,6 +314,7 @@ func move(next: Vector2i,force:=false):
 	radius = clip(family,pc)*float(preload("res://native/interface/options.gd").values.range)*.01
 	city.scene.player.camera.far = radius
 	dirty = true
+	if family==0 and center.length_squared()<25: long_view.prefetch()
 	if family==3: return # The connected court shells follow the story graph.
 	var limit := ceili((radius+105.)*.01)
 	var reach := (radius+142.)*(radius+142.)
@@ -287,8 +334,11 @@ func move(next: Vector2i,force:=false):
 	# The 25 hot sectors reuse their existing survey. Only per-instance data
 	# are built here. Distant addresses are spread over later frames.
 	if jump: _build(25,0)
+	if family==0: _dispatch()
 
 func _build(budget: int, usecs: int):
+	# Explicit synchronous drains and immediate jumps supersede an old page.
+	if page: generation += 1
 	var started := Time.get_ticks_usec()
 	var count := 0
 	while count<budget and not pending.is_empty():
@@ -316,7 +366,9 @@ func _process(_delta):
 	long_view.sync(self,cam)
 	var view := cam.get_camera_transform()
 	var projection := cam.get_camera_projection()
-	if not pending.is_empty(): _build(32 if pc else 24,2500)
+	_retire_page(false)
+	if family==0: _dispatch()
+	elif not pending.is_empty(): _build(32 if pc else 24,2500)
 	if not dirty and lens==projection and previous.origin.distance_squared_to(view.origin)<1. \
 			and previous.basis.z.dot(view.basis.z)>.99992 and previous.basis.x.dot(view.basis.x)>.99992:
 		return
@@ -328,6 +380,7 @@ func _process(_delta):
 
 func _select(cam: Camera3D, eye: Vector3):
 	var planes := cam.get_frustum()
+	var forward := -cam.global_basis.z
 	var chosen := {}
 	var range_sq := (radius+76.)*(radius+76.)
 	visible_cells = 0
@@ -336,7 +389,7 @@ func _select(cam: Camera3D, eye: Vector3):
 	for key: Vector2i in residents:
 		var cell: Sector = residents[key]
 		var tile = city.tiles.get(key)
-		cell.switch_roof(tile,eye,pc)
+		if tile or cell.cluster or not cell.low_relay: cell.switch_roof(tile,eye,pc)
 		var d2 := Vector2(eye.x-cell.origin.x,eye.z-cell.origin.z).length_squared()
 		if d2>range_sq: continue
 		var h := 83. if cell.area==8 else 65. if cell.area==9 else 45.
@@ -345,11 +398,9 @@ func _select(cam: Camera3D, eye: Vector3):
 		var outer: bool = not tile and (family!=1 or maxi(offset.x,offset.y)>4)
 		if outer:
 			visible_cells += 1
-			for lot in cell.lots:
-				if not lot.built(): continue
-				visible_lots += 1
-				var anchor := lot.position()+Vector3.UP*lot.extent.y*.72
-				var depth := -cam.global_basis.z.dot(anchor-eye)
+			visible_lots += cell.anchors.size()
+			for anchor in cell.anchors:
+				var depth := forward.dot(anchor-eye)
 				if depth>furthest and depth<radius and not Plan.Business.outside(planes,anchor,Vector3.ZERO):
 					furthest = depth
 		var near_m:=175. if pc else 120.
@@ -450,4 +501,4 @@ func _create(group: int):
 func report() -> Dictionary:
 	return {"family":family,"resident":residents.size(),"pending":pending.size(),
 		"outer":visible_cells,"shells":visible_lots,"far_anchor_m":snappedf(furthest,.1),
-		"peak_build_us":build_peak_us,"uploads":upload_count}
+		"peak_build_us":build_peak_us,"uploads":upload_count,"worker_pages":pages_committed}

@@ -8,6 +8,20 @@ var group:Node3D
 var saved:=[]
 var finishes:=[]
 var survey:Dictionary
+const RELIEF := "res://native/country/relief.res"
+var requested := false
+var active_pages: Array[Vector3i] = []
+var row_template := PackedFloat32Array()
+
+func prefetch():
+	if not requested and not group:
+		requested = ResourceLoader.load_threaded_request(RELIEF)==OK
+
+func _source() -> Mesh:
+	if not requested: return load(RELIEF)
+	requested = false
+	return ResourceLoader.load_threaded_get(RELIEF)
+
 var previous:=Transform3D.IDENTITY
 var extent:=Vector3.ZERO
 var night:=-1.
@@ -31,7 +45,10 @@ func clear(retiring:=false):
 			entry[0].material_override=entry[1]
 	saved.clear()
 	finishes.clear()
+	if requested: _source()
 	survey={}
+	active_pages.clear()
+	row_template.clear()
 	night=-1.
 	rim=Color.TRANSPARENT
 	extent=Vector3.ZERO
@@ -69,8 +86,11 @@ func _deep(stream):
 	group.name="SurveyDepth"
 	group.position=-G.SHIFT[stream.family]
 	stream.add_child(group)
-	var source:Mesh=load("res://native/country/relief.res")
-	survey=source.get_meta("towns")
+	# Retain only this chart's walls and roofs. The country still owns
+	# its complete L3 index, including landmarks, when near its perimeter.
+	var towns:Dictionary=_source().get_meta("towns")
+	for key:Vector3i in towns:
+		if key.x==stream.family: survey[key]=[towns[key][0],towns[key][1]]
 	var walls:ShaderMaterial=finishes[1].duplicate()
 	walls.set_shader_parameter("select_faces",true)
 	finishes.append(walls)
@@ -142,7 +162,7 @@ func _rebuild(cam:Camera3D,family:int,inner:float,limit:float):
 	var planes:=cam.get_frustum()
 	var offset:Vector3=G.SHIFT[family]
 	var q:=G.xz(previous.origin+offset)
-	var bags:=[PackedFloat32Array(),PackedFloat32Array()]
+	var pages:Array[Vector3i]=[]
 	for key:Vector3i in survey:
 		if key.x!=family: continue
 		var c:=Vector2(400*key.y+200,400*key.z+200)
@@ -150,23 +170,51 @@ func _rebuild(cam:Camera3D,family:int,inner:float,limit:float):
 		if d>limit+485. or d<inner-495.: continue
 		# Padding covers travel plus angular hysteresis. Don't cull crowns separately.
 		if Business.outside(planes,Vector3(c.x,45.,c.y)-offset,Vector3(540.,394.,540.)): continue
-		for kind in 2: bags[kind].append_array(survey[key][kind])
-	for i in 2: _upload(group.get_child(i).multimesh,bags[i])
+		pages.append(key)
+	# Camera hysteresis can expire with the same set of survey pages.
+	# Do not upload identical wall and roof buffers on a shallow turn.
+	if pages!=active_pages:
+		active_pages=pages
+		for i in 2:
+			var bag:=PackedFloat32Array()
+			for key in pages: bag.append_array(survey[key][i])
+			_upload(group.get_child(i).multimesh,bag)
 	if road_centre.distance_to(q)<98. and is_equal_approx(road_inner,inner): return
 	road_centre=q
 	road_inner=inner
 	# Fill only surveyed urban blocks, never a large skirt across the coast.
 	var rect:Rect2=G.CITY[family]
 	var lo:=rect.position+Vector2(50.,50.)
-	var ground:=PackedFloat32Array()
-	for x in range(int(lo.x),int(rect.end.x),100):
-		if absf(q.x-x)>limit+170.: continue
+	# A 100 m column has at most two runs in the visible annulus.
+	# Reuse all 15 constant fields instead of allocating thousands of
+	# temporary transform/color records per approach.
+	if row_template.is_empty():
 		for z in range(int(lo.y),int(rect.end.y),100):
-			var d:=q.distance_to(Vector2(x,z))
-			if d>limit+170. or d<inner-100.: continue
-			ground.append_array(PackedFloat32Array([100,0,0,x,0,1,0,offset.y-.14,0,0,100,z,1,1,1,1]))
+			row_template.append_array(PackedFloat32Array([100,0,0,0,0,1,0,offset.y-.14,0,0,100,z,1,1,1,1]))
+	var ground:=PackedFloat32Array()
+	var outer2:=(limit+170.)*(limit+170.)
+	var inner2:=maxf(0.,inner-100.)**2
+	for x in range(int(lo.x),int(rect.end.x),100):
+		var dx:=q.x-x
+		if dx*dx>outer2: continue
+		var half:=sqrt(outer2-dx*dx)
+		var first:=maxi(0,ceili((q.y-half-lo.y)*.01))
+		var end:=mini(row_template.size()/16,1+floori((q.y+half-lo.y)*.01))
+		if first>=end: continue
+		if dx*dx>=inner2:
+			_column(ground,x,first,end)
+		else:
+			half=sqrt(inner2-dx*dx)
+			_column(ground,x,first,mini(end,1+floori((q.y-half-lo.y)*.01)))
+			_column(ground,x,maxi(first,ceili((q.y+half-lo.y)*.01)),end)
 	group.get_child(2).material_override.set_shader_parameter("inner",inner)
 	_upload(group.get_child(2).multimesh,ground)
+
+func _column(ground:PackedFloat32Array,x:int,first:int,end:int):
+	if first>=end: return
+	var start:=ground.size()
+	ground.append_array(row_template.slice(first*16,end*16))
+	for i in range(start+3,ground.size(),16): ground[i]=x
 
 func _upload(mm:MultiMesh,buffer:PackedFloat32Array):
 	var size:=buffer.size()/16
