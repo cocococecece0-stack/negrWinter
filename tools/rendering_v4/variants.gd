@@ -21,6 +21,17 @@ func _initialize():
 		assert("WorldWetness" in names)
 		count+=1
 	assert(count==lib.DOMAINS.size() and count>=35)
+	var skies:={
+		"v4/precipitation":"phase","v4/ribbon":"ion",
+		"wave4/clouds/towers":"placement","wave4/clouds/bank":"deck",
+		"wave4/sky/horizon":"moon_dir"}
+	for path in skies:
+		var atmosphere:Shader=load("res://native/rendering/"+path+".gdshader")
+		var found:=false
+		for param in atmosphere.get_shader_uniform_list():
+			if param.name==skies[path]:found=true
+		assert(found,path)
+	print("WEATHER_PROGRAMS ",skies.size())
 	lib.release()
 	print("VARIANTS_PASS ",count)
 	quit()

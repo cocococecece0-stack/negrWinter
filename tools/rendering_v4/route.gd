@@ -197,8 +197,12 @@ func drive(repeat_run:=false):
 	var stick:=InputEventScreenTouch.new()
 	stick.index=4
 	stick.pressed=true
-	stick.position=touch.overlay.stick_pos-Vector2(0,touch.stick_radius(touch.overlay.size)*.99)
-	assert(touch.handle_touch(stick))
+	# The integrated driving HUD has a separate pedal. Wait for its
+	# layout and require a consumed throttle press, not just a HUD touch.
+	await wait(4)
+	assert(touch.overlay.drive_active)
+	stick.position=touch.overlay.drive_layout.boxes.GAS.get_center()
+	assert(touch.handle_touch(stick) and p.touch_move.y<-.9)
 	for i in (7 if repeat_run else 28):
 		await wait(20 if repeat_run else 5)
 		if not repeat_run and (i+1)%int(arg("stride","1")): continue
@@ -473,7 +477,10 @@ func _run():
 		game.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
 		game.player.viewmodel.hide()
 		game.get_node("MissionHUD").hide()
-		game.get_node("TouchControls").hide()
+		if arg("point") in ["ride","saloon"]:
+			game.get_node("MissionHUD").explore()
+			game.get_node("TouchControls").show()
+		else:game.get_node("TouchControls").hide()
 		attach()
 		for point in arg("point","north").split(","):
 			if point in ["ride","saloon"]:

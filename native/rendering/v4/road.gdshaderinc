@@ -64,12 +64,23 @@ if(rv_road_contact && rv_near>0. && rv_top>.01) {
 	AO *= 1.-rv_contact*.36*rv_near;
 	ALBEDO *= 1.-rv_contact*.115*rv_near;
 }
-if(rv_pool*rv_air.y*rv_near>.04) {
+// Gradients must be evaluated outside the divergent puddle branch.
+// Widen the crest by a pixel then suppress subpixel impacts at grazing angles.
+float rv_span=length(fwidth(rv_p.xz));
+float rv_arrival=rv_pool*rv_air.y*rv_near*(1.-smoothstep(.013,.069,rv_span));
+if(rv_arrival>.028) {
 	vec2 rv_uv=rv_p.xz*2.37;
-	float rv_clock=rv_seconds*1.58+rv_seed(floor(rv_uv));
-	vec2 rv_d=fract(rv_uv)-.5+.18*(vec2(rv_seed(floor(rv_uv)+13.),rv_seed(floor(rv_uv)+7.))-.5);
-	float rv_r=length(rv_d);
+	vec2 rv_grid=floor(rv_uv);
+	float rv_clock=rv_seconds*1.58+rv_seed(rv_grid);
 	float rv_tick=fract(rv_clock);
-	float rv_wave=rv_r-rv_tick*.375;
-	NORMAL_MAP.xy+=rv_d*exp(-rv_wave*rv_wave*540.)*.146*(1.-rv_tick)*rv_air.y*rv_pool*rv_near;
+	vec2 rv_center=vec2(rv_seed(rv_grid+13.),rv_seed(rv_grid+7.));
+	rv_center=fract(rv_center+floor(rv_clock)*vec2(.317,.687));
+	vec2 rv_d=fract(rv_uv)-.5+.26*(rv_center-.5);
+	rv_d-=clamp(WindVector,vec2(-15.),vec2(15.))*(.002*rv_tick);
+	float rv_r=length(rv_d);
+	float rv_wave=(rv_r-.314*sqrt(rv_tick))/(.031+.81*rv_span);
+	float rv_crest=rv_wave*exp(-rv_wave*rv_wave);
+	float rv_arc=smoothstep(.0,.07,rv_tick)*(1.-rv_tick);
+	NORMAL_MAP.xy+=rv_d/max(.009,rv_r)*rv_crest*.31*rv_arc*rv_arrival;
+	ROUGHNESS+=.092*abs(rv_crest)*rv_arc*rv_arrival;
 }

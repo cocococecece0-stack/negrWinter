@@ -183,7 +183,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var cloud_height:=deck_level()
 	var mountain:bool=source.region!=""
 	var deck:=smoothstep(cloud_height-92.,cloud_height-18.,eye.y) if mountain else 0.
-	var low_lid:=(.21+.66*smoothstep(.37,.93,air.x))*(1.-.48*air.z)
+	var low_lid:=(.21+.66*smoothstep(.37,.93,air.x))*smoothstep(.17,.39,air.x)*(1.-.48*air.z)
 	var shelf:=0.
 	var pulse:=0.
 	if not custom and photo.is_empty():
