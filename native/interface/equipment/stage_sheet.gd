@@ -177,7 +177,8 @@ func unlease():
 		if is_instance_valid(item[0]):item[0].visible=item[1]
 	hidden_nodes.clear()
 	if is_instance_valid(camera):
-		camera.free()
+		# The parent can already be removing its children during scene teardown.
+		camera.queue_free()
 		camera=null
 	if is_instance_valid(motion):motion.release_camera(LEASE)
 	if is_instance_valid(prior) and prior.is_inside_tree():prior.make_current()
