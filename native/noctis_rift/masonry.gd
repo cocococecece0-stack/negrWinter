@@ -178,6 +178,7 @@ static func tower_shell()->ArrayMesh:
 		if s<0:
 			m.taper(p+Vector3.UP*13.,11.,20.5,.1,TILE,M.ROOF,4)
 		else:
-			m.taper(p+Vector3.UP*13.,8.,14.,10.,COPPER,M.METAL)
-			m.taper(p+Vector3.UP*21.,4.,10.,1.,COPPER,M.METAL)
+			m.pose.origin=p
+			preload("cupola.gd").build(m,false)
+			m.pose=Transform3D.IDENTITY
 	return m.bake()

@@ -93,7 +93,17 @@ static func lantern(body: Node3D):
 		m.box(Vector3(0,44.65,13.86),Vector3(28.,.46,.85),M.ASHLAR)
 		for s: int in [-1,1]:
 			m.beam(Vector3(11.85*s,32,11.85),Vector3(0,43.5,11.85),1.11,1.4,M.ASHLAR,M.STONE)
-			for j in 4: m.panel(Vector3(5.87*s,8.+j*9.,13.18),2.57,5.6,M.PANES[1],M.GLASS)
+			for j in 4:
+				var p0:=Vector3(5.87*s,6.12+j*9.,13.13)
+				var shaft:=Vector3.UP*5.78
+				var x:=Vector3.RIGHT*1.51
+				var crown:=p0+Vector3.UP*7.97
+				var dye:=Color("90503d") if j%2 else Color("b77a49")
+				m.face(p0-x,p0+x,p0+x+shaft,p0-x+shaft,dye,M.GLASS)
+				m.face(p0-x+shaft,p0+x+shaft,crown+x*.04,crown-x*.04,dye,M.GLASS)
+				m.strip(p0+Vector3.BACK*.07,crown+Vector3.BACK*.07,.38,Vector3.BACK,M.IRON)
+				for u:int in [-1,1]:
+					m.strip(p0+shaft+x*u,crown,.56,Vector3.BACK,M.ASHLAR,M.STONE)
 	preload("res://native/world/streets/choir.gd").soundboard(m,true)
 	m.cluster(body,"LanternProfile",[body.get_node("BellLantern")],118.,0.)
 
@@ -106,11 +116,7 @@ static func chapter(body: Node3D, side: int):
 			m.face(Vector3(-15*s,13.5,15*s),Vector3(15*s,13.5,15*s),Vector3(.06*s,24.,15*s),Vector3(-.06*s,24.,15*s),M.BASALT,M.STONE)
 			m.wheel(Vector3(0,17.8,15.1*s),3.72,.66,M.BRONZE,M.METAL,10)
 	else:
-		for j in 3:
-			var a := j*PI/6.
-			var b := (j+1)*PI/6.
-			m.taper(Vector3.UP*(13.5+sin(a)*11.),(sin(b)-sin(a))*11.,13.7*cos(a),maxf(.05,13.7*cos(b)),M.SLATE if j%2 else M.BASALT,M.METAL,10)
-		m.taper(Vector3.UP*24.,5.4,2.03,.04,M.BRONZE,M.METAL,6)
+		preload("res://native/noctis_rift/cupola.gd").build(m,false)
 	for s: int in [-1,1]:
 		apsides(m,s,archive,true)
 		# Follow the actual suspended walkway, never bridge a missing span.
