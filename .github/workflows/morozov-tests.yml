@@ -8,12 +8,20 @@ on:
       - 'native/morozov_*.gdshader'
       - 'native/morozov_*.tscn'
       - 'native/coupe_model.gd'
+      - 'native/environment/**'
+      - 'native/flight/**'
+      - 'native/mobile/**'
+      - 'native/core/**'
+      - 'native/interface/**'
+      - 'native/life/**'
+      - 'native/campaign/**'
+      - 'native/transport/**'
       - 'native/tests/**'
       - 'tools/four_city_qa/**'
       - '.github/workflows/morozov-tests.yml'
   pull_request:
-    branches: [main]
-    paths: ['native/aurelia*.gd*', 'native/morozov_*', 'native/tests/**', '.github/workflows/morozov-tests.yml']
+    branches: [main, work/dot-ref-art-integrated, work/dot-wave7-hud-integrated]
+    paths: ['native/aurelia*.gd*', 'native/morozov_*', 'native/environment/**', 'native/flight/**', 'native/mobile/**', 'native/core/**', 'native/tests/**', '.github/workflows/morozov-tests.yml']
   workflow_dispatch:
     inputs:
       capture:
@@ -57,7 +65,7 @@ jobs:
           bash tools/four_city_qa/regress.sh
       - name: Verify save recovery, mission, touch route and replay
         if: github.ref_name != 'work/four-city-integrated-qa-v1'
-        run: python3 tools/release/gate.py full --only '^test_(world_state|morozov_scene|morozov_presentation|morozov_route|morozov_resume|morozov_districts|aurelia|aurelia_venues|aurelia_visitors|xinhai|xinhai_ports|xinhai_line|morozov_atlas)$'
+        run: python3 tools/release/gate.py full --only '^test_(world_state|climate|fronts|front_rewind|morozov_scene|morozov_presentation|morozov_route|morozov_resume|morozov_districts|aurelia|aurelia_venues|aurelia_visitors|xinhai|xinhai_ports|xinhai_line|morozov_atlas)$'
       - uses: actions/upload-artifact@v4
         if: always() && github.ref_name != 'work/four-city-integrated-qa-v1'
         with:
