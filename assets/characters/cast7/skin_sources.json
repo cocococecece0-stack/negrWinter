@@ -1,0 +1,77 @@
+{
+  "pack": {
+    "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "catalog": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "sha256": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
+    "author": "MakeHuman system artists, Data Collection AB, Joel Palmius, Jonas Hauquier",
+    "selection": "All indexed subdirectories except the two following patterns"
+  },
+  "license": "CC0-1.0",
+  "textures": {
+    "courier": {
+      "member": "skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
+      "source": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+      "license_member": "skins/young_caucasian_male/young_caucasian_male.mhmat",
+      "license_sha256": "6eda60b07ff2afbde078a2535ef3913593d84e9de92b2eb76c30f396a181fe2e",
+      "outputs": {
+        "courier": "a70a966302b0ab549ee3793326af1c0645eaeeb647f6668a46d5cc5d36dfdd5b",
+        "courier_gl": "4e755317437bac115e494705c5fb8c6ba5de4e97c02ef5a45e4d7663439c2111",
+        "courier_orm": "ed5d7691927f90181989695d02d05f1eedadba0b0436f5f5141016af49816ba6"
+      },
+      "outer": "human_v3/maps/skin5.jpg",
+      "outer_sha256": "ce2152eb6b3012637602bf9dd70d4e8784701c00d4f756def214622c6d777b2d"
+    },
+    "north12": {
+      "member": "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
+      "source": "b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc",
+      "license_member": "skins/young_caucasian_female/young_caucasian_female.mhmat",
+      "license_sha256": "0bdea7786201f0b1132a24088336a97496ccdc54e9984db65d253a6a6d66f24f",
+      "outputs": {
+        "north12": "9d495c9bb98b617495f2dad3c1dcb4ce3a3aabf64728e2a3ab243ab1c5286847",
+        "north12_gl": "e402db254e2715e6e8cc03339e109a8d7680b7a0ef1d1da94e7e98e74b43509c",
+        "north12_orm": "d1b24b23374f21914aaeb52ed12c35687e0965b9ea319153c3889903db706dc0"
+      },
+      "outer": "characters/hero_v4/skin6/north12.jpg",
+      "outer_sha256": "74645fc66fd9563bb12e3ec8a2ed25eacf0e5c5a22b6edc7775f89698bbc20e2"
+    },
+    "gallery": {
+      "member": "skins/young_african_female/young_darkskinned_female_diffuse.png",
+      "source": "96aa4a96b247fc90d371587bb88e6ae3bfc77e83f5126f17e6bbb713aa200470",
+      "license_member": "skins/young_african_female/young_african_female.mhmat",
+      "license_sha256": "f7e0726cb1c4f1f3dd23e5143f2d91a7c69ddd782a8b1de153a36e1549028b5c",
+      "outputs": {
+        "gallery": "810cd90614a9f16926e9c8cd12872f49eee0f539f2a2e2a775487ee0faf22f53",
+        "gallery_gl": "7b7f658932b2002576c46a1df5ca4ad5d38d1852172403625b5d1576e907bd65",
+        "gallery_orm": "cb09b1d35278cad4ca4541f2123d4bb691c190135f355bbe034ee21559f8b3ee"
+      },
+      "outer": "characters/hero_v4/skin6/gallery.jpg",
+      "outer_sha256": "d42e11ec48457ce8fec6bc49d81f75da5711638362730bf420482fc167604f8c"
+    },
+    "dispatch": {
+      "member": "skins/young_asian_female/young_lightskinned_female_diffuse3.png",
+      "source": "1d82f782b7d2da732229633bd2d14754d873fff53cdb1d088977bcf67ae19dde",
+      "license_member": "skins/young_asian_female/young_asian_female.mhmat",
+      "license_sha256": "2baeded5fdfd31acc187e83b278f9c4e4cbb59a7ffedf50ebcffcc44e4eab220",
+      "outputs": {
+        "dispatch": "fa8a2166cf96abf5b997e891525c5703938a044017e28a92d6773004b3880ce6",
+        "dispatch_gl": "64275244bc0b26b26cb9026ce0ecfa5e3543039062958718978ab98bb00526b5",
+        "dispatch_orm": "ea77ee32f08fa05b66f3bef045405b8d8ee6b36b47708363ab97e18e91471130"
+      },
+      "outer": "human_v3/maps/skin1.jpg",
+      "outer_sha256": "719f17e0fdd4dfda30f538256d7d8dd82517cfc589dcada43616867f9ef497e4"
+    },
+    "archive": {
+      "member": "skins/young_caucasian_female2/young_lightskinned_female_diffuse2.png",
+      "source": "8d1fb3ceedf142fad32a3504eca1feb4539aecca6de66acde1514b9a61fc7ba0",
+      "license_member": "skins/young_caucasian_female2/young_caucasian_female2.mhmat",
+      "license_sha256": "8934dd8d8f3beccc1b212c12116a88b3a88d6265e0a5c8fe42eb62e3fb281ab6",
+      "outputs": {
+        "archive": "f6028382a4c432ac6a90f179b2cd07aa4024f977b78a8e803e05ad2a19db598a",
+        "archive_gl": "71ade23541e0bb4f44be73a8edff0ad095a784d9ec76dfb67a5c50228b6d7ef2",
+        "archive_orm": "c36d3800fd4f867d37511bc38e61cdbb85e4f5018a0bdf0c83f435a60b103245"
+      },
+      "outer": "characters/hero_v4/skin6/archive.jpg",
+      "outer_sha256": "700d50ebc1ce7c52ced0041b656b63934fc046510f5b905eecff63ddb9d1b1f8"
+    }
+  }
+}
