@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_never,fog_disabled,shadows_disabled;
 uniform sampler2D detail: repeat_enable,filter_linear_mipmap;
+// Existing CC0 pure-sky panorama (see assets/environment_sky/SOURCES.md).
+uniform sampler2D coastal_sky: source_color,repeat_enable,filter_linear_mipmap;
 uniform vec3 apex:source_color;
 uniform vec3 rim:source_color;
 uniform vec3 sun;
@@ -188,6 +190,41 @@ void fragment(){
 	float curtain=.68+.31*mid+.16*high_air;
 	float trail=exp(-abs(arc-.717)*24.)*(1.-smoothstep(.711,.722,arc));
 	sky+=optics.y*curtain*(.55*bow(arc,.741,-1.)+.207*bow(arc,.884,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
+	// The same directional sky dome shows the licensed panorama in fair
+	// daylight. All other weather and optical effects keep their original
+	// animated procedural appearance. Air origin never pins it to camera UV.
+	float fair=smoothstep(.14,.28,disc.y)*(1.-weather.y)
+	          *(1.-smoothstep(.36,.65,weather.x))*(1.-smoothstep(.21,.43,weather.z))
+	          *(1.-high)*(1.-immersion)*(1.-lock)*(1.-chrono)
+	          *(1.-max(max(rare.x,rare.y),max(optics.x,optics.y)))
+	          *(1.-max(front.x,front.y));
+	float plate_weight=fair*smoothstep(.012,.13,alt)*smoothstep(.067,.23,radius);
+	if(plate_weight>.001){
+		// Equirectangular coordinates. Align the diffuse, baked solar glow
+		// with the live sun at azimuth and elevation, leaving the actual
+		// procedural solar disc untouched. A minute angular wind drift adds
+		// motion without shifting the baked glow out from behind that disc.
+		float heading=atan(d.z,d.x+1e-6)-atan(disc.z,disc.x+1e-6);
+		float travel=.003*sin(moment*.012)+.004*sin(dot(drift,vec2(12.,7.)));
+		float solar_alt=clamp(asin(clamp(disc.y,.001,.999))*(2./PI),.09,.94);
+		float elev=asin(clamp(d.y,0.,1.))*(2./PI);
+		float photographed=mix(elev*.524/solar_alt,
+		                       .524+(elev-solar_alt)*.476/(1.-solar_alt),
+		                       step(solar_alt,elev));
+		vec2 sky_uv=vec2(heading/TAU+.601+travel,.5-.5*photographed);
+		vec3 plate=textureLod(coastal_sky,sky_uv,.12).rgb;
+		// The shipped RGB bake intentionally desaturates the source photo.
+		// Restore the cold sky chroma without replacing the photo's cloud
+		// shading by a thresholded silhouette. Respect both colour pipelines.
+		vec3 perceptual=OUTPUT_IS_SRGB?plate:pow(max(plate,vec3(0.)),vec3(1./2.2));
+		float luminance=dot(perceptual,vec3(.2126,.7152,.0722));
+		float blue_chroma=smoothstep(.024,.086,perceptual.b-perceptual.r);
+		float ice_light=smoothstep(.74,.93,luminance)*(1.-.65*blue_chroma);
+		vec3 filter_colour=mix(vec3(.49,.79,1.06),vec3(.99,.995,1.015),ice_light);
+		if(!OUTPUT_IS_SRGB) filter_colour=pow(filter_colour,vec3(2.2));
+		plate*=filter_colour;
+		sky=mix(sky,plate,plate_weight*.97);
+	}
 	// Only the sky radiance changes. Never draw in front of the terrain.
 	vec3 airglow=mix(vec3(.94,.534,.25),vec3(1.,.728,.36),toward);
 	sky=mix(sky,airglow,high*dusk*exp(-alt*4.4)*(.34+.29*toward));
