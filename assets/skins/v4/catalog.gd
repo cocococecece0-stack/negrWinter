@@ -1,5 +1,6 @@
 extends Resource
 ## Visual-only candidate factory. Each attachment shares its owner's skeleton.
+const FollowThrough = preload("res://native/human_v3/follow_through.gd")
 const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
 const SKINS = "res://assets/skins/v4/"
 const BODY = "res://assets/characters/hero_v4/"
@@ -24,9 +25,24 @@ func resolve(key: String, changes := {}) -> Dictionary:
 	if key=="monsoon": plan.erase("visor")
 	return plan
 
-func _fabric(finish: StandardMaterial3D) -> Material:
+# Immutable accessory swatches. A weak value cannot pin a departed actor's
+# mesh or maps. The bounded keys are the authored names and thread colours.
+var swatches: Dictionary = {}
+const FINISH := {
+	"Oilskin":Vector2(.53,.31), "Utility":Vector2(.73,.25),
+	"Binding6":Vector2(.69,.25), "Braid":Vector2(.81,.23),
+	"Webbing":Vector2(.75,.24), "Field":Vector2(.84,.22),
+	"Fold":Vector2(.90,.19), "KnitScarf":Vector2(.92,.17),
+	"KnitCap":Vector2(.94,.18), "Wool":Vector2(.95,.16)
+}
+
+func _fabric(finish: StandardMaterial3D, hood: bool=false) -> Material:
 	var name: String=finish.resource_name
 	if name in DRAPE or name in ["Wool","KnitCap","KnitScarf","Webbing"]:
+		var cache_key := name+finish.albedo_color.to_html()+("hood" if hood else "")
+		if swatches.has(cache_key):
+			var retained:Material=swatches[cache_key].get_ref()
+			if retained:return retained
 		var textile:=ShaderMaterial.new()
 		textile.shader=preload("res://native/human_v3/accessory_fabric.gdshader")
 		for k in {"weave":"trim","fibres":"trim_gl","orm":"trim_orm"}:
@@ -38,6 +54,12 @@ func _fabric(finish: StandardMaterial3D) -> Material:
 		textile.set_shader_parameter("threads",Vector2(52,34) if name=="KnitCap" else Vector2(42,78) if name=="Webbing" else Vector2(36,38))
 		textile.set_shader_parameter("knit",.18 if name in DRAPE and name not in ["Fold","Wrap"] else .5 if name=="Webbing" else 1.)
 		textile.set_shader_parameter("grain_scale",2.8)
+		textile.set_shader_parameter("millinery",hood or name=="KnitCap")
+		if hood:
+			textile.set_shader_parameter("knit",.61)
+		textile.set_shader_parameter("response",FINISH.get(name,Vector2(.87,.20)))
+		textile.set_shader_parameter("facing",name in ["Binding6","Field","Oilskin","Braid","Utility"])
+		swatches[cache_key]=weakref(textile)
 		return textile
 	var mat = finish.duplicate()
 	mat.albedo_texture = load(MAPS+"trim.jpg")
@@ -64,12 +86,16 @@ func _dress(piece: MeshInstance3D, atlas: ShaderMaterial, tier: String):
 		if finish.resource_name=="Wardrobe":
 			piece.set_surface_override_material(s,atlas)
 		elif tier!="far" and (finish.resource_name in DRAPE or finish.resource_name in ["Canvas","Wool","Outer","Twill","Binding","Heather","KnitCap","KnitScarf","Webbing","RainShell","Welt"]):
-			piece.set_surface_override_material(s,_fabric(finish))
+			piece.set_surface_override_material(s,_fabric(finish,piece.name==&"Brim" and finish.resource_name=="KnitScarf"))
 
 func _add_piece(skeleton: Skeleton3D, path: String, atlas: ShaderMaterial, tier: String):
 	var donor = load(path+".glb").instantiate()
 	for piece in donor.find_children("*","MeshInstance3D",true,false):
 		_dress(piece,atlas,tier)
+		# The existing transfer reparents just the meshes. Install after that
+		# transfer, once per live rig. Inventory previews have no driver.
+		if tier!="far" and piece.name==&"Gloves":
+			piece.tree_entered.connect(FollowThrough.install.bind(weakref(piece)),CONNECT_DEFERRED)
 		piece.owner=null
 		piece.get_parent().remove_child(piece)
 		skeleton.add_child(piece)
