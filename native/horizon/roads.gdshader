@@ -3,11 +3,14 @@ render_mode shadows_disabled, specular_disabled;
 global uniform vec4 world_film;
 uniform sampler2D paving : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int region;
+uniform float inner = 0.;
 varying vec2 offset;
 varying vec2 world;
 void vertex() {
 	world = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
 	offset = world-MODEL_MATRIX[3].xz;
+	bool owned=inner>0. && length(MODEL_MATRIX[3].xz-CAMERA_POSITION_WORLD.xz)<=inner;
+	POSITION=owned ? vec4(-2.,-2.,-2.,1.) : PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.);
 }
 void fragment(){
 	vec2 span = max(vec2(.15), fwidth(offset));

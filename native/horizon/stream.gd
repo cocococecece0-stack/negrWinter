@@ -191,6 +191,7 @@ class Sector:
 			for roof in geometry: roof.visible = not low
 			simple = low
 
+var long_view=preload("long_view.gd").new()
 var city
 var family := -1
 var radius := 0.
@@ -223,6 +224,7 @@ static func clip(f: int, desktop: bool) -> float:
 	return DESKTOP[f] if desktop else MOBILE[f]
 
 func _unload():
+	long_view.clear()
 	for batch in batches.values(): batch.free()
 	batches.clear()
 	skin = null
@@ -238,6 +240,7 @@ func _unload():
 	serviced = 0
 
 func _exit_tree():
+	long_view.clear(true)
 	city = null
 
 func _valid(key: Vector2i) -> bool:
@@ -299,7 +302,10 @@ func _process(_delta):
 	if family==1 and not city.chapter or family==2 and not city.line: return
 	var closed: bool = (family==1 and city.chapter.skyline.sealed) or (family==2 and city.line.view.interior)
 	if visible==closed: visible = not closed
-	if closed: return
+	if closed:
+		long_view.restore()
+		return
+	long_view.sync(self,cam)
 	var view := cam.get_camera_transform()
 	var projection := cam.get_camera_projection()
 	if not pending.is_empty(): _build(32 if pc else 24,2500)
