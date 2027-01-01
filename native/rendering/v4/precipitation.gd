@@ -16,11 +16,19 @@ var softness:=0.
 var travel:=Vector3.ZERO
 var ceiling:=false
 var query_count:=0
+var handheld:=false
+var default_grade:=0
+var last_grade:=-1
+const Options=preload("res://native/interface/options.gd")
+const Profile=preload("res://native/morozov_visual_profile.gd")
+const Quality=preload("res://native/quality.gd")
 
 func build(ultra:bool):
 	name="Windborne"
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	capacity=3456 if ultra else 1792
+	handheld=not ultra and Profile.mobile()
+	if handheld:default_grade=Profile.selected()
 	var mesh:=MultiMesh.new()
 	mesh.transform_format=MultiMesh.TRANSFORM_3D
 	mesh.use_custom_data=true
@@ -31,9 +39,20 @@ func build(ultra:bool):
 	# not remove the close or the background layer in a light shower.
 	var random:=RandomNumberGenerator.new()
 	random.seed=401119
+	# One server upload instead of two calls per drop at each world entry.
+	# Twelve floats (3x4 identity), then four custom floats. Preserve seed order.
+	var stream:=PackedFloat32Array()
+	stream.resize(capacity*16)
 	for j in capacity:
-		mesh.set_instance_transform(j,Transform3D.IDENTITY)
-		mesh.set_instance_custom_data(j,Color(random.randf(),random.randf(),random.randf(),float(j%16)+random.randf()*.997))
+		var base:=j*16
+		stream[base]=1.
+		stream[base+5]=1.
+		stream[base+10]=1.
+		stream[base+12]=random.randf()
+		stream[base+13]=random.randf()
+		stream[base+14]=random.randf()
+		stream[base+15]=float(j%16)+random.randf()*.997
+	mesh.buffer=stream
 	mesh.visible_instance_count=0
 	multimesh=mesh
 	var mat:=ShaderMaterial.new()
@@ -89,8 +108,9 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 	if eye.distance_squared_to(previous)>3600.:
 		clear_field()
 		previous=eye
-	visible=true
-	set_physics_process(true)
+	if not visible:
+		show()
+		set_physics_process(true)
 	global_position=eye
 	var closed:bool=d.fx.hold
 	if not d.photo.token and not get_tree().paused:
@@ -104,14 +124,23 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 			turbulence+=step
 			var draft:Vector2=d.light.wind
 			var speed:=lerpf(10.+7.*rain,1.18+1.67*snow,snow/maxf(.001,rain+snow))
-			bearing=Vector3(draft.x,0.,draft.y)*lerpf(.55,.89,snow)*(1.+.18*m.gust)
+			bearing=Vector3(draft.x,0.,draft.y)*lerpf(.72,.89,snow)*(1.+.22*m.gust)
 			bearing.y=lerpf(-speed,3.6,lift)
 			bearing*=smoothstep(.0,.127,1.-release)
 			drops+=bearing*step
 	previous=eye
 	suspended=closed
 	var mat:ShaderMaterial=material_override
-	multimesh.visible_instance_count=16*ceili(float(capacity/16)*smoothstep(.0,.98,amount)*.89+float(capacity/16)*.11)
+	var grade:int=Options.values.quality if handheld else Quality.ULTRA
+	if grade<0:grade=default_grade
+	if grade!=last_grade:
+		# Keep individual near drops. Limit the screen area of transparent
+		# distant sprays, not the reach of the storm or the world camera.
+		mat.set_shader_parameter("footprint",1. if grade==Quality.ULTRA else (.72 if grade==Quality.FAST else .84))
+		last_grade=grade
+	var budget:=capacity if grade!=Quality.FAST else 3*capacity/4
+	var count:=16*ceili(float(budget/16)*(.11+.89*smoothstep(.0,.98,amount)))
+	if multimesh.visible_instance_count!=count:multimesh.visible_instance_count=count
 	var glazing:float=(1.-smoothstep(-2.4,.6,m.temp))*rain*(1.-smoothstep(.10,.36,snow))
 	mat.set_shader_parameter("glazing",glazing)
 	mat.set_shader_parameter("air",Vector4(rain,snow,amount,m.gust))
