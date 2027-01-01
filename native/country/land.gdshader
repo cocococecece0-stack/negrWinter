@@ -89,6 +89,11 @@ void fragment(){
 	vec3 rock_tint=mix(vec3(.85,.92,1.01),vec3(.57,.64,.75),east);
 	vec3 base=mix(mossy,bank*rock_tint,rock);
 	vec3 ice=mix(snow*.85,vec3(.63,.68,.73),.29);
+	// Salt spray and vegetation interrupt the snow on the sheltered bank.
+	float bay=1.-smoothstep(220.,430.,length(q-vec2(-1920.,6588.)));
+	float spray=1.-smoothstep(-32.4,-25.2,pos.y+fold.y*.78);
+	pack*=1.-bay*clamp(.36+.51*spray+.22*COLOR.b-.14*fold.z,0.,.98);
+	base=mix(base,bank*vec3(.51,.58,.62),bay*spray*(.54+.24*fold.x));
 	// Cross fade microrelief before the low-cost, three-scan far tier.
 	float near_weight=1.-smoothstep(44.,128.,length(VERTEX));
 	vec3 arm=vec3(.98,.82,0.);

@@ -128,7 +128,12 @@ func build():
 		shader.set_shader_parameter("snow",0. if yard else 1.)
 	var bounds := BoxShape3D.new()
 	bounds.size = Vector3(2.22,2.47,4.88)
-	for i in (1 if yard or coach else 2):
+	var count:=1 if yard or coach else maxi(2,models.size())
+	while speed.size()<count:
+		speed.append(0.)
+		spin.append(0.)
+		flags.append(-1)
+	for i in count:
 		var van := MeshInstance3D.new()
 		van.mesh = near
 		van.name = "Delivery%d"%i
@@ -176,11 +181,11 @@ func _hide():
 		hulls[i].collision_layer = 0
 		voices[i].silence()
 
-func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: float, wet := false):
+func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: float, wet := false, sight := LIMIT):
 	var van := vans[i]
 	var d := p.distance_squared_to(eye)
 	spin[i] = fposmod(spin[i]+step/(.4277 if bodies.is_empty() else bodies[i].radius),TAU)
-	van.visible = d<LIMIT*LIMIT
+	van.visible = d<sight*sight
 	var collidable := d<20.*20.
 	if collidable != (hulls[i].collision_layer!=0):
 		hulls[i].collision_layer = int(collidable)

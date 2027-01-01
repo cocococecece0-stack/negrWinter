@@ -273,7 +273,7 @@ func interact_aimed() -> bool:
 	if driver: return driver.leave()
 	if zone_action(aimed_id(),"inspect"): return true
 	var yards=get_parent().get_node_or_null("Districts")
-	if yards and (yards.country.rail.interact() or yards.country.sites.use()): return true
+	if yards and (yards.country.rail.interact() or yards.country.sites.use() or yards.country.use_radio()): return true
 	var manager=get_parent().get_node_or_null("Districts")
 	if manager and manager.country.near_car():
 		manager.country.tour.board()

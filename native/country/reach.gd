@@ -72,6 +72,7 @@ func _materials():
 	water.mesh=G.data.get_meta("water")
 	var sea:=ShaderMaterial.new()
 	sea.shader=load("res://native/country/sea.gdshader")
+	sea.set_shader_parameter("origin",G.WORLD.get_center())
 	sea.set_shader_parameter("relief",land.get_shader_parameter("basalt_n"))
 	var depths:=Image.create_from_data(2401,2401,false,Image.FORMAT_R8,G.data.get_meta("depth"))
 	sea.set_shader_parameter("bed",ImageTexture.create_from_image(depths))
@@ -222,6 +223,15 @@ func tick(dt:float) -> bool:
 	var player=city.scene.player
 	if driving(): tour.drive(dt)
 	rail.update(self,current(),dt)
+	# Same parent and chart transform as the parked or occupied GT.
+	if preload("coast_traffic.gd").NEAR.has_point(G.xz(current())):
+		if not coast_traffic:
+			coast_traffic=preload("coast_traffic.gd").new()
+			add_child(coast_traffic)
+		coast_traffic.advance(dt,current(),tour,wet>.15)
+	elif coast_traffic:
+		coast_traffic.retire()
+		coast_traffic=null
 	var p:=current()
 	var q:=G.xz(p)
 	blocked=""
@@ -326,9 +336,34 @@ func resume(row):
 	snapshot()
 
 var tour
+var coast_traffic
 func driving() -> bool: return tour!=null and tour.riding
 func near_car() -> bool:
 	return tour!=null and tour.visible and not tour.riding and current().distance_to(tour.position)<3.25 and city.scene.player.is_physics_processing()
+
+const Crossing=preload("salt_bridge.gd")
+
+# A physical way to initiate the existing radio introduction. Later
+# conversations remain in the phone. The ledger owns discovery and reload.
+func at_radio()->bool:
+	if not outside or driving() or near_car() or rail.riding or frame!=0:return false
+	var player=city.scene.player
+	if player.flight.enabled or not player.is_physics_processing():return false
+	var delta_p:=current()-Crossing.radio()
+	if delta_p.length_squared()>6.25:return false
+	var side:=Crossing.right(Crossing.STOP)
+	if delta_p.dot(side)>-.36:return false
+	var sight:Vector3=Crossing.radio()-player.camera.global_position
+	if -player.camera.global_basis.z.dot(sight.normalized())<.79:return false
+	var provider=city.scene.get_node_or_null("CausalWorld/Neighborhood")
+	return provider!=null and provider.life.event("nikita","meet").is_empty()
+
+func use_radio()->bool:
+	if not at_radio():return false
+	var reply:String=city.scene.get_node("CausalWorld/Neighborhood").use(Crossing.AXIS)
+	if reply.is_empty():return false
+	city.scene.player.life.notify("Никита · "+reply,5.8)
+	return true
 
 func _vehicle():
 	if not tour:

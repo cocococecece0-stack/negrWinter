@@ -38,6 +38,7 @@ void fragment(){
 	vec2 n;
 	vec3 base,ar;
 	float pool=0.;
+	float salt_bridge=0.;
 	vec3 snow_color=vec3(.48,.53,.56);
 	// Broader density and crown wear use a rotated aerial scan rather
 	// than copying the road strip down its length.
@@ -53,6 +54,10 @@ void fragment(){
 		ar=texture(street_arm,t).rgb;
 		n=texture(street_n,t).rg;
 		if(code==1.){
+			// Chart-independent metres along the Salt Bridge approach. The fade
+			// crosses tile boundaries; other roads keep their existing finish.
+			vec2 reach=abs(pos.xz-vec2(-1885.,6535.));
+			salt_bridge=(1.-smoothstep(37.,82.,reach.x))*(1.-smoothstep(193.,257.,reach.y));
 			float lane=abs(UV.x-6.);
 			float width=.056+min(.23,fwidth(UV.x));
 			float band=(1.-smoothstep(.04,width,abs(lane-5.38)))+(1.-smoothstep(.04,width,lane))*step(.45,fract(UV.y/7.));
@@ -91,8 +96,52 @@ void fragment(){
 			base=mix(base*(1.-.17*repair-.35*bitumen),grit,edge*.87)*(1.-pool*.24);
 			pool=clamp(pool+.34*bitumen,0.,.85);
 			float scuff=clamp(.45+.54*ar.g-.25*tyre-.38*(1.-coarse)-.63*repair,0.,1.);
-			base=mix(base,vec3(.59,.54,.4),band*scuff);
+			vec3 paint=vec3(.59,.54,.4);
+			if(salt_bridge>0.){
+				// Tar between stones stays blue-grey; the ochre is confined to
+				// the unwashed gutter. Reuse the actual aggregate and drift scans.
+				float stone=dot(base,vec3(.21,.72,.07));
+				vec3 tar=mix(base,stone*vec3(.92,.99,1.05),.81);
+				float grain=(grit.g-grit.r)*.26+(coarse-.83)*.09;
+				float grit_line=smoothstep(4.65,5.89,lane+.49*(stain-.5));
+				tar*=clamp(.93+.14*stain+.26*grain+.075*tyre*(stain-.46),.82,1.12);
+				vec3 shoulder=mix(tar,grit*vec3(.93,.84,.68),.31+.24*stain);
+				base=mix(base,mix(tar,shoulder,grit_line),salt_bridge);
+				// Thin weathered edge paint and intermittent warm centre paint.
+				// Integrate width over one pixel instead of widening distant lines.
+				float px=max(footprint.x,.004);
+				vec2 lines=vec2(lane-5.38,lane);
+				vec2 coverage=clamp((lines+.5*px+vec2(.057,.066))/px,vec2(0.),vec2(1.))
+				            -clamp((lines+.5*px-vec2(.057,.066))/px,vec2(0.),vec2(1.));
+				// A dashed line loses its edges beyond the resolution limit.
+				float along_px=clamp(footprint.y/7.,.001,.5);
+				float duty=.55;
+				float dash=mix(1.-smoothstep(duty*.5-along_px*.5,duty*.5+along_px*.5,
+				             abs(fract(UV.y/7.-.225)-.5)),duty,smoothstep(.15,.5,along_px));
+				float intact=clamp(.52+.45*stain+.26*coarse-.42*repair-.12*tyre,.22,.94);
+				band=mix(band,coverage.x+coverage.y*dash,salt_bridge);
+				scuff=mix(scuff,intact,salt_bridge);
+				paint=mix(paint,mix(vec3(.56,.44,.23),vec3(.62,.64,.61),step(3.,lane)),salt_bridge);
+			}
+			base=mix(base,paint,clamp(band*scuff,0.,1.));
+			// Recessed steel lips at the pier expansion bays, spaced by
+			// actual panels (seven samples per span). Pixel footprint fades
+			// the joint before it aliases into a line across the horizon.
+			if(salt_bridge>0. && UV.y>294. && UV.y<820.){
+				float crosscut=abs(mod(UV.y+17.5,35.)-17.5);
+				float joint_mask=(1.-smoothstep(.08,.23,footprint.y))*salt_bridge;
+				float inset=(1.-smoothstep(.021,.039,crosscut))*joint_mask;
+				float lip=(1.-smoothstep(.064,.084,crosscut))*joint_mask;
+				base=mix(base,vec3(.097,.102,.111)*ballast.r,lip);
+				base*=1.-.78*inset;
+				ar.g=mix(ar.g,.42,lip);
+				pool=max(pool,inset);
+				n.g+=.077*lip*(1.-inset);
+			}
 			ar.g=mix(ar.g,.59,.71*bitumen+.15*tyre);
+			// A ploughed deck holds salt and slush on its edges, not broad
+			// chalky patches floating across both traffic lanes.
+			snow*=mix(1.,mix(.14,.94,smoothstep(4.55,5.91,lane+.41*stain)),salt_bridge);
 			snow*=clamp(.01+edge*(.19+.69*stain)+.38*(1.-tyre)*smoothstep(.035,.28,grit.g)*stain,0.,1.);
 		}else{
 			float ties=step(.62,fract(UV.y/.625))*step(abs(UV.x-2.5),1.23);
@@ -162,6 +211,8 @@ void fragment(){
 	ROUGHNESS=mix(mix(clamp(ar.g,.66,.94),.36,metal),.93,snow)*(1.-wet*(.37+pool*.39));
 	if(code==1.) {
 		ROUGHNESS=mix(ROUGHNESS,mix(.73,.135,smoothstep(.13,.82,pool)),wet*(1.-snow));
+		// The dry aggregate is matte; only sheltered wet pockets become slick.
+		ROUGHNESS=mix(ROUGHNESS,clamp(ROUGHNESS+.05*(1.-wet)-.12*wet*pool,.15,.97),salt_bridge);
 		SPECULAR=mix(.31,.47,wet*pool);
 	} else { SPECULAR=.5; }
 	METALLIC=metal;

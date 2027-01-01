@@ -1,6 +1,7 @@
 extends RefCounted
 ## CPU-only builder. No Resource or SceneTree access in worker jobs.
 const G=preload("geo.gd")
+const Bridge=preload("salt_bridge.gd")
 var vertices:=PackedVector3Array()
 var normals:=PackedVector3Array()
 var codes:=PackedColorArray()
@@ -140,6 +141,12 @@ func _toe(p:Vector3,out:Vector3,id:int) -> Vector3:
 func _verge(p:Vector3,q:Vector3,u:Vector3,v:Vector3,id:int,i:int):
 	var a:=p+u*.49-Vector3.UP*.045
 	var b:=q+v*.49-Vector3.UP*.045
+	if id==0 and i>=49 and i<57 and (q-p).cross(Vector3.UP).dot(u)>0.:
+		var h:=a+u*Bridge.apron(i)-Vector3.UP*Bridge.apron(i)*.027
+		var j:=b+v*Bridge.apron(i+1)-Vector3.UP*Bridge.apron(i+1)*.027
+		quad(h,p,j,q,6,true,i*5.)
+		quad(_toe(h,u,id),h,_toe(j,v,id),j,6,true,i*5.)
+		return
 	var c:=_toe(p,u,id)
 	var d:=_toe(q,v,id)
 	# Reverse the strip on the opposite shoulder so normals still face up.
@@ -252,6 +259,102 @@ func _bank_end(at:Vector3,side:Vector3,into_bank:Vector3,w:float,rail:bool):
 		var p:=at+up*.016
 		quad(p-side*w,p+side*w,p-side*w+dir*.116,p+side*w+dir*.116,5)
 
+# Salt Bridge furniture is surveyed by station on the actual M-1 centreline
+# (~480 m starting on the approach). Render-only faces join the existing
+# formation surface. In particular do not use post(): it adds collision.
+func _span(a:Vector3,b:Vector3,right:Vector3,w:float,d:float,code:int):
+	var axis:=(b-a).normalized()
+	var z:=axis.cross(right).normalized()*d*.5
+	var x:=z.cross(axis).normalized()*w*.5
+	quad(a-x-z,b-x-z,a+x-z,b+x-z,code)
+	quad(a+x+z,b+x+z,a-x+z,b-x+z,code)
+	quad(a+x-z,b+x-z,a+x+z,b+x+z,code)
+	quad(a-x+z,b-x+z,a-x-z,b-x-z,code)
+	quad(b-x-z,b-x+z,b+x-z,b+x+z,code)
+	quad(a-x+z,a-x-z,a+x+z,a+x-z,code)
+
+# Opaque two-tone enamel: a port pictogram and a readable route shield.
+# Strokes lie on a single sign face, not on the road or a camera overlay.
+func _ink(o:Vector3,r:Vector3,a:Vector2,b:Vector2,width:float,paint:int):
+	var dir:=(b-a).normalized()
+	var d:=Vector2(-dir.y,dir.x)*width*.5
+	var a3:=o+r*a.x+Vector3.UP*a.y
+	var b3:=o+r*b.x+Vector3.UP*b.y
+	var edge:=r*d.x+Vector3.UP*d.y
+	quad(a3-edge,a3+edge,b3-edge,b3+edge,paint)
+
+func _port_board(root:Vector3,right:Vector3,travel:Vector3):
+	var up:=Vector3.UP
+	var arm:=root+up*7.25
+	var end:=arm-right*5.05
+	_span(root-up*.36,root+up*.54,right,.52,.54,4)
+	_span(root+up*.48,arm+up*.14,right,.27,.28,5)
+	_span(arm,end,travel,.23,.23,5)
+	_span(arm-up*1.14,arm-right*2.65,travel,.12,.17,5)
+	var center:=arm-right*2.72-travel*.23
+	var c:=center-travel*.07
+	_span(center-right*2.39,center+right*2.39,travel,.13,1.67,5)
+	quad(c-right*2.35-up*.79,c+right*2.35-up*.79,c-right*2.35+up*.79,c+right*2.35+up*.79,9)
+	if step>=25: return
+	var ink:=c-travel*.018
+	# White edge stripe; deliberate separation from the blue face at oblique angles.
+	for y:float in [-.70,.70]:
+		_ink(ink,right,Vector2(-2.25,y),Vector2(2.25,y),.042,8)
+	for x:float in [-2.25,2.25]:
+		_ink(ink,right,Vector2(x,-.70),Vector2(x,.70),.042,8)
+	# Port approach: lighthouse over a waterline, M-1, and straight ahead.
+	_ink(ink,right,Vector2(-1.95,-.39),Vector2(-1.25,-.39),.11,8)
+	_ink(ink,right,Vector2(-1.6,-.35),Vector2(-1.60,.20),.23,8)
+	_ink(ink,right,Vector2(-1.83,.19),Vector2(-1.37,.19),.09,8)
+	_ink(ink,right,Vector2(-1.82,.34),Vector2(-1.38,.34),.15,8)
+	_ink(ink,right,Vector2(-.93,-.36),Vector2(-.93,.36),.10,8)
+	_ink(ink,right,Vector2(-.94,.34),Vector2(-.63,-.01),.10,8)
+	_ink(ink,right,Vector2(-.63,-.01),Vector2(-.32,.34),.10,8)
+	_ink(ink,right,Vector2(-.32,.36),Vector2(-.32,-.36),.10,8)
+	_ink(ink,right,Vector2(-.10,-.03),Vector2(.29,-.03),.10,8)
+	_ink(ink,right,Vector2(.50,.20),Vector2(.72,.36),.10,8)
+	_ink(ink,right,Vector2(.72,.38),Vector2(.72,-.36),.10,8)
+	_ink(ink,right,Vector2(1.59,-.43),Vector2(1.59,.40),.14,8)
+	_ink(ink,right,Vector2(1.28,.09),Vector2(1.59,.43),.14,8)
+	_ink(ink,right,Vector2(1.59,.43),Vector2(1.90,.09),.14,8)
+
+func _salt_crossing(i:int,a:Vector3,b:Vector3,u:Vector3,w:float,bridge:bool):
+	var up:=Vector3.UP
+	var f:=b-a
+	f.y=0.
+	f=f.normalized()
+	# In Godot +X locally is drivers' right when looking along -Z.
+	var right:=f.cross(up).normalized()
+	if i==79 or i==135:
+		var r:=right if i==79 else -right
+		_port_board(a+r*(w+.10),r,f if i==79 else -f)
+	# Opposite-bank mast lines are staggered, not two walls of poles.
+	if i%8==6 and i!=134:
+		var out:=u if (i/8)%2==0 else -u
+		var foot:=a+out*(w+.10 if bridge else w+1.33)
+		if not bridge: foot.y=G.floor_at(G.xz(foot))-.13
+		var shoulder:=foot+up*6.9
+		var elbow:=shoulder-out*.82+up*.61
+		var tip:=elbow-out*1.52+up*.10
+		_span(foot-up*.26,foot+up*.43,out,.38,.38,4)
+		_span(foot+up*.41,shoulder,out,.145,.145,5)
+		_span(shoulder,elbow,f,.13,.12,5)
+		_span(elbow,tip,f,.12,.10,5)
+		_span(tip-out*.41,tip+out*.24,f,.31,.13,5)
+		if step<25:
+			var bulb:=tip-up*.073
+			quad(bulb-out*.32-f*.12,bulb+out*.14-f*.12,bulb-out*.32+f*.12,bulb+out*.14+f*.12,8)
+	if not bridge or step>=25 or i%4!=0: return
+	# Plates sit on existing rail posts, above the rail, facing traffic.
+	# Alternating white and ochre lenses distinguish the two directions.
+	for hand:float in [-1.,1.]:
+		var out:=right*hand
+		var p:=a+out*w
+		var face:=p+up*1.02-f*.092*hand
+		quad(face-out*.09,face+out*.09,face-out*.09+up*.225,face+out*.09+up*.225,5)
+		face+=up*.034-f*.008*hand
+		quad(face-out*.068,face+out*.068,face-out*.068+up*.112,face+out*.068+up*.112,8 if hand>0 else 7)
+
 func section(id:int,i:int):
 	var path:=G.tracks[id]
 	var a:=path[i]
@@ -272,6 +375,9 @@ func section(id:int,i:int):
 		for k in range(codes.size()-4,codes.size()):
 			codes[k].a=.25 if id in [6,9] else .5
 			if k>=codes.size()-2: uv[k].y=(i+1)*5.
+	if id==0 and i>=48 and i<=176:
+		Bridge.furnish(self,i,a,b,u,v,w)
+		_salt_crossing(i,a,b,u,w,bridge)
 	if step>=25:
 		# Carry depth and pier silhouettes past the L1 boundary.
 		if bridge:

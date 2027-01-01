@@ -164,6 +164,8 @@ func update_visible(q:Vector2,storm:float):
 				mm.set_instance_transform(i,items[2*i])
 				mm.set_instance_custom_data(i,items[2*i+1])
 
+const Bridge=preload("salt_bridge.gd")
+
 static func sow(section,k:Vector2i):
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(Vector3i(k.x,4821,k.y))
@@ -181,13 +183,24 @@ static func sow(section,k:Vector2i):
 		var x:=roundi(q.x/5.)*5
 		var z:=roundi(q.y/5.)*5
 		var y:=G.floor_at(q)
-		if y<G.SEA-.16: continue
+		if y<G.SEA-.16 or Bridge.safe_strip(q): continue
 		var env:=G.habitat(x,z)
 		var slope:=Vector2(G.sample(x+5,z)-G.sample(x-5,z),G.sample(x,z+5)-G.sample(x,z-5))*.1
 		var pad:=G.pad(q)
 		var margin:=G.shoulder(q,y)
 		if margin<1. or pad<4.9: continue
+		var coast:=1.-smoothstep(210.,448.,(q-Vector2(-1920.,6588.)).length())
 		Under.colony(section,q,y,slope,env,chance,pad,margin)
+		# Shingle spits and beds of stranded rock break the waterline.
+		# Reuse the scanned granite and the existing close collider batch.
+		if coast>.1 and y<G.SEA+4.8 and margin>9. and slope.length()<.51 and chance<.62*coast:
+			var az:=atan2(slope.x,slope.y)+.49*vigor
+			Under.deposit(section,Under.ROCK,q,az,1.23+1.48*vigor,env,.36)
+			for j in [-1.,1.]:
+				var chip:Vector2=q+Vector2(cos(az),-sin(az))*j*(1.38+vigor)
+				if G.floor_at(chip)>G.SEA-.46 and G.shoulder(chip,y)>6.:
+					Under.deposit(section,Under.SHARD,chip,az+j,.42+.73*niche,env,.33)
+			continue
 		if y<G.SEA+.54 or slope.length()>.77 or pad<10. or margin<5.75: continue
 		# Windward shore and crags have shorter/sparser trees, damp flats
 		# have broadleaves. Forest patches thin into grazed clearings.
@@ -208,8 +221,12 @@ static func sow(section,k:Vector2i):
 		var stand:=smoothstep(-1.22,1.24,fold+.65*lee-.33)
 		var rim:=smoothstep(10.,26.,pad)*smoothstep(6.,17.,margin)
 		density*=lerpf(1.,.55+stand*.76,rim)
+		# Shelter belts wrap the granite, thinning toward the exposed tip.
+		var belt:=coast*smoothstep(1.4,7.2,y-G.SEA)*smoothstep(6.,14.,margin)
+		density=maxf(density,belt*(.15+.71*stand))
 		if germination>density: continue
 		var evergreen:=clampf(.16+env.r*.93+alpine*.64+.52*(1.-smoothstep(-1550.,400.,q.x))-.25*env.g,.08,.975)
+		evergreen=lerpf(evergreen,.54+.41*lee,belt)
 		var size:=(.47+vigor*1.04+.24*env.b)*(1.-.27*salt)
 		size*=lerpf(1.,.75+.32*stand,rim)
 		if pad<17. or margin<8.: size=minf(.91,size)
@@ -231,6 +248,10 @@ static func sow(section,k:Vector2i):
 		if G.margin(q,3)>450.:
 			rime*=clampf(.49+.42*lee+.23*stand-.14*salt,.29,1.)
 			spread=lerpf(.82,1.07,stand)*lerpf(1.04,.89,alpine)
+		if coast>0.:
+			# Broad crowns inland, wind-pruned salt pines, tall sheltered firs.
+			rime*=1.-.65*coast
+			spread*=lerpf(1.,[.74,1.03,1.31,.86][view],coast)
 		var page:PackedFloat32Array=section.canopies[0 if niche<evergreen else 1]
 		page.append_array(PackedFloat32Array([
 			size*spread*(.83+.31*absf(sin(q.x))),0.,0.,at.x,
