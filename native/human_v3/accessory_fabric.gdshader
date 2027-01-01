@@ -12,7 +12,7 @@ uniform bool facing=false;
 uniform vec2 threads=vec2(48.,36.);
 uniform float grain_scale=3.;
 void fragment(){
-	if(!FRONT_FACING) NORMAL=-NORMAL;
+	// Godot 4.7.2 cull_disabled already orients the back face normal.
 	vec2 uv=UV;
 	vec2 at=uv*vec2(.29,1.)*grain_scale;
 	float grain=dot(texture(weave,at).rgb,vec3(.28,.55,.17));
