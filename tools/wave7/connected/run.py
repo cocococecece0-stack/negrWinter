@@ -15,7 +15,7 @@ WRITERS = {
 }
 BAD = re.compile(r"ERROR:|leaked at exit|still in use|\bFAIL\b|Assertion failed", re.I)
 GODOT = os.environ.get("GODOT", "godot")
-GROUPS = ["legacy", "wardrobe", "garage", "seams", "cabin", "phone", "matrix"]
+GROUPS = ["legacy", "wardrobe", "garage", "seams", "contacts", "loops", "cabin", "phone", "matrix"]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--project", type=Path, default=SOURCE)
 parser.add_argument("--logs", type=Path, default=SOURCE / "build/qa/connected")
@@ -120,6 +120,10 @@ for group in args.groups or GROUPS:
                      "--title-menu", *(["--resume"] if resume else []), home=Path(tmp))
     elif group == "seams":
         test(group, "seams", "SEAMS_PASS", "--title-menu")
+    elif group == "contacts":
+        test(group, group, "LIVING_SCENE checks=34 failures=[]")
+    elif group == "loops":
+        test(group, group, "LOOPS_PASS cycles=10", "--title-menu")
     elif group == "cabin":
         test("sight", "sight", "OPTICS_PASS")
         test(group, "tools/mobility/cabin_reference.gd", "COCKPIT_REF_RESULT failures=0")

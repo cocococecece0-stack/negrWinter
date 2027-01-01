@@ -155,7 +155,7 @@ func show_model():
 	preview_style=style_for(chosen().key)
 	if not is_current():
 		var display:=DisplayCar.new()
-		if not display.prepare(car,selected,preview_style):
+		if not display.prepare(car,selected,preview_style,condition()):
 			display.free()
 			notice="Модель недоступна"
 			selected=Catalog.lookup(car.spec.key)
@@ -188,7 +188,7 @@ func zoom(f:float):
 	if not interior:super(f)
 
 func unlease():
-	if leased and is_instance_valid(car) and is_instance_valid(car.coach) and is_current() and is_instance_valid(h.game.causal.world):
+	if leased and is_instance_valid(car) and is_instance_valid(car.coach) and is_current() and is_instance_valid(h.game) and is_instance_valid(h.game.causal) and is_instance_valid(h.game.causal.world):
 		Finish.apply(car.coach,style_for(chosen().key))
 	clear_stand()
 	super()
@@ -320,10 +320,14 @@ func build():
 	if active=="paint":
 		choices("paint",Finish.COLORS,d.position.x,top_y,width,3,material,can)
 		choices("coat",Finish.COATS,d.position.x,top_y+110,width,3,material,can)
-		cell("wash","Помыть кузов",Rect2(d.position.x,top_y+167,width,48),false,can and not dirty())
+		var wash:="Помыть кузов"
+		if state: wash+="  ·  Грязь %d%%  ·  Соль %d%%"%[roundi(state.dirt*100),roundi(state.salt*100)]
+		cell("wash",wash,Rect2(d.position.x,top_y+167,width,48),false,can and not dirty())
 	elif active=="wheels":
 		choices("hub",Finish.HUBS,d.position.x,top_y,width,2,material,can)
 		fit("Отделка штатных дисков",Rect2(d.position.x,top_y+118,width,40),18,T.PAPER)
+		var dimensions:="База %.2f м   ·   Колея %.2f м"%[absf(row.rear-row.front),2.*row.track]
+		fit(dimensions,Rect2(d.position.x,top_y+160,width,40),18,T.MUTED)
 	elif active=="cabin":
 		choices("trim",Finish.TRIMS,d.position.x,top_y,width,2,material,can)
 		var charm:bool=state.get("charm",false)
@@ -334,6 +338,8 @@ func build():
 		fit(msg,Rect2(d.position.x,top_y,width,44),18,T.PAPER)
 		if lid and h.field:
 			cell("trunk","Закрыть" if is_current() and car.hold.key else "Открыть",Rect2(d.position.x,top_y+56,width,52),false,can_trunk() and not dirty())
+		if lid and is_current():
+			fit("Крышка открыта" if car.hold.amount>.5 else "Крышка закрыта",Rect2(d.position.x,top_y+119,width,40),18,T.MUTED)
 	var msg:=notice
 	if msg=="" and not is_current():msg="Встаньте за машиной у места смены" if not h.field and not can_select() else "Осмотр выбранной модели"
 	if msg=="" and not can_drive():msg="Для посадки подойдите к свободной двери"
