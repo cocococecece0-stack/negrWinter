@@ -268,8 +268,9 @@ func _use_home(rewind:bool)->bool:
 	if index<0: return false
 	if index==0:
 		if not rewind: _leave()
-	elif index==5:
-		if not rewind or active.stock.extra.sitting: active.stock.extra.toggle(player)
+	elif index==5 or index==10:
+		var place=active.stock.extra if index==5 else active.sofa
+		if not rewind or place.sitting: place.toggle(player)
 	elif active.activate(index,rewind):
 		player.viewmodel.play_action("rewind" if rewind else "interact")
 		if active.contact.is_valid(): active.contact.call(index%4)
@@ -313,5 +314,5 @@ func residence_action()->Dictionary:
 	if active is Suite:
 		var i:int=active.aim(player)
 		if i>=0:
-			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i not in [0,5] else ""}
+			return {"label":active.prompt(i),"history":active.history(i)}
 	return {}
