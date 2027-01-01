@@ -340,8 +340,17 @@ func _select(cam: Camera3D, eye: Vector3):
 					furthest = depth
 		var near_m:=175. if pc else 120.
 		var mid_m:=395. if pc else 289.
-		cell.order_lod=0 if d2<pow(near_m+(10. if cell.order_lod==0 else -10.),2.) else (
-			1 if d2<pow(mid_m+(14. if cell.order_lod<2 else -14.),2.) else 2)
+		# Test the edge of the parcel as well as its centre. A diagonal
+		# walk can be 70 m closer to the visible corner. Only count air
+		# above the roof envelope, so flying beside a tower keeps its ribs.
+		var delta:=Vector2(eye.x-cell.origin.x,eye.z-cell.origin.z).abs()
+		var altitude:=maxf(eye.y-cell.origin.y-2.*h,0.)
+		var nearest:=(delta-Vector2(50.,50.)).max(Vector2.ZERO).length_squared()+altitude*altitude
+		var span:=d2+altitude*altitude
+		var tight:=cell.order_lod==0
+		var hold:=nearest<pow((86. if pc else 60.)+(6. if tight else -6.),2.)
+		cell.order_lod=0 if hold or span<pow(near_m+(10. if tight else -10.),2.) else (
+			1 if span<pow(mid_m+(14. if cell.order_lod<2 else -14.),2.) else 2)
 		for slot in cell.boxes:
 			var group:int=slot
 			if slot>=Orders.START:

@@ -68,9 +68,17 @@ static func winter(m:K,style:int,lod:int):
 	var tint:Color={0:Color("afafa1"),1:Color("975f50"),4:Color("938365"),5:Color("617986"),8:Color("76908e")}[style]
 	var roof:=3.15*(count+1)-.16
 	if lod==2:
-		m.box(Vector3(0,(3.15+roof)*.5,d*.45),Vector3(w,roof-3.15,d*.94),tint)
+		# The roof closes the top, the shell the back. One visible soffit.
+		m.jamb(Vector3(0,(3.15+roof)*.5,d*.45),Vector3(w,roof-3.15,d*.94),tint)
+		var side:=Vector3.RIGHT*w*.5
+		var foot:=Vector3.UP*3.15
+		var lip:=foot+Vector3.BACK*(d*.92)
+		m.face(foot-side,foot+side,lip+side,lip-side,tint,K.STONE)
 		# Keep the deep cut and the snow apron as full 3D forms at distance.
-		m.jamb(Vector3(0,roof-1.61,d*.945),Vector3(w*.84,1.48,.133),GLASS,K.GLASS)
+		var light:=Vector3(0,roof-1.61,d*.92+.012)
+		var reveal:=side*.84
+		var edge:=Vector3.UP*.74
+		m.face(light-reveal-edge,light+reveal-edge,light+reveal+edge,light-reveal+edge,GLASS,K.GLASS)
 		m.box(Vector3(0,roof,d*.52),Vector3(w+.39,.32,d*1.13),SNOW,K.SNOW)
 		return
 	for floor_no in count:

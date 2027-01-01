@@ -29,6 +29,19 @@ static func fit(r:P.Lot,key:Vector2i) -> Array:
 	var scale_y:=(r.extent.y-5.57)/30.
 	return [9+zone,Transform3D(basis.scaled_local(Vector3(span/20.,scale_y,1.)),seat)]
 
+# Close the glazed gables with single, outward-facing triangles.
+static func gable(m:K,a:Vector3,b:Vector3,c:Vector3):
+	var start:=m.vertices.size()
+	var normal:=(m.pose.basis*(b-a).cross(c-a)).normalized()
+	for pt:Vector3 in [a,b,c]:
+		m.vertices.append(m.pose*pt)
+		m.normals.append(normal)
+		m.colors.append(BLUE)
+		m.finishes.append(Vector2(K.GLASS,0.))
+	var tri:=PackedInt32Array([start,start+2,start+1])
+	m.indices.append_array(tri)
+	if m.lod_error>0. and not m.fine_detail: m.distant.append_array(tri)
+
 static func mesh(m:K,zone:int,lod:int):
 	var trim:Color=[BRONZE,PATINA,SAND,NICKEL][zone]
 	var mantle:Color=[Color("78828b"),Color("975946"),Color("728c81"),BLUE][zone]
@@ -83,22 +96,26 @@ static func mesh(m:K,zone:int,lod:int):
 			m.box(end,Vector3(3.91,2.61,1.87),mantle,12)
 			m.box(end+Vector3.UP*1.35,Vector3(4.09,.21,2.07),SAND,13)
 			if lod<2:
-				m.jamb(end+Vector3.BACK*.105,Vector3(3.09,1.63,.21),FRAME,K.METAL)
+				m.jamb(end+Vector3.BACK*.94,Vector3(3.09,1.63,.21),FRAME,K.METAL)
 				for i in (5 if not lod else 2):
-					m.jamb(end+Vector3(0,.63-i*(.31 if not lod else 1.21),.296),Vector3(3.15,.126,.32),PATINA,K.METAL)
+					m.jamb(end+Vector3(0,.63-i*(.31 if not lod else 1.21),1.095),Vector3(3.15,.126,.32),PATINA,K.METAL)
 	elif zone==2:
 		# Roof conservatory behind the third garden terrace.
 		var a:=Vector3(-5.7,30.,-2.03)
 		var b:=a+Vector3(0,2.94,.08)
 		var c:=a+Vector3(0,1.08,2.15)
+		var run:=Vector3.RIGHT*11.4
+		gable(m,a,c,b)
+		gable(m,a+run,b+run,c+run)
 		for q in [b,c]:
 			var above:Vector3=q+Vector3.RIGHT*11.4
-			if q==b: m.face(q,above,a+Vector3.RIGHT*11.4,a,FRAME,K.METAL)
+			if q==b: m.face(q,above,a+run,a,FRAME,K.METAL)
 			else: m.face(a,a+Vector3.RIGHT*11.4,above,q,BLUE,K.GLASS)
 		m.face(c,c+Vector3.RIGHT*11.4,b+Vector3.RIGHT*11.4,b,BLUE,K.GLASS)
-		for i in (2 if lod==2 else 7):
-			var shift:=Vector3.RIGHT*(11.4*i if lod==2 else 1.90*i)
-			m.beam(c+shift,b+shift,.124,.149,PATINA)
+		if lod<2:
+			for i in 7:
+				var shift:=Vector3.RIGHT*1.90*i
+				m.beam(c+shift,b+shift,.124,.149,PATINA)
 	elif zone==3:
 		m.beam(Vector3(-8.98,37.8,1.),Vector3(8.96,30.62,1.),.54,.72,NICKEL)
 		if lod<2:
