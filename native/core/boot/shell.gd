@@ -7,9 +7,12 @@ signal intro_requested(world: Node)
 signal skip_requested
 
 const Entry = preload("entry.gd")
+const Trail=preload("startup.gd")
+const Linker=preload("linker.gd")
+var linker:=Linker.new()
 const MAX_PENDING := 2
 const TIMEOUT_MS := 60000
-enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR, MENU }
+enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR, MENU, LINK_TITLE }
 const Delivery=preload("../packs/delivery.gd")
 var delivery:Delivery
 var access:=preload("res://native/core/packs/access.gd").new()
@@ -34,6 +37,16 @@ var fresh_entry:=false
 var title_mode:=false
 
 func show_title():
+	phase=Phase.LINK_TITLE
+	linker.begin(Linker.Order.TITLE)
+	Trail.mark("title_link")
+
+func _title_step():
+	var result:=linker.step()
+	if result==ERR_BUSY:return
+	if result!=OK:
+		_fail(result)
+		return
 	phase=Phase.MENU
 	$Graphite.hide()
 	$Compass.hide()
@@ -43,6 +56,8 @@ func show_title():
 	front.name="TitleFront"
 	front.shell=self
 	add_child(front)
+	linker.clear()
+	Trail.mark("title_ready",OK,true)
 	_mark("scenic_title_ready")
 
 func release_title():
@@ -86,6 +101,7 @@ func enter_legacy_title():
 @onready var retry: Button = $Message/Retry
 
 func _ready():
+	Trail.begin()
 	# Do not pin the splash atlas through SceneTree's retained startup PackedScene.
 	$Compass.texture = ResourceLoader.load("res://platform/ios_launch/compass-768.png")
 	probe = get_node_or_null("/root/BootProbe")
@@ -145,7 +161,8 @@ func request_skip():
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		suspended = true
-		if painted and phase < Phase.LIVE:
+		if painted and (phase < Phase.LIVE or phase==Phase.LINK_TITLE):
+			Trail.mark("suspended",OK,true)
 			_reset()
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		suspended = false
@@ -156,6 +173,7 @@ func _notification(what):
 func _reset():
 	generation += 1
 	access.cancel()
+	linker.clear()
 	phase = Phase.PAINT
 	main_script = null
 	loaded.clear()
@@ -170,10 +188,12 @@ func restart():
 	status.text = "Проверка сохранения"
 	deadline = Time.get_ticks_msec() + TIMEOUT_MS
 	phase = Phase.HEADER
+	Trail.mark("read_header")
 
 func _fail(code: int):
 	_reset()
 	phase = Phase.ERROR
+	Trail.mark("load_error",code,true)
 	status.text = "Ошибка загрузки. Сохранение не изменено."
 	if code == ERR_FILE_UNRECOGNIZED:
 		status.text = "Сохранение из более новой версии. Обновите игру."
@@ -189,6 +209,9 @@ func _fail(code: int):
 
 func _process(_dt):
 	if suspended or not painted or phase in [Phase.LIVE,Phase.MENU]: return
+	if phase==Phase.LINK_TITLE:
+		_title_step()
+		return
 	# A superseded request still owns one loader token. Drain before reusing its path.
 	var run:=generation
 	if not pending.is_empty(): _poll()
@@ -224,6 +247,7 @@ func _process(_dt):
 				if not ResourceLoader.exists(item):
 					_fail(ERR_FILE_NOT_FOUND)
 					return
+			Trail.mark("atlas_resources")
 			phase = Phase.STREAM
 			status.text = "Загрузка мира"
 		Phase.STREAM:
@@ -234,8 +258,21 @@ func _process(_dt):
 					if not pending.is_empty(): break
 					# In 4.7.2 parsing the full GDScript graph on a worker left
 					# 59 zero-ref ObjectDB entries in a fresh headless process.
-					_mark("link_start")
-					main_script = ResourceLoader.load("res://native/main.gd")
+					if linker.roots.is_empty():
+						linker.begin(Linker.Order.ATLAS)
+						_mark("link_start")
+						Trail.mark("atlas_link")
+					var result:=linker.step()
+					if result==ERR_BUSY:
+						status.text="Подготовка мира   %d / %d"%[linker.completed,linker.roots.size()]
+						# No-progress deadline, independent of frame rate.
+						deadline=Time.get_ticks_msec()+TIMEOUT_MS
+						return
+					if result!=OK:
+						_fail(result)
+						return
+					main_script=linker.pins.back()
+					linker.clear()
 					if not main_script or not main_script.can_instantiate():
 						_fail(ERR_CANT_CREATE)
 						return
@@ -259,6 +296,7 @@ func _process(_dt):
 				return
 			# The native root creates unparented child objects in _init. There
 			# must be no suspension point between instantiate and add_child.
+			Trail.mark("atlas_instantiate")
 			_mark("instantiate_start")
 			world = (loaded[Entry.WORLD] as PackedScene).instantiate()
 			if not world:
@@ -291,6 +329,7 @@ func _poll():
 
 func _activate():
 	phase = Phase.LIVE
+	Trail.mark("atlas_generate")
 	_mark("activation_start")
 	var tree := get_tree()
 	world.set_meta("boot_stamp",header)
@@ -311,6 +350,7 @@ func _activate():
 	hide()
 	$Compass.texture = null
 	set_process(false)
+	Trail.mark("atlas_built")
 	_mark("activation_end")
 	if not is_instance_valid(world) or tree.current_scene != world:
 		queue_free()
@@ -320,8 +360,12 @@ func _activate():
 		queue_free()
 		return
 	_mark("collisions",{"solids":world.city.solids.size()})
-	if DisplayServer.get_name() == "headless": await tree.physics_frame
-	else: await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() == "headless":
+		await tree.physics_frame
+		Trail.mark("atlas_tick",OK,true)
+	else:
+		await RenderingServer.frame_post_draw
+		Trail.mark("atlas_draw",OK,true)
 	if is_instance_valid(world) and tree.current_scene==world and world.ui.menu=="hub":
 		_mark("title_ready")
 		while is_instance_valid(world) and tree.current_scene==world and world.ui.menu=="hub" and world.ui.hub.page!="loading":
