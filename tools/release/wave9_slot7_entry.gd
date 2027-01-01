@@ -70,7 +70,14 @@ func start_game(resume:bool):
 	if resume:
 		assert(front.active_record.state=="ok")
 		await title_tap(front,"continue")
-		await wait_for(func():return current_scene and current_scene.scene_file_path==FIELD)
+		# A kill before Session saves can leave the last committed Atlas scene.
+		# Only the explicit interrupted run may have that earlier checkpoint.
+		await wait_for(func():return current_scene and (current_scene.scene_file_path==FIELD or (
+			"--expect-gap" in flags and current_scene.scene_file_path=="res://native/main.tscn"
+			and current_scene.ready_to_play and current_scene.ui.menu=="")))
+		if current_scene.scene_file_path!=FIELD:
+			print("RECOVERY original Atlas checkpoint")
+			await frames(9)
 	else:
 		assert(front.active_record.state=="empty")
 		await title_tap(front,"new")
@@ -90,7 +97,7 @@ func run():
 	point("init")
 	var resume:bool="--resume" in flags
 	await start_game(resume)
-	if not resume:
+	if scene.scene_file_path!="res://native/morozov_destructible_demo.tscn":
 		point("atlas")
 		check_balance()
 		var pad=scene.ui.touch
