@@ -6,6 +6,7 @@ const CREAM=Color("e6dac0")
 const IRON=Color("39414a")
 const JADE=Color("436765")
 const RUSSET=Color("9b553d")
+const WELT_ORDER=[0,1,21,20]
 
 func threshold(at:Vector3,yaw:float,dye:Color):
 	var old:=pose
@@ -125,6 +126,15 @@ func bed(at:Vector3,dye:Color,area:int):
 		for j in 19:
 			var start:=i*20+j
 			var tone:=CREAM if j==17 or i in [2,31] else dye
+			# Keep the full quilt grid. Work soft contact into the four shared
+			# colour samples under the pillow edge and the turned-down runner.
+			var first:=colors.size()
 			face(rows[start],rows[start+1],rows[start+21],rows[start+20],tone,CLOTH)
+			for k in 4:
+				var p:=rows[start+WELT_ORDER[k]]
+				var cushion_edge:=smoothstep(.259,.462,p.z)*(.92-smoothstep(.62,.88,absf(p.x)))
+				var hem:=1.-smoothstep(.0,.106,absf(p.z+.53))
+				var shade:=.25*cushion_edge+.17*hem+.18*(1.-smoothstep(.34,.665,p.y))
+				colors[first+k]=tone.darkened(shade)
 	linen(Vector3(-.862,0,0),1.724,[Vector2(.711,-.53),Vector2(.712,-.68),Vector2(.719,-1.02),Vector2(.604,-1.087),Vector2(.262,-1.111)],GOLD if area!=1 else JADE,3)
 	pose=old

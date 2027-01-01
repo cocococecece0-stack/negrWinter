@@ -19,6 +19,7 @@ uniform float reading = 1.;
 uniform float work = 0.;
 uniform float daylight = 1.;
 uniform int region = 0;
+uniform int seals = -1; // -1 outside the leased attic
 uniform vec2 settle = vec2(1.474, 3.72);
 uniform vec2 tea = vec2(0.704, 2.063);
 uniform bool workshop = false;
@@ -91,6 +92,11 @@ void fragment() {
 		rough+=.13*texture(grain,metres).g;
 		bump=texture(relief,metres*.7).rgb;
 		strength=.09;
+	} else if(kind>=16. && kind<22.) {
+		float occupied=step(kind-15.,float(seals));
+		dye=mix(vec3(.063,.042,.021),vec3(.48,.069,.031),occupied);
+		rough=mix(.60,.31,occupied);
+		glow=occupied*work*vec3(.21,.046,.011);
 	} else if(kind==3. || kind==14. || kind==15.) {
 		glow=dye*(kind==14. ? work : (kind==15. ? reading : power))*1.36;
 		rough=.32;
@@ -113,6 +119,7 @@ void fragment() {
 			contact(settle,vec2(.93,.325),.32));
 		if (region==2) support=max(support,.92*contact(tea,vec2(.295,.29),.21));
 		support=max(support,.55*contact(vec2(0.),vec2(.93,.29),.3));
+		if (region==3 && seals>=0) support=max(support,contact(vec2(7.15,4.29),vec2(.30,.59),.30));
 		if (!workshop && region!=3) support=max(support,contact(vec2(6.17,3.02),vec2(.89,.281),.23));
 		float shade=(1.-.50*support)*(.56+.44*smoothstep(.0,.34,wall_distance));
 		ao*=shade;
@@ -128,6 +135,17 @@ void fragment() {
 	if(region==2) {
 		float caustic=sin(room.z*3.4+TIME*.62)*cos(room.x*4.2-TIME*.38);
 		fill+=sky*vec3(.014,.056,.069)*(.64+.36*caustic);
+	}
+	// Indirect colour only, in the same pass as the opaque room.
+	// A smooth falloff around the actual wall bracket and archive hearth
+	// avoids leaking a new shadowless bulb into the street.
+	vec3 bed=room-vec3(-2.19,1.73,6.031);
+	float spill=max(0.,1.-dot(bed,bed)*.26);
+	fill+=power*vec3(.35,.156,.064)*spill*spill;
+	if(region==3 && seals>=0) {
+		vec3 fire=(room-vec3(6.97,.41,4.29))*vec3(.45,.61,.62);
+		float pool=max(0.,1.-dot(fire,fire));
+		fill+=vec3(.49,.137,.031)*pool*pool;
 	}
 	EMISSION=glow+dye*fill*ao;
 	ALBEDO=dye;

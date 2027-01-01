@@ -80,6 +80,12 @@ static func vault(r,m:M):
 		r.task_light.hide()
 
 static func archive(board:Node3D,finish:ShaderMaterial):
+	# The board already publishes the occupied cards in sorted order. Read
+	# only their count, never create a pin or a second copy of its caption.
+	var filled:int=board.actual_ids.size()
+	if board.get_meta(&"finished_slots",-1)!=filled:
+		board.set_meta(&"finished_slots",filled)
+		finish.set_shader_parameter("seals",filled)
 	if board.has_node("ArchivistJoinery"): return
 	var m:=M.new()
 	for side in [-1.,1.]:
@@ -92,12 +98,18 @@ static func archive(board:Node3D,finish:ShaderMaterial):
 	m.box(Vector3(0,.744,.233),Vector3(2.13,.026,.024),FIRE,14)
 	for i in board.cards.size():
 		var at:Vector3=board.cards[i].position
+		# Six brass wells set into the upper margins, forward of the paper
+		# and outside the text box. Only occupied wells show sealing wax.
+		m.pose=Transform3D(Basis(Vector3.RIGHT,PI*.5),at+Vector3(.183,.163,-.031))
+		m.turn(Vector3.ZERO,[Vector2(.041,0),Vector2(.039,.012),Vector2(.032,.012)],BRONZE,M.METAL,12)
+		m.turn(Vector3.ZERO,[Vector2(.033,.01),Vector2(.024,.014),Vector2(.001,.014)],M.RUSSET,16+i,12)
+		m.pose=Transform3D.IDENTITY
 		for side in [-1.,1.]:
 			for horizontal in [-1.,1.]:
 				var p:Vector3=at+Vector3(horizontal*.246,.024+side*.181,-.013)
 				m.beam(p,p-Vector3.RIGHT*.071*horizontal,.014,.009,BRONZE)
 				m.beam(p,p-Vector3.UP*.064*side,.014,.009,BRONZE)
-	# Seal channels are intentionally empty until the genuine model provides text.
+	# One material and one surface, including the six seals.
 	M.place(board,m.bake(),"ArchivistJoinery",14.).material_override=finish
 
 static func canal(r,m:M):

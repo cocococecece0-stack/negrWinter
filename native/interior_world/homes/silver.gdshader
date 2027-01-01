@@ -37,7 +37,7 @@ void fragment() {
 	}
 	if (hit==t.x && p.x<5.) {
 		float opening=border(p.zy-vec2(1.578,1.13),vec2(.648,1.13),blur);
-		float leaf=p.z-1.578+1.10*smoothstep(.0,1.,slide);
+		float leaf=p.z-1.578+1.10*slide;
 		float door=border(vec2(leaf,p.y-1.13),vec2(.665,1.13),blur);
 		float flute=.74+.18*cos(68.3*leaf);
 		float pull=border(vec2(leaf-.567,p.y-1.17),vec2(.04,.138),blur);

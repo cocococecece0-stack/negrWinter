@@ -14,6 +14,7 @@ func inspect_wall():
 	var found:=0
 	for label in board.cards:
 		if label.get_meta("anchor_id")==TOKEN: found+=1
+	check(stream.active.finish.get_shader_parameter("seals")==keys.size(),"wax matches occupied cards")
 	check(found==1 and demo.causal.db.get_projection("item",TOKEN).value==1,"one physical card and one item")
 	print("ANCHORS ",keys," event=",demo.causal.db.anchors.get(TOKEN)," zone=",stream.zone)
 

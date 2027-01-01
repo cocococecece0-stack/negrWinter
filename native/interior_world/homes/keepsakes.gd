@@ -96,3 +96,33 @@ static func trade(m:M,form:String):
 				for j in 4:
 					m.box(sheet+Vector3(0,.061-.029*j,.011),Vector3(.09+.02*sin(i+j),.006,.007),M.DARK,M.PAINT)
 				m.box(sheet+Vector3(.03,-.069,.009),Vector3(.031,.032,.009),M.RUSSET,M.PAINT,Basis(Vector3.BACK,.79))
+
+# Only the occupied downstairs fixture owns these belongings. Use the same
+# transform as Stockroom (physical shop shell, not the desk anchor).
+static func windowsill(m:M,study:bool):
+	var old:=m.pose
+	m.pose=Transform3D(Basis(Vector3.UP,PI*.5),Vector3(-1.1,0,3.32))
+	if study:
+		# A reading journal propped open over two closed books.
+		var at:=Vector3(-.332,1.006,-3.216)
+		for i in 2:
+			m.box(at+Vector3.UP*(.018+.036*i),Vector3(.308,.036,.169),M.RUSSET if i==0 else INK,M.CLOTH,Basis(Vector3.UP,.094*i))
+		for side in [-1.,1.]:
+			var fold:=at+Vector3.UP*.074
+			var edge:=fold+Vector3(.127*side,.037,0)
+			var depth:=Vector3.BACK*.081
+			m.face(fold-depth*side,fold+depth*side,edge+depth*side,edge-depth*side,BONE,M.CLOTH)
+			for i in 4:
+				var z:=Vector3.BACK*(i*.024-.048)
+				m.beam(fold.lerp(edge,.22)+z+Vector3.UP*.002,fold.lerp(edge,.81)+z+Vector3.UP*.002,.002,.003,INK,M.PAINT)
+		m.turn(Vector3(.484,1.006,-3.212),[Vector2(.043,0),Vector2(.055,.096),Vector2(.051,.1),Vector2(.048,.076),Vector2(.001,.076)],M.JADE,M.PAINT,12)
+	else:
+		# A folded piece of unfinished work, its two bound edges turned
+		# toward the machine. Entire detail costs 120 indices in the lease.
+		var at:=Vector3(-.358,1.006,-3.237)
+		for i in 3:
+			m.box(at+Vector3(.018*sin(i),.013+.026*i,0),Vector3(.353,.026,.205),M.RUSSET if i!=1 else BONE,M.CLOTH)
+		for x in [-.109,.109]:
+			var p:=at+Vector3(x,.079,0)
+			m.face(p+Vector3(-.008,0,.1),p+Vector3(.008,0,.1),p+Vector3(.008,0,-.1),p+Vector3(-.008,0,-.1),M.GOLD,M.CLOTH)
+	m.pose=old
