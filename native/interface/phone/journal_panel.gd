@@ -26,6 +26,7 @@ var filter:="all"
 var link_page:=0
 var history:Array=[]
 var photo_index:=0
+var photo_context:={}
 var photo_cache:={}
 var album_id:=""
 var photo_names:=[]
@@ -151,6 +152,17 @@ func status(e:Dictionary)->String:
 static func event_title(e:Dictionary)->String:
 	return when(e)+" · "+P.LABELS.get(e.get("region_id",""),"Регион")+" · "+KIND.get(e.get("kind",""),"Событие")
 
+func event_button(s,id:String,caption:String,r:Rect2,chosen:bool)->Button:
+	var b:Button=s.phone_button(id,caption,r,chosen)
+	var font:=b.get_theme_font("font")
+	var px:=clampi(19+int(s.O.values.text_scale)*2,17,22)
+	for line in caption.split("\n"):
+		while px>12 and font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>r.size.x-34:
+			px-=1
+	b.add_theme_font_size_override("font_size",px)
+	b.accessibility_name=caption.replace("\n"," · ")
+	return b
+
 func page_buttons(s,r:Rect2,page:int,total:int,prefix:String):
 	var count:=maxi(1,total)
 	var fast:=count>=6 and r.size.x>=272 and prefix=="events"
@@ -167,6 +179,9 @@ func page_buttons(s,r:Rect2,page:int,total:int,prefix:String):
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func build(s):
+	if s.active=="journal_photo":
+		full_photo(s)
+		return
 	read(s)
 	var a:Rect2=s.area
 	var w:=minf(1480.,a.size.x)
@@ -290,7 +305,7 @@ func center_panel(s,r:Rect2):
 		var state:=status(e)
 		var title_line:=event_title(e)
 		var caption:=title_line+"\n"+state+" · "+subject(e)
-		var bar:Button=s.phone_button("journal/event/"+str(index),caption,at,e.event_id==selected_event)
+		var bar:Button=event_button(s,"journal/event/"+str(index),caption,at,e.event_id==selected_event)
 		bar.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		if undone and e.event_id!=selected_event:
 			bar.add_theme_stylebox_override("normal",T.box(Color("42392dbf"),Color("d8b46c72"),9,1))
@@ -358,7 +373,20 @@ static func album_frame(raw:PackedByteArray)->bool:
 		"VP8X":return not (raw[20]&2) and raw[26]==0 and raw[29]==0 and raw.decode_u16(24)==511 and raw.decode_u16(27)==287
 	return false
 
-func photos(s,r:Rect2,e:Dictionary):
+func full_photo(s):
+	var area:Rect2=s.area.grow(-6.)
+	s.rectangle(area,Color("141e27f8"),14)
+	var r:=area.grow(-16.)
+	s.text("ФОТОАЛЬБОМ",Rect2(r.position,Vector2(210,54)),22,T.GOLD)
+	s.phone_button("back","‹  В журнал",Rect2(r.end.x-170,r.position.y,170,54))
+	if not s.ports.current_scope() or s.ports.scope.slot!=album_id:
+		s.text("Альбом этого слота недоступен.",Rect2(r.position+Vector2(0,72),Vector2(r.size.x,47)),20,T.MUTED)
+		return
+	var hint:="Снимки из того же района и витка. Они не подтверждают событие."
+	s.text(hint,Rect2(r.position+Vector2(215,0),Vector2(r.size.x-405,54)),17,T.MUTED,true)
+	photos(s,Rect2(r.position+Vector2(0,65),r.size-Vector2(0,65)),photo_context,true)
+
+func photos(s,r:Rect2,e:Dictionary,expanded:=false):
 	# A photo from the region and loop is context only. It does not certify
 	# the selected incident or a relationship. Never start the camera here.
 	var scope:Dictionary=s.ports.scope
@@ -402,9 +430,19 @@ func photos(s,r:Rect2,e:Dictionary):
 				if album_frame(raw) and img.load_webp_from_buffer(raw)==OK and img.get_size()==Vector2i(512,288):
 					photo_texture=ImageTexture.create_from_image(img)
 	var caption:String=P.LABELS.get(region,"Альбом")+"  ·  "+str(tags.get("clock",""))+"  "+str(tags.get("weather",""))
+	if expanded:
+		caption+="   ·   Виток "+loop+"   ·   "+("Свободная камера" if tags.get("free_camera")==true else "Камера")
+		if tags.get("pinned")==true:caption+="   ·   Закреплено"
+	else:
+		photo_context={"region_id":region,"timeline_id":loop}
+		caption+="   ·   Открыть" if photo_texture else ""
 	s.text(caption,Rect2(r.position,Vector2(r.size.x,30)),16,T.GOLD)
 	var frame:=Rect2(r.position+Vector2(0,32),r.size-Vector2(0,88))
 	if photo_texture:
+		if not expanded:
+			var open:Button=s.phone_button("journal/expand/photo","",frame)
+			open.accessibility_name="Открыть фотографию · "+caption
+			frame=frame.grow(-4)
 		var pic:=TextureRect.new()
 		pic.texture=photo_texture
 		pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -441,7 +479,7 @@ func seams(s,list:Rect2,r:Rect2):
 		if j>=displayed.size():break
 		var item:Dictionary=displayed[j]
 		var caption:String=subject(item)+"\n"+when(item)+"  ·  "+status(item)
-		s.phone_button("journal/event/"+str(j),caption,Rect2(list.position+Vector2(0,46+n*78),Vector2(list.size.x,70)),item.event_id==selected_event)
+		event_button(s,"journal/event/"+str(j),caption,Rect2(list.position+Vector2(0,46+n*78),Vector2(list.size.x,70)),item.event_id==selected_event)
 	page_buttons(s,Rect2(list.position.x,list.end.y-48,list.size.x,46),event_page,total,"events")
 	var w:float=(r.size.x-4*8.)/5.
 	for k in FILTERS.size():
@@ -479,7 +517,7 @@ func seams(s,list:Rect2,r:Rect2):
 			var effective:bool=live.has(id) and live.has(selected_event)
 			edge(s,a,b,effective)
 			var label:=subject(e)+"\n"+when(e)+" · "+status(e)
-			s.phone_button("journal/link/"+id,label,at,effective)
+			event_button(s,"journal/link/"+id,label,at,effective)
 	if pages>1:page_buttons(s,Rect2(detail.position.x,r.end.y-50,width,46),link_page,pages,"links")
 	else:s.text("Сплошная линия — действует   ·   Пунктир — вне текущей ветви",Rect2(r.position.x,r.end.y-44,r.size.x,38),16,T.MUTED)
 
@@ -539,6 +577,10 @@ func choose(s,id:String):
 			filter=arg
 			event_page=0
 			link_page=0
+		"expand":
+			if s.active!="journal_photo" and photo_texture and s.ports.current_scope():
+				s.push("journal_photo")
+			return
 		"photo":photo_index+=1 if arg=="next" else -1
 		"links":link_page+=1 if arg=="next" else -1
 		"contacts":contact_page+=1 if arg=="next" else -1

@@ -29,6 +29,11 @@ func run():
 	assert(j.photo_names==[name] and not j.photo_cache[name].evidence)
 	assert(j.photo_texture.get_image().get_data()==image.get_data())
 	layout()
+	await tap("journal/expand/photo")
+	assert(hub.surface.active=="journal_photo" and j.photo_texture.get_image().get_data()==image.get_data())
+	layout()
+	await tap("back")
+	assert(hub.surface.active=="contacts" and j.photo_names==[name])
 	# Force a mismatch of loop and then of city on view copies only.
 	var sheet=hub.surface
 	var info=sheet.ports.scope
