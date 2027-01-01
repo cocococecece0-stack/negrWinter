@@ -222,6 +222,15 @@ func tick(dt:float) -> bool:
 	var player=city.scene.player
 	if driving(): tour.drive(dt)
 	rail.update(self,current(),dt)
+	# Same parent and chart transform as the parked or occupied GT.
+	if preload("coast_traffic.gd").NEAR.has_point(G.xz(current())):
+		if not coast_traffic:
+			coast_traffic=preload("coast_traffic.gd").new()
+			add_child(coast_traffic)
+		coast_traffic.advance(dt,current(),tour,wet>.15)
+	elif coast_traffic:
+		coast_traffic.retire()
+		coast_traffic=null
 	var p:=current()
 	var q:=G.xz(p)
 	blocked=""
@@ -326,6 +335,7 @@ func resume(row):
 	snapshot()
 
 var tour
+var coast_traffic
 func driving() -> bool: return tour!=null and tour.riding
 func near_car() -> bool:
 	return tour!=null and tour.visible and not tour.riding and current().distance_to(tour.position)<3.25 and city.scene.player.is_physics_processing()
