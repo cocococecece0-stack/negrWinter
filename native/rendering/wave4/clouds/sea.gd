@@ -2,6 +2,7 @@ extends Node3D
 const SkyShader=preload("../sky/horizon.gdshader")
 const Bank=preload("bank.gdshader")
 const RELIEF: Texture2D = preload("relief.png")
+const COASTAL_SKY: Texture2D = preload("res://assets/environment_sky/kloofendal.png")
 var dome:MeshInstance3D
 var bank:MeshInstance3D
 var towers:=MultiMeshInstance3D.new()
@@ -66,6 +67,7 @@ func build(ultra:bool):
 	sphere.radial_segments=32
 	sphere.rings=16
 	dome=_piece(sphere,SkyShader)
+	dome.material_override.set_shader_parameter("coastal_sky",COASTAL_SKY)
 	var sheet:=PlaneMesh.new()
 	sheet.size=Vector2.ONE*2400.
 	sheet.subdivide_width=96 if ultra else 56
