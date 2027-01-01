@@ -4,19 +4,19 @@ const Map=preload("res://native/morozov_surface_detail.gd")
 const Catalog=preload("res://assets/pbr_library/catalog.gd")
 const M=preload("millwork.gd")
 
-static func bind(r)->ShaderMaterial:
+static func bind(area:int,depot:=false)->ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	mat.shader=preload("house.gdshader")
 	Catalog.bind(mat,"timber","oak")
 	Catalog.bind(mat,"stone","marble")
-	var masonry:bool=r.area==3
+	var masonry:bool=area==3
 	var atlas:=["detail/white_sandstone_bricks_diff_2k","detail/white_sandstone_bricks_nor_gl_2k","detail/white_sandstone_bricks_arm_2k"] if masonry else ["grey_plaster_diff_1k","grey_plaster_nor_gl_1k","architecture/grey_plaster_arm_1k"]
 	for i in 3:
 		var textile:String=["denim_fabric_diff_1k","denim_fabric_nor_gl_1k","living/denim_arm"][i]
 		mat.set_shader_parameter(["fabric","thread","weave"][i],Map.vram_plate("res://assets/"+textile+".jpg",i==1,i==2))
 		mat.set_shader_parameter(["wall","relief","grain"][i],Map.vram_plate("res://assets/"+atlas[i]+".jpg",i==1,i==2))
-	mat.set_shader_parameter("region",r.area)
-	mat.set_shader_parameter("workshop",r.id=="depot")
+	mat.set_shader_parameter("region",area)
+	mat.set_shader_parameter("workshop",depot)
 	return mat
 
 static func windows(r,m:M,center:float,width:float,dye:Color):

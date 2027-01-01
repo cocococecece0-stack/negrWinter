@@ -60,7 +60,7 @@ func build(data:Dictionary,persistence,_far:bool):
 	global_transform=data.pose
 	air=world.get_parent().get_node("Climate")
 	add_child(solids)
-	finish=Light.bind(self)
+	finish=Light.bind(area,id=="depot")
 	Rooms.build(self)
 	shell.material_override=finish
 	add_child(stock)
