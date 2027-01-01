@@ -36,7 +36,7 @@ static func build(r,m:M):
 	r.door.position=DOOR
 	# Basin, trap, swan-neck spout and two colour-coded brushes.
 	r.fixed(m,Vector3(6.168,.492,3.018),Vector3(1.85,.79,.628),M.DARK,M.ASH)
-	m.jamb(Vector3(6.168,.921,3.01),Vector3(1.94,.083,.66),M.CREAM,M.STONE)
+	m.box(Vector3(6.168,.921,3.01),Vector3(1.94,.083,.66),M.CREAM,11)
 	m.turn(Vector3(6.18,.962,2.952),[Vector2(.126,0),Vector2(.224,.102),Vector2(.245,.162),Vector2(.226,.17),Vector2(.188,.101),Vector2(.049,.025)],Color("dfded1"),M.PAINT,32)
 	# Recessed waste and a return on the lip. A single surface follows the bowl.
 	m.turn(Vector3(6.18,.962,2.952),[Vector2(.049,.025),Vector2(.033,.019),Vector2(.016,.019)],M.IRON,M.METAL,24)
@@ -77,8 +77,8 @@ static func build(r,m:M):
 	var lamps:=M.new()
 	for x in [5.407,6.953]:
 		lamps.box(Vector3(x,1.764,3.218),Vector3(.022,.979,.021),Color("ffebcd"),M.LIGHT)
-	for x in [5.32,6.11,6.89]:
-		m.jamb(Vector3(x,.475,2.691),Vector3(.368,.687,.033),M.JADE,M.ASH)
+	for x in [5.506,5.947,6.389,6.831]:
+		m.box(Vector3(x,.475,2.691),Vector3(.425,.687,.033),M.JADE,M.ASH)
 		m.box(Vector3(x,.744,2.658),Vector3(.153,.023,.033),M.GOLD,M.METAL)
 	for x in [5.15,6.48]:
 		lamps.box(Vector3(x,3.275,1.3),Vector3(.06,.043,3.42),M.CREAM,M.LIGHT)

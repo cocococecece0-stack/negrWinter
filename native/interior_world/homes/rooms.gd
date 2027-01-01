@@ -51,13 +51,24 @@ static func furnish(s,id:String):
 			if id=="workshop":
 				s.put(42,Vector3(5.26,0,6.68),PI,.97,true)
 				s.put(45,Vector3(6.75,0,6.54),.15,.86,true)
-			else: s.put(34,Vector3(-1.98,0,3.34),PI*.5,.84,true)
+				s.put(46,Vector3(5.262,.632,6.68),-.32,.81)
+				s.put(44,Vector3(5.244,1.943,7.14),PI,.92)
+			else:
+				s.put(34,Vector3(-1.98,0,3.34),PI*.5,.84,true)
+				s.put(37,Vector3(5.826,.768,6.988),PI,.84)
+				s.put(40,Vector3(-1.979,.553,3.79),-.23,.907)
 		"cell","attic":
 			s.chair(55,Vector3(-1.33,0,1.96),.22,.84,.48)
 			s.put(49,Vector3(5.67,0,6.91),PI,1.,true)
+			s.bindery(Vector3.ZERO,1.)
+			var shelves:=Transform3D(Basis(Vector3.UP,PI),Vector3(5.67,0,6.91))
+			for j in s.volumes.size(): s.volumes[j]=shelves*s.volumes[j]
 			s.put(51,Vector3(.71,.854,.02),.27,.91)
 			s.put(63,Vector3(1.18,0,2.036),.02,.73,true)
 			s.put(54,Vector3(6.97,0,.0),-PI*.5,.85,true)
+			s.put(53,Vector3(4.979,.921,5.145),-.052,.85)
+			s.put(56 if id=="cell" else 57,Vector3(1.184,.409,2.036),.236,.735)
+			s.put(62 if id=="attic" else 61,Vector3(-1.987,1.929,3.677),1.07,.73)
 
 static func build(r):
 	var m:=M.new()
@@ -113,7 +124,7 @@ static func build(r):
 	m.threshold(EXIT,PI,dye)
 	M.sign_at(r,EXIT+Vector3(0,1.61,-.089),PI,"НА ЛЕСТНИЦУ")
 	# The kitchen projection owns the cups and household actors. Respect its layout.
-	m.jamb(TABLE,Vector3(1.98,.104,.80),Color("a7754a"),M.ASH)
+	m.box(TABLE,Vector3(1.98,.104,.80),Color("a7754a"),M.ASH)
 	for x in [-.87,.87]:
 		for z in [-.31,.31]: m.box(Vector3(x,.398,z),Vector3(.084,.796,.084),M.DARK,M.ASH)
 	r.solid(Vector3(0,.426,0),Vector3(1.97,.852,.793))
@@ -139,7 +150,9 @@ static func build(r):
 		m.box(Vector3(-1.32,1.37,7.123),Vector3(1.962,.064,.386),M.DARK,M.ASH)
 		for x in [-2.04,-.61]:
 			m.beam(Vector3(x,1.11,7.326),Vector3(x,1.34,6.99),.026,.03,M.GOLD)
-	if r.area==2 or stone: gramophone(r,m,stone)
+	if r.area==2 or stone:
+		gramophone(r,m,stone)
+		preload("night_rooms.gd").install(r,m)
 	if id in ["studio","bay","panel"]:
 		preload("galley.gd").install(r,m,dye)
 	if r.area==2:
@@ -179,7 +192,7 @@ static func fridge(r,m:M):
 	var at:=Vector3(.754,0,6.842)
 	r.fixed(m,at+Vector3.UP*.932,Vector3(.884,1.863,.81),Color("cbc7ad"),M.METAL)
 	for row in [[.28,.462],[1.18,1.238]]:
-		m.jamb(at+Vector3(0,row[0],-.418),Vector3(.864,row[1],.047),M.CREAM,M.PAINT)
+		m.box(at+Vector3(0,row[0],-.418),Vector3(.864,row[1],.047),M.CREAM,M.PAINT)
 		m.box(at+Vector3(.34,row[0],-.49),Vector3(.028,.285,.061),M.GOLD,M.METAL)
 	for x in [-.13,.13]:
 		m.taper(at+Vector3(x,1.642,-.468),.049,.027,.027,M.RUSSET,M.PAINT,16)
@@ -200,6 +213,13 @@ static func garage(r,m:M):
 	for z in [1.46,3.68,5.92]:
 		m.box(Vector3(5.68,3.211,z),Vector3(1.97,.123,.198),M.IRON,M.METAL)
 		m.box(Vector3(5.68,3.133,z),Vector3(1.74,.049,.15),M.CREAM,M.PAINT)
+	r.work_point=Vector3(4.587,1.024,.32)
+	m.box(Vector3(4.587,.964,.276),Vector3(.184,.134,.152),M.IRON,M.METAL)
+	m.box(r.work_point,Vector3(.072,.033,.065),M.RUSSET,14)
+	m.box(Vector3(5.674,1.846,-.42),Vector3(2.181,.068,.197),M.IRON,M.METAL)
+	m.box(Vector3(5.674,1.807,-.36),Vector3(2.08,.02,.058),M.CREAM,14)
+	r.task_light=r.light(Vector3(5.521,1.681,.222),2.44,1.23,Color("ffe3bf"))
+	r.task_light.hide()
 	r.bay_light=r.light(Vector3(4.33,2.86,2.74),4.7,1.47,Color("cedeed"))
 
 static func gramophone(r,m:M,radio:bool):

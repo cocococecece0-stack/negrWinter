@@ -53,6 +53,14 @@ func visit(id:String):
 	if stream.zone!="home/"+id: return
 	var r=stream.active
 	await go(r.to_global(Vector3(3.57,0,5.25)))
+	# A real opening, retaining the guard collider. The actual street geometry
+	# behind the glass is streamed by the city, no second camera.
+	check(r.find_children("*","SubViewport",true,false).is_empty(),"no reflection viewport")
+	check(r.shell.material_override==r.finish and r.blind.material_override==r.finish,"shared material")
+	if r.id=="attic":
+		var board=resident.kitchen.attic_corner
+		check(board.has_node("ArchivistJoinery") and board.cards.size()==6,"anchors frames")
+		check(board.actual_ids.size()==demo.causal.db.anchors.size(),"no forged memories")
 	await furniture(r)
 	if r.id in ["panel","studio","bay"]:
 		var work:=Vector3(5.62,0,5.17) if id=="studio" else Vector3(5.88,0,5.655)
@@ -61,7 +69,23 @@ func visit(id:String):
 		check(r.task_light.visible,"kitchen light")
 		await back(r,8)
 		check(not r.task_light.visible,"worktop dark")
+		await action(r,12)
+		check(r.kitchen_jet.visible and not r.running.visible,"independent kitchen mixer")
+		await back(r,12)
+		check(not r.kitchen_jet.visible,"kitchen water rewind")
 		await go(r.to_global(Vector3(3.57,0,5.25)))
+	if r.area==2:
+		await action(r,8)
+		check(r.task_light.visible,"reading lamp")
+		await back(r,8)
+	if r.area==3:
+		var approach:=Vector3(5.94,0,1.43) if id=="attic" else Vector3(5.86,0,3.472)
+		await go(r.to_global(Vector3(3.81,0,3.472)))
+		await go(r.to_global(approach))
+		await action(r,8)
+		check(r.task_light.visible,"candle or wall lamp")
+		await back(r,8)
+		await go(r.to_global(Vector3(3.81,0,3.472)))
 	await go(r.to_global(Vector3(3.81,0,4.15)))
 	await go(r.to_global(Vector3(3.75,0,2.53)))
 	await go(r.to_global(Vector3(2.793,0,2.53)))
@@ -83,6 +107,10 @@ func visit(id:String):
 	await ticks(55)
 	check(r.blind.scale.y<.1 and is_equal_approx(r.sky_fill.light_energy,r.bounce),"reopen")
 	await go(r.to_global(Vector3(3.73,0,1.64)))
+	if id=="depot":
+		await action(r,8)
+		check(r.task_light.visible,"bench light")
+		await back(r,8)
 	if not r.door:
 		await go(r.to_global(Vector3(3.78,0,4.39)))
 		await go(r.to_global(Vector3(3.57,0,5.25)))

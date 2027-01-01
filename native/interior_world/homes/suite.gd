@@ -7,7 +7,7 @@ const Bath=preload("washroom.gd")
 const Stock=preload("../stockroom.gd")
 const EXIT=Rooms.EXIT+Vector3(0,1.37,-.09)
 const LAMP=Vector3(3.15,1.56,3.92)
-const ACTIONS=["exit","reading","partition","tap","bath_light","seat","bay_light","shower","worktop","shade"]
+const ACTIONS=["exit","reading","partition","tap","bath_light","seat","bay_light","shower","worktop","shade","sofa","storage","kitchen_tap"]
 var id:String
 var area:int
 var counter:=false
@@ -42,6 +42,8 @@ var air:Node
 var mains:=true
 var finish:ShaderMaterial
 var sofa:StaticBody3D
+var kitchen_handle:Vector3
+var kitchen_jet:MeshInstance3D
 var work_point:=Vector3.ZERO
 var task_light:OmniLight3D
 var blind:MeshInstance3D
@@ -65,6 +67,9 @@ func build(data:Dictionary,persistence,_far:bool):
 	shell.material_override=finish
 	add_child(stock)
 	stock.install(data,world,false)
+	if kitchen_jet:
+		if world.states.has(prefix+ACTIONS[12]): register(12)
+		kitchen_jet.visible=on(12)
 	for idx in [8,9]:
 		if idx==8 and work_point==Vector3.ZERO: continue
 		if world.states.has(prefix+ACTIONS[idx]): register(idx)
@@ -132,7 +137,7 @@ func _exit_tree():
 func history(i:int)->String:
 	# Seating lasts only until the player stands. Never register either seat.
 	if i==11: return stock.id
-	return prefix+ACTIONS[i] if i>0 and i<ACTIONS.size() and i!=5 else ""
+	return prefix+ACTIONS[i] if i>0 and i<ACTIONS.size() and i not in [5,10] else ""
 
 func on(i:int)->bool:
 	return world.states.get(prefix+ACTIONS[i],{}).get("active",false)==true
@@ -153,6 +158,7 @@ func point(i:int)->Vector3:
 		2: return door.position+Vector3(0,.037,.567)
 		3: return Bath.MIXER
 		4: return Bath.SWITCH
+		12: return kitchen_handle
 		11: return stock.front.transform*stock.handle
 		10: return sofa.position+Vector3.UP*.422
 		8: return work_point
@@ -167,10 +173,17 @@ func prompt(i:int)->String:
 		1: return "Зажечь торшер" if on(i) else "Погасить торшер"
 		2: return "Закрыть дверь ванной" if on(i) else "Открыть ванную"
 		3: return "Закрыть кран" if on(i) else "Пустить тёплую воду"
+		12: return "Закрыть кран на кухне" if on(i) else "Пустить воду в мойку"
 		11: return stock.prompt()
 		10: return "Встать" if sofa.sitting else "Присесть отдохнуть"
 		9: return "Поднять штору" if on(i) else "Опустить штору"
-		8: return "Погасить подсветку" if on(i) else "Включить подсветку"
+		8:
+			match id:
+				"attic": return "Погасить лампу над Якорями" if on(i) else "Осветить Стену Якорей"
+				"cell": return "Задуть свечи" if on(i) else "Зажечь свечи"
+				"depot": return "Погасить свет над верстаком" if on(i) else "Осветить верстак"
+				"workshop","canal": return "Погасить лампу у проигрывателя" if on(i) else "Зажечь лампу у проигрывателя"
+			return "Погасить подсветку" if on(i) else "Включить подсветку"
 		7: return "Выключить душ" if on(i) else "Включить душ"
 		6: return "Включить свет над фургоном" if on(i) else "Погасить свет над фургоном"
 		4: return "Погасить свет в ванной" if on(i) else "Включить свет в ванной"
@@ -195,6 +208,7 @@ func aim(player)->int:
 			var hit:Vector3=player.ray.get_collision_point()
 			if hit.distance_squared_to(target)<.054 and hit.distance_squared_to(player.ray.global_position)<6.15: return i
 	if door and A.aimed(player,to_global(Bath.SHOWER),.16,1.95): return 7
+	if kitchen_jet and A.aimed(player,to_global(kitchen_handle),.151,2.03): return 12
 	if work_point!=Vector3.ZERO and A.aimed(player,to_global(work_point),.154,2.08): return 8
 	if A.aimed(player,to_global(cord),.138,1.98): return 9
 	return -1
@@ -228,6 +242,7 @@ func tick(player,dt:float,supplied:bool):
 	if wet!=rain:
 		wet=rain
 		for pane_material in windows: pane_material.set_shader_parameter("wet",rain)
+	if kitchen_jet: kitchen_jet.visible=on(12)
 	stock.tick(player,dt,supplied)
 	Light.sync(self,dt)
 	project_family()
@@ -237,6 +252,7 @@ func project_family():
 	if not kitchen: return
 	if id=="attic" and is_instance_valid(kitchen.attic_corner):
 		kitchen.attic_corner.position=Vector3(7.426,1.95,2.29)-kitchen.position
+		preload("night_rooms.gd").archive(kitchen.attic_corner,finish)
 	if area==0 and kitchen.art.visible and kitchen.art.get_meta("fridge",false)!=true:
 		# Move the child's actual postcard; never manufacture an event or a second copy.
 		kitchen.art.position=Vector3(.754,1.49,6.366)-kitchen.position

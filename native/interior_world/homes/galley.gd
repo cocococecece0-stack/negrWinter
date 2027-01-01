@@ -19,7 +19,7 @@ static func install(r,m:M,dye:Color):
 	var step:=span/5.
 	# Standing plinth, shadow rail and inset drawer fronts.
 	m.box(Vector3(0,.073,0),Vector3(span-.09,.146,.49),M.DARK,M.ASH)
-	m.box(Vector3(0,.51,-.033),Vector3(span,.746,.563),oak,M.ASH)
+	m.box(Vector3(0,.448,-.033),Vector3(span,.61,.563),oak,M.ASH)
 	r.solid(pivot+Vector3.UP*.457,Vector3(.652,.914,span) if corner else Vector3(span,.914,.652))
 	for i in 5:
 		var x:=step*(i-2)
@@ -47,6 +47,7 @@ static func install(r,m:M,dye:Color):
 		m.box(Vector3((ends[0]+ends[1])*.5,.89,0),Vector3(ends[1]-ends[0],.048,.659),stone,finish)
 	for z in [-.26,.26]:
 		m.box(Vector3(basin,.89,z),Vector3(.504,.048,.139),stone,finish)
+	m.turn(Vector3(basin,.777,-.022),[Vector2(.043,0),Vector2(.036,.002),Vector2(.016,.001)],M.GOLD,M.METAL,18)
 	m.box(Vector3(basin,.769,0),Vector3(.513,.009,.392),M.IRON,M.METAL)
 	for side in [-1.,1.]:
 		m.box(Vector3(basin+.25*side,.842,0),Vector3(.012,.151,.396),M.CREAM,PORCELAIN)
@@ -58,6 +59,17 @@ static func install(r,m:M,dye:Color):
 		var b:=a+PI/12.
 		var base:=Vector3(basin,1.157,-.135)
 		m.beam(base+.113*Vector3(0,sin(a),cos(a)),base+.113*Vector3(0,sin(b),cos(b)),.019,.019,M.GOLD)
+	r.kitchen_handle=fit*Vector3(basin+.063,1.079,-.152)
+	m.beam(Vector3(basin,1.019,-.244),Vector3(basin+.064,1.08,-.15),.028,.026,M.GOLD)
+	var jet:=M.new()
+	jet.taper(Vector3(basin,.784,-.022),.377,.005,.008,M.CREAM,0,10)
+	jet.turn(Vector3(basin,.784,-.022),[Vector2(.002,0),Vector2(.041,.004),Vector2(.087,.001)],M.CREAM,3,18)
+	var flow:=preload("washroom.gd").water_finish(Vector3(basin,.784,-.022))
+	flow.set_shader_parameter("flow",1.)
+	flow.set_shader_parameter("film",1.)
+	r.kitchen_jet=preload("washroom.gd").surface(r,jet,flow,"KitchenTap")
+	r.kitchen_jet.transform=fit
+	r.kitchen_jet.hide()
 	m.box(Vector3(-step,.921,-.016),Vector3(.711,.014,.51),Color("252d30"),M.GLASS)
 	for x in [-.157,.157]:
 		m.turn(Vector3(-step+x,.93,-.02),[Vector2(.121,0),Vector2(.124,.005),Vector2(.115,.005)],M.IRON,M.METAL,24)
