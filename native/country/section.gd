@@ -266,6 +266,12 @@ func section(id:int,i:int):
 	a+=lift
 	b+=lift
 	quad(a-u*w,a+u*w,b-v*w,b+v*w,2 if rail else (1 if id<=4 else 3),true,i*5.,12. if id<=4 else 2.*w)
+	# Finish tags on the actual coastal service roads and coastal rail.
+	# Leave the Gates, mountain trail and Upper Line on original finishes.
+	if id in [6,7,8,9,11] and G.margin(G.xz(a),3)>450.:
+		for k in range(codes.size()-4,codes.size()):
+			codes[k].a=.25 if id in [6,9] else .5
+			if k>=codes.size()-2: uv[k].y=(i+1)*5.
 	if step>=25:
 		# Carry depth and pier silhouettes past the L1 boundary.
 		if bridge:

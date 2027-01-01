@@ -97,6 +97,16 @@ void fragment(){
 		}else{
 			float ties=step(.62,fract(UV.y/.625))*step(abs(UV.x-2.5),1.23);
 			base=mix(texture(gravel,g).rgb*.57,base*vec3(.62,.4,.23),ties);
+			if(COLOR.a<.75){
+				// Old ballast and track seats, darker under each rail.
+				float rail=abs(abs(UV.x-2.5)-.7175);
+				float seat=1.-smoothstep(.07,.29,rail);
+				vec2 grain=vec2(.39*UV.x,.384*UV.y);
+				vec3 sleeper=texture(gravel,grain).rgb*vec3(.75,.49,.31);
+				base=mix(base,sleeper,ties*.69)*(1.-.41*seat);
+				ar=mix(texture(gravel_arm,g).rgb,ar,ties);
+				n=mix(texture(gravel_n,g).rg,n,ties);
+			}
 			snow*=.22;
 		}
 	}else if(code==3. || code==6.){
@@ -112,6 +122,17 @@ void fragment(){
 		base=mix(scatter*.89,earth,sand)*(1.-.27*pool);
 		ar=mix(dry,texture(mud_arm,m).rgb,sand);
 		n=mix(texture(gravel_n,g).rg,texture(mud_n,m).rg,sand);
+		if(code==3. && COLOR.a<.75){
+			// Loose crushed stone at the relay, silty, intermittently dry
+			// wheel tracks on the two saltwater approaches.
+			float coast=1.-step(.4,COLOR.a);
+			float verge=smoothstep(1.12,1.98,abs(offset)+.21*stain);
+			float drain=clamp((.24+.45*coast)*track+.31*verge*stain,0.,1.);
+			base=mix(base,scatter*vec3(.68,.65,.58),(.14+.26*verge)*(1.-coast));
+			base=mix(base,earth*vec3(.84,.74,.62),.56*drain);
+			pool*=clamp(.48+drain*.7+.33*coast,0.,1.);
+			ar.g=mix(ar.g,.89,verge*.52);
+		}
 		float depth=stain*.44+.61*dry.r+.48*scatter.g-.49*track-.23*sand;
 		snow*=smoothstep(.38,.96,depth)*(code==6.?.82:.71);
 	}else if(code==4.){

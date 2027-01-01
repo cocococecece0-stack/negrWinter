@@ -94,3 +94,60 @@ static func shopfront(m:K,style:int,street:bool,paint:Color):
 			m.jamb(Vector3(u,.86+.43*j,.204),Vector3(.188,.062,.114),STAIN,K.OXIDE)
 		m.box(Vector3(u,2.23,.245),Vector3(.297,.25,.194),paint,K.PAINT)
 	m.pose=back
+
+# Folded snow lip with a broken crest and a tucked lower edge. Two
+# uninterrupted strips in the original canopy draw, no extra alpha.
+static func drift(m:K,root:Vector3,length:float,thick:float,overhang:float,pattern:int):
+	var side:=Vector3.RIGHT*length
+	var up:=Vector3.UP*thick
+	var prev:=PackedVector3Array()
+	for j in 9:
+		var t:=float(j)*.125
+		var s:=.55+.35*sin(t*6.+pattern)+.10*cos(t*17.-pattern)
+		var p:=root+side*t
+		var tip:=p+Vector3.BACK*overhang*(.51+.49*s)
+		var crest:=p.lerp(tip,.68)+up*(.34+.74*s)
+		var edge:=tip+up*.18
+		var row:=PackedVector3Array([p,crest,edge,tip-up*(.32+.4*s),p-up*.1])
+		if j:
+			for k in 4:
+				m.face(prev[k],prev[k+1],row[k+1],row[k],FROST if k<2 else Color("96acb8"),K.SNOW)
+		if j==0: m.face(row[3],row[2],row[1],row[0],FROST,K.SNOW)
+		elif j==8: m.face(row[0],row[1],row[2],row[3],FROST,K.SNOW)
+		prev=row
+
+static func shelter(m:K,district:int,enamel:Color):
+	# Meltwater gathers under the two seams of the rolled gutter.
+	var hand:=1. if district in [1,3,5,6] else -1.
+	drift(m,Vector3(-3.36,3.795,3.28),6.72,.197,.57,district)
+	var heavy:=district in [2,3,6,7]
+	for s:float in [-1.,1.]:
+		var x:=s*(3.16 if heavy else 2.93)
+		var p:=Vector3(x,3.23,3.25)
+		m.beam(p+Vector3.BACK*.09,p-Vector3.BACK*1.63,.095,.104,TIN)
+		# On the industrial lines the brackets are straight gussets.
+		# At the residential stops, follow a quadrant of rolled strap.
+		if heavy:
+			m.beam(p,p+Vector3(0,-.54,-1.54),.088,.11,STAIN,K.OXIDE)
+			m.beam(p+Vector3(0,-.54,-1.54),p+Vector3(0,.1,-1.54),.087,.089,TIN)
+		else:
+			var center:=p-Vector3(0,.58,.84)
+			for j in 5:
+				var a:=j*PI*.1
+				var b:=(j+1)*PI*.1
+				m.beam(center+Vector3(0,.58*sin(a),.84*cos(a)),center+Vector3(0,.58*sin(b),.84*cos(b)),.061,.077,enamel,K.PAINT)
+			m.beam(center+Vector3.BACK*.84,p,.066,.075,TIN)
+		var seam:=Vector3(s*1.69,3.264,3.91)
+		for j in (5 if hand==s else 2):
+			var h:=.09+.032*posmod(district+5*j,9)
+			m.taper(seam+Vector3(.076*j,-h,0.),h+.034,.004,.032,FROST,K.SNOW,5)
+
+static func vent(m:K,flue:Vector3,hand:float):
+	# Weather hood, two stays and a service collar on the courtyard flue.
+	var elbow:=flue+Vector3(.21*hand,.03,0)
+	m.taper(elbow,.49,.131,.113,TIN,K.METAL,8)
+	m.taper(elbow+Vector3.UP*.375,.061,.149,.149,STAIN,K.OXIDE,8)
+	for s:float in [-1.,1.]:
+		m.beam(elbow+Vector3(.102*s,.43,0),elbow+Vector3(.12*s,.605,0),.035,.039,SEAL)
+	m.taper(elbow+Vector3.UP*.59,.093,.254,.036,TIN,K.METAL,8)
+	m.taper(elbow+Vector3.UP*.627,.09,.214,.008,FROST,K.SNOW,8)

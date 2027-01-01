@@ -136,6 +136,9 @@ static func wings(parent: Node3D):
 			m.box(Vector3(x,6.28,z),Vector3(8.72,.25,7.79),SNOW,Kit.SNOW)
 			m.box(Vector3(x,6.89,z-1.6),Vector3(1.05,1.12,.84),PANEL)
 			m.box(Vector3(x,7.5,z-1.6),Vector3(1.34,.13,1.),SNOW,Kit.SNOW)
+			m.fine_detail = true
+			preload("res://native/world/streets/north.gd").vent(m,Vector3(x,7.5,z-1.6),side)
+			m.fine_detail = false
 			for face in 4:
 				var basis := Basis(Vector3.UP,face*PI*.5)
 				m.pose = Transform3D(basis,Vector3(x,0,z)+basis.z*(3.63 if face%2==0 else 4.13))
@@ -163,6 +166,9 @@ static func wings(parent: Node3D):
 				if face==0:
 					m.box(Vector3(0,2.8,.36),Vector3(2.7,.14,1.35),GREEN,Kit.PAINT)
 					m.box(Vector3(0,2.93,.36),Vector3(2.74,.11,1.35),SNOW,Kit.SNOW)
+					m.fine_detail = true
+					preload("res://native/world/streets/north.gd").drift(m,Vector3(-1.33,2.972,.86),2.66,.118,.31,int(z+side))
+					m.fine_detail = false
 					m.box(Vector3(0,2.71,.91),Vector3(1.14,.06,.1),LAMP,Kit.LIGHT)
 					if side<0:
 						m.box(Vector3(1.28,2.32,.19),Vector3(.58,.52,.08),ENAMEL,Kit.PAINT)

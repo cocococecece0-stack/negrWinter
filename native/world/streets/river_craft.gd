@@ -64,3 +64,37 @@ static func dock(m:K,x:float,side:float):
 		m.taper(foot+Vector3.UP*.433,.079,.149,.142,ASH,K.ASH,8)
 		m.taper(foot+Vector3.UP*.509,.15,.128,.008,WAX,K.METAL,8)
 		m.fine_detail=false
+
+static func spandrel(m:K,x:float,side:float,stone:bool):
+	# Only clad the outer face of the original edge beam. The 20 m span,
+	# pier bearings, vessel headroom and walkway remain as authored.
+	var outward:=Vector3.RIGHT*side
+	var origin:=Vector3(x,-.218,-9.84)+outward*.271
+	for j in (16 if stone else 8):
+		var width:=1.23 if stone else 2.46
+		var p:=origin+Vector3.BACK*width*(j+.5)
+		var tint:=STONE.darkened(.024*((j*3)%5)) if stone else ELM.lightened(.031*(j%3))
+		m.box(p,Vector3(.096,.353,width-.023),tint,K.STONE if stone else K.ASH)
+		if j in [0,7,8,15] or stone: continue
+		m.fine_detail=true
+		var butt:=p+outward*.072
+		m.box(butt,Vector3(.174,.229,.26),RED,K.ASH)
+		m.box(butt+outward*.087,Vector3(.046,.16,.188),WAX,K.METAL)
+		m.fine_detail=false
+
+static func gallery(m:K,edge:float):
+	# Small hexagonal keyholes in the balustrade. All rods remain inside
+	# the existing 120 mm rail envelope.
+	m.fine_detail=true
+	for j in range(-9,10,2):
+		var mid:=Vector3(float(j)+.5,4.126,edge*1.92)
+		for k in 6:
+			var a:=k*PI/3.
+			var b:=(k+1)*PI/3.
+			var p:=mid+Vector3(.249*cos(a),.291*sin(a),0)
+			var q:=mid+Vector3(.249*cos(b),.291*sin(b),0)
+			m.strip(p,q,.044,Vector3.BACK*edge,ELM,K.ASH)
+			m.strip(q,p,.044,-Vector3.BACK*edge,ELM,K.ASH)
+		for hand:float in [-1.,1.]:
+			m.beam(mid+Vector3.RIGHT*.241*hand,mid+Vector3.RIGHT*.498*hand,.048,.061,RED,K.ASH)
+	m.fine_detail=false
