@@ -11,6 +11,7 @@ var selected_event:=""
 var contact_page:=0
 var event_page:=0
 var contacts:Array=[]
+var people:={}
 var displayed:Array=[]
 var chronology:Array=[]
 var archive:Array=[]
@@ -49,12 +50,22 @@ func visible_event(e:Dictionary,region:String)->bool:
 	# A personal game journal is not a debug console for private background
 	# events in other cities. Keep public, witnessed/local known events and
 	# personal choices, not unseen NPC records.
-	if e.get("visibility")=="private": return false
+	if e.get("visibility")=="private":
+		# Life's own UI choices are private to this slot. Admit only the
+		# signed-in scene's known contact and that owner's issued action.
+		# No NPC background notes, credits, proof tags or message bodies.
+		var ref:String=e.get("target_ref","")
+		var who:=ref.get_slice(".",1)
+		var fields:Array=e.get("participants",[])
+		return e.get("kind")=="choice" and ref.begins_with("life.") and people.has(who) \
+			and ACTION.has(ref.get_slice(".",2)) and str(e.get("idempotency_key","")).begins_with("living.") \
+			and fields.size()>=2 and str(fields[0]).begins_with("life."+who+".") and fields[1] in P.ALLOWED
 	if not e.has("visibility"):return true # harvested by Ledger after the privacy check
 	return e.get("visibility")=="public" or e.get("region_id")==region or "player" in e.get("participants",[]) or str(e.get("target_ref","")).begins_with("life.")
 
 func read(s):
 	contacts.clear()
+	people.clear()
 	var used:={}
 	for row in s.ports.library(s.h,"contacts"):
 		if not row is Dictionary or not row.has("id") or str(row.get("body","")).begins_with("Познакомиться"): continue
@@ -62,6 +73,7 @@ func read(s):
 		if id.is_empty() or used.has(id): continue
 		if id.begins_with("life.") and not id.ends_with(".contact"): continue
 		used[id]=true
+		if id.begins_with("life.") and Book.PEOPLE.has(id.get_slice(".",1)):people[id.get_slice(".",1)]=true
 		contacts.append(row.duplicate(true))
 	if not contacts.is_empty() and not contacts.any(func(v):return v.id==selected_contact):
 		selected_contact=contacts[0].id
@@ -88,7 +100,12 @@ func read(s):
 	for i in range(db.events.size()-1,-1,-1):
 		var row:Dictionary=db.events[i]
 		if not visible_event(row,s.ports.scope.region_id): continue
-		chronology.append(row.duplicate(true))
+		var entry:Dictionary={}
+		for k in ["event_id","target_ref","region_id","tick","seq","kind","status","mode","timeline_id","amount","duration"]:
+			entry[k]=row[k]
+		entry.causes=row.causes.duplicate()
+		if row.kind in ["order","witness"]:entry.participants=row.participants.duplicate()
+		chronology.append(entry)
 		known[row.event_id]=true
 		if db.effective.has(row.event_id): live[row.event_id]=db.effective[row.event_id]
 
@@ -227,6 +244,21 @@ func center_panel(s,r:Rect2):
 		s.text(str(row.get("title","Контакт")),Rect2(x,y+52,w,42),24,T.PAPER)
 		var body:=RichTextLabel.new()
 		body.text=str(row.get("body",""))
+		var token:=selected_contact.trim_suffix(".contact")
+		if token.begins_with("life."):
+			var lines:=PackedStringArray()
+			var used:={}
+			for item in chronology:
+				if not live.has(item.event_id) or not item.target_ref.begins_with(token+"."):continue
+				var step:String=item.target_ref.get_slice(".",2)
+				if used.has(step) or not ACTION.has(step):continue
+				used[step]=true
+				var line:String=ACTION[step]
+				if step=="inv" and item.amount==0:line="Перенос"
+				if step=="visit" and item.amount==2:line="Разговор по телефону"
+				lines.append("%s   %s  ·  %s"%[when(item),line,P.LABELS.get(item.region_id,"")])
+				if lines.size()==6:break
+			if lines:body.text+="\n\n"+"\n".join(lines)
 		body.fit_content=false
 		body.scroll_active=true
 		body.add_theme_font_size_override("normal_font_size",20)
@@ -303,7 +335,7 @@ func cause_panel(s,rect:Rect2):
 		e={}
 		var token:=selected_contact.trim_suffix(".contact")
 		for item in chronology:
-			if token.begins_with("life.") and item.target_ref.begins_with(token+"."):
+			if token.begins_with("life.") and item.target_ref.begins_with(token+".") and live.has(item.event_id):
 				e=item
 				break
 	if not e.is_empty():
