@@ -124,6 +124,20 @@ void fragment(){
 				paint=mix(paint,mix(vec3(.56,.44,.23),vec3(.62,.64,.61),step(3.,lane)),salt_bridge);
 			}
 			base=mix(base,paint,clamp(band*scuff,0.,1.));
+			// Recessed steel lips at the pier expansion bays, spaced by
+			// actual panels (seven samples per span). Pixel footprint fades
+			// the joint before it aliases into a line across the horizon.
+			if(salt_bridge>0. && UV.y>294. && UV.y<820.){
+				float crosscut=abs(mod(UV.y+17.5,35.)-17.5);
+				float joint_mask=(1.-smoothstep(.08,.23,footprint.y))*salt_bridge;
+				float inset=(1.-smoothstep(.021,.039,crosscut))*joint_mask;
+				float lip=(1.-smoothstep(.064,.084,crosscut))*joint_mask;
+				base=mix(base,vec3(.097,.102,.111)*ballast.r,lip);
+				base*=1.-.78*inset;
+				ar.g=mix(ar.g,.42,lip);
+				pool=max(pool,inset);
+				n.g+=.077*lip*(1.-inset);
+			}
 			ar.g=mix(ar.g,.59,.71*bitumen+.15*tyre);
 			// A ploughed deck holds salt and slush on its edges, not broad
 			// chalky patches floating across both traffic lanes.

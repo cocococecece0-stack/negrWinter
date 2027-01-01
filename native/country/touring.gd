@@ -14,6 +14,7 @@ const BACKUP:="vehicle_checkpoint_v5"
 const CHASE_FOV:=62.0
 var requested:="pacific"
 var hull:=BoxShape3D.new()
+var boom:=0.
 var orbit:=0.
 var pitch:=-.21
 var metres:=0.
@@ -271,7 +272,7 @@ func look(delta:Vector2):
 	orbit=wrapf(orbit-delta.x*.0025,-PI,PI)
 	pitch=clampf(pitch-delta.y*.0025,-1.1,.42)
 
-func _pose():
+func _pose(dt:=0.):
 	var player=reach.city.scene.player
 	player.position=global_position+Vector3.UP*.92
 	player.rotation.y=car.heading
@@ -279,6 +280,7 @@ func _pose():
 	# country controller used to put the viewer high in the headliner.
 	camera.fov=car.coach.cabin.fov_for(car.spec.key) if car.cockpit else CHASE_FOV
 	if car.cockpit:
+		boom=0.
 		camera.global_transform=Transform3D(car.global_basis*Basis(Vector3.UP,clampf(orbit,-1.4,1.4))*Basis(Vector3.RIGHT,pitch+.129),car.to_global(car.spec.eye))
 	else:
 		# KEEP_HEIGHT: 62 degrees vertically. Frame the visible rear body
@@ -295,10 +297,15 @@ func _pose():
 		# untouched for look input and the cabin sight line.
 		var framing:=.105*smoothstep(-1.1,-.21,pitch)*(1.-smoothstep(-.21,.42,pitch))
 		var view:=Basis(Vector3.UP,car.heading+orbit)*Basis(Vector3.RIGHT,pitch+framing)
-		var end:=focus+view.z*arm
-		var hit:=ray(focus,end)
-		if hit: end=hit.position-view.z*.22
-		camera.global_transform=Transform3D(view,end)
+		# Retract before crossing a wall. Let the boom extend progressively
+		# after a pillar, even if the ray clears in a single physics step.
+		var hit:=ray(focus,focus+view.z*arm)
+		var allowed:=arm if hit.is_empty() else maxf(.06,focus.distance_to(hit.position)-.22)
+		if dt<=0. or boom<=0. or allowed<=boom:
+			boom=allowed
+		else:
+			boom=lerpf(boom,allowed,1.-exp(-dt*8.))
+		camera.global_transform=Transform3D(view,focus+view.z*boom)
 	camera.far=player.camera.far
 
 func drive(dt:float):
@@ -313,4 +320,4 @@ func drive(dt:float):
 	car.step(dt,Vector3(axes.x,0,axes.y),stop,p.touch_sprint or Input.is_key_pressed(KEY_SHIFT),reach.wet>.15)
 	car.registry.mark(car,position)
 	p.touch_jump=false
-	_pose()
+	_pose(dt)

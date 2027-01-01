@@ -4,6 +4,7 @@ shader_type spatial;
 uniform sampler2D bed : filter_linear, repeat_disable;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float rain;
+uniform vec2 origin;
 varying vec2 q;
 void vertex(){
 	q=VERTEX.xz;
@@ -37,8 +38,26 @@ void fragment(){
 	float grazing=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	vec3 water=mix(vec3(.011,.055,.075),vec3(.085,.144,.112),shoal);
 	water=mix(water,vec3(.155,.23,.255),grazing*.67);
+	// In the estuary the bed, rather than the camera, sets the channels.
+	// No screen or depth texture. Use the existing three slope samples.
+	float bay=1.-smoothstep(236.,490.,length(q+origin-vec2(-1920.,6588.)));
+	if(bay>0.){
+		float sand=1.-smoothstep(1.1,11.,depth+fetch.y*2.6);
+		float gust=smoothstep(-.24,.33,fetch.x-.5*fetch.y);
+		float shoal_edge=1.-smoothstep(.25,2.8,depth+.83*fetch.x+.4*a.y);
+		float lace=smoothstep(.08,.44,.21+a.x-.8*a.y+b.y*.55);
+		float swash=.5+.5*sin(3.6*depth+fetch.g*6.1-TIME*1.17+side.y*3.);
+		float spume=shoal_edge*lace*(.25+.65*swash);
+		float whitecap=smoothstep(.73,1.14,a.x+b.y+.33*gust+.12*cap)*gust;
+		foam=mix(foam,clamp(max(foam,spume)+whitecap*.37,0.,1.),bay);
+		vec3 tide=mix(vec3(.015,.083,.115),vec3(.065,.211,.195),sand);
+		tide=mix(tide,vec3(.13,.225,.281),grazing*(.32+.27*gust));
+		water=mix(water,tide*(.93+.15*gust),bay);
+		n+=bay*(.039*fetch+.037*side+.021*current*gust*cap);
+	}
 	ALBEDO=mix(water,vec3(.58,.65,.62),foam*.75);
-	ROUGHNESS=clamp(.155+.086*rain+.055*shoal+foam*.42,.15,.8);
+	SPECULAR=mix(.5,.29,bay);
+	ROUGHNESS=clamp(.155+bay*.068+.086*rain+.055*shoal+foam*.42,.15,.8);
 	NORMAL_MAP=vec3(n+.5,1.);
 	NORMAL_MAP_DEPTH=1.-.8*smoothstep(124.,620.,length(VERTEX));
 }

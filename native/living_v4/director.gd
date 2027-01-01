@@ -30,6 +30,7 @@ func install(c)->bool:
 	for w in Life.Book.PEOPLE:
 		var p:Array=Life.Book.PEOPLE[w]
 		if p[2]!="radio": sites[p[2]]=w
+		elif w=="nikita": sites[p[3][1]]=w
 	return true
 func ui_abi()->String: return "nw.ui/1"
 func _weather()->Dictionary:

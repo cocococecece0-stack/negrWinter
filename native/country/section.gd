@@ -1,6 +1,7 @@
 extends RefCounted
 ## CPU-only builder. No Resource or SceneTree access in worker jobs.
 const G=preload("geo.gd")
+const Bridge=preload("salt_bridge.gd")
 var vertices:=PackedVector3Array()
 var normals:=PackedVector3Array()
 var codes:=PackedColorArray()
@@ -140,6 +141,12 @@ func _toe(p:Vector3,out:Vector3,id:int) -> Vector3:
 func _verge(p:Vector3,q:Vector3,u:Vector3,v:Vector3,id:int,i:int):
 	var a:=p+u*.49-Vector3.UP*.045
 	var b:=q+v*.49-Vector3.UP*.045
+	if id==0 and i>=49 and i<57 and (q-p).cross(Vector3.UP).dot(u)>0.:
+		var h:=a+u*Bridge.apron(i)-Vector3.UP*Bridge.apron(i)*.027
+		var j:=b+v*Bridge.apron(i+1)-Vector3.UP*Bridge.apron(i+1)*.027
+		quad(h,p,j,q,6,true,i*5.)
+		quad(_toe(h,u,id),h,_toe(j,v,id),j,6,true,i*5.)
+		return
 	var c:=_toe(p,u,id)
 	var d:=_toe(q,v,id)
 	# Reverse the strip on the opposite shoulder so normals still face up.
@@ -368,7 +375,8 @@ func section(id:int,i:int):
 		for k in range(codes.size()-4,codes.size()):
 			codes[k].a=.25 if id in [6,9] else .5
 			if k>=codes.size()-2: uv[k].y=(i+1)*5.
-	if id==0 and i>=48 and i<144:
+	if id==0 and i>=48 and i<=176:
+		Bridge.furnish(self,i,a,b,u,v,w)
 		_salt_crossing(i,a,b,u,w,bridge)
 	if step>=25:
 		# Carry depth and pier silhouettes past the L1 boundary.

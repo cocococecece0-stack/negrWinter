@@ -19,7 +19,7 @@ const SOURCES:=[
 	"res://native/noctis_spire.gd","res://native/noctis_market.gd",
 	"res://native/noctis_masonry.gd","res://native/interface/qa/bake_map_belfry.gd",
 	"res://tools/country/shelf.gd","res://tools/noctis/rift/strata.gd",
-	"res://native/country/geo.gd","res://native/country/section.gd",
+	"res://native/country/geo.gd","res://native/country/section.gd","res://native/country/salt_bridge.gd",
 	"res://native/country/woodland.gd","res://native/country/path.gd",
 	"res://native/horizon/parcel.gd","res://native/aurelia_skyline.gd",
 	"res://native/xinhai_blocks.gd","res://native/morozov_facades/library.gd",

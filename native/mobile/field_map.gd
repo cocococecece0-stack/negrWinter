@@ -203,6 +203,9 @@ func update_actions(scene):
 	if city.country.sites.selected>=0:
 		door=city.country.sites.action()
 		return
+	if city.country.at_radio():
+		door="Ответить по рации"
+		return
 	if city.country.near_car():
 		door="Сесть в Pacific GT"
 		return
