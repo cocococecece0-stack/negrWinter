@@ -79,6 +79,44 @@ func shoreline():
 	assert(walked>200. and p.is_on_floor())
 	print("SLIPS_PASS bearings=40 walked=",walked)
 
+func pedal(button:String,index:int,down:bool):
+	var finger:=InputEventScreenTouch.new()
+	finger.index=index
+	finger.pressed=down
+	finger.position=touch.overlay.drive_layout.boxes[button].get_center()
+	assert(touch.handle_touch(finger))
+
+func motorway():
+	await arrive(4,Vector3(-1998,1,6016))
+	p.rotation.y=PI
+	await _section("M-1 approach",[[-1998.,6033.2]])
+	var w=city.country
+	assert(w.call_car())
+	assert(p.interact_aimed() and w.driving())
+	for i in 3: await process_frame
+	var t=w.tour
+	var hz:=Engine.physics_ticks_per_second
+	pedal("GAS",4,true)
+	assert(p.touch_move.y<-.9)
+	for i in hz*4: await physics_frame
+	assert(t.metres>22. and t.position.z>6050. and w.outside)
+	assert(not t.leave())
+	pedal("VIEW",2,true)
+	pedal("VIEW",2,false)
+	assert(t.car.cockpit and p.touch_move.y<-.9)
+	pedal("GAS",4,false)
+	pedal("BRAKE",3,true)
+	for i in hz*6:
+		await physics_frame
+		if absf(t.car.velocity)<.11: break
+	pedal("BRAKE",3,false)
+	assert(absf(t.car.velocity)<.12)
+	var metres:float=t.metres
+	pedal("EXIT",2,true)
+	pedal("EXIT",2,false)
+	assert(not w.driving() and p.camera.current and p.collision_mask==1)
+	print("ROAD_UI_PASS ",hz," Hz ",metres,"m ",w.current())
+
 func _run():
 	if not OS.get_environment("XDG_DATA_HOME").contains("w4-fixture-"): quit(2); return
 	demo=Demo.instantiate()
@@ -97,7 +135,9 @@ func _run():
 	await _select(0)
 	var args:=OS.get_cmdline_user_args()
 	if "--30" in args: Engine.physics_ticks_per_second=30
-	if "--shore" in args:
+	if "--drive" in args:
+		await motorway()
+	elif "--shore" in args:
 		await shoreline()
 	else:
 		await launch(0,Vector3(0,1,-42),0.)

@@ -12,7 +12,10 @@ uniform float load_snow = .36;
 #include "res://native/vegetation/wind.gdshaderinc"
 varying vec3 st;
 varying float top;
+uniform bool country_stand=false;
+varying flat vec3 stand;
 void vertex() {
+	stand=INSTANCE_CUSTOM.yzw;
 	vec3 world = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	st = vec3(world.xz+world.y*vec2(.38,.21),world.y);
 	top = abs(normalize(mat3(MODEL_MATRIX)*NORMAL).y);
@@ -40,6 +43,13 @@ void fragment() {
 	float cover = max(smoothstep(.64,.91,bed),storm*max(shelf,rime)*(.46+.29*crust));
 	float shade = mix(.79,1.,shelter);
 	vec3 green = leaf.rgb*mix(vec3(1.),COLOR.rgb,.55)*vec3(.95,1.23,1.04);
+	if(country_stand){
+		// Shelter follows the local trunk, including across city origin shifts.
+		float high=smoothstep(.12,.94,top*.57+tip*.28+crust*.32);
+		cover*=mix(.09,1.,stand.x)*mix(.61,1.,high);
+		green*=mix(vec3(1.03,1.01,.93),vec3(.77,1.11,1.09),stand.y)*(.89+.34*stand.z);
+		storm*=.45+.55*stand.x;
+	}
 	// Cold diffuse skylight, not emissive snow or an overall scene grade.
 	// The photographed, compact snow averages 0.48 linear. Fresh powder
 	// is less absorbent (~0.66 here), but retains the scan's local relief.

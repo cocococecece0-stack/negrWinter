@@ -41,6 +41,16 @@ func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,code:int,collision:=false,s:=0
 	add(d,n,Vector2(w,l),code)
 	if code==3:
 		for j in range(i,i+4): codes[j].b=w/16.
+	elif code==1:
+		# Signed transverse direction at the two joints. UV.y measures
+		# station along the carriageway, not the local chord of its edge.
+		var u:=G.xz(b-a).normalized()
+		var v:=G.xz(d-c).normalized()
+		for j in range(i,i+4):
+			var tangent:=u if j<i+2 else v
+			codes[j].b=.5+.5*tangent.x
+			codes[j].a=.5+.5*tangent.y
+			if j>=i+2: uv[j].y=s+5.
 	join(i,i+1,i+2,i+3,collision)
 
 var ground_end:=0
@@ -157,6 +167,50 @@ func _verge(p:Vector3,q:Vector3,u:Vector3,v:Vector3,id:int,i:int):
 	elif i%7==3 and step==5 and i>6 and i<G.tracks[id].size()-6:
 		post(marker,u,.73,.118,4)
 		post(marker+Vector3.UP*.73,u,.18,.119,7)
+
+		# Use the existing, already cleared delineator foot. No extra
+		# actors, physics, intersections or independent draw surfaces.
+		var travel:=(q-p).normalized()
+		if travel.cross(Vector3.UP).dot(u)<0.: travel=-travel
+		travel.y=0.
+		travel=travel.normalized()
+		var station:=i/7
+		if station%5==2 and G.margin(G.xz(p),3)>300.:
+			var bend:=G.xz(G.tracks[id][i+5]-G.tracks[id][i-5]).dot(G.xz(u))
+			var approach:=G.tracks[id][i+5]+G.tracks[id][i-5]-G.tracks[id][i]*2.
+			_guide(marker,u,travel,approach.dot(u),id,absf(bend))
+		else:
+			var shoulder:=marker+Vector3.UP*.56-travel*.061
+			quad(shoulder-u*.049,shoulder+u*.049,shoulder-u*.049+Vector3.UP*.105,shoulder+u*.049+Vector3.UP*.105,8)
+
+# A route-colour enamel plate with rolled lip, two pole faces, white
+# station bands on straights and directional chevrons on an actual bend.
+func _guide(anchor:Vector3,side:Vector3,travel:Vector3,curve:float,line:int,skew:float):
+	var up:=Vector3.UP
+	var p:=anchor+up*.9
+	var sill:=p+up*.47
+	quad(p-side*.031,p+side*.031,sill+up*.51-side*.031,sill+up*.51+side*.031,5)
+	quad(p-travel*.031,p+travel*.031,sill+up*.51-travel*.031,sill+up*.51+travel*.031,5)
+	var width:=side*.327
+	quad(sill-width,sill+width,sill-width+up*.65,sill+width+up*.65,5)
+	var lip:=sill+up*.65
+	quad(lip-width,lip+width,lip-width-travel*.089,lip+width-travel*.089,5)
+	var ink:=sill-travel*.026+up*.024
+	var edge:=side*.299
+	var turning:=absf(curve)>.98 or skew>1.7
+	quad(ink-edge,ink+edge,ink-edge+up*.6,ink+edge+up*.6,7 if turning else (10 if line in [2,3] else 9))
+	var face:=ink-travel*.011
+	if turning:
+		var tip:=face+up*.3+side*signf(curve)*.18
+		var tail:=side*signf(curve)*-.26
+		for s:float in [-1.,1.]:
+			var foot:=tip+tail+up*.23*s
+			quad(tip,tip+tail*.48,foot,foot+tail*.48,8)
+	else:
+		var bars:int=[1,2,3,3,1][line]
+		for j in bars:
+			var a:=face+side*(.188*(j-(bars-1)*.5)-.043)+up*.124
+			quad(a,a+side*.086,a+up*.352,a+side*.086+up*.352,8)
 
 func _girder(p:Vector3,q:Vector3,u:Vector3,v:Vector3):
 	var a:=p-u*.42-Vector3.UP*.82

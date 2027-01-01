@@ -25,6 +25,7 @@ void vertex(){
 	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz+shift;
 	slope=NORMAL;
 	vec3 axis=abs(NORMAL.x)>.83?vec3(0.,0.,1.):vec3(1.,0.,0.);
+	if(round(COLOR.r*10.)==1.) axis=vec3(COLOR.b*2.-1.,0.,COLOR.a*2.-1.);
 	BINORMAL=normalize(cross(axis,NORMAL));
 	TANGENT=normalize(cross(NORMAL,BINORMAL));
 }
@@ -56,7 +57,8 @@ void fragment(){
 			float width=.056+min(.23,fwidth(UV.x));
 			float band=(1.-smoothstep(.04,width,abs(lane-5.38)))+(1.-smoothstep(.04,width,lane))*step(.45,fract(UV.y/7.));
 			vec3 grit=texture(gravel,g).rgb;
-			float coarse=texture(gravel_arm,g).r;
+			vec3 ballast=texture(gravel_arm,g).rgb;
+			float coarse=ballast.r;
 			float edge=smoothstep(4.96,6.04,lane+grit.g*.64+.39*stain-.29*coarse);
 			float along=UV.y*.153;
 			float bias=.12*sin(along)+.063*sin(along*.39);
@@ -64,10 +66,33 @@ void fragment(){
 			pool=clamp(tyre*(.07+.29*stain+.34*(1.-coarse))+.13*grit.g,0.,.7);
 			// Mix off-axis asphalt to break rows of identical cracks.
 			vec2 rotated=mat2(vec2(.8,-.6),vec2(.6,.8))*g;
-			base=mix(base,texture(street,rotated).rgb,.27+.49*stain);
-			base=mix(base,grit,edge*.87)*(1.-pool*.24);
-			n=mix(n,texture(gravel_n,g).rg,.27*stain+edge*.63);
-			base=mix(base,vec3(.59,.54,.4),band*(.32+ar.g*.51));
+			// Remilled bays. Stagger the cuts between lanes and abrade the
+			// old paint at the edges. The same cuts drive reflectance and relief.
+			float station=UV.y+step(6.,UV.x)*14.7;
+			float cut=floor(station/31.7);
+			float crew=fract(sin(mod(cut,127.)*7.83)*31.75);
+			float tooth=(coarse-.86)*.13+(grit.r-.23)*.2;
+			vec2 saw=abs(vec2(lane-1.39-crew*2.61,mod(station,31.7)-10.))+tooth;
+			vec2 footprint=fwidth(UV);
+			vec2 joint=saw-vec2(.52+.57*crew,1.25+3.8*crew);
+			float dst=max(joint.x,joint.y);
+			float aa=.013+max(footprint.x,footprint.y)*.58;
+			float repair=(1.-smoothstep(-aa,aa,dst))*step(.41,crew);
+			float bitumen=(1.-smoothstep(.012,aa+.046,abs(dst)))*step(.41,crew)*(1.-smoothstep(.06,.4,aa));
+			float offset=clamp(.18+.41*stain+.36*repair,0.,1.);
+			base=mix(base,texture(street,rotated).rgb,offset);
+			vec2 across=normalize(COLOR.ba*2.-1.);
+			// Inverse of the same atlas rotation followed by road projection.
+			mat2 road=mat2(vec2(across.x,-across.y),vec2(across.y,across.x));
+			vec2 cut_n=mat2(vec2(.8,.6),vec2(-.6,.8))*(texture(street_n,rotated).rg-.5);
+			n=mix(n,.5+road*cut_n,offset);
+			n=mix(n,.5+road*(texture(gravel_n,g).rg-.5),edge*.87);
+			ar=mix(ar,ballast,edge);
+			base=mix(base*(1.-.17*repair-.35*bitumen),grit,edge*.87)*(1.-pool*.24);
+			pool=clamp(pool+.34*bitumen,0.,.85);
+			float scuff=clamp(.45+.54*ar.g-.25*tyre-.38*(1.-coarse)-.63*repair,0.,1.);
+			base=mix(base,vec3(.59,.54,.4),band*scuff);
+			ar.g=mix(ar.g,.59,.71*bitumen+.15*tyre);
 			snow*=clamp(.01+edge*(.19+.69*stain)+.38*(1.-tyre)*smoothstep(.035,.28,grit.g)*stain,0.,1.);
 		}else{
 			float ties=step(.62,fract(UV.y/.625))*step(abs(UV.x-2.5),1.23);
@@ -100,6 +125,12 @@ void fragment(){
 		n=texture(steel_n,t).rg;
 		metal=.74;
 		if(code==7.){ base=vec3(.72,.24,.049); metal=.09; }
+		if(code>=8.){
+			vec3 enamel=code==8.?vec3(.74,.73,.62):(code==9.?vec3(.035,.137,.21):vec3(.027,.205,.148));
+			base=enamel*(.81+.24*ar.r);
+			ar.g=.61;
+			metal=.04;
+		}
 		snow*=.17*max(0.,slope.y);
 	}
 	float wet=max(wetness*(1.-snow),1.-smoothstep(-32.66,-31.52,pos.y));
@@ -108,5 +139,9 @@ void fragment(){
 	NORMAL_MAP_DEPTH=1.-smoothstep(70.,173.,length(VERTEX));
 	AO=ar.r;
 	ROUGHNESS=mix(mix(clamp(ar.g,.66,.94),.36,metal),.93,snow)*(1.-wet*(.37+pool*.39));
+	if(code==1.) {
+		ROUGHNESS=mix(ROUGHNESS,mix(.73,.135,smoothstep(.13,.82,pool)),wet*(1.-snow));
+		SPECULAR=mix(.31,.47,wet*pool);
+	} else { SPECULAR=.5; }
 	METALLIC=metal;
 }
