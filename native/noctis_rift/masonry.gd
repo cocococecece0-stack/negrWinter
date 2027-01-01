@@ -56,9 +56,29 @@ static func vault(m:M,at:Vector3,half:float,rise:float,width:float):
 			m.box(Vector3(x,-.78-h*.5,0),Vector3(.75,h+.2,width*.8),DARK)
 	m.pose=old
 
+# A pointed service light belongs to the outside face. The short return
+# and mullion replace the full leaded-window kit on these inaccessible walls.
+static func splay(m:M,base:Vector3,w:float,h:float,tint:Color):
+	var lip:=Vector3.BACK*.26
+	var x:=Vector3.RIGHT*w*.5
+	var y:=Vector3.UP*(h-w*.66)
+	var tip:=base+Vector3.UP*h
+	m.face(base-x,base+x,base+x+y,base-x+y,tint,M.GLASS)
+	m.face(base-x+y,base+x+y,tip+x*.03,tip-x*.03,tint,M.GLASS)
+	for side:int in [-1,1]:
+		var a:=base+x*side
+		var b:=a+y
+		var d:=x*.17*side
+		if side<0: m.face(a,b,b+lip,a+lip,M.BASALT,M.STONE)
+		else: m.face(b,a,a+lip,b+lip,M.BASALT,M.STONE)
+		m.strip(a+lip,b+lip,d.length(),Vector3.BACK,M.ASHLAR,M.STONE)
+		m.strip(b+lip,tip+lip,d.length(),Vector3.BACK,M.ASHLAR,M.STONE)
+	m.strip(base+lip,tip+lip,.115,Vector3.BACK,M.IRON)
+	m.strip(base-x*1.3+lip,base+x*1.3+lip,.23,Vector3.BACK,M.BONE,M.STONE)
+
 static func terrace()->ArrayMesh:
 	var m:=M.new()
-	m.lod_error=.56
+	m.lod_error=.19
 	for i in 3:
 		var p:=Vector3.RIGHT*(100.*i)
 		plinth(m,p+Vector3(0,0,23),19.,23.,28.)
@@ -83,7 +103,7 @@ static func terrace()->ArrayMesh:
 			for j in 4:
 				m.pose=Transform3D(Basis(Vector3.UP,j*PI*.5),stair)
 				m.box(Vector3(0,y-1.42,4.12),Vector3(3.5,.41,.58),M.ASHLAR)
-				m.lancet(Vector3(0,y-6.4,4.075),1.91,4.6,M.PANES[i])
+				splay(m,Vector3(0,y-6.4,4.08),1.91,4.6,M.PANES[i].darkened(.28))
 			m.pose=Transform3D.IDENTITY
 			m.fine_detail=false
 	# A single belfry precinct with a deep apse under each upper hall.
@@ -106,8 +126,11 @@ static func terrace()->ArrayMesh:
 			var r:=10.55 if q%2 else 9.3
 			for h in [3.,11.64,22.86]:
 				m.box(Vector3(0,h,r+(.91 if h>20 else .18)),Vector3(16.4,.51,.66),M.ASHLAR)
+			# Follow the slight flare of the drum; keep the entire reveal
+			# 4 cm ahead of the ashlar plane even at its upper end.
+			m.pose=m.pose*Transform3D(Basis(Vector3.RIGHT,atan(1./12.)),Vector3(0,12.,r+(.07 if q%2 else -.14)))
 			for x in [-4.,0.,4.]:
-				m.lancet(Vector3(x,13.12,r+.68),2.85,8.91,TILE)
+				splay(m,Vector3(x,1.12,0),2.85,8.91,TILE)
 		m.pose=Transform3D.IDENTITY
 		m.fine_detail=false
 	return m.bake()
