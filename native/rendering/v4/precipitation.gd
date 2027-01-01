@@ -79,7 +79,7 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 	var car=d.library.car
 	var aboard:bool=is_instance_valid(car) and car.is_inside_tree() and car.occupied
 	var cabin:bool=aboard and car.cockpit
-	ceiling=d.climate!=null and (d.climate.canopy.blocked or d.climate.indoors)
+	ceiling=(aboard and car.coach.covered) or (d.climate!=null and (d.climate.canopy.blocked or d.climate.indoors))
 	# Enclosed train/room views retain the existing exterior-window
 	# emitter. A car uses a conservative exclusion radius outside its glass.
 	if not enabled or amount<.014 or ceiling or m.under>.2:
@@ -111,6 +111,8 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 	suspended=closed
 	var mat:ShaderMaterial=material_override
 	multimesh.visible_instance_count=16*ceili(float(capacity/16)*smoothstep(.0,.98,amount)*.89+float(capacity/16)*.11)
+	var glazing:float=(1.-smoothstep(-2.4,.6,m.temp))*rain*(1.-smoothstep(.10,.36,snow))
+	mat.set_shader_parameter("glazing",glazing)
 	mat.set_shader_parameter("air",Vector4(rain,snow,amount,m.gust))
 	mat.set_shader_parameter("phase",Vector4(drops.x,drops.y,drops.z,turbulence))
 	mat.set_shader_parameter("velocity",bearing-travel.limit_length(42.))
