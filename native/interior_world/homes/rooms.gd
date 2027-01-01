@@ -7,21 +7,43 @@ const DYES=[Color("486a68"),Color("47535c"),Color("668887"),Color("506177"),Colo
 
 static func furnish(s,id:String):
 	# Reuse the room atlas, including a solid, usable seat. No second inventory.
-	var desk:=Vector3(-1.876,0,3.26)
+	var desk:=Vector3(-1.996,0,3.244)
+	# The west aisle keeps a full approach to the actual drawer/hinge.
+	if id in ["panel","depot"]:
+		var top:float=s.cabinet(2,Vector3(-2.127,0,3.614),PI*.5,.91)
+		s.put(14 if id=="depot" else 4,Vector3(-2.12,top,3.67),PI*.5,.73)
+	elif id in ["studio","bay"]:
+		s.cabinet(19,Vector3(-2.183,0,3.793),PI*.5,.704)
+	elif id in ["canal","workshop"]:
+		s.cabinet(33,Vector3(6.95,0,5.382),-PI*.5,.895)
+	else:
+		s.cabinet(48,Vector3(-2.005,0,3.573),PI*.5,.816)
 	match id:
 		"panel","depot":
 			s.chair(0,Vector3(-1.45,0,1.98),-.68,.95,.47)
 			s.put(6,Vector3(.69,.854,-.04),-.75,.85)
+			if id=="panel":
+				s.put(1,Vector3(1.474,0,3.72),PI,.856)
+				s.put(5,Vector3(6.207,.931,6.963),.61,1.)
+				s.put(15,Vector3(-2.37,1.27,1.12),PI*.5,.93)
+				s.put(4,Vector3(-1.85,1.403,7.106),PI,.84)
 			if id=="depot":
 				s.put(13,Vector3(6.77,0,6.46),PI,.94,true)
 				s.put(11,Vector3(5.43,.901,.0),.04,.96)
 		"studio","bay":
-			s.put(27,Vector3(.03,3.16,-.1),0.,1.)
+			s.put(17,Vector3(1.474,0,3.72),PI,1.06)
+			s.put(27,Vector3(.03,2.335,.06),0.,1.)
 			s.put(24 if id=="studio" else 25,Vector3(3.68,0,.03),.25,.89,true)
 			s.chair(16,Vector3(-1.37,0,1.92),-.79,.93,.43)
 			s.put(30,Vector3(.76,.853,-.04),-.37,.91)
+			if id=="studio":
+				s.put(21,Vector3(5.41,0,6.11),.1,.97,true)
+				s.put(29,Vector3(6.99,.915,4.17),.2,.82)
+			else:
+				s.put(31,desk+Vector3(0,.513,-.63),1.39,.87)
+				s.put(26,Vector3(7.11,0,4.64),-PI*.5,.86,true)
 			s.put(18,Vector3(1.36,0,2.27),.09,.82,true)
-			s.put(28,desk,PI*.5,.93,true)
+			s.put(28,desk+Vector3(0,0,-.63),PI*.5,.93,true)
 		"canal","workshop":
 			s.chair(32,Vector3(-1.42,0,1.95),-.72,.85,.51)
 			s.put(39,Vector3(.74,.854,-.099),-.27,.75)
@@ -29,13 +51,24 @@ static func furnish(s,id:String):
 			if id=="workshop":
 				s.put(42,Vector3(5.26,0,6.68),PI,.97,true)
 				s.put(45,Vector3(6.75,0,6.54),.15,.86,true)
-			else: s.put(34,Vector3(-1.98,0,3.34),PI*.5,.84,true)
+				s.put(46,Vector3(5.262,.632,6.68),-.32,.81)
+				s.put(44,Vector3(5.244,1.943,7.14),PI,.92)
+			else:
+				s.put(34,Vector3(-1.98,0,3.34),PI*.5,.84,true)
+				s.put(37,Vector3(5.826,.768,6.988),PI,.84)
+				s.put(40,Vector3(-1.979,.553,3.79),-.23,.907)
 		"cell","attic":
 			s.chair(55,Vector3(-1.33,0,1.96),.22,.84,.48)
 			s.put(49,Vector3(5.67,0,6.91),PI,1.,true)
+			s.bindery(Vector3.ZERO,1.)
+			var shelves:=Transform3D(Basis(Vector3.UP,PI),Vector3(5.67,0,6.91))
+			for j in s.volumes.size(): s.volumes[j]=shelves*s.volumes[j]
 			s.put(51,Vector3(.71,.854,.02),.27,.91)
-			s.put(63,Vector3(1.58,0,2.3),0.,.83,true)
+			s.put(63,Vector3(1.18,0,2.036),.02,.73,true)
 			s.put(54,Vector3(6.97,0,.0),-PI*.5,.85,true)
+			s.put(53,Vector3(4.979,.921,5.145),-.052,.85)
+			s.put(56 if id=="cell" else 57,Vector3(1.184,.409,2.036),.236,.735)
+			s.put(62 if id=="attic" else 61,Vector3(-1.987,1.929,3.677),1.07,.73)
 
 static func build(r):
 	var m:=M.new()
@@ -56,6 +89,7 @@ static func build(r):
 	if id in ["studio","bay"]: openings.append([6.04,1.8])
 	if r.area==2: openings=[[1.16,5.63]]
 	if stone: openings=[[.83,4.88]]
+	preload("finishes.gd").windows(r,m,openings[0][0],openings[0][1],dye)
 	var x0:=-2.5
 	for hole in openings:
 		var center:float=hole[0]
@@ -90,37 +124,38 @@ static func build(r):
 	m.threshold(EXIT,PI,dye)
 	M.sign_at(r,EXIT+Vector3(0,1.61,-.089),PI,"НА ЛЕСТНИЦУ")
 	# The kitchen projection owns the cups and household actors. Respect its layout.
-	m.jamb(TABLE,Vector3(1.98,.104,.80),Color("a7754a"),M.ASH)
+	m.box(TABLE,Vector3(1.98,.104,.80),Color("a7754a"),M.ASH)
 	for x in [-.87,.87]:
 		for z in [-.31,.31]: m.box(Vector3(x,.398,z),Vector3(.084,.796,.084),M.DARK,M.ASH)
 	r.solid(Vector3(0,.426,0),Vector3(1.97,.852,.793))
-	m.couch(Vector3(1.474,0,3.72),dye)
-	r.solid(Vector3(1.474,.445,3.72),Vector3(2.17,.89,.85))
-	m.bed(Vector3(-1.32,0,6.012),dye)
+	preload("repose.gd").furnish(r,m,dye)
+	m.bed(Vector3(-1.32,0,6.012),dye,r.area)
 	r.solid(Vector3(-1.32,.407,6.012),Vector3(1.78,.814,2.15))
-	for x in [.29,3.15]:
+	for x in [3.15]:
 		m.taper(Vector3(x,0,3.92),.046,.23,.18,M.GOLD,M.METAL,20)
 		m.taper(Vector3(x,.034,3.92),1.493,.024,.017,M.GOLD,M.METAL,12)
-		m.turn(Vector3(x,1.46,3.92),[Vector2(.26,0),Vector2(.263,.036),Vector2(.168,.42),Vector2(.157,.42),Vector2(.246,.01)],M.CREAM,M.CLOTH)
+		m.turn(Vector3(x,1.46,3.92),[Vector2(.26,0),Vector2(.263,.036),Vector2(.168,.42),Vector2(.157,.42),Vector2(.246,.01)],M.CREAM,12)
 		r.solid(Vector3(x,.87,3.92),Vector3(.226,1.74,.226))
-	r.lounge=r.light(Vector3(3.12,1.62,3.62),3.85,1.36,Color("ffbc81"))
-	r.light(Vector3(.5,2.66,-.24),4.6,.77,Color("9cc7ed"))
-	r.light(Vector3(-1.3,1.79,6.35),3.23,.71,Color("ffbb89"))
+	r.lounge=r.light(Vector3(3.12,1.59,3.68),3.35,1.19,Color("ffbc81"))
+	r.sky_base=[.81,.92,.68,.39][r.area]
+	r.sky_fill=r.light(Vector3(.5,2.57,-.04),4.74,r.sky_base,[Color("adcef6"),Color("b1d6ed"),Color("94d5d2"),Color("8b96cb")][r.area])
+	r.light(Vector3(-1.929,1.751,6.031),2.845,.81,Color("ffbb89"))
+	preload("keepsakes.gd").fit(r,m,dye)
 	if id=="depot":
 		garage(r,m)
 		parked(r)
 	elif not stone:
 		preload("washroom.gd").build(r,m)
-	if r.area==0: fridge(r,m)
-	if r.area==2 or stone: gramophone(r,m,stone)
-	if id in ["studio","bay","panel","canal"]:
-		r.fixed(m,Vector3(5.83,.414,6.84),Vector3(2.33,.82,.58),dye,M.ASH)
-		for i in 3:
-			m.jamb(Vector3(5.06+.77*i,.456,6.539),Vector3(.744,.694,.041),M.DARK,M.ASH)
-			m.box(Vector3(5.06+.77*i,.674,6.49),Vector3(.22,.022,.05),M.GOLD,M.METAL)
-		m.turn(Vector3(5.23,.831,6.86),[Vector2(.047,0),Vector2(.042,.09),Vector2(.104,.219),Vector2(.038,.292),Vector2(.027,.291),Vector2(.037,.216)],M.CREAM,M.PAINT)
-		for j in 9:
-			m.beam(Vector3(5.233,1.10,6.86),Vector3(5.26+.18*cos(j*4.),1.26+.043*j,6.89+.12*sin(j)),.012,.012,M.JADE,M.ASH)
+	if r.area==0:
+		fridge(r,m)
+		m.box(Vector3(-1.32,1.37,7.123),Vector3(1.962,.064,.386),M.DARK,M.ASH)
+		for x in [-2.04,-.61]:
+			m.beam(Vector3(x,1.11,7.326),Vector3(x,1.34,6.99),.026,.03,M.GOLD)
+	if r.area==2 or stone:
+		gramophone(r,m,stone)
+		preload("night_rooms.gd").install(r,m)
+	if id in ["studio","bay","panel"]:
+		preload("galley.gd").install(r,m,dye)
 	if r.area==2:
 		for x in [-1.49,3.82]:
 			for j in 6: m.box(Vector3(x+j*.061,1.83,-.45),Vector3(.036,1.75,.049),M.RUSSET,M.ASH)
@@ -158,7 +193,7 @@ static func fridge(r,m:M):
 	var at:=Vector3(.754,0,6.842)
 	r.fixed(m,at+Vector3.UP*.932,Vector3(.884,1.863,.81),Color("cbc7ad"),M.METAL)
 	for row in [[.28,.462],[1.18,1.238]]:
-		m.jamb(at+Vector3(0,row[0],-.418),Vector3(.864,row[1],.047),M.CREAM,M.PAINT)
+		m.box(at+Vector3(0,row[0],-.418),Vector3(.864,row[1],.047),M.CREAM,M.PAINT)
 		m.box(at+Vector3(.34,row[0],-.49),Vector3(.028,.285,.061),M.GOLD,M.METAL)
 	for x in [-.13,.13]:
 		m.taper(at+Vector3(x,1.642,-.468),.049,.027,.027,M.RUSSET,M.PAINT,16)
@@ -179,6 +214,13 @@ static func garage(r,m:M):
 	for z in [1.46,3.68,5.92]:
 		m.box(Vector3(5.68,3.211,z),Vector3(1.97,.123,.198),M.IRON,M.METAL)
 		m.box(Vector3(5.68,3.133,z),Vector3(1.74,.049,.15),M.CREAM,M.PAINT)
+	r.work_point=Vector3(4.587,1.024,.32)
+	m.box(Vector3(4.587,.964,.276),Vector3(.184,.134,.152),M.IRON,M.METAL)
+	m.box(r.work_point,Vector3(.072,.033,.065),M.RUSSET,14)
+	m.box(Vector3(5.674,1.846,-.42),Vector3(2.181,.068,.197),M.IRON,M.METAL)
+	m.box(Vector3(5.674,1.807,-.36),Vector3(2.08,.02,.058),M.CREAM,14)
+	r.task_light=r.light(Vector3(5.521,1.681,.222),2.44,1.23,Color("ffe3bf"))
+	r.task_light.hide()
 	r.bay_light=r.light(Vector3(4.33,2.86,2.74),4.7,1.47,Color("cedeed"))
 
 static func gramophone(r,m:M,radio:bool):

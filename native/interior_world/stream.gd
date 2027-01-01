@@ -12,6 +12,8 @@ var landing:=Transform3D.IDENTITY
 var resume_pending:=true
 var player
 var demo
+const Morning=preload("homes/espresso.gd")
+var espresso:Morning
 var active: Node3D
 var audio: Sound
 var zone := ""
@@ -50,6 +52,7 @@ func _transition(data: Dictionary):
 	if player.life: player.life.grip.clear()
 	if active:
 		if hint: hint.hide()
+		espresso=null
 		active.free()
 		active = null
 	zone = next
@@ -61,6 +64,9 @@ func _transition(data: Dictionary):
 	add_child(active)
 	var p: Vector3 = data.pose.origin
 	active.build(data,player.world,p.distance_to(last_eye)>10.)
+	if zone=="morozov/shop":
+		espresso=Morning.new()
+		espresso.install(active)
 	audio = Sound.new()
 	active.add_child(audio)
 	audio.setup(active)
@@ -129,6 +135,7 @@ func _physics_process(dt: float):
 	var supply: bool = active.area!=0 or demo.interiors.powered
 	if active is Fixture: active.stock.tick(player,dt,supply)
 	active.animate(dt,supply,d<7.84)
+	if espresso: espresso.tick(dt)
 	audio.move(player,inside and not active.counter)
 	var i := -1
 	var close := d<14.
@@ -142,6 +149,9 @@ func _physics_process(dt: float):
 		return
 	if _at_stairs():
 		_display(_key()+"Подняться · "+Address.title(Address.DOORS[zone]))
+		return
+	if _at_machine():
+		_display(_key()+espresso.request().label)
 		return
 	if i<0:
 		_feedback()
@@ -192,6 +202,9 @@ func try_use(rewind: bool) -> bool:
 	if _at_stairs():
 		if not rewind: _enter(Address.DOORS[zone],active.global_transform)
 		return true
+	if _at_machine():
+		if espresso.use(rewind): player.viewmodel.play_action("rewind" if rewind else "interact")
+		return true
 	var i: int = active.aim(player)
 	if i<0: return false
 	if i==4 or i==6:
@@ -211,6 +224,9 @@ func try_use(rewind: bool) -> bool:
 
 func _key()->String:
 	return ("Действие" if Fixture.Visual.mobile() else "E")+" · "
+
+func _at_machine()->bool:
+	return espresso and inside and player.is_physics_processing() and espresso.aimed(player)
 
 func _at_stairs()->bool:
 	if not inside or zone not in Address.DOORS or not player.is_physics_processing(): return false
@@ -268,8 +284,9 @@ func _use_home(rewind:bool)->bool:
 	if index<0: return false
 	if index==0:
 		if not rewind: _leave()
-	elif index==5:
-		if not rewind or active.stock.extra.sitting: active.stock.extra.toggle(player)
+	elif index==5 or index==10:
+		var place=active.stock.extra if index==5 else active.sofa
+		if not rewind or place.sitting: place.toggle(player)
 	elif active.activate(index,rewind):
 		player.viewmodel.play_action("rewind" if rewind else "interact")
 		if active.contact.is_valid(): active.contact.call(index%4)
@@ -309,9 +326,10 @@ func _resume_visit():
 # share the exact same ray and the same history. No panel or button is added.
 func residence_action()->Dictionary:
 	if not inside or not active: return {}
+	if _at_machine(): return espresso.request()
 	if _at_stairs(): return {"label":"Подняться · "+Address.title(Address.DOORS[zone]),"history":""}
 	if active is Suite:
 		var i:int=active.aim(player)
 		if i>=0:
-			return {"label":active.prompt(i),"history":(active.prefix+active.ACTIONS[i]) if i in [1,2,3,4,6] else ""}
+			return {"label":active.prompt(i),"history":active.history(i)}
 	return {}

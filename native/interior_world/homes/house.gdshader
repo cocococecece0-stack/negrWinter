@@ -1,0 +1,137 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+// Metres in the leased room. Four shared sets, local circuit state.
+// Passive shell and all fitted furniture use the same opaque submission.
+uniform sampler2D timber_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D timber_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D timber_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_diffuse : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_nor_gl : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D fabric : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D thread : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D weave : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float power = 1.;
+uniform float reading = 1.;
+uniform float work = 0.;
+uniform float daylight = 1.;
+uniform int region = 0;
+uniform bool workshop = false;
+varying vec3 room;
+varying vec2 metres;
+varying flat float kind;
+
+void vertex() {
+	room=VERTEX;
+	kind=UV.x;
+	vec3 axis=abs(NORMAL.y)>.93 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
+	TANGENT=normalize(cross(axis,NORMAL));
+	BINORMAL=cross(NORMAL,TANGENT);
+	metres=vec2(dot(room,TANGENT),dot(room,BINORMAL));
+}
+float joint(vec2 cell,vec2 width){
+	vec2 edge=abs(fract(cell+.5)-.5);
+	vec2 feather=max(fwidth(cell),vec2(.0001));
+	vec2 line=(1.-smoothstep(vec2(0.),width+feather,edge))*width/(width+.45*feather);
+	return max(line.x,line.y);
+}
+float contact(vec2 center,vec2 half_size,float soft){
+	vec2 away=max(abs(room.xz-center)-half_size,vec2(0.));
+	return 1.-smoothstep(0.,soft,length(away));
+}
+void fragment() {
+	vec3 dye=COLOR.rgb*COLOR.rgb;
+	vec3 bump=vec3(.5,.5,1.);
+	vec3 glow=vec3(0.);
+	float ao=1.;
+	float metal=0.;
+	float rough=.71;
+	float strength=1.;
+	if(kind==7. || kind==8.) {
+		vec2 st=metres*.5;
+		float gap=0.;
+		if (kind==8.) {
+			vec2 boards=metres*vec2(.63,5.35);
+			boards.x+=fract(floor(boards.y)*.611);
+			float shift=fract(dot(floor(boards),vec2(.378,.694)));
+			st+=vec2(shift,fract(shift*5.));
+			gap=joint(boards,vec2(.002,.012));
+			dye*=.84+.23*shift;
+		}
+		vec3 ar=texture(timber_arm,st).rgb;
+		vec3 oak=texture(timber_diffuse,st).rgb;
+		dye*=clamp(vec3(.39)+oak*3.8,vec3(.28),vec3(1.75))*(1.-gap*.72);
+		ao=ar.r*(1.-gap*.56);
+		rough=clamp(ar.g*.77+.13+gap*.28,.36,.86);
+		bump=texture(timber_nor_gl,st).rgb;
+	} else if (kind==10. || kind==12.) {
+		vec2 st=metres/.63;
+		vec3 ar=texture(weave,st).rgb;
+		dye*=.65+1.3*texture(fabric,st).b;
+		bump=texture(thread,st).rgb;
+		ao=ar.r;
+		rough=clamp(ar.g,.75,.96);
+		if (kind==12.) glow=dye*reading*.96;
+	} else if (kind==9. || kind==11.) {
+		vec2 st=metres/1.5;
+		float gap=kind==9. ? joint(metres*1.667,vec2(.008)) : 0.;
+		vec3 ar=texture(stone_arm,st).rgb;
+		dye*=(.43+.9*texture(stone_diffuse,st).rgb)*(1.-.71*gap);
+		bump=texture(stone_nor_gl,st).rgb;
+		rough=clamp(.12+ar.g*.71+.37*gap,.20,.93);
+		ao=ar.r*(1.-.4*gap);
+	} else if(kind==1. || kind==2. || kind==6. || kind==13.) {
+		metal=kind==1. ? .89 : (kind==6. ? .47 : .0);
+		rough=(kind==2. || kind==13.) ? .164 : .276;
+		rough+=.13*texture(grain,metres).g;
+		bump=texture(relief,metres*.7).rgb;
+		strength=.09;
+	} else if(kind==3. || kind==14. || kind==15.) {
+		glow=dye*(kind==14. ? work : (kind==15. ? reading : power))*1.36;
+		rough=.32;
+	} else {
+		vec2 st=metres/(region==3 ? 2.0 : 1.85);
+		vec3 ar=texture(grain,st).rgb;
+		bump=texture(relief,st).rgb;
+		float detail=kind==0. ? .96 : .32;
+		dye*=mix(vec3(1.),.40+1.24*texture(wall,st).rgb,detail);
+		ao=mix(1.,ar.r,detail);
+		rough=clamp(ar.g,.62,.93);
+		strength=detail;
+	}
+	// Contact on the actual 10 x 8 m floor, including the shower threshold.
+	// No kitchen shadow in the vehicle bay or in the merchant galleries.
+	vec2 edge=vec2(5.,4.)-abs(room.xz-vec2(2.5,3.35));
+	float wall_distance=min(edge.x,edge.y);
+	if(room.y>=-.005 && room.y<.035 && (kind==8. || kind==9. || kind==10.)) {
+		float support=max(contact(vec2(-1.32,6.012),vec2(.812,.989),.26),
+			contact(vec2(1.474,3.72),vec2(.93,.325),.32));
+		support=max(support,.55*contact(vec2(0.),vec2(.93,.29),.3));
+		if (!workshop && region!=3) support=max(support,contact(vec2(6.17,3.02),vec2(.89,.281),.23));
+		float shade=(1.-.50*support)*(.56+.44*smoothstep(.0,.34,wall_distance));
+		ao*=shade;
+		dye*=shade;
+	}
+	if (room.y>.03 && wall_distance<.05) {
+		ao*=.62+.38*smoothstep(.0,.40,room.y);
+		if(region!=3) ao*=.68+.32*smoothstep(.0,.40,3.3-room.y);
+	}
+	// Diffuse winter sky at the window and warm bounce at the working surface.
+	float sky=(1.-smoothstep(-.6,2.83,room.z))*(1.-smoothstep(1.34,2.65,abs(room.x-.68)));
+	vec3 fill=(region==3 ? vec3(.026,.035,.060) : vec3(.078,.107,.14))*daylight*sky;
+	if(region==2) {
+		float caustic=sin(room.z*3.4+TIME*.62)*cos(room.x*4.2-TIME*.38);
+		fill+=sky*vec3(.014,.056,.069)*(.64+.36*caustic);
+	}
+	EMISSION=glow+dye*fill*ao;
+	ALBEDO=dye;
+	ROUGHNESS=rough;
+	METALLIC=metal;
+	AO=ao;
+	AO_LIGHT_AFFECT=.45;
+	NORMAL_MAP=bump;
+	NORMAL_MAP_DEPTH=strength*(1.-smoothstep(6.,13.,length(VERTEX)));
+}
