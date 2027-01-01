@@ -1,7 +1,19 @@
 extends RefCounted
-## Small original vector silhouettes of the actual catalog classes. They are
-## icons, not photographic previews; the centre is the live production model.
+## Static miniatures of Courier meshes. Regenerate with catalog_sheet.gd.
+const Sheet=preload("previews.webp")
+const Order=["frost","harbor","monsoon","vesper","aviator","visor0","visor1","gloves0","gloves1","pack0","pack1","scarf0","scarf1","lower"]
 static var bank:={}
+static func wearable(id:String)->Texture2D:
+	if bank.has(id):return bank[id]
+	var index:=Order.find(id)
+	if index<0:return null
+	var tile:=AtlasTexture.new()
+	tile.atlas=Sheet
+	tile.region=Rect2((index%5)*192,floori(index/5.)*144,192,144)
+	tile.filter_clip=true
+	bank[id]=tile
+	return tile
+
 static func icon(kind:String,color:Color)->Texture2D:
 	var key:=kind+color.to_html()
 	if bank.has(key):return bank[key]

@@ -9,7 +9,10 @@ static func attach(coach)->MeshInstance3D:
 	item.name="ConsoleCradle"
 	item.mesh=shared
 	item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Move the GT clamp inboard and forward. Keep both corners in the
+	# narrower 16:9 frustum, below the instrument and above the tunnel.
 	item.position=coach.instrument.position+Vector3(-.018,-.134,.204)
+	if coach.spec.key=="pacific":item.position+=Vector3(-.034,0.,-.055)
 	item.rotation=Vector3(-.27,-.43,0.)
 	item.visibility_range_end=5.
 	coach.live.add_child(item)

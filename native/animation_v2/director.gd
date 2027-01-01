@@ -48,6 +48,8 @@ func _ready():
 		guardian.bind(game,body.tier)
 		motion.feet.edges.bind_city(game.city)
 
+	preload("res://native/interface/equipment/appearance.gd").attach(self)
+
 func _history(action:StringName,_record:Dictionary):
 	if action in [&"object",&"sector",&"restore"]: _release_view()
 
