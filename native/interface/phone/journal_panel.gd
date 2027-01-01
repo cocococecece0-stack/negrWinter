@@ -14,13 +14,33 @@ var contacts:Array=[]
 var displayed:Array=[]
 var chronology:Array=[]
 var archive:Array=[]
-var seam_options:Array=[]
+const Book=preload("res://data/living_v4/neighbors.gd")
+const Album=preload("album.gd")
+const FILTERS={"all":"Все","pinned":"Якоря","lost":"Отмены","people":"Встречи"}
+const ACTION={"meet":"Знакомство","invite":"Приглашение","inv":"Приглашение","visit":"Встреча","reply":"Ответ","friends":"Дружба","pair":"Свидание","dinner":"Ужин","home":"Общий дом","child":"Семья","age":"Семейный альбом","call":"Звонок","pause":"Пауза в общении","post":"Сообщение","read":"Прочитано","plan":"Планы","again":"Встреча","evening":"Разговор"}
+var index_by_id:={}
+var links:={}
+var anchors:={}
+var filter:="all"
+var link_page:=0
+var history:Array=[]
+var photo_index:=0
+var photo_cache:={}
+var album_id:=""
+var photo_names:=[]
+var photo_texture:ImageTexture
+var photo_key:=""
+var focus_on_entry:=false
 var live:Dictionary={}
 var selected:Dictionary={}
 var generation:=""
 var echo_count:=0
 
 func reset_tab():
+	history.clear()
+	link_page=0
+	filter="all"
+	photo_index=0
 	event_page=0
 	selected_event=""
 
@@ -29,6 +49,7 @@ func visible_event(e:Dictionary,region:String)->bool:
 	# events in other cities. Keep public, witnessed/local known events and
 	# personal choices, not unseen NPC records.
 	if e.get("visibility")=="private": return false
+	if not e.has("visibility"):return true # harvested by Ledger after the privacy check
 	return e.get("visibility")=="public" or e.get("region_id")==region or "player" in e.get("participants",[]) or str(e.get("target_ref","")).begins_with("life.")
 
 func read(s):
@@ -44,7 +65,11 @@ func read(s):
 		selected_contact=contacts[0].id
 	chronology.clear()
 	archive.clear()
-	seam_options.clear()
+	index_by_id.clear()
+	links.clear()
+	anchors.clear()
+	selected={}
+	displayed=[]
 	live.clear()
 	generation=""
 	echo_count=0
@@ -52,7 +77,7 @@ func read(s):
 	if not is_instance_valid(ledger) or not s.ports.current_scope() or not ledger.db: return
 	var db=ledger.db
 	generation=str(db.generation)
-	echo_count=db.archive.size()
+	echo_count=0
 	# Scan the bounded authoritative ledger in reverse, filtering BEFORE
 	# applying the visible-row cap. A burst of private background events
 	# must not evict the player's public or personal history from the journal.
@@ -63,9 +88,10 @@ func read(s):
 		chronology.append(row.duplicate(true))
 		known[row.event_id]=true
 		if db.effective.has(row.event_id): live[row.event_id]=true
-		if chronology.size()>=120:break
+
 	for i in range(db.archive.size()-1,-1,-1):
 		var memory:Dictionary=db.archive[i].duplicate(true)
+		if not visible_event(memory,s.ports.scope.region_id):continue
 		memory.status="archived"
 		archive.append(memory)
 		# Compaction may retire the original event. Its harvested record
@@ -74,19 +100,28 @@ func read(s):
 	chronology.sort_custom(func(a,b):
 		if a.tick!=b.tick:return a.tick>b.tick
 		return int(a.get("seq",0))>int(b.get("seq",0)))
-	# No geographic time-seam registry currently exposed. These are the
-	# actual read-only echo options, not invented map coordinates or counts.
-	if ledger.has_method("echo_options"):
-		for option in ledger.echo_options():
-			if not option is Dictionary or not option.has("id"):continue
-			# The journal may display an option, never invoke or confirm it.
-			seam_options.append(option.duplicate(true))
+	echo_count=archive.size()
+	for e in chronology:index_by_id[e.event_id]=e
+	for ref in db.anchors:
+		var id:String=db.anchors[ref]
+		if index_by_id.has(id):anchors[id]=ref
+	# Build both directions only through known copies. Do not leak even
+	# the identifiers of private or out-of-scope neighbours.
+	for e in chronology:
+		var safe:=[]
+		for id in e.get("causes",[]):
+			if not index_by_id.has(id):continue
+			safe.append(id)
+			if not links.has(id):links[id]=[]
+			links[id].append(e.event_id)
+		e.causes=safe
 
 static func when(e:Dictionary)->String:
 	var tick:=int(e.get("tick",0))
 	return "%02d:%02d"%[posmod(12+floori(tick/1800.),24),floori(posmod(tick,1800)/30.)]
 
 func status(e:Dictionary)->String:
+	if anchors.has(e.get("event_id")): return "Якорь"
 	if e.get("status") in ["undone","archived"]: return "Отменено" if e.status=="undone" else "Эхо · архив"
 	return "Активно" if live.has(e.get("event_id","")) else "Не активно"
 
@@ -131,6 +166,11 @@ func build(s):
 	var left:=Rect2(x+edge,py,room*.265,height)
 	var center:=Rect2(left.end.x+gap,py,room*.425,height)
 	var right:=Rect2(center.end.x+gap,py,room*.31,height)
+	if s.active=="seams":
+		var graph:=Rect2(center.position,Vector2(right.end.x-center.position.x,height))
+		for r in [left,graph]:s.rectangle(r,Color("202a33cf"),12)
+		seams(s,left.grow(-10),graph.grow(-14))
+		return
 	for r in [left,center,right]: s.rectangle(r,Color("202a33cf"),12)
 	contacts_panel(s,left)
 	center_panel(s,center)
@@ -185,7 +225,7 @@ func center_panel(s,r:Rect2):
 		body.size=Vector2(w,r.size.y-126.)
 		s.scroll_body=body
 		return
-	var entries:Array=chronology if s.active=="events" else archive if s.active=="archive" else seam_options
+	var entries:Array=chronology if s.active=="events" else archive
 	displayed=entries.duplicate()
 	if entries.is_empty():
 		var note:String="Нет доступных откликов в текущем районе." if s.active=="seams" else "Архив пока пуст." if s.active=="archive" else "Записанных публичных или личных событий пока нет."
@@ -203,15 +243,10 @@ func center_panel(s,r:Rect2):
 		if index>=entries.size(): break
 		var e:Dictionary=entries[index]
 		var at:=Rect2(x,y+42+i*78.,w,69.)
-		if s.active=="seams":
-			s.rectangle(at,Color("2b343dbe"),10)
-			s.text(str(e.get("title","Отклик Эхо")),Rect2(at.position+Vector2(10,2),Vector2(w-20.,29)),19,T.PAPER)
-			s.text(str(e.get("body","")),Rect2(at.position+Vector2(10,30),Vector2(w-20.,35)),15,T.MUTED,true)
-			continue
 		var undone:bool=e.get("status") in ["undone","archived"]
 		var state:=status(e)
 		var title_line:=event_title(e)
-		var caption:=title_line+"\n"+state+" · "+str(e.get("target_ref",""))
+		var caption:=title_line+"\n"+state+" · "+subject(e)
 		var bar:Button=s.phone_button("journal/event/"+str(index),caption,at,e.event_id==selected_event)
 		bar.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		if undone and e.event_id!=selected_event:
@@ -219,37 +254,181 @@ func center_panel(s,r:Rect2):
 			bar.add_theme_color_override("font_color",T.GOLD)
 	page_buttons(s,Rect2(x,r.end.y-55.,w,46),event_page,total,"events")
 
-func cause_panel(s,r:Rect2):
-	var x:=r.position.x+10.
-	var y:=r.position.y+6.
-	var w:=r.size.x-20.
-	s.text("ВРЕМЕННЫЕ ШВЫ",Rect2(x,y,w,35),17,T.GOLD)
-	s.rectangle(Rect2(x,y+41,w,67),Color("171f27bd"),8)
-	s.text("Карта швов не подключена.\nДоступны реальные записи и связи Эхо.",Rect2(x+8,y+43,w-16,59),15,T.MUTED,true)
-	s.text("СВЯЗИ ПРИЧИН",Rect2(x,y+114,w,34),17,T.GOLD)
-	if selected.is_empty():
-		s.text("Выберите событие в хронологии.",Rect2(x,y+151,w,80),17,T.MUTED,true)
-		return
-	s.rectangle(Rect2(x,y+153,w,76),Color("453a289a"),9)
-	s.text(str(selected.get("event_id","")),Rect2(x+9,y+154,w-18,32),21,T.GOLD)
-	s.text(status(selected)+" · "+KIND.get(selected.get("kind",""),"Событие"),Rect2(x+9,y+188,w-18,35),15,T.PAPER)
-	var ids:Array=selected.get("causes",[])
-	if ids.is_empty():
-		s.text("Прямых причин в записи нет.",Rect2(x,y+237,w,56),16,T.MUTED,true)
-		return
-	var count:=mini(ids.size(),maxi(1,floori((r.end.y-y-244.)/48.)))
-	for i in count:
-		var id:String=str(ids[i])
-		var row_y:=y+238+i*48.
-		s.rectangle(Rect2(x+2,row_y+13,8,21),Color("d8b46c99"),2)
-		var detail:=""
-		for e in chronology:
-			if e.event_id==id:
-				detail=KIND.get(e.kind,"Событие")+" · "+P.LABELS.get(e.region_id,"Регион")
+static func subject(e:Dictionary)->String:
+	var ref:String=e.get("target_ref","")
+	if ref.begins_with("life."):
+		var who:String=ref.get_slice(".",1)
+		var op:String=ref.get_slice(".",2)
+		if Book.PEOPLE.has(who):return Book.PEOPLE[who][0]+" · "+ACTION.get(op,"История")
+	return KIND.get(e.get("kind",""),"Запись")+" · "+P.LABELS.get(e.get("region_id",""),"Город")
+
+func details(s,e:Dictionary,r:Rect2):
+	var link_count:int=links.get(e.event_id,[]).size()
+	var title:String=subject(e)
+	s.text(title,Rect2(r.position,Vector2(r.size.x,38)),20,T.GOLD)
+	s.text(event_title(e)+"  ·  "+status(e),Rect2(r.position+Vector2(0,40),Vector2(r.size.x,36)),16,T.PAPER)
+	s.text("Причины  %d     Следствия  %d"%[e.get("causes",[]).size(),link_count],Rect2(r.position+Vector2(0,79),Vector2(r.size.x,32)),16,T.MUTED)
+
+func cause_panel(s,rect:Rect2):
+	var r:=rect.grow(-14)
+	var e:=selected
+	if s.active=="contacts":
+		e={}
+		var token:=selected_contact.trim_suffix(".contact")
+		for item in chronology:
+			if token.begins_with("life.") and item.target_ref.begins_with(token+"."):
+				e=item
 				break
-		s.text(id,Rect2(x+18,row_y,w-18,25),17,T.PAPER)
-		s.text(detail if detail!="" else "Ссылка на запись",Rect2(x+18,row_y+24,w-18,22),14,T.MUTED)
-	if ids.size()>count: s.text("Ещё причин: %d"%(ids.size()-count),Rect2(x,r.end.y-38,w,30),14,T.GOLD)
+	if not e.is_empty():
+		details(s,e,r)
+		s.phone_button("journal/open/"+e.event_id,"Показать связи",Rect2(r.position+Vector2(0,122),Vector2(r.size.x,54)),true)
+	else:
+		s.text("Встречи и решения",Rect2(r.position,Vector2(r.size.x,38)),21,T.GOLD)
+		s.text("Здесь появятся связи известных событий.",Rect2(r.position+Vector2(0,48),Vector2(r.size.x,65)),17,T.MUTED,true)
+	if s.ports.current_scope() and r.size.y>=340.:
+		photos(s,Rect2(r.position+Vector2(0,194),r.size-Vector2(0,194)),e)
+
+func photos(s,r:Rect2,e:Dictionary):
+	# A photo from the region and loop is context only. It does not certify
+	# the selected incident or a relationship. Never start the camera here.
+	var scope:Dictionary=s.ports.scope
+	var slot:String=scope.slot
+	if slot!=album_id:
+		album_id=slot
+		photo_key=""
+		photo_cache.clear()
+		photo_texture=null
+	if not s.album:s.album=Album.new(slot)
+	if not s.album.folder.ends_with("/"+slot+"/"):return
+	var region:String=e.get("region_id",scope.region_id)
+	var loop:String=str(e.get("timeline_id",scope.timeline_id))
+	photo_names=[]
+	for file in s.album.files:
+		if not photo_cache.has(file):photo_cache[file]=s.album.metadata(file)
+		var tags:Dictionary=photo_cache[file]
+		if tags.get("region_id")==region and str(tags.get("timeline_id",""))==loop:photo_names.append(file)
+	if not photo_names:
+		s.text("В этом витке нет снимков отсюда.",Rect2(r.position,Vector2(r.size.x,56)),16,T.MUTED,true)
+		return
+	photo_index=clampi(photo_index,0,photo_names.size()-1)
+	var name:String=photo_names[photo_index]
+	var tags:Dictionary=photo_cache[name]
+	if photo_key!=name:
+		photo_texture=null
+		photo_key=name
+		var path:String=s.album.folder+name
+		if FileAccess.file_exists(path):
+			var f:=FileAccess.open(path,FileAccess.READ)
+			if f and f.get_length()<=1048576:
+				var raw:=f.get_buffer(f.get_length())
+				# The slot album writes only its bounded 512 x 288 WebP.
+				var img:=Image.new()
+				if raw.size()>20 and raw.slice(8,12).get_string_from_ascii()=="WEBP" and img.load_webp_from_buffer(raw)==OK and img.get_size()==Vector2i(512,288):
+					photo_texture=ImageTexture.create_from_image(img)
+	var caption:String=P.LABELS.get(region,"Альбом")+"  ·  "+str(tags.get("clock",""))+"  "+str(tags.get("weather",""))
+	s.text(caption,Rect2(r.position,Vector2(r.size.x,30)),16,T.GOLD)
+	var frame:=Rect2(r.position+Vector2(0,32),r.size-Vector2(0,88))
+	if photo_texture:
+		var pic:=TextureRect.new()
+		pic.texture=photo_texture
+		pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		s.add_child(pic)
+		pic.position=frame.position
+		pic.size=frame.size
+	else:s.text("Снимок недоступен",frame,17,T.MUTED)
+	page_buttons(s,Rect2(r.position.x,r.end.y-48.,r.size.x,46),photo_index,photo_names.size(),"photo")
+
+func subset()->Array:
+	if filter=="all":return chronology
+	return chronology.filter(func(e):
+		if filter=="pinned":return anchors.has(e.event_id)
+		if filter=="people":return str(e.target_ref).begins_with("life.") or e.kind=="trust"
+		return e.status=="undone" or e.status=="archived")
+
+func seams(s,list:Rect2,r:Rect2):
+	displayed=subset()
+	var slots:=maxi(1,floori((list.size.y-108.)/78.))
+	var total:=maxi(1,ceili(displayed.size()/float(slots)))
+	var i:int=displayed.find(index_by_id.get(selected_event,{}))
+	if focus_on_entry and i>=0:event_page=i/slots
+	focus_on_entry=false
+	event_page=clampi(event_page,0,total-1)
+	if i<0 or i/slots!=event_page:
+		selected_event="" if not displayed else displayed[event_page*slots].event_id
+		link_page=0
+	selected=index_by_id.get(selected_event,{})
+	s.text("ВРЕМЕННЫЕ ШВЫ  ·  "+str(displayed.size()),Rect2(list.position,Vector2(list.size.x,40)),18,T.GOLD)
+	for n in slots:
+		var j:=event_page*slots+n
+		if j>=displayed.size():break
+		var item:Dictionary=displayed[j]
+		var caption:String=subject(item)+"\n"+when(item)+"  ·  "+status(item)
+		s.phone_button("journal/event/"+str(j),caption,Rect2(list.position+Vector2(0,46+n*78),Vector2(list.size.x,70)),item.event_id==selected_event)
+	page_buttons(s,Rect2(list.position.x,list.end.y-48,list.size.x,46),event_page,total,"events")
+	var w:float=(r.size.x-4*8.)/5.
+	for k in FILTERS.size():
+		var key:String=FILTERS.keys()[k]
+		s.phone_button("journal/filter/"+key,FILTERS[key],Rect2(r.position+Vector2(k*(w+8.),0),Vector2(w,50)),filter==key)
+	s.phone_button("journal/trail/back","К предыдущему",Rect2(r.end.x-w,r.position.y,w,50)).disabled=history.is_empty()
+	if not selected:
+		s.text("В этой группе пока нет записей.",Rect2(r.position+Vector2(0,92),Vector2(r.size.x,74)),21,T.MUTED,true)
+		return
+	var left:Array=selected.get("causes",[])
+	var right:Array=links.get(selected_event,[])
+	var width:=r.size.x*.288
+	var mid:=r.get_center()
+	var detail:=Rect2(mid-Vector2(width*.5,77),Vector2(width,154))
+	s.rectangle(detail,Color("453b2be8"),10)
+	details(s,selected,detail.grow(-10))
+	var mode:String={"all":"Все условия","any":"Любая причина","max":"Наибольший вклад","min":"Наименьший вклад","sum":"Сумма вкладов"}.get(selected.get("mode",""),"")
+	var note:String="Якорь" if anchors.has(selected_event) else mode if left else "Эхо" if selected.status=="archived" else "Событие"
+	s.text(note+"  ·  "+selected_event,Rect2(detail.position.x+10,detail.end.y-35,width-20,27),15,T.MUTED)
+	var count:=maxi(1,floori((r.size.y-181.)/76.))
+	var pages:=maxi(1,ceili(maxi(left.size(),right.size())/float(count)))
+	link_page=clampi(link_page,0,pages-1)
+	for side in 2:
+		var edges:Array=left if side==0 else right
+		var x:=r.position.x if side==0 else r.end.x-width
+		s.text("ПРИЧИНЫ" if side==0 else "ПОСЛЕДСТВИЯ",Rect2(x,r.position.y+62,width,40),17,T.GOLD)
+		var visible:=clampi(edges.size()-link_page*count,0,count)
+		if not visible:s.text("Нет видимых связей",Rect2(x,mid.y-22,width,44),16,T.MUTED)
+		for n in visible:
+			var id:String=edges[link_page*count+n]
+			var e:Dictionary=index_by_id[id]
+			var at:=Rect2(x,mid.y+(n-(visible-1)*.5)*76-33,width,66)
+			var a:=Vector2(at.end.x,at.get_center().y) if side==0 else Vector2(detail.end.x,mid.y)
+			var b:=Vector2(detail.position.x,mid.y) if side==0 else Vector2(at.position.x,at.get_center().y)
+			var effective:bool=live.has(id) and live.has(selected_event)
+			edge(s,a,b,effective)
+			var label:=subject(e)+"\n"+when(e)+" · "+status(e)
+			s.phone_button("journal/link/"+id,label,at,effective)
+	if pages>1:page_buttons(s,Rect2(detail.position.x,r.end.y-50,width,46),link_page,pages,"links")
+	else:s.text("Сплошная линия — действует   ·   Пунктир — вне текущей ветви",Rect2(r.position.x,r.end.y-44,r.size.x,38),16,T.MUTED)
+
+class Connector extends Control:
+	var start:Vector2
+	var end:Vector2
+	var live:bool
+	func _draw():
+		var color:=T.GOLD if live else T.MUTED
+		var a:=Vector2((start.x+end.x)*.5,start.y)
+		var b:=Vector2(a.x,end.y)
+		if live:draw_polyline(PackedVector2Array([start,a,b,end]),color,2.,true)
+		else:
+			for pair in [[start,a],[a,b],[b,end]]:
+				if pair[0]!=pair[1]:draw_dashed_line(pair[0],pair[1],color,2.,6.)
+		draw_polyline(PackedVector2Array([end+Vector2(-7,-5),end,end+Vector2(-7,5)]),color,2.,true)
+
+func edge(s,a:Vector2,b:Vector2,effective:bool):
+	var line:=Connector.new()
+	line.start=a
+	line.end=b
+	line.live=effective
+	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	line.size=s.size
+	s.add_child(line)
 
 func choose(s,id:String):
 	var part:=id.get_slice("/",1)
@@ -260,10 +439,35 @@ func choose(s,id:String):
 				selected_contact=contacts[int(arg)].id
 				s.active="contacts"
 				reset_tab()
-				# Keep selected contact after resetting a different tab.
 		"event":
 			if arg.is_valid_int() and int(arg)>=0 and int(arg)<displayed.size():
 				selected_event=str(displayed[int(arg)].get("event_id",""))
+				link_page=0
+				photo_index=0
+		"open","link","trail":
+			if part=="trail":
+				if not history:return
+				arg=history.pop_back()
+			elif part=="link":
+				if arg not in links.get(selected_event,[]) and arg not in selected.get("causes",[]):return
+				history.append(selected_event)
+				if history.size()>32:history.pop_front()
+			if not index_by_id.has(arg):return
+			s.active="seams"
+			selected_event=arg
+			filter="all"
+			link_page=0
+			focus_on_entry=true
+		"filter":
+			if not FILTERS.has(arg):return
+			filter=arg
+			event_page=0
+			link_page=0
+		"photo":photo_index+=1 if arg=="next" else -1
+		"links":link_page+=1 if arg=="next" else -1
 		"contacts":contact_page+=1 if arg=="next" else -1
-		"events":event_page+=1 if arg=="next" else -1
+		"events":
+			event_page+=1 if arg=="next" else -1
+			selected_event=""
+			photo_index=0
 	s.rebuild()
