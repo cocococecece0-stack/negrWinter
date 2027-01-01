@@ -84,7 +84,7 @@
     },
     "assets/skins/v4/citizens/far/archive.glb": {
       "joints": 11,
-      "sha256": "412c831a1bf8ebf38329a0e674954e30e54eaeee0158dc7cf19ea528c8044e1e",
+      "sha256": "8fde4b071f379924c9e3a383ced8f1e44cccb0c6807d5311d5a4053bbb3e9b80",
       "source": "0b58a37f79ae947d98cac37187f4c968ace2e06cf56da03f92efdcf21124983b",
       "triangles": [
         2425,
@@ -165,7 +165,7 @@
     },
     "assets/skins/v4/citizens/far/north12.glb": {
       "joints": 11,
-      "sha256": "85406e99cbed16af604b5bc5e455e92513b1db6f3f6d6c884d8cb2377682c4f3",
+      "sha256": "454329a79fe178fab4bdad8a35a9ef7d79e1a2a036bbd4d8219a583e685b1689",
       "source": "9081740e732be2641e53d74622d19558fc3f23ca70004689248bac547496fbc3",
       "triangles": [
         2031,
@@ -192,7 +192,7 @@
     },
     "assets/skins/v4/citizens/mobile/archive.glb": {
       "joints": 13,
-      "sha256": "408582bd38295b716fd8eb4536b64f88de2bb6ff7589a64fbbfed9d4ff6084c3",
+      "sha256": "76b967723daf28a43f694a74ec5e135256f06f3b73b5f56cb8b2a2cc8780d5ee",
       "source": "7b53e2b7473f408d88b52118d000d648dc48f2959bf7537be523d97e9a8675d2",
       "triangles": [
         20729,
@@ -273,7 +273,7 @@
     },
     "assets/skins/v4/citizens/mobile/north12.glb": {
       "joints": 69,
-      "sha256": "63b1f4bbbfacde207f48a7d2ab7c10abd95ffc5fa6dccd2e1ec2e500e299823a",
+      "sha256": "a66ce95ced26f23b43865f80894191f4884deff1f137a9ffbb9b203bd3a2542b",
       "source": "10a45aff7f5ecfac81857891c54b6c66e0d4189b45a82c7475775f33413dd60f",
       "triangles": [
         21978,
@@ -300,7 +300,7 @@
     },
     "assets/skins/v4/citizens/pc/archive.glb": {
       "joints": 13,
-      "sha256": "4af2a07c0ae2f128d44fc7cfc64716bcad918b33a5c88386ba8b9a15112f013b",
+      "sha256": "9f8c535f1410a5f5ddca35a6713c80d32ae3ce2668121df065d66c276c84b256",
       "source": "b2ab7edcc503772284d508eb96cc9903948ffd72f8d281ee912abd776aaf6b7f",
       "triangles": [
         31894,
@@ -381,7 +381,7 @@
     },
     "assets/skins/v4/citizens/pc/north12.glb": {
       "joints": 69,
-      "sha256": "438ac5483e5c7ba11cc34a2ce7ebe2a5f5aaf4b403c6c2661c6071d3b81b7c36",
+      "sha256": "537f1f629a1251760829b352740919a3aba35f296fa00fbfd788106b0517499e",
       "source": "5044ad7f19a70985071da721358ec66b9edc7cf8e5e6a8c142126b4e892d73d9",
       "triangles": [
         32082,

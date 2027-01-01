@@ -64,3 +64,37 @@ func photograph(label:String,actor,tone:String):
 		" method=",RenderingServer.get_current_rendering_method()," driver=",RenderingServer.get_current_rendering_driver_name())
 	view.free()
 	paused=held
+
+# On small render workers, continue an actual northern save directly from
+# BootShell. Avoid constructing the Atlas first. The same travel and USE
+# gates still run. A missing save must be a test failure.
+func launch():
+	if not OS.get_cmdline_user_args().has("--field-continue"):
+		await super.launch()
+		return
+	assert("cast-restart-" in OS.get_environment("XDG_DATA_HOME"))
+	root.disable_3d=true
+	assert(change_scene_to_file("res://native/core/boot/BootShell.tscn")==OK)
+	var limit:=Time.get_ticks_msec()+90000
+	while Time.get_ticks_msec()<limit:
+		await process_frame
+		if current_scene and current_scene.name=="BootShell" and current_scene.phase==current_scene.Phase.MENU:break
+	assert(current_scene.front.active_record.state=="ok")
+	current_scene.front.choose("continue")
+	while Time.get_ticks_msec()<limit:
+		await process_frame
+		if current_scene and current_scene.has_node("Mission") and current_scene.get("player")!=null:break
+	demo=current_scene
+	assert(demo.has_node("Mission"))
+	demo.world.transient=true
+	demo.mission._set_stage(3)
+	demo.mission._process(.016)
+	demo.get_node("MissionHUD").explore()
+	p=demo.player
+	city=demo.districts
+	stream=p.interior_world
+	touch=demo.get_node("TouchControls")
+	city.signals=255
+	demo.world.progress.merge({"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,
+		"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
+	print("FIELD_CONTINUE ",demo.scene_file_path)

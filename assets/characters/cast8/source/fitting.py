@@ -218,6 +218,64 @@ def tucked(a,t):
     y+=.016*tail
     normals(a,t,orig)
 
+def collar(a,t,inner,name):
+    """Cut two nested rolls on the original UV courses. No extra rings.
+    Keep the bulky outside layer clear of the raised soft lining.
+    """
+    p=a["POSITION"]
+    # Author radius,height in mm, outer hem upwards and back down the lining.
+    outer=[(141,1392),(157,1412),(161,1441),(150,1450),(155,1457),
+           (149,1477),(136,1485),(128,1476),(127,1410)]
+    lining=[(110,1422),(116,1460),(114,1486),(102,1497),(90,1495),(87,1453)]
+    course=lining if inner else outer
+    ring=p.reshape(len(course),-1,3)
+    n=ring.shape[1]
+    assert (a["JOINTS_0"][:,0]==1).all() and (a["WEIGHTS_0"][:,0]==1).all()
+    for j,(r,h) in enumerate(course):
+        u=a['TEXCOORD_0'][j*n:(j+1)*n,0].astype(float)
+        angle=-2*np.pi*u if inner else (u-.25)*np.pi*2
+        x,z=np.cos(angle),np.sin(angle)
+        # Same shoulder slope on both wraps, a higher lap on one side
+        # and a shallow depression under the chin.
+        fall=(10 if name=='north12' else -7)*x+14*z-7*z*z
+        crease=np.sin(3.*angle+j*.27+1.2)
+        rad=r+crease*1.8
+        if name=='archive': h-=7
+        ring[j,:,0]=x*rad*.001
+        ring[j,:,2]=(z*(rad+6.)-13.)*.001
+        ring[j,:,1]=(h+fall+3.*crease)*.001
+        ring[j,-1]=ring[j,0]
+    # Turn both layers outwards. Do not let their UV seams break normals.
+    face=p[t]
+    flat=np.cross(face[:,1]-face[:,0],face[:,2]-face[:,0])
+    radial=face.mean(1)
+    radial[:,1]=0.
+    if (flat*radial).sum()<0.:
+        t=t[:,[0,2,1]]
+        flat=-flat
+    summed=np.zeros_like(p)
+    for index in t.T: np.add.at(summed,index,unit(flat))
+    rows=summed.reshape(-1,n,3)
+    rows[:,0]+=rows[:,-1]
+    rows[:,-1]=rows[:,0]
+    a['NORMAL']=unit(summed)
+    return t
+
+def under_wrap(a,t,name):
+    """Curve the hair ends towards the nape inside the neck opening."""
+    p=a["POSITION"]
+    orig=p.copy()
+    x,y,z=p.T
+    low=smooth(1.6,1.522,y)
+    r=np.sqrt(x*x+(z+.013)**2)
+    limit=.076 if name=='north12' else .072
+    factor=1.-low*(1.-np.minimum(1.,limit/np.maximum(.001,r)))
+    x*=factor
+    z[:]=(z+.013)*factor-.013
+    if name=='north12': y+=low*.017
+    normals(a,t,orig)
+
+
 def make(d,name,tier,hero):
     for node in d.g['nodes']:
         if 'mesh' not in node: continue
@@ -251,6 +309,8 @@ def make(d,name,tier,hero):
                         x*=1.-.093*crown
                         z+=.009*crown*smooth(-.04,-.085,z)
                     normals(a,t,before)
+                if name in ('archive','north12'):
+                    under_wrap(a,t,name)
                 # Preserve every accepted Kira position. The new tangent
                 # field is continuous over almost-coincident card seams.
                 soften(a,t,np.ones(len(lane),bool),.031,.71)
@@ -258,16 +318,9 @@ def make(d,name,tier,hero):
                 if tier!='far':contact(*hero[tier],a,'courier')
                 soften(a,t,(lane==2)&(a['TEXCOORD_0'][:,1]<.75),.012,.36)
             elif label=='PartnerScarf':
-                # Fold the inner wrap closer to the throat and turn the
-                # open collar into a gently asymmetric fabric roll.
-                p=a['POSITION']
-                before=p.copy()
-                x,y,z=p.T
-                rise=smooth(1.406,1.47,y)
-                z+=.018*rise*smooth(-.061,-.16,z)
-                x*=1.-.08*rise
-                y+=rise*(.009+.006*np.sin(18*x-12*z))
-                normals(a,t,before)
+                t=collar(a,t,True,name)
+            elif label=='Workwear' and name in ('archive','north12') and a['POSITION'][:,1].max()>1.406:
+                t=collar(a,t,False,name)
             else:continue
             # Keep the immutable target accessors in the existing GLB.
             prim.update(d.prim(a,t,prim['material']))
