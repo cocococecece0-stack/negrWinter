@@ -7,6 +7,9 @@ const Profiles = preload("res://native/horizon/roofs.gd")
 const Dominants = preload("res://native/horizon/dominants.gd")
 const MOBILE := [760.,970.,710.,346.]
 const DESKTOP := [1120.,1350.,840.,418.]
+# 3..23 are secondary elevations (0..6 times three cuts). The existing
+# Orders stream has exactly one primary frontage per eligible parcel.
+const WING := 3
 const WALL := 32
 const LAND := 33
 const CANAL := 34
@@ -86,7 +89,7 @@ class Sector:
 			if profile: put(BAY+profile[0],profile[1])
 			if area<8:
 				var wing:=preload("res://native/world/streets/returns.gd").fit(r,detail)
-				if wing: put(Orders.START+3*wing[0],wing[1])
+				if wing: put(WING+3*(wing[0]-17),wing[1])
 				_winter(r,p,size)
 			elif area==8: _exchange(r,p,size)
 			else: _bund(r,p,size)
@@ -144,7 +147,7 @@ class Sector:
 	func _bund(r: Plan.Lot, p: Vector3, size: Vector3):
 		var region := Bund.zone(address.y)
 		var cornice:=preload("res://native/world/streets/canal.gd").terraces(r,address)
-		if cornice: put(Orders.START+3*cornice[0],cornice[1])
+		if cornice: put(WING+3*(cornice[0]-17),cornice[1])
 		# This corner retains its authored folded clerestory. The other
 		# 34 cells accept a parapet on the outer edge of the main plate.
 		if address!=Plan.CENTERS[9]:
@@ -364,7 +367,7 @@ func _select(cam: Camera3D, eye: Vector3):
 			1 if span<pow(mid_m+(14. if cell.order_lod<2 else -14.),2.) else 2)
 		for slot in cell.boxes:
 			var group:int=slot
-			if slot>=Orders.START:
+			if slot>=Orders.START or slot<WALL:
 				group+=cell.order_lod
 			elif group>=CREST or (group>=FIN and group<FOLDED):
 				pass # keep the profile through the 5x5 and 9x9 handoffs
@@ -384,7 +387,7 @@ func _select(cam: Camera3D, eye: Vector3):
 		if not batches.has(group): _create(group)
 		var mm: MultiMesh = batches[group].multimesh
 		var records := PackedFloat32Array()
-		var slot:int=group-group%3 if group>=Orders.START else group
+		var slot:int=group-group%3 if group>=Orders.START or group<WALL else group
 		for key in chosen[group]: records.append_array(residents[key].boxes[slot])
 		var stride := 16 if mm.use_colors else 12
 		var count := records.size()/stride
@@ -402,7 +405,8 @@ func _create(group: int):
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = group in [WALL,CARGO]
-	if group>=Orders.START: mm.mesh=Orders.mesh(group-Orders.START)
+	if group<WALL: mm.mesh=Orders.mesh(group-WING+3*17)
+	elif group>=Orders.START: mm.mesh=Orders.mesh(group-Orders.START)
 	elif group>=BAY: mm.mesh = Bays.mesh(group-BAY)
 	elif group>=ATTIC: mm.mesh = Sections.attic(group-ATTIC)
 	elif group>=BANK: mm.mesh = Bund.cap((group-BANK)/2,group%2==1)
@@ -432,7 +436,7 @@ func _create(group: int):
 		elif family==1: draw.material_override = city.chapter.skyline.distance_material
 		elif family==2: draw.material_override = city.canal.roofs.blocks.distance_mat
 		else: draw.material_override = city.tower_material
-	if group>=FOLDED:
+	if group>=FOLDED or group<WALL:
 		if skin==null:
 			skin = ShaderMaterial.new()
 			skin.shader = preload("res://native/urban_art/skin.gdshader")
