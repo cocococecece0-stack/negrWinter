@@ -3,7 +3,7 @@
   "outputs": {
     "assets/characters/hero_v4/far/courier.glb": {
       "joints": 69,
-      "sha256": "f0201881fc5d46cf7090f8a9d8e3569133e4ba6c3320abff4db9082cf7a49194",
+      "sha256": "d207b01e9f48b2d4ee44f7a63432fc7a1057f689584eec9ece6ced54d91cf662",
       "source": "4752bedebeac9ae063a4ddd5e2c685ac3292cf45423df425a14ae90f232922f1",
       "triangles": [
         346,
@@ -12,7 +12,7 @@
     },
     "assets/characters/hero_v4/far/hair.glb": {
       "joints": 69,
-      "sha256": "6ef24b62dbdcf06d9f7d70c80ff3af3b148e91eadbf6b4627f99e75ad619feb9",
+      "sha256": "37f34fbf9c030657ec48f44b3612ed37bc5f7ea7ec6bad8fdeecb7fed76d4199",
       "source": "4618985e8195825e558903ed4c9f1d9fa7a6b4b5122f596a1bc2400d29be684d",
       "triangles": [
         211,
@@ -30,7 +30,7 @@
     },
     "assets/characters/hero_v4/mobile/courier.glb": {
       "joints": 69,
-      "sha256": "0a867ed11e30d5a04ecabd888370bb642c26e018e86fcf3d539757eaa0aada96",
+      "sha256": "dd0c6de6b95f4c17a5036a8169b36444fb920520dd6dc369b89267c19b046acf",
       "source": "bced7e18ff7d5435c0fc5be76035159c90acf7ed8f7b3303be925e3924bfa835",
       "triangles": [
         10488,
@@ -39,7 +39,7 @@
     },
     "assets/characters/hero_v4/mobile/hair.glb": {
       "joints": 69,
-      "sha256": "ef47a68d6c09c1e72bf35defaa2e33ac2c628f302e02a438bdfc95032d12a0e4",
+      "sha256": "ac2eaff5a7a48a61d1af44b513e3bdae93b9ac24ca8f42874c36994f1611798d",
       "source": "9b74507c755760d1877100d68540460384d82a02b528ecb2b8fdbc3b66652aa3",
       "triangles": [
         1014,
@@ -57,7 +57,7 @@
     },
     "assets/characters/hero_v4/pc/courier.glb": {
       "joints": 69,
-      "sha256": "96de9b2e8bdeca7757946ffb046789a1517bc982ff21ab8546c3f0e624939a23",
+      "sha256": "9b31c9392d506d3ecf47d4ee9263279caec5753373ec3a8d3dd6ce8e45d89062",
       "source": "572455545d8d09a7902cd34ee861312fcabc64b16f11e76b6b3c0507083e090e",
       "triangles": [
         12096,
@@ -66,7 +66,7 @@
     },
     "assets/characters/hero_v4/pc/hair.glb": {
       "joints": 69,
-      "sha256": "27f1308204c2fdc3155b3199d311dc4b22436c0384360ca80c4b034b17087bda",
+      "sha256": "73422eaa670155414370fd1bd02fdfb6745791dd3d7d134a7bf6c2dd30234809",
       "source": "1b2e11f418a8c87d5bbd69f65bb4418da2c47d2547762da4968e4398dfc929bc",
       "triangles": [
         2661,
@@ -84,7 +84,7 @@
     },
     "assets/skins/v4/citizens/far/archive.glb": {
       "joints": 11,
-      "sha256": "9fe839cb7c64303c8ad5ca90c0bd8a963843466eb341f3ad3a92281d56adbea0",
+      "sha256": "412c831a1bf8ebf38329a0e674954e30e54eaeee0158dc7cf19ea528c8044e1e",
       "source": "0b58a37f79ae947d98cac37187f4c968ace2e06cf56da03f92efdcf21124983b",
       "triangles": [
         2425,
@@ -93,7 +93,7 @@
     },
     "assets/skins/v4/citizens/far/bakery.glb": {
       "joints": 11,
-      "sha256": "ec91af934486de8ad8ac4a616f38928c753178d8ae1b877b1ad8c5e1aed82505",
+      "sha256": "786222d928710ab9b308ef7f71375c56653e90ba1bf956273bab97fa9f4c50ba",
       "source": "70c3099c5291b60ef33573c2845731cf1e937281fd7cf0df7ff25e82e7334c12",
       "triangles": [
         2071,
@@ -102,7 +102,7 @@
     },
     "assets/skins/v4/citizens/far/barista.glb": {
       "joints": 11,
-      "sha256": "ccc3ee4b709faf07458189bb1968de0bea2b7c2d82c0909a1bb5f331f8a9da61",
+      "sha256": "5a5f77337566f63afa3ecf983b751a635e485249037948c9a123274b00509da6",
       "source": "c228735d9a510d804fa986745081b6fae17ca490f5093708eb191e95129dbffe",
       "triangles": [
         1784,
@@ -111,7 +111,7 @@
     },
     "assets/skins/v4/citizens/far/broker.glb": {
       "joints": 11,
-      "sha256": "59c6cf3f5cd4732b209e1d4ae78bc9655e65baf2d8e6eb8fe5dd4ab3c26cf2d4",
+      "sha256": "f531c2032aee556c227752143d937417939f6d1e409d684d128fe90dd1f0fda4",
       "source": "792b49be8dcc63eb08d18c47c77279767f0f67f2483b3ce60aa13d8389c52344",
       "triangles": [
         1754,
@@ -120,7 +120,7 @@
     },
     "assets/skins/v4/citizens/far/dispatch.glb": {
       "joints": 11,
-      "sha256": "9add64090dc3ddc537a87503966cdc6603627a6356b0f8896d5fb53143d20065",
+      "sha256": "3859d3ab7d2a2e92c171193e4c02ddf52199320513f2d50d024212caab7d3e74",
       "source": "9c42995f1d5282760d2431094622623284b947070bcd1d4da3cf3dcfd6200ada",
       "triangles": [
         1755,
@@ -129,7 +129,7 @@
     },
     "assets/skins/v4/citizens/far/docks.glb": {
       "joints": 11,
-      "sha256": "a0e7977c53cdf25c3b73ba741e5651e99e93188debccfaad4a7e2ffb69bc2f1a",
+      "sha256": "39ae627db579dc8b75d530b7d818bd8343a7df169509f0bd8e376b318f5c4293",
       "source": "41cef2d0f1cbd5d600b2e38d29ec04a41a7fe5d3a9a19c30dc942bbc8b101dca",
       "triangles": [
         1823,
@@ -138,7 +138,7 @@
     },
     "assets/skins/v4/citizens/far/gallery.glb": {
       "joints": 11,
-      "sha256": "a6740f643b0608fc41c673e9978e5e9bea8f5ef288f1a6572502b46b5ea6b625",
+      "sha256": "655704d20b925c70983c2800907599fce4c61f28aca345e884d0dcb4710cf680",
       "source": "da3b71b842914172c5d29ab3507becf1d90728b57dcb5c9e9d493c3106626106",
       "triangles": [
         1698,
@@ -147,7 +147,7 @@
     },
     "assets/skins/v4/citizens/far/garden.glb": {
       "joints": 11,
-      "sha256": "1ae87fe77a38c7df8e21c42f47f09f1845c0a754bb17c010b1b3a7c1141d875d",
+      "sha256": "1c1088540adc9aded73fd76c844cc3ad690fdb86c0febecef9bae802abd18cb9",
       "source": "080477de44cdc7b8834df0eb525286417cea6ff91a6df378da8ef05a48903eac",
       "triangles": [
         1786,
@@ -156,7 +156,7 @@
     },
     "assets/skins/v4/citizens/far/market.glb": {
       "joints": 11,
-      "sha256": "85b55dad3d32f9e6dfe1ab0b3dba905a00045919a791b0632a9fe4debca61639",
+      "sha256": "4f7f4a79d4f80207ddb0effc75e837852bfaee013ffd565549198addfbc6c354",
       "source": "8cd34936817597c4226634a6817896837d7a0d0b157ae3be0f19146382c4bc8b",
       "triangles": [
         2241,
@@ -165,7 +165,7 @@
     },
     "assets/skins/v4/citizens/far/north12.glb": {
       "joints": 11,
-      "sha256": "11a2aad6962f9cd5827856d6187f7cfeb1d1f793995d0af7767db70d231c4839",
+      "sha256": "85406e99cbed16af604b5bc5e455e92513b1db6f3f6d6c884d8cb2377682c4f3",
       "source": "9081740e732be2641e53d74622d19558fc3f23ca70004689248bac547496fbc3",
       "triangles": [
         2031,
@@ -174,7 +174,7 @@
     },
     "assets/skins/v4/citizens/far/relay.glb": {
       "joints": 11,
-      "sha256": "a7bfdf07815d20e3a5fd0ecdfddc3d8092f5d0eac574e7e86aa94ca09130051a",
+      "sha256": "c465ad93c139d9326446c85b5166ad76976a9fd2e7225375a75f49b3ee613cd3",
       "source": "7ad747bb947fe0be83e72cce1f856f05614ddd9629aa6b2dd0fc4872bc6a76fe",
       "triangles": [
         1992,
@@ -183,7 +183,7 @@
     },
     "assets/skins/v4/citizens/far/smith.glb": {
       "joints": 11,
-      "sha256": "f8938d66d4333a1a2a6a3d121d0c7dcc0ccc01a6722f264b573822d6784d48a4",
+      "sha256": "54d5741a5875f5da92b8bda94f315c232fc2c8c57d3b6066e0c6593c5ffc8fab",
       "source": "e997cd15a7f420192824126c44cce3a17aee118e8a3491d68c312b7e172339dd",
       "triangles": [
         2073,
@@ -192,16 +192,16 @@
     },
     "assets/skins/v4/citizens/mobile/archive.glb": {
       "joints": 13,
-      "sha256": "48294a55d52ef246b5e3434a2defff30e662a91c207a71362fd0355ad2aa6af3",
+      "sha256": "408582bd38295b716fd8eb4536b64f88de2bb6ff7589a64fbbfed9d4ff6084c3",
       "source": "7b53e2b7473f408d88b52118d000d648dc48f2959bf7537be523d97e9a8675d2",
       "triangles": [
         20729,
-        21091
+        21417
       ]
     },
     "assets/skins/v4/citizens/mobile/bakery.glb": {
       "joints": 13,
-      "sha256": "75a3efbf3bab6ce82404aa206bae8df75394c943dbb243182e00b1c09d74712a",
+      "sha256": "87b1f3957c92a79cf62025750e60c7ad8a67b479b7f2caf29958e419a4b287ec",
       "source": "b77b0cf2d8b3322ed23723ed739df659dbfb7d94d81ef84bba10071194bc2401",
       "triangles": [
         14046,
@@ -210,7 +210,7 @@
     },
     "assets/skins/v4/citizens/mobile/barista.glb": {
       "joints": 13,
-      "sha256": "2055027e3f733de986ce35edd445954536c1d2535c265fa51864b89bc5c2b0c3",
+      "sha256": "de668cd9fedcb3783ad5d87eb3cbe3e115b8a1290e72e3ebc309b7704b716a46",
       "source": "20a2ef8868ae8a5b07b0d59b1efafd521adafcf1949ba2b22f54c97733340ad7",
       "triangles": [
         13336,
@@ -219,7 +219,7 @@
     },
     "assets/skins/v4/citizens/mobile/broker.glb": {
       "joints": 13,
-      "sha256": "eec7b757a05d83b6f08d794d31851daf47f4e832c4e86b63c8f91baf92598877",
+      "sha256": "f4b2a927cb0280945f507f6d74dabd2fef3d0046d10493c7fe822518bd90be38",
       "source": "800c52c1176222955161495dd914ce825dacab71bf0a2716a9ae6a98186f9444",
       "triangles": [
         12976,
@@ -228,7 +228,7 @@
     },
     "assets/skins/v4/citizens/mobile/dispatch.glb": {
       "joints": 13,
-      "sha256": "b0e4da4998e521378833299013350debe6068b34de709e212f2590997ed2ab92",
+      "sha256": "18ff9c5c2d7d6d3087a50c91fa1cc97f3f190b0047c7c3f31bcd65817b2bba60",
       "source": "4db5676c4ddebfe9a77e5e1641cb2542cd2e73daa1056169b87b14fc096b833e",
       "triangles": [
         18354,
@@ -237,7 +237,7 @@
     },
     "assets/skins/v4/citizens/mobile/docks.glb": {
       "joints": 13,
-      "sha256": "fde0dee93a4db75453028359fd3b3ff750253870699e1d9d16c92aba94ed4472",
+      "sha256": "a0f56ac4159fce1fce9cfaf14365bd1bad6de1298512e73fa844b0491c507069",
       "source": "1701bdf1b8e60e275272994c4ac6944e14f011606a882581eaa3f35f47876eda",
       "triangles": [
         12850,
@@ -246,16 +246,16 @@
     },
     "assets/skins/v4/citizens/mobile/gallery.glb": {
       "joints": 13,
-      "sha256": "34898864f48ed421038a4c3e72e96ecc44a7a8e112317e0f6e130e8b5ea729a9",
+      "sha256": "58633889658fa8ed72a221e0bbaa5283fa4f3a46a405bb2aefb703f4e7877c8e",
       "source": "cd45e9c0c06a48be6f6bf9f573e8828a2932bc3ea6e253a990c49e44dab2dc71",
       "triangles": [
         20507,
-        20869
+        21169
       ]
     },
     "assets/skins/v4/citizens/mobile/garden.glb": {
       "joints": 13,
-      "sha256": "89ec932e5066bc3d505da23c54b8114e382eef7ebc240bb2abdeef34d4939cad",
+      "sha256": "0d672e956d175d6d1acf70328f0a0784ba75d469c92993912604aede2f29dbd7",
       "source": "69e2d85f5dc66c90ac15f28744868ff60da65ab92cd98122cdd40847c395500c",
       "triangles": [
         12846,
@@ -264,7 +264,7 @@
     },
     "assets/skins/v4/citizens/mobile/market.glb": {
       "joints": 13,
-      "sha256": "618a0ee0f3799e2cb4caa16436c3d0afd950848a6f20d362a662869da6492f72",
+      "sha256": "1cb51db730c892aabdb4458f5f493be67d433ae79e90e39a058525ade251c32c",
       "source": "912450c86376f1a2bb0a51311435f7d41770ec93b80f3242d69abea56233ca84",
       "triangles": [
         13394,
@@ -273,16 +273,16 @@
     },
     "assets/skins/v4/citizens/mobile/north12.glb": {
       "joints": 69,
-      "sha256": "d8d4a5e697c095e7ba7eebbee6e458ce52db22cc478f1983626b5f6c70075f16",
+      "sha256": "63b1f4bbbfacde207f48a7d2ab7c10abd95ffc5fa6dccd2e1ec2e500e299823a",
       "source": "10a45aff7f5ecfac81857891c54b6c66e0d4189b45a82c7475775f33413dd60f",
       "triangles": [
         21978,
-        21964
+        22300
       ]
     },
     "assets/skins/v4/citizens/mobile/relay.glb": {
       "joints": 13,
-      "sha256": "640adfdf5d205ae7097900facd1398562d694789cb58fecd3b2c156ef71f4a51",
+      "sha256": "51f3097c74243af9b713217aca691118bdc30c3084632c9de9ba019bade8e61b",
       "source": "a0f34c4e60ded5f74b50f7ea5d07bdbeb7ce9d269574f6c7c85ec55c550ad30f",
       "triangles": [
         13547,
@@ -291,7 +291,7 @@
     },
     "assets/skins/v4/citizens/mobile/smith.glb": {
       "joints": 13,
-      "sha256": "2458824d29ef87db063edda5acdf930c0cdecfc39d12b8ff0bf163e1bc871afd",
+      "sha256": "24f3e157cc9b275f5eefd39d21e54a6103a6f685752ad28039fbf7ac22becfb5",
       "source": "061574f5fd4833cffccda10c64cba92d7b51f052dd627ff9514079d7853777f6",
       "triangles": [
         13365,
@@ -300,16 +300,16 @@
     },
     "assets/skins/v4/citizens/pc/archive.glb": {
       "joints": 13,
-      "sha256": "083cfa2cfa89cd5a674aad7974fa88336f5fb0929a4f012eb2deb1ee795eaa50",
+      "sha256": "4af2a07c0ae2f128d44fc7cfc64716bcad918b33a5c88386ba8b9a15112f013b",
       "source": "b2ab7edcc503772284d508eb96cc9903948ffd72f8d281ee912abd776aaf6b7f",
       "triangles": [
         31894,
-        32256
+        32702
       ]
     },
     "assets/skins/v4/citizens/pc/bakery.glb": {
       "joints": 13,
-      "sha256": "dab784f99da6eee7edbdc3fc95da5851d4adc0e43205a59c2b22baa82d0cdf71",
+      "sha256": "d490a39093b642003e998b3f23f193e4fe0a350f4e20072f68e6dc20ff6002fa",
       "source": "4acfabd201db4f3c14b8876c7a2434ef31d99208553b1fa7d1679827b7157ec4",
       "triangles": [
         26232,
@@ -318,7 +318,7 @@
     },
     "assets/skins/v4/citizens/pc/barista.glb": {
       "joints": 13,
-      "sha256": "b419804618449d9c34308eb40c37daca718a65fe2b84f05dea7c8c4c8bf4f99e",
+      "sha256": "8301ee207a6aeb96722b7f62aaadb1f03b5cea4c4690856fe070688b452cb375",
       "source": "d66c641b31cdb4cf7341432fd5c5b1ef3a99c3cc384c3f689d753ad591beca14",
       "triangles": [
         25391,
@@ -327,7 +327,7 @@
     },
     "assets/skins/v4/citizens/pc/broker.glb": {
       "joints": 13,
-      "sha256": "77c9cf1ac024192f8a7e6b67b9d53741de823c5dc74e3187da574c3ad4bf4098",
+      "sha256": "9d9f461428cd174b4981b7e84b95062eff04f1f2fb24433f8b81be751c3aac0d",
       "source": "4781a2e8e186822a8b5a018d289001d45858006d98e34e2d246a671b3bf69600",
       "triangles": [
         23825,
@@ -336,7 +336,7 @@
     },
     "assets/skins/v4/citizens/pc/dispatch.glb": {
       "joints": 13,
-      "sha256": "0c726aa52c01b7c01b2ee05ee24cb7f7845e392e7eeed721232c5c1c80b7cf1a",
+      "sha256": "31dd0e69e1d83f1d1e588c469ad6151d43d8a4efb645c9909851db831d084c19",
       "source": "378ee0c0486ad7cef144f9676d2ec4226e17a11828c969e85f77d57c29cedd8b",
       "triangles": [
         27704,
@@ -345,7 +345,7 @@
     },
     "assets/skins/v4/citizens/pc/docks.glb": {
       "joints": 13,
-      "sha256": "45e161522827dc34bcee77660617b9dad8df5fd5cba0786b206ae42c8dfda3b0",
+      "sha256": "a3c9ef491e462ea0b112a24c23f65b377c3485a77f28670d67d697823d30328a",
       "source": "0990832429fbb5116d83721f4e177176b77b748f04920e158618394b294b6887",
       "triangles": [
         24870,
@@ -354,16 +354,16 @@
     },
     "assets/skins/v4/citizens/pc/gallery.glb": {
       "joints": 13,
-      "sha256": "73b89a164c1e427fb2be019463e2b7abfc0ee70ca39a78bb1188e1afd2798a43",
+      "sha256": "1b7233483fa8f97066c77545caf035a20c60bb6446e4159a9a7f4e2904ac0244",
       "source": "87cde734d7256f5b761054dc1ad4452443148ab36f995ad7a33efa72616d8299",
       "triangles": [
         32151,
-        32513
+        33473
       ]
     },
     "assets/skins/v4/citizens/pc/garden.glb": {
       "joints": 13,
-      "sha256": "6caeb64b031be2260e5acd0143803f1c8debe562bbafbd4b5b8d40dd3ae2dcd5",
+      "sha256": "0ab1e7cad9b43c8e0108995cbad42e13cc1564c2d915f1dfb59bc211aff2679d",
       "source": "31fd7ceb9ea370a7bde4184a09605006a87069b5e1bb44e329e456953765ce89",
       "triangles": [
         21024,
@@ -372,7 +372,7 @@
     },
     "assets/skins/v4/citizens/pc/market.glb": {
       "joints": 13,
-      "sha256": "f5c22c8e844d05611891b2c2a058c831300f105cccf2510607d4a50da7de8c1e",
+      "sha256": "0253576c5bba38c6487f7864689efc539af22a1ef1d189bc75132794a7568502",
       "source": "7549bdb5ad51672d9809afbf974f8e70180917855b597cc62a164e766ce9f4c3",
       "triangles": [
         22712,
@@ -381,16 +381,16 @@
     },
     "assets/skins/v4/citizens/pc/north12.glb": {
       "joints": 69,
-      "sha256": "0264dfc5ecaa5337229de3ed6a49b1da3eb5927cb2c6015de7fb61e3980b5106",
+      "sha256": "438ac5483e5c7ba11cc34a2ce7ebe2a5f5aaf4b403c6c2661c6071d3b81b7c36",
       "source": "5044ad7f19a70985071da721358ec66b9edc7cf8e5e6a8c142126b4e892d73d9",
       "triangles": [
         32082,
-        32068
+        32572
       ]
     },
     "assets/skins/v4/citizens/pc/relay.glb": {
       "joints": 13,
-      "sha256": "7d0feae680f034d0d36e3e3aa01b20239754d9173d6c8391c9a89363b0835be2",
+      "sha256": "cef18b4382c5e8c22737e3db7e2d9ec41e147ed4987bfb315cdedad83c569df5",
       "source": "0d66e1a7831e2c3a902a75d643abd9b06a0e150ace10b539cfd0c58bc21480a8",
       "triangles": [
         25818,
@@ -399,7 +399,7 @@
     },
     "assets/skins/v4/citizens/pc/smith.glb": {
       "joints": 13,
-      "sha256": "cfd319cceefa536e24aee1c843bf15e5ed2fe700b2c5e3d7a07ff6702df7c475",
+      "sha256": "5c7c80b26e6638a64cb3659b5ae462f623050f5753bc2ff908587c7fb24cc12a",
       "source": "06976e2d0abcdb4eb47a7405cf161d0b950f5221d7344844be160702d60a0b7a",
       "triangles": [
         22928,
