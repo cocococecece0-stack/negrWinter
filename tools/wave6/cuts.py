@@ -64,8 +64,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--rounds", type=int, choices=[1, 8], default=8)
+    parser.add_argument("--first-save", action="store_true", help="Also interrupt first saves without a predecessor")
     args = parser.parse_args()
     jobs = [(i, phase) for i in range(args.rounds) for phase in PHASES]
+    if args.first_save:
+        jobs.extend((100+i, phase) for i in range(args.rounds)
+                    for phase in ("prepare", "stage", "commit", "profile_stage", "profile_commit"))
     report = dict(revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                   engine=subprocess.check_output(["godot", "--version"], text=True).strip(), results=[])
     if not report["engine"].startswith("4.7.2.stable.official"):
@@ -75,4 +79,4 @@ if __name__ == "__main__":
         for row in pool.map(cut, jobs):
             report["results"].append(row)
             args.out.write_text(json.dumps(report, indent=2) + "\n")
-    print(f'CUTS_PASS cases={len(report["results"])} phases={len(PHASES)} writer=-9 reader=0')
+    print(f'CUTS_PASS cases={len(report["results"])} paired_phases={len(PHASES)} first_phases={5 if args.first_save else 0} writer=-9 reader=0')

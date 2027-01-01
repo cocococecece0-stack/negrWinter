@@ -63,11 +63,12 @@ static func slot_header(id:int) -> Dictionary:
 	if id<0 or id>=session.MAX_SLOTS: return {"error":ERR_INVALID_PARAMETER}
 	var result:=inspect(session.path(id))
 	if result.error!=OK: return result
-	if result.source=="tmp": return {"error":ERR_FILE_CORRUPT}
 	# Session checks sector siblings and recognises a verified first staged save.
 	var slot:Dictionary=session.inspect(id)
 	if slot.state=="incompatible": return {"error":ERR_FILE_UNRECOGNIZED}
 	if slot.state=="broken": return {"error":ERR_FILE_CORRUPT}
+	if result.source=="tmp" and slot.source!=session.path(id)+session.Journey.STAGED: return {"error":ERR_FILE_CORRUPT}
+	result.revision+="|"+slot.revision
 	if slot.world and not slot.sector.is_empty():
 		var save:=JSON.new()
 		if save.parse(FileAccess.get_file_as_string(slot.sector))!=OK: return {"error":ERR_FILE_CORRUPT}

@@ -13,6 +13,7 @@ func _initialize():
 		return
 	var phase:=args[1]
 	var pass_id:=int(args[2])
+	var first:=pass_id>=100
 	var slot:=pass_id%S.MAX_SLOTS
 	var w:=W.new()
 	w.save_slot=S.slot(slot)
@@ -24,11 +25,11 @@ func _initialize():
 		assert(S.select(slot))
 		cfg.set_value("run","stage",1)
 		cfg.set_value("run","xp",10+pass_id)
-		assert(S.DiskProfile.write(cfg,file)==OK)
+		if not first: assert(S.DiskProfile.write(cfg,file)==OK)
 		w.causal_enabled=pass_id%2==0
 		w.progress={"mail":{"read":false},"unknown":pass_id}
 		w.extra_fields.resume_scene_v5="ATLAS"
-		assert(w.save_world())
+		if not first: assert(w.save_world())
 		w.causal_enabled=true
 		assert(w.causal.transaction([ticket,reward]).ok and w.causal.pin("ticket.01"))
 		w.causal.mark()
@@ -42,6 +43,22 @@ func _initialize():
 		S.Journey.commit(w,cfg,file,stop)
 		push_error("Did not reach "+phase)
 		quit(1)
+		return
+	if first and phase in ["prepare","stage"]:
+		assert(not FileAccess.file_exists(file) and not FileAccess.file_exists(w._save_path()))
+		var result:=S.inspect(slot)
+		if phase=="prepare":
+			assert(result.state=="empty" and not S.load_profile(cfg))
+		else:
+			assert(result.state=="backup" and result.source==file+S.Journey.STAGED)
+			var recovered:=S.recover(result)
+			assert(recovered>=0 and recovered!=slot and S.select(recovered) and S.load_profile(cfg))
+			w.save_slot=S.slot(recovered)
+			assert(w.load_world() and cfg.get_value("run","xp")==25+pass_id)
+			assert(w.causal.transaction([ticket,reward]).duplicate)
+		w.free()
+		print("CUT_RECOVERED ",phase," ",pass_id," explicit recovery only")
+		quit()
 		return
 	var committed:=phase=="commit" or phase.begins_with("profile_")
 	var stage:=2 if committed else 1

@@ -9,6 +9,11 @@ const STAGED=".journey"
 static func digest(path:String)->String:
 	return FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "-"
 
+static func requires_stage(path:String,sector:Dictionary)->bool:
+	var row=sector.get(KEY)
+	if not row is Dictionary or row.get("version")!=1 or row.get("run")!=path.get_file(): return false
+	return row.get("from")!=row.get("to") and row.get("from")==digest(path)
+
 static func pending(path:String,sector:Dictionary)->bool:
 	var row=sector.get(KEY)
 	if not row is Dictionary or row.get("version")!=1 or row.get("run")!=path.get_file(): return false
@@ -37,7 +42,7 @@ static func commit(world,cfg:ConfigFile,path:String,observer:=Callable())->bool:
 	var prior=world.extra_fields.get(KEY)
 	if FileAccess.file_exists(stage):
 		var old:=world._read_valid_save(world._save_path()) as Dictionary
-		if pending(path,old) and finish(path,ConfigFile.new())!=OK: return false
+		if requires_stage(path,old) and (not pending(path,old) or finish(path,ConfigFile.new())!=OK): return false
 		if FileAccess.file_exists(stage) and Profile._future(FileAccess.get_file_as_string(stage)): return false
 	var before:=digest(path)
 	if Atomic.replace(stage,text)!=OK: return false
