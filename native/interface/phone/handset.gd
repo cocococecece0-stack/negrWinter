@@ -332,6 +332,11 @@ func headline(meta:String,title:String):
 			rectangle(Rect2(box.position,Vector2(box.size.x,132)),Color("202d37f6"),14)
 			var portrait_r:=Rect2(box.position+Vector2(10,11),Vector2(108,108))
 			var portrait_path:String=str(entry.get("portrait_path",""))
+			# Use a real existing character portrait only for a known actor in
+			# an already-authorized record. Do not invent a dating profile.
+			var parts:=str(entry.get("id","")).split(".")
+			if portrait_path.is_empty() and entry.get("known",false) and parts.size()>2 and parts[0]=="life" and parts[1] in ["alina","vera","kira","mei"]:
+				portrait_path="res://assets/characters/hero_v4/portraits/"+parts[1]+".svg"
 			if portrait_path.begins_with("res://") and ResourceLoader.exists(portrait_path):
 				var image:=TextureRect.new()
 				image.texture=load(portrait_path) as Texture2D
@@ -342,7 +347,11 @@ func headline(meta:String,title:String):
 				image.position=portrait_r.position
 				image.size=portrait_r.size
 			else: portrait_icon(self,"people",portrait_r,T.GOLD)
-			text(title,Rect2(box.position+Vector2(127,12),Vector2(box.size.x-141,108)),25+O.values.text_scale,T.PAPER,true)
+			var segments:=title.split(" · ",false,1)
+			if segments.size()==2 and entry.get("known",false):
+				text(segments[1],Rect2(box.position+Vector2(128,10),Vector2(box.size.x-141,45)),27+O.values.text_scale,T.PAPER,true)
+				text(segments[0],Rect2(box.position+Vector2(128,53),Vector2(box.size.x-141,68)),20+O.values.text_scale,T.GOLD,true)
+			else: text(title,Rect2(box.position+Vector2(127,12),Vector2(box.size.x-141,108)),25+O.values.text_scale,T.PAPER,true)
 			return
 		if active=="echo":
 			var generation:String=str(ports.scope.get("timeline_id",""))
@@ -381,10 +390,23 @@ func action_strip(actions:Dictionary):
 		if is_instance_valid(scroll_body):
 			var body_end:=box.end.y-rows_n*pad-12.-(56. if note!="" else 0.)
 			scroll_body.size.y=maxf(50.,body_end-scroll_body.position.y)
+		# Page navigation is secondary; an actual action or confirmation is
+		# the gold choice. Use the whole last row for an odd action count.
+		var primary:=""
+		for key in actions:
+			if key=="confirm" or key=="chrono" or str(key).begins_with("do/"):
+				primary=key
+				break
+		if primary.is_empty():
+			for key in actions:
+				if key not in ["prev","next","cancel","back"]:
+					primary=key
+					break
 		for i in count:
 			var id:String=actions.keys()[i]
-			var r:=Rect2(box.position.x+(i%2)*(cell+8.),box.end.y-rows_n*pad+floori(i/2.)*pad,cell,pad-7.)
-			phone_button(id,actions[id],r,i==0)
+			var full_last:bool=count%2==1 and i==count-1
+			var r:=Rect2(box.position.x+(i%2)*(cell+8.),box.end.y-rows_n*pad+floori(i/2.)*pad,box.size.x if full_last else cell,pad-7.)
+			phone_button(id,actions[id],r,id==primary)
 		return
 	var span:=box.size.x/maxi(1,actions.size())
 	for i in actions.size():
@@ -421,7 +443,16 @@ func reader():
 		return
 	for key in LABEL:
 		if ports.offers(key,entry.id) and ops.size()<4:
-			ops["do/"+key]=entry.get("button",LABEL[key])
+			var caption:String=entry.get("button",LABEL[key])
+			# A real courtship offer and an offer to remain friends share
+			# offer verbs with other parts of the world. Reflect the actual
+			# record in the UI while retaining the original action ID.
+			if active=="spark" and entry.get("known",false):
+				var actor_parts:=str(entry.id).split(".")
+				if actor_parts.size()>3 and actor_parts[0]=="life":
+					if actor_parts[2]=="pair" and key=="invite": caption="Согласиться на свидание"
+					elif actor_parts[2]=="friends" and key=="decline": caption="Остаться друзьями"
+			ops["do/"+key]=caption
 	if ops.size()<3:
 		if physical and active=="spark": ops["app/messages"]="Переписка"
 		elif active in ["notes","messages"]: ops.items="К уликам"
