@@ -28,6 +28,37 @@ var clock:=0.
 var live: Node3D
 var cabin=preload("cabin_v4.gd").new()
 
+# Only two near interior parts per profile. Share the immutable adjusted
+# meshes between a parked preview and the driving car, never the materials.
+static var cabin_parts:={}
+static func _gt_part(key:String,src:Mesh,part:StringName)->Mesh:
+	if cabin_parts.has(key):return cabin_parts[key]
+	var result:=ArrayMesh.new()
+	for i in src.get_surface_count():
+		var buffers:Array=src.surface_get_arrays(i)
+		var vertices:PackedVector3Array=buffers[Mesh.ARRAY_VERTEX]
+		for j in vertices.size():
+			var v:=vertices[j]
+			if part==&"Steer":
+				# The IK solver reads the same diameter as the driver sees.
+				v*=.925
+			elif v.y>.975 and v.y<1.29 and v.z<-.18 and absf(v.x)>.50:
+				# Ease the inner edge of the A-pillar liner towards the
+				# outer frame. Die off at both ends and the side seal.
+				# Coordinates in chassis metres, sampled on PC and Mobile.
+				var u:=absf(v.x)+.48*(v.y-1.12)
+				var t:=smoothstep(.555,.625,u)*(1.-smoothstep(.644,.707,u))
+				t*=smoothstep(.98,1.075,v.y)*(1.-smoothstep(1.205,1.28,v.y))
+				t*=1.-smoothstep(.085,.155,absf(v.z+.49-1.88*(v.y-1.12)))
+				v.x+=signf(v.x)*.018*t
+				v.z-=.009*t
+			vertices[j]=v
+		buffers[Mesh.ARRAY_VERTEX]=vertices
+		result.add_surface_from_arrays(src.surface_get_primitive_type(i),buffers)
+		result.surface_set_material(i,src.surface_get_material(i))
+	cabin_parts[key]=result
+	return result
+
 func _read(far: bool):
 	var tier: String="far" if far else ("mobile" if Visual.mobile() else "pc")
 	var donor: Node=load("res://assets/vehicles/hero_v4/"+spec.key+"/"+tier+".glb").instantiate()
@@ -39,18 +70,8 @@ func _read(far: bool):
 		parts[key] = kit[key]
 	for p: MeshInstance3D in donor.find_children("*","MeshInstance3D",true,false):
 		parts[str(p.name)]=p.mesh
-		if spec.key=="pacific" and p.name==&"Steer":
-			# Keep the grip solver, render mesh and dashboard in one frame.
-			# No edits to shared imported surfaces or vehicle colliders.
-			var rim:=ArrayMesh.new()
-			for i in p.mesh.get_surface_count():
-				var buffers:Array=p.mesh.surface_get_arrays(i)
-				var vertices:PackedVector3Array=buffers[Mesh.ARRAY_VERTEX]
-				for j in vertices.size():vertices[j]*=.925
-				buffers[Mesh.ARRAY_VERTEX]=vertices
-				rim.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,buffers)
-				rim.surface_set_material(i,p.mesh.surface_get_material(i))
-			parts.Steer=rim
+		if spec.key=="pacific" and not far and p.name in [&"Steer",&"Trim"]:
+			parts[str(p.name)]=_gt_part(tier+str(p.name),p.mesh,p.name)
 	donor.free()
 
 func _part(label: String,finish: Material,owner_node: Node3D):
