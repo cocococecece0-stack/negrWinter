@@ -33,5 +33,5 @@ func sync_lights(d,eye:Vector3):
 		multimesh.set_instance_transform(count,node.transform)
 		count+=1
 	multimesh.visible_instance_count=count
-	shader.set_shader_parameter("intensity",power*.29)
+	shader.set_shader_parameter("intensity",power*lerpf(.26,.47,m.halo))
 	visible=count>0

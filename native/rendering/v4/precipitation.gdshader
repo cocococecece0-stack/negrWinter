@@ -10,6 +10,7 @@ uniform vec3 tint : source_color;
 uniform vec4 lamps[3];
 uniform vec3 colours[3];
 uniform float sampling;
+uniform float glazing;
 varying flat vec4 drop;
 varying flat vec3 pigment;
 varying flat vec2 packet;
@@ -23,7 +24,9 @@ void vertex(){
 	float snow=air.y/max(.01,air.x+air.y);
 	float intensity=air.z;
 	float wall=smoothstep(.43,.93,intensity);
-	float icy=max(snow,frame.w);
+	// Sleet contains individual heavy wet flakes AND fast liquid rain.
+	float flake=smoothstep(f*.93,f*.93+.07,snow);
+	float icy=max(flake,frame.w);
 	float dust=step(14.5,band);
 	float ground_hit=step(13.5,band)-dust;
 	float mid=step(4.5,band);
@@ -37,6 +40,10 @@ void vertex(){
 	float scale=1.+.25*step(.48,f);
 	vec3 drift=phase.xyz*scale;
 	if(dust>.5)drift.y*=.045;
+	else if(ground_hit<.5){
+		// Stable rate per seed, independent of varying front intensity.
+		drift.y*=mix(.79,1.22,seed.y);
+	}
 	vec3 offset=width*(fract(seed.xyz+(drift-eye)/width+.5)-.5);
 	float flap=phase.w*(1.42+seed.y)+f*51.;
 	offset.xz+=vec2(cos(flap),sin(flap*.73))*(snow*.36+.028)*(.38+air.w);
@@ -73,10 +80,11 @@ void vertex(){
 	float px=min(.007*dist,2.*dist/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])));
 	float spot=mix(.009,.022,icy)*(.69+.76*f);
 	float roundness=max(icy,frame.y);
-	float streak=mix(.042,.36,wall)*clamp(speed/14.,.31,1.7);
-	float w=max(px*(1.96+icy*.71)*sampling,spot*(1.39+.65*icy)+frame.y*.022);
-	float h=w+(1.-roundness)*streak*(.61+.7*seed.x)+snow*min(.096,speed*.004);
-	float opacity=mix(.44,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
+	float streak=mix(.033,.276,wall)*clamp(speed/14.,.31,1.53)*(1.-.34*glazing);
+	float w=max(px*(1.69+icy*.76)*sampling,spot*(1.02+.89*icy)+frame.y*.013);
+	float h=w+(1.-roundness)*min(.119*dist,streak*(.48+.81*seed.x))+flake*min(.088,speed*.004);
+	w*=1.-.23*glazing;
+	float opacity=mix(.565,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
 	opacity*=mix(1.,.87,mid)*mix(1.,.71,outer);
 	// Bundles are bounded world-space parcels, aligned to relative wind
 	// at independent depths. Their physical width never follows the lens.
@@ -88,18 +96,22 @@ void vertex(){
 		float span=min(dist*.228,rad*mix(.112,.165,seed.y))*sampling;
 		w=span;
 		h=span*.92;
-		opacity=(.44+.37*f)*(.44+.56*wall)*(1.-.41*outer);
+		opacity=(.57+.36*f)*(.44+.56*wall)*(1.-.41*outer);
 		// Turn the individual streaks, not their lattice. When the
 		// vertical velocity reverses this preserves every bead's centre.
 		along=up;
 		across=right;
 	}
-	if(band<5.)opacity*=1.26;
+	if(band<5.)opacity*=1.04+.14*flake;
 	if(ground_hit>.5){
 		across=right;
 		along=up;
-		w=mix(.065+.153*splash_time,min(.93+.91*f,.41*dist),snow);
-		h=mix(.095+.088*splash_time,.31+.18*f,snow);
+		float skimming=smoothstep(.8,7.,length(velocity.xz))*snow;
+		// Project a ground-hugging tongue along the upwind street.
+		vec3 trace=vec3(velocity.x,0.,velocity.z);
+		across=mix(right,trace/max(.1,length(trace)),skimming);
+		w=mix(.065+.153*splash_time,min(1.14+1.85*f,.46*dist),snow);
+		h=mix(.095+.088*splash_time,.23+.14*f,snow);
 		opacity=mix(.63*(1.-splash_time),.22,snow)*wall*(1.-frame.y);
 	}
 	if(dust>.5){
@@ -109,22 +121,26 @@ void vertex(){
 		h=min(.41*dist,rad*mix(.268,.078,snow));
 		opacity=(.235+.115*air.w)*wall*(1.-frame.y);
 	}
-	vec3 colour=mix(tint,vec3(.69,.79,.87),.54)*(.82+.21*snow-.21*sky.x);
+	vec3 colour=mix(tint,vec3(.77,.808,.834),.49)*(.94+.13*flake-(.156+.134*flake)*sky.x);
+	colour*=.79+.37*seed.y;
+	colour+=vec3(.20,.23,.28)*glazing*step(.74,f);
 	colour+=vec3(.77,.80,.95)*sky.y+vec3(.25,.101,.019)*sky.z;
 	// Three existing luminous sockets. No particle lights or shadow passes.
 	for(int i=0;i<3;i++){
 		if(lamps[i].w<=.001) continue;
 		vec3 delta=center-lamps[i].xyz;
 		float r2=dot(delta,delta);
-		float glint=lamps[i].w/(1.+.29*r2);
-		colour+=colours[i]*glint*1.62;
-		opacity+=glint*.21;
+		float glint=lamps[i].w/(1.+.118*r2);
+		float forward=max(.0,dot(delta,eye-center)/(max(.02,dist)*sqrt(.01+r2)));
+		colour+=colours[i]*glint*(1.45+1.7*forward*forward);
+		opacity+=glint*.24;
 	}
 	drop=vec4(min(.94,opacity)*dissolve,band,splash_time,roundness);
 	pigment=colour;
 	vec3 point=center+across*VERTEX.x*w+along*VERTEX.y*h;
 	POSITION=drop.x>.003 ? PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.) : vec4(2.,2.,2.,1.);
 }
+#include "res://native/rendering/v4/drop.gdshaderinc"
 void fragment(){
 	vec2 st=UV*2.-1.;
 	float r=dot(st,st);
@@ -132,29 +148,40 @@ void fragment(){
 	float mask=core*(1.-.51*abs(st.x));
 	vec3 hue=pigment;
 	if(drop.y>=8. && drop.y<14.){
-		vec2 cells=UV*vec2(7.,4.)+packet;
+		// Stagger rows and densities. No extra transparent triangles.
+		vec2 cells=UV*vec2(5.+floor(4.*packet.x),3.+floor(3.*packet.y))+packet;
+		cells.x+=.49*cells.y;
 		vec2 key=floor(cells)+packet*16.;
 		vec3 random=fract(key.xyx*vec3(.171,.113,.236));
 		random+=dot(random,random.yzx+15.31);
 		vec2 noise=fract((random.xy+random.yz)*random.zx);
-		vec2 q=fract(cells)-.5+.46*(noise-.5);
-		float radius=mix(.096,.191,drop.w)*(.78+.53*noise.x);
-		float width=max(radius,.47*fwidth(cells.x));
-		float tail=mix(.398,.119,drop.w);
+		vec2 q=fract(cells)-.5+.57*(noise-.5);
+		q.x-=q.y*.49;
+		float radius=mix(.092,.167,drop.w)*(.74+.61*noise.x);
+		float width=max(radius,.38*fwidth(cells.x-.49*cells.y));
+		float tail=mix(.395,.127,drop.w)*(.62+.64*noise.y);
 		vec2 oriented=vec2(dot(q,vec2(slant.y,slant.x)),dot(q,vec2(slant.x,-slant.y)));
 		float d=length(oriented/vec2(width,max(tail,.46*fwidth(cells.y))));
 		float coverage=1.-smoothstep(.13,1.,d);
 		mask=(1.-smoothstep(.39,1.,r))*coverage*(.56+.44*noise.y);
 	}else if(drop.y==15. || (drop.y==14. && air.y>.16)){
+		float gust=sin(st.x*4.1+phase.w*1.57+packet.x*13.);
+		float fold=st.y+.24*gust+.12*st.x;
+		float ribbon=exp(-7.*fold*fold)*(.91+.27*cos(st.y*18.-gust));
 		float veil=.66+.18*sin(st.x*9.+st.y*3.+drop.z)+.13*cos(st.y*14.+drop.z);
-		mask=core*core*veil;
+		mask=core*mix(core*veil,.26*core+.73*ribbon,smoothstep(.15,.65,air.y));
 	}else if(drop.y==14.){
-		float rim=abs(.48+drop.z*.33-sqrt(r));
-		mask=(1.-smoothstep(.03,.24,rim))*step(st.y,.22);
+		float jet=abs(st.x)-(.11+.53*drop.z);
+		float crown=st.y-.41+.57*sin(3.14*drop.z);
+		mask=core*(exp(-76.*jet*jet-16.*crown*crown)+.24*exp(-52.*(st.y-.42)*(st.y-.42)));
 	}else if(frame.y>.01){
-		float glint=exp(-19.*dot(st+vec2(.26,.33),st+vec2(.26,.33)));
-		hue+=vec3(.98,.76,.42)*glint*frame.y;
-		mask=mix(mask,core*.7+glint*.5,frame.y);
+		vec4 lens=lens_sample(st,hue);
+		hue=mix(hue,lens.rgb,frame.y);
+		mask=mix(mask,lens.a,frame.y);
+	}else{
+		float shine=exp(-18.*dot(st+vec2(.17,.29),st+vec2(.17,.29)));
+		mask*=.89+.26*shine+.015*drop.w;
+		hue+=vec3(.18,.16,.12)*shine;
 	}
 	ALBEDO=hue;
 	ALPHA=clamp(drop.x*mask,0.,.96);

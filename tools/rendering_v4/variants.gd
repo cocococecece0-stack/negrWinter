@@ -22,9 +22,11 @@ func _initialize():
 		count+=1
 	assert(count==lib.DOMAINS.size() and count>=35)
 	var skies:={
+		"v4/membrane":"fabric_arm",
+		"v4/condensation":"drift","v4/puffs":"rain_wind",
 		"v4/precipitation":"phase","v4/ribbon":"ion",
 		"wave4/clouds/towers":"placement","wave4/clouds/bank":"deck",
-		"wave4/sky/horizon":"moon_dir"}
+		"wave4/vfx/pillar":"intensity","wave4/sky/horizon":"moon_dir"}
 	for path in skies:
 		var atmosphere:Shader=load("res://native/rendering/"+path+".gdshader")
 		var found:=false

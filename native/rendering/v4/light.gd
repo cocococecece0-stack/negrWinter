@@ -240,6 +240,23 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.fill+=(.134+bounce)*result.phase
 	result.ambient=result.ambient.lerp(Color("b4bed0"),.22*result.phase)
 	result.exposure+=.044*result.phase
+	# Snow sends diffuse street light back into a low cloud base. Warm the
+	# bounced component, leaving the moon and unlit upper air distinct.
+	var veil:=smoothstep(.28,.92,air.x)
+	var powder:float=air.z*veil
+	var city_spill:float=source.pollution*veil*result.phase*(1.-above)
+	var overcast:float=result.phase*veil
+	var pavement:=Color("827675") if region==0 else Color("73656a")
+	result.edge=result.edge.lerp(Color("666073"),.39*overcast)
+	result.edge=result.edge.lerp(pavement,city_spill*(.32+.17*powder))
+	result.top=result.top.lerp(Color("393849"),.45*overcast)
+	result.ambient=result.ambient.lerp(Color("c8c3bd"),overcast*(.35+.21*powder))
+	result.key=result.key.lerp(Color("e2dfda"),.42*overcast)
+	result.fill+=.044*city_spill+.052*powder
+	# Side-lit walls and receding cloud ridges keep their mid-tone contrast.
+	var last_ray:=smoothstep(.015,.15,absf(result.disc.y))*(1.-smoothstep(.22,.49,absf(result.disc.y)))
+	result.key=result.key.lerp(Color("ffbc7e"),last_ray*(1.-result.phase)*.55*(1.-veil))
+	result.top=result.top.lerp(Color("424c75"),last_ray*result.phase*.29*(1.-veil))
 	result.energy*=lerpf(.935,.89,air.x)
 	result.key=result.key.lerp(Color("ffcc84"),uplight*(.24+.61*breaks))
 	var weights=source.projection.get("region_weights")
@@ -268,11 +285,18 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	# azimuth. The high Noctis shelf alone has perpetual warm uplight.
 	var golden:float=above if source.region=="NOCTIS" or id=="breakthrough" else above*(1.-dark)
 	var cleared:float=above*(1.-.73*dark)+golden*dark*.73
-	if golden>.001 and dark>.5:
-		var lifted:Vector3=Vector3(result.sun.x,maxf(.164,result.sun.y),result.sun.z).normalized()
+	# The elevated Noctis horizon is lit at a grazing angle. Rotate the
+	# visible source and the one shadow caster together about that bearing.
+	var crown:float=golden*dark if source.region=="NOCTIS" else 0.
+	if crown>.0:
+		var low:Vector3=Vector3(result.sun.x,.135,result.sun.z).normalized()
+		result.sun=Vector3(result.sun).slerp(low,crown)
+	if golden>.0 and dark>.0:
+		var lifted:Vector3=Vector3(result.sun.x,maxf(.127,result.sun.y),result.sun.z).normalized()
 		result.disc=Vector3(result.disc).normalized().slerp(lifted,golden*dark)
-	result.key=result.key.lerp(gold,golden*.41)
+	result.key=result.key.lerp(gold,golden*.41+.38*crown)
 	result.edge=result.edge.lerp(Color("ffc079"),golden*(.37+.32*uplight+.2*twilight))
+	result.edge=result.edge.lerp(Color("ffba70"),crown*.83)
 	result.top=result.top.lerp(Color("7298cb"),golden*.55)
 	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.18,cleared)
 	result.phase=dark*(1.-golden)
@@ -318,7 +342,7 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 			if k in ["deck","above","cloud","pulse"]:
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=(civil and k in ["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
+			var rapid:bool=(civil and k in ["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]) or (k in ["wind","gust"] and not forecast and not source.front) or k=="under" or (k in ["sun","disc","key","energy","top","edge","fill","phase","exposure","air"] and (data.above>.01 or data.cloud>.01 or mix_state.cloud>.01 or mix_state.above>.01))
 			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
@@ -367,7 +391,11 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.fog_depth_begin=lerpf(env.fog_depth_begin,1.,maxf(m.cloud,m.under))
 	env.fog_depth_end=lerpf(env.fog_depth_end,34.,maxf(m.cloud,m.under))
 	env.fog_density=lerpf(lerpf(env.fog_density,.815+.08*whiteout,squall),.96,maxf(m.cloud,m.under))
-	var mist:Color=m.edge.lerp(m.top,.2*m.above).lerp(m.ambient,.22*squall+.15*whiteout)
+	var mist:Color=m.edge.lerp(m.top,.2*m.above).lerp(m.ambient,.20*squall+.12*whiteout)
+	# Keep wind-blown crystals luminous in the middle distance without
+	# changing the geometric depth ramp, the haze switch or the far clip.
+	mist=mist.lerp(Color("b1aa9f"),.19*whiteout*m.phase)
+	mist=mist.lerp(Color("b3b5b6"),.29*m.milk*(1.-.59*m.phase))
 	env.fog_light_color=mist.lerp(Color("387687"),m.under)
 	if original_adjustment.is_empty(): original_adjustment={"on":env.adjustment_enabled,"sat":env.adjustment_saturation}
 	var sat:=clampf(m.saturation,.25,1.4)

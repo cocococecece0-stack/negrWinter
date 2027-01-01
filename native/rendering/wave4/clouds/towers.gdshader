@@ -9,6 +9,7 @@ uniform vec4 placement; // canonical camera xz, deck relative Y, visual weight
 uniform vec4 forcing; // coverage, upper side, night, energy pulse
 uniform vec2 drift;
 uniform vec3 sun;
+uniform float immersion;
 uniform vec3 rim:source_color;
 uniform vec3 top:source_color;
 uniform float gold;
@@ -31,7 +32,7 @@ void vertex(){
 	float height=textureLod(loft,st,1.).r;
 	float cluster=textureLod(detail,st*2.6,2.).r;
 	float radius=scale*(31.+21.*id.z+21.*height);
-	float deep=radius*(.26+.21*cluster);
+	float deep=radius*(.284+.24*cluster);
 	float y=placement.z+(height-.51)*43.+(id.w>.5 ? 6. : -10.)+id.z*7.;
 	vec3 center=vec3(delta.x,y,delta.y);
 	float distance_m=length(center);
@@ -60,18 +61,32 @@ void fragment(){
 	vec2 st=(parcel.xz+local.xz+local.y*vec2(.37,-.68))*.009-drift*4.9;
 	float turbulence=texture(detail,st).r;
 	float lace=texture(detail,st*2.65+.27*drift).r;
-	float shape=curve-.24+.73*(turbulence-.5)+.41*(lace-.5);
+	// A second off-axis lobe shares the same quad and light field.
+	// Project the offset perpendicular to the ray before measuring its chord.
+	vec3 bud=vec3(.43*sin(17.*features.y),.58,.38*cos(13.*features.y));
+	vec3 offset=bud-inv*(dot(bud,inv)/dot(inv,inv));
+	vec3 cap=close-offset;
+	float second=.264-dot(cap,cap);
+	float billow=smoothstep(-.12,.12,second-curve+.27);
+	float envelope=mix(curve-.27,second,billow)+.085*billow*(1.-billow);
+	float shape=envelope+.55*(turbulence-.5)+.33*(lace-.5);
 	if(detailed)shape+=.19*(texture(detail,st*6.3+vec2(.36,.15)).r-.5);
 	float chord=sqrt(max(.0,shape));
-	vec3 normal=normalize(close-vec3(.0,.001,.0)-normalize(inv)*chord);
+	vec3 skin=mix(close,cap,billow)-normalize(inv)*chord;
+	vec3 normal=normalize((skin+vec3(turbulence-.5,.001,lace-.5)*.31)*inverse_axes);
 	float key=clamp(.48+.52*dot(normal,sun)-.22*chord,.0,1.);
 	float bright=pow(max(.0,dot(dir,sun)),5.);
 	float lining=bright*smoothstep(.0,.16,chord)*(1.-smoothstep(.16,.69,chord));
-	float altitude=smoothstep(-.71,.81,close.y);
+	float altitude=smoothstep(-.83,.67,skin.y+.53*chord*forcing.y);
+	float body=clamp(.39+.53*altitude-.33*chord+.21*key,.0,1.);
 	vec3 low=mix(top*.54,rim*.68,.49+.21*features.y);
-	vec3 upper=mix(rim*.83,vec3(1.,.84,.65),.16+.46*forcing.y);
-	vec3 cloud=mix(low,upper,clamp(.51*altitude+.41*key+.23*forcing.y,.0,1.));
-	cloud*=mix(.69,1.,.55*turbulence+.45*lace)*(1.-forcing.z*.42);
+	float warm=1.-smoothstep(.16,.63,sun.y);
+	vec3 lit=mix(vec3(.89,.91,.96),vec3(.983,.771,.507),warm);
+	vec3 upper=mix(rim*.79,lit,.15+.72*forcing.y);
+	low=mix(low,vec3(.35,.344,.426),.66*forcing.y);
+	vec3 cloud=mix(low,upper,clamp(.64*body+.36*key+.21*forcing.y,.0,1.));
+	cloud*=mix(.76,1.18,.64*turbulence+.36*lace)*(1.-forcing.z*.37);
+	cloud+=lit*forcing.y*warm*(.25*key+.14*billow)*(1.-.59*chord);
 	cloud+=vec3(1.,.76,.41)*lining*(.55+.21*gold);
 	cloud+=mix(vec3(.45,.62,.93),vec3(1.,.56,.18),gold)*forcing.w*(.23+.74*turbulence);
 	float fade=1.;
@@ -81,6 +96,6 @@ void fragment(){
 	float metres=length(wall.xyz/max(.00001,wall.w));
 	fade=smoothstep(.0,10.,metres-at+chord/length(inv));
 #endif
-	ALBEDO=cloud;
-	ALPHA=features.x*fade*min(.77,1.11*chord)*smoothstep(.0,.13,shape);
+	ALBEDO=mix(cloud,rim*(.86+.26*turbulence),.69*immersion);
+	ALPHA=features.x*fade*min(.84,1.26*chord)*smoothstep(.0,.13,shape);
 }

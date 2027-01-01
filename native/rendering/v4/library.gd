@@ -164,6 +164,9 @@ func derive(src:Shader, domain:String) -> Shader:
 		"screen":
 			head+="""
 				uniform vec4 rv_joints;
+				uniform vec4 rv_profile;
+				uniform vec4 rv_curve;
+				uniform bool rv_roof;
 				uniform float rv_frost;
 				uniform bool rv_inside;"""
 			# Keep the coach's exact swept() stroke and calibrated plane.
@@ -198,9 +201,9 @@ func derive(src:Shader, domain:String) -> Shader:
 					AO_LIGHT_AFFECT=.37;
 					SPECULAR=cloth ? .195 : .282;
 					// Broad diffuse spill from the instrument panel only at arm's length.
-					EMISSION+=ALBEDO*rv_tint*CityLightPhase*closeTrim*.158;
+					EMISSION+=ALBEDO*rv_tint*CityLightPhase*closeTrim*.32;
 				}
-				if(code>=10) EMISSION*=vec3(1.36,.69,.204);
+				if(code>=10) EMISSION*=vec3(1.61,.86,.283);
 				EMISSION/=1.+.252*max(EMISSION.r,max(EMISSION.g,EMISSION.b));"""
 		"grass":
 			tail+="ROUGHNESS=mix(ROUGHNESS,.59,WorldWetness*.64); ALBEDO=mix(ALBEDO,vec3(.68,.715,.78),SnowCover*.31);"
@@ -461,6 +464,14 @@ func _make(n:Node,src:Material) -> Dictionary:
 		dst.set_shader_parameter("patina",src.orm_texture)
 		dst.set_shader_parameter("rv_debug",debug)
 		domain="enamel"
+	elif src is StandardMaterial3D and n.name in [&"ReefL",&"ReefR",&"Slipstream"] and skip!="sail":
+		if not (src.normal_texture and src.ao_texture and src.vertex_color_use_as_albedo):return {}
+		if src.normal_texture.resource_path!="res://assets/denim_fabric_nor_gl_1k.jpg":return {}
+		dst=ShaderMaterial.new()
+		dst.shader=preload("membrane.gdshader")
+		dst.set_shader_parameter("threads",src.normal_texture)
+		dst.set_shader_parameter("fabric_arm",src.ao_texture)
+		domain="membrane"
 	elif src is StandardMaterial3D:
 		dst=automotive(n,src)
 		if not dst: return {}
@@ -533,6 +544,11 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			var centre:float=(a.x+b.x)*.5
 			send(rec,"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
 			send(rec,"rv_inside",car.cockpit)
+			send(rec,"rv_roof",car.coach.covered)
+			if car.spec.has("key") and car.coach.GLASS.has(car.spec.key):
+				var fit:Array=car.coach.GLASS[car.spec.key]
+				send(rec,"rv_profile",fit[0])
+				send(rec,"rv_curve",fit[1])
 			send(rec,"rv_frost",(1.-smoothstep(-18.,1.,data.temp))*(.81 if car.occupied else 1.))
 		if rec.domain=="cabin":
 			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
@@ -545,6 +561,11 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 			send(rec,"rv_aurora",data.aurora)
 			send(rec,"rv_seconds",surface_clock)
 			send(rec,"rv_under",data.under)
+		if rec.domain=="membrane":
+			send(rec,"key_ray",data.sun)
+			send(rec,"beam",data.key)
+			send(rec,"shelter",Vector4(data.energy,data.cloud,data.above,maxf(data.air.y,data.air.z)))
+			continue
 		if rec.domain=="trim":
 			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
 			continue
