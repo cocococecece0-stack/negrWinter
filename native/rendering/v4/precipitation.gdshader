@@ -12,6 +12,7 @@ uniform vec3 colours[3];
 uniform float sampling;
 varying flat vec4 drop;
 varying flat vec3 pigment;
+varying flat vec2 packet;
 
 void vertex(){
 	vec3 eye=INV_VIEW_MATRIX[3].xyz;
@@ -72,10 +73,25 @@ void vertex(){
 	float spot=mix(.009,.022,icy)*(.69+.76*f);
 	float roundness=max(icy,frame.y);
 	float streak=mix(.042,.36,wall)*clamp(speed/14.,.31,1.7);
-	float w=max(px*1.46*sampling,spot+frame.y*.018);
+	float w=max(px*(1.96+icy*.71)*sampling,spot*(1.39+.65*icy)+frame.y*.022);
 	float h=w+(1.-roundness)*streak*(.61+.7*seed.x)+snow*min(.096,speed*.004);
 	float opacity=mix(.44,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
-	opacity*=mix(1.,.65,mid)*mix(1.,.45,outer);
+	opacity*=mix(1.,.87,mid)*mix(1.,.71,outer);
+	// Bundles are bounded world-space parcels, aligned to relative wind
+	// at independent depths. Their physical width never follows the lens.
+	packet=vec2(f,seed.z);
+	if(band>=8. && band<14.){
+		float span=rad*mix(.16,.239,seed.y);
+		w=span;
+		h=span*.92;
+		opacity=(.38+.31*f)*(.44+.56*wall)*(1.-.41*outer);
+		// Avoid an axial flip in updrafts and a shower across the cabin.
+		if(speed<1. || snow>.3){
+			along=up;
+			across=right;
+		}
+	}
+	if(band<5.)opacity*=1.26;
 	if(ground_hit>.5){
 		across=right;
 		along=up;
@@ -88,7 +104,7 @@ void vertex(){
 		along=up;
 		w=rad*mix(.21,.38,snow);
 		h=rad*mix(.39,.106,snow);
-		opacity=(.108+.085*air.w)*wall*(1.-frame.y);
+		opacity=(.19+.11*air.w)*wall*(1.-frame.y);
 	}
 	vec3 colour=mix(tint,vec3(.69,.79,.87),.54)*(.82+.21*snow-.21*sky.x);
 	colour+=vec3(.77,.80,.95)*sky.y+vec3(.25,.101,.019)*sky.z;
@@ -112,7 +128,20 @@ void fragment(){
 	float core=max(0.,1.-r);
 	float mask=core*(1.-.51*abs(st.x));
 	vec3 hue=pigment;
-	if(drop.y==15. || (drop.y==14. && air.y>.16)){
+	if(drop.y>=8. && drop.y<14.){
+		vec2 cells=UV*vec2(7.,4.)+packet;
+		vec2 key=floor(cells)+packet*16.;
+		vec3 random=fract(key.xyx*vec3(.171,.113,.236));
+		random+=dot(random,random.yzx+15.31);
+		vec2 noise=fract((random.xy+random.yz)*random.zx);
+		vec2 q=fract(cells)-.5+.46*(noise-.5);
+		float radius=mix(.071,.149,drop.w)*(.78+.53*noise.x);
+		float width=max(radius,.47*fwidth(cells.x));
+		float tail=mix(.365,.079,drop.w);
+		float d=length(q/vec2(width,max(tail,.46*fwidth(cells.y))));
+		float coverage=1.-smoothstep(.13,1.,d);
+		mask=(1.-smoothstep(.39,1.,r))*coverage*(.56+.44*noise.y);
+	}else if(drop.y==15. || (drop.y==14. && air.y>.16)){
 		float veil=.66+.18*sin(st.x*9.+st.y*3.+drop.z)+.13*cos(st.y*14.+drop.z);
 		mask=core*core*veil;
 	}else if(drop.y==14.){

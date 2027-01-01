@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_never,blend_add,shadows_disabled;
 #include "res://assets/rendering_v4/accents.gdshaderinc"
 uniform int motif=0;
+uniform float ion;
 uniform vec3 end_point;
 uniform float age=0.;
 uniform float gain=.55;
@@ -24,7 +25,9 @@ void vertex() {
 			VERTEX=t*end_point+across*side*mix(.06,.82,u)+up*.09*sin(a*2.+age*5.);
 		} else {
 			float flex=min(1.,length(end_point)*.073)*sin(3.14159*u);
-			float knot=sin(17.*a+.5*age)*.111+sin(5.*a+age)*.245;
+			float notch=floor(u*48.+.5);
+			float knot=(fract(sin(notch*39.91+dot(end_point,vec3(.77,.398,.23)))*439.7)-.5)*.68;
+			knot+=sin(2.*a)*.7+cos(7.*a)*.32;
 			VERTEX=t*end_point+across*(side*.145*(1.-age*.6)+knot*flex)+up*(sin(7.*a+age)*.163*flex);
 		}
 	} else {
@@ -52,7 +55,11 @@ void fragment() {
 	float fade=smoothstep(.0,.09,age)*(1.-smoothstep(.55,1.,age));
 	vec3 pigment=(motif==1 || motif==2) ? RV_COPPER : RV_COLD;
 	if(motif==1) band*=UV.x*UV.x;
-	if(motif==0) band*=smoothstep(.0,.14,UV.x)*(1.-smoothstep(.89,1.,UV.x));
+	if(motif==0){
+		pigment=mix(vec3(.85,.94,1.38),vec3(1.51,1.18,.67),ion);
+		band*=smoothstep(.0,.14,UV.x)*(1.-smoothstep(.89,1.,UV.x));
+		fade*=.38+.62*exp(-9.*age)+.39*exp(-abs(age-.52)*31.);
+	}
 	if(motif>=3) {
 		float trail=.68+.29*cos(37.699*UV.x-age*4.);
 		pigment=mix(pigment,RV_GOLD,.83*trail);

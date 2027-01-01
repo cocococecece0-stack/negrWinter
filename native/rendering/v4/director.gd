@@ -112,8 +112,6 @@ func _signals():
 			thunder_strike.emit(maxf(0.,day.thunder_left),day.source+light.source.offset)
 			if not muted:
 				cue("fork",day.source+Vector3.UP*63.,day.source)
-				if m.gold>.08:
-					cue("inspect",day.source,day.source)
 		edge=day.flash_edge
 	elif light.atlas_owned:
 		# Atlas has no expedition Daylight node. Expose the same delayed

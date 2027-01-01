@@ -4,6 +4,39 @@ const Bank=preload("bank.gdshader")
 const RELIEF: Texture2D = preload("relief.png")
 var dome:MeshInstance3D
 var bank:MeshInstance3D
+var towers:=MultiMeshInstance3D.new()
+var volume:=ShaderMaterial.new()
+
+func _build_towers(ultra:bool):
+	volume.shader=preload("towers.gdshader")
+	volume.set_shader_parameter("loft",RELIEF)
+	volume.set_shader_parameter("detail",grain)
+	volume.set_shader_parameter("detailed",ultra)
+	var field:=MultiMesh.new()
+	field.transform_format=MultiMesh.TRANSFORM_3D
+	field.use_custom_data=true
+	var tile:=QuadMesh.new()
+	tile.size=Vector2(2.,2.)
+	field.mesh=tile
+	# A broad convective layer with a smaller torn lower scud layer.
+	var side:=8 if ultra else 6
+	field.instance_count=side*side*2
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=40783
+	for i in side*side:
+		var cell:=Vector2(i%side,i/side)
+		for k in 2:
+			var centre:Vector2=(cell+Vector2(rng.randf(),rng.randf()))/float(side)
+			field.set_instance_transform(2*i+k,Transform3D.IDENTITY)
+			field.set_instance_custom_data(2*i+k,Color(centre.x,centre.y,rng.randf(),float(k)))
+	field.custom_aabb=AABB(Vector3(-390,-97,-390),Vector3(780,194,780))
+	towers.name="ConvectiveCells"
+	towers.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	towers.multimesh=field
+	towers.material_override=volume
+	towers.hide()
+	add_child(towers)
+
 var mist:FogVolume
 var passage:=0
 var flow:=Vector2.ZERO
@@ -42,6 +75,7 @@ func build(ultra:bool):
 	# The plane has no native Y thickness: keep displaced crests in the frustum.
 	bank.custom_aabb=AABB(Vector3(-1200,-100,-1200),Vector3(2400,195,2400))
 	bank.hide()
+	_build_towers(ultra)
 	if ultra:
 		mist=FogVolume.new()
 		mist.material=FogMaterial.new()
@@ -71,6 +105,17 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	dome.global_position=eye
 	dome.visible=d.omit!="sky"
 	bank.visible=d.omit!="clouds" and highlands and m.deck>.004
+	var span:=1.-smoothstep(198.,285.,absf(altitude))
+	towers.visible=bank.visible and span*m.deck>.025
+	if towers.visible:
+		towers.global_position=Vector3(eye.x,l.camera_height,eye.z)
+		volume.set_shader_parameter("placement",Vector4(l.source.address.x,l.source.address.z,-altitude,m.deck*span))
+		volume.set_shader_parameter("forcing",Vector4(m.air.x,m.above,m.phase,m.pulse*(.1 if d.muted else 1.)))
+		volume.set_shader_parameter("drift",flow)
+		volume.set_shader_parameter("top",m.top)
+		volume.set_shader_parameter("rim",m.edge)
+		volume.set_shader_parameter("sun",m.sun)
+		volume.set_shader_parameter("gold",m.gold)
 	var s:ShaderMaterial=dome.material_override
 	s.set_shader_parameter("weather",Vector4(m.air.x,m.phase,m.density,m.pollution))
 	s.set_shader_parameter("rare",Vector4(m.aurora,m.eclipse,m.moon,m.comet))
@@ -82,6 +127,9 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	s.set_shader_parameter("bearing",l.wind.normalized() if l.wind.length_squared()>.002 else Vector2.RIGHT)
 	s.set_shader_parameter("cirrus",.23+.77*m.air.x)
 	s.set_shader_parameter("star_gain",m.stars)
+	s.set_shader_parameter("disc",m.disc.normalized())
+	s.set_shader_parameter("moon_dir",m.lunar.normalized())
+	s.set_shader_parameter("chrono_bend",Vector2(d.precipitation.softness,d.precipitation.release))
 	s.set_shader_parameter("air_origin",Vector2(l.source.address.x,l.source.address.z)*.00021)
 	s.set_shader_parameter("chrono",m.gold*(.18 if d.muted else 1.))
 	s.set_shader_parameter("apex",m.top)
