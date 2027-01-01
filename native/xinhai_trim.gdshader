@@ -99,10 +99,13 @@ void fragment(){
 		vec3 wood = texture(timber,st).rgb;
 		// Retain lacquer and hull colours in the far index buffer.
 		albedo = mix(base,wood*mix(vec3(.77),base*3.,.41),detail*.86);
-		rough = .54;
+		rough = .67;
 		if(detail>0.) {
 			n = texture(timber_n,st).rgb;
 			arm = texture(timber_arm,st).rg;
+			float wax = smoothstep(.09,.27,base.r-base.g);
+			rough = mix(.41+.47*arm.g,.22+.24*arm.g,wax);
+			albedo *= .83+.17*arm.r;
 		}
 	} else if(finish==8.){
 		vec2 st = uv_m*.34;

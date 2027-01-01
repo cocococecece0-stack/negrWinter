@@ -111,7 +111,14 @@ void fragment(){
 			vec3 colour = clamp(photo.rgb/ref,vec3(.11),vec3(2.15));
 			if(layer==4.) colour = vec3(dot(colour,vec3(.61,.32,.07)));
 			albedo *= mix(vec3(1.),colour,detail*(kind==5. ? .53 : .94));
-			bump.xy += (finish.xy-.5)*(.82-.47*wood)*close_view;
+			// Use the scanned fibres in the same metric charts on the
+			// arcade and behind its lacquer. Smooth only the sealed finish.
+			bump.xy += (finish.xy-.5)*(.91-.23*wood)*close_view;
+			if (wood>.5) {
+				float join = smoothstep(.1,.34,1.-photo.a);
+				albedo *= mix(vec3(1.),vec3(.69,.61,.55),join*detail);
+				cavity *= 1.-.16*join*detail;
+			}
 			cavity *= mix(1.,photo.a,detail);
 			rough = mix(rough,finish.b,detail);
 		}
@@ -122,13 +129,14 @@ void fragment(){
 		} else if(layer==1. || layer==5.) {
 			rough = .116+rough*(layer==1. ? .38 : .55);
 		} else if(layer==4.) {
-			rough = .281+rough*.32;
+			rough = kind==5. ? .164+rough*.21 : .39+rough*.46;
 		} else if(kind==10.) rough = .93;
 	}
 	// Narrow splash line on the plinth. Eaves stay drier on the underside.
 	float stain = (1.-smoothstep(-.08,.51,world.y+.11*(cavity-.71)))*detail;
 	albedo *= mix(vec3(1.),vec3(.59,.643,.597),stain);
 	float wet = retained_film()*mix(.055,.81,smoothstep(-.6,.82,outward.y));
+	if(kind==7. || kind==9. || kind==29.) wet *= .48+.29*(1.-cavity);
 	ALBEDO = min(vec3(.83),albedo)*(1.-.21*wet);
 	NORMAL_MAP = bump;
 	AO = cavity;

@@ -21,6 +21,7 @@ func _bridge(variant: int, roof, lock: bool) -> ArrayMesh:
 	var paint: Color = Color("775a48") if lock else [RED,JADE,INK][variant]
 	for side in [-1.,1.]:
 		var x: float = side*4.12
+		preload("res://native/world/streets/river_craft.gd").dock(m,x,side)
 		# Short bronze returns tie each parapet to the quay across the
 		# 120 x 200 mm offset. Stay on the outside of the clear span.
 		for end: float in [-1.,1.]:

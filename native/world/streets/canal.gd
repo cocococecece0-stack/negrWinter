@@ -4,6 +4,7 @@ extends RefCounted
 const P=preload("res://native/horizon/parcel.gd")
 const K=preload("res://native/architecture_mesh.gd")
 const Bays=preload("res://native/urban_art/bays.gd")
+const Join=preload("river_craft.gd")
 const RUBY=Color("813d33")
 const PLASTER=Color("c7b896")
 const TEAK=Color("664535")
@@ -104,6 +105,9 @@ static func shade(m:K,y:float,z:float,lod:int):
 static func mesh(m:K,style:int,lod:int):
 	if style==15:
 		shade(m,4.82,0.,lod)
+		if lod==0:
+			for x in [-9.46,-4.8,0.,4.8,9.46]:
+				Join.bracket(m,Vector3(x,4.71,.36),style)
 		if lod<2:
 			for j in 5:
 				var t:=Vector3(-8.+j*4.,4.54,.13)
@@ -113,6 +117,11 @@ static func mesh(m:K,style:int,lod:int):
 		return
 	if style==16:
 		m.box(Vector3(0,6.1,.69),Vector3(21.,1.67,1.52),SALT,K.METAL)
+		m.box(Vector3(0,7.01,.88),Vector3(21.37,.167,2.24),DARK,K.OXIDE)
+		if lod==0:
+			for j in 7:
+				m.jamb(Vector3(3.*j-9.,5.319,1.58),Vector3(2.82,.133,.183),RUBY,K.OXIDE)
+				m.box(Vector3(3.*j-9.,6.886,1.61),Vector3(.782,.076,.19),PLASTER,K.PAINT)
 		if lod<2:
 			for j in 7:
 				var p:=Vector3(j*3.-9.,6.12,1.47)
@@ -126,7 +135,12 @@ static func mesh(m:K,style:int,lod:int):
 	var h:=PITCH*n
 	m.box(Vector3(0,h*.5,DEPTH*.5),Vector3(WIDTH,h,DEPTH),PLASTER if n==2 else SALT,13)
 	eave(m,h+.04,WIDTH*.5,DEPTH+.84,lod)
-	if lod==2: return
+	if lod==2:
+		# Return visible timber bands on the previous blank far end wall.
+		for i in n:
+			m.jamb(Vector3(0,1.77+PITCH*i,DEPTH),Vector3(17.4,1.54,.21),DARK,K.GLASS)
+		return
+	Join.ridge(m,h,WIDTH*.5,lod)
 	shade(m,3.08,DEPTH,lod)
 	m.jamb(Vector3(0,.265,DEPTH),Vector3(WIDTH+.21,.53,.37),SALT,K.STONE)
 	for level in n:
@@ -143,6 +157,10 @@ static func mesh(m:K,style:int,lod:int):
 					m.jamb(p+Vector3(dx,0,.12),Vector3(.058,1.96,.14),TEAK,K.ASH)
 				for dy in [-1.,.61]:
 					m.jamb(p+Vector3(0,dy,.15),Vector3(2.78,.081,.21),TEAK,K.ASH)
+				if level==0 and j in [1,4]:
+					Join.lattice(m,p+Vector3(0,.23,.218),.381)
+				if level==n-1 and j%2==0:
+					Join.bracket(m,Vector3(x,y+2.59,DEPTH+.29),j+n)
 				if level>0 and j%2==0:
 					m.box(p+Vector3(0,-.77,.45),Vector3(2.89,.46,.15),RUBY,K.ASH)
 					m.box(p+Vector3(0,-.5,.45),Vector3(2.94,.081,.22),TEAK,K.ASH)
