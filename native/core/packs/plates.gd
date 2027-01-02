@@ -41,11 +41,13 @@ static func open(store,id:String)->Texture2D:
 	var texture:=ResourceLoader.load(uri,"CompressedTexture2D") as Texture2D
 	return texture if texture and texture.get_size()==Vector2(1024,1024) else null
 
-static func pair(store)->Dictionary:
+static func pair(store,preview:ShaderMaterial=null)->Dictionary:
 	if not store or store.state!="active" or not store.candidate.get("plates",false):return {}
 	# Avoid a second resident copy if another active scene already owns these.
-	for source in SOURCES.values():
-		if ResourceLoader.has_cached(source):return {}
+	for id in SOURCES:
+		var source:String=SOURCES[id]
+		if ResourceLoader.has_cached(source):
+			if not preview or ResourceLoader.get_cached_ref(source)!=preview.get_shader_parameter("grit" if id=="core_shared" else "grit_normal"):return {}
 	var color:=open(store,"core_shared")
 	var normal:=open(store,"atlas")
 	return {"color":color,"normal":normal} if color and normal else {}

@@ -28,6 +28,9 @@ func configure(store):
 	store.policy.mobile=mobile
 
 func provision(n:Node):
+	if n.name=="TitleFront":
+		var provider=n.get_parent().delivery.store
+		print("BIND ",provider.state," verified=",provider.done," cached=",ResourceLoader.has_cached(Plates.SOURCES.core_shared)," mounted=",Plates.mounted.size())
 	if n.name=="Wave5Media" and not "--untrusted" in args:configure(n.store)
 
 func pump(store)->bool:
@@ -64,6 +67,7 @@ func show()->bool:
 		if not current_scene or not is_instance_valid(current_scene.front):continue
 		var preview=current_scene.front.preview_world
 		var store=current_scene.delivery.store
+		if store.state=="verify":continue
 		var expected:=not ("--missing" in args or "--untrusted" in args)
 		print("STORE ",store.state," ",store.error," fallback=",store.fallback_boot)
 		if not preview or not preview.is_inside_tree() or store.state=="active" and not expected:return false

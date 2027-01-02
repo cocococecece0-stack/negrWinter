@@ -41,6 +41,8 @@ func _ready():
         if shell and shell.delivery:
             preview_world.plates=preload("../packs/plates.gd").pair(shell.delivery.store)
         add_child(preview_world)
+        if shell and shell.delivery and shell.delivery.store.state=="verify" and shell.delivery.store.candidate.get("plates",false):
+            shell.delivery.changed.connect(_on_plates)
     background=ColorRect.new()
     background.color=Color.TRANSPARENT
     background.mouse_filter=MOUSE_FILTER_IGNORE
@@ -53,6 +55,19 @@ func _ready():
     resized.connect(_layout)
     apply()
     go("title")
+
+# Never delay the title for verification. Only rebind this scene's own
+# bundled pair, and only if both verified plates are available together.
+func _on_plates(dto:Dictionary):
+    if not is_inside_tree() or not is_instance_valid(preview_world):return
+    if dto.state not in ["active","failed","unavailable"]:return
+    shell.delivery.changed.disconnect(_on_plates)
+    if dto.state!="active":return
+    var pair:=preload("../packs/plates.gd").pair(shell.delivery.store,preview_world.terrain)
+    if pair.is_empty():return
+    preview_world.plates=pair
+    preview_world.terrain.set_shader_parameter("grit",pair.color)
+    preview_world.terrain.set_shader_parameter("grit_normal",pair.normal)
 
 func apply():
     quality=O.values.quality if O.values.quality>=0 else preload("res://native/morozov_visual_profile.gd").selected()
