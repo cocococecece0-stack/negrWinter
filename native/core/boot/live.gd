@@ -4,6 +4,22 @@ extends RefCounted
 const Entry = preload("entry.gd")
 const Session = preload("res://native/interface/session.gd")
 
+static func return_to_atlas(game:Node)->Error:
+	var tree:=game.get_tree()
+	if not game.has_meta("stream_arrival"):
+		return tree.change_scene_to_file("res://native/main.tscn")
+	# Release the whole district before linking Atlas. Only the shell that
+	# actually mounts the new scene may set Session.returning (Hub.boot).
+	var shell=load("res://native/core/boot/BootShell.tscn").instantiate()
+	shell.return_slot=Session.active
+	var paused:=tree.paused
+	tree.paused=false
+	var result:=tree.change_scene_to_node(shell)
+	if result!=OK:
+		tree.paused=paused
+		shell.free()
+	return result
+
 static func mount(game:Node):
 	if not game.is_inside_tree() or game.is_queued_for_deletion(): return
 	if game.has_node("CutsceneDirector"): return

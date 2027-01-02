@@ -1,0 +1,14 @@
+--- a/native/actors/looks.gd
++++ b/native/actors/looks.gd
+@@ -123,3 +123,8 @@
+-	for old in actor.rig.get_children():
+-		if old.has_meta(EXTRAS):old.free()
+-	if jacket.mesh:
++	for old in actor.rig.get_children():
++		if old.has_meta(EXTRAS):
++			if old.mesh:
++				for surface in old.mesh.get_surface_count():
++					if old.get_surface_override_material(surface):
++						old.set_surface_override_material(surface,null)
++			old.free()
++	if jacket.mesh:

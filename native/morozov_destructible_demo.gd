@@ -269,7 +269,7 @@ func return_to_city() -> void:
 		return
 	leaving = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var result := get_tree().change_scene_to_file("res://native/main.tscn")
+	var result := preload("res://native/core/boot/live.gd").return_to_atlas(self)
 	if result != OK:
 		leaving = false
 		push_error(error_string(result))

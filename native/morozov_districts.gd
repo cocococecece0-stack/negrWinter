@@ -22,6 +22,7 @@ const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,
 const STEP := 100.0
 const SEAM_MARGIN := 2.0
 var tiles := {}
+var approach:=preload("res://native/core/perf/approach.gd").new()
 # First arrival only. Horizon displays real surveyed lots until each outer
 # collision/close-detail tile replaces them. Any warp drains this queue.
 var outer_arrival:Array[Vector2i]=[]
@@ -223,17 +224,26 @@ func _batch(parent: Node3D, items: Array, mat: Material, structure := false):
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(batch)
 
-func _build(key: Vector2i,from_horizon:=false):
-	var body := StaticBody3D.new()
+func _build(key: Vector2i):
+	var body:=approach.take(key)
+	if body:
+		tiles[key]=body
+		body.process_mode=Node.PROCESS_MODE_INHERIT
+		body.show()
+		return
+	body=StaticBody3D.new()
 	add_child(body)
+	tiles[key]=body
+	_populate(key,body)
+
+func _populate(key:Vector2i,body:StaticBody3D):
 	body.position = Vector3(key.x*STEP,0,key.y*STEP)
-	tiles[key] = body
 	var id := region(body.position)
 	if id==10: return
 	if Geo.margin(Geo.xz(Geo.address(body.position,id)),Geo.chart(id))>0.:
 		body.set_meta("parcels",[])
 		return
-	var lots:Array[Plan.Lot]=horizon.residents[key].lots if from_horizon and horizon.residents.has(key) else Plan.survey(key)
+	var lots:Array[Plan.Lot]=horizon.residents[key].lots if horizon.residents.has(key) else Plan.survey(key)
 	body.set_meta("parcels",lots)
 	if id==9:
 		canal.build(self,body,lots)
@@ -357,6 +367,7 @@ func stream(p: Vector3,initial:=false):
 		# edge cells. Rebind water strips to this exact set of live tiles.
 		line.get_node("Surfaces").grid._collect(self)
 		for yard in line.yards: yard.terminal.sync_cell()
+	approach.clear(self)
 	horizon.move(center)
 
 func travel(i: int, arrival:=Vector3.INF) -> bool:
@@ -365,6 +376,7 @@ func travel(i: int, arrival:=Vector3.INF) -> bool:
 	if bus.waiting: bus.waiting=false
 	if canal.riding or (night_city and night_city.tower and night_city.tower.riding): return false
 	if i < 0 or i > 10 or (i==10 and not noctis_open()) or (i==9 and not canal_open()) or (i == 8 and signals != 255): return false
+	if not approach.ready.is_empty():approach.clear(self)
 	if is_instance_valid(chapter):
 		if chapter.direction != 0: return false
 		# A second tap on Aurelia is a local journey. Resident tiles keep
@@ -443,13 +455,15 @@ func _process(_delta: float):
 	if not outer_arrival.is_empty():
 		var key:Vector2i=outer_arrival.pop_back()
 		if not tiles.has(key):
-			_build(key,true)
+			_build(key)
 			horizon.dirty=true
 			_last_eye=Vector3.INF
 		if outer_arrival.is_empty():
 			# The facing sampler otherwise keeps the first 3x3 result until
 			# the player moves six metres. Invalidate once on completion.
 			scene.get_node("WorldDetail").facings.current_frame=-1
+	elif (aurelia or xinhai) and active:
+		approach.advance(self)
 	# Skip distant cells outside the render range plus a diagonal margin.
 	# Use the active camera (including photo mode), never a cached player pose.
 	if fronts.winter.courtyards.is_empty(): return
