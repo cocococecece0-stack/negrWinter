@@ -67,9 +67,16 @@ func build(ultra:bool):
 		image.generate_mipmaps()
 		grain=ImageTexture.create_from_image(image)
 	var sphere:=SphereMesh.new()
-	sphere.radial_segments=32
-	sphere.rings=16
+	# Perspective-correct interpolation reconstructs a direction, not
+	# a curved mesh normal. The proxy has no visible silhouette.
+	sphere.radial_segments=12
+	sphere.rings=6
 	dome=_piece(sphere,SkyShader)
+	# The vertex shader discards translation and spans the far plane. The
+	# half-metre source sphere can be wholly behind a moving flight camera
+	# before its next process tick. Cull the proxy by its actual coverage.
+	dome.custom_aabb=AABB(Vector3.ONE*-64.,Vector3.ONE*128.)
+	dome.ignore_occlusion_culling=true
 	dome.material_override.set_shader_parameter("coastal_sky",COASTAL_SKY)
 	dome.material_override.set_shader_parameter("loft",RELIEF)
 	dome.material_override.set_shader_parameter("use_relief",true)

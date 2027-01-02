@@ -71,6 +71,10 @@ func _run():
 	trace.close()
 	unload_current_scene()
 	await wait(12)
+	# Flush deferred RID retirements even when running sparse draws.
+	if live:
+		RenderingServer.force_draw(false)
+		RenderingServer.force_sync()
 	assert(rows>0)
 	print("W11_SKY_PASS ",route," frames=",rows," continuous_max_delta_energy=",max_energy_step,
 		" exposure=",max_exp_step," direction_deg=",max_angle," max_live_energy_gap=",peak_gap)

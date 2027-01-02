@@ -174,7 +174,7 @@ void fragment(){
 		vec2 tilted=vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x);
 		float mid=texture(detail,tilted*2.71+.21*drift).r;
 		float high_air=texture(detail,upper+.092*warp).r;
-		vapour_mid=mid;
+		vapour_mid=pressure.r;
 		vapour_high=high_air;
 		float h=.53*low+.25*pressure.r+.16*mid+.06*high_air;
 		float base=.66-.316*weather.x+.058*high;
@@ -226,18 +226,19 @@ void fragment(){
 		}
 		if(chrono>.002){
 			// Light inside three separated storm heights, not a solid contour.
-			float cavity=smoothstep(.36,.67,low)*smoothstep(.33,.77,1.-mid+.18*high_air);
-			float distance_light=.55+.45*cos(1.03*moment+12.*mid+4.*p.x);
+			float cavity=smoothstep(.32,.66,.64*pressure.r+.36*low)
+			             *smoothstep(.31,.77,1.-high_air+.08*mid);
+			float distance_light=.55+.45*cos(.64*moment+5.*pressure.r+2.*p.x);
 			float flash=front.y*(.35+.65*distance_light);
 			float gap=clamp(.38+.62*cloud-.36*veil,.0,1.);
 			float amber=cavity*chrono*gap*smoothstep(.035,.29,alt);
 			// The glow is trapped between billows. Its lit pockets follow
 			// the shear field without drawing a line across the horizon.
-			float window=smoothstep(.42,.72,.57*high_air+.33*mid+.10*pressure.r);
+			float window=smoothstep(.45,.74,.45*high_air+.46*pressure.r+.09*mid);
 			float flare=chrono*window*(.16+.79*flash)*(.28+.72*shade);
 			sky+=vec3(.73,.493,.249)*flare*gap*smoothstep(.045,.30,alt);
-			sky=mix(sky,sky*vec3(.84,.80,1.16),chrono*cloud*.6);
-			sky+=mix(vec3(.56,.246,.086),vec3(1.2,.87,.43),flash)*amber*(.23+.37*distance_light+flash);
+			sky=mix(sky,sky*vec3(.87,.92,1.13)+rim*.09,chrono*thick*.53);
+			sky+=mix(vec3(.59,.363,.183),vec3(1.2,.87,.43),flash)*amber*(.22+.29*distance_light+flash);
 			sky+=vec3(.41,.22,.072)*chrono*silver*flash;
 		}
 		// Suppress the darker band between primary and inverted secondary.
@@ -247,7 +248,7 @@ void fragment(){
 			sky*=1.-.133*arc_light*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
 			float curtain=.68+.31*mid+.16*high_air;
 			float trail=exp(-abs(arc-.717)*24.)*(1.-smoothstep(.711,.722,arc));
-			sky+=arc_light*curtain*(.50*bow(arc,.73304,-1.)+.213*bow(arc,.89012,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
+			sky+=arc_light*curtain*(.366*bow(arc,.73304,-1.)+.148*bow(arc,.89012,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
 		}
 	}
 	if(plate_weight>.001){
@@ -280,6 +281,9 @@ void fragment(){
 	vec3 airglow=mix(vec3(.94,.534,.25),vec3(1.,.728,.36),toward);
 	sky=mix(sky,airglow,high*dusk*exp(-alt*4.4)*(.34+.29*toward));
 	vec3 radiance=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));
-	vec3 vapour=mix(rim,apex,.32)*(.62+.32*vapour_mid+.27*vapour_high)+vec3(.186,.134,.087)*toward*(1.-squall);
+	// Broader, softer lobes in the crossing. Fine angular noise here
+	// reads like a ceiling pinned to the eye during a fast ascent.
+	vec3 vapour=mix(rim,apex,.32)*(.72+.13*vapour_mid+.12*vapour_high)
+	             +vec3(.186,.134,.087)*toward*(1.-squall);
 	ALBEDO=mix(radiance,vapour,.91*immersion);
 }
