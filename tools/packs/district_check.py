@@ -121,6 +121,16 @@ def run(a, temp):
         if len(http.resumes)<2 or min(http.resumes)<=0:
             raise SystemExit(f'Ranges missing {http.resumes}')
         print('HTTPS 206', http.resumes)
+    # No previous generation yet. Truncate only the unmounted core file.
+    media = next(data.rglob('wave4_media/v1'))
+    original = (media/'current').read_bytes()
+    current = json.loads(original)['manifest']
+    core = media/(json.loads(current['payload'])['packs'][0]['sha256']+'.pck')
+    core.write_bytes(core.read_bytes()[:32])
+    with server(temp,env,paths):
+        launch('only-copy','--install','--only-copy')
+    if (media/'current').read_bytes()!=original or (media/'previous').exists():
+        raise SystemExit("repair changed the sole manifest")
     launch('offline','--regions')
     launch('continue','--continue',hz=60)
     with server(temp,env,paths):

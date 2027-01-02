@@ -38,6 +38,9 @@ func install():
 	var store=delivery.store
 	configure(store)
 	var update:bool="--update" in args
+	if "--only-copy" in args:
+		delivery.open_installed()
+		check(store.state=="failed","detect torn sole copy")
 	if update:
 		delivery.open_installed()
 		if not await wait_for(func():return not delivery.is_processing() and store.state=="active"):return false

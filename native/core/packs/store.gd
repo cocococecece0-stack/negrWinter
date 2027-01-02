@@ -20,6 +20,7 @@ var state:="unavailable"
 var total:=0
 var done:=0
 var fallback_boot:=false
+var recovery_needed:=false
 var restoring:=false
 var fallback:=false
 var base:=ROOT
@@ -46,7 +47,9 @@ func _save(name:String, value:Dictionary) -> bool:
 func _fail(why:String) -> bool:
 	if restoring and not fallback:
 		fallback=true
-		return _start(_record("previous"))
+		var previous:=_record("previous")
+		if previous:return _start(previous)
+	if restoring:recovery_needed=true
 	error=why
 	state="failed"
 	return false
@@ -71,11 +74,12 @@ func _start(request:Dictionary) -> bool:
 	candidate=policy.inspect(request.manifest)
 	if candidate.is_empty(): return _fail(policy.error)
 	if not restoring:
-		var previous:=_record("current")
-		if previous.get("manifest") is Dictionary:
-			var prior:Dictionary=policy.inspect(previous.manifest)
-			if prior and (candidate.generation<prior.generation or (candidate.generation==prior.generation and previous.manifest.payload!=request.manifest.payload)):
-				return _fail("old_generation")
+		for slot in ["current","previous"]:
+			var prior_record:=_record(slot)
+			if prior_record.get("manifest") is Dictionary:
+				var prior:Dictionary=policy.inspect(prior_record.manifest)
+				if prior and (candidate.generation<prior.generation or (candidate.generation==prior.generation and prior_record.manifest.payload!=request.manifest.payload)):
+					return _fail("old_generation")
 	order=Catalog.plan(candidate,request.region,request.full)
 	if order.is_empty(): return _fail("incomplete")
 	pending=request.duplicate(true)
@@ -143,11 +147,16 @@ func publish_for_restart() -> bool:
 	if state!="staged" or restoring: return false
 	# A cold reader selects either complete snapshot, never a mix of generations.
 	# Keep the verified boot selection even if current failed and previous was used.
-	if not _save("journal",pending): return _fail("disk")
 	var old:=_record("current")
-	if old and not active.is_empty() and not fallback_boot:
+	if old and active.is_empty():
+		# One damaged installation, no valid fallback. Repair the exact
+		# signed set in place without rotating the only manifest.
+		if not recovery_needed or old!=pending:return _fail("cold_open_required")
+		state="ready"
+		return true
+	if not _save("journal",pending): return _fail("disk")
+	if old and not fallback_boot:
 		if not _save("previous",old): return _fail("disk")
-	elif old and active.is_empty(): return _fail("cold_open_required")
 	if not _save("current",pending): return _fail("disk")
 	DirAccess.remove_absolute(base.path_join("journal"))
 	state="ready"
