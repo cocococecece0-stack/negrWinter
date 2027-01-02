@@ -13,6 +13,7 @@ func create(row:Dictionary,team:String)->MeshInstance3D:
 	mesh.team=team
 	mesh.name="Service"
 	if row.vehicle and PAINT.has(team):
+		if not van:van=preload("res://native/core/packs/district.gd").van()
 		if not van:
 			var source=load("res://assets/transport/service_mobile.glb").instantiate()
 			var shell:=source as MeshInstance3D

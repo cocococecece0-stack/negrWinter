@@ -100,7 +100,7 @@ func _next() -> bool:
 		return true
 	var row:Dictionary=candidate.rows[order[cursor]]
 	if restoring and not FileAccess.file_exists(_file(row)): return _fail("missing")
-	if not transfer.queue(base,row): return _fail(transfer.reason)
+	if not transfer.queue(base,row,not restoring and _file(row) not in active.values()): return _fail(transfer.reason)
 	state=transfer.state
 	return true
 

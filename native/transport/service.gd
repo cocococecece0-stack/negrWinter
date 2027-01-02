@@ -105,6 +105,9 @@ func _shuttle(dt: float, eye: Vector3, grip: float, wet: bool):
 
 
 func _load(profile: String) -> Mesh:
+	if profile=="mobile":
+		var packed:Mesh=preload("res://native/core/packs/district.gd").van()
+		if packed:return packed
 	var scene: Node = load("res://assets/transport/service_%s.glb"%profile).instantiate()
 	var shell := scene as MeshInstance3D
 	if not shell: shell = scene.find_children("*","MeshInstance3D",true,false)[0]

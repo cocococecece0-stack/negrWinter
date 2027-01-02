@@ -33,3 +33,75 @@ static func valid(file:FileAccess, leaf:String, length:int, mobile:bool) -> bool
 	# Both windcrust imports have the same flags and mip layout as the
 	# schema-3 atlas plate. Colour conversion belongs to the material.
 	return leaf in ["snow.ctex","relief.ctex"] and Plates.valid(file,"atlas",length,mobile)
+
+# PackedData has process lifetime. Keep only the generation identity and weak
+# references across Atlas -> Field. Never switch any member under a live scene.
+static var mounted:Dictionary={}
+static var resolved:Dictionary={}
+static var used:Dictionary={}
+static var cache:Dictionary={}
+
+static func activate(store)->bool:
+	if store.state!="active" or not store.candidate.get("district",false):return false
+	if store.active.size()!=FILES.size():return false
+	var next:={}
+	for id in FILES:
+		var path:String=store.active.get(id,"")
+		var archive=store.media.get(id)
+		if not archive or not archive.allowed or archive.path!=path or archive.remaining:return false
+		if mounted.has(id) and mounted[id]!=path:return false
+		for leaf in FILES[id]:
+			var name:=uri(id,leaf)
+			if not archive.entries.has(leaf):return false
+			if not mounted.has(id) and (FileAccess.file_exists(name) or ResourceLoader.has_cached(name)):return false
+			next[FILES[id][leaf]]=name
+	for id in FILES:
+		if mounted.has(id):continue
+		if not ProjectSettings.load_resource_pack(store.active[id],false):return false
+		mounted[id]=store.active[id]
+	resolved=next
+	return true
+
+static func texture(source:String)->Texture2D:
+	if resolved.has(source):
+		var t:=ResourceLoader.load(resolved[source],"CompressedTexture2D") as Texture2D
+		if t and t.get_size()==Vector2(1024,1024):
+			used[source]=true
+			return t
+	return load(source) as Texture2D
+
+static func _bytes(source:String)->PackedByteArray:
+	if not resolved.has(source):return PackedByteArray()
+	var name:String=resolved[source]
+	var f:=FileAccess.open(name,FileAccess.READ)
+	if not f or not valid(f,name.get_file(),f.get_length(),false):return PackedByteArray()
+	f.seek(0)
+	return f.get_buffer(f.get_length())
+
+static func door()->AudioStream:
+	if cache.has(DOOR) and cache[DOOR].get_ref():return cache[DOOR].get_ref()
+	var data:=_bytes(DOOR)
+	if data.size():
+		var sound:=AudioStreamOggVorbis.load_from_buffer(data)
+		if sound:
+			used[DOOR]=true
+			cache[DOOR]=weakref(sound)
+			return sound
+	return load(DOOR)
+
+static func van()->Mesh:
+	if cache.has(VAN) and cache[VAN].get_ref():return cache[VAN].get_ref()
+	var data:=_bytes(VAN)
+	if data.is_empty():return null
+	var scene:=GLTFDocument.new()
+	var state:=GLTFState.new()
+	if scene.append_from_buffer(data,"",state)!=OK:return null
+	var node:=scene.generate_scene(state)
+	if not node:return null
+	var models:=node.find_children("*","MeshInstance3D",true,false)
+	var mesh:Mesh=models[0].mesh if models.size()==1 else null
+	node.free()
+	if mesh:
+		used[VAN]=true
+		cache[VAN]=weakref(mesh)
+	return mesh

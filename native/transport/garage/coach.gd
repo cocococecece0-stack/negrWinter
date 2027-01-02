@@ -352,7 +352,7 @@ func _instruments():
 func click():
 	if not shutter:
 		shutter = AudioStreamPlayer3D.new()
-		shutter.stream = preload("res://assets/transport/door.ogg")
+		shutter.stream = preload("res://native/core/packs/district.gd").door()
 		shutter.volume_db = -17.
 		shutter.max_distance = 14.
 		shutter.unit_size = 3.
