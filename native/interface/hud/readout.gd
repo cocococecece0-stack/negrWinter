@@ -8,7 +8,7 @@ static func objective(game)->String:
 		2: return "Собор  ·  Кольца %d/5"%game.step
 		3: return "Кузня  ·  Осталось стопоров %d"%game.boss_hp
 		4: return "Сад  ·  Голоса %d/3"%game.step
-		5: return "Око  ·  Ещё %.1f с"%maxf(0.,12.-game.hold)
+		5: return ("Око  ·  Ещё %.1f с"%maxf(0.,12.-game.hold)).replace(".",",")
 		6: return "Принять решение на площади"
 	return game.objective()
 
@@ -35,7 +35,7 @@ static func courier(canvas:CanvasItem,at:Vector2,game,radar,width:=307.):
 static func field_goal(canvas:CanvasItem,at:Vector2,width:float,title:String,goal:String,distance:String):
 	G.field_card(canvas,Rect2(at,Vector2(width,58)),5,true)
 	G.icon(canvas,"pin",at+Vector2(18,16),20,T.GOLD)
-	G.text(canvas,at+Vector2(32,17),title,width-40,18,T.GOLD)
 	var dw:=minf(width*.40,ThemeDB.fallback_font.get_string_size(distance,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+8) if not distance.is_empty() else 0.
+	G.text(canvas,at+Vector2(32,17),title,width-46-dw,18,T.GOLD)
 	if dw>0: G.text(canvas,at+Vector2(width-dw-9,17),distance,dw,17,T.GOLD,true)
 	G.text(canvas,at+Vector2(12,42),goal,width-24,17,T.PAPER)
