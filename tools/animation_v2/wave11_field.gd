@@ -41,6 +41,30 @@ func frame(label:String):
 		" tex=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED))
 	index+=1
 
+func inspect_cuff():
+	# One QA readback of the actual sleeve at maximum reach. Shader finger
+	# flex isn't in the CPU arrays. No mesh readback in the game.
+	var eye:=root.get_camera_3d()
+	var arm:Node3D=p.viewmodel.arms[1]
+	var sleeve:MeshInstance3D=arm.get_node("SleeveRight")
+	var wrist:=eye.global_transform.affine_inverse()*sleeve.global_transform
+	var closest:=INF
+	var centre_clearance:=INF
+	var vertices:=0
+	var half_y:=tan(deg_to_rad(eye.fov)*.5)
+	var aspect:=float(root.size.x)/root.size.y
+	for i in sleeve.mesh.get_surface_count():
+		for at in sleeve.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			var q:Vector3=wrist*at
+			closest=minf(closest,q.length())
+			if absf(q.x)<eye.near*half_y*aspect and absf(q.y)<eye.near*half_y:
+				centre_clearance=minf(centre_clearance,-q.z)
+			vertices+=1
+	print("CUFF11 vertices=",vertices," eye_m=",closest," near_rect_m=",centre_clearance," wrist_xy=",Vector2(wrist.origin.x,wrist.origin.y)," plane_gap_m=",v.hands.clearance)
+	assert(arm.is_visible_in_tree() and vertices>0 and v.hands.clearance>.008)
+	if args.has("--qualify11"):
+		assert(closest>.15 and wrist.origin.x>.05 and wrist.origin.y<-.04)
+
 func clear_probe():
 	old_pos.fill(Vector3.INF)
 	previous_foot.fill(Vector3.INF)
@@ -129,6 +153,7 @@ func measured(label:String,n:int,rate:=0.):
 	for j in n:
 		if rate:p.rotate_y(rate/hz)
 		await sample(1)
+		if label=="reach" and j==hz/3:inspect_cuff()
 		cpu.append(v.usec)
 		cost.append(v.usec)
 		var dx:=0.
