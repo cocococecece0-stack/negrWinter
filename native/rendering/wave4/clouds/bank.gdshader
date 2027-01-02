@@ -9,6 +9,7 @@ uniform vec2 drift;
 uniform vec2 origin_xz;
 uniform vec3 sun;
 uniform float immersion;
+uniform float snow;
 uniform vec3 rim:source_color;
 uniform float deck;
 uniform float high;
@@ -59,16 +60,22 @@ void fragment(){
     float ndl=dot(normal_cloud,sun);
     float scatter=smoothstep(-.48,.84,.68*ndl+(.52-cast)*.59+.41*(height-.53)+.26*crest+.22*wool);
     float warmth=(1.-smoothstep(.12,.62,sun.y))*high;
-    vec3 cool=mix(rim*.59,vec3(.323,.342,.426),high);
-    vec3 hot=mix(vec3(.84,.855,.88),vec3(.989,.772,.493),warmth);
-    vec3 cloud=mix(cool,hot,scatter);
+    // Long oblique paths through the sheet have a cold shadow, even
+    // above the ceiling. Preserve a separate crown at high sun angles.
+    float path=smoothstep(.32,.81,height+.22*cast+.08*(1.-ndl));
+    float cavity=path*(1.-.73*crest)*(.31+.69*cast);
+    vec3 cool=mix(rim*.52,vec3(.282,.337,.461),high);
+    vec3 hot=mix(vec3(.81,.835,.88),vec3(.959,.739,.513),warmth);
+    float scatter_height=clamp(scatter*.85+.15*crest-.19*cavity,0.,1.);
+    vec3 cloud=mix(cool,hot,scatter_height);
     vec3 view_dir=normalize(mat3(INV_VIEW_MATRIX)*(-VIEW));
     float forward=pow(max(dot(view_dir,sun),0.),4.);
     float thin=4.*density*(1.-density);
-    float lining=forward*warmth*(.28*thin+.14*smoothstep(.30,.84,ndl));
+    float lining=forward*(.27+.73*warmth)*(.26*thin+.099*smoothstep(.30,.84,ndl));
     cloud+=vec3(.78,.51,.26)*lining;
     cloud*=1.+.20*wool+near_air*(tuft.r-.5)*.17;
-    cloud+=vec3(.24,.164,.083)*crest*warmth*(1.-cast);
+    cloud+=vec3(.154,.101,.061)*crest*warmth*(1.-cast);
+    cloud+=vec3(.102,.084,.065)*thin*crest*(1.-cast)*high;
     // A second optical height through openings in the first sheet. Project
     // by the view ray so mountain towers and gaps shift against the base.
     vec2 offset=view_dir.xz*min(156.,37./max(.15,abs(view_dir.y)));
@@ -87,10 +94,18 @@ void fragment(){
     float shelf=underside.y*(1.-smoothstep(.46,.99,arc+.14*wool));
     belly*=1.-.095*crease-.22*shelf-.17*underside.w+.18*wool;
     belly+=vec3(.23,.17,.117)*(1.-density)*thin*forward*(1.-underside.x);
+    // Alternating cross-light and extinction on the underside of the
+    // shelf. Snow picks up more diffuse ground light than a rain shaft.
+    belly=mix(belly,vec3(.79,.91,1.)*rim*(.46+.31*cotton),.49*snow);
+    belly*=1.-.19*path+.115*(1.-cast)*thin;
     float back_light=smoothstep(.24,.83,stratus.r)*underside.z;
-    cloud=mix(belly,cloud,smoothstep(.08,.89,high));
+    float through=smoothstep(.055,.96,high+.21*(height-.5)-.07*cast);
+    cloud=mix(belly,cloud,through);
     cloud+=vec3(.72,.8,.96)*back_light*.43;
-    cloud+=vec3(.29,.187,.075)*warmth*thin*max(.0,ndl+.15);
+    cloud+=vec3(.19,.143,.075)*warmth*thin*max(.0,ndl+.15);
+    // Smooth highlight shoulder keeps the up-sun snow top textured.
+    vec3 excess=max(vec3(0.),cloud-.74);
+    cloud-=excess*excess/(excess+.235);
     density+=.71*(1.-density)*mix(lower,base*.85,high);
     float edge=1.-smoothstep(visibility*.57,visibility*.95,distance_xz);
     float separation=1.;
@@ -101,5 +116,6 @@ void fragment(){
 #endif
     vec3 radiance=mix(mix(rim,cloud,.55),cloud,.27+.73*near_air);
     ALBEDO=mix(radiance,rim*(.82+.23*fine+.19*tuft.r),.76*immersion);
-    ALPHA=deck*edge*separation*(.16+.835*density);
+    float thickness=mix(.58,1.,smoothstep(.08,.65,density+.14*base));
+    ALPHA=deck*edge*separation*(.125+.87*density)*thickness;
 }

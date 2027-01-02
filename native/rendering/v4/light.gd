@@ -225,7 +225,7 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 			optical=atlas_air.cells[5]
 			phase_s=atlas_air.phase_s
 	var fields:bool=photo.get("fields",true)
-	SkyResponse.blend(result,catalog,source.region,optical,id,phase_s,temp,fields,not optical.is_empty(),custom)
+	SkyResponse.blend(result,catalog,source.region,optical,id,phase_s,temp,fields)
 	var uplight:float=.83 if id=="breakthrough" else .52*result.gold
 	result.ambient=result.ambient.lerp(result.edge,.095)
 	result.fill*=lerpf(.92,1.02,air.x)
@@ -306,7 +306,7 @@ const CLOCK_FIELDS=["sun","disc","lunar","phase","wet","snow","ice","air","temp"
 # The forecast already interpolates for 36–68 seconds. A second full
 # preset fade put exposure, windows and the key on different solar times.
 const OPTICAL_FIELDS=["key","energy","top","edge","fill","ambient","exposure","lamp","density","stars",
-	"halo","milk","coastal","gold","eclipse","rainbow","aurora","moon","comet"]
+	"halo","milk","coastal","gold","eclipse","rainbow","aurora","moon","comet","transit"]
 const CLOUD_FIELDS=["sun","disc","key","energy","top","edge","fill","phase","exposure","air"]
 
 func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictionary):

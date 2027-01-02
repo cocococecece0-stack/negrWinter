@@ -1,5 +1,9 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_never,fog_disabled,shadows_disabled;
+// The same height + two slopes as the flyable deck. This is linear data.
+uniform sampler2D loft:repeat_enable,filter_linear_mipmap;
+uniform bool use_relief=false;
+uniform vec4 column; // liquid, frozen, relative camera height, transit
 uniform sampler2D detail: repeat_enable,filter_linear_mipmap;
 // Existing CC0 pure-sky panorama (see assets/environment_sky/SOURCES.md).
 uniform sampler2D coastal_sky: source_color,repeat_enable,filter_linear_mipmap;
@@ -50,6 +54,12 @@ vec3 bow(float angle,float start,float signum){
 	vec3 shoulder=(x-vec3(.008,.017,.031))*87.;
 	return exp(-rgb*rgb)*vec3(.56,.51,.605)+exp(-shoulder*shoulder)*vec3(.276,.155,.21);
 }
+// BootShell's title dome also consumes this shader. It binds the original
+// single-channel detail only, with no dependency on streamed Field assets.
+vec3 relief_at(vec2 uv,float bias){
+	if(use_relief)return texture(loft,uv,bias).rgb;
+	return vec3(texture(detail,uv,bias).r,.5,.5);
+}
 void fragment(){
 	vec3 d=normalize(direction);
 	// The temporal fault shears adjacent cloud pieces and starlight.
@@ -63,7 +73,11 @@ void fragment(){
 	float alt=max(0.,d.y);
 	vec3 sky=mix(rim,apex,smoothstep(.0,.84,sqrt(alt)));
 	float night=weather.y;
-	float dark=night*(1.-.83*weather.w)*smoothstep(.005,.24,alt);
+	float rain=column.x;
+	float ice=column.y;
+	float opaque=smoothstep(.57,.98,weather.x)*(1.-high);
+	float squall=opaque*smoothstep(.24,.95,max(rain,ice));
+	float dark=night*(1.-.83*weather.w)*smoothstep(.005,.24,alt)*(1.-opaque);
 	if(dark>.001){
 		float milky=dot(d,normalize(vec3(.46,-.39,1.)));
 		vec2 track=vec2(dot(d,vec3(.9,.17,-.39)),milky);
@@ -106,9 +120,13 @@ void fragment(){
 	vec2 axis=normalize(mix(disc.xz,moon_dir.xz,smoothstep(.32,.72,night))+vec2(.0001));
 	float pillar=abs(dot(d.xz,vec2(axis.y,-axis.x)));
 	sky+=vec3(.29,.208,.121)*exp(-pillar*194.)*exp(-crystal*5.)*optics.x;
-	float disc_factor=1.-rare.y*(1.-smoothstep(.013,.019,length(d-disc+vec3(.002,0.,0.))));
+	float disc_factor=1.;
+	// The occulting limb travels on the tangent plane of the *live* sun.
+	// Avoid a stationary orange outline or a black disc after the transit.
 	if(rare.y>.001){
 		vec3 tangent=normalize(cross(disc,vec3(0.,1.,0.))+.00001);
+		float limb=length(d-disc+tangent*(.041*column.w));
+		disc_factor=1.-rare.y*(1.-smoothstep(.014,.019,limb));
 		vec2 v=vec2(dot(d,tangent),dot(d,cross(tangent,disc)))/max(radius,.001);
 		float crown=textureLod(detail,v*.247,1.).r;
 		float beam=exp(-max(.0,radius-.022)*(19.+31.*crown));
@@ -126,7 +144,7 @@ void fragment(){
 	sky+=vec3(.49,.605,.8)*night*rare.z*exp(-lunar_radius*13.)*.23;
 	// The occulting disc must also shade the surrounding bright sky.
 	sky=mix(sky,vec3(.008,.013,.024),(1.-disc_factor)*.96);
-	sky+=rare.y*vec3(1.28,.63,.27)*exp(-abs(radius-.018)*476.);
+	sky+=rare.y*vec3(.98,.88,.69)*exp(-abs(radius-.018)*393.)*.32;
 	// The same directional sky dome shows the licensed panorama in fair
 	// daylight. All other weather and optical effects keep their original
 	// animated procedural appearance. Air origin never pins it to camera UV.
@@ -141,22 +159,36 @@ void fragment(){
 	if(plate_weight<.9999){
 		// Intersect two curved strata. Varying optical path and derivative
 		// filtering prevent a row of repeated high-frequency horizon bands.
+		// The lower scud and the cirrus have separate angular speeds.
+		// Two relief taps replace a scalar noise pair. GB gives a normal
+		// even in still air, no screen derivatives or ray march.
 		vec2 p=d.xz/(sqrt(alt*alt+.087)+alt);
-		vec2 q=p*.286+air_origin-drift;
+		vec2 q=p*(.294-.046*column.z)+air_origin-drift;
 		vec2 upper=p*.57+air_origin*.61-drift*.76;
-		vec2 warp=vec2(texture(detail,q*.42).r,texture(detail,q.yx*.49+.38).r)-.5;
-		q+=.058*warp;
-		float low=texture(detail,q,1.15).r;
-		float mid=texture(detail,vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x)*2.71+.21*drift).r;
-		float high_air=texture(detail,upper+.093*warp).r;
+		vec3 pressure=relief_at(q*.68,.0);
+		vec2 warp=pressure.gb-.5;
+		float shear=dot(q,vec2(-bearing.y,bearing.x));
+		q+=.043*warp+bearing*(.029*shear+.054*(pressure.r-.5))*squall;
+		vec3 parcel=relief_at(q+vec2(.21,.73),.0);
+		float low=parcel.r;
+		vec2 tilted=vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x);
+		float mid=texture(detail,tilted*2.71+.21*drift).r;
+		float high_air=texture(detail,upper+.092*warp).r;
 		vapour_mid=mid;
 		vapour_high=high_air;
-		float h=low*.77+mid*.155+high_air*.075;
-		float base=.696-.387*weather.x+.058*high;
-		float cloud=smoothstep(base-.065,base+.172,h);
-		float sunlight=texture(detail,q+sun.xz*.016,1.15).r;
-		float shade=clamp(.473+(low-sunlight)*1.14+.29*(h-base),.14,.93);
-		float back=solar*exp(-radius*3.4)+night*.28*exp(-lunar_radius*5.);
+		float h=.53*low+.25*pressure.r+.16*mid+.06*high_air;
+		float base=.66-.316*weather.x+.058*high;
+		float cloud=smoothstep(base-.089,base+.135,h);
+		// Contiguous stratus in a squall. Keep relief in the closed parts
+		// of the ceiling, rather than punching holes through to the stars.
+		float thick=mix(cloud,1.,opaque*(.48+.40*squall));
+		vec2 fall=parcel.gb-.5+.49*warp;
+		vec3 normal_air=normalize(vec3(-fall.x*2.68,.64,-fall.y*2.68));
+		float sunlight=relief_at(q+vec2(.21,.73)+sun.xz*.032,1.15).r;
+		float shelter=smoothstep(-.02,.195,sunlight-low-.104*sun.y);
+		float relief=dot(normal_air,sun)*.37+.64*(mid-.5)+.53*(h-.5);
+		float shade=clamp(.54+relief-.31*shelter,.10,1.);
+		float back=(solar*exp(-radius*3.4)+night*.28*exp(-lunar_radius*5.))*(1.-.84*squall);
 		float silver=cloud*(1.-smoothstep(base+.033,base+.208,h));
 		// A low sun lights the underside, while the zenith enters blue hour.
 		float horizon_sun=dusk*exp(-2.85*alt)*(1.-.58*weather.x);
@@ -168,15 +200,24 @@ void fragment(){
 		sky=mix(sky,mix(apex,rim,.76),.42*veil);
 		body=mix(body,mix(apex,rim,.52),.33*night);
 		body+=dusk_tint*horizon_sun*(.12+.31*silver)*solar;
-		sky=mix(sky,body,cloud*(.28+.71*weather.z)*(1.-.58*high));
+		// Optical depth grows away from the illuminated edges. Snow
+		// receives diffuse ground bounce, rain has a heavier blue base.
+		float depth=smoothstep(.24,.83,h+.20*shelter+.13*(1.-alt));
+		vec3 underside=mix(apex*.61+rim*.10,rim*.87,shade);
+		underside*=vec3(.90,.976,1.03)*(1.-.24*depth-.14*rain);
+		underside+=rim*ice*(.095+.177*high_air+.10*(1.-depth));
+		body=mix(body,underside,opaque*(.52+.43*squall));
+		body+=rim*silver*(.11+.12*shade)*(1.-.85*squall);
+		float opacity=thick*mix(.34+.62*weather.z,.986,squall);
+		sky=mix(sky,body,opacity*(1.-.58*high));
 		sky=mix(sky,rim,(1.-smoothstep(.0,.132,alt))*(.37+.32*weather.x));
 		float bank_edge=dot(d.xz,bearing)*.14+.25+.18*(low-.5);
-		float roll=front.x*(1.-smoothstep(.009,.123,abs(alt-bank_edge)));
+		float roll=front.x*smoothstep(-.078,.109,alt-bank_edge)*(.45+.48*thick);
 		sky=mix(sky,mix(apex*.32,rim*.66,smoothstep(.21,.88,mid)),roll*(1.-high));
 		sky+=vec3(.53,.702,.92)*front.y*cloud*(.12+.45*high_air);
 		// Silver rims and a break in the overcast project towards the
 		// true solar bearing. Three existing frequencies, no screen pass.
-		float rays=pow(max(.0,1.-cloud),2.)*smoothstep(.445,.74,sunlight+.27*mid);
+		float rays=pow(max(.0,1.-thick),2.)*smoothstep(.445,.74,sunlight+.27*mid);
 		sky+=vec3(1.,.68,.37)*rays*(.38+.51*dusk)*back*cirrus*(1.-rare.y);
 		if(lock>.001){
 			float fold=d.y-.16-.11*dot(d.xz,bearing)-.034*(high_air-.5);
@@ -190,12 +231,11 @@ void fragment(){
 			float flash=front.y*(.35+.65*distance_light);
 			float gap=clamp(.38+.62*cloud-.36*veil,.0,1.);
 			float amber=cavity*chrono*gap*smoothstep(.035,.29,alt);
-			// Open fan of light between separate cloud heights. Its envelope
-			// follows the existing strike and low-frequency weather pulse.
-			float seam=dot(d.xz,vec2(-bearing.y,bearing.x))+.52*(mid-.5)-.19*alt;
-			float falloff=exp(-10.*abs(seam+.32*low-.29));
-			float flare=smoothstep(.46,.79,high_air+.37*mid)*falloff*chrono*(.19+.78*flash);
-			sky+=vec3(.86,.593,.287)*flare*gap*smoothstep(.0,.23,alt);
+			// The glow is trapped between billows. Its lit pockets follow
+			// the shear field without drawing a line across the horizon.
+			float window=smoothstep(.42,.72,.57*high_air+.33*mid+.10*pressure.r);
+			float flare=chrono*window*(.16+.79*flash)*(.28+.72*shade);
+			sky+=vec3(.73,.493,.249)*flare*gap*smoothstep(.045,.30,alt);
 			sky=mix(sky,sky*vec3(.84,.80,1.16),chrono*cloud*.6);
 			sky+=mix(vec3(.56,.246,.086),vec3(1.2,.87,.43),flash)*amber*(.23+.37*distance_light+flash);
 			sky+=vec3(.41,.22,.072)*chrono*silver*flash;
@@ -203,10 +243,11 @@ void fragment(){
 		// Suppress the darker band between primary and inverted secondary.
 		if(optics.y>.001){
 			float arc=acos(clamp(dot(-disc,d),-1.,1.));
-			sky*=1.-.133*optics.y*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
+			float arc_light=optics.y*(1.-smoothstep(.58,.66913,disc.y));
+			sky*=1.-.133*arc_light*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
 			float curtain=.68+.31*mid+.16*high_air;
 			float trail=exp(-abs(arc-.717)*24.)*(1.-smoothstep(.711,.722,arc));
-			sky+=optics.y*curtain*(.55*bow(arc,.741,-1.)+.207*bow(arc,.884,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
+			sky+=arc_light*curtain*(.50*bow(arc,.73304,-1.)+.213*bow(arc,.89012,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
 		}
 	}
 	if(plate_weight>.001){
@@ -239,6 +280,6 @@ void fragment(){
 	vec3 airglow=mix(vec3(.94,.534,.25),vec3(1.,.728,.36),toward);
 	sky=mix(sky,airglow,high*dusk*exp(-alt*4.4)*(.34+.29*toward));
 	vec3 radiance=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));
-	vec3 vapour=mix(rim,apex,.24)*(.79+.28*vapour_mid+.23*vapour_high)+vec3(.16,.106,.06)*toward;
+	vec3 vapour=mix(rim,apex,.32)*(.62+.32*vapour_mid+.27*vapour_high)+vec3(.186,.134,.087)*toward*(1.-squall);
 	ALBEDO=mix(radiance,vapour,.91*immersion);
 }

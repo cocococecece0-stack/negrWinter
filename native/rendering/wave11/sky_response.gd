@@ -14,7 +14,7 @@ static func occultation(sun_y:float,cloud:float,phase:float)->float:
 	return alignment*smoothstep(.035,.22,sun_y)*(1.-smoothstep(.37,.77,cloud))
 
 static func blend(out:Dictionary,catalog,region:String,front:Dictionary,fallback:String,
-		phase:float,temp:float,fields:bool,automatic:bool,preview:bool):
+		phase:float,temp:float,fields:bool):
 	var left:String=front.a.id if not front.is_empty() else fallback
 	var right:String=front.b.id if not front.is_empty() else fallback
 	var fraction:float=front.blend if not front.is_empty() else 0.
@@ -24,6 +24,7 @@ static func blend(out:Dictionary,catalog,region:String,front:Dictionary,fallback
 	out.lamp=out.lamp.lerp(Color("ffcf85"),lerpf(a.warm,b.warm,fraction)*.32)*lerpf(.86,1.09,lerpf(a.lamp,b.lamp,fraction))
 	out.aurora=0.
 	out.eclipse=0.
+	out.transit=0. if phase<0. else clampf((phase-77.5)/32.,-1.,1.)
 	out.rainbow=0.
 	out.moon=0.
 	out.halo=0.
@@ -77,6 +78,6 @@ static func blend(out:Dictionary,catalog,region:String,front:Dictionary,fallback
 	out.edge=out.edge.lerp(Color("92b6bc"),.32*salt*(1.-out.phase))
 	out.key=out.key.lerp(Color("ffdd96"),.36*out.rainbow)
 	out.energy*=1.+.32*out.rainbow
-	out.energy*=1.-(.58 if automatic and not preview else .14)*out.eclipse
+	out.energy*=1.-(.58 if phase>=0. else .14)*out.eclipse
 	out.top=out.top.lerp(Color("314054"),.57*out.eclipse)
 	out.fill*=1.-.23*out.eclipse
