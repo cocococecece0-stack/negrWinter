@@ -115,7 +115,7 @@ func tick() -> bool:
 		state="verify"
 		if not scanning:
 			scanning=Archive.new()
-			if not scanning.begin(transfer.target,order[cursor],candidate.get("plates",false),policy.mobile): return _fail("archive")
+			if not scanning.begin(transfer.target,order[cursor],candidate.get("plates",false),policy.mobile,candidate.get("district",false)): return _fail("archive")
 		if not scanning.step(): return _fail("entry")
 		if scanning.remaining: return true
 		checked_archives[order[cursor]]=scanning
