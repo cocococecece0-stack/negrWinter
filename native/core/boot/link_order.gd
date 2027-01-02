@@ -20,6 +20,7 @@ const ATLAS = [
 	"res://native/morozov_props/street_stream.gd",
 	"res://native/morozov_street_kit.gd",
 	"res://native/morozov_courtyard.gd",
+	"res://native/interface/options.gd",
 	"res://native/city.gd",
 	"res://native/aurelia_walker.gd",
 	"res://native/transport/garage/coach.gd",

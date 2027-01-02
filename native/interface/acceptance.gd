@@ -1,6 +1,7 @@
 extends RefCounted
 ## Local release diagnostics. No gameplay saves, device identifiers or log text.
 ## The SceneTree owns callbacks. A second Hub or a sector swap cannot add a sampler.
+const Startup=preload("res://native/core/boot/startup.gd")
 const JOURNAL := "user://startup-v1."
 const STAGES := ["ui_start","title_frame","shell_ready","shell_tick","shell_draw","scenic_title_ready",
 	"save_header","request","resource_ready","instantiate_start","instantiate_end",
@@ -61,7 +62,9 @@ static func start():
 		if not FileAccess.file_exists(path): continue
 		var f:=FileAccess.open(path,FileAccess.READ)
 		if not f or f.get_length()>LIMIT: continue
-		var record=JSON.parse_string(f.get_as_text())
+		var parser:=JSON.new()
+		if parser.parse(f.get_as_text())!=OK:continue
+		var record=parser.data
 		if not record is Dictionary or not record.get("body") is String: continue
 		if not (record.get("seq") is float and record.seq>serial and record.seq<2147483647): continue
 		if record.get("stage") not in STAGES or record.body.sha256_text()!=record.get("check"): continue
@@ -170,7 +173,8 @@ static func _stats(channel:int) -> String:
 	var a:Array=data[channel].filter(func(x):return x>0. and is_finite(x))
 	if not a: return "н/д"
 	a.sort()
-	return "%.1f / %.1f / %.1f (%d)" % [a[ceili(a.size()*.5)-1],a[ceili(a.size()*.95)-1],a.back(),a.size()]
+	return "%.1f / %.1f / %.1f / %.1f (%d)" % [a[ceili(a.size()*.5)-1],
+		a[ceili(a.size()*.95)-1],a[ceili(a.size()*.99)-1],a.back(),a.size()]
 
 static func _warnings() -> String:
 	var warnings:=PackedStringArray()
@@ -206,7 +210,8 @@ static func _snapshot() -> String:
 		"negrWinter · %s · %s · %s%s"%[engine.string,OS.get_name(),renderer,mode],
 		"%s · %s"%[vp.size,profile],
 		"Лимит %d (0 без лимита) · 3D %d%% · MSAA %s"%[Engine.max_fps,roundi(100*vp.scaling_3d_scale),["выкл","2×","4×","8×"][vp.msaa_3d]],
-		"мс   медиана / p95 / пик (до %d последних)"%COUNT,
+		Startup.describe(),
+		"мс   медиана / p95 / p99 / пик (до %d последних)"%COUNT,
 		"Главный цикл   "+_stats(0),
 		"Рендер CPU   "+_stats(1)+"   GPU   "+_stats(2),
 		"Бюджет %.1f мс · пауз ≥100 мс %d · максимум %.1f мс"%[1000./(60 if Engine.max_fps==60 else 30),slow,peak_us*.001],
@@ -220,6 +225,8 @@ static func _snapshot() -> String:
 
 static func report() -> String:
 	var text:=_snapshot()
+	# Append once for display/copy only. Never nest history inside the journal.
+	if not Startup.previous.is_empty():text+="\n"+Startup.interruption()
 	if writes_failed: text+="\nНе удалось записать диагностику."
 	if previous!="":
 		var note:="штатный выход" if prior_stage=="shutdown" else "нет отметки выхода, причина неизвестна"
