@@ -107,6 +107,7 @@ func measured(label:String,n:int,rate:=0.):
 	var max_step:=0.
 	var max_touch:=0.
 	var peak:=0.
+	var peak_joint:=&""
 	var max_toe:=0.
 	var contacts:=0
 	var airborne:=0
@@ -126,7 +127,10 @@ func measured(label:String,n:int,rate:=0.):
 			assert(joint>=0)
 			var q:=rig.get_bone_pose_rotation(joint)
 			assert(q.is_finite() and q.is_normalized())
-			if old_angles:rot=maxf(rot,rad_to_deg(q.angle_to(old_angles[pose.size()])))
+			if old_angles:
+				var degrees:=rad_to_deg(q.angle_to(old_angles[pose.size()]))
+				if degrees>maxf(rot,peak):peak_joint=rig.get_bone_name(joint)
+				rot=maxf(rot,degrees)
 			pose.append(q)
 		old_angles=pose
 		for i in 2:
@@ -148,6 +152,9 @@ func measured(label:String,n:int,rate:=0.):
 			old_pos[i]=point
 			old_pin[i]=pin.is_finite()
 			previous_foot[i]=toe
+			if args.has("--detail11") and label in ["turn","run","walk","curve"]:
+				var rel:Vector3=p.to_local(point)
+				print("ANKLE ",label," ",j," ",i," ",rel," ",int(pin.is_finite())," ",snappedf((toe-point).x,.001)," ",snappedf(v.motion.cycles,.001)," ",snappedf(rot,.1)," ",peak_joint)
 		if not locked:airborne+=1
 		if j==0:first=dx
 		max_step=maxf(max_step,dx)
@@ -157,9 +164,21 @@ func measured(label:String,n:int,rate:=0.):
 		elapsed+=1
 	var travel:=start.distance_to(p.global_position)
 	cost.sort()
-	print("LEG11 %s hz=%d metres=%.3f speed=%.3f cycles=%.3f pairs=%d free=%d first=%.4f max=%.4f plant=%.4f drift=%.4f toe=%.4f joint=%.1f cpu=%d/%d"%
-		[label,hz,travel,travel*hz/n,v.motion.cycles-start_cycle,contacts,airborne,first,max_step,max_touch,max_lock,max_toe,peak,cost[int(n*.95)],cost[int(n*.99)]])
+	print("LEG11 %s hz=%d metres=%.3f speed=%.3f cycles=%.3f pairs=%d free=%d first=%.4f max=%.4f plant=%.4f drift=%.4f toe=%.4f joint=%.1f/%s cpu=%d/%d"%
+		[label,hz,travel,travel*hz/n,v.motion.cycles-start_cycle,contacts,airborne,first,max_step,max_touch,max_lock,max_toe,peak,peak_joint,cost[int(n*.95)],cost[int(n*.99)]])
 	if label=="walk":assert(travel>3. and contacts>hz/3 and max_lock<=.04)
 	if label=="run":assert(travel>5.)
 	if label=="stair":assert(p.position.y-start.y>1.1 and contacts>hz/3)
 	assert(v.body.actor.get_instance_id()==actor_id)
+	if args.has("--qualify11"):
+		if label in ["stop","settle"] or label.begins_with("brake"):
+			assert(first<.055 and max_touch<.04 and peak<38.)
+			assert(airborne<=ceili(.09*hz) and old_pin[0] and old_pin[1])
+		if label=="turn":assert(max_toe<.009 and peak<32.)
+		if label=="walk":
+			assert(absf(travel*hz/n-1.648)<.02 and airborne<n*.16)
+			assert(absf(travel-1.57*(v.motion.cycles-start_cycle))<.01)
+		if label=="run":
+			assert(absf(travel-8.)<.05 and peak<49.)
+			assert(absf(travel-4.23*(v.motion.cycles-start_cycle))<.01)
+		if label in ["walk","run","stair"]:assert(max_lock<.012)
