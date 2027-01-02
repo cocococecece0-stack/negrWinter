@@ -13,6 +13,7 @@ uniform float immersion;
 uniform vec3 rim:source_color;
 uniform vec3 top:source_color;
 uniform float gold;
+uniform vec2 weather_mix; // rain, snow
 uniform bool detailed;
 varying flat vec3 inverse_axes;
 varying flat vec3 origin;
@@ -32,7 +33,8 @@ void vertex(){
 	float height=textureLod(loft,st,1.).r;
 	float cluster=textureLod(detail,st*2.6,2.).r;
 	float radius=scale*(31.+21.*id.z+21.*height);
-	float deep=radius*(.284+.24*cluster);
+	// A low ragged snow base, rising heads in convective air.
+	float deep=radius*(.256+.262*cluster+.093*weather_mix.x-.054*weather_mix.y);
 	float y=placement.z+(height-.51)*43.+(id.w>.5 ? 6. : -10.)+id.z*7.;
 	vec3 center=vec3(delta.x,y,delta.y);
 	float distance_m=length(center);
@@ -81,14 +83,21 @@ void fragment(){
 	float body=clamp(.39+.53*altitude-.33*chord+.21*key,.0,1.);
 	vec3 low=mix(top*.54,rim*.68,.49+.21*features.y);
 	float warm=1.-smoothstep(.16,.63,sun.y);
-	vec3 lit=mix(vec3(.89,.91,.96),vec3(.983,.771,.507),warm);
+	vec3 lit=mix(vec3(.82,.858,.93),vec3(.986,.76,.52),warm);
 	vec3 upper=mix(rim*.79,lit,.15+.72*forcing.y);
 	low=mix(low,vec3(.35,.344,.426),.66*forcing.y);
-	vec3 cloud=mix(low,upper,clamp(.64*body+.36*key+.21*forcing.y,.0,1.));
+	float path=chord*(.76+.52*weather_mix.x+.19*weather_mix.y);
+	float self_shadow=smoothstep(.03,.89,path*(1.-key)+.31*(.53-turbulence));
+	float summit=clamp(.49*body+.36*key+.19*altitude+.087*forcing.y-.20*self_shadow,0.,1.);
+	vec3 cloud=mix(low,upper,summit);
+	cloud+=rim*weather_mix.y*.09*(1.-summit)*(1.-self_shadow);
 	cloud*=mix(.76,1.18,.64*turbulence+.36*lace)*(1.-forcing.z*.37);
-	cloud+=lit*forcing.y*warm*(.25*key+.14*billow)*(1.-.59*chord);
+	cloud+=lit*forcing.y*(.11+.89*warm)*(.19*key+.11*billow)*(1.-.59*chord);
+	cloud+=lit*bright*(1.-self_shadow)*.089*smoothstep(.44,.84,lace);
 	cloud+=vec3(1.,.76,.41)*lining*(.32+.16*gold);
 	cloud+=mix(vec3(.45,.62,.93),vec3(1.,.56,.18),gold)*forcing.w*(.23+.74*turbulence);
+	vec3 shoulder=max(cloud-.79,vec3(0.));
+	cloud-=shoulder*shoulder/(shoulder+.19);
 	float fade=1.;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	float z=textureLod(depth_copy,SCREEN_UV,0.).r;

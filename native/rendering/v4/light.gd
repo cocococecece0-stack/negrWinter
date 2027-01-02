@@ -9,6 +9,7 @@ const NIGHT := [Color("304767"),Color("304967"),Color("193845"),Color("282949")]
 const FILL := [Color("b1c8e4"),Color("b4cdd7"),Color("92b7c6"),Color("99a2cb")]
 const AMBER := [Color("f3bd86"),Color("ffba72"),Color("ee8e57"),Color("d49c65")]
 # Cloud cover, rain, snow, extinction. Visual cues do not alter traction.
+const SkyResponse=preload("../wave11/sky_response.gd")
 const Source=preload("../wave4/weather/source.gd")
 var catalog=preload("../wave4/weather/WeatherPreset.tres").duplicate()
 var source=Source.new()
@@ -50,7 +51,7 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 	var night:=1.-smoothstep(-.215,.114,elevation)
 	var day:=smoothstep(-.066,.38,elevation)
 	var rim:=smoothstep(-.157,.035,elevation)*(1.-smoothstep(.045,.44,elevation))
-	var blue_hour:=(1.-day)*smoothstep(-.33,-.125,elevation)
+	var blue_hour:=(1.-day)*smoothstep(-.46,-.115,elevation)
 	var dense:=smoothstep(.42,.98,air.x)
 	var dusk:=rim*(1.-air.x*.57)
 	var key_y:=asin(sqrt(disc.y*disc.y+.0016))
@@ -58,8 +59,8 @@ func solar(hours: float, area: int, air: Vector4, wet: float, snow: float) -> Di
 	# rotate in the same direction, crossing midnight modulo one turn.
 	# Bias the interpolated arc towards dark hours, so lit façades
 	# still cast in the direction of the visible afternoon disc.
-	var dawn:=smoothstep(-1.13,.17,theta)
-	var sunset:=smoothstep(PI-.17,PI+1.18,theta)
+	var dawn:=smoothstep(-1.13,0.,theta)
+	var sunset:=smoothstep(PI,PI+1.18,theta)
 	var heading:=atan2(disc.z,disc.x)+(PI-.19)*(1.-dawn)-(PI+.19)*sunset
 	var toward:=Vector3(cos(heading)*cos(key_y),sin(key_y),sin(heading)*cos(key_y))
 	var blue:Color=LOW[area].lerp(SKY[area],day)
@@ -214,28 +215,18 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.edge=result.edge.lerp(Color("e99667") if star_hour>12. else Color("e6b2a3"),dusk_amount*.33*(1.-.67*air.x))
 	result.ambient=result.ambient.lerp(Color("7593b6"),cobalt*.28)
 	var breaks:float=smoothstep(.16,.94,above)
-	var uplight:=0.
-	match id:
-		"gold","crimson":
-			var accent:=Color("ffb259") if id=="gold" else Color("df776c")
-			result.edge=result.edge.lerp(accent,.55)
-			result.key=result.key.lerp(accent,.32)
-			result.top=result.top.lerp(Color("615873"),.34)
-		"blue":
-			result.edge=result.edge.lerp(Color("506e99"),.34)
-			result.key=result.key.lerp(Color("8fb5e7"),.43)
-		"sunshower":
-			# Low sun behind a clearing. Keep native surface rain and traction.
-			result.energy*=1.32
-			result.key=result.key.lerp(Color("ffdd96"),.36)
-		"chrono_storm","breakthrough":
-			uplight=.52 if id=="chrono_storm" else .83
-		"fog","steam","salt":
-			result.edge=result.edge.lerp(Color("e3dac2") if id=="fog" else Color("92b6bc"),.32*(1.-result.phase))
-		"eclipse":
-			result.energy*=.42 if native else .86
-			result.top=result.top.lerp(Color("314054"),.57)
-			result.fill*=.77
+	var optical:Dictionary={}
+	var phase_s:=-1.
+	if not custom:
+		if climate and climate.automatic_id!="" and climate.forecast.serial>=0:
+			optical=climate.forecast.cells[a.local_band]
+			phase_s=climate.forecast.phase_s
+		elif not climate and atlas_owned and atlas_override!=atlas_air.serial and host.stage!=7 and id==atlas_air.cells[5].id:
+			optical=atlas_air.cells[5]
+			phase_s=atlas_air.phase_s
+	var fields:bool=photo.get("fields",true)
+	SkyResponse.blend(result,catalog,source.region,optical,id,phase_s,temp,fields)
+	var uplight:float=.83 if id=="breakthrough" else .52*result.gold
 	result.ambient=result.ambient.lerp(result.edge,.095)
 	result.fill*=lerpf(.92,1.02,air.x)
 	# Keep a coloured diffuse bounce at night. A near-black skyline alone
@@ -250,12 +241,12 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	var powder:float=air.z*veil
 	var city_spill:float=source.pollution*veil*result.phase*(1.-above)
 	var overcast:float=result.phase*veil
-	var pavement:=Color("827675") if region==0 else Color("73656a")
-	result.edge=result.edge.lerp(Color("666073"),.39*overcast)
+	var pavement:=Color("84786b") if region==0 else Color("726972")
+	result.edge=result.edge.lerp(Color("516680"),.46*overcast)
 	result.edge=result.edge.lerp(pavement,city_spill*(.32+.17*powder))
-	result.top=result.top.lerp(Color("393849"),.45*overcast)
-	result.ambient=result.ambient.lerp(Color("c8c3bd"),overcast*(.35+.21*powder))
-	result.key=result.key.lerp(Color("e2dfda"),.42*overcast)
+	result.top=result.top.lerp(Color("303f59"),.49*overcast)
+	result.ambient=result.ambient.lerp(Color("a9becf"),overcast*(.32+.21*powder))
+	result.key=result.key.lerp(Color("c4d1e0"),.40*overcast)
 	result.fill+=.044*city_spill+.052*powder
 	# Side-lit walls and receding cloud ridges keep their mid-tone contrast.
 	var last_ray:=smoothstep(.015,.15,absf(result.disc.y))*(1.-smoothstep(.22,.49,absf(result.disc.y)))
@@ -277,13 +268,8 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 		result.sun=result.sun.normalized()
 	var dark:float=result.phase
 	var event:String=record.event
-	var fields:bool=photo.get("fields",true)
 	var event_weight:float=catalog.weight(id,source.region,clampf((12.-temp)/24.,0.,1.),dark) if fields else 0.
-	var clear:float=1.-smoothstep(.23,.74,air.x)
-	var warm:float=record.warm
 	var twilight:=1.-smoothstep(.04,.46,absf(sin(TAU*(star_hour-6.)/24.)))
-	var aurora:float=event_weight*clear if event=="aurora" else 0.
-	var rainbow:float=event_weight*twilight*smoothstep(.05,.31,air.y) if event=="rainbow" else 0.
 	var gold:=Color("ffcd82")
 	# Clear the direct beam above the deck without replacing the sun's
 	# azimuth. The high Noctis shelf alone has perpetual warm uplight.
@@ -304,25 +290,23 @@ func target(host,climate,eye:Vector3,photo:Dictionary)->Dictionary:
 	result.top=result.top.lerp(Color("7298cb"),golden*.55)
 	result.energy=lerpf(result.energy*(record.energy if custom else 1.),1.18,cleared)
 	result.phase=dark*(1.-golden)
-	result.stars=1.86 if id in ["stars","shower"] else .83
-	result.milk=event_weight if id=="fog" else 0.
-	result.coastal=event_weight if id in ["salt","surge"] else 0.
 	result.season=event_weight if id=="thaw" else 0.
 	result.exposure+=.042*roof-.082*above
 	result.fill+=.08*roof+.19*above
-	result.lamp=result.lamp.lerp(Color("ffcf85"),warm*.32)*lerpf(.86,1.09,record.lamp)
 	result.merge({"shelf":shelf,"pulse":pulse,"wind":breeze,"gust":gust,"ice":frozen,"temp":temp,"deck":deck,"above":above,
-		"cloud":near_cloud,"hail":record.hail,"pollution":source.pollution,"density":record.density,
-		"aurora":aurora,"rainbow":rainbow,"halo":event_weight if event=="halo" else 0.,
-		"eclipse":event_weight if event=="eclipse" else 0.,"moon":event_weight if event=="moon" else 0.,
-		"comet":event_weight if event=="shooting" else 0.,"fireflies":event_weight if event=="fireflies" else 0.,
+		"cloud":near_cloud,"hail":record.hail,"pollution":source.pollution,
+		"fireflies":event_weight if event=="fireflies" else 0.,
 		"steam":event_weight if event=="steam" else 0.,"hold":event_weight if event=="hold" else 0.,
-		"gold":event_weight if event=="chrono" else 0.,"saturation":float(photo.get("saturation",1.)),
+		"saturation":float(photo.get("saturation",1.)),
 		"under":float(source.projection.get("underwater",false)==true)})
 	return result
 
-const CROSSING_FIELDS=["deck","above","cloud","pulse"]
+const CROSSING_FIELDS=["above","cloud","pulse"]
 const CLOCK_FIELDS=["sun","disc","lunar","phase","wet","snow","ice","air","temp","wind","gust"]
+# The forecast already interpolates for 36–68 seconds. A second full
+# preset fade put exposure, windows and the key on different solar times.
+const OPTICAL_FIELDS=["key","energy","top","edge","fill","ambient","exposure","lamp","density","stars",
+	"halo","milk","coastal","gold","eclipse","rainbow","aurora","moon","comet","transit"]
 const CLOUD_FIELDS=["sun","disc","key","energy","top","edge","fill","phase","exposure","air"]
 
 func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictionary):
@@ -349,11 +333,18 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 		for k in data:
 			# The envelope is already a smooth function of distance in metres.
 			# A second weather tween makes a fast crossing trail the camera.
-			if k in CROSSING_FIELDS:
+			if k in CROSSING_FIELDS or (k=="deck" and across_layer):
 				mix_state[k]=data[k]
 				continue
-			var rapid:bool=k=="under" or (civil and k in CLOCK_FIELDS) or (across_layer and k in CLOUD_FIELDS) or (free_wind and (k=="wind" or k=="gust"))
-			mix_state[k]=lerp(mix_state[k],data[k],fast if rapid else u)
+			var rapid:bool=k=="under" or k=="deck" or (civil and (k in CLOCK_FIELDS or k in OPTICAL_FIELDS)) or (across_layer and k in CLOUD_FIELDS) or (free_wind and (k=="wind" or k=="gust"))
+			var weight:=fast if rapid else u
+			if k=="sun" or k=="disc" or k=="lunar":
+				# Normalised lerp can collapse between opposing city meridians.
+				var before:Vector3=mix_state[k]
+				var after:Vector3=data[k]
+				mix_state[k]=before.slerp(after,weight).normalized()
+			else:
+				mix_state[k]=lerp(mix_state[k],data[k],weight)
 	mix_state.sun=mix_state.sun.normalized()
 	ice=mix_state.ice
 	wind=mix_state.wind
@@ -407,9 +398,10 @@ func apply(host,climate,dt:float,lights:bool,quiet:bool,eye:Vector3,photo:Dictio
 	env.fog_depth_end=lerpf(far_depth,34.,maxf(m.cloud,m.under))
 	env.fog_density=lerpf(lerpf(base_density,.815+.08*whiteout,squall),.96,maxf(m.cloud,m.under))
 	var mist:Color=m.edge.lerp(m.top,.2*m.above).lerp(m.ambient,.20*squall+.12*whiteout)
-	# Keep wind-blown crystals luminous in the middle distance without
-	# changing the geometric depth ramp, the haze switch or the far clip.
-	mist=mist.lerp(Color("b1aa9f"),.19*whiteout*m.phase)
+	# Cold extinction behind lamps. Keep near-field contrast and scene clipping.
+	var storm_air:=Color("7992ac").lerp(Color("3e5370"),m.phase)
+	mist=mist.lerp(storm_air,.30*squall)
+	mist=mist.lerp(Color("b4c6d6"),(.21-.11*m.phase)*whiteout)
 	mist=mist.lerp(Color("b3b5b6"),.29*m.milk*(1.-.59*m.phase))
 	env.fog_light_color=mist.lerp(Color("387687"),m.under)
 	if original_adjustment.is_empty(): original_adjustment={"on":env.adjustment_enabled,"sat":env.adjustment_saturation}

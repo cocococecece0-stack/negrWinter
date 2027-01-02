@@ -41,7 +41,7 @@ func _build_towers(ultra:bool):
 var mist:FogVolume
 var passage:=0
 var flow:=Vector2.ZERO
-var last_region:=""
+var bearing:=Vector2.RIGHT
 # Immutable and identical across Atlas and Expedition. Keep only the mipmapped
 # tile, never a scene, material, environment or noise generator.
 static var grain:Texture2D
@@ -67,10 +67,19 @@ func build(ultra:bool):
 		image.generate_mipmaps()
 		grain=ImageTexture.create_from_image(image)
 	var sphere:=SphereMesh.new()
-	sphere.radial_segments=32
-	sphere.rings=16
+	# Perspective-correct interpolation reconstructs a direction, not
+	# a curved mesh normal. The proxy has no visible silhouette.
+	sphere.radial_segments=12
+	sphere.rings=6
 	dome=_piece(sphere,SkyShader)
+	# The vertex shader discards translation and spans the far plane. The
+	# half-metre source sphere can be wholly behind a moving flight camera
+	# before its next process tick. Cull the proxy by its actual coverage.
+	dome.custom_aabb=AABB(Vector3.ONE*-64.,Vector3.ONE*128.)
+	dome.ignore_occlusion_culling=true
 	dome.material_override.set_shader_parameter("coastal_sky",COASTAL_SKY)
+	dome.material_override.set_shader_parameter("loft",RELIEF)
+	dome.material_override.set_shader_parameter("use_relief",true)
 	var sheet:=PlaneMesh.new()
 	sheet.size=Vector2.ONE*2400.
 	sheet.subdivide_width=96 if ultra else 56
@@ -104,8 +113,11 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	passage=next if highlands else 0
 	# Keep negative advection continuous across zero. Wrapping the common
 	# offset introduces a jump in the rotated, non-integer detail octaves.
-	if d.zone!=last_region:
-		last_region=d.zone
+	if l.wind.length_squared()>.04:
+		# Hold the last heading through calm air. Rotating instead of lerping
+		# components also handles a wind reversal without a zero vector.
+		var turn:=bearing.angle_to(l.wind)
+		bearing=bearing.rotated(turn*(1. if reset else 1.-exp(-dt*2.5))).normalized()
 	if not d.photo.token and not get_tree().paused:
 		flow+=l.wind*dt*.00054
 	dome.global_position=eye
@@ -130,7 +142,12 @@ func draw(d,cam:Camera3D,dt:float,reset:bool):
 	s.set_shader_parameter("moment",phase_time)
 	var pulse:float=m.pulse*(.10 if d.muted else 1.)
 	s.set_shader_parameter("front",Vector3(m.shelf,pulse,float(d.fx.hold)))
-	s.set_shader_parameter("bearing",l.wind.normalized() if l.wind.length_squared()>.002 else Vector2.RIGHT)
+	s.set_shader_parameter("bearing",bearing)
+	# Camera-local optical properties, not another precipitation controller.
+	var column:=Vector4(m.air.y,m.air.z,clampf(altitude/145.,-1.,1.),m.get("transit",0.))
+	s.set_shader_parameter("column",column)
+	if bank.visible:bank.material_override.set_shader_parameter("snow",m.air.z)
+	if towers.visible:volume.set_shader_parameter("weather_mix",Vector2(m.air.y,m.air.z))
 	s.set_shader_parameter("cirrus",.23+.77*m.air.x)
 	s.set_shader_parameter("star_gain",m.stars)
 	# The dome itself must also enter the cloud. Depth fog does not affect
