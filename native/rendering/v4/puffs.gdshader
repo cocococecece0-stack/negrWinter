@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_never,blend_mix,shadows_disabled;
 #include "res://assets/rendering_v4/accents.gdshaderinc"
 uniform vec2 rain_wind;
+uniform vec3 eye_speed;
 uniform vec3 sky_tint: source_color;
 uniform vec4 lamps[3];
 uniform vec3 colours[3];
@@ -25,11 +26,34 @@ void vertex() {
 		right*=1.66+.79*t;
 		up*=.294+.551*t;
 	} else if(puff.y==5.) {
-		// Keep a world-space exposure streak readable at mobile pixel pitch.
-		up=normalize(vec3(rain_wind.x*.115,-6.42,rain_wind.y*.115))*1.26;
-		right*=.096;
+		// A fixed exposure in seconds. Project relative velocity into the
+		// camera plane, retaining true perspective and depth testing.
+		float d=length(p-CAMERA_POSITION_WORLD);
+		vec3 relative=vec3(rain_wind.x*.41,-11.7,rain_wind.y*.41)-eye_speed;
+		vec2 projection=vec2(dot(relative,right),dot(relative,up));
+		float speed=length(projection);
+		vec2 axis=projection/max(.01,speed);
+		if(speed<.01)axis=vec2(0.,1.);
+		vec3 along=right*axis.x+up*axis.y;
+		vec3 across=right*axis.y-up*axis.x;
+		float px=2.*d/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
+		float width=max(extent,1.41*px);
+		float trail=min(d*.092,.014+speed*mix(.008,.015,smoothstep(.007,.015,extent)));
+		puff.w*=smoothstep(.68,1.49,d)*sqrt(extent/width);
+		up=along*max(width,trail);
+		right=across*width;
+		extent=1.;
+	} else if(puff.y==6.) {
+		float d=length(p-CAMERA_POSITION_WORLD);
+		float wobble=sin(puff.x*6.3+float(INSTANCE_ID)*2.77);
+		extent=min(extent,d*.025);
+		right*=1.04+.22*wobble;
+		up*=.84-.17*wobble;
+		puff.w*=smoothstep(.68,1.38,d);
 	} else if(puff.y==7. || puff.y==8.) {
-		up*=1.048;
+		float d=length(p-CAMERA_POSITION_WORLD);
+		extent=min(extent,d*.012);
+		up*=1.12;
 	} else if(puff.y==4.) {
 		up*=.36;
 		right*=1.5;
@@ -52,7 +76,10 @@ void fragment(){
 		mist=(1.-smoothstep(.10,.95,abs(uv.x)))*(1.-smoothstep(.39,1.,abs(uv.y)));
 		ALBEDO=mix(sky_tint,vec3(.735,.78,.805),.59)+spill;
 	}
-	if(puff.y==6.) ALBEDO=mix(sky_tint,vec3(.885,.893,.917),.78)+spill;
+	if(puff.y==6.) {
+		mist=1.-smoothstep(.12,.96,dot(uv,uv)+.12*uv.x*uv.y);
+		ALBEDO=mix(sky_tint,vec3(.885,.893,.917),.78)+spill;
+	}
 	if(puff.y==8.) ALBEDO=vec3(.69,.758,.88)+spill+.4*smoothstep(.2,.9,uv.y-uv.x);
 	if(puff.y==7.) {
 		vec4 lens=lens_sample(uv,mix(sky_tint,vec3(.76,.827,.9),.6)+spill);

@@ -19,7 +19,7 @@ void vertex() {
 	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x*(span/.027);
 	world = origin + width + vec3(-world_wind.x*.0293,1.,-world_wind.y*.0293)*VERTEX.y*(.54+.49*seed);
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
-	opacity = (.51+.21*seed)*(width_m/span)*smoothstep(1.15,3.4,d)*(1.-smoothstep(9.,17.,d));
+	opacity = (.51+.21*seed)*(width_m/span)*smoothstep(3.18,4.57,d)*(1.-smoothstep(9.,17.,d));
 }
 void fragment() {
 	if (world.y < -0.085) discard;

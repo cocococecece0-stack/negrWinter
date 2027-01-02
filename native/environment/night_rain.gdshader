@@ -11,7 +11,7 @@ void vertex() {
 	vec3 fall = vec3(-world_wind.x*.031,1.,-world_wind.y*.031);
 	site = p + INV_VIEW_MATRIX[0].xyz*VERTEX.x*span + fall*VERTEX.y*(.12+seed*.13);
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(site,1.);
-	coverage = (.0029+.0022*seed)/span*smoothstep(.6,1.7,d)*(1.-smoothstep(9.,16.,d));
+	coverage = (.0029+.0022*seed)/span*smoothstep(3.18,4.57,d)*(1.-smoothstep(9.,16.,d));
 }
 void fragment() {
 	float side = abs(mod(site.x+50.,100.)-50.);

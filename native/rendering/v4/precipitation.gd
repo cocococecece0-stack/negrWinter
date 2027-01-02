@@ -10,6 +10,11 @@ var release:=0.
 var suspended:=false
 var previous:=Vector3.INF
 var ground:=Vector4.ZERO
+var flakes:=Vector3.ZERO
+var floor_at:=Vector3.INF
+var roof_a:=AABB()
+var roof_b:=AABB()
+var roof_tick:=0
 var probe_delay:=0.
 var probe:=PhysicsRayQueryParameters3D.new()
 var softness:=0.
@@ -70,20 +75,61 @@ func clear_field():
 	previous=Vector3.INF
 	probe_delay=0.
 	ground=Vector4.ZERO
+	floor_at=Vector3.INF
+	roof_a=AABB()
+	roof_b=AABB()
+	roof_tick=0
+	drops=Vector3.ZERO
+	flakes=Vector3.ZERO
+	bearing=Vector3.ZERO
+	turbulence=0.
 	release=0.
 	softness=0.
 	suspended=false
 	travel=Vector3.ZERO
 
+func sheltered(pos:Vector3)->bool:
+	if ground.y>.7 and floor_at.distance_squared_to(pos)<30. and ground.x*pos.x+ground.y*pos.y+ground.z*pos.z+ground.w<.035:
+		return true
+	return roof_a.has_point(pos) or roof_b.has_point(pos)
+
+# Cache the last two actual overhangs on the approach, shared by both
+# layers. Box corners must be in chart space, never in vehicle-local space.
+func _shelter(space:PhysicsDirectSpaceState3D):
+	var cam:=get_viewport().get_camera_3d()
+	if not cam:return
+	var lateral:=float((roof_tick%3)-1)*2.4
+	roof_tick+=1
+	probe.from=global_position-cam.global_basis.z*4.+cam.global_basis.x*lateral
+	probe.from.y=global_position.y-.17
+	probe.to=probe.from+Vector3.UP*9.
+	query_count+=1
+	var hit:=space.intersect_ray(probe)
+	if hit.is_empty():return
+	var body:=hit.collider as CollisionObject3D
+	if not body or body is not StaticBody3D:return
+	var part:=body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
+	if not part or part.shape is not BoxShape3D:return
+	var size:Vector3=part.shape.size
+	if size.y>2.5 or minf(size.x,size.z)<.52:return
+	var box:=part.global_transform*AABB(-size*.5,size)
+	box.position.y-=4.2
+	box.size.y+=4.2
+	if roof_a!=box:
+		roof_b=roof_a
+		roof_a=box
+
 func _physics_process(dt:float):
-	# A local tangent supports the splash skirt and drift at the road.
-	# Nothing spawns on an assumed y=0 plane over the chasm or in flight.
+	# Tangent only clips nearby air. SurfaceSpray owns all impacts.
 	probe_delay-=dt
 	if not visible or probe_delay>0.:return
 	probe_delay=.13
 	probe.from=global_position
 	probe.to=probe.from+Vector3.DOWN*5.4
-	var hit:=get_world_3d().direct_space_state.intersect_ray(probe)
+	var space:=get_world_3d().direct_space_state
+	var hit:=space.intersect_ray(probe)
+	floor_at=global_position
+	_shelter(space)
 	query_count+=1
 	ground=Vector4.ZERO
 	if not hit.is_empty() and hit.normal.y>.81:
@@ -101,6 +147,9 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 	ceiling=(aboard and car.coach.covered) or (d.climate!=null and (d.climate.canopy.blocked or d.climate.indoors))
 	# Enclosed train/room views retain the existing exterior-window
 	# emitter. A car uses a conservative exclusion radius outside its glass.
+	if d.climate:
+		d.climate.spray.front_sample(rain,snow,m.gust,enabled and not d.fx.hold and m.above<.93 and m.under<=.2)
+		d.climate.showers.front_sample(rain,snow,enabled and not ceiling and m.above<.97 and m.under<=.2,cabin)
 	if not enabled or amount<.014 or ceiling or m.under>.2:
 		if visible:clear_field()
 		return
@@ -123,11 +172,16 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 		if not closed:
 			turbulence+=step
 			var draft:Vector2=d.light.wind
-			var speed:=lerpf(10.+7.*rain,1.18+1.67*snow,snow/maxf(.001,rain+snow))
-			bearing=Vector3(draft.x,0.,draft.y)*lerpf(.72,.89,snow)*(1.+.22*m.gust)
-			bearing.y=lerpf(-speed,3.6,lift)
-			bearing*=smoothstep(.0,.127,1.-release)
-			drops+=bearing*step
+			# Liquid and powder have separate integrals. A change in the
+			# sleet ratio must not rescale the preceding minutes of travel.
+			var gust:float=1.+.22*m.gust
+			var liquid:=Vector3(draft.x*.54*gust,-(8.7+5.1*rain),draft.y*.54*gust)
+			var powder:=Vector3(draft.x*.73*gust,-(1.35+.64*snow),draft.y*.73*gust)
+			liquid.y=lerpf(liquid.y,3.6,lift)
+			liquid*=smoothstep(0.,.127,1.-release)
+			bearing=liquid.lerp(powder,snow/maxf(.001,rain+snow))
+			drops+=liquid*step
+			flakes+=powder*step
 	previous=eye
 	suspended=closed
 	var mat:ShaderMaterial=material_override
@@ -145,7 +199,12 @@ func sync(d,cam:Camera3D,dt:float,enabled:bool):
 	mat.set_shader_parameter("glazing",glazing)
 	mat.set_shader_parameter("air",Vector4(rain,snow,amount,m.gust))
 	mat.set_shader_parameter("phase",Vector4(drops.x,drops.y,drops.z,turbulence))
-	mat.set_shader_parameter("velocity",bearing-travel.limit_length(42.))
+	mat.set_shader_parameter("flake_phase",flakes)
+	mat.set_shader_parameter("velocity",bearing)
+	mat.set_shader_parameter("motion",travel.limit_length(46.))
+	mat.set_shader_parameter("cover_a",Vector4(roof_a.position.x,roof_a.position.z,roof_a.end.x,roof_a.end.z))
+	mat.set_shader_parameter("cover_b",Vector4(roof_b.position.x,roof_b.position.z,roof_b.end.x,roof_b.end.z))
+	mat.set_shader_parameter("lips",Vector4(roof_a.position.y,roof_a.end.y,roof_b.position.y,roof_b.end.y))
 	mat.set_shader_parameter("ground",ground)
 	mat.set_shader_parameter("frame",Vector4(3.35 if cabin else (.98 if aboard else .46),softness,release,m.hail))
 	mat.set_shader_parameter("tint",m.ambient)

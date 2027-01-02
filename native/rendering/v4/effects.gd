@@ -24,6 +24,12 @@ var breath:=0.
 var tail:=0.
 var front:=0.
 var counter:=0
+# Successful foreground births only (unlike counter, which includes rejected candidates).
+var emitted:=0
+var hover:=0.
+var cabin_radius:=0.
+var eye_speed:=Vector3.ZERO
+var drop_life:=PackedFloat32Array()
 var old_eye:=Vector3.INF
 var stream:=0
 var hold:=false
@@ -32,7 +38,6 @@ var release_time:=0.
 var origin:=Vector3.ZERO
 var drift_time:=0.
 var dash:=SpotLight3D.new()
-var mist_clock:=0.
 var diverted:=0
 var pillars=preload("../wave4/vfx/fixtures.gd").new()
 
@@ -121,6 +126,7 @@ func build(quality):
 	positions.resize(limit)
 	momentum.resize(limit)
 	particles.resize(limit)
+	drop_life.resize(limit)
 	# Transform rows followed by four custom channels. The basis never changes.
 	stream_data.resize(limit*16)
 	for i in limit:
@@ -138,6 +144,10 @@ func stop_all():
 	active=0
 	cursor=0
 	counter=0
+	emitted=0
+	hover=0.
+	eye_speed=Vector3.ZERO
+	old_eye=Vector3.INF
 	free_at=0
 	breath=0.
 	tail=0.
@@ -145,7 +155,6 @@ func stop_all():
 	stream=0
 	hold=false
 	release_time=0.
-	mist_clock=0.
 	diverted=0
 	visible_drops=0
 
@@ -191,24 +200,67 @@ func _outside(d,point:Vector3,eye:Vector3)->bool:
 		if lease.get("inside",false) and not lease.has("sample"):return false
 	return true
 
+func _seed_drop(d,cam:Camera3D,eye:Vector3,wind:Vector2,snow:float,rain:float,window:bool):
+	# Aim a ballistic trajectory through a frustum sample, not at a fixed
+	# screen row. Only the initial position anticipates camera translation.
+	counter+=1
+	var mass:=fposmod(.5698403*counter+.37,1.)
+	var flake:=fposmod(.43857*counter,1.)<snow/maxf(.001,rain+snow)
+	var hail:bool=d.light.mix_state.hail>.19 and counter%3!=0
+	if hail: flake=false
+	var kind:=8 if hail else (6 if flake else 5)
+	var span:=lerpf(2.1,8.6,fposmod(.75487767*counter,1.))
+	if window:span+=9.
+	elif cabin_radius>0.:span+=2.7
+	var reach:=tan(deg_to_rad(cam.fov)*.5)*span
+	var x:=2.*fposmod(.61803399*counter,1.)-1.
+	var y:=2.*fposmod(.328173*counter,1.)-1.
+	var target:=eye+cam.global_basis*Vector3(x*reach*1.61,y*reach*.74,-span)
+	var fall:=lerpf(1.05,2.55,mass) if flake else lerpf(8.6,14.9,mass)*(.73+.27*rain)
+	if hail:fall=16.2
+	var v:=Vector3(wind.x,0.,wind.y)*lerpf(.57,.35,mass)
+	v.y=-fall
+	var life:=lerpf(1.23,.81,mass) if flake else lerpf(.58,.36,mass)
+	var at:=target+(eye_speed-v)*life*lerpf(.32,.60,fposmod(counter*.21737,1.))
+	if window and not _outside(d,at,eye):return
+	if d.climate and d.climate.canopy.dry(target):return
+	if d.precipitation.sheltered(target):return
+	# Leave the shared pool's breath, steam and wheel spray intact.
+	for attempt in limit:
+		if particles[cursor].w==0.:break
+		cursor=(cursor+1)%limit
+	if particles[cursor].w>0.:return
+	var diameter:=lerpf(.013,.034,mass) if flake else lerpf(.008,.014,mass)
+	if hail:diameter=.021
+	drop_life[cursor]=life
+	spawn(at,v,kind,diameter,.81 if flake else .63)
+	emitted+=1
+
 func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 	var eye:=cam.global_position
-	if old_eye.is_finite() and old_eye.distance_squared_to(eye)>32.*32.:
+	if not old_eye.is_finite() or old_eye.distance_squared_to(eye)>32.*32.:
 		particles.fill(Vector4.ZERO)
+		eye_speed=Vector3.ZERO
+		front=0.
+	elif dt>0.:
+		eye_speed=eye_speed.lerp(((eye-old_eye)/dt).limit_length(46.),1.-exp(-dt*14.))
 	old_eye=eye
+	if not hold:hover+=dt
 	var car=d.library.car
 	var driving:bool=is_instance_valid(car) and car.is_inside_tree() and car.occupied
 	var cold:bool=d.light.mix_state.temp<1.
-	var outdoor:bool=not d.climate or not d.climate.canopy.blocked
+	var outdoor:bool=not d.climate or not (d.climate.canopy.blocked or d.climate.indoors)
 	var window:bool=not outdoor and d.climate and not d.climate.canopy.cabin
-	if driving and car.cockpit:
-		outdoor=not car.coach.covered
+	cabin_radius=3.05 if driving and car.cockpit else 0.
+	if driving:
+		outdoor=outdoor and not car.coach.covered
 		window=false
 	# Drops are rendered behind the external wall by ordinary depth testing.
 	# Reject positions in a room. No second viewport, camera or screen overlay.
-	if not outdoor:
+	if not outdoor or cabin_radius>0.:
 		for i in limit:
-			if particles[i].y in [5.,6.,7.,8.] and (not window or not _outside(d,positions[i],eye)):
+			if particles[i].y not in [5.,6.,7.,8.,10.]:continue
+			if (not outdoor and (not window or not _outside(d,positions[i],eye))) or positions[i].distance_squared_to(eye)<cabin_radius*cabin_radius:
 				particles[i]=Vector4.ZERO
 	breath-=dt
 	tail-=dt
@@ -247,7 +299,7 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		diverted=0
 		for j in limit:
 			if particles[j].y==5. and particles[j].w>0.:
-				particles[j]=Vector4(.18,7,.029+fposmod(.019*j,.023),.90)
+				particles[j]=Vector4(.18,7,.006+fposmod(.00719*j,.008),.86)
 				momentum[j]=Vector3.ZERO
 				caught+=1
 		var goal:=mini(limit-8,roundi(lerpf(16.,32.,air.y)))
@@ -257,12 +309,12 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 				if extra==0:break
 				if particles[j].w>0.:continue
 				extra-=1
-				var z:=1.3+fposmod(.618034*j,1.)*5.9
+				var z:=maxf(1.15,cabin_radius+.38)+fposmod(.618034*j,1.)*5.9
 				positions[j]=eye+cam.global_basis*Vector3((fposmod(.754877*j+.35,1.)-.5)*z*1.93,(fposmod(.537378*j+.14,1.)-.5)*z*.98,-z)
-				particles[j]=Vector4(.18,7,.029+fposmod(.019*j,.023),.90)
+				particles[j]=Vector4(.18,7,.006+fposmod(.00719*j,.008),.86)
 				momentum[j]=Vector3.ZERO
 		if d.omit!="effects": start("inspect",origin,origin)
-	if hold and (not freeze or not outdoor or eye.distance_squared_to(origin)>144.):
+	if hold and (not freeze or not outdoor or air.y<.01):
 		hold=false
 		release_time=.94
 		if d.omit!="effects": start("release",origin,origin)
@@ -270,15 +322,12 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 	if not outdoor and not window: return
 	var rain:float=air.y
 	var snow:float=air.z
-	if d.climate:
-		# Native subpixel drops fade against the night backdrop. In a
-		# heavy open-air shower, reuse more of the *existing* near pool.
-		# No new emitter, particles, draw calls or indoor exceptions.
-		var near_share:=lerpf(.34,.76,smoothstep(.60,.96,rain))
-		rain=maxf(rain*(.79 if window else near_share),rain-d.climate.rainfall)
-		snow=maxf(snow*(.79 if window else .0),snow-d.climate.snowfall)
-		if driving and car.cockpit and not car.coach.covered: snow=maxf(snow,m.air.z*.91)
-	else: rain*=1.-m.above
+	# Front values are already blended. Do not subtract the separate city
+	# reservoir (often another weather entirely in a forecast or on rewind).
+	var exposure:float=(.67 if window else 1.)*(1.-smoothstep(.02,.91,m.above))
+	if m.under>.2:exposure=0.
+	rain*=exposure
+	snow*=exposure
 	drift_time-=dt
 	if drift_time<0.:
 		if outdoor and m.fireflies>.09:
@@ -293,33 +342,20 @@ func _weather(dt:float,d,cam:Camera3D,air:Vector4):
 		if outdoor and d.light.chosen=="blizzard" and m.air.z>.07:
 			spawn(eye-cam.global_basis.z*4.-Vector3.UP*1.16,Vector3(d.light.wind.x*.21,.04,d.light.wind.y*.21),1,1.34,.139)
 		drift_time=.18
-	# A wind-carried curtain at street distance. Lease the same local
-	# particles and never put spray inside a cabin or behind a closed door.
-	mist_clock-=dt
-	if outdoor and not driving and mist_clock<0. and air.y>.72 and eye.y<16.:
-		mist_clock=.164
-		var veil:Vector3=eye-cam.global_basis.z*(6.+3.*sin(counter*1.754))+cam.global_basis.x*(4.7*sin(counter*.754))
-		veil.y=eye.y-1.18+.17*sin(counter*1.42)
-		spawn(veil,Vector3(d.light.wind.x*.37,.48,d.light.wind.y*.37),10,1.95,.132*air.y)
-	front+=maxf(maxf(rain,snow),m.hail)*dt*float(limit)*.81
-	while front>1.:
+	# The field owns the distant curtain. Spend the same foreground slots
+	# on individual drops. Integrate births per second, including fractions.
+	var amount:=maxf(rain,snow)
+	if amount<.014:
+		front=0.
+		return
+	var fraction:=snow/maxf(.001,snow+rain)
+	var frequency:=lerpf(1.62,.727,fraction)
+	var skim:float=d.light.mix_state.gust
+	var wind:Vector2=d.light.wind*(.86+.24*skim)
+	front+=amount*dt*float(limit)*frequency
+	while front>=1.:
 		front-=1.
-		counter+=1
-		var side:=fposmod(.618034*counter,1.)-.5
-		var z:=1.4+fposmod(.754877*counter,1.)*6.
-		var seated:bool=driving and car.cockpit
-		if window:z+=10.
-		if seated: z+=clampf(absf(car.velocity)*.45,1.,11.)
-		var p:=eye+cam.global_basis*Vector3(side*z*1.83,1.42+sin(counter*2.4)*.58,-z)
-		if window and not _outside(d,p,eye):continue
-		var v:=Vector3(d.light.wind.x*.115,-6.42 if rain>snow else -1.87,d.light.wind.y*.115)
-		if seated:
-			p.y=eye.y+(.4+sin(counter*2.4)*1.38)
-			if snow>rain: v+=cam.global_basis.x*1.7
-			if d.light.chosen=="blizzard": snow=1.
-		if m.hail>.19 and counter%3:
-			spawn(p,v*1.57,8,.047,.73)
-		else: spawn(p,v,5 if rain>snow else 6,.171 if rain>snow else (.096 if seated else .048),.68 if seated else .51)
+		_seed_drop(d,cam,eye,wind,snow,rain,window)
 
 func advance(dt:float,d):
 	_instrument_light(d,dt)
@@ -348,6 +384,7 @@ func advance(dt:float,d):
 	if dust.visible or front>0. or hold:
 		var mat:ShaderMaterial=dust.material_override
 		mat.set_shader_parameter("rain_wind",d.light.wind)
+		mat.set_shader_parameter("eye_speed",eye_speed)
 		mat.set_shader_parameter("sky_tint",d.light.mix_state.ambient)
 		mat.set_shader_parameter("lamps",d.library.sockets)
 		mat.set_shader_parameter("colours",d.library.spectra)
@@ -372,13 +409,21 @@ func advance(dt:float,d):
 				q.x+=dt*.58
 				momentum[i]=Vector3(d.light.wind.x*.063,lerpf(-5.2,3.05,rise),d.light.wind.y*.063)*smoothstep(0.,.127,.94-release_time)
 		else:
-			q.x+=dt*(2.2 if q.y==5. else (.59 if q.y==6. else 1.43))
+			if q.y in [5.,6.,8.]:
+				q.x+=dt/maxf(.1,drop_life[i])
+				if q.y==6.:
+					# Fine powder couples to wind faster than heavy wet flakes.
+					var a:=hover*(1.65+q.z*29.)+float(i)*2.4
+					var wind:Vector2=d.light.wind*(.46+.31*d.light.mix_state.gust)
+					var drift:=wind+Vector2(sin(a),cos(.73*a))*(.39+q.z*13.)
+					momentum[i]=momentum[i].lerp(Vector3(drift.x,-(.31+q.z*65.)+.28*cos(a),drift.y),1.-exp(-dt*3.9))
+			else:q.x+=dt*1.43
 		if q.x>=1.:
 			particles[i]=Vector4.ZERO
 			continue
 		if q.y==3.: momentum[i].y-=dt*3.42
 		positions[i]+=momentum[i]*dt
-		if q.y in [5.,6.,8.] and eye.distance_squared_to(positions[i])<1.96:
+		if q.y in [5.,6.,7.,8.] and (eye.distance_squared_to(positions[i])<maxf(.46,cabin_radius*cabin_radius) or d.precipitation.sheltered(positions[i]) or (not hold and d.climate and d.climate.canopy.blocked and not _outside(d,positions[i],eye))):
 			particles[i]=Vector4.ZERO
 			continue
 		particles[i]=q
