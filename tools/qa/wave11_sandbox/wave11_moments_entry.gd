@@ -147,11 +147,11 @@ func guide(id:String):
 		return
 	print("REVERSED ",id," twice")
 
-func run():
+func open_world()->bool:
 	if not OS.is_debug_build() or not "--disposable" in OS.get_cmdline_user_args() or not OS.get_environment("XDG_DATA_HOME").contains("w4-fixture-"):
 		quit(2)
-		return
-	if not await boot(true): return
+		return false
+	if not await boot(true): return false
 	bind_field()
 	slot=field.save_slot
 	field.mission._set_stage(3)
@@ -159,6 +159,10 @@ func run():
 	field.get_node("MissionHUD").explore()
 	city.signals=255
 	field.world.progress.merge({"relays":255,"aurelia_stage":3,"aurelia_ending":"send","xinhai_canal":3,"xinhai_grid":7,"noctis_seals":4,"noctis_streets":7,"noctis_imprint":3,"noctis_belfry":7},true)
+	return true
+
+func run():
+	if not await open_world(): return
 	assert(city.travel(0))
 	await ticks(hz/2)
 	var commuter=contacts.crowd.get_child(0)
