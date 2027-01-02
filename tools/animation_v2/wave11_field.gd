@@ -78,6 +78,18 @@ func raster(label:String):
 		assert(actor_id==v.body.actor.get_instance_id() and v.body.actor.rig.get_bone_count()==69)
 		assert(v.body.outfit==outfit and v.body.lower and p.viewmodel.arms[1].has_node("SleeveRight"))
 		frame("wear")
+		if args.has("--qualify11"):
+			var lower:WeakRef=weakref(v.body.lower)
+			var geometry:int=v.body.actor.rig.get_child_count()
+			for r in 5:
+				assert(v.wardrobe(outfit))
+				assert(lower.get_ref()==v.body.lower and v.body.actor.rig.get_child_count()==geometry)
+			assert(not v.wardrobe("unknown11") and lower.get_ref()==v.body.lower)
+			# UI may stage slot changes before handing them to the wearer.
+			v.body.slots={"gloves":"gloves1","scarf":"scarf1"}
+			assert(v.wardrobe(outfit,v.body.slots))
+			assert(lower.get_ref()==null and v.body.actor.get_instance_id()==actor_id)
+			assert(v.wardrobe(outfit))
 	assert(v.wardrobe(""))
 	# Short runs and abrupt releases at different points in the swing.
 	for k in 5:
