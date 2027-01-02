@@ -30,6 +30,12 @@ func go():
 			await wait(2)
 			key(KEY_V,false)
 			assert(p.flight.enabled)
+			if not "--low-flight" in args:
+				key(KEY_SPACE,true)
+				await wait(5*hz)
+				key(KEY_SPACE,false)
+				await wait(hz)
+				assert(p.flight.enabled)
 	var weather:="blizzard" if "blizzard" in args else "storm"
 	r.present(15.,weather,true)
 	await wait(hz)

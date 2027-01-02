@@ -2,8 +2,11 @@ extends "res://tools/m1/qualify.gd"
 ## Fixed expedition fixtures, never a player's profile. Select lenses by name.
 ## --pixels draws the live viewport twice at one tick for a coverage proxy.
 const SHOTS = {
-	"bread":[0,Vector3(7,1.68,2.75),Vector3(13,1.52,-3.3)],
+	"bread":[0,Vector3(3.8,1.68,-4.3),Vector3(8.5,1.58,-4.)],
+	"porch":[0,Vector3(-.65,1.68,-.6),Vector3(8.5,1.58,-4.)],
+	"spruce":[0,Vector3(7,1.68,2.75),Vector3(13,1.52,-3.3)],
 	"pier":[8,Vector3(6955,1.65,304.5),Vector3(6912,.36,301)],
+	"bank":[9,Vector3(12044,1.71,13.5),Vector3(12073,1.1,2.4)],
 	"canal":[9,Vector3(12049,2.1,56),Vector3(12049,3,-26)],
 	"market":[10,Vector3(16001,2,4),Vector3(16000,8,37)]
 }
@@ -23,6 +26,7 @@ func go():
 	for node in [p.viewmodel,d.get_node("MissionHUD"),d.get_node("TouchControls")]: node.hide()
 	for location in SHOTS:
 		if not ("--all" in args or location in args): continue
+		if location in ["spruce","porch","canal"] and not location in args: continue
 		var v:Array=SHOTS[location]
 		if d.districts.district!=v[0]:
 			assert(d.districts.travel(v[0]))
@@ -93,6 +97,8 @@ func profile(location:String):
 		var probes:int=field.query_count
 		var spray=r.climate.spray
 		var hits:int=spray.totals.x
+		var births=int(fx.emitted) if "emitted" in fx else 0
+		var contacts=int(spray.impacts) if "impacts" in spray else 0
 		for frame in hz:
 			var before:int=fx.counter
 			await physics_frame
@@ -126,7 +132,10 @@ func profile(location:String):
 			"peak":peak,"frustum":inside,"attempts":spawned,"velocity":speed/maxi(1,alive),"field":count,
 			"gpu":gpu,"cover":c.canopy.blocked,"held":fx.hold,"air":str(r.light.mix_state.air),"bearing":str(field.bearing),
 			"probes":field.query_count-probes,"splash":spray.totals.x-hits,"step_us":float(elapsed)/hz}
-		if "--pixels" in args: pixels(row,shown)
+		if "emitted" in fx:row.emitted=fx.emitted-births
+		if "impacts" in spray:row.impacts=spray.impacts-contacts
+		var pair:bool=location=="bread" or (location=="bank" and preset in ["storm","frozen"]) or (location=="pier" and preset=="storm") or (location=="market" and preset=="snow")
+		if "--pixels" in args and (pair or not "--review" in args): pixels(row,shown)
 		print("WX ",JSON.stringify(row))
 		checks+=1
 		if preset=="frozen":
