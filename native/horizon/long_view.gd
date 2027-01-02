@@ -14,6 +14,9 @@ var active_pages: Array[Vector3i] = []
 var row_template := PackedFloat32Array()
 
 func prefetch():
+	# The dummy RenderingServer has no render thread. Avoid concurrent
+	# mesh RID initialization with the transitioning city's scene loads.
+	if DisplayServer.get_name()=="headless":return
 	if not requested and not group:
 		requested = ResourceLoader.load_threaded_request(RELIEF)==OK
 
