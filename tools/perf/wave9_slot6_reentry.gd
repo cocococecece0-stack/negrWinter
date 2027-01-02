@@ -39,7 +39,13 @@ func visit():
 	current_scene.return_to_city()
 	if not await wait_for(func():return settled(ATLAS) and current_scene.ready_to_play):return false
 	for i in 12:await physics_frame
-	check(root.get_camera_3d()==current_scene.cam,"Atlas camera")
+	# MotionV2 renders through the collision-safe proxy. Verify this scene's
+	# live owner and its original camera, including the post-return lens.
+	var motion=current_scene.get_node("MotionV2")
+	var lens:Camera3D=root.get_camera_3d()
+	check(motion.game==current_scene and motion.safety.original==current_scene.cam
+		and lens==motion.safety.proxy and lens.current and lens.global_transform.is_finite()
+		and is_equal_approx(lens.fov,current_scene.cam.fov),"Atlas camera")
 	stage("return_atlas")
 	return true
 

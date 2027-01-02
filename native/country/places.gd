@@ -178,7 +178,7 @@ func use() -> bool:
 	scene.world.progress[key]=not scene.world.progress.get(key,false)
 	if key=="echo_v1" and scene.world.progress[key]:
 		var voice:=AudioStreamPlayer3D.new()
-		voice.stream=load("res://assets/transport/door.ogg")
+		voice.stream=preload("res://native/core/packs/district.gd").door()
 		voice.pitch_scale=.63
 		voice.finished.connect(voice.queue_free)
 		live[selected].add_child(voice)

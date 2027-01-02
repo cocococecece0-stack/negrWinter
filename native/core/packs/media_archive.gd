@@ -1,6 +1,8 @@
 extends RefCounted
 ## Godot 4.7 standalone PCK v4, signed as a whole by Catalog + Transfer.
-## V2 stays private. Only the strict v3 texture pair can reach PackedData.
+## V2 stays private. Only the v3/v4 application allowlists can reach PackedData.
+const District=preload("district.gd")
+var allowed:Dictionary={}
 const Plates=preload("plates.gd")
 var plate:=""
 var mobile:=false
@@ -15,8 +17,11 @@ var remaining:int
 var entries:Dictionary = {}
 var prefix:String
 
-func begin(file:String, id:String,texture_only:=false,ios:=false) -> bool:
+func begin(file:String, id:String,texture_only:=false,ios:=false,district:=false) -> bool:
 	entries.clear()
+	var files:=District.groups(true) if district else {}
+	if district and (texture_only or not files.has(id)):return false
+	allowed=files[id] if district else {}
 	plate=id if texture_only else ""
 	mobile=ios
 	source = FileAccess.open(file, FileAccess.READ)
@@ -26,13 +31,14 @@ func begin(file:String, id:String,texture_only:=false,ios:=false) -> bool:
 	for field in ["major","minor","patch"]:
 		if source.get_32() != engine[field]: return false
 	var flags:=source.get_32()
-	if flags not in [0,2] or (texture_only and flags!=2):return false
+	if flags not in [0,2] or ((texture_only or district) and flags!=2):return false
 	start = source.get_64()
 	directory = source.get_64()
 	if start < 104 or directory <= start or directory > source.get_length()-4: return false
 	source.seek(directory)
 	remaining = source.get_32()
 	if texture_only and (remaining!=1 or source.get_length()>Plates.MAX_SIZE):return false
+	if district and (remaining!=allowed.size() or source.get_length()>District.limit(id)):return false
 	path = file
 	prefix = "media/" + id + "/"
 	return remaining > 0 and remaining <= ENTRY_MAX
@@ -48,6 +54,10 @@ func step() -> bool:
 			var exact:PackedByteArray=(prefix+Plates.NAMES[plate]).to_ascii_buffer()
 			exact.resize((exact.size()+3)&~3)
 			if raw!=exact:return false
+		if allowed:
+			var padded := raw.get_string_from_ascii().to_ascii_buffer()
+			padded.resize((padded.size()+3)&~3)
+			if raw!=padded:return false
 		while raw.size() and raw[-1] == 0: raw.resize(raw.size()-1)
 		for ch in raw:
 			if not ((ch >= 97 and ch <= 122) or (ch >= 48 and ch <= 57) or ch in [45,46,47,95]): return false
@@ -56,7 +66,8 @@ func step() -> bool:
 		key = key.trim_prefix(prefix)
 		if key.contains("/") or key.count(".") != 1 or key.begins_with(".") or entries.has(key): return false
 		var ext := key.get_extension()
-		if not plate and ext not in ["png","ogg"]:return false
+		if allowed and not allowed.has(key):return false
+		if not allowed and not plate and ext not in ["png","ogg"]:return false
 		var offset := source.get_64()
 		var length := source.get_64()
 		source.get_buffer(16) # Legacy index field. Integrity comes from the signed blob.
@@ -64,7 +75,11 @@ func step() -> bool:
 		if offset > directory-start-length: return false
 		var next := source.get_position()
 		source.seek(start+offset)
-		if plate:
+		if allowed:
+			for span:Vector2i in entries.values():
+				if start+offset<span.x+span.y and start+offset+length>span.x:return false
+			if not District.valid(source,key,length,mobile):return false
+		elif plate:
 			if not Plates.valid(source,plate,length,mobile):return false
 		elif ext == "png":
 			if source.get_buffer(16).hex_encode() != "89504e470d0a1a0a0000000d49484452": return false
@@ -78,6 +93,7 @@ func step() -> bool:
 		entries[key] = Vector2i(start+offset,length)
 		remaining -= 1
 	if remaining == 0:
+		if allowed and source.get_position()!=source.get_length():return false
 		source.close()
 		source = null
 	return true

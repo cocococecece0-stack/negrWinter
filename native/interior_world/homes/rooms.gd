@@ -271,11 +271,7 @@ static func gramophone(r,m:M,radio:bool):
 # traffic callbacks, engine loop or garage ledger row. See assets/transport/README.md.
 static func parked(r):
 	var tier:="mobile" if preload("res://native/morozov_visual_profile.gd").mobile() else "pc"
-	var instance:Node=load("res://assets/transport/service_%s.glb"%tier).instantiate()
-	var body:=instance as MeshInstance3D
-	if not body: body=instance.find_children("*","MeshInstance3D",true,false)[0]
-	var van:=M.place(r,body.mesh,"OvernightService",0.)
-	instance.free()
+	var van:=M.place(r,preload("res://native/core/packs/district.gd").service(tier),"OvernightService",0.)
 	var finish:=ShaderMaterial.new()
 	finish.shader=preload("res://native/transport/service.gdshader")
 	finish.set_shader_parameter("panel",load("res://assets/transport/service.png"))

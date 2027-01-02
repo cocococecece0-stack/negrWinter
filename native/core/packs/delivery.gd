@@ -100,10 +100,18 @@ func _process(_dt):
 		if store.state!="verify" or Time.get_ticks_usec()>=until: break
 		store.tick()
 	if store.state=="staged": store.publish_for_restart()
+	if store.state=="active" and store.candidate.get("district",false):
+		if not preload("district.gd").activate(store):
+			store.error="mount"
+			store.state="failed"
 	_emit()
 	if store.state not in ["verify","queued","downloading"]:
 		_close()
 		set_process(false)
+
+# Override only in the editor fixture to trust a loopback test CA.
+func _connect_origin(client:HTTPClient,host:String)->Error:
+	return client.connect_to_host(host,443,TLSOptions.client())
 
 func _poll(t):
 	if Time.get_ticks_msec()>t.deadline:
@@ -115,7 +123,7 @@ func _poll(t):
 		epoch=t.token
 		http=HTTPClient.new()
 		http.read_chunk_size=t.CHUNK
-		if http.connect_to_host(t.row.host,443,TLSOptions.client())!=OK:
+		if _connect_origin(http,t.row.host)!=OK:
 			t.fail("connect")
 			return
 		keep=DisplayServer.screen_is_kept_on()

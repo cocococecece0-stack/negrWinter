@@ -15,6 +15,7 @@ var token:=0
 var hasher:HashingContext
 var space_probe:Callable
 var restarted:=false
+var repairable:=false
 var deadline:=0
 
 func _close():
@@ -42,7 +43,7 @@ func _length(p:String) -> int:
 	var f:=FileAccess.open(p,FileAccess.READ)
 	return f.get_length() if f else 0
 
-func queue(root:String,verified:Dictionary) -> bool:
+func queue(root:String,verified:Dictionary, repair:=false) -> bool:
 	_close()
 	if not root.begins_with("user://") or ".." in root or not verified.get("sha256") is String or verified.sha256.length()!=64 or not verified.sha256.is_valid_hex_number(false) or not verified.get("kind") in ["png","ogg","pck"]: return fail("path")
 	row=verified.duplicate(true)
@@ -54,9 +55,23 @@ func queue(root:String,verified:Dictionary) -> bool:
 	target=root.path_join(row.sha256+"."+row.kind)
 	part=target+".part"
 	if DirAccess.make_dir_recursive_absolute(root)!=OK: return fail("directory")
+	repairable=repair
 	if FileAccess.file_exists(target):
-		if _length(target)!=row.bytes: return fail("damaged_cache")
-		return _verify(target)
+		if _length(target)==row.bytes: return _verify(target)
+		if not _discard_damaged():return fail("damaged_cache")
+	return _prepare()
+
+# Only a foreground retry may replace a failed, unmounted digest. Offline
+# readers never mutate current/previous, even when one snapshot is torn.
+func _discard_damaged()->bool:
+	if not repairable or DirAccess.remove_absolute(target)!=OK:return false
+	repairable=false
+	received=0
+	checked=0
+	token+=1
+	return true
+
+func _prepare()->bool:
 	var tag_file:=part+".etag"
 	etag=FileAccess.get_file_as_string(tag_file) if FileAccess.file_exists(tag_file) and _length(tag_file)<=128 else ""
 	received=_length(part)
@@ -144,6 +159,7 @@ func step() -> bool:
 	var existing:=file.get_path()==target
 	_close()
 	if hasher.finish().hex_encode()!=row.sha256:
+		if existing and _discard_damaged():return _prepare()
 		if not existing: DirAccess.remove_absolute(part)
 		return fail("hash")
 	if not existing:

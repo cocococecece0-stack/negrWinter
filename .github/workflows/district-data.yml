@@ -1,0 +1,42 @@
+name: District data bake
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bake:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      github.ref_protected && github.event.repository.private == false &&
+      github.workflow_ref == format('{0}/.github/workflows/district-data.yml@{1}', github.repository, github.ref)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        profile: [astc, bptc]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install verified editor only
+        run: bash tools/release/install.sh quick
+      - name: Restore data by input revision
+        uses: actions/cache/restore@v4
+        id: content
+        with:
+          path: ${{ runner.temp }}/district
+          key: district-v5-${{ matrix.profile }}-${{ hashFiles('project.godot','tools/release/install.sh','tools/release/iphone_cache.py','native/core/packs/*.gd','tools/packs/district*','assets/morozov/windcrust*','assets/transport/door.ogg*','assets/transport/service_mobile.glb*','assets/transport/README.md','assets/country/biomes/*','assets/country/provenance.json') }}
+      - name: Import 19 reviewed inputs and verify every PCK entry
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          python3 tools/packs/district_lane.py --corridors --profile "$PROFILE" --out "$RUNNER_TEMP/district" | tee "$RUNNER_TEMP/lane.log"
+          grep '^DISTRICT_' "$RUNNER_TEMP/lane.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Reuse validated unsigned local inputs only
+        if: steps.content.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/district
+          key: ${{ steps.content.outputs.cache-primary-key }}
