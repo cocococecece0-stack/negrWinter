@@ -240,7 +240,7 @@ func _process(dt: float):
 	engaged = not is_player and dist<2.6 and gaze.z<-.1
 	if not acting.hold and (dist<3. or absf(looking)>.00001): looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
-	_apply(0. if acting.hold else span)
+	_apply(0. if acting.hold else span,gaze if dist<6. else Vector3.INF)
 	if current_lod!="mobile_far" and (dist<6. or face.last!=Vector4.ZERO): face.sample(self,dist,gaze)
 	if current_lod!="mobile_far" and dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
 		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
@@ -257,7 +257,7 @@ func _sample(clip: StringName, phase: float) -> Array:
 	if not cache.has(frame): cache[frame] = motion.sample_phase(clip,frame/128.)
 	return cache[frame].duplicate()
 
-func _apply(dt: float):
+func _apply(dt: float, local_eye:=Vector3.INF):
 	pose_updates+=1
 	clock+=dt*acting.rate*(-1. if acting.reversing else 1.)
 	var weight := 1.-exp(-13.*dt)
@@ -295,7 +295,7 @@ func _apply(dt: float):
 			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
 	acting.arms(self,sample,sit,dt)
 	sample[2] = Quaternion(Vector3.UP,.79*looking-.27*lag)*sample[2]
-	if not is_player:response_v2.overlay(self,sample,dt)
+	if not is_player:response_v2.overlay(self,sample,dt,local_eye)
 	var inverse := basis_to_clip.inverse()
 	for i in 13:
 		if joints[i]<0: continue

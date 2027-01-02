@@ -9,6 +9,8 @@ var age:=0.
 var yaw:=0.
 var current:=[]
 var close:=false
+const UPPER:=[1,2,9,10,11,12]
+const STEP_BACK:=[0,6,7,8]
 
 func proximity(actor,dist:float):
 	if actor.is_player or not actor.is_inside_tree(): return
@@ -20,14 +22,16 @@ func proximity(actor,dist:float):
 		close=true
 		actor.add_to_group(&"motion_close")
 
-func overlay(actor,sample:Array,dt:float):
+func overlay(actor,sample:Array,dt:float,delta:=Vector3.INF):
 	if actor.is_player or not actor.is_inside_tree(): return
-	var camera:Camera3D=actor.get_viewport().get_camera_3d()
-	if not camera: return
-	var delta:Vector3=actor.to_local(camera.global_position)
+	if not delta.is_finite():
+		var camera:Camera3D=actor.get_viewport().get_camera_3d()
+		if not camera:return
+		delta=actor.to_local(camera.global_position)
 	var distance:=Vector2(delta.x,delta.z).length()
 	if actor.current_lod=="mobile_far" or distance>19. or actor.acting.hold or actor.acting.reversing or actor.busy or actor.seated or actor.sit_fraction>.01 or actor.airborne:
 		state="native"
+		yaw=0.
 		current.clear()
 		previous=INF
 		return
@@ -54,20 +58,39 @@ func overlay(actor,sample:Array,dt:float):
 		age=0.
 	age+=dt
 	var target:=0.
-	if distance<4. and delta.z<-.15: target=clampf(atan2(-delta.x,-delta.z),-.58,.58)
+	# Walker already tracks the speaker with the neck. Follow only the
+	# residual angle and share the turn with the upper spine.
+	if distance<4. and delta.z<-.15:
+		target=clampf(atan2(-delta.x,-delta.z)-.79*actor.looking,-.36,.36)
 	yaw=lerpf(yaw,target,1.-exp(-5.*dt))
-	var layer:=sample.duplicate()
-	if state not in ["walk","wait"]:
+	# Walker hands us a private sample. Reuse the per-actor filter buffer.
+	if state!="walk" and state!="wait":
 		var clip:=Bank.sample(state,age)
 		var weight:=.54 if talking else .86
-		for k in [1,2,9,10,11,12]: layer[k]=layer[k].slerp(clip[k],weight)
+		for k in UPPER:sample[k]=sample[k].slerp(clip[k],weight)
 		if state=="retreat":
 			var withdraw:=sin(PI*clampf(age/.625,0.,1.))
-			layer[0]=layer[0].slerp(clip[0],.37*withdraw)
-			layer[13].z+=.073*withdraw
-			for k in [6,7,8]: layer[k]=layer[k].slerp(clip[k],.46*withdraw)
-	layer[2]=Quaternion(Vector3.UP,yaw)*layer[2]
-	current=Bank.mix_pose(current,layer,1.-exp(-14.*dt))
-	for k in [1,2,9,10,11,12]: sample[k]=current[k]
-	if state=="retreat":
-		for k in [0,6,7,8,13]: sample[k]=current[k]
+			sample[0]=sample[0].slerp(clip[0],.37*withdraw)
+			sample[13].z+=.073*withdraw
+			for k in [6,7,8]:sample[k]=sample[k].slerp(clip[k],.46*withdraw)
+	if absf(yaw)>.0001:
+		sample[1]=Quaternion(Vector3.UP,yaw*.34)*sample[1]
+		sample[2]=Quaternion(Vector3.UP,yaw*.66)*sample[2]
+	if current.is_empty():
+		current=sample.duplicate()
+		return
+	var alpha:=1.-exp(-14.*dt)
+	for k in UPPER:
+		current[k]=current[k].slerp(sample[k],alpha)
+		sample[k]=current[k]
+	# Warm the lower layer during the lead-in only. A walk/wait does
+	# not consume filtered legs; the normal grounding path owns them.
+	if state=="flinch" or state=="retreat":
+		for k in STEP_BACK:current[k]=current[k].slerp(sample[k],alpha)
+		current[13]=current[13].lerp(sample[13],alpha)
+		if state=="retreat":
+			for k in STEP_BACK:sample[k]=current[k]
+			sample[13]=current[13]
+	else:
+		for k in STEP_BACK:current[k]=sample[k]
+		current[13]=sample[13]
