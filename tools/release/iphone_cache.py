@@ -17,9 +17,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "4.7.2.stable.official.ed1daf0bf"
-FORMAT = "device-import-v2"
+FORMAT = "device-import-v3"
 # Only standalone image/audio derivatives can cross an input change. No
-# scenes, arrays, scripts, editor caches or untracked resource dependencies.
+# scenes, scripts, editor caches or untracked resource dependencies.
 LEAVES = (".jpg",".png",".jpeg",".ogg",".wav",".webp",".svg")
 MAX_BYTES = 2500 * 1024**2
 INDEX = "receipts.json"
@@ -82,6 +82,33 @@ def mapping(path, text):
     return uid, prefix+".md5", dest
 
 
+def leaf_digest(root, sources, name, config, dest, sha):
+    """Only audited texture/audio importers may cross an exact-key miss."""
+    if name in REGENERATE or not name.lower().endswith(LEAVES):
+        return None
+    if not all(item.endswith((".ctex",".ctexarray",".oggvorbisstr",".sample")) for item in dest):
+        return None
+    # A 2d_array_texture slices ONE source grid. It is not a collection
+    # of separately imported images. Unknown external dependencies stay cold.
+    _, _, params = config.partition("[params]")
+    match = re.findall(r'^roughness/src_normal="([^"]*)"$',params,re.M)
+    if len(match)>1:
+        return None
+    normal = match[0] if match else ""
+    rest = re.sub(r'^roughness/src_normal="[^"]*"$',"",params,flags=re.M)
+    if "://" in rest or re.search(r'^roughness/src_normal\s*=',rest,re.M):
+        return None
+    if not normal:
+        return sha
+    dep = normal.removeprefix("res://")
+    need(dep != normal and dep in sources and dep != name,"invalid normal dependency")
+    # Godot's receipt hashes the primary input, not the roughness normal.
+    # Changes to either image invalidate the derivative without touching
+    # other textures. All .import settings are already in the family key.
+    normal_hash=read_hash(root/dep)[0][1]
+    return hashlib.sha256(json.dumps([sha,dep,normal_hash]).encode()).hexdigest()
+
+
 def plan(root, tracked, toolchain):
     tracked=set(tracked)
     digest=hashlib.sha256()
@@ -111,11 +138,10 @@ def plan(root, tracked, toolchain):
         config=Path(str(path)+".import").read_text()
         need(not re.search(r'^import_script/path="[^"]',config,re.M),"custom import script")
         uid, receipt, dest=mapping(name,config)
-        reusable=(name not in REGENERATE and name.lower().endswith(LEAVES)
-                  and all(item.endswith((".ctex",".oggvorbisstr",".sample")) for item in dest))
-        digest.update(json.dumps([name,None if reusable else info],ensure_ascii=True).encode()+b"\n")
-        if reusable:
-            leaves[receipt]=info[1]
+        leaf=leaf_digest(root,sources,name,config,dest,info[1])
+        digest.update(json.dumps([name,None if leaf else info],ensure_ascii=True).encode()+b"\n")
+        if leaf:
+            leaves[receipt]=leaf
         need(uid not in ids,"duplicate import UID")
         ids.add(uid)
         # Never cache excluded recordings or the autodetected normal remap.
@@ -168,7 +194,7 @@ def stage(root, target, spec, limit=MAX_BYTES):
     return data["bytes"]
 
 
-def restore(root, source, spec, matched=None):
+def restore(root, source, spec, matched=None, *, verified=None):
     need(not source.is_symlink() and source.is_dir(),"no exact cache")
     need(set(p.name for p in source.iterdir())=={"imported",INDEX},"foreign metadata")
     index=source/INDEX
@@ -213,11 +239,15 @@ def restore(root, source, spec, matched=None):
         confirmed=manifest(dest/"imported",selection,True)
         need(all(saved["files"][name]==info for name,info in confirmed["files"].items()),"staging copy mismatch")
         dest.rename(root/".godot")
+    if verified is not None:
+        verified.update(confirmed["files"])
     return confirmed["bytes"]
 
 
 def trusted(env):
-    return (env.get("GITHUB_EVENT_NAME")=="workflow_dispatch"
+    return (bool(re.fullmatch("[0-9a-f]{40}",env.get("EXPECT","")))
+            and bool(env.get("GITHUB_REPOSITORY"))
+            and env.get("GITHUB_EVENT_NAME")=="workflow_dispatch"
             and env.get("GITHUB_REF_PROTECTED")=="true"
             and env.get("GITHUB_REF","").startswith("refs/heads/")
             and env.get("GITHUB_SHA")==env.get("EXPECT")
@@ -259,18 +289,103 @@ def gates(label):
     return 0
 
 
+def sidecars(root):
+    result={}
+    for path in root.rglob("*.import"):
+        rel=path.relative_to(root)
+        if ".godot" in rel.parts:
+            continue
+        need(not path.is_symlink() and path.is_file(),"linked or missing sidecar")
+        result[rel.as_posix()]=path.read_bytes()
+    return result
+
+
+# 4.7.2 drops these exact, newer editor defaults when it reimports a
+# source. No wildcarded UID, remap, dependency, non-default or added value.
+OMITTED_DEFAULTS={
+    'importer="scene"': {"mesh_library/create_categories_from_hierarchy=false"},
+    'importer="texture"': {"compress/high_quality_mode=0",
+                           "mipmaps/preserve_alpha_test_coverage=false",
+                           "mipmaps/alpha_test_threshold=0.5"},
+}
+
+
+def expected_rewrite(name, before, after):
+    if before==after:
+        return True
+    old=before.decode()
+    new=after.decode()
+    if name.removesuffix(".import") in REGENERATE:
+        # Registered as uncompressed even though the input requests VRAM
+        # compression. This single auto-detected texture is NEVER restored.
+        _,_,outputs=mapping(name[:-7],old)
+        if len(outputs)!=1 or not outputs[0].endswith(".ctex"):
+            return False
+        base="res://.godot/imported/"+outputs[0][:-5]
+        newpaths=[base+".bptc.ctex",base+".astc.ctex"]
+        rewrite=old.replace(f'path="{base}.ctex"',f'path.bptc="{newpaths[0]}"\npath.astc="{newpaths[1]}"')
+        rewrite=rewrite.replace('"vram_texture": false','"imported_formats": ["s3tc_bptc", "etc2_astc"],\n"vram_texture": true')
+        rewrite=rewrite.replace(f'dest_files=["{base}.ctex"]','dest_files='+json.dumps(newpaths))
+        return new==rewrite
+    header,sep,params=old.partition("[params]\n")
+    if not sep:
+        return False
+    for importer,defaults in OMITTED_DEFAULTS.items():
+        if importer in header.splitlines():
+            kept=[line for line in params.splitlines(keepends=True)
+                  if line.rstrip("\n") not in defaults or line in new.splitlines(keepends=True)]
+            return header+sep+"".join(kept)==new
+    return False
+
+
+def unexpected_drift(before,after):
+    changed=set(before)^set(after)
+    for name in before.keys() & after.keys():
+        if not expected_rewrite(name,before[name],after[name]):
+            changed.add(name)
+    return sorted(changed)
+
+
+def rollback_sidecars(root, before):
+    # Only this disposable CI checkout may be restored after a failed warm
+    # import. Don't follow symlinks or allow newly created remaps to survive.
+    after=sidecars(root)
+    for name in after.keys()-before.keys():
+        (root/name).unlink()
+    for name,data in before.items():
+        if data!=after.get(name):
+            (root/name).write_bytes(data)
+
+
+def verified_products(root, files):
+    for name,expected in files.items():
+        need(read_hash(root/".godot"/"imported"/name)[0]==expected,
+             "editor replaced verified derivative")
+
+
 def run_lane(spec, cache, matched):
     need(not Path(".godot").exists() and not Path(".godot").is_symlink(),"nonempty checkout")
+    before=sidecars(ROOT)
     if matched:
         try:
-            size=restore(ROOT,cache,spec,matched)
+            verified={}
+            size=restore(ROOT,cache,spec,matched,verified=verified)
         except MISS as err:
             note("rejected cache, clean fallback ("+type(err).__name__+")")
         else:
             partial=matched!=spec["key"]
             note(f"verified {'partial' if partial else 'exact'} bytes={size}")
-            sidecars={p:p.read_bytes() for p in ROOT.rglob("*.import") if ".godot" not in p.parts}
             rc=gates("warm")
+            if not rc:
+                drift=unexpected_drift(before,sidecars(ROOT))
+                if drift:
+                    note(f"unexpected warm sidecars={len(drift)}, quarantine")
+                    rc=1
+                try:
+                    verified_products(ROOT,verified)
+                except MISS as err:
+                    note(f"changed warm output ({type(err).__name__})")
+                    rc=1
             if not rc:
                 if partial:
                     # Keep the cache action path identical on restore/save.
@@ -287,12 +402,14 @@ def run_lane(spec, cache, matched):
             if logs.is_dir():
                 logs.rename(logs.with_name("warm-failed"))
             shutil.rmtree(ROOT/".godot")
-            for path,original in sidecars.items():
-                if not path.is_symlink() and path.read_bytes()!=original:
-                    path.write_bytes(original)
+            rollback_sidecars(ROOT,before)
     rc=gates("cold")
     if rc==0 and not matched and not cache.exists():
-        publish(cache,spec)
+        drift=unexpected_drift(before,sidecars(ROOT))
+        if drift:
+            note(f"cold import changed {len(drift)} unexpected sidecars, no publication")
+        else:
+            publish(cache,spec)
     return rc
 
 

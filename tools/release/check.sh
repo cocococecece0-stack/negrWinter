@@ -44,6 +44,7 @@ else
   step revalidate 'import pass 0' "${gate[@]}" import
 fi
 step references 'OK' python3 -m unittest discover -s tools/release -p test_references.py
+step import-policy 'OK' python3 -m unittest discover -s tools/release -p test_iphone_cache.py
 step audit 'PASS resource' python3 tools/release/audit.py
 step legacy 'PASS historical migrations' python3 tools/release/legacy.py
 step negative 'PASS corrupt input rejected' negative
