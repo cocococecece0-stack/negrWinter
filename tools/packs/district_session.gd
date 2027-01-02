@@ -3,6 +3,7 @@ extends "res://tools/perf/wave9_slot6_reentry.gd"
 const D=preload("res://native/core/packs/district.gd")
 const Store=preload("res://native/core/packs/store.gd")
 var mobile:=not "--pc" in args
+var terrain:bool="--corridors" in args
 var directory:=OS.get_environment("NW_PACK_OUT").path_join("astc" if mobile else "bptc")
 var bound:=0
 
@@ -38,6 +39,14 @@ func install():
 	var store=delivery.store
 	configure(store)
 	var update:bool="--update" in args
+	if terrain:
+		check(not store.policy.inspect(envelope("missing_road")) and store.policy.error=="pair","schema 5 needs all three")
+		var pair:Dictionary=store.policy.inspect(envelope("legacy_pair"))
+		check(pair.get("district",false) and not pair.get("terrain",true),"schema 4 still valid")
+		var gate=preload("res://native/core/packs/launcher.gd").new()
+		ProjectSettings.set_setting("winter/packs/envelope",envelope("legacy_pair"))
+		gate.setup(delivery)
+		check(gate.blocked() and not gate.trusted,"schema 4 cannot unlock stripped terrain")
 	if "--only-copy" in args:
 		delivery.open_installed()
 		check(store.state=="failed","detect torn sole copy")
@@ -69,6 +78,9 @@ func install():
 				if not delivery.request(message,D.CITY,false):return false
 				cancelled=true
 	print("DISTRICT_HTTP ",store.progress()," cancelled=",cancelled)
+	if "--lost" in args:
+		print("DISTRICT_LOST ",store.progress())
+		return store.state=="failed" and store.error in ["truncated","disconnected","network"] and store.transfer.received>0
 	if "--corrupt" in args:
 		return store.state=="failed" and store.error=="hash" and not FileAccess.file_exists(store.base+"/current")
 	return store.state=="ready" and store.progress().verified==store.total and (cancelled or "--cancel" not in args)
@@ -84,14 +96,20 @@ func title_download():
 	check(shell.front and shell.menu_intent.is_empty(),"no unverified entry")
 	if "--missing" in args:
 		return shell.front.buttons.download.disabled and not transfer.network_enabled
+	if shell.launcher.action().is_empty():print("DISTRICT_BLOCKED ",transfer.store.progress()," policy=",transfer.store.policy.error)
 	await press("download")
+	if not errors.is_empty():return false
 	if not await wait_for(func():return transfer.store.transfer.state=="downloading"):return false
+	if shell.launcher.action().is_empty():print("DISTRICT_BLOCKED ",transfer.store.progress()," policy=",transfer.store.policy.error)
 	await press("download")
+	if not errors.is_empty():return false
 	check(transfer.store.state=="paused","title pause")
 	var old=transfer.store.transfer
 	var token:int=old.token
 	check(transfer.cancel() and not old.write(token,PackedByteArray([1])),"cancel stale transfer")
+	if shell.launcher.action().is_empty():print("DISTRICT_BLOCKED ",transfer.store.progress()," policy=",transfer.store.policy.error)
 	await press("download")
+	if not errors.is_empty():return false
 	if not await wait_for(func():return transfer.store.state in ["ready","failed"]):return false
 	print("DISTRICT_TITLE ",transfer.store.progress())
 	return transfer.store.state=="ready" and shell.front.buttons.download.disabled and shell.launcher.blocked()
@@ -104,12 +122,30 @@ func press(key:String):
 			return
 	await super.press(key)
 
+func check_roads():
+	# Exercise the real streamer and its material bindings, without moving
+	# the player or replacing the separate travel/save/continue checks.
+	var geo=load("res://native/country/geo.gd")
+	geo.prepare()
+	var reach=current_scene.districts.country
+	reach.load_around(geo.tracks[0][106],Vector3.ZERO)
+	var slots:={"heath":"aerial_grass_rock","talus":"aerial_rocks_02","marsh":"brown_mud_rocks_01",
+		"powder":"snow_field_aerial","gravel":"gravel_ground_01","mud":"brown_mud_rocks_01"}
+	for slot:String in slots:
+		var mat:ShaderMaterial=reach.formation if slot in ["gravel","mud"] else reach.land
+		var suffix:={"":"diffuse","_n":"nor_gl","_arm":"arm"}
+		for key:String in suffix:
+			var leaf:String=slots[slot]+"_"+suffix[key]+".ctex"
+			var texture=mat.get_shader_parameter(slot+key)
+			check(texture is CompressedTexture2D and texture.resource_path==D.uri(D.ROADS,leaf),slot+key)
+	print("DISTRICT_M1 bindings=",slots.size()*3," used=",D.used.size())
+
 func offline():
 	node_added.connect(watch)
 	process_frame.connect(tick)
 	if not await journey("--continue" not in args):return false
 	print("DISTRICT_FIELD mounted=",D.mounted.keys()," used=",D.used.keys()," hz=",Engine.physics_ticks_per_second)
-	check(bound>0 and D.mounted.size()==2 and D.resolved.size()==4,"verified by shell")
+	check(bound>0 and D.mounted.size()==(3 if terrain else 2) and D.resolved.size()==(19 if terrain else 4),"verified by shell")
 	var expected:=envelope("fixture2" if "--latest" in args else "fixture1")
 	for row in JSON.parse_string(expected.payload).packs:
 		check(D.mounted.get(row.id,"").ends_with(row.sha256+".pck"),"one generation "+row.id)
@@ -121,7 +157,9 @@ func offline():
 	pool.free()
 	check(van==D.van(),"service uses packed mesh")
 	check(van!=null and van.get_surface_count()>0 and van.get_aabb().size.length()>1.0,"van")
-	check(D.door().get_length()>0.0 and D.used.size()==4,"door and all district decoders")
+	check(D.door().get_length()>0.0,"door")
+	if terrain:check_roads()
+	check(D.used.size()==D.resolved.size(),"all district decoders")
 	if "--regions" in args and errors.is_empty():return await visit()
 	return true
 
@@ -133,7 +171,8 @@ func run():
 	seed(14019)
 	if "--split" in args:
 		ProjectSettings.set_setting("winter/packs/morozov",true)
-		for group in D.FILES.values():
+		ProjectSettings.set_setting("winter/packs/corridors",terrain)
+		for group in D.groups(terrain).values():
 			for path in group.values():
 				check(not ResourceLoader.exists(path) and not FileAccess.file_exists(path),"no original "+path)
 	if "--launcher" in args:ProjectSettings.set_setting("winter/packs/envelope",envelope("fixture1"))

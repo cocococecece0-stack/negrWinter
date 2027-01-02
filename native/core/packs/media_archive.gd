@@ -19,8 +19,9 @@ var prefix:String
 
 func begin(file:String, id:String,texture_only:=false,ios:=false,district:=false) -> bool:
 	entries.clear()
-	if district and (texture_only or not District.FILES.has(id)):return false
-	allowed=District.FILES[id] if district else {}
+	var files:=District.groups(true) if district else {}
+	if district and (texture_only or not files.has(id)):return false
+	allowed=files[id] if district else {}
 	plate=id if texture_only else ""
 	mobile=ios
 	source = FileAccess.open(file, FileAccess.READ)
@@ -37,7 +38,7 @@ func begin(file:String, id:String,texture_only:=false,ios:=false,district:=false
 	source.seek(directory)
 	remaining = source.get_32()
 	if texture_only and (remaining!=1 or source.get_length()>Plates.MAX_SIZE):return false
-	if district and (remaining!=allowed.size() or source.get_length()>District.LIMIT):return false
+	if district and (remaining!=allowed.size() or source.get_length()>District.limit(id)):return false
 	path = file
 	prefix = "media/" + id + "/"
 	return remaining > 0 and remaining <= ENTRY_MAX

@@ -58,7 +58,8 @@ func _exit_tree():
 func _scan(mat:ShaderMaterial,slot:String,id:String):
 	var suffixes:={"":"Diffuse","_n":"nor_gl","_arm":"arm"}
 	for ext in suffixes:
-		mat.set_shader_parameter(slot+ext,load("res://assets/country/biomes/"+id+"_"+suffixes[ext]+".jpg"))
+		var source:String="res://assets/country/biomes/"+id+"_"+suffixes[ext]+".jpg"
+		mat.set_shader_parameter(slot+ext,preload("res://native/core/packs/district.gd").texture(source))
 
 func _materials():
 	land=ShaderMaterial.new()

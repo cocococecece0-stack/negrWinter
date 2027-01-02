@@ -1,5 +1,5 @@
 extends RefCounted
-## Schema 4. The application owns every URI. A signed manifest can select a
+## Schemas 4 and 5. The application owns every URI. A signed manifest can select a
 ## generation, never an arbitrary filename, import remap or scene.
 const Plates = preload("plates.gd")
 const CORE = "core_shared"
@@ -20,6 +20,34 @@ const RAW = {
 }
 const LIMIT = 2 * Plates.SIZE + 315216 + 4096
 
+# Schema 5 adds one independently hashed bundle. Keep dark_rock_02
+# in the base: the title and the v3 plate path need it before installation.
+const ROADS = "corridors"
+const SURFACES = ["aerial_grass_rock","aerial_rocks_02","brown_mud_rocks_01",
+	"gravel_ground_01","snow_field_aerial"]
+const CHANNELS = ["Diffuse","nor_gl","arm"]
+
+static var _roads:=_road_files()
+
+static func _road_files()->Dictionary:
+	var maps:={}
+	for id:String in SURFACES:
+		for channel:String in CHANNELS:
+			var stem:=id+"_"+channel
+			maps[stem.to_lower()+".ctex"]="res://assets/country/biomes/"+stem+".jpg"
+	maps.make_read_only()
+	return maps
+
+static func groups(terrain:bool)->Dictionary:
+	if not terrain:return FILES
+	var result:=FILES.duplicate()
+	result[ROADS]=_roads
+	return result
+
+static func limit(id:String)->int:
+	if id==ROADS:return SURFACES.size()*CHANNELS.size()*Plates.SIZE+4096
+	return LIMIT
+
 static func uri(id:String, leaf:String) -> String:
 	return "res://media/%s/%s" % [id,leaf]
 
@@ -30,6 +58,11 @@ static func valid(file:FileAccess, leaf:String, length:int, mobile:bool) -> bool
 		h.start(HashingContext.HASH_SHA256)
 		h.update(file.get_buffer(length))
 		return h.finish().hex_encode() == RAW[leaf][1]
+	# Use only the two known GPU header layouts. No arbitrary CTEX.
+	if leaf.ends_with("_nor_gl.ctex") or leaf.ends_with("_diffuse.ctex") or leaf.ends_with("_arm.ctex"):
+		if not _roads.has(leaf):return false
+		var layout:="atlas" if leaf.ends_with("_nor_gl.ctex") else "core_shared"
+		return Plates.valid(file,layout,length,mobile)
 	# Both windcrust imports have the same flags and mip layout as the
 	# schema-3 atlas plate. Colour conversion belongs to the material.
 	return leaf in ["snow.ctex","relief.ctex"] and Plates.valid(file,"atlas",length,mobile)
@@ -43,19 +76,20 @@ static var cache:Dictionary={}
 
 static func activate(store)->bool:
 	if store.state!="active" or not store.candidate.get("district",false):return false
-	if store.active.size()!=FILES.size():return false
+	var files:=groups(store.candidate.get("terrain",false))
+	if store.active.size()!=files.size():return false
 	var next:={}
-	for id in FILES:
+	for id in files:
 		var path:String=store.active.get(id,"")
 		var archive=store.media.get(id)
 		if not archive or not archive.allowed or archive.path!=path or archive.remaining:return false
 		if mounted.has(id) and mounted[id]!=path:return false
-		for leaf in FILES[id]:
+		for leaf in files[id]:
 			var name:=uri(id,leaf)
 			if not archive.entries.has(leaf):return false
 			if not mounted.has(id) and (FileAccess.file_exists(name) or ResourceLoader.has_cached(name)):return false
-			next[FILES[id][leaf]]=name
-	for id in FILES:
+			next[files[id][leaf]]=name
+	for id in files:
 		if mounted.has(id):continue
 		if not ProjectSettings.load_resource_pack(store.active[id],false):return false
 		mounted[id]=store.active[id]

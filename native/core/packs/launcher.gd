@@ -1,9 +1,10 @@
 extends RefCounted
-## Opt-in only for a base built without the four Morozov resources.
+## Opt-in only for a base built without Morozov resources and optionally road materials.
 ## A signed envelope is supplied by the build (or reviewed native host).
 ## The title never opens a URL or modifies save slots.
 const District=preload("district.gd")
-var required:=OS.has_feature("morozov_pack") or bool(ProjectSettings.get_setting("winter/packs/morozov",false))
+var terrain:=OS.has_feature("corridors_pack") or bool(ProjectSettings.get_setting("winter/packs/corridors",false))
+var required:=terrain or OS.has_feature("morozov_pack") or bool(ProjectSettings.get_setting("winter/packs/morozov",false))
 var envelope:Dictionary={}
 var delivery:Node
 var trusted:=false
@@ -14,10 +15,10 @@ func setup(service:Node):
 	var config=ProjectSettings.get_setting("winter/packs/envelope",{})
 	if config is Dictionary: envelope=config
 	var verified:Dictionary=delivery.store.policy.inspect(envelope)
-	trusted=verified.get("district",false)
+	trusted=verified.get("district",false) and (not terrain or verified.get("terrain",false))
 
 func blocked()->bool:
-	return required and District.resolved.is_empty()
+	return required and (District.resolved.is_empty() or (terrain and not District.mounted.has(District.ROADS)))
 
 func action()->String:
 	var state:String=delivery.store.state

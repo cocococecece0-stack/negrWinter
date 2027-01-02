@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ class Receiver(BaseHTTPRequestHandler):
         if self.path not in self.server.paths:
             self.send_error(404)
             return
+        self.server.gets.append(self.path)
         src = self.server.paths[self.path]
         blob = src.read_bytes()
         tag = f'"{src.stem}"'
@@ -45,6 +47,11 @@ class Receiver(BaseHTTPRequestHandler):
         if self.server.corrupt and len(blob) > 100000:
             blob = blob[:-1]+bytes([blob[-1] ^ 1])
         try:
+            # Break a real TLS body after its full Content-Length was advertised.
+            if self.server.drop and len(blob)>524288:
+                self.wfile.write(blob[offset:offset+524288])
+                self.close_connection=True
+                return
             self.wfile.write(blob[offset:])
         except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
             pass  # paused client
@@ -61,6 +68,8 @@ def server(temp, env, paths):
     with ThreadingHTTPServer(('127.0.0.1',0), Receiver) as http:
         http.socket = ctx.wrap_socket(http.socket, server_side=True)
         http.paths = paths
+        http.gets = []
+        http.drop = False
         http.resumes = []
         http.corrupt = False
         env.update(NW_TEST_PORT=str(http.server_port), NW_TEST_CERT=str(cert))
@@ -92,6 +101,8 @@ def run(a, temp):
                '--','--disposable','--title-menu','--touch','--pc' if a.pc else '--ios',*options]
         if project != ROOT:
             cmd.append('--split')
+        if a.corridors:
+            cmd.append("--corridors")
         if hz == 30:
             cmd.append('--30hz')
         then = time.monotonic()
@@ -105,13 +116,21 @@ def run(a, temp):
     launch('cold','--fixture',script='bake')
     launch('warm','--fixture',script='bake')
     launch('integrity',script='integrity')
-    project = stripped(ROOT,directory,temp/'lean')
+    project = stripped(ROOT,directory,temp/'lean',a.corridors)
     launch('missing','--missing')
     paths = {}
+    generations=[]
     for index in (1,2):
         catalog = json.loads((directory/f'fixture{index}.json').read_text())
-        for row in json.loads(catalog['payload'])['packs']:
+        packs=json.loads(catalog['payload'])['packs']
+        generations.append({row["id"]:"/"+row["path"] for row in packs})
+        for row in packs:
             paths['/'+row['path']] = directory/row['path']
+    changed={key for key,path in generations[1].items() if generations[0].get(key)!=path}
+    if a.corridors and changed!={"corridors"}:
+        raise SystemExit(f"Expected a one-pack update, got {changed}")
+    if not changed:
+        raise SystemExit("Fixture must exercise two different generations")
     with server(temp,env,paths) as http:
         http.corrupt = True
         launch('bad','--install','--corrupt')
@@ -133,12 +152,30 @@ def run(a, temp):
         raise SystemExit("repair changed the sole manifest")
     launch('offline','--regions')
     launch('continue','--continue',hz=60)
-    with server(temp,env,paths):
+    if a.corridors:
+        def saves():
+            return {p:hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in data.rglob("worlds/*/*.json*") if p.is_file()}
+
+        before=saves()
+        with server(temp,env,paths) as http:
+            http.drop=True
+            launch('lost','--install','--update','--lost')
+        if not before or before!=saves() or (media/'current').read_bytes()!=original:
+            raise SystemExit("incomplete update touched saves or switched content")
+        print("UNCHANGED_SAVE_FILES",len(before))
+        launch('still-offline','--continue')
+    with server(temp,env,paths) as http:
         launch('update','--install','--update')
+        if a.corridors and (len(http.resumes)!=1 or not 0<http.resumes[0]<=524288):
+            raise SystemExit(f"missing retry Range {http.resumes}")
+        if sorted(http.gets)!=sorted(generations[1][key] for key in changed):
+            raise SystemExit(f"Unexpected update downloads: {http.gets}")
+        print("HTTPS_UPDATE",sorted(changed),sum(paths[k].stat().st_size for k in http.gets))
     launch('latest','--continue','--latest',hz=60)
     media = next(data.rglob('wave4_media/v1'))
     latest = json.loads((media/'current').read_text())['manifest']
-    path = media/(json.loads(latest['payload'])['packs'][1]['sha256']+'.pck')
+    path = media/(json.loads(latest['payload'])['packs'][-1]['sha256']+'.pck')
     damaged = path.read_bytes()
     path.write_bytes(damaged[:-1]+bytes([damaged[-1]^1]))
     launch('rollback','--continue')
@@ -151,6 +188,7 @@ def run(a, temp):
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--logs',type=Path,required=True)
+    parser.add_argument('--corridors',action='store_true')
     parser.add_argument('--pc',action='store_true')
     with tempfile.TemporaryDirectory(prefix='district-') as folder:
         run(parser.parse_args(),Path(folder))

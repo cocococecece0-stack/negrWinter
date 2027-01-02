@@ -8,10 +8,10 @@ from pathlib import Path
 import subprocess
 
 
-def stripped(root, directory, dest):
+def stripped(root, directory, dest, corridors=False):
     inputs = json.loads((directory/'inputs.json').read_text())
     sources = {row['source'].removeprefix('res://') for pack in inputs.values() for row in pack['inputs'].values()}
-    if len(sources) != 4 or not all(x.startswith('assets/') and '..' not in x for x in sources):
+    if len(sources) != (19 if corridors else 4) or not all(x.startswith('assets/') and '..' not in x for x in sources):
         raise ValueError('unexpected asset plan')
     omit = set(sources)
     for src in sources:

@@ -26,13 +26,13 @@ jobs:
         id: content
         with:
           path: ${{ runner.temp }}/district
-          key: district-v4-${{ matrix.profile }}-${{ hashFiles('project.godot','tools/release/install.sh','tools/release/iphone_cache.py','native/core/packs/*.gd','tools/packs/district*','assets/morozov/windcrust*','assets/transport/door.ogg*','assets/transport/service_mobile.glb*','assets/transport/README.md') }}
-      - name: Import four inputs and verify every PCK entry
+          key: district-v5-${{ matrix.profile }}-${{ hashFiles('project.godot','tools/release/install.sh','tools/release/iphone_cache.py','native/core/packs/*.gd','tools/packs/district*','assets/morozov/windcrust*','assets/transport/door.ogg*','assets/transport/service_mobile.glb*','assets/transport/README.md','assets/country/biomes/*','assets/country/provenance.json') }}
+      - name: Import 19 reviewed inputs and verify every PCK entry
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
-          python3 tools/packs/district_lane.py --profile "$PROFILE" --out "$RUNNER_TEMP/district" | tee "$RUNNER_TEMP/lane.log"
+          python3 tools/packs/district_lane.py --corridors --profile "$PROFILE" --out "$RUNNER_TEMP/district" | tee "$RUNNER_TEMP/lane.log"
           grep '^DISTRICT_' "$RUNNER_TEMP/lane.log" >> "$GITHUB_STEP_SUMMARY"
       - name: Reuse validated unsigned local inputs only
         if: steps.content.outputs.cache-hit != 'true'
