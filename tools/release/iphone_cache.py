@@ -23,7 +23,6 @@ FORMAT = "device-import-v3"
 LEAVES = (".jpg",".png",".jpeg",".ogg",".wav",".webp",".svg")
 MAX_BYTES = 2500 * 1024**2
 INDEX = "receipts.json"
-REGENERATE = {"assets/country/rock_face_03_nor_gl.jpg"}
 PIN = "tools/release/templates.sha256"
 PINS = [PIN, "tools/release/install.sh", "tools/release/iphone_cache.py"]
 SPECIAL = (".import", ".gdignore", ".tres", ".tscn", ".res", ".scn", ".gdshader",
@@ -84,7 +83,7 @@ def mapping(path, text):
 
 def leaf_digest(root, sources, name, config, dest, sha):
     """Only audited texture/audio importers may cross an exact-key miss."""
-    if name in REGENERATE or not name.lower().endswith(LEAVES):
+    if not name.lower().endswith(LEAVES):
         return None
     if not all(item.endswith((".ctex",".ctexarray",".oggvorbisstr",".sample")) for item in dest):
         return None
@@ -144,8 +143,8 @@ def plan(root, tracked, toolchain):
             leaves[receipt]=leaf
         need(uid not in ids,"duplicate import UID")
         ids.add(uid)
-        # Never cache excluded recordings or the autodetected normal remap.
-        if name.lower().endswith(".mp3") or name in REGENERATE:
+        # Never cache excluded recordings.
+        if name.lower().endswith(".mp3"):
             continue
         need(receipt not in rows,"duplicate receipt")
         rows[receipt]=[uid,legacy,dest]
@@ -315,18 +314,6 @@ def expected_rewrite(name, before, after):
         return True
     old=before.decode()
     new=after.decode()
-    if name.removesuffix(".import") in REGENERATE:
-        # Registered as uncompressed even though the input requests VRAM
-        # compression. This single auto-detected texture is NEVER restored.
-        _,_,outputs=mapping(name[:-7],old)
-        if len(outputs)!=1 or not outputs[0].endswith(".ctex"):
-            return False
-        base="res://.godot/imported/"+outputs[0][:-5]
-        newpaths=[base+".bptc.ctex",base+".astc.ctex"]
-        rewrite=old.replace(f'path="{base}.ctex"',f'path.bptc="{newpaths[0]}"\npath.astc="{newpaths[1]}"')
-        rewrite=rewrite.replace('"vram_texture": false','"imported_formats": ["s3tc_bptc", "etc2_astc"],\n"vram_texture": true')
-        rewrite=rewrite.replace(f'dest_files=["{base}.ctex"]','dest_files='+json.dumps(newpaths))
-        return new==rewrite
     header,sep,params=old.partition("[params]\n")
     if not sep:
         return False
