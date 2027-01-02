@@ -14,10 +14,19 @@ var threshold := -8.
 var aperture := 0.
 var district := 0
 
+# At Copper the sideboard sits just beyond the moving panels. Keep the
+# existing door tracks; clear the cabinet before turning to the counter.
+# Maintain segment numbers for saved route progress and reverse playback.
+func _waypoint(i:int)->Vector2:
+	if district==1:
+		if i==4: return Vector2(-.22,-2.16)
+		if i==6: return Vector2(.62,-2.16)
+	return PATH[i]
+
 func point(progress: float) -> Vector2:
 	var k := floori(progress)
-	var a: Vector2 = PATH[k]
-	return a.lerp(PATH[(k+1)%PATH.size()],progress-k)
+	var a: Vector2 = _waypoint(k)
+	return a.lerp(_waypoint((k+1)%PATH.size()),progress-k)
 
 func needs_door(progress: float) -> bool:
 	var p := point(progress)
@@ -30,7 +39,7 @@ func step(flow, dt: float, player: Vector3, wet: bool):
 	var p := point(s.x)
 	var k := floori(s.x)
 	var next := (k+1)%PATH.size()
-	var dest: Vector2 = PATH[next]
+	var dest: Vector2 = _waypoint(next)
 	var dir := p.direction_to(dest)
 	var look := dir
 	if s.w>0.:
@@ -60,7 +69,7 @@ func step(flow, dt: float, player: Vector3, wet: bool):
 				s.w = (4.+district) if next==LOOK else 1.4
 				s.y = 0.
 		else:
-			var start: Vector2 = PATH[k]
+			var start: Vector2 = _waypoint(k)
 			s.x = minf(k+.99999,s.x+d/start.distance_to(dest))
 			s.z += d
 	flow.turns[SLOT] = rotate_toward(flow.turns[SLOT],atan2(-look.x,-look.y),dt*4.5)

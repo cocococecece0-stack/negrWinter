@@ -93,21 +93,8 @@ func guide(id:String):
 		rel.y=0.
 		min_space=minf(min_space,rel.length())
 		aim(actor)
-		# Stay between the door jambs until through the vestibule. Following
-		# the guest's shoulder around the corner cuts across the wall.
-		var wish:=rel
-		if id.begins_with("plaza") and p.position.z>dest.z-12.5 and p.position.z<dest.z-3.7:
-			wish.x=dest.x+1.85-p.position.x
-			if i==hz*22 and "--trace" in OS.get_cmdline_user_args():
-				for k in p.get_slide_collision_count():
-					var hit=p.get_slide_collision(k)
-					print("CONTACT ",hit.get_position()," ",hit.get_collider().get_path())
-				for ix in range(-5,6):
-					var o:=Vector3(dest.x+1.85+ix*.45,.52,dest.z-7.5)
-					var probe:=PhysicsRayQueryParameters3D.create(o,o+Vector3.BACK*8.,1)
-					var hit:Dictionary=p.get_world_3d().direct_space_state.intersect_ray(probe)
-					print("FOYER ",ix," ",[hit.position,hit.collider.get_path()] if hit else [])
-		var local:Vector3=p.global_basis.inverse()*wish.normalized()
+		# No scripted waypoint or lateral correction through the door.
+		var local:Vector3=p.global_basis.inverse()*rel.normalized()
 		p.touch_move=Vector2(local.x,local.z)*clampf((rel.length()-1.48)*1.4,0.,1.)
 		if i>hz*5 and at.distance_to(dest)<.45 and rel.length()<2.42 and contacts.select() and contacts._arrival():
 			arrived=true
