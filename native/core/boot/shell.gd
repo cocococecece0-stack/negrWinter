@@ -35,12 +35,15 @@ var front:Control
 var menu_intent:={}
 var direct_entry:=false
 var departure:=-1
+# A return is not a cold launch or a Continue into the saved Field.
+var return_slot:=-1
 var field_scene:PackedScene
 var back:Button
 var fresh_entry:=false
 var title_mode:=false
 
 func show_title():
+	return_slot=-1
 	phase=Phase.LINK_TITLE
 	linker.begin(Linker.Order.TITLE)
 	Trail.mark("title_link")
@@ -105,7 +108,10 @@ func enter_legacy_title():
 @onready var retry: Button = $Message/Retry
 
 func _ready():
-	Trail.begin()
+	if departure>=0 and Trail.start_us:
+		Trail.mark("atlas_released")
+	else:
+		Trail.begin()
 	# Do not pin the splash atlas through SceneTree's retained startup PackedScene.
 	$Compass.texture = ResourceLoader.load("res://platform/ios_launch/compass-768.png")
 	probe = get_node_or_null("/root/BootProbe")
@@ -133,7 +139,7 @@ func _ready():
 	var folder:=delivery.store.base
 	# The transfer shell has no media consumers. Do not rescan a potentially
 	# large optional archive while releasing Atlas and constructing Field.
-	if departure<0 and (FileAccess.file_exists(folder+"/current") or FileAccess.file_exists(folder+"/previous")):
+	if return_slot<0 and departure<0 and (FileAccess.file_exists(folder+"/current") or FileAccess.file_exists(folder+"/previous")):
 		delivery.open_installed()
 	painted = true
 	# Existing non-interactive diagnostics continue to exercise the original
@@ -142,7 +148,7 @@ func _ready():
 	var flags=OS.get_cmdline_user_args()
 	title_mode=(not harness and not flags.has("--smoke") and not flags.has("--motion-demo")) or flags.has("--title-menu")
 	if not suspended:
-		if title_mode and departure<0: show_title()
+		if title_mode and departure<0 and return_slot<0: show_title()
 		else: restart()
 
 func _cancel_journey():
@@ -196,7 +202,7 @@ func _notification(what):
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		suspended = false
 		if painted and phase == Phase.PAINT:
-			if title_mode and not direct_entry and departure<0: show_title()
+			if title_mode and not direct_entry and departure<0 and return_slot<0: show_title()
 			else: restart()
 
 func _reset():
@@ -257,6 +263,9 @@ func _process(_dt):
 			header = Entry.active_header()
 			if header.error != OK:
 				_fail(header.error)
+				return
+			if return_slot>=0 and header.slot!=return_slot:
+				_fail(ERR_BUSY)
 				return
 			if direct_entry and header!=menu_intent:
 				_fail(ERR_FILE_CORRUPT)
@@ -399,7 +408,7 @@ func _activate():
 	var tree := get_tree()
 	world.set_meta("boot_stamp",header)
 	world.set_meta("staged_departure",true)
-	if direct_entry:
+	if direct_entry or return_slot>=0:
 		# Preserve hub.boot's established direct-entry/first-save lifecycle.
 		var session=load("res://native/interface/session.gd")
 		session.returning=true
