@@ -185,13 +185,19 @@ func integrate(car, dt: float, stick: Vector3, brake: bool, boost: bool, road: R
 	elif absf(request)<.02: acceleration = car.spec.get("coast",3.8)
 	car.velocity = move_toward(old,target,dt*grip*acceleration)
 	var v: float = (car.velocity+old)*.5
-	car.steering = move_toward(car.steering,turn*(.58+.42*absf(turn)),dt*4.1)
+	# Small corrections on packed snow: pick up the rack sooner and centre
+	# without an extra swing. Leave tyre limits, braking and free slides alone.
+	var winter:=0.
+	if road==Road.SNOW and not braking:
+		winter=(1.-smoothstep(9.,16.,speed))*(1.-rear_lock)*(1.-smoothstep(.32,.82,absf(turn)))
+	car.steering = move_toward(car.steering,turn*(.58+.42*absf(turn)),dt*(4.1+1.2*winter))
 	var ratio: float = 2.702*car.spec.get("lock",1.)/(car.spec.rear-car.spec.front)
 	var lock := 1.-.39*smoothstep(5.,26.,speed)
 	var yaw_target: float = clampf(v*.163*ratio,-1.24,1.24)*car.steering*sqrt(grip)*lock
 	yaw_target *= 1.-front*.13*absf(pedal)*(1.-grip)
 	yaw_target *= 1.+.31*rear_lock*smoothstep(2.,8.,speed)
-	yaw_rate = lerpf(yaw_rate,yaw_target,1.-exp(-dt*(5.+8.*grip)/sqrt(mass)))
+	var response:=5.+8.*grip+winter*(5.2 if absf(turn)<.04 else 2.6)
+	yaw_rate = lerpf(yaw_rate,yaw_target,1.-exp(-dt*response/sqrt(mass)))
 	var slide := maxf(0.,1.-grip)*.34+.28*rear_lock+(.15 if braking else .018)
 	# Countersteering and releasing the rear lock progressively restore
 	# lateral grip. Never snap the heading or zero the car's forward speed.
