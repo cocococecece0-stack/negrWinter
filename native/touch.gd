@@ -257,9 +257,17 @@ func task():
 func update_state():
 	var state = [not driving or absf(game.car.velocity)<=.12,ui.menu, game.weapon, game.flying, game.stage, is_instance_valid(game.car) and game.car.occupied, car_action(), game.wall_near(), game.wallwalk.active,is_instance_valid(game.focus.candidate) or is_instance_valid(game.focus.locked)]
 	if state != last_state:
-		if not last_state.is_empty() and (last_state[1]!=ui.menu or last_state[3]!=game.flying):
-			# Jump and dive share a key. A held finger must not cross a mode boundary.
+		if not last_state.is_empty() and last_state[1]!=ui.menu:
 			reset()
+		elif not last_state.is_empty() and last_state[3]!=game.flying:
+			# Keep movement, look, thread and the toggle's owner. Jump must not
+			# become a dive, and a late release cannot fire a grounded command.
+			for index in hands.keys():
+				if hands[index] in [-2,-3,KEY_R,KEY_V]: continue
+				hands.erase(index)
+				taps.erase(index)
+				gestures.erase(index)
+				atlas_presses.erase(index)
 		last_state = state
 		refresh()
 	elif ui.menu=="":
