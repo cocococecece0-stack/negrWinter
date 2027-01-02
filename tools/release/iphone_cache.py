@@ -254,12 +254,35 @@ def trusted(env):
             "/.github/workflows/unsigned-ipa.yml@"+env.get("GITHUB_REF",""))
 
 
+WORKFLOW_SHA256 = "7b03d2f3fa4c330801b966fd0efac8dd0d031ae0b9cab3edb24b9176f02dced4"
+
+
+def device_toolchain(system, machine, env, xcode, platform_path, sdk, sdk_build):
+    # The marketing version can remain unchanged between two SDK builds.
+    need(system=="Darwin" and env.get("RUNNER_OS")=="macOS" and
+         {"x86_64":"X64", "arm64":"ARM64"}.get(machine, "")==env.get("RUNNER_ARCH")
+         and machine in ("arm64","x86_64"), "runner architecture")
+    need(xcode.splitlines()==["Xcode 26.3","Build version 17C529"], "unreviewed Xcode")
+    need(platform_path=="/Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneOS.platform"
+         and re.fullmatch(r"26\.\d+(\.\d+)?",sdk) and re.fullmatch(r"\d+[A-Z]\d+[a-z]?",sdk_build),
+         "unexpected iphoneos SDK")
+    return [xcode,platform_path,sdk,sdk_build]
+
+
 def inventory():
     need(trusted(os.environ),"protected exact manual ref required")
     sha=sp.check_output(["git","rev-parse","HEAD"],text=True).strip()
     need(sha==os.environ["EXPECT"] and re.fullmatch("[a-f0-9]{40}",sha),"unexpected checkout")
     sp.run(["git","diff","--quiet","HEAD","--"],check=True)
     need(sp.check_output(["godot","--version"],text=True).strip()==VERSION,"unexpected editor")
+    need(read_hash(ROOT/".github/workflows/unsigned-ipa.yml")[0][1]==WORKFLOW_SHA256,
+         "workflow changed, review cache policy")
+    def device_info(*args):
+        return sp.check_output(args,text=True).strip()
+    sdk=device_toolchain(platform.system(),platform.machine(),os.environ,device_info("xcodebuild","-version"),
+                         *(device_info("xcrun","--sdk","iphoneos","--show-sdk-"+key)
+                           for key in ("platform-path","version","build-version")))
+    note("iphoneos SDK "+sdk[2]+" build "+sdk[3])
     archive=Path(os.environ["XDG_DATA_HOME"])/"godot/export_templates/4.7.2.stable/ios.zip"
     template=read_hash(archive)[0][1]
     need(template+"  ios.zip" in (ROOT/PIN).read_text().splitlines(),"unexpected template")
@@ -268,8 +291,7 @@ def inventory():
                             os.environ["RUNNER_OS"],os.environ["RUNNER_ARCH"],template,
                             "iphoneos/mobile/astc",os.environ["GITHUB_WORKFLOW_REF"],
                             read_hash(Path(shutil.which("godot")).resolve())[0][1],
-                            sp.check_output(["xcodebuild","-version"],text=True).strip(),
-                            sp.check_output(["xcrun","--sdk","iphoneos","--show-sdk-version"],text=True).strip()])
+                            *sdk])
 
 
 def note(line):
