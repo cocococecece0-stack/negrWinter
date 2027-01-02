@@ -15,10 +15,23 @@ var delay := 0.
 var blocked := false
 var location := -1
 var reserve := 0.
+var invitation := 0.
+var evening := false
+var previous_side := 1.
+
+func request_end(wish:float):
+	if invitation==wish: return
+	if invitation==0.: previous_side=side
+	invitation=wish
+	side=previous_side if wish==0. else wish
+	delay=0.
+	dwell=0.
+	blocked=false
 
 func clear():
 	if is_instance_valid(actor): actor.queue_free()
 	actor=null
+	invitation=0.
 	location=-1
 
 func update(city, player: Vector3, dt: float):
@@ -69,7 +82,12 @@ func update(city, player: Vector3, dt: float):
 		blocked=false
 		dwell=4.6
 	var gap := player-actor.global_position
+	# During a shared walk the guest may pass beside the player but never
+	# through them. The old conversation radius covered the entire aisle.
 	var near := gap.length_squared()<1.82*1.82
+	if invitation!=0.:
+		var along:=gap.dot(axis)*side
+		near = gap.length_squared()<.9*.9 or (along>0. and along<1.15 and absf(gap.dot(counter))<.82 and absf(gap.y)<2.)
 	if not near: dwell=maxf(0.,dwell-dt)
 	var goal := anchor+axis*side*1.28
 	var remaining := actor.global_position.distance_to(goal)
@@ -83,7 +101,7 @@ func update(city, player: Vector3, dt: float):
 		probe.to=probe.from+axis*side*minf(.83,remaining+.28)
 		blocked=not actor.get_world_3d().direct_space_state.intersect_ray(probe).is_empty()
 		if blocked:
-			side*=-1.
+			if invitation==0.: side*=-1.
 			dwell=1.5
 	actor.speaking=near
 	actor.busy=not near and dwell>.24
@@ -95,7 +113,7 @@ func update(city, player: Vector3, dt: float):
 		actor.global_position=actor.global_position.move_toward(goal,step)
 		travel+=step
 		if actor.global_position.distance_squared_to(goal)<.000001:
-			dwell=3.8+location*.46
-			side*=-1.
+			dwell=(6.2 if location==3 and evening else 3.8)+location*.46
+			if invitation==0.: side*=-1.
 			pace=0.
 	actor.pose(travel,step/maxf(dt,.0001))

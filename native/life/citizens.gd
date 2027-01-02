@@ -7,6 +7,7 @@ signal encounter(id: String, outcome: StringName)
 const Residents = preload("res://native/living/residents.gd")
 const Walker = preload("res://native/aurelia_walker.gd")
 const Venue = preload("res://native/aurelia.gd")
+const Moments = preload("street_moments.gd")
 const PREFIX := "meeting_v1/"
 const NORTH := [
 	["Показать место под крышей","Спасибо. Здесь хоть снег за ворот не летит."],
@@ -71,10 +72,16 @@ func setup(owner):
 func _site(id: String, role: String, home: Vector3, work: Vector3):
 	sites[id] = {"role":role,"home":home,"work":work,"shift":posmod(id.hash(),72)}
 
+func _release_walk(w):
+	if not is_instance_valid(crowd): return
+	if w==crowd.patrons.actor: crowd.patrons.request_end(0.)
+	elif w.get_parent()==crowd: crowd.request_end(w.get_index(),INF)
+
 func clear():
 	for id in live:
 		var w = live[id]
 		if is_instance_valid(w):
+			_release_walk(w)
 			w.life_action = &""
 			w.life_pause = false
 	live.clear()
@@ -158,8 +165,22 @@ func _direct(id: String, w):
 	if site.role=="commuter" and life.climate.snowfall>.84 and w.global_position.distance_squared_to(site.work)<.65:
 		action = &"hail"
 		pause = true
+	var memory:=_memory(id)
+	var kind:=Moments.current(memory,now)
+	if not kind.is_empty() and not leases.has(id):
+		var dest:=Moments.target(site,memory)
+		var arrived:=Moments.there(w.global_position,dest)
+		var wait:bool=w.global_position.distance_squared_to(life.player.global_position)>7.*7.
+		pause=arrived or wait
+		action=Moments.LINES[kind][4] if arrived else (&"hail" if wait else &"")
+		if site.role=="commuter":
+			crowd.request_end(w.get_index(),dest.z)
+		elif w==crowd.patrons.actor:
+			crowd.patrons.request_end(1. if memory.to_work else -1.)
+	else:
+		_release_walk(w)
 	if _recent(id,5.):
-		action = OFFERS.get(_memory(id).get("offer"),OFFERS[site.role])[2]
+		action = Moments.LINES[kind][4] if kind and memory.get("shared",false) else OFFERS.get(memory.get("offer"),OFFERS[site.role])[2]
 		pause = true
 	if startled.get(id,0.)>now:
 		action = &"demur"
@@ -184,6 +205,11 @@ func _accept(id: String, w, next: Dictionary):
 
 func tick():
 	now = life.climate.clock.seconds
+	if is_instance_valid(crowd):
+		# Same hour as Climate. City-specific pace and dwell, never a second clock.
+		var hour:float=life.climate.forecast.hour(now)
+		crowd.quiet_hours = hour<5.8 or hour>=18.45
+		crowd.patrons.evening = crowd.quiet_hours
 	var city = life.scene.districts
 	var ticket: Dictionary = city.journey.ticket if city.journey else {}
 	var line: String = ticket.get("route","")
@@ -217,9 +243,18 @@ func tick():
 		if next.has(id): continue
 		leases.erase(id)
 		if is_instance_valid(live[id]) and not next.values().has(live[id]):
+			_release_walk(live[id])
 			live[id].life_pause = false
 			live[id].life_action = &""
 	live = next
+
+# A deliberate second USE after following to the actual end, never a double tap.
+func _arrival()->String:
+	var memory:=_memory(focus)
+	var kind:=Moments.current(memory,now)
+	if kind.is_empty() or memory.get("shared",false) or _recent(focus,5.): return ""
+	if not Moments.there(live[focus].global_position,Moments.target(sites[focus],memory)): return ""
+	return kind
 
 func select() -> String:
 	focus = ""
@@ -239,10 +274,14 @@ func select() -> String:
 	key = sites[focus].role
 	if _recent(focus,95.):
 		var neighbor=life.scene.get_node_or_null("CausalWorld/Neighborhood")
+		var arrival:=_arrival()
+		if arrival: return Moments.LINES[arrival][2]
 		var text:String=neighbor.title(focus) if neighbor else ""
 		return text if text else "Вспомнить ответ"
 	if life.climate.rainfall>.6 and key in ["visitor","vendor","tea"]: key = "rain"
 	if key=="neighbor" and life.climate.state.ice<.06: return ""
+	var kind:=Moments.offer(sites[focus],live[focus],life)
+	if kind: return Moments.LINES[kind][0]
 	if key=="commuter": return NORTH[life.scene.districts.district][0]
 	return OFFERS[key][0]
 
@@ -259,17 +298,33 @@ func use(rewind: bool) -> bool:
 		return true
 	if _recent(focus,95.):
 		var neighbor=life.scene.get_node_or_null("CausalWorld/Neighborhood")
+		var arrival:=_arrival()
+		if arrival:
+			var finished:=_memory(focus).duplicate(true)
+			finished.shared=true
+			finished.time=now
+			if world.set_object_state(id,finished):
+				_direct(focus,live[focus])
+				life.notify(Moments.LINES[arrival][3],5.)
+				encounter.emit(focus,&"shared")
+			return true
 		var line:String=neighbor.use(focus) if neighbor else ""
 		if line:
 			life.notify(line,5.)
 			return true
-		life.notify(_reply(_memory(focus).get("offer",key)),3.)
+		var memory:=_memory(focus)
+		var recent:=Moments.current(memory,now)
+		if recent: life.notify(Moments.LINES[recent][3 if memory.get("shared",false) else 1],3.)
+		else: life.notify(_reply(memory.get("offer",key)),3.)
 		return true
 	if not world.states.has(id):
 		world.register_object(id,null,1.)
 		world.objects.erase(id)
-	world.set_object_state(id,{"offer":key,"time":now,"count":int(_memory(focus).get("count",0))+1})
+	var record:={"offer":key,"time":now,"count":int(_memory(focus).get("count",0))+1}
+	var kind:=Moments.offer(sites[focus],live[focus],life)
+	Moments.begin(record,kind,sites[focus],live[focus])
+	if not world.set_object_state(id,record): return false
 	_direct(focus,live[focus])
-	life.notify(_reply(key),3.)
+	life.notify(Moments.LINES[kind][1] if kind else _reply(key),3.)
 	encounter.emit(focus,&"answered")
 	return true
