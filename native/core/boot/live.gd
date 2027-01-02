@@ -10,6 +10,10 @@ static func mount(game:Node):
 	var field := game.has_node("Campaign")
 	if not field and (game.smoke or not game.ready_to_play): return
 	if field and (game.sandbox_run or game.replay): return
+	if field and game.has_meta("stream_arrival"):
+		var trail=preload("startup.gd")
+		trail.mark("field_attached")
+		_field_frame(game,trail.sequence)
 	var guard:=preload("res://native/core/perf/runtime.gd").new()
 	guard.name="MediaBudget"
 	guard.mobile=OS.get_name()=="iOS" or OS.get_cmdline_user_args().has("--touch")
@@ -28,6 +32,22 @@ static func mount(game:Node):
 	if probe: probe.mark("audio_bound",{"voices":film.audio.pool.size(),"slot":film.selected})
 	if not field and game.has_meta("boot_stamp"):
 		game.ui.hub.screen_changed.connect(_page.bind(game))
+
+static func _field_frame(game:Node,sequence:int):
+	var trail=preload("startup.gd")
+	var tree:=game.get_tree()
+	var headless:=DisplayServer.get_name()=="headless"
+	if headless:await tree.physics_frame
+	else:await RenderingServer.frame_post_draw
+	if sequence==trail.sequence and is_instance_valid(game) and tree.current_scene==game:
+		trail.mark("field_tick" if headless else "field_draw")
+		await tree.physics_frame
+		if sequence!=trail.sequence or not is_instance_valid(game) or tree.current_scene!=game:return
+		trail.mark("field_physics")
+		while not game.districts.outer_arrival.is_empty():
+			await tree.process_frame
+			if sequence!=trail.sequence or not is_instance_valid(game) or tree.current_scene!=game:return
+		trail.mark("field_stream_ready",OK,true)
 
 static func _page(page:String, game:Node):
 	if page!="title" and game.has_meta("boot_stamp"): game.remove_meta("boot_stamp")
