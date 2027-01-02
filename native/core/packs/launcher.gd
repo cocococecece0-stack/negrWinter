@@ -29,7 +29,7 @@ func action()->String:
 	if state=="ready":return ""
 	if state=="verify" or (delivery.store.restoring and state=="paused"):return ""
 	if state=="downloading" or state=="queued":return "Пауза"
-	if not trusted or not delivery.network_enabled:return ""
+	if not trusted or not delivery.can_download():return ""
 	if state=="paused":return "Продолжить загрузку"
 	return "Повторить" if state=="failed" else "Загрузить ресурсы"
 
@@ -40,6 +40,7 @@ func message()->String:
 	if dto.state=="failed" and dto.error=="space":return "Недостаточно места"
 	if not trusted or not delivery.network_enabled:
 		return "Нужны проверенные ресурсы городов" if cities else "Нужны проверенные ресурсы Морозова"
+	if not delivery.online:return "Ожидание сети"
 	if delivery.wifi_only and not delivery.wifi:return "Ожидание Wi-Fi"
 	if dto.state=="failed":return "Загрузка прервана. Слот сохранён."
 	if dto.total:return "Загружено %d из %d КБ" % [dto.bytes/1024,dto.total/1024]

@@ -5,6 +5,20 @@ signal changed(dto:Dictionary)
 # Network is an explicit native opt-in. iOS must confirm the backup exclusion first.
 var network_enabled:=false
 var resume_on_foreground:=false
+var online:=true # Existing non-native callers control network_enabled directly.
+
+# Called on the game thread by the optional public iOS adapter. A path update
+# cannot authorize storage, install trust, or start/restart a user transfer.
+func native_path(available:bool,unmetered_wifi:bool):
+	online=available
+	wifi=available and unmetered_wifi
+	if not can_download() and store.state in ["queued","downloading"]:
+		pause()
+	else:
+		_emit()
+
+func can_download()->bool:
+	return network_enabled and online and (not wifi_only or wifi)
 
 func authorize_network(storage_ready:bool) -> bool:
 	network_enabled=storage_ready and not store.policy.keys.is_empty() and not store.policy.hosts.is_empty()
@@ -68,7 +82,7 @@ func pause():
 func _emit():
 	var dto:=store.progress()
 	dto["wifi_only"]=wifi_only
-	dto["network_available"]=network_enabled and (not wifi_only or wifi)
+	dto["network_available"]=can_download()
 	if dto!=last:
 		last=dto
 		changed.emit(dto.duplicate(true))
@@ -88,7 +102,7 @@ func _exit_tree():
 func _process(_dt):
 	var t=store.transfer
 	if t.state in ["queued","downloading"] and store.state in ["queued","downloading"]:
-		if not network_enabled or (wifi_only and not wifi):
+		if not can_download():
 			pause()
 			return
 		_poll(t)
