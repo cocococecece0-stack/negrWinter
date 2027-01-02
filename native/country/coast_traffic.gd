@@ -90,6 +90,16 @@ func blocks_merge(before:Vector3,after:Vector3)->bool:
 		if absf(delta.dot(frame.basis.z))<6.2: return true
 	return false
 
+# Same deck test as gap_to. A flight over the lane or a player on a bridge
+# must not pin a whole queue. A rear incursion may only separate.
+func _pedestrian(before:Transform3D,after:Transform3D,eye:Vector3)->bool:
+	var rel:=eye-after.origin
+	if rel.length_squared()>49. or absf(rel.dot(after.basis.y))>2.6: return false
+	if not Boulevard.touches(after,eye,Vector3.RIGHT,Vector3.BACK,.49,.49): return false
+	if rel.dot(after.basis.z)>0. and rel.length_squared()>eye.distance_squared_to(before.origin):
+		return not Boulevard.touches(before,eye,Vector3.RIGHT,Vector3.BACK,.49,.49)
+	return true
+
 func advance(dt:float,eye:Vector3,gt,wet:bool):
 	var parked:bool=gt!=null and gt.visible
 	var walking:bool=not parked or not gt.riding
@@ -111,12 +121,23 @@ func advance(dt:float,eye:Vector3,gt,wet:bool):
 			at=fposmod(at+38.,circuit)
 			pose=sample(at)
 		var remaining:=span-fposmod(at,span+BEND)
-		var target:=minf(CRUISE[i]*(.78 if wet else 1.),sqrt(5.76+7.*maxf(0.,remaining)))
+		var next_index:=(i+1)%vans.size()
+		var queue:=maxf(0.,fposmod(station[next_index]-at,circuit)-7.2)
+		# Preserve continuous station and braking even while sleeping. Avoid the
+		# square roots and trigger queries for distant cars at settled cruise.
+		var cruise:float=CRUISE[i]*(.78 if wet else 1.)
+		if distant and not vans[i].visible and speed[i]==cruise and remaining>52. and queue>52.:
+			_far_step(i,fposmod(at+cruise*dt,circuit),cruise*dt,dt)
+			continue
+		var target:=minf(cruise,sqrt(5.76+7.*maxf(0.,remaining)))
 		var gap:=INF
 		if parked and not distant:
 			var c:=absf(axis.x.dot(pose.basis.x))
 			var s:=absf(axis.z.dot(pose.basis.x))
-			var width:=c*size.x+s*size.z+(1.12 if gt.car.passage_side else 0.)
+			var width:=c*size.x+s*size.z
+			# Only the open side consumes a passing lane.
+			if gt.car.swinging and axis.x.dot(pose.origin-gt.position)*gt.car.swinging>0.:
+				width+=1.12
 			var length:=c*size.z+s*size.x
 			var relative:Vector3=gt.position-pose.origin
 			var lead:float=-relative.dot(pose.basis.z)
@@ -128,8 +149,7 @@ func advance(dt:float,eye:Vector3,gt,wet:bool):
 			gap=gap_to(pose,gt.position,width,length)
 		if walking and not distant:gap=minf(gap,gap_to(pose,eye,.55,.55))
 		if gap<speed[i]*1.2+speed[i]*speed[i]*.12+1.:braking_for_player+=1
-		var next_index:=(i+1)%vans.size()
-		gap=minf(gap,maxf(0.,fposmod(station[next_index]-at,circuit)-7.2))
+		gap=minf(gap,queue)
 		var decel:=4.1 if wet else 5.6
 		target=minf(target,minf(sqrt(2.*decel*gap),gap*.89))
 		var brake:bool=speed[i]>target+.12 or target<.25
@@ -137,24 +157,19 @@ func advance(dt:float,eye:Vector3,gt,wet:bool):
 		var step:=minf(speed[i]*dt,gap)
 		var candidate:=fposmod(at+step,circuit)
 		if distant:
-			station[i]=candidate
-			spin[i]=fposmod(spin[i]+step/bodies[i].radius,TAU)
+			_far_step(i,candidate,step,dt)
 			if vans[i].visible:
 				vans[i].visible=false
 				hulls[i].collision_layer=0
 				voices[i].silence()
-			age[i]+=dt
-			if age[i]>=FAR_INTERVAL:
-				poses[i]=sample(candidate)
-				age[i]=0.
 			continue
 		var move:=sample(candidate) if step>0. else pose
 		var blocked:=false
-		if parked and Boulevard.touches(move,gt.position,axis.x,axis.z,size.x+.08,size.z+.08):
+		if parked and absf((move.origin-gt.position).dot(move.basis.y))<=2.6 and Boulevard.touches(move,gt.position,axis.x,axis.z,size.x+.08,size.z+.08):
 			# The safety envelopes can already intersect after the player
 			# turns. Never lock both vehicles by rejecting separation.
 			blocked=move.origin.distance_squared_to(gt.position)<=pose.origin.distance_squared_to(gt.position) or not Boulevard.touches(pose,gt.position,axis.x,axis.z,size.x+.08,size.z+.08)
-		if blocked or (walking and Boulevard.touches(move,eye,Vector3.RIGHT,Vector3.BACK,.49,.49)):
+		if blocked or (walking and _pedestrian(pose,move,eye)):
 			move=pose
 			candidate=at
 			step=0.
@@ -172,3 +187,11 @@ func advance(dt:float,eye:Vector3,gt,wet:bool):
 				mat.set_shader_parameter("wheel_angle",angle)
 		_present(i,move.origin,eye,step,brake,dt,wet,SIGHT)
 	active=true
+
+func _far_step(i:int,at:float,step:float,dt:float):
+	station[i]=at
+	spin[i]=fposmod(spin[i]+step/bodies[i].radius,TAU)
+	age[i]+=dt
+	if age[i]>=FAR_INTERVAL:
+		poses[i]=sample(at)
+		age[i]=0.
