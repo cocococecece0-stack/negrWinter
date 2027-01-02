@@ -27,12 +27,22 @@ var dimensions: Vector3
 var rear: float
 var track: float
 
+# A GLB's PackedScene can expire as soon as its temporary root is freed.
+# Share the imported, immutable mesh while any instance still uses it.
+# Keep no ownership of a retired sector or its material overrides.
+static var meshes: Dictionary = {}
+
 static func mesh(id: String, tier: String) -> Mesh:
-	var node: Node=load(Root+id+"/"+tier+".glb").instantiate()
+	var path:=Root+id+"/"+tier+".glb"
+	if meshes.has(path):
+		var existing:Mesh=meshes[path].get_ref()
+		if existing: return existing
+	var node: Node=load(path).instantiate()
 	var skin:=node as MeshInstance3D
 	if not skin: skin=node.find_children("*","MeshInstance3D",true,false)[0]
 	var resource:=skin.mesh
 	node.free()
+	meshes[path]=weakref(resource)
 	return resource
 
 func _init(id: String, mobile: bool, paint: Color, length: float, flipped:=false):

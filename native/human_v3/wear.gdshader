@@ -170,7 +170,16 @@ void fragment(){
 				rgb*=response.x*(1.-.087*over);
 				rgb*=1.+vec3(.026,-.25,-.18)*response.y*(blush+.71*nose);
 				rgb*=1.-vec3(.079,.098,.065)*tear;
-				rgb*=1.-vec3(.118,.151,.122)*orbit;
+				// Roll the brow into the socket and keep the tear trough
+				// cooler. Both fade before the head island boundary.
+				float brow=zone(side,vec2(.817,.034),vec2(.017,.036));
+				float cheek=zone(side,vec2(.86,.058),vec2(.025,.036));
+				rgb*=1.-vec3(.166,.183,.146)*orbit;
+				rgb*=1.+vec3(.064,.04,.023)*cheek-.066*brow;
+				arm.r*=1.-.12*brow;
+				// Preserve the scanned variation rather than a continuous
+				// highlight across the temple, cheek and nose.
+				arm.g=clamp(.61+(arm.g-.61)*1.19+.04*cheek,.39,.81);
 				float tone=dot(rgb,vec3(.29,.54,.17));
 				rgb=mix(rgb,vec3(tone)*vec3(1.24,.76,.74),.27*lips);
 				arm.g=clamp(arm.g-.067*nose-.068*lips+.032*tear,.34,.8);
@@ -182,13 +191,13 @@ void fragment(){
 			// transmission buffer or dependence on a PC renderer.
 			float rim=1.-clamp(dot(NORMAL,VIEW),0.,1.);
 			rgb*=1.+vec3(.13,.018,-.021)*rim*rim;
-			normal_strength=close_page?1.34:1.12;
+			normal_strength=close_page?1.09:1.06;
 			n=texture(portrait_gl,page).rgb;
 		}
 	}else if(lane>=2 && lane<=4){
 		vec4 sample_kit=distant?atlas(15.,st):(lane==4?vec4(1.):texture(details,groom_uv(st)));
 		rgb=sample_kit.rgb;
-		if(!distant){
+		if(!distant && lane!=4){
 			n=texture(details_gl,st).rgb;
 			arm=texture(details_orm,st).rgb;
 		}
@@ -209,7 +218,11 @@ void fragment(){
 				if(close_page && cell.x==1. && cell.y==0.) rgb*=vec3(.76,.89,.99);
 				float value=dot(rgb,vec3(.31,.56,.13));
 				// Keep strand separation at the dark end of the dye range.
-				rgb+=vec3(.004,.0024,.0018)+vec3(.045,.031,.025)*sqrt(value);
+				// Recover the card's strand contrast through very dark dyes.
+				float source=dot(sample_kit.rgb,vec3(.27,.61,.12));
+				float fibre=clamp(source/(source+.12),0.,1.);
+				vec3 umber=OUTPUT_IS_SRGB?vec3(.078,.059,.049):vec3(.019,.012,.008);
+				rgb+=umber*(.19+.81*fibre)+vec3(.055,.038,.029)*sqrt(value);
 			} else if(cell.y==3.) {
 				// A translucent-looking strand edge without sorting layers.
 				vec3 base=max(rgb,vec3(.027,.014,.010));
@@ -217,6 +230,10 @@ void fragment(){
 				if(close_page && response.w>.3) edge=vec3(.068,.032,.019);
 				float density=response.z*smoothstep(.26,.91,sample_kit.a);
 				rgb=mix(edge,base,.23+.77*density);
+				if(close_page){
+					// Brows share the root tint, not the hair card sheen.
+					rgb=mix(rgb,hair_tint*.54,.36);
+				}
 			}
 			if(cell.y<2.){
 				float peak=max(rgb.r,max(rgb.g,rgb.b));
@@ -241,18 +258,23 @@ void fragment(){
 			arm.g=clamp(arm.g-.22,.40,.72);
 		}else{
 			if(!distant){
-				vec2 eye=clamp((st*4.-vec2(2.,3.)-.0175)/.965+
-					vec2(expression.z,expression.w),vec2(.002),vec2(.998));
+				vec2 socket=(st*4.-vec2(2.,3.)-.0175)/.965;
+				vec2 eye=clamp(socket+expression.zw,vec2(.002),vec2(.998));
 				rgb=texture(irises,(eye+iris_cell)*.5).rgb;
 				// The two eyes occupy diagonally opposed UV islands. Keep
 				// their limbus, pupil and wet surface on the same moving UV.
 				vec2 centre=eye.x>eye.y?vec2(.705,.295):vec2(.295,.705);
 				float radius=length(eye-centre);
 				float iris=1.-smoothstep(.098,.117,radius);
-				float pupil=1.-smoothstep(.030,.045,radius);
+				float pupil=1.-smoothstep(.036,.052,radius);
 				float rim=smoothstep(.092,.107,radius)*(1.-smoothstep(.107,.12,radius));
 				// Lift the source fibres locally. Keep the limbus and pupil dark.
-				vec3 sclera=rgb*vec3(.81,.756,.712);
+				// UV.y runs downward on both eyes. Lid shade stays on the
+				// socket when the iris turns, and deepens with the blink.
+				vec2 lid=socket-centre;
+				float shade=1.-smoothstep(-.102,.019,lid.y-.025*expression.x);
+				float corner=smoothstep(.124,.224,abs(lid.x));
+				vec3 sclera=rgb*vec3(.79,.758,.733)*(1.-corner*vec3(.12,.21,.23));
 				vec3 pigment=rgb*mix(vec3(1.),iris_tone,.64);
 				pigment+=response.w*sqrt(rgb)*vec3(.33,.24,.21);
 				// The source hazel cell is amber. Keep a sombre, warm brown.
@@ -261,12 +283,13 @@ void fragment(){
 				rgb=mix(rgb,vec3(.009,.006,.005),pupil*.81);
 				// A corneal bulge under moving light, no white disc or emission.
 				float lens=1.-smoothstep(.05,.145,radius);
+				rgb*=1.-.41*shade;
 				rgb*=1.-.14*smoothstep(.127,.236,radius);
 				rgb*=1.+.13*iris*(1.-pupil);
 				// Moisture changes the lobe, not the albedo of a painted glint.
 				n=vec3(vec2(.5)+(eye-centre)*vec2(1.08,-1.08)*lens,1.);
-				arm=vec3(.97,mix(.31,.167,iris),0.);
-				SPECULAR=mix(.27,.43,iris);
+				arm=vec3(.97-.16*shade,mix(.30,.184,iris)+.038*shade,0.);
+				SPECULAR=mix(.26,.43,iris)*(1.-.32*shade);
 			}else{arm.g=.40;SPECULAR=.30;}
 		}
 	}else if(lane==9){

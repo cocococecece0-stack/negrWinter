@@ -35,7 +35,7 @@ func mount(hub,_initial:String):
 	pivot_height=.91
 	var director=hub.game.get_node_or_null("MotionV2")
 	if director and director.body.actor:
-		Appearance.attach(director)
+		# MotionV2 owns restoration and the one timeline_loaded subscription.
 		confirmed=director.body.outfit
 		preferred=director.body.chosen
 		attachments=director.body.slots.duplicate()

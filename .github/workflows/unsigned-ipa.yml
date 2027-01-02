@@ -7,6 +7,10 @@ on:
         description: Exact 40-character HEAD of the selected branch
         required: true
         type: string
+      warm_import:
+        description: Reuse verified imports on a protected or default branch (otherwise clean)
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       sha:
@@ -40,12 +44,39 @@ jobs:
           mkdir -p build/qa
           touch build/.gdignore
           bash tools/release/install.sh full
+      - name: Plan trusted import reuse for this exact checkout
+        id: plan
+        if: >-
+          inputs.warm_import == true && github.event_name == 'workflow_dispatch' &&
+          github.ref_type == 'branch' && github.sha == inputs.sha &&
+          (github.ref_protected || github.ref_name == github.event.repository.default_branch) &&
+          github.workflow_ref == format('{0}/.github/workflows/unsigned-ipa.yml@{1}', github.repository, github.ref)
+        run: python3 tools/release/iphone_cache.py plan
+      - name: Fetch exact import cache into quarantine
+        id: warm
+        if: steps.plan.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/winter-import
+          key: ${{ steps.plan.outputs.key }}
       - name: Import, export Xcode project, compile and re-open unsigned IPA
         id: device
+        env:
+          WARM_TRUSTED: ${{ steps.plan.outputs.key != '' }}
+          CACHE_KEY: ${{ steps.plan.outputs.key }}
+          CACHE_HIT: ${{ steps.warm.outputs.cache-hit == 'true' && steps.warm.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           bash tools/release/iphone.sh "$EXPECT" 2>&1 | tee build/qa/device-steps.log
+      - name: Cache verified derivatives only after device verification
+        if: steps.device.outputs.save_cache == 'true' && steps.plan.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/winter-import
+          key: ${{ steps.plan.outputs.key }}
       - name: Collect limited logs on success or failure
         if: always() && hashFiles('tools/release/diagnostics.py') != ''
         run: python3 tools/release/diagnostics.py

@@ -11,6 +11,7 @@ var elapsed:=0.
 var art:=true
 var rng:=RandomNumberGenerator.new()
 var terrain:ShaderMaterial
+var plates:Dictionary={}
 var settlement_finish:ShaderMaterial
 var rough:=FastNoiseLite.new()
 
@@ -59,8 +60,8 @@ func _ready():
     terrain=ShaderMaterial.new()
     terrain.shader=load("res://native/core/boot/title_ground.gdshader")
     terrain.set_shader_parameter("snow",load("res://assets/north/snow_02_diff.jpg"))
-    terrain.set_shader_parameter("grit",load("res://assets/country/biomes/dark_rock_02_Diffuse.jpg"))
-    terrain.set_shader_parameter("grit_normal",load("res://assets/country/biomes/dark_rock_02_nor_gl.jpg"))
+    terrain.set_shader_parameter("grit",plates.color if plates else load("res://assets/country/biomes/dark_rock_02_Diffuse.jpg"))
+    terrain.set_shader_parameter("grit_normal",plates.normal if plates else load("res://assets/country/biomes/dark_rock_02_nor_gl.jpg"))
     ground(Rect2(-30,-30,60,62),72,0)
     ground(Rect2(-105,-145,160,125),64,1)
     ground(Rect2(-340,-720,680,570),128,2)

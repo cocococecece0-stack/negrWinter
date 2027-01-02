@@ -13,6 +13,7 @@ var active:=0
 var gain:=.55
 var dust:=MultiMeshInstance3D.new()
 var bank:=MultiMesh.new()
+var stream_data:=PackedFloat32Array()
 var positions:=PackedVector3Array()
 var momentum:=PackedVector3Array()
 var particles:=PackedVector4Array()
@@ -55,14 +56,14 @@ func _exit_tree():
 func _instrument_light(d,dt:float):
 	var car=d.library.car
 	var active:bool=is_instance_valid(car) and car.is_inside_tree() and car.occupied and car.cockpit and d.omit!="dash"
-	dash.visible=active
+	if dash.visible!=active:dash.visible=active
 	if active and is_instance_valid(car.coach.cabin.steam):
 		_steam(car.coach.cabin.steam)
 		vapor.set_shader_parameter("drift",d.library.surface_clock)
 	elif is_instance_valid(cup_steam):
 		_steam(null)
 	if not active:
-		dash.light_energy=0.
+		if dash.light_energy!=0.:dash.light_energy=0.
 		return
 	# Follow the actual column, independent of the touring camera's hard point.
 	dash.global_position=car.to_global(car.spec.column+Vector3(.18,.202,.256))
@@ -120,6 +121,12 @@ func build(quality):
 	positions.resize(limit)
 	momentum.resize(limit)
 	particles.resize(limit)
+	# Transform rows followed by four custom channels. The basis never changes.
+	stream_data.resize(limit*16)
+	for i in limit:
+		stream_data[16*i]=1.
+		stream_data[16*i+5]=1.
+		stream_data[16*i+10]=1.
 
 func stop_all():
 	_steam(null)
@@ -375,8 +382,16 @@ func advance(dt:float,d):
 			particles[i]=Vector4.ZERO
 			continue
 		particles[i]=q
-		bank.set_instance_transform(visible_drops,Transform3D(Basis.IDENTITY,positions[i]-eye))
-		bank.set_instance_custom_data(visible_drops,Color(q.x,q.y,q.z,q.w))
+		var offset:=positions[i]-eye
+		var base:=16*visible_drops
+		stream_data[base+3]=offset.x
+		stream_data[base+7]=offset.y
+		stream_data[base+11]=offset.z
+		stream_data[base+12]=q.x
+		stream_data[base+13]=q.y
+		stream_data[base+14]=q.z
+		stream_data[base+15]=q.w
 		visible_drops+=1
-	bank.visible_instance_count=visible_drops
+	if visible_drops>0:bank.buffer=stream_data
+	if bank.visible_instance_count!=visible_drops:bank.visible_instance_count=visible_drops
 	dust.visible=visible_drops>0 and bool(preload("res://native/interface/options.gd").values.atmosphere)

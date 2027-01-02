@@ -62,6 +62,14 @@ var road_map:Texture2D
 var road_bounds:=Vector4.ZERO
 var counts:={}
 var cache_keys:={}
+# Domain membership is immutable. Resolve it once when binding the donor.
+const SHEET_DOMAINS=["water","snow","coat","delta"]
+const LIT_DOMAINS=["snow","road","coat","water","delta","bronze","causeway","plaza","screen"]
+const MOVING_DOMAINS=["snow","road","coat","screen","plaza","water","delta","causeway"]
+const DARK_FIELDS=[&"night",&"after_dark",&"winter_night",&"boulevard_night",&"hall_night"]
+const CABIN_FIELDS=[&"diff",&"nor_gl",&"arm"]
+var uniform_names:={}
+
 var scans:=0
 var surface_clock:=0.
 # The nearest three existing luminaires provide a broad specular return in
@@ -82,7 +90,8 @@ func reflections(light):
 	var anchors:=PackedVector4Array([Vector4.ZERO,Vector4.ZERO,Vector4.ZERO])
 	var tones:=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
 	reflected=0
-	for lamp:OmniLight3D in luminaires.values():
+	for id in luminaires:
+		var lamp:OmniLight3D=luminaires[id]
 		if not is_instance_valid(lamp) or lamp.light_energy<.024 or lamp.light_negative or not lamp.is_visible_in_tree():continue
 		var pos:=lamp.global_position
 		var d:=eye.distance_squared_to(pos)
@@ -395,9 +404,12 @@ vec3 wind_swell""")
 		keys.append(prop.name)
 	if not keys.has("WorldWetness"): return null
 	var params:=[]
+	var fields:Array[StringName]=[]
 	for prop in src.get_shader_uniform_list():
+		fields.append(prop.name)
 		if prop.name in ["centre","shift","beacon","press_window","local_press","snow_pack","stamps","soles","winter_night","boulevard_night","obsidian","canal","canal_city","hall_night","night","after_dark","horizon","zenith","rain","wet","rain_wetness","sweep","frost","deposits","echo_radius","reverse_echo","load_snow","full_detail","ferries","indicator","spill","far_lamps","surface_hits","wetness","storm","frozen","tracks","pressure","ice","service_power","enamel","heights","rises","phase","roll","kmh","wind","flare","light_power","trim","indicator","brake","headlights"]:
 			params.append(prop.name)
+	uniform_names[src]=fields
 	cache_keys[src]=params
 	variants[src]=built
 	return built
@@ -447,9 +459,9 @@ func _make(n:Node,src:Material) -> Dictionary:
 		dst=ShaderMaterial.new()
 		dst.shader=custom
 		dst.render_priority=src.render_priority
-		for prop in src.shader.get_shader_uniform_list():
-			var value=src.get_shader_parameter(prop.name)
-			if value!=null: dst.set_shader_parameter(prop.name,value)
+		for field in uniform_names[src.shader]:
+			var value=src.get_shader_parameter(field)
+			if value!=null: dst.set_shader_parameter(field,value)
 		if domain in ["road","snow"]:
 			dst.set_shader_parameter("rv_road_contact",skip!="contact")
 			dst.set_shader_parameter("rv_road_map",road_map)
@@ -478,9 +490,11 @@ func _make(n:Node,src:Material) -> Dictionary:
 		domain=("coat" if dst.shader==COAT else "glass") if dst is ShaderMaterial else "trim"
 		if domain=="coat": dst.set_shader_parameter("rv_debug",debug)
 	else: return {}
-	if domain in ["water","snow","coat","delta"]:dst.set_shader_parameter("rv_loft",LOFT)
+	if domain in SHEET_DOMAINS:dst.set_shader_parameter("rv_loft",LOFT)
 	counts[domain]=counts.get(domain,0)+1
-	return {"src":src,"mat":dst,"domain":domain,"refs":0,"old":{}}
+	return {"src":src,"mat":dst,"domain":domain,"refs":0,"old":{},
+		"sheet":domain in SHEET_DOMAINS,"lit":domain in LIT_DOMAINS,
+		"moving":domain in MOVING_DOMAINS,"road":domain=="road" or domain=="snow"}
 
 func bind(n:GeometryInstance3D,i:int,src:Material):
 	if not src or src.next_pass: return
@@ -534,44 +548,46 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 		axle=Vector4(p.x,p.y,p.z,car.global_rotation.y)
 		if car.spec.has("extent"):
 			support=Vector4(car.spec.track,car.spec.front,car.spec.rear,car.spec.extent.z)
-	for rec in entries.values():
+	var wind:Vector2=light.wind*quality.wind_gain
+	for id in entries:
+		var rec:Dictionary=entries[id]
 		var src:Material=rec.src
-		if rec.domain in ["water","snow","coat","delta"]:send(rec,"rv_sheet",sheet)
-		if rec.domain=="coat": send(rec,"coat",src.albedo_color)
+		if rec.sheet:send(rec,&"rv_sheet",sheet)
+		if rec.domain=="coat": send(rec,&"coat",src.albedo_color)
 		if rec.domain=="screen" and gt and car.blades.size()==2:
 			var a:Vector3=car.blades[0].get_parent().position
 			var b:Vector3=car.blades[1].get_parent().position
 			var centre:float=(a.x+b.x)*.5
-			send(rec,"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
-			send(rec,"rv_inside",car.cockpit)
-			send(rec,"rv_roof",car.coach.covered)
+			send(rec,&"rv_joints",Vector4(a.x-centre,0.,b.x-centre,0.))
+			send(rec,&"rv_inside",car.cockpit)
+			send(rec,&"rv_roof",car.coach.covered)
 			if car.spec.has("key") and car.coach.GLASS.has(car.spec.key):
 				var fit:Array=car.coach.GLASS[car.spec.key]
-				send(rec,"rv_profile",fit[0])
-				send(rec,"rv_curve",fit[1])
-			send(rec,"rv_frost",(1.-smoothstep(-18.,1.,data.temp))*(.81 if car.occupied else 1.))
+				send(rec,&"rv_profile",fit[0])
+				send(rec,&"rv_curve",fit[1])
+			send(rec,&"rv_frost",(1.-smoothstep(-18.,1.,data.temp))*(.81 if car.occupied else 1.))
 		if rec.domain=="cabin":
-			for field in [&"diff",&"nor_gl",&"arm"]: send(rec,field,src.get_shader_parameter(field))
-		if rec.domain in ["snow","road","coat","water","delta","bronze","causeway","plaza","screen"]:
-			send(rec,"rv_lamps",sockets)
-			send(rec,"rv_colors",spectra)
-			send(rec,"rv_horizon",data.edge)
-			send(rec,"rv_apex",data.top)
-		if rec.domain in ["snow","road","coat","screen","plaza","water","delta","causeway"]:
-			send(rec,"rv_aurora",data.aurora)
-			send(rec,"rv_seconds",surface_clock)
-			send(rec,"rv_under",data.under)
+			for field in CABIN_FIELDS: send(rec,field,src.get_shader_parameter(field))
+		if rec.lit:
+			send(rec,&"rv_lamps",sockets)
+			send(rec,&"rv_colors",spectra)
+			send(rec,&"rv_horizon",data.edge)
+			send(rec,&"rv_apex",data.top)
+		if rec.moving:
+			send(rec,&"rv_aurora",data.aurora)
+			send(rec,&"rv_seconds",surface_clock)
+			send(rec,&"rv_under",data.under)
 		if rec.domain=="membrane":
-			send(rec,"key_ray",data.sun)
-			send(rec,"beam",data.key)
-			send(rec,"shelter",Vector4(data.energy,data.cloud,data.above,maxf(data.air.y,data.air.z)))
+			send(rec,&"key_ray",data.sun)
+			send(rec,&"beam",data.key)
+			send(rec,&"shelter",Vector4(data.energy,data.cloud,data.above,maxf(data.air.y,data.air.z)))
 			continue
 		if rec.domain=="trim":
 			if rec.mat.clearcoat_enabled: rec.mat.roughness=lerpf(.27,.19,data.wet)
 			continue
 		if src is ShaderMaterial:
 			for k in cache_keys[src.shader]:
-				if k in ["night","after_dark","winter_night","boulevard_night","hall_night"]:
+				if k in DARK_FIELDS:
 					var actual=src.get_shader_parameter(k)
 					if rec.domain=="furniture": send(rec,k,actual)
 					elif actual is bool: send(rec,k,data.phase>.48)
@@ -583,23 +599,23 @@ func update(light,foot:Vector4,rewind:float,ice:float):
 					var value=src.get_shader_parameter(k)
 					if value!=null: send(rec,k,value)
 		elif gt and rec.domain=="glass":
-			send(rec,"rv_blade",.557*(1.-cos(car.sweep)))
-			send(rec,"rv_speed",car.velocity)
-		send(rec,"WorldWetness",data.wet)
-		send(rec,"CityLightPhase",data.phase)
-		send(rec,"SnowCover",data.snow)
-		send(rec,"WindVector",light.wind*quality.wind_gain)
-		send(rec,"rv_air",data.air)
-		send(rec,"rv_sun",data.sun)
-		send(rec,"rv_tint",data.lamp)
-		send(rec,"rv_city",light.region)
-		if debug==8: send(rec,"rv_exposure",data.exposure)
-		send(rec,"rv_ice",ice)
-		send(rec,"RewindPhase",rewind)
-		if rec.domain in ["road","snow"]:
-			send(rec,"rv_foot",foot)
-			send(rec,"rv_vehicle",axle)
-			send(rec,"rv_chassis",support)
+			send(rec,&"rv_blade",.557*(1.-cos(car.sweep)))
+			send(rec,&"rv_speed",car.velocity)
+		send(rec,&"WorldWetness",data.wet)
+		send(rec,&"CityLightPhase",data.phase)
+		send(rec,&"SnowCover",data.snow)
+		send(rec,&"WindVector",wind)
+		send(rec,&"rv_air",data.air)
+		send(rec,&"rv_sun",data.sun)
+		send(rec,&"rv_tint",data.lamp)
+		send(rec,&"rv_city",light.region)
+		if debug==8: send(rec,&"rv_exposure",data.exposure)
+		send(rec,&"rv_ice",ice)
+		send(rec,&"RewindPhase",rewind)
+		if rec.road:
+			send(rec,&"rv_foot",foot)
+			send(rec,&"rv_vehicle",axle)
+			send(rec,&"rv_chassis",support)
 
 func release():
 	luminaires.clear()
@@ -616,5 +632,6 @@ func release():
 	counts.clear()
 	variants.clear()
 	cache_keys.clear()
+	uniform_names.clear()
 	queued.clear()
 	car=null

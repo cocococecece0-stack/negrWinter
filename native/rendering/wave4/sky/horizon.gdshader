@@ -78,11 +78,13 @@ void fragment(){
 		sky+=mix(vec3(.12,.177,.265),vec3(.37,.29,.254),dust)*band*star_gain*.57;
 		sky+=mix(vec3(.95,1.03,1.24),vec3(1.13,.91,.69),knot)*stars*(dark+.71*band)*1.54;
 	}
-	float shooting=fract(moment*.134);
-	vec2 head=vec2(shooting-.57,.83-.45*shooting);
-	vec2 tail=d.xy-head;
-	sky+=rare.w*dark*vec3(1.2,.94,.78)*smoothstep(-.123,.0,tail.x)*step(tail.x,0.)*exp(-800.*abs(tail.y+.45*tail.x))*sin(shooting*PI);
-	sky+=polar_light(d,moment,rare.x);
+	if(rare.w>.001 && dark>.001){
+		float shooting=fract(moment*.134);
+		vec2 head=vec2(shooting-.57,.83-.45*shooting);
+		vec2 tail=d.xy-head;
+		sky+=rare.w*dark*vec3(1.2,.94,.78)*smoothstep(-.123,.0,tail.x)*step(tail.x,0.)*exp(-800.*abs(tail.y+.45*tail.x))*sin(shooting*PI);
+	}
+	if(rare.x>.001)sky+=polar_light(d,moment,rare.x);
 	float radius=length(d-disc);
 	float lunar_radius=length(d-moon_dir);
 	float solar=smoothstep(-.03,.043,disc.y)*(1.-night);
@@ -125,71 +127,6 @@ void fragment(){
 	// The occulting disc must also shade the surrounding bright sky.
 	sky=mix(sky,vec3(.008,.013,.024),(1.-disc_factor)*.96);
 	sky+=rare.y*vec3(1.28,.63,.27)*exp(-abs(radius-.018)*476.);
-	// Intersect two curved strata. Varying optical path and derivative
-	// filtering prevent a row of repeated high-frequency horizon bands.
-	vec2 p=d.xz/(sqrt(alt*alt+.087)+alt);
-	vec2 q=p*.286+air_origin-drift;
-	vec2 upper=p*.57+air_origin*.61-drift*.76;
-	vec2 warp=vec2(texture(detail,q*.42).r,texture(detail,q.yx*.49+.38).r)-.5;
-	q+=.058*warp;
-	float low=texture(detail,q,1.15).r;
-	float mid=texture(detail,vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x)*2.71+.21*drift).r;
-	float high_air=texture(detail,upper+.093*warp).r;
-	float h=low*.77+mid*.155+high_air*.075;
-	float base=.696-.387*weather.x+.058*high;
-	float cloud=smoothstep(base-.065,base+.172,h);
-	float sunlight=texture(detail,q+sun.xz*.016,1.15).r;
-	float shade=clamp(.473+(low-sunlight)*1.14+.29*(h-base),.14,.93);
-	float back=solar*exp(-radius*3.4)+night*.28*exp(-lunar_radius*5.);
-	float silver=cloud*(1.-smoothstep(base+.033,base+.208,h));
-	// A low sun lights the underside, while the zenith enters blue hour.
-	float horizon_sun=dusk*exp(-2.85*alt)*(1.-.58*weather.x);
-	vec3 dusk_tint=mix(vec3(.358,.197,.149),vec3(.97,.53,.23),toward);
-	sky+=dusk_tint*horizon_sun*solar*.16;
-	vec3 body=mix(apex*.41+rim*.155,rim*1.13,shade);
-	body+=vec3(1.,.592,.285)*back*(.136+.31*shade+.59*silver);
-	float veil=smoothstep(.51,.768,high_air+warp.y*.104)*cirrus;
-	sky=mix(sky,mix(apex,rim,.76),.42*veil);
-	body=mix(body,mix(apex,rim,.52),.33*night);
-	body+=dusk_tint*horizon_sun*(.12+.31*silver)*solar;
-	sky=mix(sky,body,cloud*(.28+.71*weather.z)*(1.-.58*high));
-	sky=mix(sky,rim,(1.-smoothstep(.0,.132,alt))*(.37+.32*weather.x));
-	float bank_edge=dot(d.xz,bearing)*.14+.25+.18*(low-.5);
-	float roll=front.x*(1.-smoothstep(.009,.123,abs(alt-bank_edge)));
-	sky=mix(sky,mix(apex*.32,rim*.66,smoothstep(.21,.88,mid)),roll*(1.-high));
-	sky+=vec3(.53,.702,.92)*front.y*cloud*(.12+.45*high_air);
-	// Silver rims and a break in the overcast project towards the
-	// true solar bearing. Three existing frequencies, no screen pass.
-	float rays=pow(max(.0,1.-cloud),2.)*smoothstep(.445,.74,sunlight+.27*mid);
-	sky+=vec3(1.,.68,.37)*rays*(.38+.51*dusk)*back*cirrus*(1.-rare.y);
-	if(lock>.001){
-		float fold=d.y-.16-.11*dot(d.xz,bearing)-.034*(high_air-.5);
-		float glass=exp(-abs(fold)*84.)*lock;
-		sky=mix(sky,sky.bgr+vec3(.087,.166,.17),glass);
-	}
-	if(chrono>.002){
-		// Light inside three separated storm heights, not a solid contour.
-		float cavity=smoothstep(.36,.67,low)*smoothstep(.33,.77,1.-mid+.18*high_air);
-		float distance_light=.55+.45*cos(1.03*moment+12.*mid+4.*p.x);
-		float flash=front.y*(.35+.65*distance_light);
-		float gap=clamp(.38+.62*cloud-.36*veil,.0,1.);
-		float amber=cavity*chrono*gap*smoothstep(.035,.29,alt);
-		// Open fan of light between separate cloud heights. Its envelope
-		// follows the existing strike and low-frequency weather pulse.
-		float seam=dot(d.xz,vec2(-bearing.y,bearing.x))+.52*(mid-.5)-.19*alt;
-		float falloff=exp(-10.*abs(seam+.32*low-.29));
-		float flare=smoothstep(.46,.79,high_air+.37*mid)*falloff*chrono*(.19+.78*flash);
-		sky+=vec3(.86,.593,.287)*flare*gap*smoothstep(.0,.23,alt);
-		sky=mix(sky,sky*vec3(.84,.80,1.16),chrono*cloud*.6);
-		sky+=mix(vec3(.56,.246,.086),vec3(1.2,.87,.43),flash)*amber*(.23+.37*distance_light+flash);
-		sky+=vec3(.41,.22,.072)*chrono*silver*flash;
-	}
-	// Suppress the darker band between primary and inverted secondary.
-	float arc=acos(clamp(dot(-disc,d),-1.,1.));
-	sky*=1.-.133*optics.y*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
-	float curtain=.68+.31*mid+.16*high_air;
-	float trail=exp(-abs(arc-.717)*24.)*(1.-smoothstep(.711,.722,arc));
-	sky+=optics.y*curtain*(.55*bow(arc,.741,-1.)+.207*bow(arc,.884,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
 	// The same directional sky dome shows the licensed panorama in fair
 	// daylight. All other weather and optical effects keep their original
 	// animated procedural appearance. Air origin never pins it to camera UV.
@@ -199,6 +136,79 @@ void fragment(){
 	          *(1.-max(max(rare.x,rare.y),max(optics.x,optics.y)))
 	          *(1.-max(front.x,front.y));
 	float plate_weight=fair*smoothstep(.012,.13,alt)*smoothstep(.067,.23,radius);
+	float vapour_mid=.5;
+	float vapour_high=.5;
+	if(plate_weight<.9999){
+		// Intersect two curved strata. Varying optical path and derivative
+		// filtering prevent a row of repeated high-frequency horizon bands.
+		vec2 p=d.xz/(sqrt(alt*alt+.087)+alt);
+		vec2 q=p*.286+air_origin-drift;
+		vec2 upper=p*.57+air_origin*.61-drift*.76;
+		vec2 warp=vec2(texture(detail,q*.42).r,texture(detail,q.yx*.49+.38).r)-.5;
+		q+=.058*warp;
+		float low=texture(detail,q,1.15).r;
+		float mid=texture(detail,vec2(.8*q.x+.6*q.y,.8*q.y-.6*q.x)*2.71+.21*drift).r;
+		float high_air=texture(detail,upper+.093*warp).r;
+		vapour_mid=mid;
+		vapour_high=high_air;
+		float h=low*.77+mid*.155+high_air*.075;
+		float base=.696-.387*weather.x+.058*high;
+		float cloud=smoothstep(base-.065,base+.172,h);
+		float sunlight=texture(detail,q+sun.xz*.016,1.15).r;
+		float shade=clamp(.473+(low-sunlight)*1.14+.29*(h-base),.14,.93);
+		float back=solar*exp(-radius*3.4)+night*.28*exp(-lunar_radius*5.);
+		float silver=cloud*(1.-smoothstep(base+.033,base+.208,h));
+		// A low sun lights the underside, while the zenith enters blue hour.
+		float horizon_sun=dusk*exp(-2.85*alt)*(1.-.58*weather.x);
+		vec3 dusk_tint=mix(vec3(.358,.197,.149),vec3(.97,.53,.23),toward);
+		sky+=dusk_tint*horizon_sun*solar*.16;
+		vec3 body=mix(apex*.41+rim*.155,rim*1.13,shade);
+		body+=vec3(1.,.592,.285)*back*(.136+.31*shade+.59*silver);
+		float veil=smoothstep(.51,.768,high_air+warp.y*.104)*cirrus;
+		sky=mix(sky,mix(apex,rim,.76),.42*veil);
+		body=mix(body,mix(apex,rim,.52),.33*night);
+		body+=dusk_tint*horizon_sun*(.12+.31*silver)*solar;
+		sky=mix(sky,body,cloud*(.28+.71*weather.z)*(1.-.58*high));
+		sky=mix(sky,rim,(1.-smoothstep(.0,.132,alt))*(.37+.32*weather.x));
+		float bank_edge=dot(d.xz,bearing)*.14+.25+.18*(low-.5);
+		float roll=front.x*(1.-smoothstep(.009,.123,abs(alt-bank_edge)));
+		sky=mix(sky,mix(apex*.32,rim*.66,smoothstep(.21,.88,mid)),roll*(1.-high));
+		sky+=vec3(.53,.702,.92)*front.y*cloud*(.12+.45*high_air);
+		// Silver rims and a break in the overcast project towards the
+		// true solar bearing. Three existing frequencies, no screen pass.
+		float rays=pow(max(.0,1.-cloud),2.)*smoothstep(.445,.74,sunlight+.27*mid);
+		sky+=vec3(1.,.68,.37)*rays*(.38+.51*dusk)*back*cirrus*(1.-rare.y);
+		if(lock>.001){
+			float fold=d.y-.16-.11*dot(d.xz,bearing)-.034*(high_air-.5);
+			float glass=exp(-abs(fold)*84.)*lock;
+			sky=mix(sky,sky.bgr+vec3(.087,.166,.17),glass);
+		}
+		if(chrono>.002){
+			// Light inside three separated storm heights, not a solid contour.
+			float cavity=smoothstep(.36,.67,low)*smoothstep(.33,.77,1.-mid+.18*high_air);
+			float distance_light=.55+.45*cos(1.03*moment+12.*mid+4.*p.x);
+			float flash=front.y*(.35+.65*distance_light);
+			float gap=clamp(.38+.62*cloud-.36*veil,.0,1.);
+			float amber=cavity*chrono*gap*smoothstep(.035,.29,alt);
+			// Open fan of light between separate cloud heights. Its envelope
+			// follows the existing strike and low-frequency weather pulse.
+			float seam=dot(d.xz,vec2(-bearing.y,bearing.x))+.52*(mid-.5)-.19*alt;
+			float falloff=exp(-10.*abs(seam+.32*low-.29));
+			float flare=smoothstep(.46,.79,high_air+.37*mid)*falloff*chrono*(.19+.78*flash);
+			sky+=vec3(.86,.593,.287)*flare*gap*smoothstep(.0,.23,alt);
+			sky=mix(sky,sky*vec3(.84,.80,1.16),chrono*cloud*.6);
+			sky+=mix(vec3(.56,.246,.086),vec3(1.2,.87,.43),flash)*amber*(.23+.37*distance_light+flash);
+			sky+=vec3(.41,.22,.072)*chrono*silver*flash;
+		}
+		// Suppress the darker band between primary and inverted secondary.
+		if(optics.y>.001){
+			float arc=acos(clamp(dot(-disc,d),-1.,1.));
+			sky*=1.-.133*optics.y*smoothstep(.748,.786,arc)*(1.-smoothstep(.844,.884,arc));
+			float curtain=.68+.31*mid+.16*high_air;
+			float trail=exp(-abs(arc-.717)*24.)*(1.-smoothstep(.711,.722,arc));
+			sky+=optics.y*curtain*(.55*bow(arc,.741,-1.)+.207*bow(arc,.884,1.)+vec3(.087,.087,.128)*trail)*smoothstep(.002,.124,alt);
+		}
+	}
 	if(plate_weight>.001){
 		// Equirectangular coordinates. Align the diffuse, baked solar glow
 		// with the live sun at azimuth and elevation, leaving the actual
@@ -223,12 +233,12 @@ void fragment(){
 		vec3 filter_colour=mix(vec3(.49,.79,1.06),vec3(.99,.995,1.015),ice_light);
 		if(!OUTPUT_IS_SRGB) filter_colour=pow(filter_colour,vec3(2.2));
 		plate*=filter_colour;
-		sky=mix(sky,plate,plate_weight*.97);
+		sky=mix(sky,plate,plate_weight*(.97+.03*smoothstep(.89,.9999,plate_weight)));
 	}
 	// Only the sky radiance changes. Never draw in front of the terrain.
 	vec3 airglow=mix(vec3(.94,.534,.25),vec3(1.,.728,.36),toward);
 	sky=mix(sky,airglow,high*dusk*exp(-alt*4.4)*(.34+.29*toward));
 	vec3 radiance=mix(rim*.74,sky,smoothstep(-.08,.012,d.y));
-	vec3 vapour=mix(rim,apex,.24)*(.79+.28*mid+.23*high_air)+vec3(.16,.106,.06)*toward;
+	vec3 vapour=mix(rim,apex,.24)*(.79+.28*vapour_mid+.23*vapour_high)+vec3(.16,.106,.06)*toward;
 	ALBEDO=mix(radiance,vapour,.91*immersion);
 }

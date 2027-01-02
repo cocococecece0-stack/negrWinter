@@ -42,6 +42,7 @@ var lens_yaw:=0.
 var distance:=3.65
 var normal:=Vector3.UP
 var surface_known:=true
+var vicinity:=preload("res://native/transport/vehicle_registry/vicinity.gd").new()
 
 func deploy(yaw:float, velocity:Vector3, from_floor:bool):
 	enabled=true

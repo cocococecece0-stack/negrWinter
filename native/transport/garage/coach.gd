@@ -410,7 +410,7 @@ func precipitation(dt: float, wet: bool) -> bool:
 		covered = false
 		shelter_clock = .12
 		var at: Vector3 = car.position+Basis(Vector3.UP,car.heading)*Vector3(0,spec.extent.y,spec.blade.z*.65)
-		for entry in car.city.solids:
+		for entry in car.handling.vicinity.query(car.city,at,0.):
 			var b: AABB = entry[0]
 			if b.position.y<=at.y or b.position.y>at.y+14.: continue
 			if b.size.x<1. or b.size.z<1.: continue

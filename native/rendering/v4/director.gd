@@ -250,7 +250,7 @@ func _process(dt:float):
 			held_front=true
 	if omit!="light":
 		var key:DirectionalLight3D=host.weather_sun if climate else host.sun
-		if omit!="sky": key.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		if omit!="sky" and key.sky_mode!=DirectionalLight3D.SKY_MODE_LIGHT_ONLY: key.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	sea.draw(self,cam,dt,jump)
 	reset=false
 	if not photo.token and not get_tree().paused and light.returning<=0.: _signals()

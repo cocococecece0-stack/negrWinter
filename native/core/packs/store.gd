@@ -1,5 +1,5 @@
 extends RefCounted
-## A transaction installs one signed closure. No replace_files / PCK overlay.
+## A transaction installs one signed closure. Only v3 has a non-replacing mount.
 ## The active dictionary is assigned once, on a fresh cold reader.
 const Archive=preload("media_archive.gd")
 var scanning:Archive
@@ -115,7 +115,7 @@ func tick() -> bool:
 		state="verify"
 		if not scanning:
 			scanning=Archive.new()
-			if not scanning.begin(transfer.target,order[cursor]): return _fail("archive")
+			if not scanning.begin(transfer.target,order[cursor],candidate.get("plates",false),policy.mobile): return _fail("archive")
 		if not scanning.step(): return _fail("entry")
 		if scanning.remaining: return true
 		checked_archives[order[cursor]]=scanning

@@ -236,7 +236,26 @@ static func expedition(tree:SceneTree) -> Error:
 	if _handoff and _handoff.get_ref(): return ERR_BUSY
 	var record:=inspect(active)
 	if record.state in ["incompatible","broken","backup"]: return ERR_FILE_CORRUPT
-	var scene=load("res://native/morozov_destructible_demo.tscn").instantiate()
+	# Only Atlas instances owned by BootShell opt into a staged crossing.
+	# Release the outgoing scene *before* loading the Field script graph.
+	if tree.current_scene and tree.current_scene.has_meta("staged_departure"):
+		var loader=load("res://native/core/boot/BootShell.tscn").instantiate()
+		loader.departure=active
+		var was_paused:=tree.paused
+		tree.paused=false
+		_handoff=weakref(loader)
+		var error_code:=tree.change_scene_to_node(loader)
+		if error_code!=OK:
+			tree.paused=was_paused
+			_handoff=null
+			loader.free()
+		return error_code
+	var packed:=load("res://native/morozov_destructible_demo.tscn") as PackedScene
+	if not packed or not packed.can_instantiate():return ERR_CANT_CREATE
+	var scene=packed.instantiate()
+	if not scene:return ERR_CANT_CREATE
+	if tree.current_scene and tree.current_scene.scene_file_path=="res://native/core/boot/BootShell.tscn":
+		scene.set_meta("stream_arrival",record.region)
 	scene.save_slot=slot(active)
 	scene.set_meta("explicit_journey_slot",true)
 	arrival=record.region
@@ -252,6 +271,9 @@ static func expedition(tree:SceneTree) -> Error:
 	else:
 		tree.scene_changed.connect(_landed,CONNECT_ONE_SHOT)
 	return result
+
+static func release_departure(owner:Node):
+	if _handoff and _handoff.get_ref()==owner:_handoff=null
 
 static func _landed():
 	_handoff=null

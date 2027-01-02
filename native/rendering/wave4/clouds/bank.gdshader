@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,unshaded,blend_mix,depth_draw_never,fog_disabled,shadows_disabled;
 uniform sampler2D detail:repeat_enable,filter_linear_mipmap;
 uniform sampler2D loft:repeat_enable,filter_linear_mipmap;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 uniform sampler2D depth_copy:hint_depth_texture,repeat_disable,filter_nearest;
 #endif
 uniform vec2 drift;
@@ -24,14 +24,16 @@ vec2 macro_uv(vec2 p) { return p*.00076-drift*.60; }
 vec2 meso_uv(vec2 p) { return TURN*p*.00196-drift*1.21+vec2(.31,.79); }
 void vertex(){
     vec2 radial=VERTEX.xz/1200.;
-    VERTEX.xz*=.178+.822*abs(radial);
+    // The last 5% is fully transparent. Keep the same field coordinates
+    // and fade distances, concentrating the mesh on visible relief.
+    VERTEX.xz*=(.178+.822*abs(radial))*min(1.,visibility/1200.);
     distance_xz=length(VERTEX.xz);
     field=origin_xz+VERTEX.xz;
     float lid=textureLod(loft,macro_uv(field),1.).r;
     float plume=textureLod(loft,meso_uv(field),1.).r;
     // World units. Peaks stand tens of metres above hollows.
     float bulge=smoothstep(.27,.78,.68*lid+.32*plume);
-    VERTEX.y+=27.*(lid-.54)+12.*(plume-.52)+12.*(bulge-.49)-.000026*distance_xz*distance_xz;
+    VERTEX.y+=32.*(lid-.54)+15.*(plume-.52)+16.*(bulge-.49)-.000026*distance_xz*distance_xz;
 }
 void fragment(){
     vec2 uv=macro_uv(field);
@@ -42,7 +44,7 @@ void fragment(){
     vec3 tuft=texture(loft,TURN*field*.0057-drift*3.31+vec2(.72,.15)+.11*(curls.gb-.5)).rgb;
     float fine=texture(detail,field*.011-drift*5.08).r;
     float near_air=1.-smoothstep(visibility*.26,visibility*.9,distance_xz);
-    vec2 slope=(broad.gb-.5)*4.35+transpose(TURN)*((curls.gb-.5)*3.02+(tuft.gb-.5)*1.85*near_air);
+    vec2 slope=(broad.gb-.5)*3.18+transpose(TURN)*((curls.gb-.5)*2.40+(tuft.gb-.5)*1.47*near_air);
     // Fine fleecy texture modulates extinction, not the whole lit surface.
     float height=.59*broad.r+.28*curls.r+.13*tuft.r;
     float wool=near_air*(fine-.5);
@@ -82,8 +84,8 @@ void fragment(){
     vec3 shadow=mix(rim*.52,rim*.224,underside.x);
     vec3 belly=mix(shadow,rim*.699,clamp(.24+.46*base+.22*ndl,0.,1.));
     float arc=height+.38*stratus.r;
-    float shelf=underside.y*(1.-smoothstep(.025,.105,abs(arc-.69)));
-    belly*=1.-.16*crease-.28*shelf-.17*underside.w+.18*wool;
+    float shelf=underside.y*(1.-smoothstep(.46,.99,arc+.14*wool));
+    belly*=1.-.095*crease-.22*shelf-.17*underside.w+.18*wool;
     belly+=vec3(.23,.17,.117)*(1.-density)*thin*forward*(1.-underside.x);
     float back_light=smoothstep(.24,.83,stratus.r)*underside.z;
     cloud=mix(belly,cloud,smoothstep(.08,.89,high));
@@ -92,7 +94,7 @@ void fragment(){
     density+=.71*(1.-density)*mix(lower,base*.85,high);
     float edge=1.-smoothstep(visibility*.57,visibility*.95,distance_xz);
     float separation=1.;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
     float z=textureLod(depth_copy,SCREEN_UV,0.).r;
     vec4 other=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
     separation=smoothstep(.04,8.,VERTEX.z-other.z/max(.000001,other.w));
