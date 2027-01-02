@@ -7,9 +7,9 @@ const PORTRAITS = {0:"north12",6:"gallery",10:"dispatch",14:"archive",16:"courie
 # Diffuse exposure, cheek vascularity, brow density and iris lift. The
 # accepted iris lookup and eye colour are independent from these controls.
 const PORTRAIT_RESPONSE = {
-	0: Vector4(.765,.24,.53,.16), 6: Vector4(1.035,.09,.78,.45),
-	10: Vector4(.86,.13,.58,.18), 14: Vector4(.835,.17,.64,.12),
-	16: Vector4(.87,.15,.71,.12)
+	0: Vector4(.79,.29,.69,.16), 6: Vector4(1.035,.09,.78,.45),
+	10: Vector4(.835,.195,.69,.18), 14: Vector4(.835,.17,.64,.12),
+	16: Vector4(.845,.21,.77,.12)
 }
 const EYES = [1,2,0,3,0,2,3,1,0,0,3,0,1,3,0,2,0]
 const START = {"Winter":0,"Office":4,"Dock":8,"Guild":12}
@@ -103,7 +103,7 @@ static func material(id: int, profile: String, colour: Color, fitted := false) -
 	mat.set_shader_parameter("grey",GREY[id])
 	# The same source texture/UV remains; slight complexion tint and
 	# distinct hair tone keep the four known identities readable in weather.
-	mat.set_shader_parameter("hair_tint",Color({0:"b6a096",6:"3c2d23",10:"d8c8b8",14:"99887f"}.get(id,"ffffff")))
+	mat.set_shader_parameter("hair_tint",Color({0:"b6a096",6:"3c2d23",10:"d8c8b8",14:"99887f",16:"aa8b76"}.get(id,"ffffff")))
 	mat.set_shader_parameter("cheek_flush",float({0:.19,6:.085,10:.065,14:.065}.get(id,0.)))
 	mat.set_shader_parameter("guild",id>=12 and id<16)
 	if fitted:
