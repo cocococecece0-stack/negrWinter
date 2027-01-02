@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 ## One local batch, one periodic surface query, no per-particle callbacks.
 const Profile = preload("res://native/morozov_visual_profile.gd")
-enum { SPLASH, POWDER, DRAIN, CLUMP }
+enum { SPLASH, POWDER, DRAIN, CLUMP, RIPPLE }
 var ray := PhysicsRayQueryParameters3D.new()
 var shader := ShaderMaterial.new()
 var region := -1
@@ -14,6 +14,28 @@ var drip := 0.
 var loose := 0.
 var totals := Vector3i.ZERO
 var exposed := false
+var front:=Vector3(-1.,0.,0.)
+var active:=true
+var impacts:=0
+var last_impact:=Vector3.INF
+
+# Read-only visual sample from the existing renderer. Do not write to
+# Climate's hydrology or its clock when inspecting a forecast.
+func front_sample(rain:float,snow:float,gust:float,open:bool):
+	front=Vector3(rain,snow,gust)
+	active=open
+
+func clear_impacts():
+	multimesh.visible_instance_count=0
+	cursor=0
+	clock=0.
+	last=-2.
+	last_impact=Vector3.INF
+	ground=0.
+	drip=0.
+	beat=0
+	hide()
+
 
 func attach(climate):
 	name = "SurfaceSpray"
@@ -40,11 +62,12 @@ func _send(at: Vector3, kind: int, power: float, count: int, drop_m := 0.):
 		cursor = (cursor+1)%multimesh.instance_count
 		if multimesh.visible_instance_count<multimesh.instance_count:
 			multimesh.visible_instance_count += 1
-	if kind!=CLUMP: totals[kind] += count
+	if kind<=DRAIN: totals[kind] += count
 	last = clock
 	show()
 
 func _foot(kind: StringName, at: Vector3, power: float):
+	if not active:return
 	if kind==&"snow" and loose>.035:
 		_send(at,POWDER,power*loose,4)
 		if power>.54: _send(at,CLUMP,power*loose,3)
@@ -57,20 +80,16 @@ func update(climate, camera: Camera3D, dt: float):
 	if region!=air.region or eye.distance_squared_to(global_position)>324.:
 		region = air.region
 		global_position = eye
-		multimesh.visible_instance_count = 0
-		cursor = 0
-		clock = 0.
-		last = -2.
-		beat = 0
-		ground = 0.
-		drip = 0.
-		hide()
+		clear_impacts()
+	if not active or dt<=0.:return
 	clock += dt
 	exposed = not climate.canopy.blocked
 	loose = smoothstep(.04,.5,air.snow_cover)*(1.-air.slush)*(1.-air.ice)
 	ground -= dt
 	drip -= dt
-	var rain: float = air.rainfall
+	var rain:float=front.x if front.x>=0. else air.rainfall
+	var gust:float=front.z if front.x>=0. else air.gust
+	var airborne:=loose*(smoothstep(.02,.52,front.y) if front.x>=0. else 1.)
 	var runoff := maxf(rain,air.melt_mm_h*.044)
 	if drip<=0. and runoff>.07 and not climate.indoors and climate.canopy.edge.is_finite():
 		# Sweep once per pair of drops. Arrival is solved by the shader,
@@ -83,8 +102,10 @@ func update(climate, camera: Camera3D, dt: float):
 			var fall: float = outlet.y-floor_hit.position.y
 			if fall>.22: _send(outlet,DRAIN,minf(1.,runoff),2,fall)
 		drip = .35-.23*minf(1.,runoff)
-	if ground<=0. and exposed and (rain>.095 or air.gust*loose>.12):
-		ground = .15-.089*rain
+	if ground<=0. and exposed and (rain>.095 or gust*airborne>.12):
+		# Carry fractional time at both 30 and 60 Hz. Never repay a backlog.
+		var interval:=.158-.088*rain
+		ground=interval+maxf(-dt,ground)
 		beat += 1
 		var ahead := -camera.global_basis.z
 		ahead.y = 0.
@@ -98,8 +119,13 @@ func update(climate, camera: Camera3D, dt: float):
 				var at: Vector3 = hit.position
 				# Canal rings have their own shader. Never splash on the bed.
 				if region!=2 or absf(at.z)>10. or at.y>.05:
-					if rain>.095: _send(at,SPLASH,rain,3)
-					elif absf(at.y)<.31: _send(at,POWDER,air.gust*loose,2)
+					if rain>.095:
+						impacts+=1
+						last_impact=at
+						_send(at,SPLASH,rain,3)
+						if hit.normal.y>.997 and (air.wetness>.32 or rain>.65):
+							_send(at+Vector3.UP*.009,RIPPLE,rain,1)
+					elif absf(at.y)<.31: _send(at,POWDER,gust*airborne,2)
 	if visible:
 		if clock-last>1.42: hide()
 		else: shader.set_shader_parameter("local_seconds",clock)

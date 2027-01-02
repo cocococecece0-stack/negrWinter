@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 uniform float local_seconds;
 varying flat vec4 tint;
 varying flat float powder;
+varying flat float ripple;
 
 void vertex() {
 	float t = local_seconds-INSTANCE_CUSTOM.x;
@@ -12,14 +13,16 @@ void vertex() {
 	float seed = INSTANCE_CUSTOM.z;
 	float force = INSTANCE_CUSTOM.w;
 	float v = (.68+.59*seed)*(.65+.61*force);
-	bool clump = kind>2.5;
-	bool drain = kind>1.5 && !clump;
+	ripple=step(3.5,kind);
+	bool clump = kind>2.5 && kind<3.5;
+	bool drain = kind>1.5 && kind<2.5;
 	powder = (kind>.5 && kind<1.5) ? 1. : 0.;
 	float drop_m = seed;
 	if (drain) seed = fract(float(INSTANCE_ID)*.75487766);
 	float launch = 1.+seed;
 	float arrival = drain ? (sqrt(launch*launch+19.62*drop_m)-launch)/9.81 : 0.;
 	float life = drain ? arrival+.18 : mix(2.*v/9.81,.56+.25*seed,powder);
+	if(ripple>.5)life=.21+.11*seed;
 	float age = t/life;
 	vec3 p = MODEL_MATRIX[3].xyz;
 	vec2 span = vec2(.008,.023)*(.8+.56*seed);
@@ -30,7 +33,11 @@ void vertex() {
 	} else {
 		float a = 6.28318*seed+powder*age*2.4;
 		vec2 spread = vec2(cos(a),sin(a));
-		if (clump) {
+		if (ripple>.5) {
+			float diameter=.024+.21*age;
+			p+=vec3(VERTEX.x,0.,VERTEX.y)*diameter;
+			span=vec2(0.);
+		} else if (clump) {
 			p.y += .019+v*t-4.905*t*t;
 			p.xz += spread*(.41+seed*.53)*t;
 			span = vec2(.021,.014)*(.66+seed);
@@ -67,6 +74,10 @@ void vertex() {
 void fragment() {
 	vec2 q = UV*2.-1.;
 	float soft = 1.-smoothstep(.025,1.,dot(q,q));
+	if(ripple>.5) {
+		float d=length(q);
+		soft=.63*(1.-smoothstep(.03,.18+fwidth(d),abs(d-.69)));
+	}
 	ALBEDO = tint.rgb;
 	ALPHA = tint.a*soft*mix(1.,soft,powder);
 }

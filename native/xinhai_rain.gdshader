@@ -22,7 +22,7 @@ void vertex() {
 	vec3 width = INV_VIEW_MATRIX[0].xyz*VERTEX.x*(span/.027);
 	world = origin + width + fall*VERTEX.y*speed;
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
-	opacity = (.42+.33*seed.y)*(diameter/span)*smoothstep(.56,1.37,d)*(1.-smoothstep(10.,16.,d));
+	opacity = (.42+.33*seed.y)*(diameter/span)*smoothstep(3.18,4.57,d)*(1.-smoothstep(10.,16.,d));
 }
 void fragment() {
 	vec2 p = world.xz-vec2(12000.,0.);

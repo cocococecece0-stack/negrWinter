@@ -5,6 +5,11 @@ uniform vec4 phase;
 uniform vec4 frame; // exclusion, frozen, release, hail
 uniform vec4 sky; // night, lightning, chronostorm, above
 uniform vec3 velocity;
+uniform vec3 motion;
+uniform vec3 flake_phase;
+uniform vec4 cover_a;
+uniform vec4 cover_b;
+uniform vec4 lips;
 uniform vec4 ground;
 uniform vec3 tint : source_color;
 uniform vec4 lamps[3];
@@ -16,6 +21,10 @@ varying flat vec4 drop;
 varying flat vec3 pigment;
 varying flat vec2 packet;
 varying flat vec2 slant;
+
+bool sheltered(vec3 p,vec4 box,vec2 heights){
+	return p.y>heights.x && p.y<heights.y && all(greaterThan(p.xz,box.xy)) && all(lessThan(p.xz,box.zw));
+}
 
 void vertex(){
 	vec3 eye=INV_VIEW_MATRIX[3].xyz;
@@ -29,48 +38,39 @@ void vertex(){
 	float flake=smoothstep(f*.93,f*.93+.07,snow);
 	float icy=max(flake,frame.w);
 	float dust=step(14.5,band);
-	float ground_hit=step(13.5,band)-dust;
+	// Band 14 was a splash sheet projected onto the tangent below the
+	// camera, including across quays. Reuse it for fine airborne material.
+	if(band==14.)band=2.;
 	float mid=step(4.5,band);
 	float outer=step(11.5,band);
 	float rad=mix(mix(5.8,17.,mid),35.,outer);
-	float height=rad*.58;
-	if(ground_hit>.5){rad=6.;height=3.;}
-	if(dust>.5){rad=mix(13.,44.,step(.4,f));height=rad*.46;}
+	if(dust>.5)rad=mix(16.,44.,step(.35,f));
+	float height=rad*.67;
 	vec3 width=vec3(rad,height,rad)*2.;
-	// Spatial modulo around the eye. A camera pan never rotates the rain.
-	float scale=1.+.25*step(.48,f);
-	vec3 drift=phase.xyz*scale;
+	float speed_scale=mix(.81,1.16,seed.y);
+	vec3 drift=mix(phase.xyz,flake_phase,flake);
+	drift.xz*=mix(.83,1.18,f);
+	drift.y*=mix(speed_scale,.61+.76*f,flake);
 	if(dust>.5)drift.y*=.045;
-	else if(ground_hit<.5){
-		// Stable rate per seed, independent of varying front intensity.
-		drift.y*=mix(.79,1.22,seed.y);
-	}
 	vec3 offset=width*(fract(seed.xyz+(drift-eye)/width+.5)-.5);
-	float flap=phase.w*(1.42+seed.y)+f*51.;
-	offset.xz+=vec2(cos(flap),sin(flap*.73))*(snow*.36+.028)*(.38+air.w);
+	float flap=phase.w*(1.35+seed.y)+f*51.;
+	vec2 eddy=vec2(cos(flap),sin(flap*.73))*(.14+.28*(1.-f))*(.48+air.w);
+	offset.xz+=eddy*flake;
+	offset.y+=.13*flake*sin(flap*.81);
 	vec3 center=eye+offset;
-	float splash_time=fract(phase.w*2.9+seed.z*11.);
-	float valid=1.;
-	if(ground_hit>.5){
-		valid=step(.7,ground.y);
-		center.xz=eye.xz+12.*(fract(seed.xy-floor(eye.xz)/12.)-.5)-fract(eye.xz);
-		center.y=-(dot(ground.xz,center.xz)+ground.w)/max(.7,ground.y)+.026;
-		center.y+=mix(.074*splash_time,.24+.08*sin(flap),snow);
-	}
-	float dist=length(center-eye);
-	float rim=1.-smoothstep(rad*.77,rad,dist);
+	float splash_time=fract(phase.w*.87+seed.z*11.);
+	float dist=length(offset);
+	// Fade every wrapping face, including top/bottom in steep flight.
+	float rim=(1.-smoothstep(rad*.77,rad,dist))*(1.-smoothstep(.78,1.,abs(offset.y)/height));
 	float floor_gap=dot(ground.xyz,center)+ground.w;
-	float gate=mix(1.,smoothstep(-.03,.18,floor_gap),step(.7,ground.y)*(1.-ground_hit));
-	if(dust>.5 && f<.4 && snow>.3 && ground.y>.7){
-		center.y+=.87-floor_gap;
-		gate=1.;
-	}
+	float gate=mix(1.,smoothstep(.01,.22,floor_gap),step(.7,ground.y)*(1.-smoothstep(4.,6.,dist)));
+	if(dist<14. && (sheltered(center,cover_a,lips.xy) || sheltered(center,cover_b,lips.zw)))gate=0.;
 	float exclusion=smoothstep(frame.x,frame.x+mix(.6,2.,mid),dist);
-	if(mid>.5 && ground_hit<.5)exclusion*=smoothstep(rad*.12,rad*.46,dist);
-	float dissolve=valid*gate*rim*exclusion;
+	if(mid>.5)exclusion*=smoothstep(rad*.12,rad*.46,dist);
+	float dissolve=gate*rim*exclusion;
 	// Most parcels lie outside the visible sphere or under the local floor.
 	// Reject before billboard projection and per-lamp lighting.
-	if(dissolve<.003 || ((ground_hit+dust)>.5 && (wall<=.0 || frame.y>=1.))){
+	if(dissolve<.003 || (dust>.5 && (wall<=.0 || frame.y>=1.))){
 		drop=vec4(0.);
 		pigment=vec3(0.);
 		packet=vec2(0.);
@@ -79,7 +79,7 @@ void vertex(){
 	}else{
 		vec3 up=INV_VIEW_MATRIX[1].xyz;
 		vec3 right=INV_VIEW_MATRIX[0].xyz;
-		vec3 fall=velocity+vec3(sin(flap)*.53,0.,cos(flap)*.62)*snow;
+		vec3 fall=velocity*speed_scale-motion+vec3(sin(flap)*.53,0.,cos(flap)*.62)*snow;
 		vec2 projected=vec2(dot(fall,right),dot(fall,up));
 		float speed=length(projected);
 		vec2 axis=speed>.03 ? projected/speed : vec2(0.,1.);
@@ -88,13 +88,14 @@ void vertex(){
 		// Preserve pixel coverage on low-resolution screens instead of flickering
 		// between a clipped needle and a solid white segment.
 		float px=min(.007*dist,2.*dist/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])));
-		float spot=mix(.009,.022,icy)*(.69+.76*f);
+		float spot=mix(.009,.020,icy)*(.57+.96*f);
 		float roundness=max(icy,frame.y);
-		float streak=mix(.041,.321,wall)*clamp(speed/14.,.31,1.53)*(1.-.34*glazing);
-		float w=max(px*(1.69+icy*.76)*sampling,spot*(1.02+.89*icy)+frame.y*.013);
-		float h=w+(1.-roundness)*min(.119*dist,streak*(.48+.81*seed.x))+flake*min(.088,speed*.004);
+		float streak=mix(.045,.197,wall)*clamp(speed/13.,.24,1.66)*(1.-.29*glazing);
+		float w=max(px*(1.59+icy*.91)*sampling,min(spot*(1.05+.28*icy),dist*.024));
+		w=mix(w,min(dist*.011,max(px*1.45,.006+.007*f)),frame.y);
+		float h=w+(1.-roundness)*min(.087*dist,streak*(.56+.72*seed.x))+flake*w*(.09+.16*sin(flap));
 		w*=1.-.23*glazing;
-		float opacity=mix(.565,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
+		float opacity=mix(.62,.89,icy)*mix(.68,1.,intensity)*(.64+.36*f);
 		opacity*=mix(1.,.87,mid)*mix(1.,.71,outer);
 		// Bundles are bounded world-space parcels, aligned to relative wind
 		// at independent depths. Their physical width never follows the lens.
@@ -103,7 +104,7 @@ void vertex(){
 		if(band>=8. && band<14.){
 			// Limit the angular footprint as the camera travels through a
 			// packet. Pack the same 28 flecks closer on a smaller rectangle.
-			float span=min(dist*.228,rad*mix(.112,.165,seed.y))*sampling*footprint;
+			float span=min(dist*.18,rad*mix(.102,.156,seed.y))*sampling*footprint;
 			w=span;
 			h=span*.92;
 			opacity=(.57+.36*f)*(.44+.56*wall)*(1.-.41*outer)/footprint;
@@ -113,23 +114,12 @@ void vertex(){
 			across=right;
 		}
 		if(band<5.)opacity*=1.04+.14*flake;
-		if(ground_hit>.5){
-			across=right;
-			along=up;
-			float skimming=smoothstep(.8,7.,length(velocity.xz))*snow;
-			// Project a ground-hugging tongue along the upwind street.
-			vec3 trace=vec3(velocity.x,0.,velocity.z);
-			across=mix(right,trace/max(.1,length(trace)),skimming);
-			w=mix(.065+.153*splash_time,min(1.14+1.85*f,.46*dist),snow);
-			h=mix(.095+.088*splash_time,.23+.14*f,snow);
-			opacity=mix(.63*(1.-splash_time),.22,snow)*wall*(1.-frame.y);
-		}
 		if(dust>.5){
 			across=right;
 			along=up;
-			w=footprint*min(.34*dist,rad*mix(.145,.248,snow));
-			h=footprint*min(.41*dist,rad*mix(.268,.078,snow));
-			opacity=(.235+.115*air.w)*wall*(1.-frame.y);
+			w=footprint*min(.285*dist,rad*mix(.14,.223,snow));
+			h=footprint*min(.32*dist,rad*mix(.239,.105,snow));
+			opacity=mix(.14,.37,snow)*(.73+.42*air.w)*wall*(1.-frame.y);
 		}
 		vec3 colour=mix(tint,vec3(.77,.808,.834),.49)*(.94+.13*flake-(.156+.134*flake)*sky.x);
 		colour*=.79+.37*seed.y;
@@ -171,28 +161,28 @@ void fragment(){
 		vec2 noise=fract((random.xy+random.yz)*random.zx);
 		vec2 q=fract(cells)-.5+.57*(noise-.5);
 		q.x-=q.y*.49;
-		float radius=mix(.092,.167,drop.w)*(.74+.61*noise.x);
+		float radius=mix(.092,.178,drop.w)*(.61+.73*noise.x);
 		float width=max(radius,.38*fwidth(cells.x-.49*cells.y));
-		float tail=mix(.395,.127,drop.w)*(.62+.64*noise.y);
+		float tail=mix(.384,.146,drop.w)*(.62+.64*noise.y);
 		vec2 oriented=vec2(dot(q,vec2(slant.y,slant.x)),dot(q,vec2(slant.x,-slant.y)));
 		float d=length(oriented/vec2(width,max(tail,.46*fwidth(cells.y))));
 		float coverage=1.-smoothstep(.13,1.,d);
 		mask=(1.-smoothstep(.39,1.,r))*coverage*(.56+.44*noise.y);
 		mask*=mix(.86,1.14,noise.x);
-	}else if(drop.y==15. || (drop.y==14. && air.y>.16)){
+	}else if(drop.y==15.){
 		float gust=sin(st.x*4.1+phase.w*1.57+packet.x*13.);
 		float fold=st.y+.24*gust+.12*st.x;
 		float ribbon=exp(-7.*fold*fold)*(.91+.27*cos(st.y*18.-gust));
 		float veil=.66+.18*sin(st.x*9.+st.y*3.+drop.z)+.13*cos(st.y*14.+drop.z);
 		mask=core*mix(core*veil,.26*core+.73*ribbon,smoothstep(.15,.65,air.y));
-	}else if(drop.y==14.){
-		float jet=abs(st.x)-(.11+.53*drop.z);
-		float crown=st.y-.41+.57*sin(3.14*drop.z);
-		mask=core*(exp(-76.*jet*jet-16.*crown*crown)+.24*exp(-52.*(st.y-.42)*(st.y-.42)));
 	}else if(frame.y>.01){
 		vec4 lens=lens_sample(st,hue);
 		hue=mix(hue,lens.rgb,frame.y);
 		mask=mix(mask,lens.a,frame.y);
+	}else if(drop.w>.6){
+		// Flakes tumble independently, keeping a short irregular contour.
+		float lobes=st.x*st.y*(st.x*st.x-st.y*st.y);
+		mask=1.-smoothstep(.07,.94,r+lobes*(packet.x-.5)*1.61);
 	}else{
 		float shine=exp(-18.*dot(st+vec2(.17,.29),st+vec2(.17,.29)));
 		mask*=.89+.26*shine+.015*drop.w;
