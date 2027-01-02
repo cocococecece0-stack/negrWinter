@@ -29,7 +29,8 @@ func exercise(tier:String,metres:float,stationary:bool):
 	var dt:=1./hz
 	var ticks:=0
 	var updates:=0
-	for frame in hz*7:
+	var seconds:=30 if OS.get_cmdline_user_args().has("--long11") else 6
+	for frame in hz*(seconds+1):
 		if frame==hz:
 			for a in actors:updates-=a.pose_updates
 		var stamp:=Time.get_ticks_usec()
@@ -44,6 +45,40 @@ func exercise(tier:String,metres:float,stationary:bool):
 	assert(updates>0 and (updates==samples.size()*24 if metres<6. else updates<=samples.size()*6))
 	samples.sort()
 	print("CAST11 hz=",hz," tier=",tier," speed=",speed," actors=24 frames=",samples.size()," updates=",updates," us50_95_99=",samples[samples.size()/2],"/",samples[floori(samples.size()*.95)],"/",samples[floori(samples.size()*.99)])
+
+func observe(camera:Camera3D):
+	# Actual 24 walkers, facing -Z. Load at the same point, then let
+	# process frames advance so the normal mobile admission limit applies.
+	var near:=0
+	var worst:=0
+	var frames:=0
+	camera.position=Vector3(.92,1.58,-1.75)
+	camera.rotation.y=PI
+	for a in actors:
+		a.position=Vector3.ZERO
+		a.rotation=Vector3.ZERO
+		a.previous=0.
+		a.lag=0.
+		a.speaking=true
+		a.pose(a.stride,0.)
+		a._lod("mobile_far",true)
+	for frame in 32:
+		var count:=0
+		for a in actors:
+			a._process(1./hz)
+			if a.current_lod=="mobile" and not a.dormant:count+=1
+		frames+=1
+		worst=maxi(worst,count-near)
+		near=count
+		if near==actors.size():break
+		await process_frame
+	assert(near==actors.size() and worst<=2)
+	var actor=actors[0]
+	for frame in hz:actor._process(1./hz)
+	print("ADMISSION11 frames=",frames," max=",worst," visible=",near," look=",actor.looking," follow=",actor.response_v2.yaw)
+	if strict:
+		assert(actor.engaged and actor.looking<-.2)
+		assert(absf(actor.response_v2.yaw)<.17 and actor.response_v2.state in ["nod","explain"])
 
 func edge():
 	var maximum:=0.
@@ -93,6 +128,7 @@ func run():
 			exercise("mobile_far",38.,false)
 			edge()
 			exercise("mobile_far",38.,true)
+			await observe(camera)
 		else:
 			for a in actors:
 				a._lod("mobile")
