@@ -12,6 +12,8 @@ import tempfile
 import threading
 import time
 
+from district_view import stripped
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -81,16 +83,20 @@ def run(a, temp):
     directory = temp/profile
     a.logs.mkdir(parents=True, exist_ok=True)
 
+    project = ROOT
+
     def launch(label, *options, script='session', hz=30):
         log = a.logs/f'{profile}-{label}.log'
         cmd = [os.getenv('GODOT','godot'),'--headless','--fixed-fps',str(hz),
                '--rendering-method','forward_plus' if a.pc else 'mobile','--resolution','2436x1125','--script',f'tools/packs/district_{script}.gd',
                '--','--disposable','--title-menu','--touch','--pc' if a.pc else '--ios',*options]
+        if project != ROOT:
+            cmd.append('--split')
         if hz == 30:
             cmd.append('--30hz')
         then = time.monotonic()
         with log.open('w') as output:
-            proc = subprocess.run(cmd,cwd=ROOT,env=env,timeout=180,stdout=output,stderr=subprocess.STDOUT)
+            proc = subprocess.run(cmd,cwd=project,env=env,timeout=180,stdout=output,stderr=subprocess.STDOUT)
         text = log.read_text(errors='replace')
         print(profile, label, proc.returncode, round(time.monotonic()-then,3), flush=True)
         if proc.returncode or 'ERROR:' in text or 'FAIL ' in text or (script=='session' and 'DISTRICT_END []' not in text):
@@ -99,6 +105,8 @@ def run(a, temp):
     launch('cold','--fixture',script='bake')
     launch('warm','--fixture',script='bake')
     launch('integrity',script='integrity')
+    project = stripped(ROOT,directory,temp/'lean')
+    launch('missing','--missing')
     paths = {}
     for index in (1,2):
         catalog = json.loads((directory/f'fixture{index}.json').read_text())
@@ -109,7 +117,7 @@ def run(a, temp):
         launch('bad','--install','--corrupt')
         http.corrupt = False
         launch('cut','--install','--cut')
-        launch('resumed','--install','--cancel')
+        launch('resumed','--launcher')
         if len(http.resumes)<2 or min(http.resumes)<=0:
             raise SystemExit(f'Ranges missing {http.resumes}')
         print('HTTPS 206', http.resumes)

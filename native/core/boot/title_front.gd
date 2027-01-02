@@ -136,6 +136,13 @@ func _layout():
     var at:=y+76*unit
     var step:=54*unit
     active_record=_active()
+    if shell and shell.launcher.blocked():
+        var action:String=shell.launcher.action()
+        line("Морозов",Rect2(x,at,w,step),26,T.GOLD)
+        status_text=shell.launcher.message()
+        notice=line(status_text,Rect2(x,at+step,w,step),18,T.PAPER)
+        item("download",action,Rect2(x,at+step*2,w,step),not action.is_empty())
+        return
     if page=="title":
         item("continue","Продолжить",Rect2(x,at,w,step),active_record.state=="ok")
         item("new","Новая игра",Rect2(x,at+step,w,step))
@@ -209,7 +216,22 @@ func error(copy:String):
     status_text=copy
     if notice:notice.text=copy
 
+func update_download():
+    if not buttons.has("download"):return
+    if not shell.launcher.blocked():
+        status_text=""
+        go("title")
+        return
+    error(shell.launcher.message())
+    var b:Button=buttons.download
+    b.text=shell.launcher.action()
+    b.disabled=b.text.is_empty()
+
 func choose(key:String):
+    if key=="download":
+        shell.launcher.press()
+        update_download()
+        return
     if key=="settings":go("settings")
     elif key=="continue":
         var h=Entry.active_header()

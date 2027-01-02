@@ -23,7 +23,11 @@ func envelope(name:String)->Dictionary:
 
 func watch(node:Node):
 	if node.name=="Wave5Media":
+		if "--launcher" in args:node.set_script(LocalTLS)
 		configure(node.store)
+		if "--launcher" in args:
+			node.wifi=true
+			check(node.authorize_network(true),"sandbox storage")
 		node.changed.connect(func(dto):
 			if dto.state=="active":bound+=1
 			if dto.state=="failed":check(false,"offline "+dto.error))
@@ -66,6 +70,37 @@ func install():
 		return store.state=="failed" and store.error=="hash" and not FileAccess.file_exists(store.base+"/current")
 	return store.state=="ready" and store.progress().verified==store.total and (cancelled or "--cancel" not in args)
 
+func title_download():
+	node_added.connect(watch)
+	if change_scene_to_file(SHELL)!=OK:return false
+	if not await wait_for(func():return settled(SHELL) and is_instance_valid(current_scene.front)):return false
+	var shell=current_scene
+	var transfer=shell.delivery
+	check(shell.front.buttons.keys()==["download"] and shell.launcher.blocked(),"missing content locks slots")
+	shell.enter_menu_slot(0,true)
+	check(shell.front and shell.menu_intent.is_empty(),"no unverified entry")
+	if "--missing" in args:
+		return shell.front.buttons.download.disabled and not transfer.network_enabled
+	await press("download")
+	if not await wait_for(func():return transfer.store.transfer.state=="downloading"):return false
+	await press("download")
+	check(transfer.store.state=="paused","title pause")
+	var old=transfer.store.transfer
+	var token:int=old.token
+	check(transfer.cancel() and not old.write(token,PackedByteArray([1])),"cancel stale transfer")
+	await press("download")
+	if not await wait_for(func():return transfer.store.state in ["ready","failed"]):return false
+	print("DISTRICT_TITLE ",transfer.store.progress())
+	return transfer.store.state=="ready" and shell.front.buttons.download.disabled and shell.launcher.blocked()
+
+func press(key:String):
+	# Split titles can finish linking before offline verification completes.
+	if key in ["new","continue"]:
+		if not await wait_for(func():return current_scene.front.buttons.has(key)):
+			check(false,"missing after verification "+key)
+			return
+	await super.press(key)
+
 func offline():
 	node_added.connect(watch)
 	process_frame.connect(tick)
@@ -93,7 +128,14 @@ func run():
 		return
 	Engine.physics_ticks_per_second=30 if "--30hz" in args else 60
 	seed(14019)
-	if "--install" in args:check(await install(),"delivery")
+	if "--split" in args:
+		ProjectSettings.set_setting("winter/packs/morozov",true)
+		for group in D.FILES.values():
+			for path in group.values():
+				check(not ResourceLoader.exists(path) and not FileAccess.file_exists(path),"no original "+path)
+	if "--launcher" in args:ProjectSettings.set_setting("winter/packs/envelope",envelope("fixture1"))
+	if "--missing" in args or "--launcher" in args:check(await title_download(),"download menu")
+	elif "--install" in args:check(await install(),"delivery")
 	else:check(await offline(),"offline")
 	if current_scene:unload_current_scene()
 	for i in 12:await process_frame

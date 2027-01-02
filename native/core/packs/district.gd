@@ -105,3 +105,14 @@ static func van()->Mesh:
 		used[VAN]=true
 		cache[VAN]=weakref(mesh)
 	return mesh
+
+static func service(profile:String)->Mesh:
+	if profile=="mobile":
+		var packed:Mesh=van()
+		if packed:return packed
+	var scene: Node = load("res://assets/transport/service_%s.glb"%profile).instantiate()
+	var shell := scene as MeshInstance3D
+	if not shell: shell = scene.find_children("*","MeshInstance3D",true,false)[0]
+	var model := shell.mesh
+	scene.free()
+	return model

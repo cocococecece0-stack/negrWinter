@@ -7,7 +7,13 @@ import Foundation
         let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath()
         let root = URL(fileURLWithPath: userDirectory, isDirectory: true)
             .standardizedFileURL.resolvingSymlinksInPath()
-        guard root.path.hasPrefix(home.path + "/") else { return false }
+        // Only persistent user data. Never accept Library/Caches, tmp,
+        // the app group root or a symlink escaping the application container.
+        let roots = ["Documents", "Library/Application Support"].map {
+            home.appendingPathComponent($0, isDirectory: true).standardizedFileURL.path
+        }
+        guard roots.contains(where: { root.path == $0 || root.path.hasPrefix($0 + "/") })
+            else { return false }
         var media = root.appendingPathComponent("wave4_media", isDirectory: true)
         let manager = FileManager.default
         do {

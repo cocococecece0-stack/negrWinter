@@ -16,7 +16,7 @@ var active := false
 
 func _voice(body: Node3D, clip: String) -> AudioStreamPlayer3D:
 	var voice := AudioStreamPlayer3D.new()
-	voice.stream = load("res://assets/transport/%s.ogg"%clip)
+	voice.stream = preload("res://native/core/packs/district.gd").door() if clip=="door" else load("res://assets/transport/%s.ogg"%clip)
 	voice.unit_size = 4.
 	voice.max_distance = 44.
 	voice.attenuation_filter_cutoff_hz = 6200.

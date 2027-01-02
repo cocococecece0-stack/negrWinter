@@ -15,6 +15,7 @@ const TIMEOUT_MS := 60000
 enum Phase { PAINT, HEADER, STREAM, SPAWN, ACTIVATE, LIVE, ERROR, MENU, LINK_TITLE, LINK_FIELD, ENTER_FIELD }
 const Delivery=preload("../packs/delivery.gd")
 var delivery:Delivery
+var launcher:=preload("../packs/launcher.gd").new()
 var access:=preload("res://native/core/packs/access.gd").new()
 var phase := Phase.PAINT
 var generation := 0
@@ -75,7 +76,7 @@ func release_title():
 	_mark("scenic_title_released")
 
 func enter_menu_slot(id:int, fresh:bool):
-	if phase!=Phase.MENU:return
+	if phase!=Phase.MENU or launcher.blocked():return
 	var stamp:=Entry.slot_header(id)
 	if stamp.error!=OK or (fresh and stamp.state!="empty") or (not fresh and stamp.state!="ok"):
 		front.error("Слот недоступен. Данные не изменены.")
@@ -94,7 +95,7 @@ func enter_menu_slot(id:int, fresh:bool):
 	restart()
 
 func enter_legacy_title():
-	if phase!=Phase.MENU:return
+	if phase!=Phase.MENU or launcher.blocked():return
 	direct_entry=false
 	menu_intent={}
 	release_title()
@@ -128,6 +129,7 @@ func _ready():
 	delivery.name="Wave5Media"
 	add_child(delivery)
 	delivery.changed.connect(_media_progress)
+	launcher.setup(delivery)
 	var folder:=delivery.store.base
 	# The transfer shell has no media consumers. Do not rescan a potentially
 	# large optional archive while releasing Atlas and constructing Field.
@@ -169,6 +171,8 @@ func _retry():
 
 func _media_progress(dto:Dictionary):
 	progress.emit(dto)
+	if launcher.required and phase==Phase.MENU and is_instance_valid(front):
+		front.update_download()
 	if phase==Phase.ERROR and dto.state=="paused" and not dto.network_available:
 		status.text="Нет сети. Доступны установленные данные. Загрузка на паузе."
 
@@ -256,6 +260,9 @@ func _process(_dt):
 				return
 			if direct_entry and header!=menu_intent:
 				_fail(ERR_FILE_CORRUPT)
+				return
+			if launcher.blocked():
+				_fail(ERR_UNAVAILABLE)
 				return
 			var dto:=access.request(header,"boot")
 			progress.emit(dto)
