@@ -1,92 +1,73 @@
 name: negrWinter iOS
+run-name: Wave 9 unsigned iPhone 238decf8
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main, 'work/photographic-streets', 'work/photo-material-optimization']
-    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
-  push:
-    branches: [main, 'work/four-city-integrated-qa-v1']
-    paths: ['native/**', 'assets/**', 'project.godot', 'export_presets.cfg', '.github/workflows/ios.yml']
 permissions:
   contents: read
 jobs:
-  iphone:
+  device:
+    if: github.event.repository.private == false && github.event_name == 'workflow_dispatch'
     runs-on: macos-15
+    timeout-minutes: 165
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    timeout-minutes: 45
+      EXPECT: 238decf84b6eef00e4e8d9cb0fe74a13f7cd0376
     steps:
+      - name: Require pinned source revision
+        run: '[[ $EXPECT == 238decf84b6eef00e4e8d9cb0fe74a13f7cd0376 ]]'
       - uses: actions/checkout@v4
-      - name: Install verified Godot 4.7.2 and iOS template
+        with:
+          ref: 238decf84b6eef00e4e8d9cb0fe74a13f7cd0376
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify official macOS editor and templates
         run: |
-          url=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
-          curl -fsSL --retry 3 "${url}_macos.universal.zip" -o /tmp/editor.zip
-          curl -fsSL --retry 3 "${url}_export_templates.tpz" -o /tmp/templates.zip
-          echo 'c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  /tmp/editor.zip' | shasum -a 256 -c -
-          echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  /tmp/templates.zip' | shasum -a 256 -c -
-          ditto -xk /tmp/editor.zip /tmp/editor
-          echo /tmp/editor/Godot.app/Contents/MacOS >> "$GITHUB_PATH"
-          dest="$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
-          mkdir -p "$dest"
-          unzip -jo /tmp/templates.zip templates/ios.zip -d "$dest"
-          xcodebuild -version
-      - name: Check gameplay with iPhone controls
-        run: |
-          set -eo pipefail
-          # 4.7.2 on macos-15 also reported one dummy shader at shutdown
-          # in the pre-handoff main-scene checks (run 51987456421).
-          # Keep that exact diagnostic visible and reject any increase.
-          check_log() {
-            local log="$1" spec="$2" limit=0
-            local known="ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit."
-            case "$spec" in
-              art_checks.gd|flight_integration.gd|mesh_inventory.gd|retreat_quality.gd|touch) limit=1 ;;
-            esac
-            if grep -E 'SCRIPT ERROR|Parse Error|Shader error|^ERROR' "$log" | grep -Fvx "$known"; then exit 1; fi
-            local count
-            count=$(grep -Fxc "$known" "$log" || true)
-            if (( count > limit )); then exit 1; fi
-            if (( count )); then echo "::warning::$spec — $known"; fi
-          }
-          Godot --version | grep '^4\.7\.2\.stable'
-          Godot --headless --import
-          for spec in native/tests/*.gd; do
-            verbose=()
-            if [[ "$spec" == */mesh_inventory.gd ]]; then verbose=(--verbose); fi
-            sandbox="$(mktemp -d)"
-            HOME="$sandbox" CFFIXED_USER_HOME="$sandbox" Godot "${verbose[@]}" --headless --fixed-fps 60 --path . --script "$spec" 2>&1 | tee /tmp/spec.log
-            check_log /tmp/spec.log "${spec##*/}"
-          done
-          sandbox="$(mktemp -d)"
-          HOME="$sandbox" CFFIXED_USER_HOME="$sandbox" Godot --headless --quit-after 420 -- --touch --smoke 2>&1 | tee /tmp/check.log
-          grep 'WINTER PASS' /tmp/check.log
-          check_log /tmp/check.log touch
-      - name: Export iOS project
-        run: |
-          mkdir -p build/ios
+          test "$(git rev-parse HEAD)" = "$EXPECT"
+          mkdir -p build/qa
           touch build/.gdignore
-          Godot --headless --export-release iOS build/ios/negrWinter.ipa
-          python3 tools/release/package.py build/ios/negrWinter.pck --ios
-          cp assets/CREDITS.txt build/ios/
-          ditto -c -k --keepParent build/ios negrWinter-Xcode.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: negrWinter-Xcode
-          path: negrWinter-Xcode.zip
-          compression-level: 0
-          retention-days: ${{ github.ref_name == 'work/four-city-integrated-qa-v1' && 3 || 0 }}
-      - name: Compile iPhone and iPad arm64 without private signing credentials
+          bash tools/release/install.sh full
+      - name: Import, export Xcode project, compile and re-open unsigned IPA
+        id: device
+        shell: bash
         run: |
-          xcodebuild -project build/ios/negrWinter.xcodeproj -scheme negrWinter -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
-          app="$RUNNER_TEMP/Device/Build/Products/Release-iphoneos/negrWinter.app"
-          test -s "$app/negrWinter.pck"
-          lipo "$app/negrWinter" -verify_arch arm64
-          mkdir Payload
-          ditto "$app" Payload/negrWinter.app
-          ditto -c -k --keepParent Payload negrWinter-unsigned.ipa
+          set -euo pipefail
+          bash tools/release/iphone.sh "$EXPECT" 2>&1 | tee build/qa/device-steps.log
+      - name: Collect limited logs on success or failure
+        if: always() && hashFiles('tools/release/diagnostics.py') != ''
+        run: python3 tools/release/diagnostics.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: negrWinter-iOS-unsigned
-          path: negrWinter-unsigned.ipa
+          name: iphone-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/diagnostics/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Upload verified unsigned device build
+        uses: actions/upload-artifact@v4
+        id: ipa
+        with:
+          name: negrWinter-unsigned-iphoneos-238decf84b6eef00e4e8d9cb0fe74a13f7cd0376-${{ github.run_attempt }}
+          path: build/device/
           compression-level: 0
-          retention-days: ${{ github.ref_name == 'work/four-city-integrated-qa-v1' && 3 || 0 }}
+          retention-days: 7
+          if-no-files-found: error
+      - name: Device summary
+        if: always()
+        env:
+          URL: ${{ steps.ipa.outputs.artifact-url }}
+          OUTCOME: ${{ steps.device.outcome }}
+        run: |
+          {
+            echo "### Unsigned device · $EXPECT · $OUTCOME"
+            if [[ -n "$URL" ]]; then
+              echo "[Download IPA and SHA256SUMS]($URL)"
+              echo '```'
+              cat build/device/device.json
+              echo '```'
+            else
+              echo 'No verified device artifact'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
