@@ -72,11 +72,11 @@ def scenario(out,real):
         start=time.monotonic()
         cache.restore(warm,vault,plan)
         verify=time.monotonic()-start
-        def stamps():
+        def timestamps():
             return {p.name:p.stat().st_mtime_ns for p in (warm/".godot/imported").iterdir()}
-        before=stamps()
+        before=timestamps()
         w=imported(warm,name+"-warm",out)
-        after=stamps()
+        after=timestamps()
         retained=sum(before[p]==after.get(p) for p in before if not p.endswith(".md5"))
         total=sum(not p.endswith(".md5") for p in before)
         cache.need(cache.manifest(warm/".godot/imported",plan,True)==json.loads((vault/cache.INDEX).read_text()),
@@ -84,6 +84,29 @@ def scenario(out,real):
         cache.need(retained==total,"Godot rebuilt cached outputs")
         print(name,"cold_s",t,"warm_s",w,"verify_copy_s",round(verify,3),"bytes",size,
               "retained",retained,"/",total,flush=True)
+        # A single image edit must not import stale scenes or a sibling
+        # platform, even when actions/cache returns a prefix match.
+        adjusted=shutil.copytree(source,root/"adjusted")
+        svg=next(adjusted.rglob("*.svg"))
+        svg.write_text(svg.read_text().replace("#ffe59b","#efc287") if real else svg.read_text().replace("blue","grey").replace("gold","grey"))
+        update=key(adjusted)
+        cache.need(update["key"]!=plan["key"] and update["family"]==plan["family"],"changed image")
+        rejects("foreign family",lambda:cache.restore(adjusted,vault,key(adjusted,ENGINE+["other"]),plan["key"]))
+        rejects("unmatched key",lambda:cache.restore(adjusted,vault,update,plan["family"]+"0"*64))
+        cache.restore(adjusted,vault,update,plan["key"])
+        folder=adjusted/".godot/imported"
+        products={name for rec,sha in plan["leaves"].items() if update["leaves"][rec]==sha
+                  for name in plan["rows"][rec][2]}
+        cache.need(products and products=={p.name for p in folder.iterdir() if p.suffix!=".md5"},
+                   "changed asset or dependent scene escaped quarantine")
+        stamps={f:(folder/f).stat().st_mtime_ns for f in products}
+        seconds=imported(adjusted,name+"-changed",out)
+        cache.manifest(folder,update,True)
+        cache.need(all((folder/f).stat().st_mtime_ns==m for f,m in stamps.items()),"reusable asset rebuilt")
+        print(name,"changed_s",seconds,"unchanged",len(products),"/",total,flush=True)
+        plugin=adjusted/"post.gd"
+        plugin.write_text("@tool\nextends EditorImportPlugin\n")
+        rejects("post-import hook",lambda:key(adjusted))
         dst=root/"reject"
         dst.mkdir()
         def bad(why,spec=plan):
@@ -144,6 +167,14 @@ def main():
     args=parser.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
     cache.need(gate.engine_version(EDITOR)==cache.VERSION,"wrong toolchain")
+    env=dict(GITHUB_EVENT_NAME="workflow_dispatch",GITHUB_REF_PROTECTED="true",
+             GITHUB_REF="refs/heads/test",GITHUB_SHA="a"*40,EXPECT="a"*40,
+             GITHUB_REPOSITORY="org/game",
+             GITHUB_WORKFLOW_REF="org/game/.github/workflows/unsigned-ipa.yml@refs/heads/test")
+    cache.need(cache.trusted(env),"protected workflow")
+    for changed in ({"GITHUB_EVENT_NAME":"pull_request"},{"GITHUB_REF_PROTECTED":"false"},
+                    {"GITHUB_WORKFLOW_REF":"other"},{"EXPECT":"b"*40},{"GITHUB_REF":"refs/tags/v1"}):
+        cache.need(not cache.trusted(env|changed),"untrusted cache")
     scenario(args.out,False)
     scenario(args.out,True)
     if args.inventory:
