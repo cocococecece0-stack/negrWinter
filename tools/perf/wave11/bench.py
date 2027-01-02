@@ -24,7 +24,7 @@ def measure(tree, label, args):
     if live:
         flags.append("--sustain")
     elif args.run == "boot":
-        script = HERE.parent / "wave9_slot6_route.gd"
+        script = HERE / "start.gd"
         flags += ["--repeat", "--inventory"]
         end = "W9_EXIT []"
     elif args.run == "cycles":

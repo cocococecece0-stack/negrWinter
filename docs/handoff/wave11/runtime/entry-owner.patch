@@ -1,0 +1,10 @@
+--- a/tools/release/wave9_slot7_entry.gd
++++ b/tools/release/wave9_slot7_entry.gd
+@@ -111,2 +111,5 @@
+-		await scene_changed
+-		scene=current_scene
++		await scene_changed
++		if current_scene.scene_file_path=="res://native/core/boot/BootShell.tscn":
++			assert(current_scene.departure>=0)
++			await wait_for(func():return current_scene and current_scene.scene_file_path==FIELD)
++		scene=current_scene
