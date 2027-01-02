@@ -30,7 +30,11 @@ func _initialize():
 		if not key or not save("public.pem",key.save_to_string(true)):
 			quit(1)
 			return
-	var ok:=bake(1,32)
+	var generation:=1
+	if not key and OS.has_environment("NW_GENERATION"):
+		generation=int(OS.get_environment("NW_GENERATION"))
+		host=OS.get_environment("NW_ORIGIN")
+	var ok:=bake(generation,32)
 	# Second signed layout exercises real generation changes with the same art.
 	if ok and key: ok=bake(2,64)
 	quit(0 if ok else 1)
@@ -63,8 +67,9 @@ func bake(generation:int, alignment:int)->bool:
 		"min_build":Catalog.BUILD,"max_build":Catalog.BUILD,"engine":Engine.get_version_info().hash,
 		"platform":"ios" if mobile else "pc","renderer":"mobile" if mobile else "forward_plus",
 		"texture":"astc" if mobile else "desktop","generation":generation,"key_id":"local-qa" if key else "offline","packs":rows}
+	if not key and OS.has_environment("NW_KEY_ID"):manifest.key_id=OS.get_environment("NW_KEY_ID")
 	var payload:=Catalog.canonical(manifest)
-	if generation==1 and (not save("payload.json",payload) or not save("inputs.json",JSON.stringify(evidence,"  "))):return false
+	if (not key or generation==1) and (not save("payload.json",payload) or not save("inputs.json",JSON.stringify(evidence,"  "))):return false
 	if key:
 		if not save("fixture%d.json"%generation,envelope(payload)):return false
 		manifest.min_build=Catalog.BUILD+1
