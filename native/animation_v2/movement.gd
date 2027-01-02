@@ -25,6 +25,7 @@ var direction:=Vector2.UP
 var wing:="folded"
 var opening:=0.
 var roll_edge:=false
+var lean:=Vector2.ZERO
 
 func reset():
 	previous=Vector3.INF
@@ -39,6 +40,10 @@ func reset():
 	steps=0
 	wing="folded"
 	gaze=Vector2.ZERO
+	lean=Vector2.ZERO
+	roll_edge=false
+	direction=Vector2.UP
+	gait="walk"
 	moving=false
 	was_ground=false
 	state="breathe"
@@ -170,9 +175,29 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 	gaze=gaze.lerp(look,1.-exp(-11.*dt))
 	next[1]=Quaternion(Vector3.UP,gaze.x*.28)*Quaternion(Vector3.RIGHT,gaze.y*.24)*next[1]
 	next[2]=Quaternion(Vector3.UP,gaze.x*.72)*Quaternion(Vector3.RIGHT,gaze.y*.76)*next[2]
-	base=Bank.mix_pose(base,next,1.-exp(-20.*dt))
+	# Carry the shoulders through starts and stops. Root yaw and position
+	# are always authoritative, even while the upper body is catching up.
+	var upright:=ground and state not in ["roll","spring","heavy","land","dash"]
+	var inclination:=Vector2.ZERO
+	if upright:
+		var breath:=(.012*sin(clock*1.49)+.004*sin(clock*2.97))*(1.-smoothstep(.2,1.3,speed))
+		inclination.x=breath+clampf(local.z*.012,-.09,.06)
+		inclination.y=clampf(.021*rotation/dt,-.085,.085)*smoothstep(.4,2.,speed)
+	lean=lean.lerp(inclination,1.-exp(-8.*dt))
+	if upright:
+		next[1]=Quaternion(Vector3.BACK,lean.y)*Quaternion(Vector3.RIGHT,lean.x)*next[1]
+	var before:=base
+	base=Bank.mix_pose(before,next,1.-exp(-20.*dt))
+	if upright and before and not overlays.has("pose"):
+		# Limit changes in shoulder/elbow velocity in radians/second. Apply
+		# only to locomotion, before interaction and cockpit constraints.
+		var limit:=lerpf(6.4,11.6,smoothstep(1.8,6.5,speed))*dt
+		var threshold:=cos(.5*limit)
+		for j in range(9,13):
+			if absf(before[j].dot(base[j]))<threshold:
+				base[j]=before[j].slerp(base[j],limit/before[j].angle_to(base[j]))
 	result=base.duplicate()
-	var plant:=ground and state not in ["roll","spring","heavy","land","dash"]
+	var plant:=upright
 	steps=feet.solve(result,root,space,plant,cycles,velocity,dt,rotation,stride)
 	if feet.step_height>.105 and go and plant:
 		var step:=Bank.sample("step",fposmod(cycles,.5))

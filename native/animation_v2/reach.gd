@@ -89,9 +89,9 @@ func stop():
 	arc_gap=INF
 
 # The imported door rotates while a USE gesture is still extending.
-# Project its current box into the glove frame and keep the palm outside the
+# Project its current box into the panel frame and keep the palm outside the
 # swept leaf for as long as they overlap. No collision shape or tween edits.
-func _leaf(p,frame:Transform3D)->float:
+func _leaf(p,frame:Transform3D,envelope:AABB)->float:
 	if active.id not in [&"panel_lid",&"panel_switch"]:return 0.
 	var lid:MeshInstance3D=p.interiors.cabinet_door
 	if not is_instance_valid(lid):return 0.
@@ -99,11 +99,11 @@ func _leaf(p,frame:Transform3D)->float:
 	var leaf:AABB=local*lid.get_aabb()
 	var separation:=Vector3.ZERO
 	for axis in 3:
-		separation[axis]=maxf(0.,maxf(extent.position[axis]-leaf.end[axis],leaf.position[axis]-extent.end[axis]))
-	if separation.x>0. or separation.y>0. or leaf.position.z>extent.end.z:
+		separation[axis]=maxf(0.,maxf(envelope.position[axis]-leaf.end[axis],leaf.position[axis]-envelope.end[axis]))
+	if separation.x>0. or separation.y>0. or leaf.position.z>envelope.end.z:
 		arc_gap=separation.length()
 		return 0.
-	arc_gap=extent.position.z-leaf.end.z
+	arc_gap=envelope.position.z-leaf.end.z
 	return maxf(0.,.009-arc_gap)
 
 func update(p,dt:float,first:bool,eye_offset:Vector3) -> Dictionary:
@@ -121,21 +121,30 @@ func update(p,dt:float,first:bool,eye_offset:Vector3) -> Dictionary:
 	arm.visible=first and weight>.015
 	var normal:Vector3=active.normal
 	var basis:=Basis.looking_at(-normal,Vector3.UP if absf(normal.y)<.96 else Vector3.FORWARD)
-	var bounds:=extent
-	# The furthest glove vertex stays outside the actual panel plane, also on return.
-	var goal:Vector3=active.point+normal*(.009-bounds.position.z)
+	# Solve the arm toward the real right shoulder rather than down the
+	# camera axis. A square reach otherwise puts the eye inside the cuff.
+	# Keep the tip centred on the same interaction socket. The swept lid
+	# and clearance tests still run in panel space, including the tilt.
+	var shoulder:Vector3=p.global_transform*Vector3(.204,.39,-.055)
+	var back:Vector3=basis.transposed()*(shoulder-active.point)
+	var axis:=Vector2(back.x,back.y)/maxf(.36,back.z)
+	axis=axis.limit_length(.68)
+	var tilt:=Basis(Quaternion(Vector3.BACK,Vector3(axis.x,axis.y,1.).normalized()))
+	var bounds:=Transform3D(tilt,Vector3.ZERO)*extent
+	var tip:=basis*(tilt*Vector3(0.,-.014,extent.position.z))
+	var goal:Vector3=active.point-tip.slide(normal)+normal*(.009-bounds.position.z)
 	var start_point:Vector3=p.camera.to_global(Vector3(.285,-.54,-.243))+eye_offset
 	var wrist:=start_point.lerp(goal,weight)
 	clearance=normal.dot(wrist-active.point)+bounds.position.z
 	wrist+=normal*maxf(.009-clearance,0.)
 	arc_gap=INF
-	var shift:=_leaf(p,Transform3D(basis,wrist))
+	var shift:=_leaf(p,Transform3D(basis,wrist),bounds)
 	wrist+=normal*shift
 	arc_gap+=shift
 	# If the moving leaf takes the entire free space, withdraw the limb
 	# rather than showing the cuff inside the eye. Keep cue ownership.
 	if (p.camera.global_position-wrist).dot(normal)<.066:arm.visible=false
-	arm.global_transform=Transform3D(basis,wrist)
+	arm.global_transform=Transform3D(basis*tilt,wrist)
 	clearance=normal.dot(wrist-active.point)+bounds.position.z
 	if not issued and elapsed>=.3:
 		issued=true

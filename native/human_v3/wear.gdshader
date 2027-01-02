@@ -156,8 +156,8 @@ void fragment(){
 		vec2 side=vec2(st.x,abs(st.y-.5165));
 		float blush=zone(side,vec2(.869,.046),vec2(.034,.034));
 		rgb*=1.+vec3(.17,-.19,-.14)*blush*cheek_flush;
-		arm.g=.62;
-		SPECULAR=.22;
+		arm.g=.64;
+		SPECULAR=.19;
 		if(!distant){
 			arm=texture(portrait_orm,page).rgb;
 			if(close_page){
@@ -174,16 +174,21 @@ void fragment(){
 				// cooler. Both fade before the head island boundary.
 				float brow=zone(side,vec2(.817,.034),vec2(.017,.036));
 				float cheek=zone(side,vec2(.86,.058),vec2(.025,.036));
-				rgb*=1.-vec3(.166,.183,.146)*orbit;
-				rgb*=1.+vec3(.064,.04,.023)*cheek-.066*brow;
-				arm.r*=1.-.12*brow;
+				// Occlude the lower ridge of the brow, preserving the warm
+				// eyelid and the high point of the cheek under side light.
+				float arch=zone(side,vec2(.824,.032),vec2(.011,.034));
+				float bridge=zone(side,vec2(.845,.004),vec2(.031,.010));
+				rgb*=1.-vec3(.151,.196,.171)*orbit-.13*arch;
+				rgb*=1.+vec3(.11,.048,.023)*cheek-.081*brow+.042*bridge;
+				arm.r*=1.-.13*brow-.1*arch;
 				// Preserve the scanned variation rather than a continuous
 				// highlight across the temple, cheek and nose.
-				arm.g=clamp(.61+(arm.g-.61)*1.19+.04*cheek,.39,.81);
+				arm.g=clamp(.63+(arm.g-.61)*1.28+.061*cheek,.41,.81);
 				float tone=dot(rgb,vec3(.29,.54,.17));
 				rgb=mix(rgb,vec3(tone)*vec3(1.24,.76,.74),.27*lips);
 				arm.g=clamp(arm.g-.067*nose-.068*lips+.032*tear,.34,.8);
 				arm.r*=1.-.12*orbit;
+				SPECULAR=.159+.071*nose+.058*lips+.032*tear;
 			}else{
 				arm.g=clamp(.62+(arm.g-.533)*2.35,.48,.79);
 			}
@@ -224,16 +229,12 @@ void fragment(){
 				vec3 umber=OUTPUT_IS_SRGB?vec3(.078,.059,.049):vec3(.019,.012,.008);
 				rgb+=umber*(.19+.81*fibre)+vec3(.055,.038,.029)*sqrt(value);
 			} else if(cell.y==3.) {
-				// A translucent-looking strand edge without sorting layers.
-				vec3 base=max(rgb,vec3(.027,.014,.010));
-				vec3 edge=vec3(.24,.126,.074);
-				if(close_page && response.w>.3) edge=vec3(.068,.032,.019);
-				float density=response.z*smoothstep(.26,.91,sample_kit.a);
-				rgb=mix(edge,base,.23+.77*density);
-				if(close_page){
-					// Brows share the root tint, not the hair card sheen.
-					rgb=mix(rgb,hair_tint*.54,.36);
-				}
+				// Undyed hair has a white multiplier. Treat it as a multiplier
+				// here too, or the brow picks up a pale painted outline.
+				float density=smoothstep(.29,.92,sample_kit.a)*response.z;
+				vec3 pigment=OUTPUT_IS_SRGB?vec3(.30,.225,.174):vec3(.079,.045,.029);
+				vec3 root=pigment*mix(vec3(.7),hair_tint,.44);
+				rgb=mix(root*1.76,root*.64+min(rgb,pigment)*.49,density);
 			}
 			if(cell.y<2.){
 				float peak=max(rgb.r,max(rgb.g,rgb.b));
@@ -241,7 +242,8 @@ void fragment(){
 				rgb*=1.-.48*gloss;
 			}
 			float silver=clamp(grey+variation.w,0.,.67);
-			rgb=mix(rgb,vec3(dot(rgb,vec3(.23,.68,.09))+.13),silver);
+			float ash=cell.y==3.?.046:.105;
+			rgb=mix(rgb,vec3(dot(rgb,vec3(.23,.68,.09))+ash),silver);
 			// Rough highlights follow the actual strands, not a polished
 			// helmet-shaped lobe over every cut or UV card.
 			arm.g=clamp(arm.g-.085,.54,.81);
@@ -249,11 +251,14 @@ void fragment(){
 				// Fibre grazing reflection with the actual card tangent.
 				float graze=1.-min(1.,abs(dot(VIEW,NORMAL)));
 				float strand=dot(sample_kit.rgb,vec3(.3,.58,.12));
-				rgb+=vec3(.022,.017,.014)*graze*graze*sample_kit.a;
+				// Darken cutout borders with low coverage to avoid pale
+				// lines around dark hair against bright snow.
+				rgb*=.68+.32*smoothstep(.32,.91,sample_kit.a);
+				rgb+=vec3(.014,.011,.009)*graze*graze*sample_kit.a;
 				arm.g=clamp(arm.g-.11*sqrt(strand),.49,.82);
 			}
-			SPECULAR=.19;
-			normal_strength=.85;
+			SPECULAR=cell.y==3.?.065:.17;
+			normal_strength=cell.y==3.?.49:.81;
 		}else if(lane==3){
 			arm.g=clamp(arm.g-.22,.40,.72);
 		}else{
@@ -283,13 +288,14 @@ void fragment(){
 				rgb=mix(rgb,vec3(.009,.006,.005),pupil*.81);
 				// A corneal bulge under moving light, no white disc or emission.
 				float lens=1.-smoothstep(.05,.145,radius);
-				rgb*=1.-.41*shade;
-				rgb*=1.-.14*smoothstep(.127,.236,radius);
+				float lid_contact=1.-smoothstep(-.061,-.006,lid.y);
+				rgb*=1.-.34*shade-.18*lid_contact;
+				rgb*=1.-.19*smoothstep(.127,.236,radius);
 				rgb*=1.+.13*iris*(1.-pupil);
 				// Moisture changes the lobe, not the albedo of a painted glint.
 				n=vec3(vec2(.5)+(eye-centre)*vec2(1.08,-1.08)*lens,1.);
-				arm=vec3(.97-.16*shade,mix(.30,.184,iris)+.038*shade,0.);
-				SPECULAR=mix(.26,.43,iris)*(1.-.32*shade);
+				arm=vec3(.97-.21*shade,mix(.325,.16,iris)+.048*shade,0.);
+				SPECULAR=mix(.22,.468,iris)*(1.-.38*shade);
 			}else{arm.g=.40;SPECULAR=.30;}
 		}
 	}else if(lane==9){

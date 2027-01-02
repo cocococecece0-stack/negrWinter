@@ -94,7 +94,7 @@ func update(actor: Node3D, rig: Skeleton3D, joints: PackedInt32Array,
 		until_probe = 1./30. if speed>.08 or absf(yaw_delta)>.001 else .1
 	if not valid[0] and not valid[1]: return
 	turn = fposmod(turn+absf(yaw_delta)/(PI*.67),1.)
-	turn_mix = move_toward(turn_mix,float(absf(yaw_delta)>.008 and speed<.3),dt*7.)
+	turn_mix = move_toward(turn_mix,float(absf(yaw_delta)>.24*dt and speed<.3),dt*7.)
 	# On a stair keep enough reach for the downhill leg. The other knee bends.
 	var low := minf(heights.x,heights.y)
 	offset = move_toward(offset,low,dt*2.3)

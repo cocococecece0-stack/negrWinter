@@ -15,6 +15,11 @@ var slots:={}
 var tier:=""
 var parts:=[]
 var helm:=[]
+var applied:={}
+var facial_tracks:=[]
+var last_blink:=0.
+var last_voice:=0.
+var last_key:=&""
 var clock:=0.
 var sway:=0.
 var talk:=0.
@@ -58,11 +63,17 @@ func change(key:String,changes:Dictionary)->bool:
 
 	var selected:=changes.duplicate()
 	if not selected.has("scarf"):selected.scarf="scarf0"
+	# The UI can already have assigned slots. Compare against the outfit
+	# actually mounted, not the caller's mutable selection.
+	if not failed and key==outfit and applied==selected and actor.current_lod==tier and is_instance_valid(lower):
+		slots=changes.duplicate()
+		return true
 	if not Looks.warm(key,tier,selected):return false
 	var model=Looks.Catalog.courier(key,tier,selected)
 	if not Looks.transfer(actor,model,"Portrait"):return false
 	actor.set_process(false)
 	outfit=key
+	applied=selected
 	slots=changes.duplicate()
 	last_mode=-1
 	actor.current_lod=tier
@@ -74,6 +85,14 @@ func change(key:String,changes:Dictionary)->bool:
 	for part in parts:
 		if part.name=="Downward":lower=part
 		if part.name in ["Portrait","Waterline","HairCards","FlightShield","KnitLoop","ScarfCloth","Pack"]:helm.append(part)
+	facial_tracks.clear()
+	for part in helm:
+		for i in part.mesh.get_blend_shape_count():
+			var shape_name:=StringName(part.mesh.get_blend_shape_name(i))
+			if shape_name in [&"Blink",&"AA",&"Smile",&"OH",&"MBP"]:
+				facial_tracks.append([part,i,shape_name,0.])
+	last_blink=0.
+	last_voice=0.
 	scarf.clear()
 	rest.clear()
 	for i in 4:
@@ -112,7 +131,20 @@ func cue(viseme:String,secs:float):
 	phoneme=viseme
 	talk=clampf(secs,0.,2.)
 
+func face(blink:float,voice:float):
+	var key:=StringName(phoneme)
+	if blink==last_blink and voice==last_voice and last_key==key:return
+	for track in facial_tracks:
+		var strength:=blink if track[2]==&"Blink" else voice if track[2]==key else 0.
+		if track[3]!=strength:
+			track[0].set_blend_shape_value(track[1],strength)
+			track[3]=strength
+	last_blink=blink
+	last_voice=voice
+	last_key=key
+
 func reset():
+	face(0.,0.)
 	clock=0.
 	talk=0.
 	sway=0.
@@ -123,11 +155,7 @@ func secondary(s:Dictionary,motion,dt:float):
 	clock+=dt
 	talk=maxf(0.,talk-dt)
 	var blink:=maxf(0.,1.-absf(fposmod(clock,3.92)-3.71)*15.)
-	for part in helm:
-		for i in part.mesh.get_blend_shape_count():
-			var name=part.mesh.get_blend_shape_name(i)
-			var strength:=blink if name==&"Blink" else (.43+.24*sin(clock*12.))*smoothstep(0.,.12,talk) if name==StringName(phoneme) else 0.
-			part.set_blend_shape_value(i,strength)
+	face(blink,(.43+.24*sin(clock*12.))*smoothstep(0.,.12,talk) if talk>0. else 0.)
 	var air:Vector3=s.get("wind",Vector3.ZERO)-s.velocity
 	var thrust:=clampf(air.length()*.035,0.,1.)
 	var crosswind:=clampf(air.dot(actor.global_basis.x)*.027,-.45,.45)

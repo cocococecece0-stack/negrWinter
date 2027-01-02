@@ -65,7 +65,6 @@ static func transfer(actor,unit:Node3D,primary:String)->bool:
 		if small:part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	unit.free()
 	actor.face.invalidate()
-	actor.rig.reset_bone_poses()
 	return true
 
 # The neighbourhood owns identity. A streamed walker can change sites
@@ -90,11 +89,29 @@ static func reconcile(actor:Node3D)->bool:
 		actor.set_meta(&"partner_id",id)
 	return true
 
-# Immutable imported geometry only. No orphan nodes, facial expression,
-# pose, material override or character ID belongs in this cache.
+# Shared imported geometry and immutable tailor trims, held only as long
+# as the source is live. No actors, face atlases, poses or IDs in the cache.
 class CastSource extends RefCounted:
 	var rest:=[]
 	var pieces:=[]
+	var finishes:={}
+
+	func dress(part:MeshInstance3D,atlas:ShaderMaterial,tier:String):
+		# The source path includes tier. The dedicated Wardrobe surface
+		# always belongs to the wearer, even for the alternate North12 face.
+		var mesh:=part.mesh
+		if not finishes.has(mesh):
+			Catalog._dress(part,atlas,tier)
+			var trim:=[]
+			for i in mesh.get_surface_count():
+				var material:=part.get_surface_override_material(i)
+				if material:trim.append([i,null if material==atlas else material])
+			finishes[mesh]=trim
+			return
+		for entry in finishes[mesh]:
+			var target:Material=entry[1] if entry[1] else atlas
+			if part.get_surface_override_material(entry[0])!=target:
+				part.set_surface_override_material(entry[0],target)
 
 static func source(path:String,primary:String)->CastSource:
 	if bank.has(path):
@@ -121,12 +138,28 @@ static func source(path:String,primary:String)->CastSource:
 static func mount(actor,data:CastSource,far:bool):
 	var jacket:MeshInstance3D=actor.garment
 	for old in actor.rig.get_children():
-		if old.has_meta(EXTRAS):old.free()
+		if old.has_meta(EXTRAS):
+			old.mesh=null
+			old.free()
 	if jacket.mesh:
 		for i in jacket.mesh.get_surface_count():
 			jacket.set_surface_override_material(i,null)
 	jacket.material_override=null
+	# Save the live rotations by name. The far rig omits both forearms;
+	# numerical indices also differ on the portrait and the street rig.
+	var carry:={}
+	var hip:=Vector3.ZERO
+	if actor.cast_source and actor.rig_size!=data.rest.size():
+		for j in actor.joints:
+			if j>=0:carry[actor.rig.get_bone_name(j)]=actor.rig.get_bone_pose_rotation(j)
+		hip=actor.rig.get_bone_pose_position(actor.joints[0])
 	actor._bind(data.rest)
+	if not carry.is_empty():
+		for j in actor.joints:
+			if j<0:continue
+			var name:String=actor.rig.get_bone_name(j)
+			if carry.has(name):actor.rig.set_bone_pose_rotation(j,carry[name])
+		actor.rig.set_bone_pose_position(actor.joints[0],hip)
 	for i in data.pieces.size():
 		var spec:Array=data.pieces[i]
 		var part:=jacket if i==0 else MeshInstance3D.new()
@@ -142,7 +175,6 @@ static func mount(actor,data:CastSource,far:bool):
 			part.visibility_range_end=jacket.visibility_range_end
 			actor.rig.add_child(part)
 	actor.face.invalidate()
-	actor.rig.reset_bone_poses()
 	actor.cast_source=data
 
 static func citizen(actor,profile:String,sleeping:bool)->bool:
@@ -165,8 +197,8 @@ static func citizen(actor,profile:String,sleeping:bool)->bool:
 		actor.person_id=3
 	var textile=Catalog.Wardrobe.material(actor.person_id,"mobile_far" if sleeping else profile,Color(Catalog.Wardrobe.DYE[actor.person_id]),true)
 	for piece in actor.rig.get_children():
-		if not piece is MeshInstance3D:continue
-		Catalog._dress(piece,textile,tier)
+		if piece==actor.garment or piece.has_meta(EXTRAS):
+			actor.cast_source.dress(piece,textile,tier)
 	actor.garment.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tier=="far" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	actor.current_lod=profile
 	return true

@@ -53,6 +53,8 @@ var lag := 0.
 var previous := INF
 var feet := preload("res://native/human_v3/grounding.gd").new()
 var tick := 0.
+var period := 0.
+var wait_pose := 0.
 var current_lod := ""
 var cast_due := 0.
 var motion := Motion.new()
@@ -102,6 +104,7 @@ func _wake():
 	if has_meta("driven_v4"):return
 	feet.reset()
 	tick = .19
+	period = 0.
 	previous = INF
 	set_process(true)
 
@@ -185,7 +188,16 @@ func _process(dt: float):
 	tick+=dt
 	var interval := 0. if dist<12. else (.05 if dist<29. else (.11 if dist<48. else .18))
 	if pace<.025 and not busy and dist>23. and (sit_fraction==0. or sit_fraction==1.): interval = .24
-	if tick<interval: return
+	# Desynchronise the first distant sample after a batch wakes up.
+	# Keep the real accumulated pose time, including a change of tier.
+	# A walker promoted to close range always samples on this frame.
+	if interval!=period:
+		period=interval
+		wait_pose=interval
+		if interval>=.11:
+			wait_pose*=float(1+posmod(acting.index*7+person_id*5,19))/19.
+	if tick<wait_pose:return
+	wait_pose=interval
 	if not is_player:
 		cast_due -= tick
 		if cast_due<=0. and (dist<30. or has_meta(&"site_cast")):
@@ -228,7 +240,7 @@ func _process(dt: float):
 	engaged = not is_player and dist<2.6 and gaze.z<-.1
 	if not acting.hold and (dist<3. or absf(looking)>.00001): looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
-	_apply(0. if acting.hold else span)
+	_apply(0. if acting.hold else span,gaze if dist<6. else Vector3.INF)
 	if current_lod!="mobile_far" and (dist<6. or face.last!=Vector4.ZERO): face.sample(self,dist,gaze)
 	if current_lod!="mobile_far" and dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
 		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
@@ -245,7 +257,7 @@ func _sample(clip: StringName, phase: float) -> Array:
 	if not cache.has(frame): cache[frame] = motion.sample_phase(clip,frame/128.)
 	return cache[frame].duplicate()
 
-func _apply(dt: float):
+func _apply(dt: float, local_eye:=Vector3.INF):
 	pose_updates+=1
 	clock+=dt*acting.rate*(-1. if acting.reversing else 1.)
 	var weight := 1.-exp(-13.*dt)
@@ -283,7 +295,7 @@ func _apply(dt: float):
 			sample[a+1] = sample[a+1].slerp(Quaternion(Vector3.RIGHT,1.05),sit)
 	acting.arms(self,sample,sit,dt)
 	sample[2] = Quaternion(Vector3.UP,.79*looking-.27*lag)*sample[2]
-	if not is_player:response_v2.overlay(self,sample,dt)
+	if not is_player:response_v2.overlay(self,sample,dt,local_eye)
 	var inverse := basis_to_clip.inverse()
 	for i in 13:
 		if joints[i]<0: continue
@@ -294,15 +306,17 @@ func _apply(dt: float):
 		# Reverse samples and the Courier's hand IK keep their exact pose.
 		if i>=9 and not is_player and not acting.reversing and dt>0. and pose_updates>1:
 			var source:=rig.get_bone_pose_rotation(joints[i])
-			var angle:=source.angle_to(target)
-			if angle>dt*12.:target=source.slerp(target,dt*12./angle)
+			if absf(source.dot(target))<cos(dt*6.):
+				target=source.slerp(target,dt*12./source.angle_to(target))
 		rig.set_bone_pose_rotation(joints[i],target)
 	rig.set_bone_pose_position(joints[0],sample[13])
 	if settle>=1.:
 		rig.position.y = 0.
 	else:
 		var low := 1.
-		for foot in [5,8]:
-			var ankle := rig.get_bone_global_pose(joints[foot])
-			for toe in [-.18,.076]: low=minf(low,(ankle*(inverse*Vector3(0,-.105,toe))).y)
+		var toe:=inverse*Vector3(0,-.105,-.18)
+		var heel:=inverse*Vector3(0,-.105,.076)
+		for side in 2:
+			var ankle := rig.get_bone_global_pose(joints[5+3*side])
+			low=minf(low,minf((ankle*toe).y,(ankle*heel).y))
 		rig.position.y = clampf(-low,-.045,.124)*(1.-settle)
