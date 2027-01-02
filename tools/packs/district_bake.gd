@@ -7,7 +7,8 @@ const District=Catalog.District
 var folder_root:=OS.get_environment("NW_PACK_OUT")
 var mobile:=not "--pc" in OS.get_cmdline_user_args()
 var terrain:bool="--corridors" in OS.get_cmdline_user_args()
-var groups:=District.groups(terrain)
+var cities:bool="--cities" in OS.get_cmdline_user_args()
+var groups:=District.groups(terrain,cities)
 var profile:="astc" if mobile else "bptc"
 var evidence:={}
 var reused:=0
@@ -66,7 +67,7 @@ func bake(generation:int, alignment:int)->bool:
 			printerr("Cannot validate ",profile," ",id)
 			return false
 		rows.append(row)
-	var manifest:={"schema_version":5 if terrain else 4,"game_version":ProjectSettings.get_setting("application/config/version"),
+	var manifest:={"schema_version":6 if cities else (5 if terrain else 4),"game_version":ProjectSettings.get_setting("application/config/version"),
 		"min_build":Catalog.BUILD,"max_build":Catalog.BUILD,"engine":Engine.get_version_info().hash,
 		"platform":"ios" if mobile else "pc","renderer":"mobile" if mobile else "forward_plus",
 		"texture":"astc" if mobile else "desktop","generation":generation,"key_id":"local-qa" if key else "offline","packs":rows}
@@ -79,6 +80,19 @@ func bake(generation:int, alignment:int)->bool:
 		# boot eligibility. A signed pair alone cannot unlock split roads.
 		if terrain and generation==1:
 			var pair:=manifest.duplicate(true)
+			if cities:
+				var negative:=manifest.duplicate(true)
+				negative.packs.pop_back()
+				if not save("absent_city.json",envelope(Catalog.canonical(negative))):return false
+				negative=manifest.duplicate(true)
+				negative.packs[-1].depends_on=[]
+				if not save("bad_edge.json",envelope(Catalog.canonical(negative))):return false
+				negative=manifest.duplicate(true)
+				negative.engine="wrong-engine"
+				if not save("bad_engine.json",envelope(Catalog.canonical(negative))):return false
+				pair.packs.resize(3)
+				pair.schema_version=5
+				if not save("legacy_roads.json",envelope(Catalog.canonical(pair))):return false
 			pair.packs.pop_back()
 			if not save("missing_road.json",envelope(Catalog.canonical(pair))):return false
 			pair.schema_version=4

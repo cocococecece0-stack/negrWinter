@@ -34,7 +34,7 @@ func _initialize():
 		var path:=dir.path_join(row.path)
 		check(accepts(path,row.id,mobile),"accept "+row.id)
 		check(not accepts(path,"atlas",mobile),"wrong scope")
-		if row.id in [D.CITY,D.ROADS]:
+		if row.id in [D.CITY,D.ROADS] or D.Cities.GROUPS.has(row.id):
 			check(not accepts(path,row.id,not mobile),"profile")
 		var f:=FileAccess.open(path,FileAccess.READ)
 		f.seek(24)

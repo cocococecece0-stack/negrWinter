@@ -3,7 +3,8 @@ extends RefCounted
 ## A signed envelope is supplied by the build (or reviewed native host).
 ## The title never opens a URL or modifies save slots.
 const District=preload("district.gd")
-var terrain:=OS.has_feature("corridors_pack") or bool(ProjectSettings.get_setting("winter/packs/corridors",false))
+var cities:=District.Cities.required()
+var terrain:=cities or OS.has_feature("corridors_pack") or bool(ProjectSettings.get_setting("winter/packs/corridors",false))
 var required:=terrain or OS.has_feature("morozov_pack") or bool(ProjectSettings.get_setting("winter/packs/morozov",false))
 var envelope:Dictionary={}
 var delivery:Node
@@ -15,9 +16,12 @@ func setup(service:Node):
 	var config=ProjectSettings.get_setting("winter/packs/envelope",{})
 	if config is Dictionary: envelope=config
 	var verified:Dictionary=delivery.store.policy.inspect(envelope)
-	trusted=verified.get("district",false) and (not terrain or verified.get("terrain",false))
+	trusted=(not cities or verified.get("cities",false)) and verified.get("district",false) and (not terrain or verified.get("terrain",false))
 
 func blocked()->bool:
+	if cities:
+		for id in District.Cities.GROUPS:
+			if not District.mounted.has(id):return true
 	return required and (District.resolved.is_empty() or (terrain and not District.mounted.has(District.ROADS)))
 
 func action()->String:
@@ -34,7 +38,8 @@ func message()->String:
 	if dto.state=="ready":return "Готово. Перезапустите игру."
 	if dto.state=="verify":return "Проверено %d из %d КБ" % [dto.verified/1024,dto.total/1024]
 	if dto.state=="failed" and dto.error=="space":return "Недостаточно места"
-	if not trusted or not delivery.network_enabled:return "Нужны проверенные ресурсы Морозова"
+	if not trusted or not delivery.network_enabled:
+		return "Нужны проверенные ресурсы городов" if cities else "Нужны проверенные ресурсы Морозова"
 	if delivery.wifi_only and not delivery.wifi:return "Ожидание Wi-Fi"
 	if dto.state=="failed":return "Загрузка прервана. Слот сохранён."
 	if dto.total:return "Загружено %d из %d КБ" % [dto.bytes/1024,dto.total/1024]

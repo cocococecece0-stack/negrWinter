@@ -92,6 +92,10 @@ def run(a, temp):
     directory = temp/profile
     a.logs.mkdir(parents=True, exist_ok=True)
 
+    if a.cities:
+        from district_lane import reviewed_cities
+        reviewed_cities()
+        a.corridors = True
     project = ROOT
 
     def launch(label, *options, script='session', hz=30):
@@ -103,10 +107,30 @@ def run(a, temp):
             cmd.append('--split')
         if a.corridors:
             cmd.append("--corridors")
+        if a.cities:
+            cmd.append("--cities")
         if hz == 30:
             cmd.append('--30hz')
         then = time.monotonic()
         with log.open('w') as output:
+            if "--kill-point" in options:
+                marker = directory/"body.ready"
+                if marker.exists() or data.parent != temp:
+                    raise SystemExit("not an isolated writer")
+                with subprocess.Popen(cmd,cwd=project,env=env,stdout=output,stderr=subprocess.STDOUT) as writer:
+                    try:
+                        while not marker.exists() and writer.poll() is None and time.monotonic()-then<60:
+                            time.sleep(.025)
+                    finally:
+                        if writer.poll() is None:
+                            writer.kill()
+                        writer.wait(timeout=10)
+                partial, = data.rglob("*.pck.part")
+                if (not marker.exists() or not 0<partial.stat().st_size<=int(marker.read_text())
+                        or list(data.rglob("wave4_media/v1/current")) or "ERROR:" in log.read_text()):
+                    raise SystemExit("writer was not interrupted in the body")
+                print("KILLED_WRITER", writer.returncode, partial.stat().st_size, flush=True)
+                return partial.stat().st_size
             proc = subprocess.run(cmd,cwd=project,env=env,timeout=180,stdout=output,stderr=subprocess.STDOUT)
         text = log.read_text(errors='replace')
         print(profile, label, proc.returncode, round(time.monotonic()-then,3), flush=True)
@@ -116,8 +140,10 @@ def run(a, temp):
     launch('cold','--fixture',script='bake')
     launch('warm','--fixture',script='bake')
     launch('integrity',script='integrity')
-    project = stripped(ROOT,directory,temp/'lean',a.corridors)
+    project = stripped(ROOT,directory,temp/'lean',a.corridors,a.cities)
     launch('missing','--missing')
+    if a.cities:
+        launch('upgrade','--upgrade')
     paths = {}
     generations=[]
     for index in (1,2):
@@ -135,7 +161,11 @@ def run(a, temp):
         http.corrupt = True
         launch('bad','--install','--corrupt')
         http.corrupt = False
+        if a.cities:
+            prefix = launch('kill','--install','--kill-point')
         launch('cut','--install','--cut')
+        if a.cities and http.resumes!=[prefix]:
+            raise SystemExit(f"no exact Range after termination {http.resumes}")
         launch('resumed','--launcher')
         if len(http.resumes)<2 or min(http.resumes)<=0:
             raise SystemExit(f'Ranges missing {http.resumes}')
@@ -150,6 +180,9 @@ def run(a, temp):
         launch('only-copy','--install','--only-copy')
     if (media/'current').read_bytes()!=original or (media/'previous').exists():
         raise SystemExit("repair changed the sole manifest")
+    if a.delivery_only:
+        print('DISTRICT_DELIVERY_PASS',profile)
+        return
     launch('offline','--regions')
     launch('continue','--continue',hz=60)
     if a.corridors:
@@ -175,7 +208,9 @@ def run(a, temp):
     launch('latest','--continue','--latest',hz=60)
     media = next(data.rglob('wave4_media/v1'))
     latest = json.loads((media/'current').read_text())['manifest']
-    path = media/(json.loads(latest['payload'])['packs'][-1]['sha256']+'.pck')
+    # Damage the updated member, never a blob shared with the previous generation.
+    newest = next(row for row in json.loads(latest['payload'])['packs'] if row['id'] in changed)
+    path = media/(newest['sha256']+'.pck')
     damaged = path.read_bytes()
     path.write_bytes(damaged[:-1]+bytes([damaged[-1]^1]))
     launch('rollback','--continue')
@@ -189,6 +224,8 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--logs',type=Path,required=True)
     parser.add_argument('--corridors',action='store_true')
+    parser.add_argument('--cities',action='store_true')
+    parser.add_argument('--delivery-only',action='store_true',help='stop before region gates')
     parser.add_argument('--pc',action='store_true')
     with tempfile.TemporaryDirectory(prefix='district-') as folder:
         run(parser.parse_args(),Path(folder))

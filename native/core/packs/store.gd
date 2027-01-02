@@ -1,5 +1,5 @@
 extends RefCounted
-## A transaction installs one signed closure. Only v3 has a non-replacing mount.
+## One signed closure per transaction, never overlay a running generation.
 ## The active dictionary is assigned once, on a fresh cold reader.
 const Archive=preload("media_archive.gd")
 var scanning:Archive
@@ -18,6 +18,7 @@ var cursor:=0
 var error:=""
 var state:="unavailable"
 var total:=0
+var download_budget:=0
 var done:=0
 var fallback_boot:=false
 var recovery_needed:=false
@@ -73,6 +74,10 @@ func _start(request:Dictionary) -> bool:
 		return _fail("no_catalog")
 	candidate=policy.inspect(request.manifest)
 	if candidate.is_empty(): return _fail(policy.error)
+	# Reject an incompatible previous generation before PackedData acquires
+	# any permanent names. A smaller install must not poison a repair.
+	if Catalog.District.Cities.required():
+		if not candidate.get("cities",false):return _fail("incomplete")
 	if not restoring:
 		for slot in ["current","previous"]:
 			var prior_record:=_record(slot)
@@ -86,7 +91,17 @@ func _start(request:Dictionary) -> bool:
 	cursor=0
 	total=0
 	done=0
-	for id in order: total+=int(candidate.rows[id].bytes)
+	download_budget=0
+	for id in order:
+		var row:Dictionary=candidate.rows[id]
+		total+=int(row.bytes)
+		if not restoring and candidate.get("cities",false):
+			download_budget+=transfer.missing(_file(row),int(row.bytes))
+	# Leave both previous and current intact. Reserve space for the entire
+	# uninstalled closure, then recheck each write as free space can change.
+	if download_budget>0:
+		var free:int=transfer.space_probe.call() if transfer.space_probe.is_valid() else DirAccess.open("user://").get_space_left()
+		if free<download_budget+Transfer.RESERVE:return _fail("space")
 	return _next()
 
 func _file(row:Dictionary) -> String:
@@ -151,9 +166,15 @@ func publish_for_restart() -> bool:
 	if old and active.is_empty():
 		# One damaged installation, no valid fallback. Repair the exact
 		# signed set in place without rotating the only manifest.
-		if not recovery_needed or old!=pending:return _fail("cold_open_required")
-		state="ready"
-		return true
+		if not recovery_needed:return _fail("cold_open_required")
+		if old==pending:
+			state="ready"
+			return true
+		# Schema 4/5 may have been valid for the previous installed client.
+		# Only a verified, strictly newer full closure may supersede it.
+		var prior:Dictionary=policy.inspect(old.manifest) if old.get("manifest") is Dictionary else {}
+		if not candidate.get("cities",false) or not prior.get("district",false) or prior.get("cities",false) or candidate.generation<=prior.generation:
+			return _fail("cold_open_required")
 	if not _save("journal",pending): return _fail("disk")
 	if old and not fallback_boot:
 		if not _save("previous",old): return _fail("disk")
@@ -176,6 +197,7 @@ func cancel() -> bool:
 	cursor=0
 	done=0
 	total=0
+	download_budget=0
 	error=""
 	state="unavailable" if active.is_empty() else "active"
 	return true

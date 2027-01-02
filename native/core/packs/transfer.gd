@@ -71,9 +71,21 @@ func _discard_damaged()->bool:
 	token+=1
 	return true
 
+func _saved_tag(path:String)->String:
+	var tag_file:=path+".etag"
+	return FileAccess.get_file_as_string(tag_file) if FileAccess.file_exists(tag_file) and _length(tag_file)<=128 else ""
+
+# Size is only a reservation hint. Each present or resumed file must still
+# pass the full signed digest and archive reader before it can be published.
+func missing(path:String,size:int)->int:
+	if _length(path)==size:return 0
+	var partial:=path+".part"
+	var saved:=_length(partial)
+	if saved<=size and _strong(_saved_tag(partial)):return size-saved
+	return size
+
 func _prepare()->bool:
-	var tag_file:=part+".etag"
-	etag=FileAccess.get_file_as_string(tag_file) if FileAccess.file_exists(tag_file) and _length(tag_file)<=128 else ""
+	etag=_saved_tag(part)
 	received=_length(part)
 	if received>row.bytes or not _strong(etag):
 		received=0
