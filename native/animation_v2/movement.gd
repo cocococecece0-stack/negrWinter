@@ -5,6 +5,7 @@ var previous:=Vector3.INF
 var yaw:=0.
 var last_speed:=0.
 var fall:=0.
+const STRIDES:={"walk":1.57,"quiet":1.18,"run":3.17,"sprint":4.23}
 var cycles:=0.
 var clock:=0.
 var state:="breathe"
@@ -137,9 +138,9 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 	elif speed>(6.25 if gait=="sprint" else 6.85): gait="sprint"
 	elif speed>(2.32 if gait=="run" else 2.72): gait="run"
 	else: gait="walk"
+	var stride:=maxf(STRIDES[gait],speed/2.15)
 	if ground and go:
-		var length:float={"walk":1.57,"quiet":1.18,"run":3.17,"sprint":4.23}[gait]
-		cycles+=delta.length()/maxf(length,speed/2.15)
+		cycles+=delta.length()/stride
 	moving=go
 	fall=minf(fall,v.y) if not ground else 0.
 	was_ground=ground
@@ -172,7 +173,7 @@ func advance(s:Dictionary,dt:float,bank:Bank,space:PhysicsDirectSpaceState3D) ->
 	base=Bank.mix_pose(base,next,1.-exp(-20.*dt))
 	result=base.duplicate()
 	var plant:=ground and state not in ["roll","spring","heavy","land","dash"]
-	steps=feet.solve(result,root,space,plant,cycles,velocity,dt,rotation)
+	steps=feet.solve(result,root,space,plant,cycles,velocity,dt,rotation,stride)
 	if feet.step_height>.105 and go and plant:
 		var step:=Bank.sample("step",fposmod(cycles,.5))
 		result[1]=result[1].slerp(step[1],.38)

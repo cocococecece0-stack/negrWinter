@@ -24,6 +24,8 @@ var weather_sun: DirectionalLight3D
 
 func _ready() -> void:
 	ready.connect(preload("res://native/core/boot/live.gd").mount.bind(self), CONNECT_ONE_SHOT)
+	var startup=preload("core/boot/startup.gd") if has_meta("stream_arrival") else null
+	if startup:startup.mark("field_save")
 	world = preload("res://native/world_state.gd").new()
 	if get_tree().has_meta("morozov_replay"):
 		replay = true
@@ -35,6 +37,7 @@ func _ready() -> void:
 	preload("res://native/campaign/slots.gd").protect(world)
 	world.name = "WorldState"
 	add_child(world)
+	if startup:startup.mark("field_streets")
 	_make_environment()
 	var streets := preload("res://native/morozov_streets.gd").new()
 	streets.name = "WinterStreet"
@@ -56,11 +59,13 @@ func _ready() -> void:
 	facades.name = "FacadeSystem"
 	add_child(facades)
 	facades.build(world)
+	if startup:startup.mark("field_interiors")
 	interiors = preload("res://native/morozov_interiors.gd").new()
 	interiors.name = "Interiors"
 	add_child(interiors)
 	interiors.build(world)
 	device_ids = interiors.get_device_ids()
+	if startup:startup.mark("field_player")
 	player = preload("res://native/morozov_player.gd").new()
 	player.name = "Player"
 	player.position = Vector3(0, 2, 19)
@@ -106,7 +111,9 @@ func _ready() -> void:
 	districts = preload("res://native/morozov_districts.gd").new()
 	districts.name = "Districts"
 	add_child(districts)
+	if startup:startup.mark("field_sectors")
 	districts.configure(self)
+	if startup:startup.mark("field_systems")
 	transit = preload("res://native/morozov_transit.gd").new()
 	transit.name = "Transit"
 	add_child(transit)

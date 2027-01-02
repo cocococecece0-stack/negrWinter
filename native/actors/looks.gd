@@ -90,6 +90,61 @@ static func reconcile(actor:Node3D)->bool:
 		actor.set_meta(&"partner_id",id)
 	return true
 
+# Immutable imported geometry only. No orphan nodes, facial expression,
+# pose, material override or character ID belongs in this cache.
+class CastSource extends RefCounted:
+	var rest:=[]
+	var pieces:=[]
+
+static func source(path:String,primary:String)->CastSource:
+	if bank.has(path):
+		var current=bank[path].get_ref()
+		if current:return current
+	if not ResourceLoader.exists(path):return null
+	var scene:PackedScene=load(path)
+	if not scene:return null
+	var donor:=scene.instantiate()
+	var sk:Skeleton3D=donor.find_children("*","Skeleton3D",true,false).front()
+	var data:=CastSource.new()
+	if sk and Kit.validate(sk,Kit.mapping(sk),false,sk.find_bone("fore_l")<0).is_empty():
+		for i in sk.get_bone_count():
+			data.rest.append([sk.get_bone_name(i),sk.get_bone_parent(i),sk.get_bone_rest(i)])
+		for part in sk.find_children("*","MeshInstance3D",true,false):
+			var spec:=[part.name,part.mesh,part.skin,part.transform,part.cast_shadow]
+			if part.name==primary:data.pieces.push_front(spec)
+			else:data.pieces.append(spec)
+	donor.free()
+	if data.pieces.is_empty():return null
+	bank[path]=weakref(data)
+	return data
+
+static func mount(actor,data:CastSource,far:bool):
+	var jacket:MeshInstance3D=actor.garment
+	for old in actor.rig.get_children():
+		if old.has_meta(EXTRAS):old.free()
+	if jacket.mesh:
+		for i in jacket.mesh.get_surface_count():
+			jacket.set_surface_override_material(i,null)
+	jacket.material_override=null
+	actor._bind(data.rest)
+	for i in data.pieces.size():
+		var spec:Array=data.pieces[i]
+		var part:=jacket if i==0 else MeshInstance3D.new()
+		part.name=spec[0]
+		part.mesh=spec[1]
+		part.skin=spec[2]
+		part.transform=spec[3]
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far else spec[4]
+		if i>0:
+			part.skeleton=^".."
+			part.set_meta(EXTRAS,true)
+			part.custom_aabb=jacket.custom_aabb
+			part.visibility_range_end=jacket.visibility_range_end
+			actor.rig.add_child(part)
+	actor.face.invalidate()
+	actor.rig.reset_bone_poses()
+	actor.cast_source=data
+
 static func citizen(actor,profile:String,sleeping:bool)->bool:
 	if not GROUPS.has(actor.outfit):return false
 	var key:String=GROUPS[actor.outfit][posmod(actor.acting.index,3)]
@@ -97,13 +152,10 @@ static func citizen(actor,profile:String,sleeping:bool)->bool:
 	if PARTNERS.has(id):key=PARTNERS[id][0]
 	var tier:="far" if profile=="mobile_far" else profile
 	var path:=Catalog.SKINS+"citizens/"+tier+"/"+key+".glb"
-	if not bank.has(path) and ResourceLoader.exists(path):
-		bank[path]=load(path)
-		if bank.size()>8:bank.erase(bank.keys()[0])
-	if not ResourceLoader.exists(path):return false
 	if actor.get_meta(&"cast_v4","")!=path:
-		var donor=bank[path].instantiate()
-		if not transfer(actor,donor,"North12" if key=="north12" else "Resident"):return false
+		var data:=source(path,"North12" if key=="north12" else "Resident")
+		if not data:return false
+		mount(actor,data,tier=="far")
 		actor.set_meta(&"cast_v4",path)
 		actor.set_meta(&"look_id",key)
 	actor.person_id=Catalog.citizens[key]

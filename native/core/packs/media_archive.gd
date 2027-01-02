@@ -1,6 +1,9 @@
 extends RefCounted
 ## Godot 4.7 standalone PCK v4, signed as a whole by Catalog + Transfer.
-## Do not mount in PackedData. Only bounded media buffers cross this boundary.
+## V2 stays private. Only the strict v3 texture pair can reach PackedData.
+const Plates=preload("plates.gd")
+var plate:=""
+var mobile:=false
 const LEAF_MAX := 16 * 1024 * 1024
 const ENTRY_MAX := 4096
 const PER_TICK := 24
@@ -12,19 +15,24 @@ var remaining:int
 var entries:Dictionary = {}
 var prefix:String
 
-func begin(file:String, id:String) -> bool:
+func begin(file:String, id:String,texture_only:=false,ios:=false) -> bool:
+	entries.clear()
+	plate=id if texture_only else ""
+	mobile=ios
 	source = FileAccess.open(file, FileAccess.READ)
 	if not source or source.get_length() < 108: return false
 	if source.get_buffer(4).get_string_from_ascii() != "GDPC" or source.get_32() != 4: return false
 	var engine := Engine.get_version_info()
 	for field in ["major","minor","patch"]:
 		if source.get_32() != engine[field]: return false
-	if source.get_32() not in [0,2]: return false
+	var flags:=source.get_32()
+	if flags not in [0,2] or (texture_only and flags!=2):return false
 	start = source.get_64()
 	directory = source.get_64()
 	if start < 104 or directory <= start or directory > source.get_length()-4: return false
 	source.seek(directory)
 	remaining = source.get_32()
+	if texture_only and (remaining!=1 or source.get_length()>Plates.MAX_SIZE):return false
 	path = file
 	prefix = "media/" + id + "/"
 	return remaining > 0 and remaining <= ENTRY_MAX
@@ -35,6 +43,11 @@ func step() -> bool:
 		var size := source.get_32()
 		if size < 1 or size > 192 or source.get_position()+size+36 > source.get_length(): return false
 		var raw := source.get_buffer(size)
+		if plate:
+			if not Plates.NAMES.has(plate):return false
+			var exact:PackedByteArray=(prefix+Plates.NAMES[plate]).to_ascii_buffer()
+			exact.resize((exact.size()+3)&~3)
+			if raw!=exact:return false
 		while raw.size() and raw[-1] == 0: raw.resize(raw.size()-1)
 		for ch in raw:
 			if not ((ch >= 97 and ch <= 122) or (ch >= 48 and ch <= 57) or ch in [45,46,47,95]): return false
@@ -43,7 +56,7 @@ func step() -> bool:
 		key = key.trim_prefix(prefix)
 		if key.contains("/") or key.count(".") != 1 or key.begins_with(".") or entries.has(key): return false
 		var ext := key.get_extension()
-		if ext not in ["png","ogg"]: return false
+		if not plate and ext not in ["png","ogg"]:return false
 		var offset := source.get_64()
 		var length := source.get_64()
 		source.get_buffer(16) # Legacy index field. Integrity comes from the signed blob.
@@ -51,7 +64,9 @@ func step() -> bool:
 		if offset > directory-start-length: return false
 		var next := source.get_position()
 		source.seek(start+offset)
-		if ext == "png":
+		if plate:
+			if not Plates.valid(source,plate,length,mobile):return false
+		elif ext == "png":
 			if source.get_buffer(16).hex_encode() != "89504e470d0a1a0a0000000d49484452": return false
 			source.big_endian = true
 			var w := source.get_32()

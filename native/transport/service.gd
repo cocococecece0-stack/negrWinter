@@ -48,7 +48,9 @@ func _dispatch(city, zone: int):
 		add_child(wagon)
 		wagon.build(false)
 		wagon.rotation.y = -PI*.5
-	wagon.assign(zone)
+	# North uses the coach on the second lane. The unused wagon would
+	# otherwise load two more GLBs synchronously on first approach.
+	if zone!=0: wagon.assign(zone)
 	coach.assign(zone)
 	wagon.sleep()
 	coach.sleep()
@@ -185,7 +187,7 @@ func _present(i: int, p: Vector3, eye: Vector3, step: float, brake: bool, dt: fl
 	var van := vans[i]
 	var d := p.distance_squared_to(eye)
 	spin[i] = fposmod(spin[i]+step/(.4277 if bodies.is_empty() else bodies[i].radius),TAU)
-	van.visible = d<sight*sight
+	if van.visible != (d<sight*sight): van.visible = d<sight*sight
 	var collidable := d<20.*20.
 	if collidable != (hulls[i].collision_layer!=0):
 		hulls[i].collision_layer = int(collidable)

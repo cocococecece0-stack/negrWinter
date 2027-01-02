@@ -148,12 +148,17 @@ static func update(r,dt:float):
 	if r.strip.visible!=r.bath.visible or dt==0.:
 		r.strip.visible=r.bath.visible
 		r.mirror.set_shader_parameter("circuit",level)
-	if r.running.visible!=r.on(3) or dt==0.:
-		r.running.visible=r.on(3)
-		r.flow.set_shader_parameter("flow",tap)
-		r.lever.rotation.z=tap*.64
+	# Authority stays in the existing tap state. Animate only the handle
+	# and jet radius. A closed/rewound valve stops emitting immediately.
+	if r.opening!=tap or dt==0. or r.running.visible!=bool(tap):
+		r.opening=move_toward(r.opening,tap,dt/.155) if dt else tap
+		var aperture:=smoothstep(0.,1.,r.opening)
+		r.running.visible=bool(tap)
+		r.flow.set_shader_parameter("flow",aperture*tap)
+		r.lever.rotation.z=aperture*.64
 	if dt==0. or r.spray_on!=shower:
 		r.spray_on=shower
+		r.mirror.set_shader_parameter("shower",shower)
 		r.rain_finish.set_shader_parameter("flow",shower)
 	if r.fog!=humidity or dt==0.:
 		r.fog=move_toward(r.fog,humidity,dt*(.27 if humidity>0. else .095)) if dt else humidity

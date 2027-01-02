@@ -150,7 +150,7 @@ func passage(dt: float, hero, camera: Camera3D):
 	if camera.position.distance_squared_to(position)<100.:
 		eye = camera.position.lerp(eye,1.-exp(-dt*11.))
 	var focus := to_global(Vector3(.77*side,1.,.09))
-	for entry in city.solids:
+	for entry in handling.vicinity.query(city,focus,focus.distance_to(eye)+.16):
 		if not entry[1].visible: continue
 		var box: AABB = entry[0]
 		var hit = box.grow(.16).intersects_segment(focus,eye)
@@ -312,7 +312,7 @@ func configure(world):
 func blocked(pos: Vector3, radius: float = 1.04) -> bool:
 	if walkers.blocks(pos,radius): return true
 	if convoy and convoy.occupied_at(pos,Vector3.RIGHT,Vector3.BACK,radius,radius): return true
-	for entry in city.solids:
+	for entry in handling.vicinity.query(city,pos,radius):
 		if not entry[1].visible:
 			continue
 		var b: AABB = entry[0]

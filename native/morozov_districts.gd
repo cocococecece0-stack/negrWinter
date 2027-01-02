@@ -22,6 +22,9 @@ const STOPS := [Vector3(-12,0,30),Vector3(12,0,26),Vector3(-11,0,22),Vector3(11,
 const STEP := 100.0
 const SEAM_MARGIN := 2.0
 var tiles := {}
+# First arrival only. Horizon displays real surveyed lots until each outer
+# collision/close-detail tile replaces them. Any warp drains this queue.
+var outer_arrival:Array[Vector2i]=[]
 var horizon := preload("res://native/horizon/stream.gd").new()
 var _last_eye := Vector3.INF
 var center := Vector2i(-999,-999)
@@ -112,7 +115,12 @@ func configure(owner_scene):
 	var weather = scene.get_node("Weather")
 	weather.weather_changed.connect(_weather_light)
 	_weather_light(weather.mode)
-	stream(Vector3.ZERO)
+	# A saved remote station is applied by the normal hub on this same
+	# deferred pass. Avoid generating a winter neighbourhood just to free it.
+	# On denied travel the first physics tick streams the actual player cell.
+	var staged:bool=scene.has_meta("stream_arrival")
+	if not staged or scene.get_meta("stream_arrival")<=0 or not scene.mission.completed:
+		stream(Vector3.ZERO,staged)
 
 func _street_surfaces(index: int) -> void:
 	# Same batch and hit bodies through a transfer, different plates. Never
@@ -215,7 +223,7 @@ func _batch(parent: Node3D, items: Array, mat: Material, structure := false):
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(batch)
 
-func _build(key: Vector2i):
+func _build(key: Vector2i,from_horizon:=false):
 	var body := StaticBody3D.new()
 	add_child(body)
 	body.position = Vector3(key.x*STEP,0,key.y*STEP)
@@ -225,7 +233,7 @@ func _build(key: Vector2i):
 	if Geo.margin(Geo.xz(Geo.address(body.position,id)),Geo.chart(id))>0.:
 		body.set_meta("parcels",[])
 		return
-	var lots := Plan.survey(key)
+	var lots:Array[Plan.Lot]=horizon.residents[key].lots if from_horizon and horizon.residents.has(key) else Plan.survey(key)
 	body.set_meta("parcels",lots)
 	if id==9:
 		canal.build(self,body,lots)
@@ -314,7 +322,7 @@ func _build(key: Vector2i):
 	fronts.decorate(body,buildings,id)
 	_batch(body,buildings,masonry if id in [1,2,3,6] else tower_material)
 
-func stream(p: Vector3):
+func stream(p: Vector3,initial:=false):
 	# Retain the loaded side of each seam through a short turn. The 5×5
 	# neighbourhood covers both sides. Warps still resolve in one pass.
 	var next := Vector2i(roundi(p.x/STEP),roundi(p.z/STEP))
@@ -328,6 +336,7 @@ func stream(p: Vector3):
 		fronts.cache.clear()
 		fronts.roofs.clear()
 		fronts.winter.release()
+	outer_arrival.clear()
 	center = next
 	_last_eye = Vector3.INF
 	for key in tiles.keys():
@@ -339,7 +348,10 @@ func stream(p: Vector3):
 	for x in range(-2,3):
 		for y in range(-2,3):
 			var key := center+Vector2i(x,y)
-			if not tiles.has(key): _build(key)
+			if tiles.has(key):continue
+			if initial and maxi(absi(x),absi(y))==2:
+				outer_arrival.append(key)
+			else:_build(key)
 	if line:
 		# Two local hops before _process can restore the centre but replace
 		# edge cells. Rebind water strips to this exact set of live tiles.
@@ -428,6 +440,16 @@ func travel(i: int, arrival:=Vector3.INF) -> bool:
 	return true
 
 func _process(_delta: float):
+	if not outer_arrival.is_empty():
+		var key:Vector2i=outer_arrival.pop_back()
+		if not tiles.has(key):
+			_build(key,true)
+			horizon.dirty=true
+			_last_eye=Vector3.INF
+		if outer_arrival.is_empty():
+			# The facing sampler otherwise keeps the first 3x3 result until
+			# the player moves six metres. Invalidate once on completion.
+			scene.get_node("WorldDetail").facings.current_frame=-1
 	# Skip distant cells outside the render range plus a diagonal margin.
 	# Use the active camera (including photo mode), never a cached player pose.
 	if fronts.winter.courtyards.is_empty(): return

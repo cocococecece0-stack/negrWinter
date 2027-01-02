@@ -5,6 +5,15 @@ const Motion = preload("res://native/courier_motion.gd")
 const Visual = preload("res://native/morozov_visual_profile.gd")
 const BONES = ["hips","chest","head","thigh_l","shin_l","boot_l","thigh_r","shin_r","boot_r","arm_l","fore_l","arm_r","fore_r"]
 const Wardrobe = preload("res://native/human_v3/wardrobe.gd")
+# A live walker holds its current template. Registry entries are weak and
+# cannot retain a neighbourhood's skins or large portraits after streaming.
+var cast_source:RefCounted
+var bind_direct:=false
+# All visual walkers share this per-render-frame admission budget. Explicit
+# wardrobe/QA binds and the player never wait for a background pedestrian.
+static var promotion_frame:=-1
+static var admissions:=0
+var sleep_left:=0.
 var worn: Wardrobe
 var person_id := -1
 var response_v2=preload("res://native/animation_v2/cast.gd").new()
@@ -78,14 +87,18 @@ func setup(color: Color, index: int, role: String):
 	detector = VisibleOnScreenNotifier3D.new()
 	detector.aabb = garment.custom_aabb
 	add_child(detector)
-	_lod("mobile",true)
-	_apply(.016)
+	if not (is_player and bind_direct):
+		# setup runs before placement in most districts. The notifier and
+		# camera promote visible actors, even if they have never taken a step.
+		_lod("mobile_far" if mobile and not is_player else "mobile",true)
+		_apply(.016)
 	if DisplayServer.get_name()!="headless":
 		detector.screen_entered.connect(_wake)
 		detector.screen_exited.connect(_sleep)
 		set_process(is_player)
 
 func _wake():
+	sleep_left=0.
 	if has_meta("driven_v4"):return
 	feet.reset()
 	tick = .19
@@ -94,8 +107,15 @@ func _wake():
 
 func _sleep():
 	if has_meta("driven_v4"):return
+	if has_meta("cast_v4"):
+		if mobile and not dormant and current_lod=="mobile":
+			# Keep sharp pages for a brief glance away without ticking the
+			# skeleton or allocating timers. No rebind on a fast camera pan.
+			sleep_left=.38
+			set_process(true)
+		elif not is_player:set_process(false)
+		return
 	if not is_player: set_process(false)
-	if has_meta("cast_v4"):return
 	if current_lod!="mobile_far" and not dormant:
 		garment.material_override = Wardrobe.material(person_id,"mobile_far",tone)
 		dormant = true
@@ -146,6 +166,12 @@ func pose(distance: float, speed: float):
 	stride = distance
 
 func _process(dt: float):
+	if sleep_left>0.:
+		sleep_left=maxf(0.,sleep_left-dt)
+		if sleep_left==0.:
+			if current_lod=="mobile" and not dormant:_lod(current_lod,true)
+			set_process(false)
+		return
 	if not is_visible_in_tree(): return
 	var camera := get_viewport().get_camera_3d()
 	if not camera: return
@@ -170,7 +196,21 @@ func _process(dt: float):
 	# Keep elbow and facial silhouette through the middle distance. Only
 	# close actors need the independent 1K portraits and detail normals.
 	var compact := mobile and dist>(9. if dormant else 11.)
-	_lod("mobile_far" if far else ("pc" if not mobile and dist<10. else "mobile"),compact)
+	var promote:=mobile and not is_player and not far and (current_lod=="mobile_far" or (dormant and not compact))
+	if promote:
+		var frame:=Engine.get_process_frames()
+		if promotion_frame!=frame:
+			promotion_frame=frame
+			admissions=0
+		# First slot for any visible walker, second reserved for dialogue
+		# range. Keep walking in the previous LOD when this frame is full.
+		if admissions<(2 if dist<3. else 1):
+			admissions+=1
+			_lod("mobile",compact)
+	elif far:
+		_lod("mobile_far",true)
+	else:
+		_lod("pc" if not mobile and dist<10. else "mobile",compact)
 	var yaw := global_rotation.y
 	var delta_yaw := 0.
 	if acting.hold:
@@ -189,8 +229,8 @@ func _process(dt: float):
 	if not acting.hold and (dist<3. or absf(looking)>.00001): looking = 0. if is_player else lerpf(looking,clampf(atan2(-gaze.x,-gaze.z),-.6,.6) if dist<3. and gaze.z<.1 else 0.,1.-exp(-5.*tick))
 	var span := minf(.18,tick)
 	_apply(0. if acting.hold else span)
-	if dist<6. or face.last!=Vector4.ZERO: face.sample(self,dist,gaze)
-	if dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
+	if current_lod!="mobile_far" and (dist<6. or face.last!=Vector4.ZERO): face.sample(self,dist,gaze)
+	if current_lod!="mobile_far" and dist<6.5 and not (acting.hold or seated or airborne or sit_fraction>0. or acting.landing<.23):
 		feet.update(self,rig,joints,pace,cycle,delta_yaw,span)
 	elif feet.active: feet.reset()
 	tick = 0.

@@ -10,6 +10,7 @@ uniform vec3 tint : source_color;
 uniform vec4 lamps[3];
 uniform vec3 colours[3];
 uniform float sampling;
+uniform float footprint=1.;
 uniform float glazing;
 varying flat vec4 drop;
 varying flat vec3 pigment;
@@ -67,85 +68,98 @@ void vertex(){
 	float exclusion=smoothstep(frame.x,frame.x+mix(.6,2.,mid),dist);
 	if(mid>.5 && ground_hit<.5)exclusion*=smoothstep(rad*.12,rad*.46,dist);
 	float dissolve=valid*gate*rim*exclusion;
-	vec3 up=INV_VIEW_MATRIX[1].xyz;
-	vec3 right=INV_VIEW_MATRIX[0].xyz;
-	vec3 fall=velocity+vec3(sin(flap)*.53,0.,cos(flap)*.62)*snow;
-	vec2 projected=vec2(dot(fall,right),dot(fall,up));
-	float speed=length(projected);
-	vec2 axis=speed>.03 ? projected/speed : vec2(0.,1.);
-	vec3 along=axis.x*right+axis.y*up;
-	vec3 across=axis.y*right-axis.x*up;
-	// Preserve pixel coverage on low-resolution screens instead of flickering
-	// between a clipped needle and a solid white segment.
-	float px=min(.007*dist,2.*dist/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])));
-	float spot=mix(.009,.022,icy)*(.69+.76*f);
-	float roundness=max(icy,frame.y);
-	float streak=mix(.033,.276,wall)*clamp(speed/14.,.31,1.53)*(1.-.34*glazing);
-	float w=max(px*(1.69+icy*.76)*sampling,spot*(1.02+.89*icy)+frame.y*.013);
-	float h=w+(1.-roundness)*min(.119*dist,streak*(.48+.81*seed.x))+flake*min(.088,speed*.004);
-	w*=1.-.23*glazing;
-	float opacity=mix(.565,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
-	opacity*=mix(1.,.87,mid)*mix(1.,.71,outer);
-	// Bundles are bounded world-space parcels, aligned to relative wind
-	// at independent depths. Their physical width never follows the lens.
-	packet=vec2(f,seed.z);
-	slant=axis;
-	if(band>=8. && band<14.){
-		// Limit the angular footprint as the camera travels through a
-		// packet. Pack the same 28 flecks closer on a smaller rectangle.
-		float span=min(dist*.228,rad*mix(.112,.165,seed.y))*sampling;
-		w=span;
-		h=span*.92;
-		opacity=(.57+.36*f)*(.44+.56*wall)*(1.-.41*outer);
-		// Turn the individual streaks, not their lattice. When the
-		// vertical velocity reverses this preserves every bead's centre.
-		along=up;
-		across=right;
+	// Most parcels lie outside the visible sphere or under the local floor.
+	// Reject before billboard projection and per-lamp lighting.
+	if(dissolve<.003 || ((ground_hit+dust)>.5 && (wall<=.0 || frame.y>=1.))){
+		drop=vec4(0.);
+		pigment=vec3(0.);
+		packet=vec2(0.);
+		slant=vec2(0.);
+		POSITION=vec4(2.,2.,2.,1.);
+	}else{
+		vec3 up=INV_VIEW_MATRIX[1].xyz;
+		vec3 right=INV_VIEW_MATRIX[0].xyz;
+		vec3 fall=velocity+vec3(sin(flap)*.53,0.,cos(flap)*.62)*snow;
+		vec2 projected=vec2(dot(fall,right),dot(fall,up));
+		float speed=length(projected);
+		vec2 axis=speed>.03 ? projected/speed : vec2(0.,1.);
+		vec3 along=axis.x*right+axis.y*up;
+		vec3 across=axis.y*right-axis.x*up;
+		// Preserve pixel coverage on low-resolution screens instead of flickering
+		// between a clipped needle and a solid white segment.
+		float px=min(.007*dist,2.*dist/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])));
+		float spot=mix(.009,.022,icy)*(.69+.76*f);
+		float roundness=max(icy,frame.y);
+		float streak=mix(.041,.321,wall)*clamp(speed/14.,.31,1.53)*(1.-.34*glazing);
+		float w=max(px*(1.69+icy*.76)*sampling,spot*(1.02+.89*icy)+frame.y*.013);
+		float h=w+(1.-roundness)*min(.119*dist,streak*(.48+.81*seed.x))+flake*min(.088,speed*.004);
+		w*=1.-.23*glazing;
+		float opacity=mix(.565,.80,icy)*mix(.63,1.,intensity)*(.6+.4*f);
+		opacity*=mix(1.,.87,mid)*mix(1.,.71,outer);
+		// Bundles are bounded world-space parcels, aligned to relative wind
+		// at independent depths. Their physical width never follows the lens.
+		packet=vec2(f,seed.z);
+		slant=axis;
+		if(band>=8. && band<14.){
+			// Limit the angular footprint as the camera travels through a
+			// packet. Pack the same 28 flecks closer on a smaller rectangle.
+			float span=min(dist*.228,rad*mix(.112,.165,seed.y))*sampling*footprint;
+			w=span;
+			h=span*.92;
+			opacity=(.57+.36*f)*(.44+.56*wall)*(1.-.41*outer)/footprint;
+			// Turn the individual streaks, not their lattice. When the
+			// vertical velocity reverses this preserves every bead's centre.
+			along=up;
+			across=right;
+		}
+		if(band<5.)opacity*=1.04+.14*flake;
+		if(ground_hit>.5){
+			across=right;
+			along=up;
+			float skimming=smoothstep(.8,7.,length(velocity.xz))*snow;
+			// Project a ground-hugging tongue along the upwind street.
+			vec3 trace=vec3(velocity.x,0.,velocity.z);
+			across=mix(right,trace/max(.1,length(trace)),skimming);
+			w=mix(.065+.153*splash_time,min(1.14+1.85*f,.46*dist),snow);
+			h=mix(.095+.088*splash_time,.23+.14*f,snow);
+			opacity=mix(.63*(1.-splash_time),.22,snow)*wall*(1.-frame.y);
+		}
+		if(dust>.5){
+			across=right;
+			along=up;
+			w=footprint*min(.34*dist,rad*mix(.145,.248,snow));
+			h=footprint*min(.41*dist,rad*mix(.268,.078,snow));
+			opacity=(.235+.115*air.w)*wall*(1.-frame.y);
+		}
+		vec3 colour=mix(tint,vec3(.77,.808,.834),.49)*(.94+.13*flake-(.156+.134*flake)*sky.x);
+		colour*=.79+.37*seed.y;
+		colour+=vec3(.20,.23,.28)*glazing*step(.74,f);
+		colour+=vec3(.77,.80,.95)*sky.y+vec3(.25,.101,.019)*sky.z;
+		// Three existing luminous sockets. No particle lights or shadow passes.
+		for(int i=0;i<3;i++){
+			if(lamps[i].w<=.001) continue;
+			vec3 delta=center-lamps[i].xyz;
+			float r2=dot(delta,delta);
+			float glint=lamps[i].w/(1.+.118*r2);
+			float forward=max(.0,dot(delta,eye-center)/(max(.02,dist)*sqrt(.01+r2)));
+			colour+=colours[i]*glint*(1.45+1.7*forward*forward);
+			opacity+=glint*.24;
+		}
+		drop=vec4(min(.94,opacity)*dissolve,band,splash_time,roundness);
+		pigment=colour;
+		vec3 point=center+across*VERTEX.x*w+along*VERTEX.y*h;
+		POSITION=drop.x>.003 ? PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.) : vec4(2.,2.,2.,1.);
 	}
-	if(band<5.)opacity*=1.04+.14*flake;
-	if(ground_hit>.5){
-		across=right;
-		along=up;
-		float skimming=smoothstep(.8,7.,length(velocity.xz))*snow;
-		// Project a ground-hugging tongue along the upwind street.
-		vec3 trace=vec3(velocity.x,0.,velocity.z);
-		across=mix(right,trace/max(.1,length(trace)),skimming);
-		w=mix(.065+.153*splash_time,min(1.14+1.85*f,.46*dist),snow);
-		h=mix(.095+.088*splash_time,.23+.14*f,snow);
-		opacity=mix(.63*(1.-splash_time),.22,snow)*wall*(1.-frame.y);
-	}
-	if(dust>.5){
-		across=right;
-		along=up;
-		w=min(.34*dist,rad*mix(.145,.248,snow));
-		h=min(.41*dist,rad*mix(.268,.078,snow));
-		opacity=(.235+.115*air.w)*wall*(1.-frame.y);
-	}
-	vec3 colour=mix(tint,vec3(.77,.808,.834),.49)*(.94+.13*flake-(.156+.134*flake)*sky.x);
-	colour*=.79+.37*seed.y;
-	colour+=vec3(.20,.23,.28)*glazing*step(.74,f);
-	colour+=vec3(.77,.80,.95)*sky.y+vec3(.25,.101,.019)*sky.z;
-	// Three existing luminous sockets. No particle lights or shadow passes.
-	for(int i=0;i<3;i++){
-		if(lamps[i].w<=.001) continue;
-		vec3 delta=center-lamps[i].xyz;
-		float r2=dot(delta,delta);
-		float glint=lamps[i].w/(1.+.118*r2);
-		float forward=max(.0,dot(delta,eye-center)/(max(.02,dist)*sqrt(.01+r2)));
-		colour+=colours[i]*glint*(1.45+1.7*forward*forward);
-		opacity+=glint*.24;
-	}
-	drop=vec4(min(.94,opacity)*dissolve,band,splash_time,roundness);
-	pigment=colour;
-	vec3 point=center+across*VERTEX.x*w+along*VERTEX.y*h;
-	POSITION=drop.x>.003 ? PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.) : vec4(2.,2.,2.,1.);
 }
 #include "res://native/rendering/v4/drop.gdshaderinc"
 void fragment(){
 	vec2 st=UV*2.-1.;
 	float r=dot(st,st);
 	float core=max(0.,1.-r);
-	float mask=core*(1.-.51*abs(st.x));
+	// Broken specular core along the wind vector, feathering towards
+	// the trailing end. Frozen beads and flakes retain their round profile.
+	float taper=mix(.72,1.27,smoothstep(-.88,.62,-st.y));
+	float mask=core*(1.-.51*abs(st.x))*mix(taper,1.,drop.w);
 	vec3 hue=pigment;
 	if(drop.y>=8. && drop.y<14.){
 		// Stagger rows and densities. No extra transparent triangles.
@@ -164,6 +178,7 @@ void fragment(){
 		float d=length(oriented/vec2(width,max(tail,.46*fwidth(cells.y))));
 		float coverage=1.-smoothstep(.13,1.,d);
 		mask=(1.-smoothstep(.39,1.,r))*coverage*(.56+.44*noise.y);
+		mask*=mix(.86,1.14,noise.x);
 	}else if(drop.y==15. || (drop.y==14. && air.y>.16)){
 		float gust=sin(st.x*4.1+phase.w*1.57+packet.x*13.);
 		float fold=st.y+.24*gust+.12*st.x;

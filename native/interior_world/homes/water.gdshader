@@ -12,9 +12,17 @@ void vertex(){
 	zone=UV.x;
 	local=VERTEX-strike;
 	if (zone<.5) {
+		// The existing 179 mm mixer spout and impact remain fixed. Narrow
+		// the core toward the drain and fade displacement at both ends.
+		if(basin){
+			float height=clamp(local.y/.179,0.,1.);
+			float radius=(.48+.52*flow)*(.79+.21*height);
+			VERTEX.xz=strike.xz+local.xz*radius;
+		}
 		float slide=local.y*56.+TIME*21.+local.x*86.;
-		VERTEX.x+=.0008*sin(slide);
-		VERTEX.z+=.00065*cos(slide*1.31);
+		float bend=basin?smoothstep(0.,.05,min(local.y,.179-local.y)):1.;
+		VERTEX.x+=bend*.0008*sin(slide);
+		VERTEX.z+=bend*.00065*cos(slide*1.31);
 	} else if(basin && zone>2.5) {
 		// A low annular splash, no particles or extra surface pass.
 		float lobe=sin(local.x*317.+TIME*10.)*cos(local.z*341.-TIME*13.);
@@ -36,6 +44,11 @@ void fragment(){
 		// The porcelain stays wet after the handle closes. The bright
 		// contact ring and the refracting ridge stop with the stream.
 		float ridge=pow(max(0.,dot(NORMAL,normalize(vec3(.47,.06,.88)))),12.);
+		float fall=local.y*(73.-112.*local.y)+TIME*13.;
+		ridge*=.84+.16*sin(fall);
+		if(stream>.5){
+			NORMAL=normalize(NORMAL+vec3(.074*cos(fall),.05*bead,.035*sin(fall)));
+		}
 		float strike_ring=1.-smoothstep(.004,.021,abs(r-.025));
 		sheen+=flow*(.44*stream*ridge+.34*strike_ring*(1.-stream));
 		if(zone>.5 && zone<1.5) {
@@ -48,6 +61,11 @@ void fragment(){
 	ROUGHNESS=mix(.24,.068,amount);
 	SPECULAR=.64;
 	EMISSION=vec3(.15,.21,.22)*(.28+sheen+.18*bead)*stream;
-	if(basin && stream>.5) EMISSION+=vec3(.12,.18,.21)*(.87+.24*bead);
+	if(basin && stream>.5){
+		// A narrow clear centre carries the highlight. Avoid an opaque
+		// emissive rod in the dark when the circuit is off.
+		EMISSION+=vec3(.075,.118,.142)*(.61+.18*bead+sheen);
+		ALBEDO=mix(ALBEDO,vec3(.47,.54,.53),.25);
+	}
 	ALPHA=amount*clamp(.17+sheen*.46+stream*(.29+.17*bead)+.18*wave,.04,.84);
 }

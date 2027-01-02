@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,unshaded,blend_mix,depth_draw_never,fog_disabled,shadows_disabled;
 uniform sampler2D detail : repeat_enable,filter_linear_mipmap;
 uniform sampler2D loft : repeat_enable,filter_linear_mipmap;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 uniform sampler2D depth_copy : hint_depth_texture, repeat_disable, filter_nearest;
 #endif
 uniform vec4 placement; // canonical camera xz, deck relative Y, visual weight
@@ -87,15 +87,15 @@ void fragment(){
 	vec3 cloud=mix(low,upper,clamp(.64*body+.36*key+.21*forcing.y,.0,1.));
 	cloud*=mix(.76,1.18,.64*turbulence+.36*lace)*(1.-forcing.z*.37);
 	cloud+=lit*forcing.y*warm*(.25*key+.14*billow)*(1.-.59*chord);
-	cloud+=vec3(1.,.76,.41)*lining*(.55+.21*gold);
+	cloud+=vec3(1.,.76,.41)*lining*(.32+.16*gold);
 	cloud+=mix(vec3(.45,.62,.93),vec3(1.,.56,.18),gold)*forcing.w*(.23+.74*turbulence);
 	float fade=1.;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	float z=textureLod(depth_copy,SCREEN_UV,0.).r;
 	vec4 wall=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float metres=length(wall.xyz/max(.00001,wall.w));
 	fade=smoothstep(.0,10.,metres-at+chord/length(inv));
 #endif
 	ALBEDO=mix(cloud,rim*(.86+.26*turbulence),.69*immersion);
-	ALPHA=features.x*fade*min(.84,1.26*chord)*smoothstep(.0,.13,shape);
+	ALPHA=features.x*fade*min(.84,1.26*chord)*smoothstep(.0,.21,shape);
 }

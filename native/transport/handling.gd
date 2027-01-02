@@ -6,6 +6,7 @@ const GRIP := [1., .74, .56, .34]
 const HEIGHT := .445
 const RADIUS := .438
 var road_query:=Callable()
+var vicinity:=preload("vehicle_registry/vicinity.gd").new()
 var motor_on:=false
 var rpm:=0.
 var gear:=0
@@ -62,7 +63,7 @@ static func blocked(car, p: Vector3, right: Vector3, rear: Vector3, extent:=Vect
 	var half_x := rx*extent.x+rz*extent.z
 	var half_z := rz*extent.x+rx*extent.z
 	if car.convoy and car.convoy.occupied_at(p,right,rear,extent.x+.035,extent.z+.02): return true
-	for entry in car.city.solids:
+	for entry in car.handling.vicinity.query(car.city,p,maxf(half_x,half_z)):
 		var b: AABB = entry[0]
 		if b.position.x > p.x+half_x or b.end.x < p.x-half_x: continue
 		if b.position.z > p.z+half_z or b.end.z < p.z-half_z: continue
@@ -108,7 +109,7 @@ static func sweep_body(car, travel: Vector3, turn: float) -> float:
 	var radius := Vector2(size.x,size.z).length()
 	var reach := radius+.5*travel.length()
 	var fraction := 1.
-	for entry in car.city.solids:
+	for entry in car.handling.vicinity.query(car.city,mid,reach):
 		var b: AABB = entry[0]
 		if b.position.x>mid.x+reach or b.end.x<mid.x-reach: continue
 		if b.position.z>mid.z+reach or b.end.z<mid.z-reach: continue

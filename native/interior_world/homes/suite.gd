@@ -34,6 +34,7 @@ var tray:=0.
 var damp:=0.
 var spray_on:=-1.
 var slide:=0.
+var opening:=0.
 var fog:=0.
 var prefix:String
 var wet:=-1.
