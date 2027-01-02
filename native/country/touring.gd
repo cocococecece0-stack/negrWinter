@@ -15,6 +15,10 @@ const CHASE_FOV:=62.0
 var requested:="pacific"
 var hull:=BoxShape3D.new()
 var boom:=0.
+var boom_hold:=0.
+var chase_heading:=0.
+var cabin_attitude:=Quaternion.IDENTITY
+var lens:=PhysicsShapeQueryParameters3D.new()
 var orbit:=0.
 var pitch:=-.21
 var metres:=0.
@@ -30,6 +34,12 @@ func setup(owner_world):
 	clearance.configure(self)
 	contact_ray.collision_mask=1
 	contact_ray.exclude=[get_rid()]
+	# Cover the near-plane corners, including a landscape phone at FOV 62.
+	var guard:=SphereShape3D.new()
+	guard.radius=.134
+	lens.shape=guard
+	lens.collision_mask=1
+	lens.exclude=contact_ray.exclude
 	panel.shape=hull
 	add_child(panel)
 	set_physics_process(false)
@@ -248,7 +258,7 @@ func board() -> bool:
 	return true
 
 func leave() -> bool:
-	if not riding or absf(car.velocity)>.35: return false
+	if not riding or car.swinging or absf(car.velocity)>.12: return false
 	var player=reach.city.scene.player
 	var exit_probe:=PhysicsShapeQueryParameters3D.new()
 	exit_probe.shape=player.get_child(0).shape
@@ -261,6 +271,7 @@ func leave() -> bool:
 		spot.y=contact(spot)
 		if not spot.is_finite() or absf(spot.y-global_position.y)>.52: continue
 		spot.y+=.98
+		if car.walkers.blocks(spot,.35): continue
 		exit_probe.transform=Transform3D(Basis.IDENTITY,spot)
 		if not get_world_3d().direct_space_state.intersect_shape(exit_probe,1).is_empty(): continue
 		if not ray(global_position+Vector3.UP,spot).is_empty(): continue
@@ -295,8 +306,16 @@ func _pose(dt:=0.):
 	# country controller used to put the viewer high in the headliner.
 	camera.fov=car.coach.cabin.fov_for(car.spec.key) if car.cockpit else CHASE_FOV
 	if car.cockpit:
+		# Dampen the chassis only. Keep the driver's authored eye and immediate look input.
+		var attitude:Quaternion=car.global_basis.orthonormalized().get_rotation_quaternion()
+		if dt<=0. or boom>0. or cabin_attitude.angle_to(attitude)>.24:
+			cabin_attitude=attitude
+		else:
+			cabin_attitude=cabin_attitude.slerp(attitude,1.-exp(-dt*23.)).normalized()
+			var lag:=attitude.angle_to(cabin_attitude)
+			if lag>.022: cabin_attitude=attitude.slerp(cabin_attitude,.022/lag).normalized()
 		boom=0.
-		camera.global_transform=Transform3D(car.global_basis*Basis(Vector3.UP,clampf(orbit,-1.4,1.4))*Basis(Vector3.RIGHT,pitch+.129),car.to_global(car.spec.eye))
+		camera.global_transform=Transform3D(Basis(cabin_attitude)*Basis(Vector3.UP,clampf(orbit,-1.4,1.4))*Basis(Vector3.RIGHT,pitch+.129),car.to_global(car.spec.eye))
 	else:
 		# KEEP_HEIGHT: 62 degrees vertically. Frame the visible rear body
 		# below centre, not the roof. Allow the long and tall fleet bodies
@@ -311,14 +330,28 @@ func _pose(dt:=0.):
 		# towards both existing orbit pitch limits; the stored pitch remains
 		# untouched for look input and the cabin sight line.
 		var framing:=.105*smoothstep(-1.1,-.21,pitch)*(1.-smoothstep(-.21,.42,pitch))
-		var view:=Basis(Vector3.UP,car.heading+orbit)*Basis(Vector3.RIGHT,pitch+framing)
-		# Retract before crossing a wall. Let the boom extend progressively
-		# after a pillar, even if the ray clears in a single physics step.
-		var hit:=ray(focus,focus+view.z*arm)
-		var allowed:=arm if hit.is_empty() else maxf(.06,focus.distance_to(hit.position)-.22)
-		if dt<=0. or boom<=0. or allowed<=boom:
+		var lag:=angle_difference(car.heading,chase_heading)
+		if dt<=0. or boom<=0. or absf(lag)>.65:
+			lag=0.
+			boom_hold=0.
+		# Less lag during low-speed parking. Never filter the player's orbit.
+		chase_heading=car.heading+clampf(lag*exp(-dt*lerpf(24.,10.,smoothstep(1.,13.,absf(car.velocity)))),-.095,.095)
+		var view:=Basis(Vector3.UP,chase_heading+orbit)*Basis(Vector3.RIGHT,pitch+framing)
+		lens.transform=Transform3D(Basis.IDENTITY,focus)
+		lens.motion=view.z*arm
+		var safe:=get_world_3d().direct_space_state.cast_motion(lens)[0]
+		var allowed:=arm if safe>=1. else maxf(.06,safe*arm-.045)
+		# cast_motion ignores initial overlap. Keep the centre check at confined starts.
+		if safe>=1.:
+			var hit:=ray(focus,focus+lens.motion)
+			if not hit.is_empty(): allowed=maxf(.06,focus.distance_to(hit.position)-.22)
+		boom_hold=maxf(0.,boom_hold-dt)
+		if dt<=0. or boom<=0.:
 			boom=allowed
-		else:
+		elif allowed<boom:
+			if boom-allowed>.025: boom_hold=.075
+			boom=allowed
+		elif boom_hold<=0.:
 			boom=lerpf(boom,allowed,1.-exp(-dt*8.))
 		camera.global_transform=Transform3D(view,focus+view.z*boom)
 	camera.far=player.camera.far
