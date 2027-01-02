@@ -1,7 +1,8 @@
 extends RefCounted
-## Schemas 4 and 5. The application owns every URI. A signed manifest can select a
+## Schemas 4–6. The application owns every URI. A signed manifest can select a
 ## generation, never an arbitrary filename, import remap or scene.
 const Plates = preload("plates.gd")
+const Cities = preload("city_media.gd")
 const CORE = "core_shared"
 const CITY = "city_morozov"
 const VAN = "res://assets/transport/service_mobile.glb"
@@ -38,13 +39,15 @@ static func _road_files()->Dictionary:
 	maps.make_read_only()
 	return maps
 
-static func groups(terrain:bool)->Dictionary:
+static func groups(terrain:bool,cities:=false)->Dictionary:
 	if not terrain:return FILES
 	var result:=FILES.duplicate()
 	result[ROADS]=_roads
+	if cities:result.merge(Cities.GROUPS)
 	return result
 
 static func limit(id:String)->int:
+	if Cities.GROUPS.has(id):return Cities.limit(id)
 	if id==ROADS:return SURFACES.size()*CHANNELS.size()*Plates.SIZE+4096
 	return LIMIT
 
@@ -58,6 +61,7 @@ static func valid(file:FileAccess, leaf:String, length:int, mobile:bool) -> bool
 		h.start(HashingContext.HASH_SHA256)
 		h.update(file.get_buffer(length))
 		return h.finish().hex_encode() == RAW[leaf][1]
+	if Cities.valid(file,leaf,length,mobile):return true
 	# Use only the two known GPU header layouts. No arbitrary CTEX.
 	if leaf.ends_with("_nor_gl.ctex") or leaf.ends_with("_diffuse.ctex") or leaf.ends_with("_arm.ctex"):
 		if not _roads.has(leaf):return false
@@ -76,7 +80,7 @@ static var cache:Dictionary={}
 
 static func activate(store)->bool:
 	if store.state!="active" or not store.candidate.get("district",false):return false
-	var files:=groups(store.candidate.get("terrain",false))
+	var files:=groups(store.candidate.get("terrain",false),store.candidate.get("cities",false))
 	if store.active.size()!=files.size():return false
 	var next:={}
 	for id in files:
@@ -99,7 +103,8 @@ static func activate(store)->bool:
 static func texture(source:String)->Texture2D:
 	if resolved.has(source):
 		var t:=ResourceLoader.load(resolved[source],"CompressedTexture2D") as Texture2D
-		if t and t.get_size()==Vector2(1024,1024):
+		var side:=Cities.side(resolved[source].get_file())
+		if t and t.get_size()==Vector2(side,side):
 			used[source]=true
 			return t
 	return load(source) as Texture2D

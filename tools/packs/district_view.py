@@ -8,10 +8,10 @@ from pathlib import Path
 import subprocess
 
 
-def stripped(root, directory, dest, corridors=False):
+def stripped(root, directory, dest, corridors=False, cities=False):
     inputs = json.loads((directory/'inputs.json').read_text())
     sources = {row['source'].removeprefix('res://') for pack in inputs.values() for row in pack['inputs'].values()}
-    if len(sources) != (19 if corridors else 4) or not all(x.startswith('assets/') and '..' not in x for x in sources):
+    if len(sources) != (36 if cities else (19 if corridors else 4)) or not all(x.startswith('assets/') and '..' not in x for x in sources):
         raise ValueError('unexpected asset plan')
     omit = set(sources)
     for src in sources:
@@ -34,4 +34,16 @@ def stripped(root, directory, dest, corridors=False):
     if any((dest/x).exists() for x in omit):
         raise RuntimeError('bundled fallback still present')
     print('STRIPPED', len(sources), 'originals, sidecars and derivatives', len(omit))
+    if cities:
+        # Keep only the remaps authored by the base, with no downloaded metadata.
+        for group in ("city_noctis", "city_aurelia", "city_xinhai"):
+            for uri, row in inputs[group]["inputs"].items():
+                sidecar = dest/(row["source"].removeprefix("res://")+".import")
+                sidecar.parent.mkdir(parents=True, exist_ok=True)
+                if sidecar.is_symlink() or not uri.startswith("res://media/"+group+"/"):
+                    raise ValueError("unsafe remap")
+                uid, = (line for line in (root/sidecar.relative_to(dest)).read_text().splitlines()
+                        if line.startswith("uid="))
+                sidecar.write_text('[remap]\nimporter="texture"\ntype="CompressedTexture2D"\n'
+                                   +uid+'\npath="'+uri+'"\n')
     return dest

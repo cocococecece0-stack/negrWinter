@@ -1,0 +1,47 @@
+{
+  "cities": {
+    "city_aurelia": {
+      "assets/aurelia_art/asphalt_05_arm_1k.jpg": "f507f71ab0cf35c34f6f07f18733db259c548730cd98553316841e06445f8995",
+      "assets/aurelia_art/concrete_pavement_02_arm_1k.jpg": "544908f84d1ba795a5a7cc843dbf9b35a91d7e24e8c4127a41ae4bdebc06ca80"
+    },
+    "city_xinhai": {
+      "assets/xinhai/lock_cast_1k.png": "c418e695924f925133e5df165db7afe0e37e61897e634375ee0382c6b1b12369",
+      "assets/xinhai/lock_rooms_1k.png": "d46cf464ab77d77c26c5bf675161255b40c682e8cfb50c9601f9219e66058290",
+      "assets/xinhai/river_inlay_1k.png": "e5ed11fe885c2098ac603ce77f268f06ea090998d34cc0c179e2eeef1d2ad634",
+      "assets/xinhai_world/loom_base_1024.jpg": "b365b82b68eee20590f6aa0f37ace8530904bd9150f8f944b7b6db686d410328",
+      "assets/xinhai_world/loom_base_2048.jpg": "2b23fbe9a6e02f331cfe3a47c5654a91aa70c669b1520a2f4ebb1e3cb81c7ad1",
+      "assets/xinhai_world/loom_normal_1024.jpg": "7aef2c47bba2b67ff37bbfd435f8d8ef1851fadf277e158b7bcbb36f28b0c294",
+      "assets/xinhai_world/loom_normal_2048.jpg": "59e802debf5f1538a2877e504a50e518284009fbc8bd732d716a791fd6ceb39f",
+      "assets/xinhai_world/loom_orm_1024.jpg": "fd82ecd8a1799c4c6176ba5dfc59d046f9e3aff98f548bc3cf0f827dfc650ffb",
+      "assets/xinhai_world/loom_orm_2048.jpg": "4905333cd0b27a1f5f216080616ce21b2b31cd271f1c3cdd8fe30f981046c4c9"
+    },
+    "city_noctis": {
+      "assets/noctis/monastery_stone_floor_diff_1k.jpg": "8e52ec982469ce9da312cefe3126c1dff05b7150234971bc6dff6e31c3c584ae",
+      "assets/noctis/monastery_stone_floor_nor_gl_1k.jpg": "f2f1c3e8d52c1e3a49ef59695743872f2adaa57bc0d3f64b129ce988966162c1",
+      "assets/noctis/monastery_stone_floor_arm_1k.jpg": "66674e9eac9ac60e2124890f63fde95b967f9e1c6f5ee3b07df77cdb9e024457",
+      "assets/noctis/cobblestone_floor_07_diff_1k.jpg": "adb4ba710f8e74375d7057713820346b162be72c9eb2a9348740a31043b476a8",
+      "assets/noctis/cobblestone_floor_07_nor_gl_1k.jpg": "ea5978cf277d1fc6b41c8eb30f5635b465b2101173920ff768f9dd975fdd2138",
+      "assets/noctis/cobblestone_floor_07_arm_1k.jpg": "21b1571b7763d78cc67f7e618d6b4dc635633ce5f1069c7325e6871d058341aa"
+    }
+  },
+  "desktop_only": {
+    "assets/xinhai_facades/colour_pc.webp": "21fe0fdf16515ab50fc065c1a48524a961ec10078148ff64d68b04b8b573ff18",
+    "assets/xinhai_facades/surface_pc.jpg": "bacfbee96c68362f454cc49179de0d532aa50e05ef52f108650bfc550393de6a",
+    "assets/xinhai/lock_cast_4k.png": "47e79eaa32caf2085c154d4c5fb93ea8d66595d171b84a7ded027bb069638fbb",
+    "assets/xinhai/lock_rooms_4k.png": "ba260209e4cfd326d186e9481e059c0841f5ae671495dda0e81135f716dfefb3",
+    "assets/xinhai/river_inlay_4k.png": "1da0e91e9588826ad1e8e3dc44394c0c40df90a7501fb37ea0c230998489c1bc"
+  },
+  "selectors": {
+    "native/morozov_visual_profile.gd": "9e9da4e4ea1b1d601c48c529e818a127ec6e271a1947ad3ebd078c5009704ee8",
+    "native/facades/palette.gd": "3fb52b97452286c33b1f86a6bf266ab7e3875c1411c112dfec7b6972f3c239f5",
+    "native/xinhai_view.gd": "eb4224beef98d1263fc22db26acb28f58870f80bd7c740dafa43ebe81a05478a",
+    "native/xinhai_gardens.gd": "cabc2bb3dd1bec973e4e43a79fb68b9b22667034aab4e36cd2a8c588387eedd6"
+  },
+  "provenance": {
+    "assets/xinhai_world/SOURCES.json": "174c09fdf6b0b25abea74faef0d3b31f557324da3c1616ca460118b881833cc6",
+    "assets/noctis/SOURCES.json": "ee803f0abbe7b0f26110e4b16dd90ea6a993711928b3dcfbbea1e8abe7400835",
+    "assets/aurelia_art/sources.json": "eb20ff4d8c15247bf121dd86b3c23dda7e3000a7feea708d74352dcd589bde20",
+    "docs/XINHAI_LOCK.md": "afd877b97d39dacf0b7c938b372d90a8c61c765da9c19ce46a1ae9b16f9bc112",
+    "assets/xinhai_facades/LICENSE.md": "e43ae33040910d5329f0719b02f4f9fdc853451b50a875aa43abe2fa39883ed2"
+  }
+}

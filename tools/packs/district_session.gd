@@ -3,6 +3,7 @@ extends "res://tools/perf/wave9_slot6_reentry.gd"
 const D=preload("res://native/core/packs/district.gd")
 const Store=preload("res://native/core/packs/store.gd")
 var mobile:=not "--pc" in args
+var cities:bool="--cities" in args
 var terrain:bool="--corridors" in args
 var directory:=OS.get_environment("NW_PACK_OUT").path_join("astc" if mobile else "bptc")
 var bound:=0
@@ -47,6 +48,14 @@ func install():
 		ProjectSettings.set_setting("winter/packs/envelope",envelope("legacy_pair"))
 		gate.setup(delivery)
 		check(gate.blocked() and not gate.trusted,"schema 4 cannot unlock stripped terrain")
+		if cities:
+			var old:=envelope("legacy_roads")
+			ProjectSettings.set_setting("winter/packs/envelope",old)
+			gate.setup(delivery)
+			check(gate.blocked() and not gate.trusted,"schema 5 cannot unlock split cities")
+			var isolated=Store.new()
+			configure(isolated)
+			check(not isolated.begin(old,D.CITY,false) and isolated.error=="incomplete","reject before mount")
 	if "--only-copy" in args:
 		delivery.open_installed()
 		check(store.state=="failed","detect torn sole copy")
@@ -67,6 +76,13 @@ func install():
 		var dto:Dictionary=store.progress()
 		if dto.verified>dto.bytes or dto.bytes>dto.total:return false
 		if store.transfer.row.id==D.CITY and store.transfer.state=="downloading" and store.transfer.received>=131072:
+			if "--kill-point" in args:
+				# Only the disposable parent test process can stop this writer.
+				var marker:=FileAccess.open(directory.path_join("body.ready"),FileAccess.WRITE)
+				marker.store_string(str(store.transfer.received))
+				marker.close()
+				OS.delay_msec(15000)
+				return false
 			if "--cut" in args:
 				delivery.pause()
 				print("DISTRICT_CUT ",store.transfer.received)
@@ -145,7 +161,7 @@ func offline():
 	process_frame.connect(tick)
 	if not await journey("--continue" not in args):return false
 	print("DISTRICT_FIELD mounted=",D.mounted.keys()," used=",D.used.keys()," hz=",Engine.physics_ticks_per_second)
-	check(bound>0 and D.mounted.size()==(3 if terrain else 2) and D.resolved.size()==(19 if terrain else 4),"verified by shell")
+	check(bound>0 and D.mounted.size()==(6 if cities else (3 if terrain else 2)) and D.resolved.size()==(36 if cities else (19 if terrain else 4)),"verified by shell")
 	var expected:=envelope("fixture2" if "--latest" in args else "fixture1")
 	for row in JSON.parse_string(expected.payload).packs:
 		check(D.mounted.get(row.id,"").ends_with(row.sha256+".pck"),"one generation "+row.id)
@@ -159,9 +175,68 @@ func offline():
 	check(van!=null and van.get_surface_count()>0 and van.get_aabb().size.length()>1.0,"van")
 	check(D.door().get_length()>0.0,"door")
 	if terrain:check_roads()
+	if cities:
+		# The base owns each import remap. No remaps are accepted from a host.
+		var direct:=0
+		for id in D.Cities.GROUPS:
+			for leaf:String in D.Cities.GROUPS[id]:
+				var path:String=D.Cities.GROUPS[id][leaf]
+				var resource:=load(path) as CompressedTexture2D
+				var side:=D.Cities.side(leaf)
+				check(resource and resource.get_size()==Vector2(side,side),"original path "+path)
+				check(D.texture(path) is CompressedTexture2D,"district path "+path)
+				if resource:direct+=1
+		print("DISTRICT_CITY_REMAPS ",direct)
 	check(D.used.size()==D.resolved.size(),"all district decoders")
 	if "--regions" in args and errors.is_empty():return await visit()
 	return true
+
+func upgrade():
+	var test:=Store.new()
+	test.base="user://wave4_media/upgrade"
+	configure(test)
+	var first:=envelope("fixture1")
+	var next:=envelope("fixture2")
+	for pair in [["absent_city","pair"],["bad_edge","cities"],["bad_engine","build"]]:
+		check(not test.policy.inspect(envelope(pair[0])) and test.policy.error==pair[1],pair[0])
+	var tampered:=first.duplicate()
+	tampered.payload+=" "
+	check(not test.policy.inspect(tampered) and test.policy.error=="signature","modified envelope")
+	test.policy.mobile=not mobile
+	check(not test.policy.inspect(first) and test.policy.error=="profile","no cross-profile")
+	test.policy.mobile=mobile
+	var v:Dictionary=test.policy.inspect(first)
+	for region in Store.Catalog.REGIONS:
+		check(Store.Catalog.plan(v,region,false).size()==6,"required closure "+region)
+	var bytes:=0
+	for row in v.rows.values():bytes+=int(row.bytes)
+	test.transfer.space_probe=func():return bytes+Store.Transfer.RESERVE-1
+	check(not test.begin(first,D.CITY,false) and test.error=="space" and test.download_budget==bytes,"whole closure reserve")
+	check(not DirAccess.dir_exists_absolute(test.base),"space gate before writes")
+	# A new process owns the old install. No state from the space probe.
+	test=Store.new()
+	test.base="user://wave4_media/upgrade"
+	configure(test)
+	var old:={"manifest":envelope("legacy_roads"),"region":D.CITY,"full":false}
+	DirAccess.make_dir_recursive_absolute(test.base)
+	check(test._save("current",old),"prior install")
+	check(not test.cold_open() and test.error=="incomplete" and test.active.is_empty(),"no partial mount")
+	check(not test.begin(first,D.CITY,false) and test.error=="old_generation","reject same generation swap")
+	var latest:Dictionary=test.policy.inspect(next)
+	for row in latest.rows.values():
+		check(DirAccess.copy_absolute(directory.path_join(row.path),test._file(row))==OK,"stage "+row.id)
+	check(test.begin(next,D.CITY,false) and test.download_budget==0,"reuse verified files")
+	while test.state=="verify":test.tick()
+	check(test.state=="staged" and test.publish_for_restart(),"upgrade")
+	check(test._record("previous")==old and test._record("current").manifest==next,"keep prior")
+	var reader:=Store.new()
+	reader.base=test.base
+	configure(reader)
+	check(reader.cold_open(),"reopen")
+	while reader.state=="verify":reader.tick()
+	check(reader.state=="active" and reader.active.size()==6,"read closure")
+	check(not reader.begin(first,D.CITY,false) and reader.error=="old_generation","no rollback request")
+	print("DISTRICT_UPGRADE reserve=",bytes+Store.Transfer.RESERVE," recovered=",reader.active.size())
 
 func run():
 	if not OS.has_feature("editor") or "--disposable" not in args or not OS.get_environment("XDG_DATA_HOME").contains("w4-fixture-"):
@@ -172,11 +247,13 @@ func run():
 	if "--split" in args:
 		ProjectSettings.set_setting("winter/packs/morozov",true)
 		ProjectSettings.set_setting("winter/packs/corridors",terrain)
+		ProjectSettings.set_setting("winter/packs/cities",cities)
 		for group in D.groups(terrain).values():
 			for path in group.values():
 				check(not ResourceLoader.exists(path) and not FileAccess.file_exists(path),"no original "+path)
 	if "--launcher" in args:ProjectSettings.set_setting("winter/packs/envelope",envelope("fixture1"))
-	if "--missing" in args or "--launcher" in args:check(await title_download(),"download menu")
+	if "--upgrade" in args:upgrade()
+	elif "--missing" in args or "--launcher" in args:check(await title_download(),"download menu")
 	elif "--install" in args:check(await install(),"delivery")
 	else:check(await offline(),"offline")
 	if current_scene:unload_current_scene()

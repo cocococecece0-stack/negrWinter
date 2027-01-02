@@ -1,6 +1,6 @@
 extends RefCounted
 ## Godot 4.7 standalone PCK v4, signed as a whole by Catalog + Transfer.
-## V2 stays private. Only the v3/v4 application allowlists can reach PackedData.
+## V2 stays private. Only the v3–6 application allowlists can reach PackedData.
 const District=preload("district.gd")
 var allowed:Dictionary={}
 const Plates=preload("plates.gd")
@@ -19,7 +19,7 @@ var prefix:String
 
 func begin(file:String, id:String,texture_only:=false,ios:=false,district:=false) -> bool:
 	entries.clear()
-	var files:=District.groups(true) if district else {}
+	var files:=District.groups(true,true) if district else {}
 	if district and (texture_only or not files.has(id)):return false
 	allowed=files[id] if district else {}
 	plate=id if texture_only else ""

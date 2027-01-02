@@ -1,6 +1,7 @@
 """Read-only preflight. No workflow dispatch, cache write or permission changes."""
 import argparse
 import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -40,7 +41,11 @@ def main():
     failures = []
     if repo["private"]:
         failures.append("device workflow requires a public repository")
-    if workflows.get(PATH)!="active":
+    if workflows.get(PATH)=="active":
+        registered=api("/contents/"+PATH+"?ref="+quote(repo["default_branch"],safe=""))
+        if hashlib.sha256(base64.b64decode(registered["content"])).hexdigest()!=cache.WORKFLOW_SHA256:
+            failures.append("registered workflow differs from reviewed device lane")
+    else:
         failures.append("unsigned-ipa.yml not registered and active on the default branch")
     if head!=args.sha:
         failures.append("source and triggering commit differ")
@@ -55,8 +60,8 @@ def main():
         failures.append("missing target workflow")
     else:
         blob = api("/git/blobs/"+target["sha"])
-        if b"warm_import:" not in base64.b64decode(blob["content"]):
-            failures.append("target workflow lacks warm_import input")
+        if hashlib.sha256(base64.b64decode(blob["content"])).hexdigest()!=cache.WORKFLOW_SHA256:
+            failures.append("target workflow differs from reviewed device lane")
     print(json.dumps(dict(branch=args.branch, head=head, requested=args.sha, default=repo["default_branch"],
                           protected=remote["protected"], blockers=failures), sort_keys=True))
     raise SystemExit(1 if failures else 0)

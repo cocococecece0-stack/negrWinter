@@ -44,7 +44,7 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	var parsed:=JSON.new()
 	if parsed.parse(payload)!=OK or not parsed.data is Dictionary: return fail("json")
 	var m:Dictionary=parsed.data
-	if m.size()!=11 or canonical(m)!=payload or m.get("key_id")!=kid or not integer(m.get("schema_version")) or m.schema_version>5: return fail("schema")
+	if m.size()!=11 or canonical(m)!=payload or m.get("key_id")!=kid or not integer(m.get("schema_version")) or m.schema_version>6: return fail("schema")
 	if m.get("game_version")!=ProjectSettings.get_setting("application/config/version") or m.get("engine")!=Engine.get_version_info().hash: return fail("build")
 	for n in ["min_build","max_build","generation"]:
 		if not integer(m.get(n)): return fail("version")
@@ -53,9 +53,10 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	var packs=m.get("packs")
 	if not packs is Array or packs.size()>IDS.size(): return fail("packs")
 	var plates:bool=m.schema_version==3
-	var terrain:bool=m.schema_version==5
+	var cities:bool=m.schema_version==6
+	var terrain:bool=m.schema_version==5 or cities
 	var district:bool=m.schema_version==4 or terrain
-	var files:=District.groups(terrain)
+	var files:=District.groups(terrain,cities)
 	if (district and packs.size()!=files.size()) or (plates and packs.size()!=2):return fail("pair")
 	var rows:={}
 	for row in packs:
@@ -79,6 +80,9 @@ func inspect(envelope:Dictionary) -> Dictionary:
 	if not rows.has("core_shared") or not rows.core_shared.depends_on.is_empty(): return fail("core")
 	if district and (not rows.has(District.CITY) or rows[District.CITY].depends_on!=[District.CORE]):return fail("district")
 	if terrain and (not rows.has(District.ROADS) or rows[District.ROADS].depends_on!=[District.CORE]):return fail("terrain")
+	if cities:
+		for id in District.Cities.GROUPS:
+			if not rows.has(id) or rows[id].depends_on!=[District.CORE]:return fail("cities")
 	if plates and (not rows.has("atlas") or rows.atlas.depends_on!=["core_shared"]):return fail("pair")
 	var sorted_ids:=[]
 	while sorted_ids.size()<rows.size():
@@ -86,7 +90,7 @@ func inspect(envelope:Dictionary) -> Dictionary:
 		for id in rows:
 			if id not in sorted_ids and rows[id].depends_on.all(func(dep):return dep in sorted_ids): sorted_ids.append(id)
 		if before==sorted_ids.size(): return fail("cycle_or_missing")
-	return {"terrain":terrain,"district":district,"plates":plates,"rows":rows,"order":sorted_ids,"generation":int(m.generation)}
+	return {"cities":cities,"terrain":terrain,"district":district,"plates":plates,"rows":rows,"order":sorted_ids,"generation":int(m.generation)}
 
 static func integer(v) -> bool:
 	return typeof(v) in [TYPE_INT,TYPE_FLOAT] and v>=1 and v<=2147483647 and floor(v)==v
@@ -96,6 +100,7 @@ static func plan(verified:Dictionary, region:String, full:=false) -> Array:
 	var needs:=["core_shared",region]
 	# In a split client both regions are reachable from the same save.
 	if verified.get("terrain",false):needs.append_array([District.CITY,District.ROADS])
+	if verified.get("cities",false):needs.append_array(District.Cities.GROUPS.keys())
 	if full: needs.append_array(REGIONS+["corridors","atlas","audio_extra"])
 	for id in verified.rows:
 		if full or region in verified.rows[id].required_for: needs.append(id)
